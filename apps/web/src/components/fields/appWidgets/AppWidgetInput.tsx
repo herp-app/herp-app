@@ -8,6 +8,11 @@ import AppWidgetNotice from "./AppWidgetNotice";
 import { AppWidgetLoadError, loadAppWidgetModule, type LoadedAppWidget } from "./loadAppWidgetModule";
 import { useAppWidgetType } from "./useAppWidgetType";
 
+/**
+ * @file `AppWidgetInput`: the input widget of an app-provided widget type — the bundle loaded from its app,
+ * or the field's default widget with a notice saying why not.
+ */
+
 type Props = IFieldsInputWidgetProps<unknown>;
 type Loader = <P>(url: string, exportName?: string) => Promise<LoadedAppWidget<P>>;
 
@@ -53,6 +58,13 @@ export function AppWidgetInput(props: Props & { hid: string; loader?: Loader }) 
 
     if (loading) {
         return <Skeleton variant="rounded" height={40} />;
+    }
+    if (!record) {
+        // The registry does not know the type: say so — a silent fallback looks like a broken widget.
+        return <>
+            <AppWidgetNotice kind="unknown" />
+            <Fallback {...widgetProps} />
+        </>;
     }
     if (!source) {
         return <Fallback {...widgetProps} />;

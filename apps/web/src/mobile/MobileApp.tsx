@@ -17,6 +17,7 @@ import { ContentNavigationContext } from "../app/navigation/ContentNavigationCon
 import useLiveQueryRefresh from "../app/useLiveQueryRefresh";
 import ModalRoot from "../app/modal/ModalRoot";
 import { RecordModalHost } from "../components/records/openRecord";
+import { FileViewerHost } from "../components/assets/openFile";
 import TenantHeaderInterceptor from "../components/app/TenantHeaderInterceptor";
 import ServerAvailabilityBar from "../components/serverAvailability/ServerAvailabilityBar";
 import SystemLogMessagesBar from "../components/systemLogMessages/SystemLogMessagesBar";
@@ -211,6 +212,7 @@ function MobileScreen({ bridge, init }: Props) {
                 )}
                 <ModalRoot />
                 <RecordModalHost />
+                <FileViewerHost />
             </ContentNavigationContext.Provider>
         </FiredJobSinkContext.Provider>
     );

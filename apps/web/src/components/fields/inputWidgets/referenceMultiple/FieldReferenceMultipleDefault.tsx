@@ -1,67 +1,60 @@
-import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
-import { TextField, InputAdornment, CircularProgress, Typography } from '@mui/material';
-import Autocomplete from '@mui/material/Autocomplete';
+import type { FilterOptionsState } from '@mui/material';
+import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { ReferenceCandidate } from './referenceMultipleTargets';
+import { TextField, InputAdornment, CircularProgress, Typography, Chip } from '@mui/material';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getHid, getLabel } from '../../../../utils/helper';
-import useContent from '../../../../utils/useContent';
 import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
-import useDebouncedValue from '../../../../utils/useDebouncedValue';
+import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
-import getRestPath from '../../../../utils/getRestPath';
-import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
+import ReferenceTypeLabel from './ReferenceTypeLabel';
+import useReferenceCandidates from './useReferenceCandidates';
+import { groupCandidatesByType, referenceTypeOf, referenceTypes } from './referenceMultipleTargets';
 
 /**
- * @file Default input widget of a reference-multiple field: a select of documents of several types.
+ * @file Default input widget of a reference-multiple field: picks ONE record of one of several
+ * types (a `multiple` of it gives one picker per row). A field listing its `references` offers the
+ * records of those types, grouped under their entity labels; a field listing none accepts a record
+ * of any content entity and searches across all search-enabled entities as the user types. The
+ * lists load when the picker opens; the current value is read by its id — quietly, as the editor
+ * may not read the linked record (it then stays in place as "No access to this record.").
  */
 
 interface IFieldReferenceMultipleDefaultConfiguration extends IValues {
     labelField?: string;
 }
 
-interface ReferenceOption {
-    name: string;
-    value: string;
-    key: string;
-    typeName: string;
-}
-
-// TODO: this should use entityAggregation feature in future
-function useReferenceTypeContent(type: string | undefined, filter?: IFilter) {
-    const contentUrl = type ? getRestPath(type) : undefined;
-    return useContent(contentUrl, filter ? { filter } : undefined);
-}
+/** MUI's own option filter: matches the typed text against the option label. */
+const filterByLabel = createFilterOptions<ReferenceCandidate>();
 
 function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IFieldReferenceMultiple, IFieldWidget<IFieldReferenceMultipleDefaultConfiguration>>) {
     const t = useT();
-    const { value, initialValue, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
+    const { value, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
     const overrideProps = getOverrides("TextField", overrides, path);
-    const [open, setOpen] = React.useState(false);
+    const [open, setOpen] = useState(false);
     const normalizedRef = useRef(false);
+    const labelField = widget?.configuration?.labelField;
 
-    const references = (field as IFieldReferenceMultiple).references ?? [];
+    // No `references`: any content entity, found by a cross-entity search.
+    const types = useMemo(() => referenceTypes(field), [field]);
+    const anyType = types.length === 0;
+    // Type labels (group headers, the chip in front of the value) only where types can differ.
+    const showTypes = anyType || types.length > 1;
 
-    // Search-as-you-type term. Each per-type option list is fetched capped
-    // (default limit), so items beyond the cap are unreachable by client-side
-    // filtering alone. The debounced term goes to the server as a `$regex` on
-    // the label field(s) — resolved PER TARGET TYPE: the widget's configured
-    // labelField wins; without one the field(s) are auto-derived from that
-    // type's loaded items (the same auto label keys getLabel displays),
-    // latched per type against zero-hit oscillation. The term changes the
-    // query key, so react-query refetches each type's list.
-    const [searchTerm, setSearchTerm] = React.useState("");
-    const debouncedSearchTerm = useDebouncedValue(searchTerm.trim(), 300);
-    const configuredLabelField = widget?.configuration?.labelField;
-    const [autoLabelFields, setAutoLabelFields] = React.useState<Record<string, string>>({});
-    const searchFilterFor = (type?: string): IFilter | undefined => type
-        ? buildReferenceSearchFilter({
-            term: debouncedSearchTerm,
-            labelField: configuredLabelField ?? autoLabelFields[type],
-        })
-        : undefined;
+    // Search-as-you-type term; only typing sets it (see onInputChange).
+    const [searchTerm, setSearchTerm] = useState("");
+    const { candidates, loading: candidatesLoading, term: activeTerm } = useReferenceCandidates({
+        types,
+        anyType,
+        term: searchTerm,
+        labelField,
+        enabled: open,
+    });
 
     // Normalize value to HID string (value can be a populated object or a string)
     const valueHid = value ? getHid(value) : undefined;
@@ -73,97 +66,60 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
             onChange(valueHid ?? null);
         }
     }, [value, valueHid, onChange]);
-    const initialValueHid = initialValue ? getHid(initialValue) : undefined;
 
-    // Load the currently selected content to display a readable label
-    const { data: content, isFetching, error: contentError } = useContentById(initialValueHid);
-    const referenceMissing = isNotFoundError(contentError);
+    // The option the user picked here: its label is known, so the value needs no read of its own.
+    const [picked, setPicked] = useState<ReferenceCandidate | null>(null);
+    const pickedIsValue = !!picked && picked.value === valueHid;
 
-    // TODO: this should use entityAggregation feature in future
-    // Fetch options from each configured reference type separately, each with
-    // its own per-type search filter
-    const ref0 = useReferenceTypeContent(references[0]?.type, searchFilterFor(references[0]?.type));
-    const ref1 = useReferenceTypeContent(references[1]?.type, searchFilterFor(references[1]?.type));
-    const ref2 = useReferenceTypeContent(references[2]?.type, searchFilterFor(references[2]?.type));
-    const ref3 = useReferenceTypeContent(references[3]?.type, searchFilterFor(references[3]?.type));
+    // Any other value (stored, or set by a collaborator) is read by its id for its label. The link
+    // may point at a record of an entity the editor cannot read: an expected answer (quiet 403, not
+    // retried), shown in place.
+    const { data: content, isFetching, error: contentError } = useContentById(
+        valueHid && !pickedIsValue ? valueHid : undefined,
+        undefined,
+        { meta: QUIET_FORBIDDEN.meta },
+    );
+    const referenceMissing = !pickedIsValue && isNotFoundError(contentError);
+    const referenceForbidden = !pickedIsValue && contentError?.response?.status === 403;
 
-    const refResults = useMemo(() => {
-        const results: Array<{ type: string; data: IValues[] | undefined }> = [];
-        if (references[0]) results.push({ type: references[0].type, data: ref0.data?.data });
-        if (references[1]) results.push({ type: references[1].type, data: ref1.data?.data });
-        if (references[2]) results.push({ type: references[2].type, data: ref2.data?.data });
-        if (references[3]) results.push({ type: references[3].type, data: ref3.data?.data });
-        return results;
-    }, [references, ref0.data, ref1.data, ref2.data, ref3.data]);
-
-    const allOptionsLoaded = refResults.every(ref => ref.data !== undefined);
-    const loading = isFetching || !allOptionsLoaded;
-
-    // Derive/refresh each type's auto search field from its unsearched option
-    // page. Only while NO term is active, so a zero-hit search (empty page →
-    // nothing derivable) cannot un-derive a type and oscillate its fetches;
-    // deriveTypeSearchLabelFields returns the previous map unchanged when
-    // nothing new is derivable, so the state latches without re-render loops.
-    useEffect(() => {
-        if (configuredLabelField || debouncedSearchTerm) {
-            return;
+    const selected = useMemo<ReferenceCandidate | null>(() => {
+        if (!valueHid) return null;
+        if (pickedIsValue) return picked;
+        const listed = candidates.find(candidate => candidate.value === valueHid);
+        if (listed) return listed;
+        const type = referenceTypeOf(valueHid) ?? '';
+        if (content && getHid(content) === valueHid) {
+            const name = getLabel(content, labelField) || valueHid;
+            return { value: valueHid, name: content.deleted ? `${t("deleted")}: ${name}` : name, type };
         }
-        setAutoLabelFields(prev => deriveTypeSearchLabelFields(prev, refResults));
-    }, [configuredLabelField, debouncedSearchTerm, refResults]);
-
-    // Build merged options from all reference types
-    const [fieldValue, options] = useMemo(() => {
-        const allOptions: ReferenceOption[] = [];
-
-        for (const ref of refResults) {
-            if (!ref.data) continue;
-            for (const item of ref.data) {
-                const name = getLabel(item, widget?.configuration?.labelField);
-                allOptions.push({
-                    name,
-                    value: getHid(item._hid),
-                    key: getHid(item._hid),
-                    typeName: ref.type,
-                });
-            }
-        }
-
-        // Keep the currently selected value present & displayable even when it
-        // falls outside the fetched pages (still loading, capped by the default
-        // limit or narrowed by an active search term). Its content is loaded by
-        // id above, independently of the lists.
-        if (!touched && content && valueHid && getHid(content) === valueHid && !allOptions.some(option => option.value === valueHid)) {
-            const name = getLabel(content, widget?.configuration?.labelField);
-            allOptions.push({
-                name: content.deleted ? `${t("deleted")}: ${name}` : name,
-                value: getHid(content._hid),
-                key: getHid(content._hid),
-                typeName: '',
-            });
-        }
-
         // The stored reference points to a record that no longer exists (404):
         // keep it displayable with a "not found" prefix instead of wiping it.
-        if (!touched && referenceMissing && valueHid && !allOptions.some(option => option.value === valueHid)) {
-            allOptions.push({ name: `${t("not found")}: ${valueHid}`, value: valueHid, key: valueHid, typeName: '' });
+        if (referenceMissing && !touched) {
+            return { value: valueHid, name: `${t("not found")}: ${valueHid}`, type };
         }
-
-        let selectedValue: ReferenceOption | null = null;
-        if (valueHid) {
-            const foundOption = allOptions.find(item => item.value === valueHid);
-            if (foundOption) {
-                selectedValue = foundOption;
-            }
+        // The editor may not read the linked record (403): the link stays and says so — an empty
+        // input would look like an unset row and invite overwriting it.
+        if (referenceForbidden) {
+            return { value: valueHid, name: t("No access to this record."), type };
         }
+        return null;
+    }, [valueHid, pickedIsValue, picked, candidates, content, labelField, referenceMissing, referenceForbidden, touched, t]);
 
-        return [selectedValue, allOptions];
-    }, [content, referenceMissing, valueHid, refResults, widget?.configuration?.labelField, touched, t]);
-
-    // Group options by type name
-    const sortedOptions = useMemo(
-        () => [...options].sort((a, b) => a.typeName.localeCompare(b.typeName)),
-        [options],
+    // The current value stays an option (MUI matches the value against the options), inside its
+    // type's group.
+    const options = useMemo(
+        () => (selected ? groupCandidatesByType([...candidates, selected]) : candidates),
+        [candidates, selected],
     );
+
+    const filterOptions = (list: ReferenceCandidate[], state: FilterOptionsState<ReferenceCandidate>): ReferenceCandidate[] => {
+        // The search already matched on the server, also outside the label: show its hits as
+        // they are. Without a term there is nothing to show yet.
+        if (anyType) return activeTerm ? list : [];
+        return filterByLabel(list, state);
+    };
+
+    const loading = (open && candidatesLoading) || isFetching;
 
     // Adornments handling
     const adornments: { startAdornment?: React.ReactNode; endAdornment?: React.ReactNode } = {};
@@ -174,11 +130,16 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
         adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
     }
 
+    const noOptionsText = anyType && !activeTerm
+        ? t("Type to search records…")
+        : t("No $reference to select.", { "$reference": field.label });
+
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             <Autocomplete
                 id={getHid(field._hid)}
                 open={open}
+                openOnFocus
                 onOpen={() => setOpen(true)}
                 onClose={() => {
                     setOpen(false);
@@ -196,17 +157,18 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                         setSearchTerm("");
                     }
                 }}
-                value={fieldValue}
+                value={selected}
                 isOptionEqualToValue={(option, val) => option.value === val.value}
                 getOptionLabel={(option) => option.name}
-                groupBy={(option) => option.typeName}
+                filterOptions={filterOptions}
+                groupBy={showTypes ? (option) => option.type : undefined}
                 renderGroup={(params) => (
                     <li key={params.key}>
                         <Typography
                             variant="caption"
                             sx={{ px: 2, py: 0.5, color: 'text.secondary', fontWeight: 600, display: 'block' }}
                         >
-                            {params.group}
+                            {params.group ? <ReferenceTypeLabel type={params.group} /> : null}
                         </Typography>
                         <ul style={{ padding: 0 }}>{params.children}</ul>
                     </li>
@@ -216,18 +178,34 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                         {option.name}
                     </Box>
                 )}
-                noOptionsText={t("No $reference to select.", { "$reference": field.label })}
-                options={sortedOptions}
+                noOptionsText={noOptionsText}
+                options={options}
                 loading={loading}
                 renderInput={(params) => (
                     <TextField
                         {...params}
                         label={t(field.label)}
+                        placeholder={anyType && !selected ? t("Search records…") : undefined}
                         error={!!(errorShow && error)}
                         helperText={errorShow && error ? t(error) : referenceMissing ? t("The referenced record no longer exists.") : field.description ? t(field.description) : ""}
                         InputProps={{
                             ...params.InputProps,
                             ...adornments,
+                            startAdornment: (showTypes && selected?.type) || adornments.startAdornment
+                                ? (
+                                    <React.Fragment>
+                                        {adornments.startAdornment}
+                                        {showTypes && selected?.type && (
+                                            <Chip
+                                                size="small"
+                                                variant="outlined"
+                                                label={<ReferenceTypeLabel type={selected.type} />}
+                                                sx={{ ml: 0.5, height: 20, fontSize: '0.7rem' }}
+                                            />
+                                        )}
+                                    </React.Fragment>
+                                )
+                                : undefined,
                             endAdornment: (
                                 <React.Fragment>
                                     <InputAdornment position="end">
@@ -243,14 +221,15 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                         margin="normal"
                         style={{ width: "100%" }}
                         fullWidth
-                        onBlur={() => onBlur(fieldValue ? getHid(fieldValue.value) : null)}
+                        onBlur={() => onBlur(selected ? selected.value : null)}
                         onFocus={onFocus}
                         {...(overrideProps ? overrideProps : {})}
                     />
                 )}
                 onChange={(_e, newValue) => {
+                    setPicked(newValue);
                     onBlur(newValue ? newValue.value : null);
-                    onChange(newValue ? getHid(newValue.value) : null);
+                    onChange(newValue ? newValue.value : null);
                 }}
                 disabled={isFieldInputDisabled(field, formConfiguration)}
             />

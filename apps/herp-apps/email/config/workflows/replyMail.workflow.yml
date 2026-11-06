@@ -1,0 +1,363 @@
+# Menu action "Reply", on a conversation (it answers the conversation's latest mail that was received
+# or sent) and on a single mail. The node "Prepare reply" works out the recipients, the subject and
+# the mailbox the answered mail belongs to; the user checks them, writes the text and sees the mail as
+# it will go out (template "reply", the answered mail quoted below). "Send" sends it from that mailbox
+# into the conversation, and the reply links the records the answered mail links — written only when
+# there are some, as the user who replied, who needs update on mails for it. Only the mail answered
+# is loaded here — never its mailbox, whose record holds the IMAP login.
+_hid: Workflow.6ae9e94836c0f5afd024fc6b
+type: workflow
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: workflowReplyMail
+label: Reply to a mail
+description: >-
+  Answers a mail, or the latest mail of a conversation, from the mailbox it
+  belongs to: the user checks recipients and subject, writes the text and sees
+  the preview; the reply joins the conversation and links the records the
+  answered mail links.
+icon: reply
+# Several replies may be written at once, also to the same conversation.
+concurrency:
+  policy: parallel
+nodes:
+  - id: triggerThread
+    nodeType: workflow/trigger/menu
+    label: Reply to a conversation
+    position:
+      x: 0
+      'y': 0
+    config:
+      key: reply-thread
+      bundle: email
+      entity: mailThread
+  - id: triggerMail
+    nodeType: workflow/trigger/menu
+    label: Reply to a mail
+    position:
+      x: 0
+      'y': 300
+    config:
+      key: reply-mail
+      bundle: email
+      entity: mail
+  # The latest mail that went out or came in: one still sending or failed is not answered. Received
+  # mails carry no status, and "not one of" keeps them.
+  - id: latest
+    nodeType: workflow/data/fetchList
+    label: Its latest mail
+    position:
+      x: 300
+      'y': 0
+    config:
+      bundle: email
+      entity: mail
+      limit: 1
+      sortBy: mailDate
+      sortOrder: desc
+    inputs:
+      filter:
+        _hid: ''
+        fields:
+          mailThread:
+            $eq: '{{context(trigger:/contentId;)}}'
+          mailStatus:
+            $not:
+              $in:
+                - failed
+                - sending
+  # Without a mail the fetch below would take any mail.
+  - id: anyMail
+    nodeType: workflow/logic/if
+    label: A mail to answer?
+    position:
+      x: 600
+      'y': 0
+    config:
+      conditions:
+        nodes.latest.length:
+          $gt: 0
+  - id: nothing
+    nodeType: workflow/utility/message
+    label: Nothing to answer
+    position:
+      x: 900
+      'y': 150
+    config:
+      level: warning
+    inputs:
+      recipients: '{{context(trigger:/actor;)}}'
+      title: Nothing to answer
+      message: This conversation has no mail that was received or sent.
+  - id: answerLatest
+    nodeType: workflow/utility/variables
+    label: Answer the latest
+    position:
+      x: 900
+      'y': 0
+    inputs:
+      answer: '{{context(nodes:/latest/items/0/_hid;)}}'
+  - id: answerMail
+    nodeType: workflow/utility/variables
+    label: Answer this mail
+    position:
+      x: 900
+      'y': 300
+    inputs:
+      answer: '{{context(trigger:/contentId;)}}'
+  # Not populated: the mailbox stays a hid.
+  - id: parent
+    nodeType: workflow/data/fetch
+    label: The mail answered
+    position:
+      x: 1200
+      'y': 150
+    config:
+      bundle: email
+      entity: mail
+    inputs:
+      id: '{{context(vars:/answer;)}}'
+  - id: prepare
+    nodeType: workflow/app/email.herp.app/nodes/prepareReply
+    label: Recipients, subject, mailbox
+    position:
+      x: 1500
+      'y': 150
+    inputs:
+      mail: '{{context(nodes:/parent/content/_hid;)}}'
+  # The preview renders template "reply" with the answered mail and what is typed in Subject and Text;
+  # its value is the texts edited in the preview, which reach sendMail as overrides.
+  - id: ask
+    nodeType: workflow/data/askUser
+    label: Write the reply
+    position:
+      x: 1800
+      'y': 150
+    config:
+      formSchema:
+        fields:
+          - _hid: Field.workflow_replyTo
+            type: field
+            fieldType: string
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: to
+            label: To
+            description: Addresses, separated by commas
+            optional: false
+          - _hid: Field.workflow_replyCc
+            type: field
+            fieldType: string
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: cc
+            label: Cc
+            description: Addresses, separated by commas
+            optional: true
+          - _hid: Field.workflow_replySubject
+            type: field
+            fieldType: string
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: subject
+            label: Subject
+            optional: false
+          - _hid: Field.workflow_replyText
+            type: field
+            fieldType: string
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: text
+            label: Text
+            optional: false
+            defaultInputWidget: FieldWidget.workflow_replyText
+          - _hid: Field.workflow_replyPreview
+            type: field
+            fieldType: string
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: preview
+            label: Preview
+            optional: true
+            defaultInputWidget: FieldWidget.workflow_replyPreview
+        form:
+          _hid: Form.workflowUserForm
+          type: form
+          bundle: Bundle.6adbdc445f549b792fddbfa1
+          name: workflowReplyForm
+          label: Reply
+          entity:
+            _hid: Entity.workflowUserForm
+            type: entity
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: workflowUserForm
+            label: Form fields
+            fields:
+              to: Field.workflow_replyTo
+              cc: Field.workflow_replyCc
+              subject: Field.workflow_replySubject
+              text: Field.workflow_replyText
+              preview: Field.workflow_replyPreview
+          layouts:
+            - layout: Layout.70866b7a6a08f4edbfecbce8
+              slots:
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_replyTo
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_replyCc
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_replySubject
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_replyText
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_replyPreview
+          actions: []
+        layout:
+          _hid: Layout.70866b7a6a08f4edbfecbce8
+          type: layout
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: one_column
+          label: One Column
+          template: true
+          root:
+            id: root
+            layout: stack
+            gap: md
+            elements:
+              - slot:
+                  id: main
+        widgets:
+          - _hid: FieldWidget.workflow_replyText
+            type: fieldWidget
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: replyText
+            label: Reply text
+            widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+            configuration:
+              autoResize: true
+              minRows: 6
+              maxRows: 20
+          - _hid: FieldWidget.workflow_replyPreview
+            type: fieldWidget
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: replyPreview
+            label: Reply preview
+            widgetType: FieldWidgetType.6adbdc5829e5108ff245a061
+            configuration:
+              templateKey: reply
+              tenant: '{{context(trigger:/tenant;)}}'
+              # Resolved per run: the preview quotes exactly the mail sendMail answers.
+              scopes:
+                parent: '{{context(nodes:/parent/content;)}}'
+              # Subject and Text as they are typed, merged into the scope `reply`.
+              formFields:
+                reply.subject: subject
+                reply.text: text
+      mode: triggerDevice
+      dialogSize: large
+      buttons:
+        - key: submit
+          label: Send
+          icon: send
+          submit: true
+        - key: cancel
+          label: Cancel
+          submit: false
+    inputs:
+      title: 'Reply: {{context(nodes:/parent/content/mailSubject;defaultValue:-)}}'
+      description: 'From {{context(nodes:/prepare/from;)}}'
+      initialValues:
+        to: '{{context(nodes:/prepare/to;)}}'
+        cc: '{{context(nodes:/prepare/cc;)}}'
+        subject: '{{context(nodes:/prepare/subject;)}}'
+  - id: send
+    nodeType: workflow/app/email.herp.app/nodes/sendMail
+    label: Send the reply
+    position:
+      x: 2100
+      'y': 150
+    config:
+      templateKey: reply
+    inputs:
+      mailboxKey: '{{context(nodes:/prepare/mailboxKey;)}}'
+      to: '{{context(nodes:/ask/values/to;)}}'
+      cc: '{{context(nodes:/ask/values/cc;)}}'
+      parent: '{{context(nodes:/parent/content/_hid;)}}'
+      scopes:
+        reply:
+          subject: '{{context(nodes:/ask/values/subject;)}}'
+          text: '{{context(nodes:/ask/values/text;)}}'
+      overrides: '{{context(nodes:/ask/values/preview;)}}'
+  # Always a list, also when the answered mail links nothing.
+  - id: links
+    nodeType: workflow/list/append
+    label: Its links
+    position:
+      x: 2400
+      'y': 150
+    config:
+      position: end
+      mode: insert
+      unique: true
+      dropEmpty: true
+    inputs:
+      list: '{{context(nodes:/parent/content/mailLinks;)}}'
+  # The reply is sent by now: a mail that links nothing writes nothing, so a user without update on
+  # mails still sees the run succeed (and does not send it twice).
+  - id: anyLinks
+    nodeType: workflow/logic/if
+    label: Links to copy?
+    position:
+      x: 2700
+      'y': 150
+    config:
+      conditions:
+        nodes.links.count:
+          $gt: 0
+  - id: link
+    nodeType: workflow/data/update
+    label: Link the reply
+    position:
+      x: 3000
+      'y': 150
+    config:
+      bundle: email
+      entity: mail
+    inputs:
+      id: '{{context(nodes:/send/mail;)}}'
+      content:
+        mailLinks: '{{context(nodes:/links/list;)}}'
+edges:
+  - from: triggerThread
+    to: latest
+  - from: latest
+    to: anyMail
+  - from: anyMail
+    fromBranch: 'true'
+    to: answerLatest
+  - from: anyMail
+    fromBranch: 'false'
+    to: nothing
+  - from: answerLatest
+    to: parent
+  - from: triggerMail
+    to: answerMail
+  - from: answerMail
+    to: parent
+  - from: parent
+    to: prepare
+  - from: prepare
+    to: ask
+  - from: ask
+    to: send
+  - from: send
+    to: links
+  - from: links
+    to: anyLinks
+  - from: anyLinks
+    fromBranch: 'true'
+    to: link

@@ -52,6 +52,17 @@ name: "test",
         expect(valid).toBe('h3');
     });
 
+    it('keeps the stored value over the default on an update that leaves it out', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            optional: true,
+            defaultValue: 'h1',
+        });
+        const valid = field.validate({validationMode: ValidationMode.update}, undefined, 'h3');
+
+        expect(valid).toBe('h3');
+    });
+
     it('should empty an optional field when the update sends null', async () => {
         const field = new FieldEnumeration({
             ...fieldConfiguration,

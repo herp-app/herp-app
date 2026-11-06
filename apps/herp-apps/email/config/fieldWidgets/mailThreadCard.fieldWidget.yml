@@ -1,0 +1,37 @@
+# The conversation card's sender, last text and mailboxes, shown as plain text: sender and text come
+# from a mail an outside sender wrote, so they never go through markdown (no pictures loaded, no links,
+# no herp buttons); the mailboxes are their names as text, not references (a reference would load the
+# mailbox record with its IMAP login into the browser). No label — the card's place says what each
+# one is. The timeline entry of a mail shows its sender's name with the sender widget too.
+_hid: FieldWidget.6aea0747a15b5dafc9c0d8d0
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadCardSender
+label: Conversation card sender
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  displayLabel: disable
+  variant: subtitle2
+
+---
+_hid: FieldWidget.6aea0748de11c5708e7c15bd
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadCardSnippet
+label: Conversation card text
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  displayLabel: disable
+  maxLength: 120
+
+---
+# herp shows a list of texts as one line, comma-separated, in body text: the display of a multiple of
+# strings takes no text size, only the label setting.
+_hid: FieldWidget.6aea532e9d7caac2b521d077
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadCardMailboxes
+label: Conversation card mailboxes
+widgetType: FieldWidgetType.6283a677b7f8f87363a48597
+configuration:
+  displayLabel: disable

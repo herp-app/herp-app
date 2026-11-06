@@ -18,7 +18,8 @@ import { getHid } from "../../../utils/helper";
 
 /**
  * @file The filter bar of a view. It has a full text search, a filter form that opens and closes
- * and a menu of saved filters.
+ * and a menu of saved and predefined filters. The host can add more controls, like sort,
+ * selection and pagination. In a narrow column the bar wraps.
  */
 
 type Props = {
@@ -184,10 +185,13 @@ export default function ViewFilter(props: Props) {
 
     return <Box>
 
+        {/* Wraps in a narrow column (a list beside its detail pane) instead of overflowing it. */}
         <Box
             sx={{
                 display: "flex",
+                flexWrap: "wrap",
                 gap: 2,
+                rowGap: 1,
             }}
         >
             {!disableFilter && <TextField
@@ -197,7 +201,7 @@ export default function ViewFilter(props: Props) {
                 onChange={onSearchChange}
                 sx={{
                     width: "40%",
-                    minWidth: "350px",
+                    minWidth: "min(350px, 100%)",
                 }}
                 InputProps={{
                     startAdornment: <InputAdornment position="start"><Search /> </InputAdornment>,

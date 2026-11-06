@@ -16,12 +16,23 @@ import { CONTENT_TYPE_ROOT, joinType, toHid } from 'herp-types';
 
 /**
  * @file Tests of the MongoAdapter against an in-memory MongoDB: CRUD, population of references
- * (dangling targets included), the built-filter guard and filter conversion (empty `$in`),
+ * (dangling targets and targets of an unregistered model included), the built-filter guard and
+ * filter conversion (empty `$in`, conditions on a referenceMultiple and on lists of them),
  * deterministic paging, the typed write errors (unique violation, missing record), the versions
- * store, the field indexes and the reconcile of herp's own indexes.
+ * store, the field indexes (on the referenced id of a referenceMultiple and of lists of
+ * references), the reconcile of herp's own indexes and backwards lookups, which leave
+ * soft-deleted records out.
  */
 
 let mongoServer: MongoMemoryServer;
+
+/** A record of the reference collection as Mongo stores it, its referenceMultiple a subdocument. */
+interface IStoredRecord {
+    _id: mongoose.Types.ObjectId;
+    _hid: string;
+    single?: mongoose.Types.ObjectId;
+    multiple?: { _objectId: mongoose.Types.ObjectId; _document?: mongoose.Types.ObjectId; _type: string; _model?: string };
+}
 
 describe('Mongo Adapter Tests', () => {
     const collectionName = 'testing__simple';
@@ -389,6 +400,32 @@ describe('Mongo Adapter Tests', () => {
             expect(listed.find((record) => record._hid === referenceDocument._hid.toString())?.multiple).toMatchObject({ _document: { name: "Foo" } });
         });
 
+        // A target whose model is not registered (a typo, a removed entity, an app no longer
+        // installed) made mongoose throw MissingSchemaError for the whole populate, so every
+        // populated read of a record holding one failed. It stays unpopulated instead, its
+        // reference as stored, and everything else still populates.
+        it('populating a target of an unregistered model leaves it as stored', async () => {
+            const ghostId = new mongoose.Types.ObjectId('5e46457051e6aab371ec0001');
+            const recordHex = '5e46457051e6aab371ec6669';
+            const ghostRecord = `Content__${collectionNameReference}.${recordHex}`;
+            await MongoAdapter.getInstance().getNativeDb().collection<IStoredRecord>(collectionNameReference).insertOne({
+                _id: new mongoose.Types.ObjectId(recordHex),
+                _hid: ghostRecord,
+                single: new mongoose.Types.ObjectId(newData._hid.toHexString()),
+                multiple: { _objectId: ghostId, _document: ghostId, _type: "Content__ghost__things", _model: "ghost__things" },
+            });
+            const singleDoc = await MongoAdapter.getInstance().findDocumentById(collectionName, newData._hid.toString());
+
+            const byId = await MongoAdapter.getInstance().findDocumentById(collectionNameReference, recordHex, undefined, { level: 1 });
+            expect(byId.single).toEqual(singleDoc);
+            expect(byId.multiple).toMatchObject({ _type: "Content__ghost__things", _model: "ghost__things" });
+            expect(String((byId.multiple as Record<string, unknown>)._document)).toBe(ghostId.toHexString());
+
+            const listed = await MongoAdapter.getInstance().findDocuments(collectionNameReference, referenceSchema, { populate: { level: 1 } });
+            expect(listed.find((record) => record._hid === ghostRecord)?.multiple).toMatchObject({ _model: "ghost__things" });
+            expect(listed.find((record) => record._hid === referenceDocument._hid.toString())?.multiple).toMatchObject({ _document: { name: "Foo" } });
+        });
+
     });
 
 
@@ -712,6 +749,139 @@ describe('Mongo Adapter Tests', () => {
             expect(await MongoAdapter.getInstance().countDocuments('testing__notext', schema, filter)).toBe(0);
             expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' }));
             log.mockRestore();
+        });
+    });
+
+    // A referenceMultiple is stored as `{ _objectId, _document, _type, _model }` (list items with an
+    // own `_id` besides). A condition with a hid on it used to become that whole subdocument, in
+    // another key order, and matched nothing; an index went on the subdocument, a list of
+    // references never got one, and a record leaving an optional one out failed to save.
+    describe('referenceMultiple conditions, indexes and backwards lookups', () => {
+        const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+        const linksCollection = 'testing__links';
+        const targetsCollection = 'testing__linkTargets';
+        const anyRecord = { type: "field", name: "link", bundle: BUNDLE, fieldType: "referenceMultiple", label: "Link", optional: true } as const;
+        const linksSchema = new Schema("BaseCollection").load({
+            title: { type: "field", name: "title", bundle: BUNDLE, fieldType: "string", label: "Title" },
+            link: { ...anyRecord, index: true },
+            links: { type: "field", name: "links", bundle: BUNDLE, fieldType: "multiple", label: "Links", optional: true, index: true, items: anyRecord },
+            refs: {
+                type: "field", name: "refs", bundle: BUNDLE, fieldType: "multiple", label: "Refs", optional: true, index: true,
+                items: { type: "field", name: "ref", bundle: BUNDLE, fieldType: "reference", label: "Ref", reference: { type: `Content__${targetsCollection}` } },
+            },
+            tags: {
+                type: "field", name: "tags", bundle: BUNDLE, fieldType: "multiple", label: "Tags", optional: true, index: true,
+                items: { type: "field", name: "tag", bundle: BUNDLE, fieldType: "string", label: "Tag" },
+            },
+        });
+        const backwards = (name: string, fieldKey: string, multiple: boolean) => ({
+            type: "field", name, bundle: BUNDLE, fieldType: "referenceBackwards", label: name,
+            reference: { type: `Content__${linksCollection}`, field: "Field__referenceMultiple.5e46457051e6aab371ec0001", fieldKey, multiple },
+        }) as const;
+        const targetsSchema = new Schema("BaseCollection").load({
+            name: { type: "field", name: "name", bundle: BUNDLE, fieldType: "string", label: "Name" },
+            linkedBy: { type: "field", name: "linkedBy", bundle: BUNDLE, fieldType: "multiple", label: "Linked by", optional: true, items: backwards("linkedByItem", "links", true) },
+            mainLinkOf: { ...backwards("mainLinkOf", "link", false), optional: true },
+        });
+
+        const T1 = `Content__${targetsCollection}.5e46457051e6aab371ec1001`;
+        const T2 = `Content__${targetsCollection}.5e46457051e6aab371ec1002`;
+        const other = `Content__${collectionName}.5e46457051e6aab371ec6667`;
+
+        beforeAll(async () => {
+            await MongoAdapter.getInstance().createSchema(linksCollection, linksSchema);
+            await MongoAdapter.getInstance().createSchema(targetsCollection, targetsSchema);
+        });
+
+        beforeEach(async () => {
+            const adapter = MongoAdapter.getInstance();
+            await adapter.createDocument(targetsCollection, targetsSchema.build({ _hid: T1, name: "T1" }));
+            await adapter.createDocument(targetsCollection, targetsSchema.build({ _hid: T2, name: "T2" }));
+            await adapter.createDocument(linksCollection, linksSchema.build({ title: "A", link: T1, links: [T1, other], refs: [T1] }));
+            await adapter.createDocument(linksCollection, linksSchema.build({ title: "B", links: [T2], refs: [T2] }));
+            await adapter.createDocument(linksCollection, linksSchema.build({ title: "C" }));
+        });
+
+        const conditions = (fields: Record<string, unknown>) => new FilterSchema(linksSchema).build({ fields: fields as IFilter["fields"] });
+        const titles = async (fields: Record<string, unknown>) =>
+            (await MongoAdapter.getInstance().findDocuments(linksCollection, linksSchema, { filter: conditions(fields), sort: { title: 1 } })).map((document) => document.title);
+
+        it('matches $eq / $ne / $in / $not on a referenceMultiple and on a list of them, also inside $or', async () => {
+            expect(await titles({ links: { $eq: T1 } })).toEqual(["A"]);
+            expect(await titles({ links: { $eq: other } })).toEqual(["A"]);
+            expect(await titles({ links: { $in: [T1, T2] } })).toEqual(["A", "B"]);
+            expect(await titles({ links: { $ne: T1 } })).toEqual(["B", "C"]);
+            expect(await titles({ links: { $not: { $in: [T2] } } })).toEqual(["A", "C"]);
+            expect(await titles({ links: { $exists: true } })).toEqual(["A", "B"]);
+            expect(await titles({ link: { $eq: T1 } })).toEqual(["A"]);
+            expect(await titles({ link: { $ne: T1 } })).toEqual(["B", "C"]);
+            expect(await titles({ $or: [{ links: { $eq: T2 } }, { link: { $eq: T1 } }] })).toEqual(["A", "B"]);
+            expect(await titles({ links: { $in: [] } })).toEqual([]);
+            // A list of plain references keeps matching element-wise.
+            expect(await titles({ refs: { $eq: T2 } })).toEqual(["B"]);
+
+            const adapter = MongoAdapter.getInstance();
+            expect(await adapter.countDocuments(linksCollection, linksSchema, conditions({ links: { $in: [T1, T2] } }))).toBe(2);
+            expect(await adapter.findDocumentIds(linksCollection, linksSchema, { filter: conditions({ links: { $eq: T2 } }) })).toHaveLength(1);
+        });
+
+        it('still stores and reads a referenceMultiple as its subdocument', async () => {
+            const [stored] = await mongoose.connection.collection(linksCollection).find({ title: "A" }).toArray();
+            expect(stored.link).toMatchObject({ _type: `Content__${targetsCollection}`, _model: targetsCollection });
+            expect(String(stored.link._objectId)).toBe("5e46457051e6aab371ec1001");
+            expect(stored.links.map((entry: { _type: string }) => entry._type)).toEqual([`Content__${targetsCollection}`, `Content__${collectionName}`]);
+        });
+
+        it('indexes the referenced id of a referenceMultiple and of a list of references, no other list', async () => {
+            await MongoAdapter.getInstance().awaitIndexBuild(linksCollection);
+            const indexes = (await mongoose.connection.collection(linksCollection).indexes()) as unknown as Array<{ name: string; key: Record<string, unknown> }>;
+            const byName = new Map(indexes.map((index) => [index.name, index.key]));
+
+            expect(byName.get('herp_link._objectId')).toEqual({ "link._objectId": 1 });
+            expect(byName.get('herp_links._objectId')).toEqual({ "links._objectId": 1 });
+            expect(byName.get('herp_refs')).toEqual({ refs: 1 });
+            expect([...byName.keys()].some((name) => name.startsWith('herp_tags'))).toBe(false);
+            expect(byName.has('herp_link')).toBe(false);
+        });
+
+        it('makes a unique referenceMultiple partial on its referenced id', async () => {
+            const uniqueCollection = 'testing__uniqueLink';
+            const schema = new Schema("BaseCollection").load({ owner: { ...anyRecord, name: "owner", unique: true } });
+            await MongoAdapter.getInstance().createSchema(uniqueCollection, schema, "main", { textIndex: false });
+            await MongoAdapter.getInstance().awaitIndexBuild(uniqueCollection);
+            const indexes = (await mongoose.connection.collection(uniqueCollection).indexes()) as unknown as Array<{ name: string; unique?: boolean; partialFilterExpression?: Record<string, unknown> }>;
+
+            expect(indexes.find((index) => index.name === 'herp_owner._objectId')).toMatchObject({
+                unique: true,
+                partialFilterExpression: { "owner._objectId": { $type: "objectId" } },
+            });
+        });
+
+        it('looks up the records whose referenceMultiple or list of them names the target', async () => {
+            const targets = await MongoAdapter.getInstance().findDocuments(targetsCollection, targetsSchema, { sort: { name: 1 } });
+            const linkedBy = (name: string, key: "linkedBy" | "mainLinkOf") =>
+                ((targets.find((target) => target.name === name)?.[key] ?? []) as Array<{ title: string }>).map((entry) => entry.title);
+
+            expect(linkedBy("T1", "linkedBy")).toEqual(["A"]);
+            expect(linkedBy("T2", "linkedBy")).toEqual(["B"]);
+            expect(linkedBy("T1", "mainLinkOf")).toEqual(["A"]);
+            expect(linkedBy("T2", "mainLinkOf")).toEqual([]);
+        });
+
+        it('leaves a soft-deleted record out of the backwards lists, on a list read and a single read alike', async () => {
+            const adapter = MongoAdapter.getInstance();
+            const gone = await adapter.createDocument(linksCollection, linksSchema.build({ title: "D", link: T1, links: [T1] }));
+            await adapter.deleteDocumentById(linksCollection, gone._hid as string);
+            const titlesOf = (entries: unknown) => ((entries ?? []) as Array<{ title: string }>).map((entry) => entry.title);
+
+            const targets = await adapter.findDocuments(targetsCollection, targetsSchema, { sort: { name: 1 } });
+            const listed = targets.find((target) => target.name === "T1");
+            expect(titlesOf(listed?.linkedBy)).toEqual(["A"]);
+            expect(titlesOf(listed?.mainLinkOf)).toEqual(["A"]);
+
+            const single = await adapter.findDocumentById(targetsCollection, T1, undefined, undefined, "main", targetsSchema);
+            expect(titlesOf(single.linkedBy)).toEqual(["A"]);
+            expect(titlesOf(single.mainLinkOf)).toEqual(["A"]);
         });
     });
 });

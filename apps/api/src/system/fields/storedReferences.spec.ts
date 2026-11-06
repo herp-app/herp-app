@@ -5,8 +5,8 @@ import { followedReference, isReferenceFieldType, storedReference } from "./stor
 
 /**
  * @file The hid a reference value is stored under, from its field definition alone: a single
- * reference takes its declared type with the given id, a referenceMultiple only a type it lists, an
- * asset slot only an asset, a backwards reference only its declared type; a write's preparation pass
+ * reference takes its declared type with the given id, a referenceMultiple only a type it lists (any
+ * content type when it lists none), an asset slot only an asset, a backwards reference only its declared type; a write's preparation pass
  * follows only what a record stores (never a backwards value, never a field that is no reference).
  * The reference field types are the list herp-types shares with the clients, no more and no less.
  */
@@ -40,6 +40,14 @@ describe("storedReference", () => {
         expect(storedReference(multiple, `${SECRET}.${HEX}`).refused).toMatch(/Content__prep__secret is not allowed/);
         expect(storedReference(multiple, { _type: SECRET, _objectId: HEX }).refused).toBeDefined();
         expect(storedReference(multiple, HEX).refused).toBeDefined();
+    });
+
+    it("takes a referenceMultiple that lists no type of any content type, and nothing else", () => {
+        for (const anyContent of [field("referenceMultiple"), field("referenceMultiple", { references: [] })]) {
+            expect(storedReference(anyContent, `${SECRET}.${HEX}`)).toEqual({ hid: `${SECRET}.${HEX}` });
+            expect(storedReference(anyContent, { _type: TYPE, _objectId: HEX })).toEqual({ hid: `${TYPE}.${HEX}` });
+            expect(storedReference(anyContent, `Entity.${HEX}`).refused).toMatch(/Entity is not allowed/);
+        }
     });
 
     it("takes an asset slot only of an asset", () => {

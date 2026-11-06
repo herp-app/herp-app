@@ -1,12 +1,12 @@
 import type { IField } from "./Field.js";
-import { hidHex, hidType, REFERENCE_FIELD_TYPES as SHARED_REFERENCE_FIELD_TYPES } from "herp-types";
+import { hidHex, hidType, parseContentType, REFERENCE_FIELD_TYPES as SHARED_REFERENCE_FIELD_TYPES } from "herp-types";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { isWalkable } from "../utils/valuePaths.js";
 
 /**
  * @file The hid a reference value is stored under, read from its field definition alone: a single
  * reference takes its declared type with the given id, a referenceMultiple only one of the types it
- * lists, an asset slot only an asset, a backwards reference only its declared type. What a write
+ * lists (any content type when it lists none), an asset slot only an asset, a backwards reference only its declared type. What a write
  * follows before it is stored (the preparation pass, see Schema.prepare) is judged by this, so it can
  * only reach the record the stored value names. A leaf module: the field classes use it, so it imports
  * no schema or field class. The list of reference field types comes from herp-types, which its
@@ -95,11 +95,20 @@ function listedTypes(field: IField): ReadonlyArray<string> {
 }
 
 /**
+ * Whether a referenceMultiple takes a record of `type`. A field that lists no type takes any content
+ * type, like referenceMultipleAccepts in herp-types.
+ */
+function referenceMultipleTakes(field: IField, type: string): boolean {
+    const listsNone = !Array.isArray(field.references) || field.references.length === 0;
+    return listsNone ? parseContentType(type) !== undefined : listedTypes(field).includes(type);
+}
+
+/**
  * The hid `value` names as the reference field `field` stores it, or why a write is refused:
  * - `reference`: the declared type with the given id, whatever type the value names (FieldReference
  *   rewrites a hid of another type the same way and reports it);
- * - `referenceMultiple`: the hid, when its type is one the field lists; any other is refused, as
- *   FieldReferenceMultiple refuses it;
+ * - `referenceMultiple`: the hid, when its type is one the field lists, or any content type when it
+ *   lists none; any other is refused, as FieldReferenceMultiple refuses it on a write;
  * - `asset`: the asset with the given id; a hid of another type is refused;
  * - `referenceBackwards`: the declared type with the given id; a hid of another type is refused. The
  *   value is virtual — the record does not store it.
@@ -117,7 +126,7 @@ export function storedReference(field: IField, value: unknown): IStoredReference
             return type ? { hid: `${type}.${id.hex}` } : {};
         }
         case "referenceMultiple":
-            return listedTypes(field).includes(id.type)
+            return referenceMultipleTakes(field, id.type)
                 ? { hid: `${id.type}.${id.hex}` }
                 : { refused: `The reference to the type ${id.type || "(none)"} is not allowed.` };
         case "asset":

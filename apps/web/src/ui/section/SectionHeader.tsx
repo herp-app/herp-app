@@ -4,6 +4,13 @@ import React, { useEffect, useRef } from "react"
 import MenuBreadcrumb from "../../components/menus/MenuBreadcrumb";
 import { styled } from "@mui/material/styles";
 import { useSectionPortal } from "./SectionPortalContext";
+import { useEmbeddedSection } from "./EmbeddedSection";
+
+/**
+ * @file Header of a page section: breadcrumb, title, subtitle and the action row (incl. the
+ * portal target for actions published from below). Embedded in another page it leaves the
+ * breadcrumb out and uses a smaller title.
+ */
 
 const HeaderRoot = styled("div")(({theme}) => ({
     width: "100%",
@@ -26,15 +33,16 @@ type Props = {
 
 export default function SectionHeader (props: Props) {
     const { title, subtitle, actions, actionsLeft, avatar } = props;
+    const embedded = useEmbeddedSection();
 
     return <HeaderRoot>
-        <MenuBreadcrumb />
+        {!embedded && <MenuBreadcrumb />}
 
         <Box display="flex">
             <Box flexGrow={1} display="flex" alignItems="center" gap={1}>
                 {avatar}
                 <Box>
-                    <Typography variant="h4" component="h1" sx={{fontSize: "1.75rem"}}>
+                    <Typography variant={embedded ? "h6" : "h4"} component={embedded ? "h2" : "h1"} sx={embedded ? undefined : {fontSize: "1.75rem"}}>
                         {title}
                     </Typography>
                     {subtitle && <Typography variant="subtitle2" gutterBottom>

@@ -1,8 +1,8 @@
-_hid: Field__enumeration.6adbdc479fb2f98c406f23cf
+_hid: Field__enumeration.6ae1b23ba66e824924e7b052
 type: field
 fieldType: enumeration
 bundle: Bundle.6adbdc445f549b792fddbfa1
-name: mailboxSmtpSecurity
+name: sendAccountSecurity
 label: SMTP security
 description: How the connection to the server is encrypted
 optional: false

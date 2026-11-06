@@ -1,3 +1,6 @@
+# A conversation: its dates, how many mails, and the timeline of its mails and comments. Its actions
+# answer the latest mail and link records to every mail. Its mailboxes are not shown: as references they
+# would load the mailbox records with their IMAP login into the browser.
 _hid: Display.6adbdc503837a14989bc7e50
 type: display
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -7,6 +10,9 @@ description: A conversation with its mails and the comments on it in one timelin
 defaultFieldDesign: boxWhenLabeled
 entity: Entity.6adbdc45649cce8592c296ca
 headerTitle: '{{context(contentValues:/threadSubject;defaultValue:-)}}'
+actions:
+  - Menu.6ae9e94686d96cdf0dcb233f
+  - Menu.6ae3a06e58e2ee957d79120d
 layouts:
   - layout: Layout.70866b7a6a08f4edbfecbce8
     slots:
@@ -18,6 +24,10 @@ layouts:
         element:
           field:
             fieldReference: Field__date.6adbdc4d98548469b12b5955
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__number.6ae9e944473ddfca126f2101
       - slotId: main
         element:
           timeline:

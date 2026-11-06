@@ -6,4 +6,4 @@ name: mailboxActive
 label: Active
 optional: false
 defaultValue: true
-description: An inactive mailbox sends nothing
+description: An inactive mailbox sends and receives nothing

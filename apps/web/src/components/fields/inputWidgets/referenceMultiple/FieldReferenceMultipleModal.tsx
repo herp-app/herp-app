@@ -1,28 +1,36 @@
-import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
+import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { ReactNode } from 'react';
+import type { ReferenceCandidate } from './referenceMultipleTargets';
 import {
     Box,
     Button,
+    Chip,
     InputAdornment,
     List,
     ListItemButton,
     ListItemText,
+    ListSubheader,
     TextField,
     Typography,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Modal } from '../../../../app/modal/Modal';
 import { getHid, getLabel } from '../../../../utils/helper';
-import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
-import useDebouncedValue from '../../../../utils/useDebouncedValue';
+import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 import { useT } from '../../../translation/Translation';
-import getRestPath from '../../../../utils/getRestPath';
-import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../FieldUtils';
+import ReferenceTypeLabel from './ReferenceTypeLabel';
+import useReferenceCandidates from './useReferenceCandidates';
+import { referenceTypeOf, referenceTypes } from './referenceMultipleTargets';
 
 /**
- * @file Modal picker widget for referenceMultiple fields: pick the type on the left, search and pick an item on the right.
+ * @file Modal picker of a reference-multiple field: a button showing the current record (with its
+ * entity label) opens a modal to pick another. A field listing its `references` shows them as a
+ * type column (entity labels) next to the records of the chosen type; a field listing none accepts
+ * any content entity and searches records across all search-enabled entities instead. The current
+ * record is read quietly: one the editor may not read shows as "No access to this record.".
  */
 
 interface IFieldReferenceMultipleModalConfiguration extends IValues {
@@ -33,13 +41,13 @@ interface IFieldReferenceMultipleModalConfiguration extends IValues {
  * Modal picker for `referenceMultiple` fields. Renders a button that
  * shows the current selection's label (or "Pick…" when empty). Clicking
  * opens a modal:
- *   - Left column: type selector — one entry per `field.references[i].type`.
- *     Items for a type are loaded lazily on first selection.
- *   - Right column: search field + scrollable list of items for the
- *     currently picked type. Click an item to select it; the selection is
- *     held inside the modal until "Apply" is clicked.
- *   - "Apply" takes the staged selection and closes the modal.
- *   - The close icon throws the staged change away.
+ *   - With `references`: a left column with one entry per type (its entity
+ *     label); the right column lists the records of the picked type with a
+ *     search field.
+ *   - Without `references` (any content entity): one search field; the hits
+ *     of all search-enabled entities are grouped under their entity labels.
+ *   - Click an item to stage it; "Apply" takes it over and closes the
+ *     modal, closing without applying discards the staged change.
  *
  * The current value is normalised to a hid string the same way
  * `FieldReferenceMultipleDefault` does — values can arrive as populated
@@ -47,20 +55,23 @@ interface IFieldReferenceMultipleModalConfiguration extends IValues {
  */
 function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFieldReferenceMultiple, IFieldWidget<IFieldReferenceMultipleModalConfiguration>>) {
     const t = useT();
-    const { value, initialValue, field, onChange, onBlur, widget, formConfiguration } = props;
+    const { value, field, onChange, onBlur, widget, formConfiguration } = props;
 
-    const references = (field as IFieldReferenceMultiple).references ?? [];
+    const types = useMemo(() => referenceTypes(field), [field]);
+    const anyType = types.length === 0;
     const labelField = widget?.configuration?.labelField;
 
     const valueHid = value ? getHid(value) : undefined;
-    const initialValueHid = initialValue ? getHid(initialValue) : undefined;
+    const valueType = referenceTypeOf(valueHid);
 
     // Resolve the current value's label so the trigger button shows
-    // something meaningful before any list is fetched.
-    const { data: currentContent } = useContentById<IValues>(initialValueHid);
+    // something meaningful before any list is fetched. The link may point at a
+    // record the editor cannot read: an expected answer (quiet 403, not retried).
+    const { data: currentContent, error: currentError } = useContentById<IValues>(valueHid, undefined, { meta: QUIET_FORBIDDEN.meta });
+    const currentForbidden = currentError?.response?.status === 403;
 
     const [open, setOpen] = useState(false);
-    const [activeType, setActiveType] = useState<string | undefined>(() => references[0]?.type);
+    const [activeType, setActiveType] = useState<string | undefined>(() => types[0]);
     const [search, setSearch] = useState('');
     const [stagedSelection, setStagedSelection] = useState<string | undefined>(valueHid);
 
@@ -70,59 +81,37 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
     useEffect(() => {
         if (!open) return;
         setStagedSelection(valueHid);
-        setActiveType(references[0]?.type);
+        setActiveType(types[0]);
         setSearch('');
     }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const listPath = activeType ? getRestPath(activeType) : undefined;
+    const listedTypes = useMemo(() => (activeType ? [activeType] : []), [activeType]);
+    const { candidates, loading, term } = useReferenceCandidates({
+        types: listedTypes,
+        anyType,
+        term: search,
+        labelField,
+        enabled: open,
+    });
 
-    // Server-side search: each type's list is fetched capped (default limit),
-    // so items beyond the cap are unreachable by the client-side filter below.
-    // The debounced term goes to the server as a `$regex` on the label
-    // field(s) — resolved PER TARGET TYPE: the widget's configured labelField
-    // wins; without one the field(s) are auto-derived from that type's loaded
-    // items (the same auto label keys getLabel displays), latched per type
-    // against zero-hit oscillation. The term changes the query key, so
-    // react-query refetches the active type's list.
-    const debouncedSearch = useDebouncedValue(search.trim(), 300);
-    const [autoLabelFields, setAutoLabelFields] = useState<Record<string, string>>({});
-    const requestFilter = useMemo<IFilter | undefined>(() => activeType
-        ? buildReferenceSearchFilter({
-            term: debouncedSearch,
-            labelField: labelField ?? autoLabelFields[activeType],
-        })
-        : undefined, [activeType, debouncedSearch, labelField, autoLabelFields]);
-
-    const { data: list, isFetching } = useContent<IValues>(open ? listPath : undefined, requestFilter ? { filter: requestFilter } : undefined);
-
-    // Derive/refresh the active type's auto search field from its unsearched
-    // page — latched (never un-derived) so a zero-hit search cannot oscillate
-    // the fetches; the helper returns the previous map unchanged when nothing
-    // new is derivable, so the state settles without re-render loops.
-    useEffect(() => {
-        if (!activeType || labelField || debouncedSearch) {
-            return;
-        }
-        setAutoLabelFields(prev => deriveTypeSearchLabelFields(prev, [{ type: activeType, data: list?.data }]));
-    }, [activeType, labelField, debouncedSearch, list]);
-
-    // Client-side filtering stays as a complement: it gives instant feedback
-    // while the debounce is pending and covers nested/populated label paths
-    // the server-side `$regex` cannot match.
-    const visibleItems = useMemo<IValues[]>(() => {
-        const arr = list?.data ?? [];
-        if (!search) return arr;
+    // Client-side filtering complements the listed types' server search: it gives instant
+    // feedback while the debounce is pending and covers nested/populated label paths the
+    // server-side `$regex` cannot match. The cross-entity search matches outside the label too,
+    // so its hits stay as they are.
+    const visibleItems = useMemo<ReferenceCandidate[]>(() => {
+        if (anyType || !search) return candidates;
         const s = search.toLowerCase();
-        return arr.filter((item) => getLabel(item, labelField).toLowerCase().includes(s));
-    }, [list, search, labelField]);
+        return candidates.filter((item) => item.name.toLowerCase().includes(s));
+    }, [anyType, candidates, search]);
 
     const triggerLabel = useMemo(() => {
-        if (currentContent && initialValueHid) {
-            return getLabel(currentContent, labelField) || initialValueHid;
+        if (currentContent && valueHid && getHid(currentContent) === valueHid) {
+            return getLabel(currentContent, labelField) || valueHid;
         }
+        if (valueHid && currentForbidden) return t('No access to this record.');
         if (valueHid) return valueHid;
         return t('Pick…');
-    }, [currentContent, initialValueHid, valueHid, labelField, t]);
+    }, [currentContent, currentForbidden, valueHid, labelField, t]);
 
     const handleApply = () => {
         const next = stagedSelection ?? null;
@@ -135,6 +124,37 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
         setStagedSelection(undefined);
     };
 
+    const emptyText = anyType
+        ? (term ? t('No matching items.') : t('Type to search records…'))
+        : (search ? t('No matching items.') : t('No items of this type.'));
+
+    const renderItem = (item: ReferenceCandidate, secondary?: ReactNode) => (
+        <ListItemButton
+            key={item.value}
+            selected={item.value === stagedSelection}
+            onClick={() => setStagedSelection(item.value)}
+        >
+            <ListItemText
+                primary={item.name || item.value}
+                secondary={secondary}
+                primaryTypographyProps={{ variant: 'body2' }}
+                secondaryTypographyProps={{ variant: 'caption' }}
+            />
+        </ListItemButton>
+    );
+
+    // The hits of the cross-entity search, under a header per entity (they arrive contiguous per type).
+    const renderGroupedItems = () => visibleItems.map((item, index) => (
+        <Fragment key={item.value}>
+            {(index === 0 || visibleItems[index - 1].type !== item.type) && (
+                <ListSubheader sx={{ lineHeight: '28px', fontSize: '0.75rem', fontWeight: 600 }}>
+                    <ReferenceTypeLabel type={item.type} />
+                </ListSubheader>
+            )}
+            {renderItem(item)}
+        </Fragment>
+    ));
+
     return (
         <Box sx={{ my: 1 }}>
             <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.5 }}>
@@ -145,9 +165,17 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
                 size="small"
                 disabled={isFieldInputDisabled(field, formConfiguration)}
                 onClick={() => setOpen(true)}
-                sx={{ textTransform: 'none', justifyContent: 'flex-start', maxWidth: '100%' }}
+                sx={{ textTransform: 'none', justifyContent: 'flex-start', maxWidth: '100%', gap: 1 }}
                 fullWidth
             >
+                {valueType && (anyType || types.length > 1) && (
+                    <Chip
+                        size="small"
+                        variant="outlined"
+                        label={<ReferenceTypeLabel type={valueType} />}
+                        sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0 }}
+                    />
+                )}
                 <Typography
                     variant="body2"
                     sx={{
@@ -169,31 +197,34 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
             <Modal open={open} label={t(field.label)} size="md" onApply={handleApply} onClose={() => setOpen(false)}>
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                 <Box sx={{ display: 'flex', height: 480 }}>
-                    <Box sx={{ width: 200, borderRight: 1, borderColor: 'divider', overflow: 'auto' }}>
-                        <List dense disablePadding>
-                            {references.map((ref) => (
-                                <ListItemButton
-                                    key={ref.type}
-                                    selected={ref.type === activeType}
-                                    onClick={() => {
-                                        setActiveType(ref.type);
-                                        setSearch('');
-                                    }}
-                                >
-                                    <ListItemText
-                                        primary={ref.type}
-                                        primaryTypographyProps={{ variant: 'body2' }}
-                                    />
-                                </ListItemButton>
-                            ))}
-                        </List>
-                    </Box>
+                    {!anyType && (
+                        <Box sx={{ width: 200, borderRight: 1, borderColor: 'divider', overflow: 'auto' }}>
+                            <List dense disablePadding>
+                                {types.map((type) => (
+                                    <ListItemButton
+                                        key={type}
+                                        selected={type === activeType}
+                                        onClick={() => {
+                                            setActiveType(type);
+                                            setSearch('');
+                                        }}
+                                    >
+                                        <ListItemText
+                                            primary={<ReferenceTypeLabel type={type} />}
+                                            primaryTypographyProps={{ variant: 'body2' }}
+                                        />
+                                    </ListItemButton>
+                                ))}
+                            </List>
+                        </Box>
+                    )}
                     <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                         <Box sx={{ p: 1, borderBottom: 1, borderColor: 'divider' }}>
                             <TextField
                                 size="small"
                                 fullWidth
-                                placeholder={t('Search…')}
+                                autoFocus={anyType}
+                                placeholder={anyType ? t('Search records…') : t('Search…')}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 InputProps={{
@@ -206,36 +237,20 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
                             />
                         </Box>
                         <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                            {isFetching && (
+                            {loading && (
                                 <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
                                     {t('Loading…')}
                                 </Typography>
                             )}
-                            {!isFetching && visibleItems.length === 0 && (
+                            {!loading && visibleItems.length === 0 && (
                                 <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
-                                    {search ? t('No matching items.') : t('No items of this type.')}
+                                    {emptyText}
                                 </Typography>
                             )}
                             <List dense disablePadding>
-                                {visibleItems.map((item) => {
-                                    const id = String(item._hid);
-                                    const label = getLabel(item, labelField) || id;
-                                    const isStaged = id === stagedSelection;
-                                    return (
-                                        <ListItemButton
-                                            key={id}
-                                            selected={isStaged}
-                                            onClick={() => setStagedSelection(id)}
-                                        >
-                                            <ListItemText
-                                                primary={label}
-                                                secondary={id}
-                                                primaryTypographyProps={{ variant: 'body2' }}
-                                                secondaryTypographyProps={{ variant: 'caption' }}
-                                            />
-                                        </ListItemButton>
-                                    );
-                                })}
+                                {anyType
+                                    ? renderGroupedItems()
+                                    : visibleItems.map((item) => renderItem(item, item.value))}
                             </List>
                         </Box>
                     </Box>

@@ -1,5 +1,5 @@
 import type { ISchemaSearchConfig } from "herp-types";
-import { isHidOfType, parseContentType } from "herp-types";
+import { isHidOfType, parseContentType, referenceMultipleAcceptsAnyContent } from "herp-types";
 import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
 import ContentService from "../content/ContentService.js";
@@ -9,6 +9,8 @@ import { consoleLog } from "../utils/helper.js";
 /**
  * @file The reference graph of the search index: for each content type, the search-enabled
  * entities (and field paths) that reference it, so a change re-indexes everything embedding it.
+ * A list of references refers at the list's path; a referenceMultiple naming no type refers to
+ * every content type.
  */
 
 /** A field on a (search-enabled) entity that references another content type. */
@@ -22,24 +24,45 @@ export interface Referrer {
 interface ReferenceFieldLike {
     fieldType?: string;
     reference?: { type?: string };
-    references?: Array<{ type?: string }>;
+    /** Unset or empty on a referenceMultiple: any content type. */
+    references?: Array<{ type: string }>;
+    /** The item definition of a `multiple` (a hid string while unresolved). */
+    items?: unknown;
 }
 
-/** The content types a reference field definition points at (forward references only). */
+/** The field that holds the references: a list's item definition, else the field itself. */
+function referenceHolder(field: ReferenceFieldLike): ReferenceFieldLike {
+    return field.fieldType === "multiple" && typeof field.items === "object" && field.items !== null
+        ? field.items as ReferenceFieldLike
+        : field;
+}
+
+/**
+ * The content types a reference field definition points at (forward references only); a list of
+ * references points where its items do. Empty for a referenceMultiple naming no type — see
+ * {@link referencesAnyContent}.
+ */
 export function referenceTargets(field: ReferenceFieldLike): string[] {
-    switch (field.fieldType) {
+    const holder = referenceHolder(field);
+    switch (holder.fieldType) {
         case "reference": {
-            const type = field.reference?.type;
+            const type = holder.reference?.type;
             return typeof type === "string" ? [type] : [];
         }
         case "referenceMultiple": {
-            const refs = field.references;
+            const refs = holder.references;
             return Array.isArray(refs) ? refs.map((r) => r?.type).filter((t): t is string => typeof t === "string") : [];
         }
         // referenceBackwards is virtual (computed via lookup), not a stored inline value.
         default:
             return [];
     }
+}
+
+/** Whether a field definition (or a list's items) is a referenceMultiple naming no type: it can point at any content type. */
+export function referencesAnyContent(field: ReferenceFieldLike): boolean {
+    const holder = referenceHolder(field);
+    return holder.fieldType === "referenceMultiple" && referenceMultipleAcceptsAnyContent(holder.references);
 }
 
 /** Parse a `Content__<bundle>__<entity>` reference target (the herp-types hid module's parser). */
@@ -55,6 +78,8 @@ export default class ReferenceGraphService {
     private static _instance: ReferenceGraphService;
 
     private readonly _edges = new Map<string, Referrer[]>();
+    /** Referrers through a referenceMultiple naming no type — they refer to every content type. */
+    private _anyContentReferrers: Referrer[] = [];
     private _maxLevel = 1;
 
     public static getInstance(): ReferenceGraphService {
@@ -67,6 +92,7 @@ export default class ReferenceGraphService {
     /** (Re)build the graph from the search-enabled entities' schemas. */
     public build(): void {
         this._edges.clear();
+        this._anyContentReferrers = [];
         let maxLevel = 1;
 
         for (const entity of EntityService.getInstance().getEntities().data) {
@@ -92,8 +118,14 @@ export default class ReferenceGraphService {
                 consoleLog(`Search: skipping reference graph for ${bundle}/${entity.name} — content schema unavailable (entity is search.enabled but its schema failed to build)`, e);
                 continue;
             }
+            // eachFieldDeep hands over a list but not its items; referenceTargets reads them.
             eachFieldDeep(schema, (path, _fieldName, field) => {
-                for (const target of referenceTargets(field as unknown as ReferenceFieldLike)) {
+                const definition = field as unknown as ReferenceFieldLike;
+                if (referencesAnyContent(definition)) {
+                    this._anyContentReferrers.push({ bundle, entity: entity.name, fieldPath: path.join(".") });
+                    return;
+                }
+                for (const target of referenceTargets(definition)) {
                     const parsed = parseContentType(target);
                     if (!parsed) {
                         continue;
@@ -110,9 +142,9 @@ export default class ReferenceGraphService {
         consoleLog(`Search: reference graph built (${this._edges.size} referenced type(s), max populate level ${maxLevel})`);
     }
 
-    /** Search-enabled entities that reference the given content type. */
+    /** Search-enabled entities that reference the given content type (through a field naming it, or one naming no type). */
     public referrersOf(bundle: string, entity: string): Referrer[] {
-        return this._edges.get(`${bundle}__${entity}`) ?? [];
+        return [...this._edges.get(`${bundle}__${entity}`) ?? [], ...this._anyContentReferrers];
     }
 
     /** Highest populateByLevel across enabled entities — the reverse-cascade bound. */

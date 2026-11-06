@@ -4,6 +4,11 @@ import { DisplayProvider } from "./DisplayContext"
 import DisplayFieldsLayer from "./DisplayFieldsLayer"
 import { DataContextProvider, useDataContextClear, useDataContextSet } from "../../app/dataContext/DataContext";
 
+/**
+ * @file `Display`: renders a record through its Display configuration, in a data-context scope of
+ * its own that holds the record as `contentValues` while the display is mounted.
+ */
+
 type Props = {
     schema: ISchema;
     layouts?: LayoutField;
@@ -55,13 +60,14 @@ export default function Display(props: Props) {
 function DisplayPublishContext({ schema, values }: { schema: ISchema; values: IValues }) {
     const [setContext] = useDataContextSet("contentValues");
     const clearContext = useDataContextClear("contentValues");
+    // Set again whenever the record changes (a live update of a timeline entry, a refetch).
     useEffect(() => {
         setContext(values, schema);
-        // Microtask-defer the clear — see the longer note in earlier
-        // iterations of this file. Synchronous atom-writes during the
-        // unmount commit raced with MUI portal cleanup in surrounding
-        // subtrees.
-        return () => { queueMicrotask(clearContext); };
-    }, [values, schema]);
+    }, [values, schema, setContext]);
+    // Cleared on unmount only. The clear is deferred to a microtask: synchronous atom writes
+    // during the unmount commit raced with MUI portal cleanup in surrounding subtrees. In the
+    // same effect as the set, that deferred clear ran after the next set and left the display
+    // without its record after every change of its values.
+    useEffect(() => () => { queueMicrotask(clearContext); }, [clearContext]);
     return null;
 }

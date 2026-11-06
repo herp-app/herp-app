@@ -86,7 +86,9 @@ import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
 
 /**
  * @file Content resolver: permission-checked reading, searching, creating, updating and
- * deleting of records, their history, bulk operations and effective dynamic schemas. A record's
+ * deleting of records, their history, bulk operations and effective dynamic schemas. An update
+ * without a version is the platform's own choice (a workflow's bookkeeping) or a caller's request
+ * that only the special permission `Special__content__skipVersion` grants. A record's
  * label (`_label`) is resolved through the reader's projection, like the record itself. A write
  * judges, validates and stores a record its payload carries populated exactly as that record's
  * hid; no request data is ever staged in the shared Resolver cache (only server code's own builds
@@ -201,6 +203,9 @@ const SEARCH_TEXT_CAP = 1000;
 /** Rows of one list page whose references resolve at the same time. */
 const POPULATE_CONCURRENCY = 10;
 
+/** The special permission a caller needs to ask for an update without a version (`requestedSkipVersion`). */
+const SKIP_VERSION_FLAG = "Special__content__skipVersion";
+
 /**
  * The highest populateLevel a content read takes. The read mask and the credential walk stop at a
  * depth (MAX_VALUE_DEPTH) that a deep level reaches. The REST content routes refuse a higher level
@@ -253,6 +258,24 @@ class ContentResolver {
             type: "allow",
             schema: "Special__content__createdFields",
             actions: ["create"]
+        }));
+
+        // An update that records no version (the REST `skipVersion` flag, see updateContent): for
+        // apps doing bookkeeping writes, such as a record's summary fields, without a version per
+        // write. Both shapes like the createdFields override: the role editor's and the flat
+        // literal app manifests declare. Seeded on no role.
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to update content without recording a version`,
+            type: "allow",
+            schema: "Special",
+            fields: ["content", "skipVersion"],
+            actions: ["update"]
+        }));
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to update content without recording a version`,
+            type: "allow",
+            schema: SKIP_VERSION_FLAG,
+            actions: ["update"]
         }));
 
         // The administrator grant the installation seeds on the Admin role: PermissionChecker
@@ -834,6 +857,11 @@ class ContentResolver {
      * skipped (`hasAccess()` gate); its read-filter (`getFilter()`) plus — for tenant-scoped
      * entities — the tenant filter are merged with the caller filter into that type's query.
      * No denormalized `_acl`, so permission changes take effect immediately.
+     *
+     * The free text can be restricted to attribute paths (`searchOn`, only those the viewer may
+     * read — a restriction that leaves none answers empty rather than searching everything),
+     * require every query word (`matchAllWords`), and return each hit's relevance (`withScore`,
+     * cut off by `minScore`).
      */
     public async search(args: {
         user: User;
@@ -849,6 +877,14 @@ class ContentResolver {
         facets?: Array<string>;
         /** Per-type page size: interleaved hits and a total per type instead of one ranked page (see SearchCommonQuery). */
         perType?: number;
+        /** Attribute paths (leaf paths) the free text is matched in; every searchable attribute when absent. */
+        searchOn?: Array<string>;
+        /** Every query word must match; by default the engine drops trailing words until something matches. */
+        matchAllWords?: boolean;
+        /** Hits whose relevance (0..1) is below this are left out. */
+        minScore?: number;
+        /** Return each hit's relevance (0..1) as `_score`. */
+        withScore?: boolean;
     }): Promise<SearchResult & { displays?: Record<string, string> }> {
         const roles = await args.user.getRoles();
         const viewer = viewerOf(args.user, roles);
@@ -898,10 +934,16 @@ class ContentResolver {
         }
 
         // A highlight returns the indexed text of its path and a facet its values, so neither may
-        // reach a value the viewer cannot read; nor may the order (see `presentablePaths`).
+        // reach a value the viewer cannot read; nor may the order (see `presentablePaths`), nor the
+        // paths the free text is matched in (a hit would tell the field's value apart).
         const nestedHidden = nestedHiddenFieldNames(viewer, (type) => SchemaService.getInstance().getSchemaGeneric(type));
         const sortable = new Set(presentablePaths(args.sort?.map((entry) => entry.field), blocked, nestedHidden));
         const sort = args.sort?.filter((entry) => sortable.has(entry.field));
+        const searchOn = args.searchOn?.length ? presentablePaths(args.searchOn, blocked, nestedHidden) : undefined;
+        if (searchOn && searchOn.length === 0) {
+            // Every requested path was left out: never fall back to the unrestricted search.
+            return { hits: [], total: 0, page: args.page ?? 1 };
+        }
         const result = await SearchService.getInstance().search(typeQueries, {
             q: args.q,
             sort: sort?.length ? sort : undefined,
@@ -910,6 +952,11 @@ class ContentResolver {
             highlight: presentablePaths(args.highlight, blocked, nestedHidden),
             facets: presentablePaths(args.facets, blocked, nestedHidden),
             perType: args.perType,
+            searchOn,
+            matchAllWords: args.matchAllWords,
+            // The engine refuses a threshold outside 0..1 (and the failure would read as no hits).
+            minScore: args.minScore === undefined ? undefined : Math.min(1, Math.max(0, args.minScore)),
+            withScore: args.withScore,
         });
         return Object.keys(displays).length > 0 ? { ...result, displays } : result;
     }
@@ -1276,15 +1323,30 @@ class ContentResolver {
     public async updateContent(args: {
         user: User, bundle: string, entity: string, id: string, content: Partial<IContent>, tenant?: string,
         /** Record no version for this write (see IContentEvent.skipVersion) — for bookkeeping a
-         *  workflow writes back, never for an edit a user made. */
+         *  workflow writes back, never for an edit a user made. Trusted: set by the platform's own
+         *  callers (a workflow's Update node), never from a request. */
         skipVersion?: boolean,
+        /** A caller's request to record no version for this write (REST `?skipVersion=true`):
+         *  honoured only when the user holds `Special__content__skipVersion` with `update`,
+         *  refused with a PermissionError otherwise. */
+        requestedSkipVersion?: boolean,
     }): Promise<IValues> {
-        const {user, bundle, entity, id, content, tenant, skipVersion} = args;
+        const {user, bundle, entity, id, content, tenant, requestedSkipVersion} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
+            actions: ["update"]
+        });
+
+        // Checked in the flat shape (like the createdFields override): a role entry in the role
+        // editor's `Special` shape is read as this flag, and no other grant — `Content: all`
+        // included — covers it; only an allowed administrator grant does.
+        const permissionSkipVersion = PermissionService.getInstance().createPermission({
+            label: `Permissions to update content without recording a version`,
+            type: "allow",
+            schema: SKIP_VERSION_FLAG,
             actions: ["update"]
         });
 
@@ -1310,6 +1372,13 @@ class ContentResolver {
         // let a client bypass the deny by simply omitting the filtered field. An
         // own grant (updateOwn) is judged on the stored owner the same way.
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, loadedContent, viewer);
+
+        // A caller asking for no version is refused before anything is written unless they hold
+        // the special permission; the platform's own skipVersion needs none.
+        if (requestedSkipVersion) {
+            PermissionService.getInstance().checkPermissionStrict(permissionSkipVersion, roles, loadedContent, viewer);
+        }
+        const skipVersion = args.skipVersion === true || requestedSkipVersion === true;
 
         // Tenant scope check — only content from the active tenant may be updated.
         const isTenantsEntity = bundleName === "system" && entity === "tenants";

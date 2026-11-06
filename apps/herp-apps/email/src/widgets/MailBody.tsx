@@ -3,8 +3,8 @@ import type { DisplayWidgetProps } from "herp-widget";
 
 /**
  * @file The `mailBody` display widget: a mail's plain-text part with its line
- * breaks, which the core's default string display collapses. The stored html
- * is not shown in herp — its `cid:` images resolve nowhere here.
+ * breaks, which the core's default string display collapses. The html a mail
+ * came with is shown by `mailHtmlBody`, which falls back to this one.
  */
 
 export default function MailBody(props: DisplayWidgetProps<string | null>) {

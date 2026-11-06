@@ -14,6 +14,7 @@ import EntityService from "../entities/EntityService.js";
 import Resolver from "../resolver/Resolver.js";
 import { populateByLevel } from "../schemas/SchemaUtils.js";
 import Filter from "../filters/Filter.js";
+import FilterService from "../filters/FilterService.js";
 import { isOfType } from "../utils/helper.js";
 import EventLogService from "../eventLogs/EventLogService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
@@ -35,7 +36,8 @@ import type { IWriteExpectation } from "../../adapters/StorageAdapter.js";
  * created: an update's re-validation and every read leave an absent value absent. A default added
  * later reaches the older records through a setDefault migration. A read builds what the database
  * returned with `primeResolver`: the records the storage populated and the backwards lookups are
- * staged in the Resolver cache, so populating them afterwards reads none of them again.
+ * staged in the Resolver cache, so populating them afterwards reads none of them again. A schema
+ * rebuilt at runtime drops the filter schemas built from its old fields.
  */
 
 /**
@@ -161,6 +163,8 @@ class ContentService {
 
         // SchemaService keyed by schema.name — same name overwrites the previous generic.
         SchemaService.getInstance().setSchemaGeneric(newSchema);
+        // The filter schemas were built from the old fields.
+        FilterService.getInstance().forget(newSchema.name);
 
         // Deregister + re-register the mongoose model. Mongoose throws
         // OverwriteModelError on a second `model(name, …)` call otherwise.

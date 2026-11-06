@@ -31,6 +31,13 @@ import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { getEntityFormOverrides } from "./entityFormOverrides";
 import { useRevealOnce } from "../../components/forms/SensitiveValueRevealDialog";
 import { recordCapabilities, useReadOnlyFields } from "../../components/forms/readOnlyFields";
+import { useEmbeddedSection } from "../../ui/section/EmbeddedSection";
+
+/**
+ * @file The form page of a menu: create or edit a record with the form's layout, save, "Save &
+ * Back", the form's own actions, prefill, out-of-sync reload and read-only states. Embedded in
+ * another page (a list + detail pane) it leaves "Save & Back" out — back would leave that page.
+ */
 
 type Props = {
     form: {
@@ -106,6 +113,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // shown until the user closes the dialog.
     const { reveal, revealDialog } = useRevealOnce();
     const { backOne, promoteToEdit } = useTabNavigate();
+    const embedded = useEmbeddedSection();
     let [searchParams] = useSearchParams();
 
     // Refetch server values and re-seed the form atoms (discards local edits).
@@ -260,7 +268,11 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const baseLayout = (configuration?.actionLayout && configuration.actionLayout.length > 0)
         ? configuration.actionLayout
         : ["save", "saveBack", ...customHids];
-    const finalLayout = [...baseLayout, ...customHids.filter((h) => !baseLayout.includes(h))];
+    // Embedded, "Save & Back" becomes "Save" (back would leave the host page) — once, so a layout
+    // with both keeps one save button, and one with only "Save & Back" keeps a way to save.
+    const finalLayout = [...baseLayout, ...customHids.filter((h) => !baseLayout.includes(h))]
+        .map((token) => (embedded && token === "saveBack" ? "save" : token))
+        .filter((token, index, all) => token !== "save" || all.indexOf("save") === index);
 
     const headerActionNodes = finalLayout.map((token) => {
         if (token === "save") return saveButton;

@@ -1,0 +1,7 @@
+_hid: FieldWidget.6ae1b2469bdc2f8c61edd7a2
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAttachmentList
+label: Mail attachments
+widgetType: FieldWidgetType.6ae1b2463bf1c7195297c7e6
+configuration: {}

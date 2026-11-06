@@ -3,7 +3,7 @@ type: form
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailboxForm
 label: Mailbox
-description: The sender address and the SMTP account mails go out through
+description: The address, the send account it sends with and the IMAP login it receives with
 entity: Entity.6adbdc449f6155467e479896
 layouts:
   - layout: Layout.69bbb7886e7748fad098bdf1
@@ -27,15 +27,19 @@ layouts:
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.6adbdc46979546104ccfee4a
+            fieldReference: Field__reference.6ae1b240815b467a68db2ec1
       - slotId: left
         element:
           field:
-            fieldReference: Field__number.6adbdc46ad26950514a0929b
+            fieldReference: Field__string.6ae1b2404f6b762bf8880290
       - slotId: left
         element:
           field:
-            fieldReference: Field__enumeration.6adbdc479fb2f98c406f23cf
+            fieldReference: Field__number.6ae1b241757d9c7e49581433
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.6ae1b241925c6383281770b5
       - slotId: left
         element:
           field:
@@ -43,11 +47,19 @@ layouts:
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.6adbdc47882c3bb731a0a360
+            fieldReference: Field__secret.6aed93280d8def1167a19bdb
       - slotId: right
         element:
           field:
             fieldReference: Field__boolean.6adbdc46dc37e4678eaf7dc3
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6ae1b241067307c6cb6a6bb8
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6ae1b2420a63acf5a090f6aa
       - slotId: right
         element:
           field:

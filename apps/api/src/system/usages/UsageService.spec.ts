@@ -13,6 +13,12 @@ import Filter from "../filters/Filter.js";
 import Schema from "../schemas/Schema.js";
 import UsageService from "./UsageService.js";
 
+/**
+ * @file Tests of UsageService: the reference sites of a content type (references, assets, lists,
+ * documents, a referenceMultiple naming no type as a site of every content type, dynamic document
+ * values) and the system-level usage count, static and dynamic sites alike.
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /** Registered (FieldService) fields a document may reference by hid string. */
@@ -154,6 +160,26 @@ describe("UsageService", () => {
 
             const customerSites = UsageService.getInstance().collectReferenceSites("Content__crm__customers");
             expect(customerSites.map(site => site.path)).toEqual(["customer"]);
+        });
+
+        it("takes a referenceMultiple naming no type as a site of every content type, alone or as a list's items", () => {
+            const anyRecord = { type: "field" as const, bundle: BUNDLE, name: "link", label: "Link", fieldType: "referenceMultiple" as const, optional: true };
+            const mailSchema = new Schema("Content__mail__mails").load({
+                link: anyRecord,
+                links: { type: "field", bundle: BUNDLE, name: "links", label: "Links", fieldType: "multiple", optional: true, items: anyRecord },
+                customerLinks: {
+                    type: "field", bundle: BUNDLE, name: "customerLinks", label: "Customer links", fieldType: "multiple", optional: true,
+                    items: { ...anyRecord, references: [{ type: "Content__crm__customers" }] },
+                },
+            });
+            jest.spyOn(ContentService.getInstance(), "getContentSchemaByName")
+                .mockReturnValue(mailSchema as unknown as ContentSchema);
+
+            const paths = (targetType: string) => UsageService.getInstance().collectReferenceSites(targetType).map(site => site.path).sort();
+            expect(paths("Content__crm__customers")).toEqual(["customerLinks", "link", "links"]);
+            expect(paths("Content__sales__orders")).toEqual(["link", "links"]);
+            expect(paths("Content__system__assets")).toEqual(["link", "links"]);
+            expect(paths("Field__string")).toEqual([]);
         });
 
         it("yields dynamicDocumentValues sites only when opted in, marked and for ANY content target", () => {

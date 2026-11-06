@@ -25,13 +25,24 @@ import { TableColumnsEditor } from './viewSidebar/TableColumnsEditor';
 import { KanbanBindingsEditor } from './viewSidebar/KanbanBindingsEditor';
 import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
 import { CardListSidebar } from './viewSidebar/CardListSidebar';
+import { ListDetailSidebar } from './viewSidebar/ListDetailSidebar';
 import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
 import { ActionsList } from './viewSidebar/ActionsList';
 
 /**
- * @file Right sidebar of the view designer: view type, block settings, actions, filters and
- * metadata (the editors live in `viewSidebar/`).
+ * @file Right sidebar of the view designer: view type, the type's own bindings (table columns,
+ * kanban, card list, list and detail), block settings, actions, filters and metadata (the editors
+ * live in `viewSidebar/`).
  */
+
+type ViewKind = 'table' | 'kanban' | 'cardList' | 'listDetail';
+
+const KIND_LABELS: Record<ViewKind, string> = {
+    table: 'Table',
+    kanban: 'Kanban',
+    cardList: 'Card List',
+    listDetail: 'List and detail',
+};
 
 export interface ViewSidebarProps {
     view: IView;
@@ -94,20 +105,24 @@ function RootPanel({
         if (!entity || !entity.name || !entity.bundle) return undefined;
         return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
     }, [view.entity]);
-    const kind: 'table' | 'kanban' | 'cardList' | undefined = view.viewType?.table
+    const kind: ViewKind | undefined = view.viewType?.table
         ? 'table'
         : view.viewType?.kanban
             ? 'kanban'
             : view.viewType?.cardList
                 ? 'cardList'
-                : undefined;
+                : view.viewType?.listDetail
+                    ? 'listDetail'
+                    : undefined;
     const settings: IViewTableBlockSettings = ((kind === 'table'
         ? view.viewType?.table?.settings
         : kind === 'kanban'
             ? view.viewType?.kanban?.settings
             : kind === 'cardList'
                 ? view.viewType?.cardList?.settings
-                : undefined) ?? {}) as IViewTableBlockSettings;
+                : kind === 'listDetail'
+                    ? view.viewType?.listDetail?.settings
+                    : undefined) ?? {}) as IViewTableBlockSettings;
 
     const handleSwitch = useCallback((key: keyof IViewTableBlockSettings) => (
         _e: unknown,
@@ -156,6 +171,18 @@ function RootPanel({
             cardList: { ...cardList, itemActions: next } as unknown as NonNullable<IView['viewType']['cardList']>,
         });
     }, [view.viewType, onViewTypeChange]);
+    const listDetailItemActionHids = useMemo<string[]>(() => {
+        const l = view.viewType?.listDetail as undefined | { itemActions?: unknown };
+        return extractActionHids(l?.itemActions as IView['actions'] | undefined);
+    }, [view.viewType]);
+    const handleListDetailItemActionsChange = useCallback((next: string[]) => {
+        const listDetail = view.viewType?.listDetail;
+        if (!listDetail) return;
+        onViewTypeChange({
+            ...view.viewType,
+            listDetail: { ...listDetail, itemActions: next } as unknown as NonNullable<IView['viewType']['listDetail']>,
+        });
+    }, [view.viewType, onViewTypeChange]);
 
     return (
         <Stack spacing={2} sx={{ p: 0 }}>
@@ -168,7 +195,7 @@ function RootPanel({
                 <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Chip
                         size="small"
-                        label={kind ? <T>{kind === 'table' ? 'Table' : kind === 'kanban' ? 'Kanban' : 'Card List'}</T> : <T>None</T>}
+                        label={kind ? <T>{KIND_LABELS[kind]}</T> : <T>None</T>}
                         color={kind ? 'primary' : 'default'}
                         variant={kind ? 'filled' : 'outlined'}
                     />
@@ -200,6 +227,11 @@ function RootPanel({
             {kind === 'cardList' && (
                 <LayoutFieldsetRaw _hid="" label="Card & columns" labelComponent="subtitle1">
                     <CardListSidebar view={view} onViewTypeChange={onViewTypeChange} />
+                </LayoutFieldsetRaw>
+            )}
+            {kind === 'listDetail' && (
+                <LayoutFieldsetRaw _hid="" label="List & detail" labelComponent="subtitle1">
+                    <ListDetailSidebar view={view} onViewTypeChange={onViewTypeChange} />
                 </LayoutFieldsetRaw>
             )}
 
@@ -254,6 +286,19 @@ function RootPanel({
                             allMenus={allMenus}
                             title="Item actions"
                             subtitle="Per-card buttons shown on each card."
+                            suggestedActionKind="edit"
+                        />
+                    )}
+                    {kind === 'listDetail' && (
+                        <ActionsList
+                            bundle={view.bundle}
+                            entityHid={getHid(view.entity?._hid) || undefined}
+                            actions={listDetailItemActionHids}
+                            onActionsChange={handleListDetailItemActionsChange}
+                            parentMenuHid={viewMenuHid}
+                            allMenus={allMenus}
+                            title="Item actions"
+                            subtitle="Per-item buttons shown on each list item."
                             suggestedActionKind="edit"
                         />
                     )}

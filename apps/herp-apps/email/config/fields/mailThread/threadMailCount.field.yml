@@ -1,0 +1,10 @@
+# How many mails the conversation holds. A mail that is still sending or failed does not count, and
+# the same mail in two of our mailboxes (one Message-ID) counts once.
+_hid: Field__number.6ae9e944473ddfca126f2101
+type: field
+fieldType: number
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadMailCount
+label: Mails
+description: The number of mails in the conversation
+optional: true

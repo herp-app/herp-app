@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useAtomValue } from "jotai";
 import { Box, Button, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
 import T from "../translation/Translation";
-import { menusAtom } from "../menus/MenuContext";
 import MenuAction from "../menus/MenuAction";
+import useResolvedMenus from "../menus/useResolvedMenus";
 import useConfiguration from "../../utils/useConfiguration";
 import { getHid, isHidOrTempId } from "../../utils/helper";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
@@ -20,7 +20,8 @@ import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 
 /**
  * @file The timeline layout element: the aggregated, collapsible activity feed of the host record
- * with its composer and actions, and the listeners that keep it live.
+ * with its composer and the timeline's actions (acting on the host record), and the listeners that
+ * keep it live.
  */
 
 /**
@@ -301,19 +302,12 @@ function TimelineRail({ children }: { children: ReactNode }) {
 }
 
 /** Configured menu actions rendered above the comment input (e.g. "Create
- *  E-Mail"). Each resolves to a full menu (from the global menu store) and
- *  navigates via the standard MenuAction with the parent record as context —
- *  same pattern as a view's row actions. */
+ *  E-Mail"). Each resolves to a full menu (useResolvedMenus) and navigates via
+ *  the standard MenuAction with the parent record as context — same pattern as
+ *  a view's row actions. An entry's own actions (its display's) act on the
+ *  entry instead, see TimelineEntryActions. */
 function TimelineActions({ actions, item }: { actions?: IMenu[]; item: IValues }) {
-    const allMenus = useAtomValue(menusAtom);
-    const menus = (actions ?? [])
-        .map((a) => {
-            // Already-populated menu object, or resolve a hid against the store.
-            if (a && typeof a === "object" && (a as IMenu).action) return a as IMenu;
-            const hid = getHid(a) || String((a as { _hid?: unknown })?._hid ?? a ?? "");
-            return allMenus.find((m) => String(m._hid) === hid);
-        })
-        .filter(Boolean) as IMenu[];
+    const menus = useResolvedMenus(actions);
 
     if (menus.length === 0) return null;
 

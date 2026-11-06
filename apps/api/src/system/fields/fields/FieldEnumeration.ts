@@ -13,8 +13,9 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
 
 /**
- * @file The enumeration field type. Its value is one key of a fixed list of keys and values. On an
- * update it follows the rule of every field: an absent value keeps the stored key, also for an
+ * @file The enumeration field type. Its value is one key out of fixed items or the items of a list
+ * configuration. Inactive list items stay valid for stored values but are refused when authoring.
+ * On an update it follows the rule of every field: an absent value keeps the stored key, also for an
  * optional enumeration, and a null empties it.
  */
 
@@ -122,8 +123,10 @@ export default class FieldEnumeration extends Field {
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
-        // its a non changing update - no value should be updated. This holds for an optional
-        // enumeration too: an absent value keeps the stored one, only a null empties it.
+        // An update that leaves the field out keeps its value, as every field type does: a partial
+        // update (a workflow's update node, an app writing one field) must not clear the others.
+        // This holds for an optional enumeration too. Clearing is an explicit null, which the input
+        // widget sends (reset below).
         if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
             return valueBeforeUpdate;
         }

@@ -8,6 +8,7 @@ import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 import { WORKFLOW_TASK_FILE_MAX_BYTES } from "herp-types";
 import { requireFile } from "../general/multipart.js";
+import { setFileSafetyHeaders } from "../general/fileHeaders.js";
 
 /**
  * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
@@ -230,12 +231,12 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 taskId: request.params.taskId,
                 fileId: request.params.fileId,
             });
-            reply.header("content-type", file.contentType);
             reply.header("content-length", file.size);
             reply.header("content-disposition", `inline; filename="${encodeURIComponent(file.filename)}"`);
             reply.header("cache-control", "private, no-store");
-            // The type is the uploader's claim (checked against the task's intake): never sniff.
-            reply.header("x-content-type-options", "nosniff");
+            // The type is the uploader's claim (checked against the task's intake): served as one
+            // well-formed type, never sniffed, and sandboxed.
+            setFileSafetyHeaders(reply, file.contentType);
             // Async-handler contract: return the reply after send(), or the stream is cut off.
             return reply.status(200).send(file.stream);
         },

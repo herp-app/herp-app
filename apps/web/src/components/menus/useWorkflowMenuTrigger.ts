@@ -16,6 +16,8 @@ import { gateLabel, gateSatisfied, type IWorkflowTriggerGate } from "./workflowA
  * @file `useWorkflowMenuTrigger`: the single place the desktop (and the phone WebView) starts a
  * workflow trigger — toolbar buttons, kanban/table menus and markdown workflow links all use it.
  * A started job is registered through useRegisterFiredJob so its triggering-device tasks open here.
+ * Also exports the trigger-metadata path and its 403 check, so a placement that must know up front
+ * whether an entry shows (useVisibleMenus) reads the same cached answer.
  */
 
 interface ITriggerInfo {
@@ -59,6 +61,31 @@ export interface WorkflowMenuTriggerState {
     start: () => void;
 }
 
+/** The trigger key of a menu's workflow arm ("" or blank = the workflow's default trigger). */
+function triggerKeyOf(menu: IMenu | undefined): string | undefined {
+    const trigger = menu?.action?.workflow?.trigger;
+    return typeof trigger === "string" && trigger.trim().length > 0 ? trigger.trim() : undefined;
+}
+
+/**
+ * The trigger-metadata path of a menu's workflow arm for the acting record — undefined for a menu
+ * without a workflow target. Execute-gated: a 403 on it hides the entry (see {@link isForbiddenError}).
+ */
+export function workflowTriggerInfoPath(menu: IMenu | undefined, contentId: string | undefined): string | undefined {
+    // The reference may arrive populated (object) or raw (hid string).
+    const workflowHid = getHid(menu?.action?.workflow?.workflow);
+    if (!workflowHid) return undefined;
+    const triggerKey = triggerKeyOf(menu);
+    return `/workflows/${workflowHid}/trigger-info?source=menu`
+        + (triggerKey ? `&trigger=${encodeURIComponent(triggerKey)}` : "")
+        + (contentId ? `&contentId=${encodeURIComponent(contentId)}` : "");
+}
+
+/** Whether a trigger-metadata read was refused: the caller lacks the execute permission. */
+export function isForbiddenError(error: unknown): boolean {
+    return (error as { response?: { status?: number } } | null | undefined)?.response?.status === 403;
+}
+
 /**
  * Shared logic of every menu placement that can fire a workflow trigger
  * (toolbar button, kanban card menu, table row action, markdown link):
@@ -75,9 +102,7 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
     // An arm without a target (the api left the reference out): the entry stays, locked,
     // so a dead button reads as what it is instead of navigating nowhere.
     const targetMissing = Boolean(workflowAction) && !workflowHid;
-    const triggerKey = typeof workflowAction?.trigger === "string" && workflowAction.trigger.trim().length > 0
-        ? workflowAction.trigger.trim()
-        : undefined;
+    const triggerKey = triggerKeyOf(menu);
 
     // The acting record: an explicitly passed row/card record wins, else the
     // record published into the surrounding data context (the navigation
@@ -95,13 +120,9 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
     // never fire it. react-query caches per workflow+key+record, so a list
     // rendering the same action on every row/card fires ONE request per
     // record, not one per render.
-    const infoPath = workflowHid
-        ? `/workflows/${workflowHid}/trigger-info?source=menu`
-            + (triggerKey ? `&trigger=${encodeURIComponent(triggerKey)}` : "")
-            + (contentId ? `&contentId=${encodeURIComponent(contentId)}` : "")
-        : undefined;
+    const infoPath = workflowTriggerInfoPath(menu, contentId);
     const { data: info, error: infoError } = useConfiguration<ITriggerInfo>(infoPath, { retry: false });
-    const forbidden = (infoError as unknown as { response?: { status?: number } } | null)?.response?.status === 403;
+    const forbidden = isForbiddenError(infoError);
     const queryClient = useQueryClient();
 
     const [run, setRun] = React.useState<RunState>({ kind: "idle" });

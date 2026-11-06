@@ -1,0 +1,12 @@
+# The sender's address in a mail's timeline entry: plain small text after the name, no label. The
+# address is whatever the sender wrote into the mail, so it is a field shown as text, never markdown.
+# The name beside it uses the conversation card's sender widget (mailThreadCard.fieldWidget.yml).
+_hid: FieldWidget.6aea532f81ef454dce4fa81d
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTimelineSenderAddress
+label: Timeline sender address
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  displayLabel: disable
+  variant: caption

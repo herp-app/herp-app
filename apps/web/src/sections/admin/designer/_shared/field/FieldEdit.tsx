@@ -18,6 +18,7 @@ import { bindDependentSettings } from './bindDependentSettings';
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
+import ReferenceTargetsChooser from './ReferenceTargetsChooser';
 import EnumerationItemsEditor from '../structure/EnumerationItemsEditor';
 import DefaultValueOverride from '../widget/DefaultValueOverride';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
@@ -32,6 +33,10 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  *
  *   - `defaultInputWidget`  → `<WidgetChooserButton mode="input">`
  *   - `defaultDisplayWidget`→ `<WidgetChooserButton mode="display">`
+ *   - `reference` (reference only) → `<ReferenceChooserButton>` — the one
+ *      entity the field points to, plus its option filter.
+ *   - `references` (referenceMultiple only) → `<ReferenceTargetsChooser>` —
+ *      the entities the field may link to; none picked = any content entity.
  *   - `items` (multiple only) → `<ItemsChooserButton>` — opens a Dialog with
  *      an items-fieldType picker and a nested `<FieldEdit>` for the items
  *      field.
@@ -87,7 +92,7 @@ export interface FieldEditProps {
 // schema previously caused parent edits to clobber child fields, because
 // the form atom held a stale snapshot the chooser buttons never updated.
 const ALLOWED_FIELDS_INPUT = [
-    'label', 'description', 'reference', 'format',
+    'label', 'description', 'reference', 'references', 'format',
     'defaultInputWidget',
     'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique', 'index',
     'assetType', 'vocabulary',
@@ -103,7 +108,9 @@ const ALLOWED_FIELDS_DISPLAY = [
 // section. Empty groups (no matching schema fields) are skipped.
 const IDENTITY_FIELDS = ['label', 'description', 'name', 'bundle'];
 const IDENTITY_FIELDS_DISPLAY = ['label', 'description'];
-const REFERENCE_FIELDS = ['reference'];
+// `reference` (FieldReference: one entity) / `references` (FieldReferenceMultiple: the entities
+// it may link, none = any content entity).
+const REFERENCE_FIELDS = ['reference', 'references'];
 // FieldAsset settings — which AssetType the slot accepts. Many files =
 // FieldMultiple with items: asset, so there is no multiple toggle here.
 const ASSET_FIELDS = ['assetType'];
@@ -189,6 +196,7 @@ export default function FieldEdit({
     const isMultiple = field?.fieldType === 'multiple';
     const hasSubFields = field?.fieldType === 'document' || field?.fieldType === 'block';
     const isReference = field?.fieldType === 'reference';
+    const isReferenceMultiple = field?.fieldType === 'referenceMultiple';
     const isEnumeration = field?.fieldType === 'enumeration';
     const items: IField | undefined = isMultiple ? (field as IFieldMultiple).items : undefined;
 
@@ -299,8 +307,9 @@ export default function FieldEdit({
             [/^defaultValue$/, DefaultValueOverride],
         ];
         if (isReference) entries.push([/^reference$/, ReferenceChooserButton]);
+        if (isReferenceMultiple) entries.push([/^references$/, ReferenceTargetsChooser]);
         return { componentByPath: entries };
-    }, [isReference]);
+    }, [isReference, isReferenceMultiple]);
 
     const ctxValue = useMemo(() => {
         if (!field) return null;
@@ -421,7 +430,7 @@ export default function FieldEdit({
  *
  * Sections (in order, empty groups skipped):
  *   1. Identity   — bundle, name, label, description
- *   2. Items      — items (enumeration values, multiple's items chooser)
+ *   2. Reference  — reference / references; then Asset, Vocabulary
  *   3. Widgets    — defaultInputWidget, defaultDisplayWidget
  *   4. Advanced   — everything else, collapsed by default
  *

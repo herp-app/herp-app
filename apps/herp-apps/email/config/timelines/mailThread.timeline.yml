@@ -12,7 +12,7 @@ sources:
     - entity: Entity.6adbdc448db31f21662735a5
       parentReferenceField: mailThread
       datetimeField: mailDate
-      display: Display.6adbdc4f9d71afc88d6c3347
+      display: Display.6aeb045bf9304e65c48228b6
       label: Mail
       icon: mail
       collapsible: true

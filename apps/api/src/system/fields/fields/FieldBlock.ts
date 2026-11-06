@@ -30,9 +30,9 @@ import type { Hid } from "herp-types";
 
 /**
  * @file The block field: a value selects exactly one of the block's branches (its own
- * sub-fields, e.g. headline or text) and is validated through a single-branch schema.
+ * sub-fields, e.g. a view type or a menu action arm) and is validated through a single-branch schema.
  * A value naming anything but one of the block's own branches is refused, by rule and
- * path — the refusal never quotes the value.
+ * path — the refusal never quotes the value. A branch picked without any value yet stays picked.
  */
 
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
@@ -269,6 +269,12 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                 branch.validate(validationOptions, value[blockKey], this.defaultValue);
     
                 output = this._getBranchSchema(blockKey, branch).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                // A variant picked before any of its options is set (a view type without its display
+                // yet) stays picked: built empty, it would drop out, and the choice with it.
+                const picked = value[blockKey as keyof typeof value];
+                if ((output as Record<string, unknown>)[blockKey] === undefined && picked && typeof picked === "object" && !Array.isArray(picked)) {
+                    output = { ...output, [blockKey]: {} };
+                }
             }
 
         }

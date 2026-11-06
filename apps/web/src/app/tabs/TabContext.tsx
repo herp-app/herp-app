@@ -8,7 +8,11 @@ import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorag
 import { randomUuid } from "herp-types/utils";
 
 /**
- * @file State of the workspace tabs and split panels: the atoms, the reducer actions and the hooks that read them.
+ * @file State of the workspace tabs and split panels. Each tab has a navigation stack and a
+ * back history. The reducer can navigate, go back, promote to edit, open, close and move tabs,
+ * set the label, record or breadcrumb of a tab, and run panel actions. The state is saved in
+ * localStorage. The file also has the atoms, the tab id context and the hooks that read the
+ * state, like the will-navigate hooks of each tab.
  */
 
 // --- Helpers ---
@@ -322,6 +326,18 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const tab = draft.tabs.find(t => t.id === action.tabId);
                 if (tab) {
                     tab.label = action.label;
+                }
+                break;
+            }
+
+            case "TAB_SET_CONTENT_ID": {
+                const tab = draft.tabs.find(t => t.id === action.tabId);
+                const top = tab?.navStack[tab.navStack.length - 1];
+                if (!top || top.menuHid !== action.menuHid) break;
+                if (action.contentId) {
+                    top.contentId = action.contentId;
+                } else {
+                    delete top.contentId;
                 }
                 break;
             }

@@ -9,6 +9,11 @@ import type { IFieldNumber } from "./fields/IFieldNumber.js";
 import type { IValues } from "./general.js";
 
 /**
+ * @file View configuration wire types: the view types (table, kanban, card list, list + detail)
+ * with their block settings, default query, predefined filters and the runtime view state.
+ */
+
+/**
  * Type-agnostic block settings carried on every viewType variant.
  * The runtime view shell honours each flag — `disableFilter` hides the
  * filter bar, `disableSorting` hides per-column sort affordances,
@@ -87,6 +92,24 @@ export interface IViewCardList {
     settings?: IViewBlockSettings;
 }
 
+/**
+ * A list next to the record it opens: every item renders through `display` (one column, newest
+ * first by the view's `defaultSort`), and a click opens the record in a pane beside the list — the
+ * list stays. The pane shows what `detailAction` opens (a menu whose action is a display or an edit
+ * form), else the entity's default display. The open record is part of the view's URL
+ * (`<view path>/<hid>`), so a link restores list and record.
+ */
+export interface IViewListDetail {
+    /** Display rendered for each list item. Stored as a Display hid; populated by the view resolver.
+     *  Absent while the designer has not picked one — the list then asks for it. */
+    display?: IDisplay;
+    /** Menu whose `display` or `edit` action opens the selected record in the pane. Stored as a Menu
+     *  hid. Without one the pane shows the entity's default display. */
+    detailAction?: IMenu;
+    itemActions?: Array<IMenu>;
+    settings?: IViewBlockSettings;
+}
+
 
 export interface IView extends IValues {
     type: "view";
@@ -98,6 +121,7 @@ export interface IView extends IValues {
         table?: IViewTable;
         kanban?: IViewKanban;
         cardList?: IViewCardList;
+        listDetail?: IViewListDetail;
     };
     entity: IEntity;
     actions?: Array<IMenu>;
@@ -147,6 +171,9 @@ export interface IViewType<T extends keyof IView["viewType"]> extends IView {
     }
     : T extends "cardList" ? {
         cardList: IViewCardList;
+    }
+    : T extends "listDetail" ? {
+        listDetail: IViewListDetail;
     }
     : {};
 }

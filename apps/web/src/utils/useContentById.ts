@@ -6,11 +6,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useDataContextHid } from "../app/dataContext/DataContext";
 import getRestPath from "./getRestPath";
+import { retryUnlessQuiet } from "./quietStatuses";
 
 /**
  * @file `useContentById`: fetches one record (or configuration) by its hid through the endpoint its
  * type names. A hid whose type names none, or of a family member (`Field__string`), sends no request:
- * its query fails at once with the default query function's "No path is given".
+ * its query fails at once with the default query function's "No path is given". A caller's `meta`
+ * (e.g. quiet statuses, see `quietStatuses.ts`) adds to the context header instead of replacing it.
+ * A missing record and an answer the caller declared quiet are not retried.
  */
 
 /**
@@ -58,14 +61,17 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
         cacheTime: 1000 * 60 * 60,
         staleTime: 500,
         // A missing record stays missing — retrying a 404 only multiplies the requests. Without a
-        // path no request went out, and a retry would only keep the caller loading for seconds.
-        retry: (failureCount, error) => queryString.length > 0 && !isNotFoundError(error) && failureCount < 3,
+        // path no request went out, and a retry would only keep the caller loading for seconds. An
+        // answer the caller declared quiet (its `meta.quietStatuses`) would come back the same, too.
+        retry: (failureCount, error) => queryString.length > 0 && !isNotFoundError(error) && retryUnlessQuiet(failureCount, error),
+        ...options,
+        // The caller's meta (quiet statuses, see QUIET_FORBIDDEN) adds to the context header.
         meta: {
+            ...options?.meta,
             headers: {
                 "HerpContextId": contextId,
             },
         },
-        ...options,
     });
 
     // Stable identity: callers put it into effect deps (e.g. a "reload when the

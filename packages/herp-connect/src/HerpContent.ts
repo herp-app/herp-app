@@ -10,7 +10,19 @@ import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
  * records, gives their labels for messages, and reveals the secrets of the app's own records. Each
  * call goes to a tenant as HerpRestApi decides it: the one named in `options`, else the tenant of
  * the work in progress (the job of a workflow node), else the default tenant of the installation.
+ * An update may ask for no version (`skipVersion`). The core grants this only to callers with the
+ * special permission `Special__content__skipVersion`.
  */
+
+/** Options of an update: its tenant, and whether the write records no version. */
+export type ContentUpdateOptions = RestReadOptions & {
+    /**
+     * Record no version for this write — for bookkeeping writes (summary fields, counters), never
+     * for an edit a user should be able to trace. The core refuses it (403) unless the caller
+     * holds the special permission `Special__content__skipVersion` with `update`.
+     */
+    skipVersion?: boolean;
+};
 
 export default class HerpContent {
 
@@ -77,9 +89,10 @@ export default class HerpContent {
         return result.data;
     }
 
-    public async updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: RestReadOptions): Promise<T> {
+    public async updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: ContentUpdateOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
-        const path = `/content/${bundle}/${entity}/${id}`;
+        // The flag rides in the query string, which the signature covers; the body stays the content.
+        const path = `/content/${bundle}/${entity}/${id}` + (options?.skipVersion === true ? "?skipVersion=true" : "");
         const result = await this._connector.rest.put<T>(path, content, options);
 
         return result.data;
@@ -139,8 +152,8 @@ export default class HerpContent {
         return data;
     }
 
-    public async update<T extends IValues>(id: string, content: Partial<T>): Promise<BaseCollection<T>> {
-        const values = await this.updateRaw<T>(id, content);
+    public async update<T extends IValues>(id: string, content: Partial<T>, options?: ContentUpdateOptions): Promise<BaseCollection<T>> {
+        const values = await this.updateRaw<T>(id, content, options);
         const data = new BaseCollection(this._connector, values._hid.toString(), values);
         return data;
     }

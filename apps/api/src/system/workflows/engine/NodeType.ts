@@ -7,10 +7,10 @@ import type Workflow from "../Workflow.js";
 import type User from "../../user/User.js";
 
 /**
- * @file Base classes of workflow node types: the meta/schema/branch declaration, the execute and
- * compensate contracts (incl. naming what a run affected for the leftovers of a job that ended
- * without undoing it), save-time config validation and the serializable designer descriptor
- * (incl. the creation-time `initialConfig` preset).
+ * @file Base classes of workflow node types: the meta (incl. the palette sub-group), schema and
+ * branch declaration, the execute and compensate contracts (incl. naming what a run affected for
+ * the leftovers of a job that ended without undoing it), save-time config validation and the
+ * serializable designer descriptor (incl. the creation-time `initialConfig` preset).
  */
 
 /** Shared with the wire descriptor (herp-types) — one source of truth. */
@@ -22,6 +22,10 @@ export interface INodeTypeMeta {
      *  app name. */
     id: string;
     group: NodeTypeGroup;
+    /** Collapsible heading inside the group in the designer palette (e.g.
+     *  "Lists"); absent = listed directly under the group. describe()
+     *  forwards it with the rest of the meta. */
+    subGroup?: string;
     label: string;
     description?: string;
     icon?: string;
