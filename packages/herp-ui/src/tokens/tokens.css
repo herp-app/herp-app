@@ -22,6 +22,8 @@
     --herp-size-icon-lg: 24px;
     --herp-size-control-height: 36px;
     --herp-size-control-height-small: 32px;
+    --herp-size-control-height-large: 40px;
+    --herp-size-tooltip-max-width: 300px;
     --herp-font-sans: "Roboto", "Helvetica", "Arial", sans-serif;
     --herp-font-icons: "Material Icons";
     --herp-text-title-size: 24px;
@@ -84,6 +86,21 @@
     --herp-color-error-text: #d32f2f;
     --herp-color-warning-text: #b85000;
     --herp-color-success-text: #2e7d32;
+    --herp-color-primary-fill-hover: #5aa9cf;
+    --herp-color-primary-tint: rgba(34, 114, 158, 0.06);
+    --herp-color-error-fill: #d32f2f;
+    --herp-color-on-error: #ffffff;
+    --herp-color-error-fill-hover: #b71c1c;
+    --herp-color-error-tint: rgba(211, 47, 47, 0.06);
+    --herp-color-warning-fill: #ed6c02;
+    --herp-color-on-warning: rgba(0, 0, 0, 0.87);
+    --herp-color-warning-fill-hover: #f5811e;
+    --herp-color-warning-tint: rgba(184, 80, 0, 0.06);
+    --herp-color-neutral-fill: #e0e0e0;
+    --herp-color-neutral-fill-hover: #d0d0d0;
+    --herp-color-disabled-fill: rgba(0, 0, 0, 0.12);
+    --herp-color-tooltip: #303030;
+    --herp-color-on-tooltip: #ffffff;
     --herp-color-brand-red: #e94a27;
     --herp-color-brand-grey: #575756;
     --herp-color-brand-blue: #74bcdd;
@@ -116,6 +133,21 @@
     --herp-color-error-text: #f6685e;
     --herp-color-warning-text: #ffb74d;
     --herp-color-success-text: #66bb6a;
+    --herp-color-primary-fill-hover: #8fcbe6;
+    --herp-color-primary-tint: rgba(143, 203, 230, 0.12);
+    --herp-color-error-fill: #f6685e;
+    --herp-color-on-error: rgba(0, 0, 0, 0.87);
+    --herp-color-error-fill-hover: #f88078;
+    --herp-color-error-tint: rgba(246, 104, 94, 0.12);
+    --herp-color-warning-fill: #ffb74d;
+    --herp-color-on-warning: rgba(0, 0, 0, 0.87);
+    --herp-color-warning-fill-hover: #ffc670;
+    --herp-color-warning-tint: rgba(255, 183, 77, 0.12);
+    --herp-color-neutral-fill: #3a3942;
+    --herp-color-neutral-fill-hover: #47464f;
+    --herp-color-disabled-fill: rgba(255, 255, 255, 0.12);
+    --herp-color-tooltip: #e6e6e6;
+    --herp-color-on-tooltip: rgba(0, 0, 0, 0.87);
     --herp-color-brand-red: #e94a27;
     --herp-color-brand-grey: #575756;
     --herp-color-brand-blue: #74bcdd;
@@ -124,6 +156,7 @@
   [data-density="comfortable"] {
     --herp-size-control-height: 48px;
     --herp-size-control-height-small: 40px;
+    --herp-size-control-height-large: 52px;
     --herp-text-input-size: 16px;
   }
 }
