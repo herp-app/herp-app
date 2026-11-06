@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 import { IconSection } from "./IconSection";
+import { LayoutSection } from "./LayoutSection";
 import { TextFieldSection } from "./TextFieldSection";
+import { TextSection } from "./TextSection";
 import { TokensSection } from "./TokensSection";
 
 /**
@@ -23,6 +25,8 @@ export interface GallerySection {
 
 export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "tokens", title: "Tokens", component: TokensSection },
+    { id: "text", title: "Text", component: TextSection },
+    { id: "layout", title: "Stack & Grid", component: LayoutSection },
     { id: "text-field", title: "TextField", component: TextFieldSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];

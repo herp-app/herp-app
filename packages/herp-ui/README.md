@@ -132,6 +132,9 @@ packages/herp-ui/
 │   ├── utils/cx.ts        joins class names: cx(styles.root, cond && styles.x, className)
 │   └── components/
 │       ├── TextField/     TextField.tsx, TextField.module.css, TextField.spec.tsx
+│       ├── Text/          Text.tsx, Text.module.css, Text.spec.tsx
+│       ├── Stack/         Stack.tsx, Stack.module.css
+│       ├── Grid/          Grid.tsx, Grid.module.css, Grid.spec.tsx (also covers Stack)
 │       └── Icon/          Icon.tsx, Icon.module.css
 └── gallery/
     ├── index.html, main.tsx   page + entry (Roboto from @fontsource)
@@ -333,8 +336,8 @@ the sweep starts once all of them are covered.
 | TextField | Base UI Field (+ Input via `Field.Control`) | **done**: label above, helper/error, `changed`, `locked`, sizes, adornments; used by `FieldStringDefault` | yes |
 | Icon | none (Material Icons font ligature) | **done**: sm/md/lg, decorative or labelled | yes (replaces `@mui/icons-material`) |
 | (InputAdornment) | — | **done** as TextField's `startAdornment` / `endAdornment` props | yes |
-| Text (typography) | none | open | yes (Typography) |
-| Stack / Inline / Grid | none | open | yes (Box, Stack) |
+| Text (typography) | none | **done**: six styles + MUI variant names, role colours, `noWrap`, `align` | yes (Typography) |
+| Stack / Grid | none | **done**: Stack (MUI props, token gap), Grid (12 columns, MUI spans, CSS Grid); `Inline` = `Stack direction="row"` | yes (Box, Stack, Grid) |
 | Button | Base UI Button | open | yes |
 | IconButton | Base UI Button | open | yes |
 | Tooltip | Base UI Tooltip | open | yes |
