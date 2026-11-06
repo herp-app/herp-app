@@ -1,0 +1,42 @@
+/**
+ * @file Styles of the herp-ui Popover panel: paper (surface, elevation 8, 4px corners), at least the
+ * popup token wide, scrolling within the available height, fading and scaling in and out. No padding:
+ * the content lays itself out.
+ */
+@layer herp.components {
+    .positioner {
+        z-index: 1300;
+    }
+
+    .popup {
+        box-sizing: border-box;
+        min-width: var(--herp-size-popup-min-width);
+        max-width: var(--available-width);
+        max-height: var(--available-height);
+        overflow: auto;
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        color: var(--herp-color-text);
+        box-shadow: var(--herp-elevation-8);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+        outline: 0;
+        transform-origin: var(--transform-origin);
+        transition: opacity 120ms ease-out, scale 120ms ease-out;
+    }
+
+    .popup[data-starting-style],
+    .popup[data-ending-style] {
+        opacity: 0;
+        scale: 0.97;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .popup {
+            transition: none;
+        }
+    }
+}

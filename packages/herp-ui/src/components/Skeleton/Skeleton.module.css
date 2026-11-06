@@ -1,0 +1,42 @@
+/**
+ * @file Styles of the herp-ui Skeleton: a block in the disabled fill that pulses; one body text line
+ * high by default (the text variant leaves a little room above and below like real text), 4px or
+ * fully round corners per `data-variant`. No pulse with reduced motion.
+ */
+@layer herp.components {
+    .root {
+        display: block;
+        width: 100%;
+        height: var(--herp-text-body-line-height);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-disabled-fill);
+        animation: pulse 1600ms ease-in-out infinite;
+    }
+
+    .root[data-variant="text"] {
+        transform: scaleY(0.7);
+        transform-origin: center;
+    }
+
+    .root[data-variant="rectangular"] {
+        border-radius: 0;
+    }
+
+    .root[data-variant="circular"] {
+        width: var(--herp-size-avatar-medium);
+        height: var(--herp-size-avatar-medium);
+        border-radius: var(--herp-radius-round);
+    }
+
+    @keyframes pulse {
+        50% {
+            opacity: 0.45;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .root {
+            animation: none;
+        }
+    }
+}

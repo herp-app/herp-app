@@ -1,0 +1,145 @@
+/**
+ * @file Styles of the herp-ui List family: an unstyled list with vertical padding; rows of 40px
+ * (32px when `data-dense`) in the body text style; the clickable row inset 8px, round (corner rule A),
+ * hover in the neutral hover colour, `data-selected` in the readable blue on its tint with weight 500;
+ * a 20px muted icon column; one or two text lines; the subheader in the label style.
+ */
+@layer herp.components {
+    .list {
+        --list-row: var(--herp-size-control-height-large);
+
+        display: flex;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        margin: 0;
+        padding: var(--herp-space-1) 0;
+        list-style: none;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+
+    .list[data-dense] {
+        --list-row: var(--herp-size-control-height-small);
+
+        gap: 0;
+    }
+
+    .list[data-disable-padding] {
+        padding: 0;
+    }
+
+    .item {
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1-5);
+        min-height: var(--list-row);
+        padding: 0 var(--herp-space-2);
+    }
+
+    .item:has(> .button) {
+        padding: 0;
+    }
+
+    .secondaryAction {
+        display: inline-flex;
+        flex-shrink: 0;
+        margin-left: auto;
+    }
+
+    .button {
+        box-sizing: border-box;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: var(--herp-space-1-5);
+        min-width: 0;
+        min-height: var(--list-row);
+        margin: 0 var(--herp-space-1);
+        padding: 0 var(--herp-space-1-5);
+        border: 0;
+        border-radius: var(--herp-radius-pill);
+        background-color: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    @media (hover: hover) {
+        .button:hover:not([data-disabled]) {
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .button:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .button[data-selected] {
+        background-color: var(--herp-color-primary-tint);
+        color: var(--herp-color-primary-text);
+        font-weight: var(--herp-text-body-strong-weight);
+    }
+
+    @media (hover: hover) {
+        .button[data-selected]:hover:not([data-disabled]) {
+            background-color: var(--herp-color-primary-tint);
+        }
+    }
+
+    .button[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .icon {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--herp-size-icon-lg);
+        color: var(--herp-color-text-muted);
+    }
+
+    .button[data-selected] .icon {
+        color: inherit;
+    }
+
+    .text {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .primary,
+    .secondary {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .secondary {
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .subheader {
+        padding: var(--herp-space-1-5) var(--herp-space-2) var(--herp-space-0-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+    }
+}

@@ -130,6 +130,7 @@ packages/herp-ui/
 │   │   ├── tokens.css     generated, committed, never edited by hand
 │   │   └── renderTokensCss.ts (+ .spec.ts)  naming rule and the stale check
 │   ├── utils/cx.ts        joins class names: cx(styles.root, cond && styles.x, className)
+│   ├── utils/accent.ts    the accent palette's keys and how other MUI colour names map onto them
 │   └── components/
 │       ├── TextField/     TextField.tsx, TextField.module.css, TextField.spec.tsx
 │       ├── Text/          Text.tsx, Text.module.css, Text.spec.tsx
@@ -139,6 +140,7 @@ packages/herp-ui/
 │       ├── IconButton/    IconButton.tsx, IconButton.module.css
 │       ├── Tooltip/       Tooltip.tsx, Tooltip.module.css, Tooltip.spec.tsx
 │       ├── Link/          Link.tsx, Link.module.css
+│       ├── Avatar/, Badge/, Breadcrumbs/, Collapse/, Divider/, List/, Menu/, PageHeader/, Popover/, Skeleton/, Switch/
 │       └── Icon/          Icon.tsx, Icon.module.css
 └── gallery/
     ├── index.html, main.tsx   page + entry (Roboto from @fontsource)
@@ -351,25 +353,27 @@ the sweep starts once all of them are covered.
 | Select | Base UI Select | open | |
 | Combobox / Autocomplete | Base UI Combobox / Autocomplete | open | |
 | Checkbox | Base UI Checkbox, CheckboxGroup | open | |
-| Switch | Base UI Switch | open | |
+| Switch | Base UI Switch | **done**: `onCheckedChange`, `label`, two sizes | |
 | Radio | Base UI Radio, RadioGroup | open | |
 | ToggleGroup | Base UI ToggleGroup, Toggle | open | |
 | NumberField | Base UI NumberField | open | |
-| Popover | Base UI Popover | open | |
-| Menu | Base UI Menu | open | |
+| Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
+| Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link | |
 | ContextMenu | Base UI ContextMenu | open | |
 | Dialog | Base UI Dialog, AlertDialog | open | |
 | Drawer | Base UI Drawer | open | |
 | Tabs | Base UI Tabs | open | |
-| Accordion / Collapse | Base UI Accordion, Collapsible | open | |
+| Accordion / Collapse | Base UI Accordion, Collapsible | Collapse **done** (`in`); Accordion open | |
 | Toast | Base UI Toast | open | |
 | Progress / Spinner | Base UI Progress (spinner: CSS) | open | |
-| Skeleton | none | open | |
-| Badge | none | open | |
+| Skeleton | none | **done**: text, rectangular, rounded, circular | |
+| Badge | none | **done**: count, dot, `max`, three colours | |
 | Alert | none (`role="alert"` / `status`) | open | |
 | Card / Surface | none | open | |
-| List / ListItem | none (Base UI Button for interactive items) | open | |
-| Divider | Base UI Separator | open | |
-| Avatar | Base UI Avatar | open | |
+| List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem, ListItemButton (button or link), ListItemIcon, ListItemText, ListSubheader | |
+| Divider | Base UI Separator | **done** | |
+| Avatar | Base UI Avatar | **done**: Avatar (accent colours, three sizes), AvatarGroup | |
+| Breadcrumbs | none (`<nav>` + `<ol>`) | **done** | |
+| PageHeader | none | **done**: breadcrumb, media, title, subtitle, meta, actions | |
 | DatePicker / DateField | React Aria Components | open | |
 | Tree | React Aria Components | open | |
