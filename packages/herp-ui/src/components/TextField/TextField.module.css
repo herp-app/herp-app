@@ -112,6 +112,18 @@
         text-overflow: ellipsis;
     }
 
+    /* Multiline: a textarea that starts at the top of the box and grows by its corner. */
+    .root[data-multiline] .control {
+        align-items: flex-start;
+        padding-block: var(--herp-space-1);
+    }
+
+    .root[data-multiline] .input {
+        min-height: calc(var(--herp-text-body-line-height) * 2);
+        resize: vertical;
+        text-overflow: clip;
+    }
+
     .input::placeholder {
         color: var(--herp-color-text-disabled);
         opacity: 1;

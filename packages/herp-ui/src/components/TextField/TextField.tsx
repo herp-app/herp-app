@@ -9,7 +9,8 @@ import styles from "./TextField.module.css";
  * borderless) are the herp field states, start/end adornments sit inside the box. Base UI wires the
  * label association, `aria-describedby` and `aria-invalid`; all looks live in TextField.module.css
  * and are driven by data attributes on the root (`data-invalid`, `data-disabled`, `data-changed`,
- * `data-locked`, `data-size`). Only `error` makes the field invalid: Base UI's own native constraint
+ * `data-locked`, `data-size`, `data-multiline`). With `multiline` the control is a textarea. Only
+ * `error` makes the field invalid: Base UI's own native constraint
  * validation is kept from ever publishing an invalid state (see the root and control below).
  */
 
@@ -39,6 +40,10 @@ export interface TextFieldProps
     defaultValue?: string;
     /** Called with the new input value on every change. */
     onValueChange?: (value: string) => void;
+    /** Several lines: renders a `<textarea>` (MUI's `multiline`); Enter inserts a line break. */
+    multiline?: boolean;
+    /** Visible lines of a multiline field; default 3. It grows by dragging its corner. */
+    rows?: number;
     /** Class on the root element (layout belongs to the caller; the root has no outer margin). */
     className?: string;
 }
@@ -57,7 +62,7 @@ function focusInputOnBoxPress(event: React.MouseEvent<HTMLDivElement>): void {
     if (event.target !== event.currentTarget) {
         return;
     }
-    const input = event.currentTarget.querySelector("input");
+    const input = event.currentTarget.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
     if (input && !input.disabled) {
         event.preventDefault();
         input.focus();
@@ -78,6 +83,8 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
         value,
         defaultValue,
         onValueChange,
+        multiline = false,
+        rows = 3,
         className,
         disabled = false,
         required = false,
@@ -103,6 +110,7 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
             data-size={size}
             data-changed={changed ? "" : undefined}
             data-locked={locked ? "" : undefined}
+            data-multiline={multiline ? "" : undefined}
         >
             {showLabel && (
                 <Field.Label className={cx(styles.label, hideLabel && styles.visuallyHidden)}>
@@ -114,6 +122,8 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
                 {hasContent(startAdornment) && <span className={styles.adornment} data-position="start">{startAdornment}</span>}
                 <Field.Control
                     {...inputProps}
+                    // A multiline field renders a textarea; the ref then points at it.
+                    render={multiline ? <textarea rows={rows} /> : undefined}
                     ref={ref}
                     className={styles.input}
                     value={value}
