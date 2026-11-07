@@ -1,0 +1,64 @@
+/**
+ * @file Styles of the herp-ui FieldRow: the root is a size container, so the row can react to its own
+ * width. A left row is a grid of label 2/5 and value 3/5, at least 32px high, with a divider above;
+ * below 320px, and with `data-placement="top"`, the label sits above the value. Label in the label
+ * style and muted, value in the body style; the required mark in the error colour.
+ */
+@layer herp.components {
+    .root {
+        container-type: inline-size;
+        min-width: 0;
+        margin: 0;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+    }
+
+    .root[data-divider] {
+        border-top: 1px solid var(--herp-color-divider);
+    }
+
+    .row {
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: center;
+        gap: var(--herp-space-1-5);
+        min-height: var(--herp-size-row);
+        padding: var(--herp-space-0-5) 0;
+    }
+
+    .root[data-placement="top"] .row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--herp-space-0-5);
+    }
+
+    @container (width < 320px) {
+        .row {
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--herp-space-0-5);
+        }
+    }
+
+    .label {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+    }
+
+    .required {
+        color: var(--herp-color-error-text);
+    }
+
+    .value {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+}

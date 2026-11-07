@@ -1,0 +1,125 @@
+/**
+ * @file Styles of the herp-ui SectionCard: per `data-variant` a card (1px divider border, 4px corners,
+ * small inset padding), a rule above (`bordered`) or no frame (`section`); a 32px header row with a
+ * 16px muted icon, the title in bodyStrong, the meta in caption and a round 32px chevron; the
+ * description in caption; the folding panel follows Base UI's `--collapsible-panel-height`.
+ */
+@layer herp.components {
+    .root {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        margin: 0;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+    }
+
+    .root[data-variant="card"] {
+        padding: var(--herp-space-1) var(--herp-space-1-5) var(--herp-space-0-5);
+        border: 1px solid var(--herp-color-divider);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+    }
+
+    .root[data-variant="bordered"] {
+        padding-top: var(--herp-space-1);
+        border-top: 1px solid var(--herp-color-divider);
+    }
+
+    .header {
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1);
+        min-height: var(--herp-size-row);
+    }
+
+    .icon {
+        color: var(--herp-color-text-muted);
+    }
+
+    .title {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    }
+
+    .meta {
+        flex-shrink: 0;
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .toggle {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-row);
+        height: var(--herp-size-row);
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--herp-radius-pill);
+        background-color: transparent;
+        color: var(--herp-color-text-muted);
+        cursor: pointer;
+    }
+
+    @media (hover: hover) {
+        .toggle:hover {
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .toggle:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .description {
+        margin: 0 0 var(--herp-space-0-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .content {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .panel {
+        height: var(--collapsible-panel-height);
+        overflow: hidden;
+        transition: height 180ms ease-out;
+    }
+
+    .panel[data-starting-style],
+    .panel[data-ending-style] {
+        height: 0;
+    }
+
+    .panel[hidden]:not([hidden="until-found"]) {
+        display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .panel {
+            transition: none;
+        }
+    }
+}

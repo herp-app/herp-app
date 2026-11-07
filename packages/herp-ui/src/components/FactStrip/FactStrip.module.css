@@ -1,0 +1,72 @@
+/**
+ * @file Styles of the herp-ui FactStrip: an auto-filling grid of cells at least `--herp-size-fact-min-width`
+ * wide on the paper surface, framed by a 1px divider with 4px corners; the hairlines between the
+ * cells are the grid gap showing the divider colour behind them. A cell: label (label style, muted,
+ * with a 16px lock) above the value (bodyStrong, one line, tabular figures); `data-changed` marks it
+ * with a warning bar on its left edge.
+ */
+@layer herp.components {
+    .strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(var(--herp-size-fact-min-width), 1fr));
+        gap: var(--herp-size-hairline);
+        margin: 0;
+        overflow: hidden;
+        border: 1px solid var(--herp-color-divider);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-divider);
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+    }
+
+    .cell {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--herp-space-0-5);
+        min-width: 0;
+        padding: var(--herp-space-1) var(--herp-space-2);
+        background-color: var(--herp-color-surface-paper);
+    }
+
+    .cell[data-changed]::before {
+        position: absolute;
+        inset: var(--herp-space-1) auto var(--herp-space-1) 0;
+        width: 2px;
+        border-radius: var(--herp-radius-pill);
+        background-color: var(--herp-color-warning-fill);
+        content: "";
+    }
+
+    .label {
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        min-width: 0;
+        overflow: hidden;
+        color: var(--herp-color-text-muted);
+        white-space: nowrap;
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+    }
+
+    .lock {
+        color: var(--herp-color-text-muted);
+    }
+
+    .value {
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+        font-variant-numeric: tabular-nums;
+    }
+}

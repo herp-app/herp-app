@@ -1,0 +1,51 @@
+import * as React from "react";
+import { cx } from "../../utils/cx";
+import styles from "./FieldRow.module.css";
+
+/**
+ * @file herp-ui FieldRow: one field on a detail or edit page as a label | value row (Improvement 13),
+ * with the props the handover proposes: `label`, `required`, `htmlFor`, the value or input as
+ * children, plus `labelPlacement` (the yml's `left` / `top`). A left row is a 32px grid of label 2/5
+ * and value 3/5 with a divider above; below 320px of its own width the label moves on top, as the
+ * app's FieldLabelRow does today. In edit mode the label is a real `<label for>` of the input.
+ */
+
+export interface FieldRowProps extends React.HTMLAttributes<HTMLDivElement> {
+    /** The field label, already translated. */
+    label: React.ReactNode;
+    /** Shows the required mark after the label. */
+    required?: boolean;
+    /** Id of the input the label names (edit mode); without it the label is plain text. */
+    htmlFor?: string;
+    /** `left` (default) or `top`. */
+    labelPlacement?: "left" | "top";
+    /** Leaves out the divider above the row (e.g. the first row of a section). */
+    disableDivider?: boolean;
+    /** The value (read mode) or the input (edit mode). */
+    children?: React.ReactNode;
+    /** Class on the root element (layout only; the root has no outer margin). */
+    className?: string;
+}
+
+export const FieldRow = React.forwardRef<HTMLDivElement, FieldRowProps>(function FieldRow(props, ref) {
+    const { label, required = false, htmlFor, labelPlacement = "left", disableDivider = false, className, children, ...divProps } = props;
+    const labelContent = (
+        <>
+            {label}
+            {required && <span className={styles.required} aria-hidden="true">{" *"}</span>}
+        </>
+    );
+
+    return (
+        <div {...divProps} ref={ref} className={cx(styles.root, className)} data-placement={labelPlacement} data-divider={disableDivider ? undefined : ""}>
+            <div className={styles.row}>
+                {htmlFor !== undefined
+                    ? <label className={styles.label} htmlFor={htmlFor}>{labelContent}</label>
+                    : <span className={styles.label}>{labelContent}</span>}
+                <div className={styles.value}>{children}</div>
+            </div>
+        </div>
+    );
+});
+
+FieldRow.displayName = "FieldRow";
