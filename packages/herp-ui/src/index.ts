@@ -16,6 +16,7 @@ export {
     type ActivityItemProps,
     type ActivityRailProps,
 } from "./components/ActivityRail/ActivityRail";
+export { Autocomplete, type AutocompleteProps } from "./components/Autocomplete/Autocomplete";
 export { Avatar, AvatarGroup, type AvatarGroupProps, type AvatarProps } from "./components/Avatar/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export { Breadcrumbs, type BreadcrumbsProps } from "./components/Breadcrumbs/Breadcrumbs";
@@ -40,6 +41,7 @@ export { Menu, MenuItem, type MenuItemProps, type MenuProps } from "./components
 export { PageHeader, type PageHeaderProps } from "./components/PageHeader/PageHeader";
 export { Popover, type PopoverProps } from "./components/Popover/Popover";
 export { SectionCard, type SectionCardProps } from "./components/SectionCard/SectionCard";
+export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Switch, type SwitchProps } from "./components/Switch/Switch";
 export { ACCENT_ALIASES, ACCENT_COLORS, resolveAccentColor, type AccentColor } from "./utils/accent";

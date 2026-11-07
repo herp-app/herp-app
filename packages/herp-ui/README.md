@@ -142,6 +142,8 @@ packages/herp-ui/
 │       ├── Link/          Link.tsx, Link.module.css
 │       ├── Avatar/, Badge/, Breadcrumbs/, Collapse/, Divider/, List/, Menu/, PageHeader/, Popover/, Skeleton/, Switch/
 │       ├── Chip/, SectionCard/, FieldRow/, FactStrip/, ActivityRail/   the detail page parts
+│       ├── FieldFrame/    internal: label, control box, helper / error shared by the field components
+│       ├── Select/, Autocomplete/
 │       └── Icon/          Icon.tsx, Icon.module.css
 └── gallery/
     ├── index.html, main.tsx   page + entry (Roboto from @fontsource)
@@ -296,8 +298,9 @@ Use `TextField` as the pattern (`src/components/TextField/`).
 6. **Validity only from props.** Base UI's native constraint validation must never mark a field
    invalid on its own. TextField skips Base UI's Enter handler (`event.preventBaseUIHandler()`) and
    sets `dirty={false}` on `Field.Root`, and its spec covers both paths. Every field component built
-   on `Field.Root` needs the same treatment. Once a second field component exists, move label,
-   helper text and the required mark into a shared internal part instead of copying them.
+   on `Field.Root` needs the same treatment: build it on the internal `FieldFrame`
+   (`src/components/FieldFrame/`), which holds the label, the control box, the helper text, the
+   required mark and this rule for TextField, Select and Autocomplete.
 7. **States as data attributes** on the root, and **CSS** per the conventions above.
 8. **Gallery:** add a new `gallery/sections/<Name>Section.tsx` that shows every state in
    `TileGroup` / `TileGrid` / `Tile`, imports herp-ui only from `../../src` and sets no element ids
@@ -350,9 +353,9 @@ the sweep starts once all of them are covered.
 | Tooltip | Base UI Tooltip | **done**: MUI shape (`title` + child), twelve placements, names an unnamed child | yes |
 | Chip | none (Base UI Button when clickable) | **done**: filled (soft) / outlined, palette, semantic and picked colours, clickable with `selected`, removable; StatusChip | yes |
 | Link | none (native `<a>` / `<button>`) | **done**: underline modes, colours, text styles via `variant`, button form | |
-| Field / FormHelper | Base UI Field, Fieldset | open (TextField has its own label/helper) | yes (FormHelperText) |
-| Select | Base UI Select | open | |
-| Combobox / Autocomplete | Base UI Combobox / Autocomplete | open | |
+| Field / FormHelper | Base UI Field, Fieldset | internal **FieldFrame** (label, box, helper / error) shared by TextField, Select, Autocomplete; a public Field for other controls is open | yes (FormHelperText) |
+| Select | Base UI Select | **done**: shared field frame, `options` array, `emptyOption`, `multiple`, option icons | |
+| Combobox / Autocomplete | Base UI Combobox / Autocomplete | Autocomplete **done** (Base UI Combobox): objects, server search, loading, multiple as chips | |
 | Checkbox | Base UI Checkbox, CheckboxGroup | open | |
 | Switch | Base UI Switch | **done**: `onCheckedChange`, `label`, two sizes | |
 | Radio | Base UI Radio, RadioGroup | open | |
