@@ -1,6 +1,6 @@
 import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { InputAdornment, IconButton, Tooltip } from '@mui/material';
-import { Icon, TextField } from 'herp-ui';
+import { InputAdornment } from '@mui/material';
+import { Icon, IconButton, TextField, Tooltip } from 'herp-ui';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
@@ -92,28 +92,24 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
 
     let startAdornment: React.ReactNode = undefined;
 
-    // format: url / email — an action button in the prefix so the value can be
-    // opened right from the input (globe → website, envelope → mail draft).
-    // IconButton and Tooltip stay MUI until herp-ui has them (Part B).
+    // format: url / email — an action button in the prefix so the value can be opened right from
+    // the input (globe → website, envelope → mail draft): herp-ui Tooltip + IconButton as a link,
+    // disabled while the field is empty, the same combination the herp-ui gallery shows.
     const format = (field.options as { format?: string } | undefined)?.format;
     if (format === "url" || format === "email") {
         const href = fieldValue
             ? (format === "email" ? `mailto:${fieldValue}` : (/^https?:\/\//i.test(fieldValue) ? fieldValue : `https://${fieldValue}`))
             : undefined;
         startAdornment = <Tooltip title={format === "email" ? t("Write e-mail") : t("Open website")}>
-            <span>
-                <IconButton
-                    size="small"
-                    edge="start"
-                    tabIndex={-1}
-                    disabled={!href}
-                    component="a"
-                    href={href ?? "#"}
-                    {...(format === "url" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                >
-                    <Icon name={format === "email" ? "mail_outline" : "language"} size="md" />
-                </IconButton>
-            </span>
+            <IconButton
+                size="small"
+                tabIndex={-1}
+                href={href ?? ""}
+                disabled={!href}
+                target={format === "url" ? "_blank" : undefined}
+            >
+                <Icon name={format === "email" ? "mail_outline" : "language"} size="md" />
+            </IconButton>
         </Tooltip>;
     }
 
