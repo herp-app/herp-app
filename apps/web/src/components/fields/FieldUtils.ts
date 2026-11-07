@@ -1,11 +1,12 @@
 import type { FieldPath, IField, IFormState } from "herp-types";
 import { FormValidationModes } from "herp-types";
-import type { TextFieldProps as HerpTextFieldProps } from "herp-ui";
+import type { SelectProps as HerpSelectProps, TextFieldProps as HerpTextFieldProps } from "herp-ui";
 import type { IFormOverrides } from "../forms/FormInterfaces";
 
 /**
  * @file Helpers the input widgets share: the props a form's `overrides` hand a widget for its path
- * (`getOverrides`, and `getTextFieldOverrides` for widgets on the herp-ui TextField) and whether a
+ * (`getOverrides`, and `getTextFieldOverrides` / `getSelectFieldOverrides` for widgets on the herp-ui
+ * TextField, Select and Autocomplete) and whether a
  * widget renders its field read-only (`isFieldInputDisabled`).
  */
 
@@ -85,6 +86,40 @@ export function getTextFieldOverrides(overrides: IFormOverrides | undefined, pat
     }
     if (source.margin) {
         result.margin = source.margin;
+    }
+    return result;
+}
+
+/** What a form's MUI-typed `SelectField` override means for a widget on the herp-ui Select. */
+export interface ISelectFieldOverrides {
+    /** herp-ui Select props; only the keys the override sets are present, so a widget spreads them last. */
+    props: Pick<HerpSelectProps, "hideLabel" | "placeholder">;
+    /** The override's `margin`; undefined when it sets none, so the widget keeps its own default. */
+    margin?: FieldInputMargin;
+}
+
+/**
+ * Transition adapter for widgets moved from the MUI Select to the herp-ui Select or Autocomplete,
+ * the counterpart of `getTextFieldOverrides`: reads the `SelectField` override for `path` and keeps
+ * `label: undefined` → `hideLabel`, `placeholder` and `margin`. `variant` and `size` are dropped for
+ * the reasons given there (one look; the app's small MUI fields are herp-ui's default height).
+ */
+export function getSelectFieldOverrides(overrides: IFormOverrides | undefined, path?: FieldPath): ISelectFieldOverrides {
+    const source = getOverrides("SelectField", overrides, path);
+    const result: ISelectFieldOverrides = { props: {} };
+    if (!source) {
+        return result;
+    }
+    if ("label" in source && !source.label) {
+        result.props.hideLabel = true;
+    }
+    const placeholder = (source as { placeholder?: unknown }).placeholder;
+    if (typeof placeholder === "string") {
+        result.props.placeholder = placeholder;
+    }
+    const margin = (source as { margin?: unknown }).margin;
+    if (margin === "none" || margin === "dense" || margin === "normal") {
+        result.margin = margin;
     }
     return result;
 }

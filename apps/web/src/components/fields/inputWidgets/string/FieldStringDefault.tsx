@@ -10,7 +10,7 @@ import { isOfType, getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
 import DataInput from '../../dataInputField/DataInput';
-import styles from './FieldStringDefault.module.css';
+import styles from '../inputSpacing.module.css';
 import { useFieldPresentation } from '../../fieldPresentation';
 
 /**

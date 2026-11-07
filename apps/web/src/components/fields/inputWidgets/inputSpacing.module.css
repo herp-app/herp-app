@@ -1,5 +1,6 @@
 /**
- * @file Outer spacing of FieldStringDefault's herp-ui TextField: the MUI FormControl `margin` it
+ * @file Outer spacing of the input widgets on herp-ui fields (TextField, Select, Autocomplete;
+ * shared by FieldStringDefault and FieldEnumerationDefault): the MUI FormControl `margin` it
  * replaces (`normal` 16px top / 8px bottom, `dense` 8px / 4px; `none` takes no class). Padding, not
  * margin: MUI's FormControl is inline-flex, so its margins never collapsed — neither through the
  * FieldEditedUsersDefaultWrapper box (whose absolutely placed editor avatars measure from that

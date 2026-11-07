@@ -1,7 +1,7 @@
 import type { IField } from "herp-types";
 import { FormValidationModes } from "herp-types";
 import type { IFormOverrides } from "../forms/FormInterfaces";
-import { getTextFieldOverrides, isFieldInputDisabled } from "./FieldUtils";
+import { getSelectFieldOverrides, getTextFieldOverrides, isFieldInputDisabled } from "./FieldUtils";
 
 /**
  * @file Specs of the shared input widget helpers: the read-only rule of `isFieldInputDisabled` and
@@ -77,5 +77,17 @@ describe("getTextFieldOverrides", () => {
             props: { TextField: { size: "medium", fullWidth: true, inputProps: { maxLength: 3 }, type: "number", InputProps: { readOnly: true } } },
         };
         expect(getTextFieldOverrides(overrides, ["name"])).toEqual({ props: {} });
+    });
+});
+
+describe("getSelectFieldOverrides", () => {
+    it("hands a widget without a SelectField override nothing to change", () => {
+        expect(getSelectFieldOverrides(undefined, ["status"])).toEqual({ props: {} });
+        expect(getSelectFieldOverrides({ props: { TextField: { size: "small" } } }, ["status"])).toEqual({ props: {} });
+    });
+
+    it("hides the label of a filter select visually, keeps its margin and drops variant and size", () => {
+        const overrides: IFormOverrides = { props: { SelectField: { variant: "outlined", label: undefined, size: "small", margin: "none" } } };
+        expect(getSelectFieldOverrides(overrides, ["value"])).toEqual({ props: { hideLabel: true }, margin: "none" });
     });
 });
