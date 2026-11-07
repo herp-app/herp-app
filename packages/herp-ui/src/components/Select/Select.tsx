@@ -49,6 +49,12 @@ interface SelectBaseProps {
     placeholder?: React.ReactNode;
     /** Content before the value inside the box. */
     startAdornment?: React.ReactNode;
+    /** Content after the value, before the arrow (e.g. a unit). */
+    endAdornment?: React.ReactNode;
+    /** Called when the box gets keyboard or pointer focus. */
+    onFocus?: React.FocusEventHandler<HTMLButtonElement>;
+    /** Called when the box loses focus (forms commit the value here). */
+    onBlur?: React.FocusEventHandler<HTMLButtonElement>;
     /** Form field name of the hidden input. */
     name?: string;
     /** Id of the select. */
@@ -93,6 +99,9 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
         options,
         placeholder,
         startAdornment,
+        endAdornment,
+        onFocus,
+        onBlur,
         name,
         id,
         className,
@@ -114,7 +123,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
     };
 
     const trigger = (
-        <BaseSelect.Trigger ref={ref} className={cx(fieldFrameClasses.control, styles.trigger)}>
+        <BaseSelect.Trigger ref={ref} className={cx(fieldFrameClasses.control, styles.trigger)} onFocus={onFocus} onBlur={onBlur}>
             {hasContent(startAdornment) && <span className={fieldFrameClasses.adornment}>{startAdornment}</span>}
             <BaseSelect.Value className={styles.value} placeholder={props.emptyOption ?? placeholder}>
                 {props.multiple
@@ -125,6 +134,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
                         )))
                     : undefined}
             </BaseSelect.Value>
+            {hasContent(endAdornment) && <span className={fieldFrameClasses.adornment}>{endAdornment}</span>}
             <BaseSelect.Icon className={styles.icon}>
                 <Icon name="arrow_drop_down" size="md" />
             </BaseSelect.Icon>

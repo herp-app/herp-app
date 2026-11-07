@@ -59,6 +59,10 @@ interface AutocompleteBaseProps<T> {
     clearLabel: string;
     /** Content before the input inside the box. */
     startAdornment?: React.ReactNode;
+    /** Called when the input gets focus. */
+    onFocus?: React.FocusEventHandler<HTMLInputElement>;
+    /** Called when the input loses focus (forms commit the value here). */
+    onBlur?: React.FocusEventHandler<HTMLInputElement>;
     name?: string;
     id?: string;
     className?: string;
@@ -114,6 +118,8 @@ function AutocompleteInner<T>(props: AutocompleteProps<T>, ref: React.ForwardedR
         openLabel,
         clearLabel,
         startAdornment,
+        onFocus,
+        onBlur,
         name,
         id,
         className,
@@ -160,7 +166,7 @@ function AutocompleteInner<T>(props: AutocompleteProps<T>, ref: React.ForwardedR
         </span>
     );
 
-    const input = <Combobox.Input ref={ref} className={styles.input} placeholder={placeholder} />;
+    const input = <Combobox.Input ref={ref} className={styles.input} placeholder={placeholder} onFocus={onFocus} onBlur={onBlur} />;
 
     const popup = (
         <Combobox.Portal>
