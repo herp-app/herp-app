@@ -2,6 +2,8 @@ import type { ComponentType } from "react";
 import { AvatarSection } from "./AvatarSection";
 import { BadgeSection } from "./BadgeSection";
 import { ButtonSection } from "./ButtonSection";
+import { ChipSection } from "./ChipSection";
+import { DetailPageSection } from "./DetailPageSection";
 import { IconButtonSection } from "./IconButtonSection";
 import { IconSection } from "./IconSection";
 import { LayoutSection } from "./LayoutSection";
@@ -48,5 +50,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "menu", title: "Menu & Popover", component: MenuSection },
     { id: "list", title: "List & Collapse", component: ListSection },
     { id: "page-header", title: "PageHeader & more", component: PageHeaderSection },
+    { id: "chip", title: "Chip", component: ChipSection },
+    { id: "detail-page", title: "Detail page", component: DetailPageSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];

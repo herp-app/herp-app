@@ -1,0 +1,283 @@
+import * as React from "react";
+import {
+    ActivityGroup,
+    ActivityItem,
+    ActivityRail,
+    Avatar,
+    Breadcrumbs,
+    Button,
+    Chip,
+    FactCell,
+    FactStrip,
+    FieldRow,
+    Icon,
+    IconButton,
+    Link,
+    PageHeader,
+    SectionCard,
+    Stack,
+    StatusChip,
+    Switch,
+    Text,
+    TextField,
+    Tooltip,
+} from "../../src";
+import { TileGroup } from "../Tile";
+import styles from "./DetailPageSection.module.css";
+
+/**
+ * @file Gallery section of the detail page parts (SectionCard, FieldRow, FactStrip / FactCell,
+ * ActivityRail) put together as the variant page of the board "PROPOSED · Variant detail": header,
+ * key-facts strip, three columns of section cards with label | value rows, the activity rail. A
+ * switch flips the page into edit mode with the same layout (Improvement 15): the values become
+ * inputs, locked facts keep their lock, a changed fact shows its marker. Values are the real record.
+ */
+
+interface Fact {
+    label: string;
+    value: string;
+    locked?: boolean;
+}
+
+const FACTS: ReadonlyArray<Fact> = [
+    { label: "SKU", value: "1000000001", locked: true },
+    { label: "AvERP SKU", value: "700-00001", locked: true },
+    { label: "Customer SKU", value: "CS-100200" },
+    { label: "Min. order qty", value: "1 piece" },
+    { label: "Tax class", value: "Regelsatz" },
+    { label: "Weight", value: "0 g" },
+    { label: "Tenant", value: "HIS Print & Service" },
+];
+
+type FieldKind = "link" | "text" | "empty" | "action";
+
+interface Field {
+    label: string;
+    value?: string;
+    kind: FieldKind;
+    action?: string;
+    actionIcon?: string;
+    required?: boolean;
+}
+
+interface Section {
+    title: string;
+    icon: string;
+    fields: ReadonlyArray<Field>;
+}
+
+const COLUMNS: ReadonlyArray<ReadonlyArray<Section>> = [
+    [
+        { title: "Product & variation", icon: "category", fields: [
+            { label: "Product", value: "Aufkleber bedruckt + laminiert", kind: "link", required: true },
+            { label: "Material", value: "IP 5701, weiß gl. 122 cm, 1 Rolle (50 mtr)", kind: "link", required: true },
+            { label: "Laminat", value: "IP 2810-101 Laminat transparent 122cm 50meter", kind: "link" },
+            { label: "Specifications", kind: "empty" },
+            { label: "Unit", kind: "empty" },
+        ] },
+        { title: "Text & information", icon: "notes", fields: [
+            { label: "Description intern", kind: "empty" },
+            { label: "Manufacturing text", kind: "empty" },
+            { label: "Internal info", kind: "empty" },
+        ] },
+    ],
+    [
+        { title: "Pricing", icon: "sell", fields: [
+            { label: "Price table", value: "No price breaks yet · Manual", kind: "action", action: "Calculate", actionIcon: "calculate" },
+            { label: "Calculation", value: "None attached", kind: "action", action: "Add", actionIcon: "add" },
+            { label: "Price calculation", kind: "empty" },
+            { label: "Packaging unit", kind: "empty" },
+        ] },
+    ],
+    [
+        { title: "Customers & usage", icon: "groups", fields: [
+            { label: "Used in", value: "1 order position", kind: "link" },
+            { label: "Customers", kind: "empty" },
+        ] },
+        { title: "Drawing & compliance", icon: "architecture", fields: [
+            { label: "IMDS number", kind: "empty" },
+            { label: "Drawing number", kind: "empty" },
+            { label: "Drawing revision", kind: "empty" },
+        ] },
+    ],
+];
+
+function ReadValue({ field }: { field: Field }) {
+    switch (field.kind) {
+        case "link":
+            return <Link href="#detail" underline="hover">{field.value}</Link>;
+        case "action":
+            return (
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                    <Text color="muted" component="span">{field.value}</Text>
+                    <Button size="small" startIcon={field.actionIcon ? <Icon name={field.actionIcon} size="sm" /> : undefined}>{field.action}</Button>
+                </Stack>
+            );
+        case "empty":
+            return <Text color="muted" component="span">Not set</Text>;
+        default:
+            return <>{field.value}</>;
+    }
+}
+
+function SectionCardSample({ section, editing, showEmpty }: { section: Section; editing: boolean; showEmpty: boolean }) {
+    const empties = section.fields.filter((field) => field.kind === "empty").length;
+    const visible = editing || showEmpty ? section.fields : section.fields.filter((field) => field.kind !== "empty");
+    const allEmpty = visible.length === 0;
+    // Generated ids: the side-by-side view renders every section twice.
+    const idPrefix = React.useId();
+    return (
+        <SectionCard
+            icon={section.icon}
+            title={section.title}
+            meta={!editing && !showEmpty && empties > 0 && !allEmpty ? `+${empties} empty` : undefined}
+            collapsible
+            collapseLabel={`Collapse ${section.title}`}
+            expandLabel={`Expand ${section.title}`}
+        >
+            {visible.map((field, index) => {
+                const id = `${idPrefix}${field.label.replace(/\W+/g, "-")}`;
+                return (
+                    <FieldRow
+                        key={field.label}
+                        label={field.label}
+                        required={editing && field.required}
+                        htmlFor={editing && field.kind !== "action" ? id : undefined}
+                        disableDivider={index === 0}
+                    >
+                        {editing && field.kind !== "action"
+                            ? <TextField id={id} size="small" hideLabel label={field.label} defaultValue={field.value ?? ""} placeholder="Not set" />
+                            : <ReadValue field={field} />}
+                    </FieldRow>
+                );
+            })}
+            {allEmpty && (
+                <FieldRow label={`All ${empties} fields empty`} labelPlacement="left" disableDivider>
+                    <Stack direction="row" justifyContent="flex-end"><Button size="small">Add</Button></Stack>
+                </FieldRow>
+            )}
+        </SectionCard>
+    );
+}
+
+function RailSample() {
+    const [collapsed, setCollapsed] = React.useState(false);
+    const [filter, setFilter] = React.useState("all");
+    const filters = [["all", "All"], ["comments", "Comments"], ["changes", "Changes"], ["usage", "Usage"]];
+    return (
+        <div className={collapsed ? styles.railCollapsed : styles.rail}>
+            <ActivityRail
+                title="Activity"
+                count={3}
+                countLabel="3 events"
+                collapsed={collapsed}
+                onCollapse={setCollapsed}
+                collapseLabel="Hide activity"
+                expandLabel="Show activity"
+                actions={<Tooltip title="Newest first"><IconButton size="small"><Icon name="swap_vert" size="sm" /></IconButton></Tooltip>}
+                footer={
+                    <>
+                        <span>Updated 19.10.2026, 12:54 · integrator.herp.app</span>
+                        <span>Created 21.09.2026, 00:00 · [User name]</span>
+                        <span>Protected from sync: No</span>
+                    </>
+                }
+            >
+                <Stack spacing={1} className={styles.comment}>
+                    <TextField label="Add a comment" multiline rows={3} placeholder="Write a note for the team. Type @ to mention someone." />
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Text variant="caption" color="muted" component="span">Markdown supported</Text>
+                        <Button variant="contained" size="small">Comment</Button>
+                    </Stack>
+                </Stack>
+                <Stack direction="row" spacing={0.5} flexWrap="wrap" className={styles.filters}>
+                    {filters.map(([id, label]) => (
+                        <Chip key={id} label={label} variant="outlined" selected={filter === id} onClick={() => setFilter(id)} />
+                    ))}
+                </Stack>
+                <ActivityGroup label="October 2026">
+                    <ActivityItem icon="sync" meta="19.10.2026, 12:54 · integrator.herp.app">Updated by the AvERP sync</ActivityItem>
+                </ActivityGroup>
+                <ActivityGroup label="September 2026">
+                    <ActivityItem icon="shopping_cart" meta="21.09.2026, 10:35">Order position: 6 pieces <Link href="#detail" underline="hover">Order 263943364</Link></ActivityItem>
+                    <ActivityItem icon="add" meta="21.09.2026, 00:00 · [User name]">Variant created</ActivityItem>
+                </ActivityGroup>
+            </ActivityRail>
+        </div>
+    );
+}
+
+export function DetailPageSection() {
+    const [editing, setEditing] = React.useState(false);
+    const [showEmpty, setShowEmpty] = React.useState(false);
+
+    return (
+        <TileGroup title="The variant page, built from the kit (switch to edit mode)">
+            <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+                <Switch checked={editing} onCheckedChange={setEditing} label="Edit mode" />
+                <Switch checked={showEmpty} onCheckedChange={setShowEmpty} label="Show empty fields" disabled={editing} />
+            </Stack>
+            <div className={styles.page}>
+                <div className={styles.main}>
+                    <PageHeader
+                        breadcrumb={<Breadcrumbs aria-label="Breadcrumb"><Link href="#detail" color="muted" underline="hover">Masterdata</Link><span>Variants</span></Breadcrumbs>}
+                        media={<Avatar size="large" variant="rounded"><Icon name="image" size="md" /></Avatar>}
+                        title={editing ? "Edit · 1000000001" : "Beschriftung Ethernet Kabel, 57+Lam., 52 Stk."}
+                        meta={
+                            <>
+                                <StatusChip label="Active" color="success" />
+                                <Chip label="Sale" variant="outlined" />
+                                <Text variant="caption" color="muted" component="span">Variant of <Link href="#detail" underline="hover">Aufkleber bedruckt + laminiert</Link> (10-P00001)</Text>
+                            </>
+                        }
+                        actions={editing
+                            ? (
+                                <>
+                                    <Text variant="caption" color="warning" component="span">1 unsaved change</Text>
+                                    <Button onClick={() => setEditing(false)}>Cancel</Button>
+                                    <Button variant="outlined" startIcon={<Icon name="save" size="md" />}>Save</Button>
+                                    <Button variant="contained" startIcon={<Icon name="check" size="md" />} onClick={() => setEditing(false)}>Save &amp; back</Button>
+                                </>
+                            )
+                            : (
+                                <>
+                                    <Button startIcon={<Icon name="calculate" size="md" />}>Calculate price table</Button>
+                                    <Button variant="contained" startIcon={<Icon name="edit" size="md" />} onClick={() => setEditing(true)}>Edit</Button>
+                                </>
+                            )}
+                    />
+                    <FactStrip>
+                        {FACTS.map((fact) => (
+                            <FactCell
+                                key={fact.label}
+                                label={fact.label}
+                                locked={editing && fact.locked}
+                                lockedLabel="Locked"
+                                changed={editing && fact.label === "Customer SKU"}
+                                value={editing && !fact.locked
+                                    ? <TextField size="small" hideLabel label={fact.label} defaultValue={fact.value} changed={fact.label === "Customer SKU"} />
+                                    : fact.value}
+                            />
+                        ))}
+                    </FactStrip>
+                    <div className={styles.columns}>
+                        {COLUMNS.map((sections, index) => (
+                            <Stack key={index} spacing={2}>
+                                {sections.map((section) => <SectionCardSample key={section.title} section={section} editing={editing} showEmpty={showEmpty} />)}
+                                {editing && index === 2 && (
+                                    <SectionCard icon="info" title="Record">
+                                        <FieldRow label="Protected from sync" disableDivider>
+                                            <Switch label="No" aria-label="Protected from sync" />
+                                        </FieldRow>
+                                        <FieldRow label="Updated">19.10.2026, 12:54</FieldRow>
+                                    </SectionCard>
+                                )}
+                            </Stack>
+                        ))}
+                    </div>
+                </div>
+                <RailSample />
+            </div>
+        </TileGroup>
+    );
+}
