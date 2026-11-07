@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Field } from "@base-ui/react/field";
 import { cx } from "../../utils/cx";
+import { FieldFrame, fieldFrameClasses, hasContent } from "../FieldFrame/FieldFrame";
 import styles from "./TextField.module.css";
 
 /**
@@ -48,11 +49,6 @@ export interface TextFieldProps
     className?: string;
 }
 
-/** True for content worth rendering: React renders nothing for these values anyway. */
-function hasContent(node: React.ReactNode): boolean {
-    return node !== undefined && node !== null && node !== false && node !== "";
-}
-
 /**
  * A press on the control box itself (its padding, not the input or an adornment) focuses the input,
  * like a press on the label. `preventDefault` keeps an already focused input from blurring first,
@@ -93,33 +89,22 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
         ...inputProps
     } = props;
 
-    const showLabel = hasContent(label);
-    const showHelperText = hasContent(helperText);
-
     return (
-        <Field.Root
-            className={cx(styles.root, className)}
+        <FieldFrame
+            className={className}
+            label={label}
+            hideLabel={hideLabel}
+            helperText={helperText}
+            error={error}
+            required={required}
             disabled={disabled}
-            invalid={error}
-            // Base UI counts a native `valueMissing` only on a dirty field. Besides the Enter commit
-            // (stopped on the control), it revalidates on a value change while `error` is set, so
-            // an emptied required field would stay invalid after `error` clears. Never dirty, a
-            // missing value never counts, and an empty value has no other native error. Nothing
-            // styles `data-dirty`; herp's unsaved state is `data-changed`.
-            dirty={false}
-            data-size={size}
-            data-changed={changed ? "" : undefined}
-            data-locked={locked ? "" : undefined}
-            data-multiline={multiline ? "" : undefined}
+            changed={changed}
+            locked={locked}
+            size={size}
+            rootAttributes={{ "data-multiline": multiline ? "" : undefined }}
         >
-            {showLabel && (
-                <Field.Label className={cx(styles.label, hideLabel && styles.visuallyHidden)}>
-                    {label}
-                    {required && <span className={styles.requiredMark} aria-hidden="true">{" *"}</span>}
-                </Field.Label>
-            )}
-            <div className={styles.control} onMouseDown={focusInputOnBoxPress}>
-                {hasContent(startAdornment) && <span className={styles.adornment} data-position="start">{startAdornment}</span>}
+            <div className={cx(fieldFrameClasses.control, styles.control)} onMouseDown={focusInputOnBoxPress}>
+                {hasContent(startAdornment) && <span className={fieldFrameClasses.adornment} data-position="start">{startAdornment}</span>}
                 <Field.Control
                     {...inputProps}
                     // A multiline field renders a textarea; the ref then points at it.
@@ -142,15 +127,9 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
                         onKeyDown?.(event);
                     }}
                 />
-                {hasContent(endAdornment) && <span className={styles.adornment} data-position="end">{endAdornment}</span>}
+                {hasContent(endAdornment) && <span className={fieldFrameClasses.adornment} data-position="end">{endAdornment}</span>}
             </div>
-            {showHelperText && (error
-                // `match` shows the caller's text whenever `error` is set, independent of Base UI's
-                // own constraint validation; both parts register themselves in aria-describedby.
-                ? <Field.Error className={styles.helperText} match>{helperText}</Field.Error>
-                : <Field.Description className={styles.helperText}>{helperText}</Field.Description>
-            )}
-        </Field.Root>
+        </FieldFrame>
     );
 });
 

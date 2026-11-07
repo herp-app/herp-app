@@ -1,0 +1,140 @@
+/**
+ * @file Styles of the internal FieldFrame shared by TextField, Select and Autocomplete: label above, a
+ * bordered control box holding adornments and the control, helper/error text below. States come from
+ * data attributes on the root — Base UI sets `data-invalid` / `data-disabled`, the frame sets
+ * `data-changed`, `data-locked` and `data-size`. Order matters at equal specificity: the box border
+ * lets `disabled` and then `locked` win over `invalid`/`changed`, while label and helper text keep the
+ * error colour on a disabled field.
+ */
+@layer herp.components {
+    .root {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        font-family: var(--herp-font-sans);
+    }
+
+    /* Label */
+
+    .label {
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        color: var(--herp-color-text-muted);
+    }
+
+    .root[data-disabled] .label {
+        color: var(--herp-color-text-disabled);
+    }
+
+    .root[data-invalid] .label {
+        color: var(--herp-color-error);
+    }
+
+    .visuallyHidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    /* Control box */
+
+    .control {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1);
+        min-height: var(--herp-size-control-height);
+        padding-inline: var(--herp-space-1-5);
+        border: 1px solid var(--herp-color-border-control);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        cursor: text;
+    }
+
+    .control:hover {
+        border-color: var(--herp-color-border-control-hover);
+    }
+
+    .control:focus-within {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .root[data-size="small"] .control {
+        min-height: var(--herp-size-control-height-small);
+        padding-inline: var(--herp-space-1);
+    }
+
+    .root[data-changed] .control {
+        border-color: var(--herp-color-warning);
+    }
+
+    .root[data-invalid] .control {
+        border-color: var(--herp-color-error);
+    }
+
+    .root[data-disabled] .control {
+        border-color: var(--herp-color-divider);
+        cursor: default;
+    }
+
+    .root[data-locked] .control {
+        border-color: transparent;
+        background-color: transparent;
+        padding-inline-start: 0;
+    }
+
+    /* Adornments */
+
+    /* `gap` spaces several items of one adornment (a suffix and presence avatars); a lone item has none. */
+    .adornment {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        gap: var(--herp-space-1);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        color: var(--herp-color-text-muted);
+        white-space: nowrap;
+    }
+
+    .root[data-disabled] .adornment {
+        color: var(--herp-color-text-disabled);
+    }
+
+    /* Helper / error text */
+
+    .helperText {
+        margin: 0;
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+        color: var(--herp-color-text-muted);
+    }
+
+    .root[data-disabled] .helperText {
+        color: var(--herp-color-text-disabled);
+    }
+
+    .root[data-invalid] .helperText {
+        color: var(--herp-color-error);
+    }
+
+    /* The required mark inherits the label colour; it only needs to exist as a class hook. */
+    .requiredMark {
+        color: inherit;
+    }
+}
