@@ -35,6 +35,11 @@
     --herp-size-switch-width-small: 28px;
     --herp-size-switch-height-small: 16px;
     --herp-size-switch-thumb-small: 12px;
+    --herp-size-chip: 24px;
+    --herp-size-row: 32px;
+    --herp-size-fact-min-width: 120px;
+    --herp-size-rail-collapsed: 48px;
+    --herp-size-hairline: 1px;
     --herp-size-popup-min-width: 180px;
     --herp-font-sans: "Roboto", "Helvetica", "Arial", sans-serif;
     --herp-font-icons: "Material Icons";

@@ -75,6 +75,14 @@ export const herpTokens = {
             switchWidthSmall: "28px",
             switchHeightSmall: "16px",
             switchThumbSmall: "12px",
+            /** Small chip (status, roles); a medium chip uses the small control height. */
+            chip: "24px",
+            /** Detail pages: a label | value row, the narrowest key-facts cell, the collapsed activity rail,
+             * and the hairline between key-facts cells. */
+            row: "32px",
+            factMinWidth: "120px",
+            railCollapsed: "48px",
+            hairline: "1px",
             /** Narrowest menu and popover. */
             popupMinWidth: "180px",
         },
