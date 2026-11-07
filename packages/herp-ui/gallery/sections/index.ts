@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { AutocompleteSection } from "./AutocompleteSection";
 import { AvatarSection } from "./AvatarSection";
 import { BadgeSection } from "./BadgeSection";
 import { ButtonSection } from "./ButtonSection";
@@ -11,6 +12,7 @@ import { LinkSection } from "./LinkSection";
 import { ListSection } from "./ListSection";
 import { MenuSection } from "./MenuSection";
 import { PageHeaderSection } from "./PageHeaderSection";
+import { SelectSection } from "./SelectSection";
 import { SwitchSection } from "./SwitchSection";
 import { TextFieldSection } from "./TextFieldSection";
 import { TextSection } from "./TextSection";
@@ -40,6 +42,8 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "text", title: "Text", component: TextSection },
     { id: "layout", title: "Stack & Grid", component: LayoutSection },
     { id: "text-field", title: "TextField", component: TextFieldSection },
+    { id: "select", title: "Select", component: SelectSection },
+    { id: "autocomplete", title: "Autocomplete", component: AutocompleteSection },
     { id: "button", title: "Button", component: ButtonSection },
     { id: "icon-button", title: "IconButton", component: IconButtonSection },
     { id: "tooltip", title: "Tooltip", component: TooltipSection },
