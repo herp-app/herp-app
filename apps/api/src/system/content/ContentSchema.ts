@@ -1,11 +1,20 @@
 import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IContent } from "./Content.js";
 import Schema from "../schemas/Schema.js";
+import { ValidationMode } from "../schemas/ISchema.js";
 import Content from "./Content.js";
 import ValidationError from "../schemas/ValidationError.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
 import EntityService from "../entities/EntityService.js";
+import { contentTypeOf } from "herp-types";
+
+/**
+ * @file The schema of the records of one entity. Its name is the content type of the entity. It
+ * adds the system fields, such as createdBy, deleted and tenant, and builds and checks content
+ * records. A default belongs to creating a record, so a read fills none and shows what is stored.
+ * A `null` in a create or an update empties a field (nullEmpties).
+ */
 
 
 /**
@@ -15,13 +24,16 @@ import EntityService from "../entities/EntityService.js";
  * @class ContentSchema
  * @extends {Schema}
  */
+/** The modes that read a stored record rather than author one. */
+const READ_MODES: ReadonlyArray<ValidationMode> = [ValidationMode.read, ValidationMode.saveLoad, ValidationMode.saveRead];
+
 export default class ContentSchema extends Schema {
 
     public bundle: string;
     public entity: string;
 
     constructor(structure: ISchema, bundle: string, entity: string, ) {
-        super("Content__" + bundle + "__" + entity);
+        super(contentTypeOf(bundle, entity));
         this.bundle = bundle;
         this.entity = entity;
 
@@ -72,7 +84,8 @@ export default class ContentSchema extends Schema {
      */
     build(data: IContent, dataBeforeUpdate?: IContent, options?: ISchemaValidationOptions): Content {
         try {
-            const fieldsValues = super.build(data, dataBeforeUpdate, options);
+            const reading = options?.validationMode !== undefined && READ_MODES.includes(options.validationMode);
+            const fieldsValues = super.build(data, dataBeforeUpdate, { ...(reading ? { applyDefaults: false } : {}), nullEmpties: true, ...options });
             return new Content({bundle: this.bundle, entity: this.entity, values: fieldsValues.values}, this);
         } catch (e) {
             if (e instanceof ValidationError) {

@@ -7,6 +7,14 @@ import produce from "immer";
 import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorage";
 import { randomUuid } from "herp-types/utils";
 
+/**
+ * @file State of the workspace tabs and split panels. Each tab has a navigation stack and a
+ * back history. The reducer can navigate, go back, promote to edit, open, close and move tabs,
+ * set the label, record or breadcrumb of a tab, and run panel actions. The state is saved in
+ * localStorage. The file also has the atoms, the tab id context and the hooks that read the
+ * state, like the will-navigate hooks of each tab.
+ */
+
 // --- Helpers ---
 
 function getActivePanel(state: ITabState): ISplitPanel | undefined {
@@ -322,6 +330,18 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 break;
             }
 
+            case "TAB_SET_CONTENT_ID": {
+                const tab = draft.tabs.find(t => t.id === action.tabId);
+                const top = tab?.navStack[tab.navStack.length - 1];
+                if (!top || top.menuHid !== action.menuHid) break;
+                if (action.contentId) {
+                    top.contentId = action.contentId;
+                } else {
+                    delete top.contentId;
+                }
+                break;
+            }
+
             case "TAB_SET_BREADCRUMB": {
                 const activeTab = getActiveTab(draft);
                 if (activeTab) {
@@ -485,7 +505,7 @@ export const activeTabAtom = atom((get) => {
 });
 activeTabAtom.debugLabel = 'Tab:activeTab';
 
-// --- Derived Hooks (parametrisiert -- koennen nicht als statische Atoms existieren) ---
+// --- Derived hooks (most take parameters, so they cannot be static atoms) ---
 
 export function useActiveTab(): ITab | undefined {
     return useAtomValue(activeTabAtom);

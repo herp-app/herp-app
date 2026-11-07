@@ -4,7 +4,7 @@ import { hasExpressions } from 'herp-expressions';
 import { useMemo, useRef } from 'react';
 import Display from '../displays/Display';
 import useConfiguration from '../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../utils/helper';
+import { getHid, isHidOrTempId } from '../../utils/helper';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../utils/HtmlComment';
 
@@ -63,15 +63,15 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
     const { resolved } = useDataContextResolver<IValues & { contentId?: string }>(resolveInput);
     const contentId = (typeof resolved?.contentId === 'string' ? resolved.contentId : undefined) ?? rawContentId;
 
-    // Only fire fetches against fully-formed hids. The settings form lets
+    // Only fire fetches against full hids or temp ids (`isHidOrTempId`). The settings form lets
     // the user type / clear the reference one char at a time; firing every
     // intermediate keystroke against the backend pumps 404/500 noise and —
     // worse — toggles `contentValues` between defined / undefined on each
     // re-fetch, which used to cycle the Display subtree's mount state.
     const { data: displayDoc } = useConfiguration<IDisplay>(
-        isValidHid(displayHid) ? `/displays/${displayHid}` : undefined,
+        isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined,
     );
-    const contentPath = displayDoc && isValidHid(contentId)
+    const contentPath = displayDoc && isHidOrTempId(contentId)
         ? `/content/${displayDoc.entity.bundle}/${displayDoc.entity.name}/${contentId}`
         : undefined;
     const { data: contentValues } = useConfiguration<IValues>(contentPath);

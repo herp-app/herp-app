@@ -84,8 +84,8 @@ export class WorkflowJobDocument extends SharedDocumentInstance {
 }
 
 /**
- * Lazy SharedDocument projections of workflow jobs (plan: "SharedDocument
- * statt REST-Polling"). An instance exists ONLY while a job is observed:
+ * Lazy SharedDocument projections of workflow jobs, so clients follow a job
+ * live instead of polling REST. An instance exists ONLY while a job is observed:
  * created on the first socket join (WorkflowResolver.joinJobDocument),
  * deleted when the last observer disconnects (namespace calls delete()).
  * MongoDB stays the source of truth — publish() mirrors already-persisted

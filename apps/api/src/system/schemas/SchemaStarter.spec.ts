@@ -3,6 +3,13 @@ import Joi from "joi";
 import { deepOmit } from "../utils/helper.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { ISchema } from "./ISchema.js";
+import { isHidOfType } from "herp-types";
+
+/**
+ * @file Unit tests of SchemaStarter, a schema made from a Joi object. They cover building valid and
+ * invalid data, new and existing hids, protected and forbidden fields, and the schema definition
+ * made from the Joi object with and without meta. IdProvider is mocked, so every new hid is the same.
+ */
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
@@ -20,6 +27,12 @@ jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
 // Dynamic imports of modules that depend on IdProvider
 const { default: BaseCollection } = await import("../fields/BaseCollection.js");
 const { default: SchemaStarter } = await import("./SchemaStarter.js");
+
+/**
+ * @file Tests of SchemaStarter, the joi-backed schema of the field definitions: building, hids,
+ * forbidden and protected keys, an update merged onto the stored definition — a list in it
+ * replacing the stored list — and the definition it describes.
+ */
 
 describe("Schema Starter Tests", () => {
 
@@ -77,7 +90,7 @@ describe("Schema Starter Tests", () => {
         const values: IValues = {text: "Test Text"};
         schema.forbidField("text");
         const data = schema.build(values);
-        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(isHidOfType(data.values._hid, "BaseCollection")).toBe(true);
         expect(deepOmit(data.values, ["_hid"])).toEqual({});
     });
 
@@ -151,7 +164,7 @@ describe("Schema Starter Tests", () => {
         const values: IValues = {text: "Test Text"};
         schema.forbidField("text");
         const data = schema.build(values);
-        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(isHidOfType(data.values._hid, "BaseCollection")).toBe(true);
         expect(deepOmit(data.values, ["_hid"])).toEqual({});
     });
 
@@ -183,6 +196,59 @@ describe("Schema Starter Tests", () => {
         };
 
         expect(deepOmit(schemaDefinition as IValues, ["_hid"], (key, value) => typeof value === "string") ).toEqual(shouldBeResult);
+    });
+
+
+    // Merged index by index, a list in an update could never shrink or be emptied: a field's
+    // `references` [A, B] updated to [B] stayed [B, B] (B taking A's `path`), [A] updated to [] stayed [A].
+    describe("an update holding a list", () => {
+        const listSchema = new SchemaStarter("BaseCollection", Joi.object().keys({
+            text: Joi.string().required(),
+            references: Joi.array().items(Joi.object({ type: Joi.string().required(), path: Joi.string().optional() })).optional(),
+            options: Joi.object({ units: Joi.array().items(Joi.string()).optional(), min: Joi.number().optional() }).optional(),
+        }));
+        const stored = (): IValues => ({
+            _hid: "BaseCollection.60225da27a5b7d4bff0bf776",
+            text: "Links",
+            references: [{ type: "Content__crm__customers", path: "name" }, { type: "Content__sales__orders" }],
+            options: { units: ["kg", "g"], min: 1 },
+        });
+
+        it("replaces the stored list by a shorter one, keeping nothing of the items it replaces", async () => {
+            const data = listSchema.build({ references: [{ type: "Content__sales__orders" }] }, stored());
+            expect(data.values.references).toEqual([{ type: "Content__sales__orders" }]);
+        });
+
+        it("replaces it by items with a path", async () => {
+            const data = listSchema.build({ references: [{ type: "Content__sales__orders", path: "number" }] }, stored());
+            expect(data.values.references).toEqual([{ type: "Content__sales__orders", path: "number" }]);
+        });
+
+        it("empties it", async () => {
+            const data = listSchema.build({ references: [] }, stored());
+            expect(data.values.references).toEqual([]);
+        });
+
+        it("replaces a list inside a document, merging the document's other keys", async () => {
+            const data = listSchema.build({ options: { units: ["kg"] } }, stored());
+            expect(data.values.options).toEqual({ units: ["kg"], min: 1 });
+        });
+
+        it("keeps the stored list when the update leaves it out", async () => {
+            const data = listSchema.build({ text: "Records" }, stored());
+            expect(data.values).toEqual({ ...stored(), text: "Records" });
+        });
+
+        it("shares no list with the stored definition or the update", async () => {
+            const before = stored();
+            const update: IValues = { references: [{ type: "Content__sales__orders" }] };
+            const data = listSchema.build(update, before);
+            (data.values.references as Array<IValues>)[0].type = "changed";
+            (data.values.options as { units: Array<string> }).units.push("t");
+
+            expect(before).toEqual(stored());
+            expect(update).toEqual({ _hid: before._hid, references: [{ type: "Content__sales__orders" }] });
+        });
     });
 
 

@@ -1,16 +1,3 @@
-/**
- * Cluster dry run (plan §1.4 / C2): fetch every source row through a
- * READ-ONLY paged SELECT on the source adapter, run {@link clusterRows}
- * and write one CSV report. Deliberately bypasses AdapterTable / CDC — this
- * is analysis, not synchronization: no hashes, no herp writes, no triggers.
- *
- * All domain knowledge (task identity, query, column mapping, report labels,
- * clustering vocabulary) comes from the rules module
- * `configuration/cluster.cjs` — unversioned domain configuration loaded like
- * `configuration/sync.cjs`. This file keeps the mechanics: loading/validating
- * the rules module, paging, row mapping, CSV escaping/writing and run
- * bookkeeping.
- */
 import type Adapter from "../adapter/Adapter.js";
 import Fs from "node:fs";
 import Path from "node:path";
@@ -22,6 +9,20 @@ import {
     type IClusterRow,
     type IClusterRules,
 } from "./clusterEngine.js";
+
+/**
+ * @file Cluster dry run. It fetches every source row through a
+ * READ-ONLY paged SELECT on the source adapter, runs {@link clusterRows}
+ * and writes one CSV report. Deliberately bypasses AdapterTable / CDC — this
+ * is analysis, not synchronization: no hashes, no herp writes, no triggers.
+ *
+ * All domain knowledge (task identity, query, column mapping, report labels,
+ * clustering vocabulary) comes from the rules module
+ * `configuration/cluster.cjs` — unversioned domain configuration loaded like
+ * `configuration/sync.cjs`. This file keeps the mechanics: loading/validating
+ * the rules module, paging, row mapping, CSV escaping/writing and run
+ * bookkeeping.
+ */
 
 export const CLUSTER_PAGE_SIZE = 500;
 

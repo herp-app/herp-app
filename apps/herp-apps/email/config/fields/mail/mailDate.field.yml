@@ -1,0 +1,9 @@
+_hid: Field__date.6adbdc4a00c9b812d3357343
+type: field
+fieldType: date
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailDate
+label: Date
+description: When the mail was sent or received
+optional: true
+index: true

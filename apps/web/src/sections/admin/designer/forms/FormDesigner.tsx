@@ -15,26 +15,26 @@ import { FormDesignerInner } from './FormDesignerInner';
 import useMenuQuickCreateAction from '../menus/useMenuQuickCreateAction';
 
 /**
- * New-architecture FormDesigner (per DESIGNER_STRUCTURE.md).
+ * @file The form designer.
  *
  * Composition:
  *
- *   <DesignerSave>
- *     <HistoryProvider>
- *       <SelectionProvider>
- *         <FieldResolverProvider>      // P4 — hid→IField/IFieldWidget map
- *           <FormDesignerLoader> normalizes the loaded form at the
+ *   <FieldResolverProvider>            // hid → IField/IFieldWidget map
+ *     <DesignerSave>
+ *       <HistoryProvider>
+ *         <SelectionProvider>
+ *           <FormDesignerLoader> walks the loaded form at the
  *           DataLoader boundary: embedded sub-fields/widgets register
- *           into the resolver, the in-memory tree carries hid-strings only.
+ *           into the resolver as the baseline.
  *           <LayoutDesigner data={form.layouts[main].layout}>
  *             <ElementPlacer initialElements={…} initialSlotAssignments={…}>
  *               <FormDesignerEditor /> // tabs + canvas + sidebar
  *             </ElementPlacer>
  *           </LayoutDesigner>
- *         </FieldResolverProvider>
- *       </SelectionProvider>
- *     </HistoryProvider>
- *   </DesignerSave>
+ *         </SelectionProvider>
+ *       </HistoryProvider>
+ *     </DesignerSave>
+ *   </FieldResolverProvider>
  */
 
 export interface FormDesignerProps {
@@ -98,10 +98,10 @@ function FormDesignerLoader({
     const rawForm = formProp ?? formQuery.data;
     const resolver = useFieldResolver();
 
-    // P4: walk the loaded form once, extract embedded sub-fields/widgets
-    // into the resolver, and hand the normalized (hid-string) form down to
-    // the rest of the designer. Memoized on the raw form reference so the
-    // walk runs only on initial load / form-prop swap.
+    // Walk the loaded form once, collect embedded sub-fields/widgets for
+    // the resolver, and hand the form down to the rest of the designer
+    // unchanged. Memoized on the raw form reference so the walk runs only
+    // on initial load / form-prop swap.
     const normalized = useMemo(() => {
         if (!rawForm) return undefined;
         return normalizeForResolver(rawForm);
@@ -109,9 +109,9 @@ function FormDesignerLoader({
 
     useEffect(() => {
         if (!normalized || !resolver) return;
-        // P4: install the loaded fields/widgets as the BASELINE. Subsequent
-        // edits via setField/setWidget mutate `current`; the diff (current
-        // vs baseline) is the save-plan.
+        // Install the loaded fields/widgets as the BASELINE. Later edits via
+        // setField/setWidget change `current`. The diff (current vs baseline)
+        // is the save plan.
         resolver.setBaseline(normalized.fields, normalized.widgets);
     }, [normalized, resolver]);
 

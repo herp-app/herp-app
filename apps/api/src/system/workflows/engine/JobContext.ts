@@ -5,6 +5,8 @@ import { hasExpressions, resolve } from "herp-expressions";
 import type { IJobContext } from "./types.js";
 import ContextService from "../../contexts/ContextService.js";
 
+/** @file The job context of a workflow run: resolves node inputs, keeps node outputs and variables, and opens loop scopes. */
+
 /** Resolve every {{...}} expression in a value tree against the given
  *  resolver context. Strings that are a single expression keep their raw
  *  type (object/array); mixed text coerces to string — herp-expressions
@@ -110,7 +112,7 @@ export class JobContext {
     }
 
     /**
-     * Create one loop-iteration scope (loop containers, plan decision 3):
+     * Create one loop-iteration scope for a loop container:
      * fresh `nodes` area, a `loop` context key (`{{context(loop:item)}}`,
      * `{{context(loop:index)}}`) and own `vars` — writes stay local while
      * reads overlay the parent (trigger/nodes/vars/workflow/currentUser stay

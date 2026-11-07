@@ -1,4 +1,5 @@
 import type { IFilter, IFilterFields, IValuesFilter, ISavedViewFilter } from "herp-types";
+import { CONTENT_TYPE_ROOT, hidType, typeFamilyOf } from "herp-types";
 import { ArrowDropDown, Close, FilterList, Search } from "@mui/icons-material";
 import { Badge, Button, ButtonGroup, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
 import { Box } from "@mui/system";
@@ -14,6 +15,12 @@ import {
 } from "../ViewContext";
 import useConfiguration from "../../../utils/useConfiguration";
 import { getHid } from "../../../utils/helper";
+
+/**
+ * @file The filter bar of a view. It has a full text search, a filter form that opens and closes
+ * and a menu of saved and predefined filters. The host can add more controls, like sort,
+ * selection and pagination. In a narrow column the bar wraps.
+ */
 
 type Props = {
     filterSchema: IFilter;
@@ -61,7 +68,7 @@ export default function ViewFilter(props: Props) {
             const condition = conditions[referenceField];
             const value = condition && typeof condition === "object" ? (condition as { $eq?: unknown }).$eq : condition;
             const hid = getHid(value) || (typeof value === "string" ? value : "");
-            if (hid.startsWith("Content__") && hid.includes(".")) return hid;
+            if (typeFamilyOf(hidType(hid)) === CONTENT_TYPE_ROOT) return hid;
         }
         return undefined;
     }, [config, resolvedBase]);
@@ -178,10 +185,13 @@ export default function ViewFilter(props: Props) {
 
     return <Box>
 
+        {/* Wraps in a narrow column (a list beside its detail pane) instead of overflowing it. */}
         <Box
             sx={{
                 display: "flex",
+                flexWrap: "wrap",
                 gap: 2,
+                rowGap: 1,
             }}
         >
             {!disableFilter && <TextField
@@ -191,7 +201,7 @@ export default function ViewFilter(props: Props) {
                 onChange={onSearchChange}
                 sx={{
                     width: "40%",
-                    minWidth: "350px",
+                    minWidth: "min(350px, 100%)",
                 }}
                 InputProps={{
                     startAdornment: <InputAdornment position="start"><Search /> </InputAdornment>,

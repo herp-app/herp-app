@@ -4,9 +4,15 @@ import EntityService from "../../entities/EntityService.js";
 import PermissionError from "../../permissions/PermissionError.js";
 import PermissionService from "../../permissions/PermissionService.js";
 import WorkflowTaskService, { WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY } from "./WorkflowTaskService.js";
+import { contentTypeOf, isHidOfType } from "herp-types";
 
-/** Workflow task rooms carry the task hid itself as collaboration id. */
-const ROOM_PREFIX = `Content__${WORKFLOW_TASK_BUNDLE}__${WORKFLOW_TASK_ENTITY}.`;
+/**
+ * @file The collaboration host of workflow task forms. The room id is the task hid, so all
+ * assignees of a task share one room.
+ */
+
+/** A workflow task room has the task hid as its id. This is the type of that hid. */
+const ROOM_TYPE = contentTypeOf(WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY);
 
 /**
  * Collaboration host of the workflow task fill-in forms: the collaboration
@@ -16,7 +22,7 @@ const ROOM_PREFIX = `Content__${WORKFLOW_TASK_BUNDLE}__${WORKFLOW_TASK_ENTITY}.`
  * FormCollaborationResolver itself knows nothing about workflows.
  */
 const workflowTaskCollaborationHost: ICollaborationHost = {
-    matches: (collaborationId) => collaborationId.startsWith(ROOM_PREFIX),
+    matches: (collaborationId) => isHidOfType(collaborationId, ROOM_TYPE),
     authorize: async (collaborationId, user) => {
         const task = await WorkflowTaskService.getInstance().getById(collaborationId);
         const isAssignee = task !== undefined

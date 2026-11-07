@@ -54,6 +54,9 @@ ingress:                    # ports that have to be reachable from OUTSIDE herp 
     label: Client API       # needs none of this; that runs over the internal network.
     description: What clients connect to. Without it the app runs, but nothing reaches it.
     required: false         # default true — false means the app degrades instead of breaking
+
+actAsUser: true             # asks to act as the user the app works for — granted only by the
+                            # operator at the review (see below); leave it out to act as itself
 ```
 
 ### ingress — ask, never take
@@ -80,6 +83,49 @@ app.publicRoutes((instance) => {
 The parser validates all of this at your own startup — a broken manifest never leaves your desk.
 Everything the file means is shared code between the SDK and the core
 (`herp-types/app`), so the two can never disagree about a package.
+
+### actAsUser — act as the user, granted by the operator
+
+An app acts as itself by default: its own user (`<name>@herp.app`) with the permissions its
+manifest asks for. An app that works *for* someone — a page showing the user's records, a node
+writing on the job user's behalf — asks with `actAsUser: true` instead. Asking grants nothing: the
+operator sees a warning in the install or update review and grants it by confirming that review; an
+update that drops the key revokes it, and so does an uninstall.
+
+Once granted, the core hands the app a short-lived token of the user it works for:
+
+- requests through the core's proxy (`/apps/<app>/api/…`) carry one that lives two minutes;
+- workflow node calls carry the job user's, living the node's `timeout` plus a minute (at most an
+  hour), as `request.userToken`.
+
+The core takes the token only together with the app's own signature, so it is worth nothing outside
+the app. It carries the user's **data** rights — records, assets, comments, workflow tasks, the
+configuration reads — never administration: identities, apps, the instance, herp Cloud and every
+configuration write stay refused, an administrator's token included. The one exception: a workflow
+the app starts (a manual trigger, or a content event its writes fire) runs as the user with all of
+their rights. Records written with it name the user as their author.
+
+```ts
+app.routes((instance) => {
+    instance.get("/my-notes", async (request) => {
+        const user = app.userConnector(request);    // nothing without a token
+        if (!user) return [];
+        return (await user.rest.get("/content/mybundle/notes")).data;
+    });
+});
+
+node.onExecute(async (request) => {
+    const user = app.userConnector(request);        // reads request.userToken
+    // …
+});
+```
+
+A user connector speaks REST only and never caches. `connector.appApi(name)` calls another app's
+api through the core's proxy, as the connector it is called on — the user's, on a user connector.
+
+Never log, store or prompt the token: while it lives, it is the user's credential. Adding
+`actAsUser` changes what the operator consents to, so it ships with a version bump — without one,
+reconcile and reapply refuse the changed package.
 
 ### config/ — ship state, not operations
 

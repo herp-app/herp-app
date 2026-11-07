@@ -1,0 +1,22 @@
+# The key fields generate from the readable name. The widget derives from `label` unless told
+# otherwise, and these entities call their title `mailboxName` / `templateName` — so each use
+# brings its own instance naming its source.
+---
+_hid: FieldWidget.6adbdc595efbbcfd15ba6bf3
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxKeyMachineName
+label: Machine readable name
+widgetType: FieldWidgetType.67ce1a01b3f4e7a1c0d5e005
+configuration:
+  sourceField: mailboxName
+
+---
+_hid: FieldWidget.6adbdc5a4971d990615d0886
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: templateKeyMachineName
+label: Machine readable name
+widgetType: FieldWidgetType.67ce1a01b3f4e7a1c0d5e005
+configuration:
+  sourceField: templateName

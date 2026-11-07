@@ -1,6 +1,13 @@
 import type { IFilter } from "herp-types";
 
 /**
+ * @file The search engine contract that every search backend implements, with its index schema,
+ * query, hit, result and document shapes. A query can limit the free text to some attribute
+ * paths and can ask that every query word matches. It can also ask for the relevance score
+ * (0..1) of each hit.
+ */
+
+/**
  * Index definition the engine needs to set up an index: which attributes are
  * full-text searchable, filterable and sortable. Attribute names may be nested
  * paths (dot notation, e.g. `customer.name`) when reference subdocs are inlined.
@@ -37,6 +44,14 @@ export interface SearchQuery {
     highlight?: string[];
     /** Attribute paths to compute facet counts for. */
     facets?: string[];
+    /** Attribute paths (leaf paths) the free text is matched in; every searchable attribute when absent. */
+    searchOn?: string[];
+    /** Every query word must match; by default the engine drops trailing words until something matches. */
+    matchAllWords?: boolean;
+    /** Hits whose relevance (0..1) is below this are left out. */
+    minScore?: number;
+    /** Return each hit's relevance (0..1) as {@link SearchHit._score}. */
+    withScore?: boolean;
 }
 
 export interface SearchHit {
@@ -44,6 +59,8 @@ export interface SearchHit {
     _type: string;
     _highlight?: Record<string, string>;
     _facetSnippets?: Record<string, string>;
+    /** Relevance of the hit, 0..1 — only when the query asked for it ({@link SearchQuery.withScore}). */
+    _score?: number;
 }
 
 export interface SearchResult {
@@ -68,7 +85,7 @@ export interface SearchResult {
  * time — `ContentResolver.search` merges the user's current permission
  * read-filter (an IFilter over field values) into the query, and hydration runs
  * through the Provider, which applies field-level masking. `_tenant` is kept as
- * a normalized filterable attribute (Decision 6).
+ * a normalized filterable attribute.
  */
 export interface SearchDocument {
     _hid: string;
@@ -87,6 +104,8 @@ export interface SearchDocument {
 export interface SearchTarget {
     index: string;
     filter?: IFilter;
+    /** This index's own {@link SearchQuery.searchOn}; takes the place of the query's when given. */
+    searchOn?: string[];
 }
 
 export interface SearchEngine {

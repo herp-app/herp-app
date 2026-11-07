@@ -24,7 +24,7 @@ import { extractActionHids } from '../views/viewSidebar/extractActionHids';
  *   - `layouts[].layout` → hid string of the chosen layout
  *   - `layouts[].slots[].element` → Block shape (one variant key set)
  * TempHids on the variant's `*Reference` and on widget hids are rewritten
- * by `references.ts` at save time. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
+ * by `references.ts` at save time.
  */
 export function DisplaySync({
     display, displayHid, entityHid, chosenLayoutHid, loadedDisplay,

@@ -1,0 +1,23 @@
+# A connection to an LLM provider: the workflow node "AI Prompt" picks one by reference. Providers are
+# infrastructure, not tenant data — the node reads the record in the job's tenant and falls back to
+# the default tenant's.
+_hid: Entity.6ae1ccbb435e89e89be777bf
+type: entity
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: aiProvider
+label: AI provider
+description: A connection to an LLM provider (LM Studio, Ollama, OpenRouter, Claude, GPT, …) with its access key and default model
+disableVersion: true
+defaultReferenceLabel: '{{context(referencedContent:/providerName;defaultValue:-)}}'
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  providerName: Field__string.6ae1ccbbca3000e803067c55
+  providerAdapter: Field__enumeration.6ae1ccbb249a1e9a13cbb6d9
+  providerBaseUrl: Field__string.6ae1ccbb5abdfaceeb417377
+  providerApiKey: Field__string.6ae1ccbb858a8b1435b58f94
+  providerDefaultModel: Field__string.6ae1ccbc3784ed8d16168baa
+  providerActive: Field__boolean.6ae1ccbcf44f0f71a75cb880

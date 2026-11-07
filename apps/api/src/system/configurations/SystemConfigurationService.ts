@@ -4,10 +4,16 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IFields } from "../fields/fields/index.js";
 import type { IMenu } from "../menu/Menu.js";
 import type { ITranslation } from "herp-types";
-import { ADMIN_DASHBOARD_HID, HOME_DASHBOARD_HID, SETUP_DASHBOARD_HID, SETUP_MENU_HID } from "herp-types";
+import { ADMIN_DASHBOARD_HID, HOME_DASHBOARD_HID, SETUP_DASHBOARD_HID, SETUP_MENU_HID, fieldTypeOf, isHidOfType } from "herp-types";
 import type { FieldPosition } from "../schemas/ISchema.js";
 import fields from "../fields/fields/index.js";
 import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "../fields/systemFieldWidgets.js";
+
+/**
+ * @file The system configurations the core ships in code, such as the system bundle, its entities,
+ * fields and menus, each with its protected fields. Other code can add more before boot. It finds a
+ * configuration by type, bundle and name, and it tells if a hid belongs to one.
+ */
 
 type SystemConfiguration = {
     configuration: IValues | IFields | IEntity | IEntityPopulated | IBundle | IMenu | ITranslation;
@@ -60,7 +66,7 @@ class SystemConfigurationService {
                 label: "Field",
                 description: "A Reference to an existing Field",
                 references: [
-                    ...fields.map(instance => ({type: "Field__" + instance.fieldType})),
+                    ...fields.map(instance => ({type: fieldTypeOf(instance.fieldType)})),
                 ]
             },
             protectedFields: []
@@ -485,7 +491,7 @@ class SystemConfigurationService {
             system: "Bundle.60225c7f7b6d3248e45a5f00",
         };
 
-        const bundleHid = bundle.startsWith("Bundle.") ? bundle : bundleLookup[bundle];
+        const bundleHid = isHidOfType(bundle, "Bundle") ? bundle : bundleLookup[bundle];
 
         const item = this._systemConfigurations.find(entry => entry.configuration.name === name && entry.configuration.type === type && entry.configuration.bundle === bundleHid);
         if (item) {

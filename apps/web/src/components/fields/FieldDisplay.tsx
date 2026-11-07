@@ -18,6 +18,7 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "
  * `fact` forces top), and provides both to the widget through a `FieldPresentationScope`. Nested
  * fields inherit the framing but never the label placement (the proposal is reset for the subtree);
  * nested hosts without a framing of their own keep this field's (the scope's enclosing framing).
+ * Inside a designer it shows unsaved field and widget edits live.
  */
 
 function capitalizeFirstLetter(string: string): string {
@@ -31,8 +32,8 @@ type Props = {
 
 export default function FieldDisplay (props: Props) {
     const { field: fieldProp, widget: configurationProp } = props;
-    // P4 Live-Overlay: inside a designer (FormDesigner / DisplayDesigner /
-    // FieldEdit preview) the displayed field + widget overlay any pending
+    // Inside a designer (FormDesigner / DisplayDesigner / FieldEdit
+    // preview) the displayed field + widget overlay any pending
     // `field:update` / `displayWidget:update` from DesignerSave's change-set
     // so config edits land in the canvas without a save round-trip. Outside
     // a designer (runtime Display rendering) the hooks fall back to the

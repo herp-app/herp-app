@@ -1,6 +1,11 @@
 import type { IMigrationOperation, IAppInstallationData } from 'herp-types';
 import ConfigurationService from '../../configurations/ConfigurationService.js';
-import { captureBundle } from '../../migrations/captureBundle.js';
+import { bundleToEnsureOperations } from '../../migrations/bundleToEnsureOperations.js';
+
+/**
+ * @file Groups the configurations an app ships by bundle. Each group gets the ensure operations
+ * that bundleToEnsureOperations builds from it. Applying an app and reviewing it both use these groups.
+ */
 
 export type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
 
@@ -71,7 +76,7 @@ export async function appConfigurationGroups(
             bundleHid,
             bundleName,
             configurations: group,
-            operations: captureBundle(group, bundleName, bundleHid),
+            operations: bundleToEnsureOperations(group, bundleName, bundleHid),
         });
     }
 

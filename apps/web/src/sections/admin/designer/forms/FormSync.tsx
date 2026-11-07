@@ -27,7 +27,6 @@ import { extractActionHids } from '../views/viewSidebar/extractActionHids';
  *   - `layouts[].layout` → hid string of the chosen layout
  *   - `layouts[].slots[].element` → Block-shape (one variant key set;
  *     `field.fieldReference` / `embeddedLayout.embeddedReference` / …).
- *     See notes/STANDALONE_LAYOUT_ELEMENTS.md for the design.
  * TempHids are rewritten to real hids by `references.ts` at save time.
  */
 export function FormSync({

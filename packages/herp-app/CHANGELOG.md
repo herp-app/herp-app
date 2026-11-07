@@ -1,5 +1,22 @@
 # herp-app
 
+## 1.1.0
+
+### Minor Changes
+
+- 3932320: 🏢 A node's execute handler runs in the job's tenant the core forwards (`request.tenant`): every herp-connect call inside it goes there without being told.
+- 1eb8903: 🧷 `app.node({ outputSchemaFrom: { result: "outputSchema" } })` gives an output the fields of a `schema` setting: the designer offers them as pills under `result`.
+- eebd112: 🪪 With `actAsUser: true` in the manifest (granted by the operator in the install or update review), a node's handler gets `request.userToken`, and `app.userConnector(request)` gives a route or a node a connector acting as the user — with that user's data rights, no administration except through workflows it starts, which run as the user.
+
+### Patch Changes
+
+- Updated dependencies [eebd112]
+- Updated dependencies [3932320]
+- Updated dependencies [6d05389]
+  - herp-connect@1.1.0
+  - herp-types@0.0.2
+  - herp-widget@1.0.1
+
 ## 1.0.3
 
 ### Patch Changes

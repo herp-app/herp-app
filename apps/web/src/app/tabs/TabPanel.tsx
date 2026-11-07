@@ -3,7 +3,7 @@ import { Box, styled } from "@mui/material";
 import TabBar from "./TabBar";
 import { useSetAtom } from "jotai";
 import { tabAtom, useActiveTabForPanel, useTabsForPanel, TabIdProvider } from "./TabContext";
-import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
+import { getTabAction, getTabContentId, getTabMenuHid, getTabContextContentId } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext, useDataContextClear } from "../dataContext/DataContext";
 import { resolveContextDetailed } from "../dataContext/useDataContextResolver";
 import Routing from "../Routing";
@@ -18,10 +18,13 @@ import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
 
 /**
- * @file One tab panel of the split layout: its tab bar, the panel-scoped portal target for section
- * header actions, and the tabs' content (every tab stays mounted, only the active one is shown).
- * Each tab renders inside its own DataContext, synced with its navigation entry, and marks its
- * content as tab-panel content, so its page hosts give their rail page area a right sidebar.
+ * @file One tab panel: its tab bar and the content of every open tab. Each tab
+ * gets its own DataContext with the current action and contentId, and a label
+ * resolved from its menu. The contentId is the record of the current entry. It is
+ * not the record that a list and detail view shows beside its list. Inactive tabs
+ * stay mounted but hidden, so their form state survives. The panel is also the
+ * portal target of its sections. Each tab marks its content as tab-panel content,
+ * so its page hosts give their rail page area a right sidebar.
  */
 
 type Props = {
@@ -51,7 +54,7 @@ function TabContentBridge({ tab }: { tab: ITab }) {
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentId = useDataContextClear("contentId");
     const action = getTabAction(tab);
-    const contentId = getTabContentId(tab);
+    const contentId = getTabContextContentId(tab);
 
     useEffect(() => {
         setAction(structuredClone(action));
@@ -166,7 +169,7 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
  */
 function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: boolean; portalContainer: HTMLElement | null }) {
     const action = getTabAction(tab);
-    const contentId = getTabContentId(tab);
+    const contentId = getTabContextContentId(tab);
 
     // Schema for the `contentId` context so the pill picker has a leaf to
     // insert. Without it, `eachFieldDeep` walks an empty object and the
@@ -177,8 +180,7 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
     // source against a `reference` target when `idType === reference.type`,
     // so this leaf inserts cleanly into a contentId reference field. For
     // typed reference targets (e.g. `Content__bundle__entity`) the strict
-    // comparator still rejects — relaxing that is part of the broader
-    // reference-type-guard work (step #4).
+    // comparator still rejects it. Relaxing that is still open.
     const contentIdSchema: ISchema = {
         contentId: {
             _hid: generateTemporaryHid('Field__hid'),

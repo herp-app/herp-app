@@ -40,7 +40,7 @@ import { TaskButtonBar } from "./TaskButtonBar";
  * goes back to the page as the bottom inset.
  */
 
-/** `init` and `token` get a token with at least this much left (plan §6). */
+/** `init` and `token` get a token with at least this much left. */
 const MIN_TOKEN_VALIDITY_MS = 30_000;
 
 const PLATFORM: ShellPlatform = Platform.OS === "ios" ? "ios" : "android";
@@ -94,7 +94,7 @@ interface IScreenError {
 }
 
 /**
- * Thin host of one `/mobile.html` WebView around the pure `shellBridge` (plan §6): it feeds the
+ * Thin host of one `/mobile.html` WebView around the pure `shellBridge`. It feeds the
  * WebView events in and carries out the effects the bridge returns. All rules — sessions per
  * `ready`, nonces, origin checks, reply encoding, the navigation gate — live in the bridge.
  */

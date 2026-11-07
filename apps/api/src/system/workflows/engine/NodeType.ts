@@ -7,10 +7,10 @@ import type Workflow from "../Workflow.js";
 import type User from "../../user/User.js";
 
 /**
- * @file Base classes of workflow node types: the meta/schema/branch declaration, the execute and
- * compensate contracts (incl. naming what a run affected for the leftovers of a job that ended
- * without undoing it), save-time config validation and the serializable designer descriptor
- * (incl. the creation-time `initialConfig` preset).
+ * @file Base classes of workflow node types: the meta (incl. the palette sub-group), schema and
+ * branch declaration, the execute and compensate contracts (incl. naming what a run affected for
+ * the leftovers of a job that ended without undoing it), save-time config validation and the
+ * serializable designer descriptor (incl. the creation-time `initialConfig` preset).
  */
 
 /** Shared with the wire descriptor (herp-types) — one source of truth. */
@@ -22,6 +22,10 @@ export interface INodeTypeMeta {
      *  app name. */
     id: string;
     group: NodeTypeGroup;
+    /** Collapsible heading inside the group in the designer palette (e.g.
+     *  "Lists"); absent = listed directly under the group. describe()
+     *  forwards it with the rest of the meta. */
+    subGroup?: string;
     label: string;
     description?: string;
     icon?: string;
@@ -60,6 +64,9 @@ export interface INodeExecuteArgs {
     resumePayload?: Record<string, unknown>;
     /** Runner for this node's child subgraph (container nodes only). */
     subgraph: ISubgraphRunner;
+    /** Set for a child of a loop container: the container and the pass (0-based) it runs in —
+     *  the same node runs once per pass, and a side effect must be told the passes apart. */
+    iteration?: { containerId: string; index: number };
     log: (level: JobLogLevel, message: string) => void;
 }
 
@@ -81,7 +88,8 @@ export interface ICompensateArgs {
 
 /** What a node execution yields: outputs are published immutably under
  *  `nodes.<id>`; `branch` picks which outgoing edges become satisfied
- *  (default "default"); `suspend` parks the job (Phase 4 wakes it). */
+ *  (default "default"); `suspend` parks the job until a user task, a
+ *  delay or a resume call wakes it. */
 export interface INodeOutcome {
     outputs?: Record<string, unknown>;
     branch?: string;
@@ -105,12 +113,12 @@ export const DEFAULT_BRANCH = WORKFLOW_DEFAULT_BRANCH;
 /**
  * A node type: the executable unit a workflow node references by id.
  * Core node types are registered in code (NodeTypeService.init); apps
- * deliver descriptors at install time (Phase 5).
+ * deliver descriptors at install time.
  */
 export abstract class WorkflowNodeType {
     public abstract readonly meta: INodeTypeMeta;
 
-    /** Named output branches. Edges attach to a branch (plan decision #1). */
+    /** Named output branches. Edges attach to a branch. */
     public readonly branches: string[] = [DEFAULT_BRANCH];
 
     /** Design-time settings schema (drives the designer's config form). */
@@ -119,6 +127,9 @@ export abstract class WorkflowNodeType {
     public readonly inputSchema?: ISchema;
     /** What the node publishes to `nodes.<id>` (drives downstream pills). */
     public readonly outputSchema?: ISchema;
+    /** Outputs whose fields a `schema` setting defines (output key → config
+     *  key): the designer types them with the configured fields. */
+    public readonly outputSchemaFrom?: Record<string, string>;
     /** True when the node accepts arbitrary key/value inputs instead of a
      *  fixed input schema (debug, value, variables, if, switch). The
      *  designer renders a free key/value editor then. */
@@ -126,7 +137,7 @@ export abstract class WorkflowNodeType {
 
     /** True when the node type can undo its effect after a job failure
      *  (best-effort compensation, no ACID: a failed job whose done nodes
-     *  compensated successfully finishes as `compensated`). v1: only the
+     *  compensated successfully finishes as `compensated`). For now only the
      *  Create-content node is compensable. */
     public readonly compensable: boolean = false;
 
@@ -213,6 +224,7 @@ export abstract class WorkflowNodeType {
             configurationSchema: this.configurationSchema,
             inputSchema: this.inputSchema,
             outputSchema: this.outputSchema,
+            ...(this.outputSchemaFrom ? { outputSchemaFrom: this.outputSchemaFrom } : {}),
         };
     }
 }

@@ -1,3 +1,8 @@
+/**
+ * @file The envelope a cloud request travels in: the methods and headers it may carry, the request
+ * and response shapes on the tunnel and on HTTP routes, and the reader of a consumer's Bearer.
+ */
+
 /** Methods an envelope carries: those core routes use (PATCH: comments, notifications, vocabularies). */
 export const CLOUD_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 export type CloudMethod = typeof CLOUD_METHODS[number];
@@ -12,8 +17,8 @@ export type CloudMethod = typeof CLOUD_METHODS[number];
  * - `date`: lets an outside signer sign `(request-target) host date`, so fastify-api-key refuses a
  *   replayed signature after 300 s instead of never.
  * - `if-none-match`: conditional GETs; the asset routes answer 304.
- * - `x-tenant`: opaque. The cloud passes it on unconditionally and never reads it; only the instance
- *   evaluates it (plan §2). herp tenants are no access boundary, so the header needs no capability
+ * - `x-tenant`: opaque. The cloud passes it on unconditionally and never reads it. Only the instance
+ *   evaluates it. herp tenants are no access boundary, so the header needs no capability
  *   and no check on its way. No field of this protocol names it.
  */
 export const CLOUD_REQUEST_HEADERS = [
@@ -44,7 +49,7 @@ export type CloudResponseHeader = typeof CLOUD_RESPONSE_HEADERS[number];
 
 /**
  * A request for one instance: the tunnel's `request` payload, relay to core. Deliberately without a
- * tenant field (plan §10.1). On HTTP routes it travels as `CloudEnvelopePost`.
+ * tenant field. On HTTP routes it travels as `CloudEnvelopePost`.
  */
 export interface ICloudRequest {
     /** Correlation id, a UUID the relay assigns. Both ends log it, and the response echoes it. */

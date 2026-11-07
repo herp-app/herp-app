@@ -12,7 +12,8 @@ import { consoleError } from "../../utils/helper.js";
 
 /**
  * @file Runs a loop container's child subgraph, one iteration per call, with the main graph's
- * scheduling against the iteration's child scope; child runs join the job trace.
+ * scheduling against the iteration's child scope; child runs join the job trace, and each child
+ * learns which pass it runs in.
  */
 
 /** Thrown when a subgraph aborts because the job's cancellation was
@@ -46,7 +47,7 @@ interface ISubgraph {
  * loop uses, restricted to the children and their sibling edges. One
  * runIteration call = one loop pass against the given child context scope.
  *
- * Contracts (loop containers, plan decision 3):
+ * Contracts:
  *   - Child runs are appended to the job trace via recordRun with their REAL
  *     node id plus structured `containerId`/`iteration` fields — the main
  *     scheduler ignores runs carrying a containerId, so child runs never
@@ -127,7 +128,7 @@ export class SubgraphRunner implements ISubgraphRunner {
                 return;
             }
 
-            const run = await this._executeChildNode(next, context, nodeRuns);
+            const run = await this._executeChildNode(next, context, nodeRuns, { containerId, index: iteration });
             nodeRuns.push(run);
             this._args.recordRun({ ...run, containerId, iteration });
 
@@ -173,7 +174,12 @@ export class SubgraphRunner implements ISubgraphRunner {
      *  executeNodeOnce): no resume channel (subgraphs never suspend),
      *  publications go to the child context, nested subgraphs are rejected
      *  (the config gate already refuses nested containers). */
-    private async _executeChildNode(node: IWorkflowNode, context: JobContext, nodeRuns: INodeRun[]): Promise<INodeRun> {
+    private async _executeChildNode(
+        node: IWorkflowNode,
+        context: JobContext,
+        nodeRuns: INodeRun[],
+        iteration: { containerId: string; index: number },
+    ): Promise<INodeRun> {
         const { run, error } = await executeNodeOnce({
             workflow: this._args.workflow,
             node, context,
@@ -183,6 +189,7 @@ export class SubgraphRunner implements ISubgraphRunner {
             trace: this._args.trace,
             attempt: nodeRuns.filter(r => r.nodeId === node.id).length + 1,
             subgraph: rejectNestedSubgraph,
+            iteration,
             resuming: false,
             resumePayload: undefined,
         });

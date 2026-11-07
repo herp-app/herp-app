@@ -1,0 +1,8 @@
+_hid: Field__string.6adbdc4da1897e09b0ad5e66
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadSubject
+label: Subject
+description: The subject of the mail that started the conversation
+optional: true

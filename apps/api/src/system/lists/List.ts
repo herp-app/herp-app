@@ -9,6 +9,8 @@ import { getFieldInstance } from "../fields/fields/index.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import ValidationError from "../schemas/ValidationError.js";
 
+/** @file The List configuration class: a curated list whose items it validates against the base fields and its own `itemFields`. */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /** The four base item fields every list carries; everything else must be declared in `itemFields`. */
@@ -24,7 +26,7 @@ const BASE_ITEM_SCHEMA = Joi.object().keys({
 /**
  * A curated configuration list (`type: list`). Items are validated here rather
  * than in the ListSchema, because the item shape is composed at runtime: the
- * fixed base fields plus the list's own `itemFields` definitions (variant B) —
+ * fixed base fields plus the list's own `itemFields` definitions —
  * a static schema cannot express that.
  */
 export default class List extends BaseCollection {

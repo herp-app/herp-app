@@ -12,6 +12,14 @@ import PermissionService from "../../system/permissions/PermissionService.js";
 import FieldDynamicDocumentValues from "../../system/fields/fields/FieldDynamicDocumentValues.js";
 import ContentService from "../../system/content/ContentService.js";
 
+/**
+ * @file Stress and edge-case tests of SharedDocumentInstance, the server-side shared document,
+ * and of its SharedDocumentUser views. They check callback counts, versions and sync, the integrity
+ * hash, join/leave, permission filtering, presence, patch history and the patch queue, including a
+ * schema whose field needs the preparation pass (a dynamic document whose schema source is a
+ * sibling reference). Many users who edit one document at the same time must never drift apart.
+ */
+
 const documentSchema = new Schema("Test").load({
     name: ConfigurationGenerator.fields.fieldString(),
     description: ConfigurationGenerator.fields.fieldString(),
@@ -71,9 +79,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 1. CALLBACK COUNTING - onChange / onSync overflow prevention
     // ===============================================================
-    // WARUM: Wenn onChange mehr als erwartet aufgerufen wird, kann das
-    // zu Endlosschleifen oder Performance-Problemen führen, besonders
-    // wenn der Client bei jedem onChange ein Update zurücksendet.
+    // WHY: If onChange runs more often than expected, it can cause endless
+    // loops or performance problems. This gets worse when the client
+    // sends an update back on every onChange.
     // ===============================================================
 
     describe("Callback Counting", () => {
@@ -104,7 +112,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
-            // Jeder User (auch der sendende!) muss genau 1x onChange bekommen
+            // Every user, including the sender, must get onChange exactly once
             expect(callback1).toHaveBeenCalledTimes(1);
             expect(callback2).toHaveBeenCalledTimes(1);
             expect(callback3).toHaveBeenCalledTimes(1);
@@ -127,7 +135,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onChange(callback1);
             user2Doc.onChange(callback2);
 
-            // 5 sequentielle patches
+            // 5 patches in a row
             for (let i = 0; i < 5; i++) {
                 await user1Doc.patch({
                     fromVersion: i,
@@ -154,22 +162,22 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onSync(onSyncCallback);
             user1Doc.onChange(onChangeCallback);
 
-            // Erster Patch um Version auf 1 zu bringen
+            // First patch, to bring the version to 1
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
-            // Patch mit falscher Version -> Sync wird ausgelöst
+            // Patch with a wrong version -> this starts a sync
             await user1Doc.patch({
                 fromVersion: 99,
                 toVersion: 100,
                 operations: [{ op: "replace", path: "/name", value: "Wrong" }],
             });
 
-            // onChange: 1 (erster gültiger Patch)
-            // onSync: genau 1 (durch Version-Mismatch in SharedDocumentUser.patch)
+            // onChange: 1 (the first valid patch)
+            // onSync: exactly 1 (from the version mismatch in SharedDocumentUser.patch)
             expect(onChangeCallback).toHaveBeenCalledTimes(1);
             expect(onSyncCallback).toHaveBeenCalledTimes(1);
         });
@@ -191,7 +199,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onChange(callback);
             user2Doc.onSync(syncCallback);
 
-            // Erster Patch -> callback wird aufgerufen
+            // First patch -> the callback runs
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -200,18 +208,18 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             expect(callback).toHaveBeenCalledTimes(1);
 
-            // Listener entfernen
+            // Remove the listeners
             user2Doc.offChange(callback);
             user2Doc.offSync(syncCallback);
 
-            // Zweiter Patch -> callback soll NICHT aufgerufen werden
+            // Second patch -> the callback must NOT run
             await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
             });
 
-            expect(callback).toHaveBeenCalledTimes(1); // immer noch 1
+            expect(callback).toHaveBeenCalledTimes(1); // still 1
             expect(syncCallback).toHaveBeenCalledTimes(0);
         });
 
@@ -229,10 +237,10 @@ describe("SharedDocument Battle Proof Tests", () => {
             const callback = jest.fn();
             user2Doc.onChange(callback);
 
-            // User 2 verlässt das Dokument
+            // User 2 leaves the document
             user2Doc.leave();
 
-            // User 1 patcht
+            // User 1 patches
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -272,11 +280,11 @@ describe("SharedDocument Battle Proof Tests", () => {
 
 
     // ===============================================================
-    // 2. RACE CONDITIONS - Gleichzeitige Patches
+    // 2. RACE CONDITIONS - Concurrent patches
     // ===============================================================
-    // WARUM: Wenn zwei Clients fast gleichzeitig patchen, können beide
-    // denselben fromVersion haben. Nur einer darf gewinnen, der andere
-    // muss einen Sync erhalten. Sonst entstehen inkonsistente Zustände.
+    // WHY: If two clients patch at almost the same time, both can send
+    // the same fromVersion. Only one may win, the other must get a sync.
+    // If not, the users end up with different states.
     // ===============================================================
 
     describe("Race Conditions - Concurrent Patches", () => {
@@ -301,27 +309,27 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onSync(onSync1);
             user2Doc.onSync(onSync2);
 
-            // User 1 patcht zuerst - version geht auf 1
+            // User 1 patches first - the version goes to 1
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Alice" }],
             });
 
-            // User 2 hat noch fromVersion 0, aber main ist schon bei 1
-            // Da user2Doc._version nach applyLatestPatches schon 1 ist,
-            // muss der Patch mit fromVersion 0 abgefangen werden
+            // User 2 still sends fromVersion 0, but main is already at 1.
+            // user2Doc._version is already 1 after applyLatestPatches,
+            // so the patch with fromVersion 0 must be caught.
             await user2Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Bob" }],
             });
 
-            // User 1's Patch muss angewandt worden sein
+            // User 1's patch must be applied
             expect(sharedDocument.document.name).toBe("Alice");
 
-            // onChange1: 1 (eigener Patch)
-            // onChange2: 1 (User1's Patch empfangen) - NICHT 2
+            // onChange1: 1 (its own patch)
+            // onChange2: 1 (received User 1's patch) - NOT 2
             expect(onChange1).toHaveBeenCalledTimes(1);
             expect(onChange2).toHaveBeenCalledTimes(1);
         });
@@ -340,7 +348,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const onChange2 = jest.fn();
             user2Doc.onChange(onChange2);
 
-            // 10 schnelle patches hintereinander
+            // 10 fast patches in a row
             for (let i = 0; i < 10; i++) {
                 await user1Doc.patch({
                     fromVersion: i,
@@ -371,21 +379,21 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onChange(onChange1);
             user2Doc.onChange(onChange2);
 
-            // User 1 patcht name
+            // User 1 patches name
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Alice" }],
             });
 
-            // User 2 patcht quantity (hat jetzt version 1 nach applyLatestPatches)
+            // User 2 patches quantity (it has version 1 now, after applyLatestPatches)
             await user2Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
             });
 
-            // User 1 patcht description (hat jetzt version 2 nach applyLatestPatches)
+            // User 1 patches description (it has version 2 now, after applyLatestPatches)
             await user1Doc.patch({
                 fromVersion: 2,
                 toVersion: 3,
@@ -400,8 +408,8 @@ describe("SharedDocument Battle Proof Tests", () => {
                 quantity: 99,
             });
 
-            // User 1: 3 onChange (eigener Patch + User2 Patch + eigener Patch)
-            // User 2: 3 onChange (User1 Patch + eigener Patch + User1 Patch)
+            // User 1: 3 onChange (own patch + User 2's patch + own patch)
+            // User 2: 3 onChange (User 1's patch + own patch + User 1's patch)
             expect(onChange1).toHaveBeenCalledTimes(3);
             expect(onChange2).toHaveBeenCalledTimes(3);
         });
@@ -411,9 +419,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 3. VERSION TRACKING & SYNC
     // ===============================================================
-    // WARUM: Wenn Versionen auseinander laufen, muss der Sync-Mechanismus
-    // sicherstellen, dass der Client den korrekten Zustand bekommt.
-    // Ein fehlerhafter Sync kann zu permanenten Inkonsistenzen führen.
+    // WHY: If the versions drift apart, the sync must make sure that
+    // the client gets the correct state. A broken sync can leave the
+    // states different for good.
     // ===============================================================
 
     describe("Version Tracking & Sync", () => {
@@ -471,7 +479,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            // 3 patches bevor user2 joint
+            // 3 patches before user2 joins
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -488,7 +496,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [{ op: "replace", path: "/description", value: "new" }],
             });
 
-            // User 2 joint spät
+            // User 2 joins late
             const user2 = test.createUser(ContentGenerator.users.user());
             const user2Doc = await sharedDocument.join(user2);
 
@@ -515,21 +523,21 @@ describe("SharedDocument Battle Proof Tests", () => {
             const onSync2 = jest.fn();
             user2Doc.onSync(onSync2);
 
-            // User 1 patcht
+            // User 1 patches
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
-            // User 2 sendet falschen Patch -> Sync
+            // User 2 sends a wrong patch -> sync
             await user2Doc.patch({
                 fromVersion: 99,
                 toVersion: 100,
                 operations: [{ op: "replace", path: "/name", value: "Wrong" }],
             });
 
-            // Nach dem Sync sollte User 2 den gleichen Zustand haben
+            // After the sync, User 2 should have the same state
             expect(user2Doc.getDocument()).toEqual(sharedDocument.document);
             expect(user2Doc.version).toBe(sharedDocument.version);
         });
@@ -542,7 +550,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            // 110 patches senden (mehr als maxHistory=100)
+            // Send 110 patches (more than maxHistory=100)
             for (let i = 0; i < 110; i++) {
                 await user1Doc.patch({
                     fromVersion: i,
@@ -560,9 +568,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 4. DOCUMENT INTEGRITY
     // ===============================================================
-    // WARUM: Der Integrity-Hash sichert, dass Client und Server den
-    // gleichen Dokumentzustand haben. Wenn der Hash nicht stimmt,
-    // muss der Client einen Full-Sync machen.
+    // WHY: The integrity hash makes sure that client and server have the
+    // same document state. If the hash does not match, the client must
+    // do a full sync.
     // ===============================================================
 
     describe("Document Integrity", () => {
@@ -643,9 +651,8 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 5. PATCH OPERATIONS - Edge Cases
     // ===============================================================
-    // WARUM: Ungültige oder leere Patch-Operationen dürfen das Dokument
-    // nicht korrumpieren. Fehlende Validierung kann zu undefined states
-    // oder Crashes führen.
+    // WHY: Invalid or empty patch operations must not break the document.
+    // Missing validation can lead to undefined states or crashes.
     // ===============================================================
 
     describe("Patch Operations Edge Cases", () => {
@@ -668,8 +675,8 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [],
             });
 
-            // Leere operations sollten nicht zu einem Versionssprung führen
-            // da patch.operations.length > 0 in await SharedDocumentUser.patch() gecheckt wird
+            // Empty operations should not raise the version, because
+            // SharedDocumentUser.patch() checks patch.operations.length > 0
             expect(onChange).toHaveBeenCalledTimes(0);
             expect(sharedDocument.document).toEqual(docBefore);
         });
@@ -691,7 +698,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [{ op: "add", path: "/unknownField", value: "hack" }],
             });
 
-            // Schema-Validierung sollte unbekannte Felder ablehnen
+            // Schema validation should reject unknown fields
             expect(onChange).toHaveBeenCalledTimes(0);
             expect(sharedDocument.document).toEqual(initialValues);
         });
@@ -713,7 +720,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [{ op: "replace", path: "/_hid", value: "manipulated" }],
             });
 
-            // _hid darf sich nie ändern
+            // _hid must never change
             expect(sharedDocument.document._hid).toBe(initialValues._hid);
         });
 
@@ -742,7 +749,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 ],
             });
 
-            // Beide Operationen in einem Patch = 1 onChange pro User
+            // Both operations in one patch = 1 onChange per user
             expect(onChange1).toHaveBeenCalledTimes(1);
             expect(onChange2).toHaveBeenCalledTimes(1);
 
@@ -755,9 +762,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 6. JOIN / LEAVE LIFECYCLE
     // ===============================================================
-    // WARUM: User können jederzeit joinen und leaven. Das darf keine
-    // Inkonsistenzen erzeugen. Besonders der Fall "leave während patch"
-    // oder "doppeltes join" muss sauber gehandelt werden.
+    // WHY: Users can join and leave at any time. This must not make
+    // their states differ. The cases "leave during a patch" and
+    // "join twice" must be handled cleanly.
     // ===============================================================
 
     describe("Join / Leave Lifecycle", () => {
@@ -800,7 +807,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1Doc = await sharedDocument.join(user1);
             const user2Doc = await sharedDocument.join(user2);
 
-            // User 1 patcht und verlässt
+            // User 1 patches and leaves
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -808,7 +815,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             });
             user1Doc.leave();
 
-            // User 1 joint erneut - sollte aktuellen Stand haben
+            // User 1 joins again - it should get the current state
             const user1DocNew = await sharedDocument.join(user1);
             expect(user1DocNew.getDocument()).toEqual({
                 ...initialValues,
@@ -829,8 +836,8 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             const docBefore = sharedDocument.document;
 
-            // Patch nach leave - der User ist nicht mehr Teil des Dokuments,
-            // daher wird der Patch abgelehnt ("rejected") statt zu crashen.
+            // Patch after leave - the user is no longer part of the document,
+            // so patch() returns "rejected" instead of crashing.
             expect(await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -880,9 +887,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 7. PRESENCE SYSTEM
     // ===============================================================
-    // WARUM: Das Presence-System muss korrekt tracken wer online ist.
-    // Falsche Presence-Daten führen zu Ghost-Users oder fehlenden Users
-    // in der Anzeige. Die Timer-basierte Cleanup muss zuverlässig sein.
+    // WHY: The presence system must track correctly who is online.
+    // Wrong presence data shows ghost users or misses users in the view.
+    // The timer-based cleanup must be reliable.
     // ===============================================================
 
     describe("Presence System", () => {
@@ -905,7 +912,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             sharedDocument.setPresence(user1);
 
-            // Beide User sollten über die neue Presence informiert werden
+            // Both users should be told about the new presence
             expect(presenceCb1).toHaveBeenCalledTimes(1);
             expect(presenceCb2).toHaveBeenCalledTimes(1);
         });
@@ -921,12 +928,12 @@ describe("SharedDocument Battle Proof Tests", () => {
             const presenceCb = jest.fn();
             user1Doc.onPresentChange(presenceCb);
 
-            // Presence 2x setzen
+            // Set the presence twice
             sharedDocument.setPresence(user1);
             sharedDocument.setPresence(user1);
 
-            // Erstes Mal: neuer User -> Broadcast
-            // Zweites Mal: Update -> KEIN Broadcast (sendUpdate=false default)
+            // First time: new user -> broadcast
+            // Second time: update -> NO broadcast (sendUpdate=false is the default)
             expect(presenceCb).toHaveBeenCalledTimes(1);
         });
 
@@ -964,10 +971,10 @@ describe("SharedDocument Battle Proof Tests", () => {
             sharedDocument.setPresence(user1);
             sharedDocument.setPresence(user2);
 
-            // User 1 verlässt -> Presence sollte aktualisiert werden
+            // User 1 leaves -> the presence should be updated
             sharedDocument.leave(user1);
 
-            // Letzter Aufruf sollte eine Presence-Liste OHNE user1 haben
+            // The last call should have a presence list WITHOUT user1
             const lastCall = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0] as Array<{ user: { _hid: unknown } }>;
             const user1InPresence = lastCall.find((p) => p.user._hid === user1.cloneValues()._hid);
             expect(user1InPresence).toBeUndefined();
@@ -998,9 +1005,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 8. INITIAL DOCUMENT
     // ===============================================================
-    // WARUM: setInitialDocument darf nur einmalig wirken. Wenn es
-    // mehrfach aufgerufen wird (z.B. durch mehrere Clients), darf
-    // das den aktuellen Zustand nicht überschreiben.
+    // WHY: setInitialDocument must take effect only once. If it is called
+    // more than once (for example by several clients), it must not
+    // overwrite the current state.
     // ===============================================================
 
     describe("Initial Document", () => {
@@ -1009,7 +1016,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const sharedDocument = new SharedDocumentInstance("test", documentSchema);
             sharedDocument.setInitialDocument(initialValues);
 
-            // Versuch das Dokument erneut zu setzen
+            // Try to set the document again
             sharedDocument.setInitialDocument({
                 _hid: "test.different",
                 name: "Different",
@@ -1068,9 +1075,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 9. PATCH HISTORY CONSISTENCY
     // ===============================================================
-    // WARUM: Die Patch-History ist die Grundlage für das Nachladen
-    // von Patches bei späterem Join. Wenn sie inkonsistent ist,
-    // bekommen spät joinende User einen falschen Zustand.
+    // WHY: A user who joins later gets the missed patches from the patch
+    // history. If the history is not consistent, that user gets a wrong
+    // state.
     // ===============================================================
 
     describe("Patch History Consistency", () => {
@@ -1121,7 +1128,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             expect(userHistory.length).toBe(mainHistory.length);
 
-            // Operations sollten gleich sein
+            // The operations should be equal
             for (let i = 0; i < mainHistory.length; i++) {
                 expect(userHistory[i].operations).toEqual(mainHistory[i].operations);
             }
@@ -1149,7 +1156,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user2 = test.createUser(ContentGenerator.users.user());
             const user2Doc = await sharedDocument.join(user2);
 
-            // User 2 sollte die gesamte History bekommen
+            // User 2 should get the whole history
             expect(user2Doc.patchHistory.length).toBe(2);
             expect(user2Doc.version).toBe(2);
         });
@@ -1157,11 +1164,11 @@ describe("SharedDocument Battle Proof Tests", () => {
 
 
     // ===============================================================
-    // 10. MUTATION SAFETY - structuredClone Prüfung
+    // 10. MUTATION SAFETY - structuredClone check
     // ===============================================================
-    // WARUM: Wenn getDocument() oder document-Getter keine Kopie
-    // zurückgeben, können externe Änderungen den internen State
-    // korrumpieren. Das ist ein häufiger Bug in JS-Systemen.
+    // WHY: If getDocument() or the document getter does not return a copy,
+    // changes from outside can break the internal state. This is a
+    // common bug in JS code.
     // ===============================================================
 
     describe("Mutation Safety", () => {
@@ -1176,7 +1183,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const doc = user1Doc.getDocument();
             doc.name = "MUTATED";
 
-            // Der interne Zustand darf NICHT verändert sein
+            // The internal state must NOT be changed
             expect(user1Doc.getDocument().name).toBe("Joe");
         });
 
@@ -1210,18 +1217,18 @@ describe("SharedDocument Battle Proof Tests", () => {
 
 
     // ===============================================================
-    // 11. REGRESSION TESTS - Gefixte Bugs
+    // 11. REGRESSION TESTS - fixed bugs
     // ===============================================================
-    // WARUM: Diese Tests sichern ab, dass gefixte Bugs nicht wieder
-    // auftreten. Jeder Test deckt einen konkreten ehemaligen Bug ab.
+    // WHY: These tests make sure that fixed bugs do not come back.
+    // Each test covers one real bug from the past.
     // ===============================================================
 
     describe("Regression Tests", () => {
 
         it("FIXED: permission filtering should only remove forbidden operations, not all after it", async () => {
             /**
-             * Ehemaliger Bug: splice(index) ohne Count entfernte ALLE Elemente ab index.
-             * Fix: Ersetzt durch filter() - entfernt nur die verbotenen Operations.
+             * Old bug: splice(index) without a count removed ALL elements from index on.
+             * Fix: filter() now removes only the forbidden operations.
              */
             const sharedDocument = new SharedDocumentInstance("Test", documentSchema);
             await sharedDocument.setPermissionToChange(permissionUpdate);
@@ -1238,7 +1245,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const onChange = jest.fn();
             user1Doc.onChange(onChange);
 
-            // Patch mit forbidden field ZUERST und allowed field DANACH
+            // Patch with the forbidden field FIRST and the allowed field AFTER it
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -1248,34 +1255,34 @@ describe("SharedDocument Battle Proof Tests", () => {
                 ],
             });
 
-            // REGRESSION: quantity muss gepatcht sein, nur /name wurde gefiltert
+            // REGRESSION: quantity must be patched. Only /name was filtered out.
             expect(sharedDocument.document.quantity).toBe(99);
         });
 
 
         it("FIXED: read permission filtering should not affect other users' patches", async () => {
             /**
-             * Ehemaliger Bug: _patchOperationsWithReadPermission() mutierte die
-             * originalen Patch-Operations. User 2's Filterung zerstörte User 3's Daten.
-             * Fix: Arbeitet jetzt auf einer Kopie ([...patch.operations]).
+             * Old bug: _patchOperationsWithReadPermission() changed the original
+             * patch operations. The filtering for User 2 destroyed the data of User 3.
+             * Fix: it now works on a copy ([...patch.operations]).
              */
             const sharedDocument = new SharedDocumentInstance("Test", documentSchema);
             await sharedDocument.setPermissionToChange(permissionUpdate);
             await sharedDocument.setPermissionToRead(permissionRead);
             sharedDocument.setInitialDocument(initialValues);
 
-            // User 1: Vollzugriff
+            // User 1: full access
             const user1 = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Test", ["read", "update"]),
             ]));
 
-            // User 2: Kann name nicht lesen
+            // User 2: cannot read name
             const user2 = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Test", ["read", "update"]),
                 ContentGenerator.users.permission("Test", ["read"], { type: "disallow", fields: ["name"] }),
             ]));
 
-            // User 3: Vollzugriff - joint nach User 2
+            // User 3: full access - joins after User 2
             const user3 = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Test", ["read", "update"]),
             ]));
@@ -1298,8 +1305,8 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [{ op: "replace", path: "/name", value: "Alice" }],
             });
 
-            // REGRESSION: User 3 (Vollzugriff) muss die name-Operation sehen,
-            // auch wenn User 2 (kein name-Leserecht) vorher verarbeitet wurde
+            // REGRESSION: User 3 (full access) must see the name operation,
+            // even when User 2 (no read permission on name) was handled before.
             expect(onChange3).toHaveBeenCalledTimes(1);
             const user3Patch = onChange3.mock.calls[0][0] as { operations: unknown[] };
             expect(user3Patch.operations).toContainEqual(
@@ -1310,8 +1317,8 @@ describe("SharedDocument Battle Proof Tests", () => {
 
         it("FIXED: duplicate patch should be detected by version range, not by reference", async () => {
             /**
-             * Ehemaliger Bug: Duplicate-Check verglich per Referenz (===), was nie matched.
-             * Fix: Vergleicht jetzt fromVersion + toVersion.
+             * Old bug: the duplicate check compared by reference (===), which never matched.
+             * Fix: it now compares fromVersion + toVersion.
              */
             const sharedDocument = new SharedDocumentInstance("test", documentSchema);
             sharedDocument.setInitialDocument(initialValues);
@@ -1322,7 +1329,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const onChange = jest.fn();
             user1Doc.onChange(onChange);
 
-            // Denselben Patch 2x senden (gleiche Daten, aber neue Referenz)
+            // Send the same patch twice (same data, but a new reference)
             const patchData = {
                 fromVersion: 0,
                 toVersion: 1,
@@ -1330,11 +1337,11 @@ describe("SharedDocument Battle Proof Tests", () => {
             };
 
             await user1Doc.patch({ ...patchData });
-            // Zweiter Patch mit fromVersion 0, aber main ist jetzt bei version 1
-            // -> version mismatch -> sync (nicht der duplicate check)
+            // Second patch with fromVersion 0, but main is at version 1 now
+            // -> version mismatch -> sync (not the duplicate check)
             await user1Doc.patch({ ...patchData });
 
-            // REGRESSION: Duplicate-Check und Version-Check zusammen verhindern doppeltes Anwenden
+            // REGRESSION: the duplicate check and the version check together stop a double apply
             expect(onChange).toHaveBeenCalledTimes(1);
             expect(sharedDocument.version).toBe(1);
         });
@@ -1342,22 +1349,22 @@ describe("SharedDocument Battle Proof Tests", () => {
 
         it("FIXED: applyLatestPatches should use filtered operations on user document", async () => {
             /**
-             * Ehemaliger Bug: applyPatch nutzte die ungefilterten Operations aus der
-             * Main-History statt der gefilterten. User bekam Felder die er nicht lesen darf.
-             * Fix: Nutzt jetzt filteredOperations für applyPatch.
+             * Old bug: applyPatch used the unfiltered operations from the main
+             * history instead of the filtered ones. A user got fields they may not read.
+             * Fix: applyPatch now uses filteredOperations.
              */
             const sharedDocument = new SharedDocumentInstance("Test", documentSchema);
             await sharedDocument.setPermissionToChange(permissionUpdate);
             await sharedDocument.setPermissionToRead(permissionRead);
             sharedDocument.setInitialDocument(initialValues);
 
-            // User mit eingeschränktem Lesen (kein "name" Feld)
+            // User with limited read (no "name" field)
             const userNoName = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Test", ["read"]),
                 ContentGenerator.users.permission("Test", ["read"], { type: "disallow", fields: ["name"] }),
             ]));
 
-            // User mit Vollzugriff
+            // User with full access
             const userFull = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Test", ["read", "update"]),
             ]));
@@ -1371,7 +1378,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [{ op: "replace", path: "/name", value: "Secret" }],
             });
 
-            // Der user ohne name-Leseberechtigung sollte "name" NICHT in seinem Dokument haben
+            // The user without read permission on name should NOT have "name" in their document
             const userDoc = noNameDoc.getDocument();
             expect(userDoc).not.toHaveProperty("name");
         });
@@ -1381,9 +1388,9 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 12. MULTI-USER STRESS TEST
     // ===============================================================
-    // WARUM: In der Praxis arbeiten mehrere User gleichzeitig.
-    // Wir müssen sicherstellen dass bei vielen Usern und vielen Patches
-    // keine Callback-Explosion oder Memory-Leaks entstehen.
+    // WHY: In real use, several users work at the same time. Many users
+    // and many patches must not cause a flood of callbacks or memory
+    // leaks.
     // ===============================================================
 
     describe("Multi-User Stress", () => {
@@ -1406,7 +1413,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 doc.onChange(cb);
             }
 
-            // Jeder User sendet 1 Patch nacheinander
+            // Each user sends 1 patch, one after the other
             for (let i = 0; i < 10; i++) {
                 await userDocs[i].patch({
                     fromVersion: i,
@@ -1415,7 +1422,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 });
             }
 
-            // Jeder User sollte genau 10 onChange Callbacks bekommen (für alle 10 Patches)
+            // Each user should get exactly 10 onChange callbacks (one for each of the 10 patches)
             for (let i = 0; i < 10; i++) {
                 expect(callbacks[i]).toHaveBeenCalledTimes(10);
             }
@@ -1439,42 +1446,44 @@ describe("SharedDocument Battle Proof Tests", () => {
             const onChange2 = jest.fn();
             user2Doc.onChange(onChange2);
 
-            // User 1 patcht
+            // User 1 patches
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 10 }],
             });
 
-            // User 2 verlässt
+            // User 2 leaves
             user2Doc.leave();
 
-            // User 1 patcht nochmal (soll nicht crashen obwohl user2 weg ist)
+            // User 1 patches again (this must not crash, even though user2 is gone)
             await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 20 }],
             });
 
-            // User 3 joint
+            // User 3 joins
             const user3Doc = await sharedDocument.join(user3);
 
             expect(user3Doc.getDocument().quantity).toBe(20);
             expect(user3Doc.version).toBe(2);
 
-            // User 2 callback: nur 1x aufgerufen (vor leave)
+            // User 2 callback: called only once (before leave)
             expect(onChange2).toHaveBeenCalledTimes(1);
         });
     });
 
 
     // ===============================================================
-    // 13. IMPLEMENTIERTE FEATURES - PatchResult, Error Recovery, Overflow
+    // 13. PATCH RESULT, ERROR RECOVERY, HISTORY OVERFLOW
     // ===============================================================
-    // Diese Tests prüfen die neu implementierten Funktionen
+    // These tests check that a patch returns "applied", "synced" or
+    // "rejected", that a bad patch does not break the document, and
+    // that a user who falls too far behind the history gets a sync.
     // ===============================================================
 
-    describe("Implemented Features", () => {
+    describe("Patch Result, Error Recovery and History Overflow", () => {
 
         it("sequential patches from two users should maintain consistency", async () => {
             const sharedDocument = new SharedDocumentInstance("test", documentSchema);
@@ -1529,14 +1538,14 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            // Erster Patch hebt Version auf 1
+            // First patch raises the version to 1
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
-            // Patch mit falscher Version -> synced
+            // Patch with a wrong version -> synced
             const result = await user1Doc.patch({
                 fromVersion: 99,
                 toVersion: 100,
@@ -1612,7 +1621,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             const docBefore = sharedDocument.document;
 
-            // Patch mit einer Operation auf nicht-existenten Pfad
+            // Patch with one operation on a path that does not exist
             const result = await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -1622,14 +1631,14 @@ describe("SharedDocument Battle Proof Tests", () => {
                 ],
             });
 
-            // Schema-Validierung oder applyPatch sollte den Patch ablehnen
-            // Das Dokument muss konsistent bleiben
+            // Schema validation or applyPatch should reject the patch.
+            // The document must stay consistent.
             const docAfter = sharedDocument.document;
             if (result === "rejected") {
                 expect(docAfter).toEqual(docBefore);
                 expect(sharedDocument.version).toBe(0);
             } else {
-                // Falls der Patch trotzdem angewandt wurde, muss das Dokument konsistent sein
+                // If the patch was applied anyway, the document must be consistent
                 expect(docAfter.quantity).toBeDefined();
             }
         });
@@ -1648,7 +1657,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const syncCb = jest.fn();
             slowDoc.onSync(syncCb);
 
-            // 110 patches - mehr als maxHistory (100)
+            // 110 patches - more than maxHistory (100)
             for (let i = 0; i < 110; i++) {
                 await fastDoc.patch({
                     fromVersion: i,
@@ -1657,7 +1666,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 });
             }
 
-            // slowDoc sollte trotzdem konsistent sein (via automatischen Sync)
+            // slowDoc should still be consistent (through the automatic sync)
             expect(slowDoc.getDocument().quantity).toBe(109);
             expect(slowDoc.version).toBe(110);
         });
@@ -1667,9 +1676,8 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 14. PERMISSION + CONCURRENT PATCHES
     // ===============================================================
-    // WARUM: Die Kombination aus Permissions und concurrent Patches
-    // ist besonders fehleranfällig weil die Permission-Filterung
-    // den State der Operation mutiert.
+    // WHY: Permissions together with concurrent patches break easily,
+    // because the permission filter changes the operations.
     // ===============================================================
 
     describe("Permissions with Concurrent Patches", () => {
@@ -1680,12 +1688,12 @@ describe("SharedDocument Battle Proof Tests", () => {
             await sharedDocument.setPermissionToRead(permissionRead);
             sharedDocument.setInitialDocument(initialValues);
 
-            // User 1: Vollzugriff
+            // User 1: full access
             const user1 = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Test", ["read", "update"]),
             ]));
 
-            // User 2: Kein name-Leserecht
+            // User 2: no read permission on name
             const user2 = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Test", ["read"]),
                 ContentGenerator.users.permission("Test", ["read"], { type: "disallow", fields: ["name"] }),
@@ -1699,7 +1707,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onChange(onChange1);
             user2Doc.onChange(onChange2);
 
-            // User 1 ändert name UND quantity
+            // User 1 changes name AND quantity
             await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
@@ -1709,7 +1717,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 ],
             });
 
-            // User 1 (Vollzugriff) muss BEIDE Operations sehen
+            // User 1 (full access) must see BOTH operations
             expect(onChange1).toHaveBeenCalledTimes(1);
             if (onChange1.mock.calls.length > 0) {
                 const user1Patch = onChange1.mock.calls[0][0] as { operations: unknown[] };
@@ -1721,7 +1729,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 );
             }
 
-            // User 2 (kein name) sollte nur /quantity sehen
+            // User 2 (no name) should see only /quantity
             expect(onChange2).toHaveBeenCalledTimes(1);
             if (onChange2.mock.calls.length > 0) {
                 const user2Patch = onChange2.mock.calls[0][0] as { operations: Array<{ path?: string }> };
@@ -1756,28 +1764,28 @@ describe("SharedDocument Battle Proof Tests", () => {
             readDoc.onChange(onChangeRead);
             readDoc.onSync(onSyncRead);
 
-            // Full user patcht
+            // Full user patches
             await fullDoc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
-            // ReadOnly user versucht zu patchen -> wird abgelehnt
+            // ReadOnly user tries to patch -> it is rejected
             await readDoc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
             });
 
-            // Full user: genau 1 onChange
+            // Full user: exactly 1 onChange
             expect(onChangeFull).toHaveBeenCalledTimes(1);
 
-            // ReadOnly user: genau 1 onChange (von full user's patch)
-            // KEIN zweiter onChange von dem abgelehnten Patch
+            // ReadOnly user: exactly 1 onChange (from the full user's patch)
+            // NO second onChange from the rejected patch
             expect(onChangeRead).toHaveBeenCalledTimes(1);
 
-            // Dokument sollte bei 42 stehen (nicht 99)
+            // The document should be at 42 (not 99)
             expect(sharedDocument.document.quantity).toBe(42);
         });
     });
@@ -1786,13 +1794,12 @@ describe("SharedDocument Battle Proof Tests", () => {
     // ===============================================================
     // 15. PRESENCE JOIN BUG - Race Condition Prevention
     // ===============================================================
-    // WARUM: Wenn ein User einem Raum beitritt, muss er sofort
-    // die aktuelle Presence-Liste erhalten (inkl. sich selbst).
-    // Durch eine Race-Condition im Namespace konnte das verloren gehen.
-    // Diese Tests sichern die Server-Seite ab:
-    // - pingPresent() muss bei neuen Usern IMMER broadcasten
-    // - presence getter muss die aktuelle Liste zurückgeben
-    // - Alle bereits ge-jointen User müssen das Update bekommen
+    // WHY: When a user joins a room, they must get the current presence
+    // list at once, including themselves. A race condition in the namespace
+    // could lose it. These tests guard the server side.
+    // - pingPresent() must ALWAYS broadcast for new users
+    // - the presence getter must return the current list
+    // - all users who joined before must get the update
     // ===============================================================
 
     describe("Presence Join - Race Condition Prevention", () => {
@@ -1807,7 +1814,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const presenceCb = jest.fn();
             user1Doc.onPresentChange(presenceCb);
 
-            // Simuliert was der Namespace nach join() macht
+            // Simulates what the namespace does after join()
             user1Doc.pingPresent();
 
             expect(presenceCb).toHaveBeenCalledTimes(1);
@@ -1832,19 +1839,19 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onPresentChange(presenceCb1);
             user2Doc.onPresentChange(presenceCb2);
 
-            // User1 pingPresent zuerst
+            // User1 calls pingPresent first
             user1Doc.pingPresent();
 
-            // User2 pingPresent -> broadcasts zu BEIDEN
+            // User2 calls pingPresent -> broadcasts to BOTH
             user2Doc.pingPresent();
 
-            // User1 callback: 1x für eigenen ping + 1x für user2's ping = 2
+            // User1 callback: 1x for its own ping + 1x for user2's ping = 2
             expect(presenceCb1).toHaveBeenCalledTimes(2);
 
-            // User2 callback: 1x für user1's ping (user2 war schon in _users) + 1x für eigenen ping = 2
+            // User2 callback: 1x for user1's ping (user2 was already in _users) + 1x for its own ping = 2
             expect(presenceCb2).toHaveBeenCalledTimes(2);
 
-            // Letzte Presence-Liste für beide sollte 2 User enthalten
+            // The last presence list of both users should hold 2 users
             const lastPresence1 = presenceCb1.mock.calls[presenceCb1.mock.calls.length - 1][0];
             const lastPresence2 = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0];
             expect(lastPresence1).toHaveLength(2);
@@ -1862,18 +1869,18 @@ describe("SharedDocument Battle Proof Tests", () => {
             await sharedDocument.join(user1);
             await sharedDocument.join(user2);
 
-            // Vor pingPresent: leere Liste
+            // Before pingPresent: empty list
             expect(sharedDocument.presence).toHaveLength(0);
 
-            // Nach user1 pingPresent
+            // After user1's pingPresent
             sharedDocument.setPresence(user1);
             expect(sharedDocument.presence).toHaveLength(1);
 
-            // Nach user2 pingPresent
+            // After user2's pingPresent
             sharedDocument.setPresence(user2);
             expect(sharedDocument.presence).toHaveLength(2);
 
-            // Presence enthält die richtigen User-Daten
+            // The presence holds the right user data
             const hids = sharedDocument.presence.map(p => p.user._hid);
             expect(hids).toContain(user1.cloneValues()._hid);
             expect(hids).toContain(user2.cloneValues()._hid);
@@ -1882,10 +1889,10 @@ describe("SharedDocument Battle Proof Tests", () => {
 
         it("presence getter should be usable for explicit emit after pingPresent", async () => {
             /**
-             * Dieser Test simuliert den Fix im Namespace:
-             * Nach pingPresent() wird room.presence explizit an den joinenden Socket gesendet.
-             * Das stellt sicher, dass der User die Presence-Daten bekommt, selbst wenn
-             * das broadcast-Event durch eine Race-Condition verloren geht.
+             * This test copies what the namespace does. After pingPresent(), it
+             * sends room.presence directly to the joining socket. So the user
+             * gets the presence data even when the broadcast event is lost
+             * through a race condition.
              */
             const sharedDocument = new SharedDocumentInstance("test", documentSchema);
             sharedDocument.setInitialDocument(initialValues);
@@ -1893,10 +1900,10 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            // pingPresent fügt user1 zur Presence hinzu
+            // pingPresent adds user1 to the presence
             user1Doc.pingPresent();
 
-            // Der Namespace kann jetzt room.presence nutzen um die aktuelle Liste zu senden
+            // The namespace can now use room.presence to send the current list
             const currentPresence = sharedDocument.presence;
             expect(currentPresence).toHaveLength(1);
             expect(currentPresence[0].user._hid).toBe(user1.cloneValues()._hid);
@@ -1906,9 +1913,9 @@ describe("SharedDocument Battle Proof Tests", () => {
 
         it("FIXED: subsequent pingPresent without sendUpdate should NOT broadcast", async () => {
             /**
-             * Sichert ab: Wenn der Client alle 5s presence-ping sendet und der User
-             * bereits present ist, darf setPresence(user, false) NICHT broadcasten.
-             * Nur der initiale ping (neuer User) broadcastet.
+             * The client sends a presence ping every 5s. When the user is already
+             * present, setPresence(user, false) must NOT broadcast. Only the first
+             * ping of a new user broadcasts.
              */
             const sharedDocument = new SharedDocumentInstance("test", documentSchema);
             sharedDocument.setInitialDocument(initialValues);
@@ -1919,16 +1926,16 @@ describe("SharedDocument Battle Proof Tests", () => {
             const presenceCb = jest.fn();
             user1Doc.onPresentChange(presenceCb);
 
-            // Erster ping -> neuer User -> broadcast
+            // First ping -> new user -> broadcast
             user1Doc.pingPresent();
             expect(presenceCb).toHaveBeenCalledTimes(1);
 
-            // Weitere pings -> User existiert schon -> KEIN broadcast (sendUpdate=false)
+            // More pings -> the user exists already -> NO broadcast (sendUpdate=false)
             user1Doc.pingPresent();
             user1Doc.pingPresent();
             user1Doc.pingPresent();
 
-            // Immer noch nur 1x
+            // Still only once
             expect(presenceCb).toHaveBeenCalledTimes(1);
         });
 
@@ -1945,14 +1952,14 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user2Doc = await sharedDocument.join(user2);
             const user3Doc = await sharedDocument.join(user3);
 
-            // Alle pingen in der Reihenfolge wie sie joinen
+            // All users ping in the order they joined
             user1Doc.pingPresent();
             user2Doc.pingPresent();
 
             const presenceCb3 = jest.fn();
             user3Doc.onPresentChange(presenceCb3);
 
-            // User3 pingt -> neuer User -> broadcast an alle
+            // User3 pings -> new user -> broadcast to all
             user3Doc.pingPresent();
 
             expect(presenceCb3).toHaveBeenCalledTimes(1);
@@ -1979,16 +1986,16 @@ describe("SharedDocument Battle Proof Tests", () => {
             const presenceCb2 = jest.fn();
             user2Doc.onPresentChange(presenceCb2);
 
-            // User1 verlässt
+            // User1 leaves
             sharedDocument.leave(user1);
 
-            // User2 bekommt Update: nur noch 1 User
+            // User2 gets an update with only 1 user left
             expect(presenceCb2).toHaveBeenCalled();
             const lastCall = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0];
             expect(lastCall).toHaveLength(1);
             expect(lastCall[0].user._hid).toBe(user2.cloneValues()._hid);
 
-            // Presence getter auch aktuell
+            // The presence getter is up to date too
             expect(sharedDocument.presence).toHaveLength(1);
         });
     });
@@ -2081,8 +2088,10 @@ describe("SharedDocument Battle Proof Tests", () => {
             test.spy(ContentService.getInstance(), "getByHerpId");
             test.mocks.ContentService.getByHerpId.mockImplementation(async () => productContent);
 
+            // The schema source is a reference: the preparation pass follows only a reference, at
+            // the hid it stores (a hid held by a string field is data).
             const preparableSchema = new Schema("Test").load({
-                product: ConfigurationGenerator.fields.fieldString(),
+                product: ConfigurationGenerator.fields.fieldReference({ type: "Content__masterdata__product" }),
             });
             preparableSchema.setField("attributeValues", new FieldDynamicDocumentValues({
                 _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf776",

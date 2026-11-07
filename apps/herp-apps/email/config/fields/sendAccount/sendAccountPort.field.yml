@@ -1,0 +1,11 @@
+_hid: Field__number.6ae1b23b23457d4f314a3193
+type: field
+fieldType: number
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: sendAccountPort
+label: SMTP port
+description: "Empty uses the port of the security mode: 587 for STARTTLS, 465 for TLS, 25 for none."
+optional: true
+options:
+  min: 1
+  max: 65535

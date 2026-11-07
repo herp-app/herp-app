@@ -3,8 +3,8 @@ import type { IPdfTemplate } from "./types.js";
 import { renderTemplate } from "./render.js";
 
 /**
- * The renderer is the one part that must never need a container: html in,
- * html out. Chromium only paginates what is decided here.
+ * @file Specs of the PDF renderer — the one part that must never need a
+ * container: html in, html out. Chromium only paginates what is decided here.
  */
 describe("renderTemplate", () => {
 
@@ -152,8 +152,29 @@ describe("renderTemplate", () => {
         expect(html).toContain(`class="block block-text intro"`);
     });
 
+    it("gives a spacer its style and class like any other block, its height first", async () => {
+        const html = await renderTemplate({
+            styles: { wide: { spacing: 5 } },
+            blocks: [{ type: "spacer", height: 4, style: "wide", className: "page-break" }, { type: "spacer", height: 8 }],
+        });
+
+        expect(html).toContain(`<div class="block block-spacer page-break" style="height:4mm;margin-bottom:5mm"></div>`);
+        expect(html).toContain(`<div class="block block-spacer" style="height:8mm"></div>`);
+    });
+
+    it("fills a block with its style token's background", async () => {
+        const html = await renderTemplate({ styles: { note: { background: "#eee" } }, blocks: [{ type: "text", style: "note", value: "x" }] });
+
+        expect(html).toContain(`<div class="block block-text" style="background-color:#eee">x</div>`);
+    });
+
     it("fails loudly on an unknown block type instead of dropping it", async () => {
         await expect(renderTemplate({ blocks: [{ type: "barcode" } as never] }))
-            .rejects.toThrow(/Unknown template block type "barcode"/);
+            .rejects.toThrow(/Unknown block type "barcode"/);
+    });
+
+    it("refuses a block of another target, nested ones too", async () => {
+        await expect(renderTemplate({ blocks: [{ type: "columns", columns: [{ blocks: [{ type: "markdown", body: "# Hallo" }] }] }] }))
+            .rejects.toThrow(/"markdown" is not available for pdf/);
     });
 });

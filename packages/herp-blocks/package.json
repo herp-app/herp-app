@@ -1,0 +1,30 @@
+{
+  "name": "herp-blocks",
+  "version": "0.0.2",
+  "description": "The shared block model of herp documents (PDF, e-mail, website): block types, bindings and value formats.",
+  "type": "module",
+  "types": "./lib/index.d.ts",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "require": "./lib/index.js"
+    }
+  },
+  "files": [
+    "lib"
+  ],
+  "dependencies": {
+    "herp-expressions": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "pnpm run typecheck && tsx --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.1.0",
+    "typescript": "~5.9.3"
+  }
+}

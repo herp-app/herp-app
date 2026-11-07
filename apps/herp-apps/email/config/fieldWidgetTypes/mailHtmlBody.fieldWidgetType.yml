@@ -1,0 +1,16 @@
+# App-provided widget type: a mail as its sender wrote it — the html, read live from the mail server
+# through this app (nothing of it is stored in herp), in a sandboxed frame without scripts; the
+# quoted history folded, pictures from the internet only on request. Shows the field's text while
+# the html loads, and for a mail without one.
+_hid: FieldWidgetType.6aeb045b7ee5d89d8bef6579
+type: fieldWidgetType
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailHtmlBody
+label: Mail as sent
+description: Shows a mail's html from the mail server in a sandboxed frame, else its text.
+widgetType: display
+forFieldsOf: Field__string
+source:
+  app: App.6adbdc44cc1c353a41909631
+  entry: widgets/widgets.js
+  export: mailHtmlBody

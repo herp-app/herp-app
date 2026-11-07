@@ -21,6 +21,10 @@ import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../../coreUpda
  *
  * The state lives here rather than on the service because only this flow touches it and it does not
  * outlive the dialog: an in-flight add, its ordered step list, and its log.
+ *
+ * An image whose manifest claims the id or the name (compared without case) of an app the core
+ * already knows is refused when the record would be written: the name names the app's files and
+ * its user, exactly as for a registration.
  */
 
 /** Status of a single provisioning step, rendered as a coloured icon in the add dialog. */
@@ -204,6 +208,15 @@ export default class AppProvisioning {
         const existing = this._service.allApps.find((app) => app._hid.toString() === manifest.hid);
         if (existing) {
             throw new AppError('badData', `${manifest.label} is already added as "${existing.name}".`);
+        }
+        // The name is the identity on disk and of the app's user (`<name>.app.yml`,
+        // `<name>.appInstance.yml`, `<name>@herp.app`): a second record under a taken name would
+        // replace the known app's files and share its user. Compared without case, as a
+        // registration is — on a case-insensitive disk those files are one.
+        const manifestName = String(manifest.name ?? '').toLowerCase();
+        const taken = this._service.allApps.find((app) => app.name.toLowerCase() === manifestName);
+        if (taken) {
+            throw new AppError('badData', `An app named "${taken.name}" already exists.`);
         }
 
         const values: IApp = {

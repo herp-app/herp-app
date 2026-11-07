@@ -50,6 +50,10 @@ export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number 
 - A widget that shows a computed value leads to the record behind it with `useOpenRecord()(hid)`:
   the host shows the entity's default display in a modal over the current tab (`mode: "tab"` /
   `"pane"` open it elsewhere). The widget never renders another entity's display itself.
+- A widget that loads a file (from its app) shows it with `useOpenFile()({ blob, filename })`: the
+  host opens it in the viewer assets open in — pictures, PDF, video, audio and text, with a
+  download button — and downloads a type the browser cannot show. Text is shown as plain text; an
+  html file never runs. (Since 1.3.0.)
 - Draw no frame of your own: the host frames an input widget with the field's label and
   description — a card for a document field, an outlined fieldset for any other, or what the
   widget type's `frame` and the instance's `frame` / `hideLabel` say — and labels a display

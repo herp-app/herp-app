@@ -7,10 +7,10 @@ import type { ISessionClient } from "../session/sessionClient";
 import { mayAutoOpen, mayOpenInSlot, parseWorkflowTaskEvent, taskToOpenForSignal, WORKFLOW_TASK_SOURCE, type TaskOpenSlot } from "./taskEvents";
 
 /**
- * @file React hook on `/events/workflowTask` (plan §2 "Events sockets"): every task signal for one
- * of the user's roles reloads Open tasks; in the foreground (by the socket) an `open`
- * announcement or the `create` of a task of a job fired here opens that task — while the phone is
- * idle, or over the user's own pages when its job was fired here (mayOpenInSlot).
+ * @file React hook on `/events/workflowTask`. Every task signal for one of the user's roles
+ * reloads Open tasks. In the foreground (by the socket) an `open` announcement or the `create` of
+ * a task of a job fired here opens that task. The task opens only while the phone is idle, or over
+ * the user's own pages when its job was fired here (mayOpenInSlot).
  */
 
 export interface IUseTaskEventsDeps {

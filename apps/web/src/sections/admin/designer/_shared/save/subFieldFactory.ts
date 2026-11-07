@@ -3,6 +3,11 @@ import getFieldDataEmpty, { type FieldTypes } from '../../../fields/fieldsEmptyD
 import { newTempHid, type DesignerChange, type TempHid } from './references';
 
 /**
+ * @file Creates a new sub-field with a unique key and a tempHid, plus the
+ * extra creates it needs (e.g. the items of a multiple field).
+ */
+
+/**
  * Allocate a fresh sub-field IField with a unique key + tempHid. Used
  * wherever a "new field of type X" is dropped onto a canvas
  * (FormDesignerInner, DocumentLayoutPreview, FieldStructureEditor's
@@ -48,11 +53,11 @@ export function createNewSubField(
     // FieldMultiple seeds with an embedded `items` IField — getFieldDataEmpty
     // ships it with a hardcoded `_hid: "multipleString"` that's neither a
     // real backend hid nor a designer tempHid. Promote it to a real tempHid
-    // and emit a parallel `field:create` so the items becomes a first-class
-    // field record. P4 (Live-Overlay): parent.items stays as the embedded
-    // IField with the real tempHid so render sites keep their shape; live
-    // edits propagate via `useResolvedField(items._hid, embeddedItems)`
-    // resolving against the change-set the `items` create lives in.
+    // and emit a parallel `field:create`, so the items become a first-class
+    // field record. parent.items stays the embedded IField with the real
+    // tempHid, so render sites keep their shape. Live edits arrive through
+    // `useResolvedField(items._hid, embeddedItems)`, which resolves against
+    // the change-set that holds the `items` create.
     if (fieldType === 'multiple') {
         const seedItems = (data as IFieldMultiple).items;
         if (seedItems && typeof seedItems === 'object') {

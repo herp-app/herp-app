@@ -1,8 +1,13 @@
 import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
 
 /**
+ * @file The block settings every view type carries (filter, sorting, pagination, bulk operations),
+ * plus the table's own header switch.
+ */
+
+/**
  * Type-agnostic block settings schema reused by every viewType variant
- * (`table`, `kanban`, `cardList`). Boolean
+ * (`table`, `kanban`, `cardList`, `listDetail`). Boolean
  * flags the runtime view shell honours — see `IViewBlockSettings` in
  * herp-types for the full contract.
  *

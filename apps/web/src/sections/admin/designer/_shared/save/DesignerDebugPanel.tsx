@@ -22,27 +22,31 @@ import { SAVE_ORDER } from './references';
 import { useDesignerStore, useStoreSnapshot } from '../field/DesignerStore';
 
 /**
+ * @file Dev-only debug panel for DesignerSave. It shows the pending changes,
+ * the save plan and tempHid references that no create covers.
+ */
+
+/**
  * Floating dev-only inspector for the surrounding `<DesignerSave>` scope.
  * Shows the EFFECTIVE save plan — what `save()` would actually POST/PUT/
  * DELETE right now — and a save-order preview so you can spot orphan
  * tempHids, stale updates, or a wrong topological order BEFORE hitting
  * the backend.
  *
- * Phase 4 split: field/inputWidget/displayWidget ops are derived from
- * the DesignerStore's diff (current vs baseline) — that's what save()
+ * Two sources: field / inputWidget / displayWidget ops come from the
+ * DesignerStore's diff (current vs baseline), because that is what save()
  * reads. Other resource types (form, display, layout, element, …) still
- * come from the change-set. Showing both side-by-side avoids the debug-
- * panel-vs-actual-save divergence that bit us when the store rotated
- * parent keys but the change-set didn't follow.
+ * come from the change-set. The panel shows both side by side, so it matches
+ * what save() really does, even when the store rotates parent keys and the
+ * change-set does not follow.
  *
  * Render gated by `import.meta.env.DEV` at the call site — zero cost in
  * production builds.
  *
  * Orphan detection: walks each op's `data` for `__tmp_*` strings and
  * cross-references them against the set of pending `kind: 'create'` ops.
- * Strings that aren't covered by any create are flagged — those are the
- * payloads that would have produced today's "PUT /fields/multipleString
- * 400" class of bug.
+ * Strings that aren't covered by any create are flagged. Such payloads
+ * cause errors like "PUT /fields/multipleString 400".
  */
 export default function DesignerDebugPanel() {
     const changes = useChanges();
@@ -55,7 +59,7 @@ export default function DesignerDebugPanel() {
     const [open, setOpen] = useState(false);
     const [tab, setTab] = useState<'changes' | 'plan' | 'orphans'>('changes');
 
-    // The actual save plan (Phase 4): fields/widgets come from the store
+    // The actual save plan: fields/widgets come from the store
     // diff, every other resource type from the change-set. The raw
     // change-set is still shown in the Changes tab for visibility into the
     // push history — and to spot drift between change-set and store.

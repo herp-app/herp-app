@@ -1,4 +1,10 @@
+import { contentTypeOf, toHid } from "herp-types";
 import type { HerpContent, HerpValues, IHerpClient, IHerpListOptions, IHerpRest } from "./HerpClient.js";
+
+/**
+ * @file A herp client that keeps its documents in memory. Specs use it in place of a real herp
+ * instance.
+ */
 
 interface StoredEntity {
     bundle: string;
@@ -52,7 +58,7 @@ export class InMemoryHerpClient implements IHerpClient {
         const key = entityKey(bundle, entity);
         if (!this.store.has(key)) this.store.set(key, new Map());
         const collection = this.store.get(key)!;
-        const hid = `Content__${bundle}__${entity}.${(this._nextId++).toString(16).padStart(24, "0")}`;
+        const hid = toHid(contentTypeOf(bundle, entity), (this._nextId++).toString(16).padStart(24, "0"));
         const doc: HerpContent & StoredEntity = { _hid: hid, values: { ...values }, bundle, entity };
         collection.set(hid, doc);
         return doc;

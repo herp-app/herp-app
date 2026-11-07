@@ -1,4 +1,5 @@
 import type { IField, IFieldsInputWidgetProps, IFieldWidget, IListResponse, IValues } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { ComponentType } from 'react';
 import {
     Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
@@ -17,6 +18,11 @@ import { useDesignerSave } from '../save/DesignerSave';
 import { useResolvedField, useResolvedWidget } from '../field/useResolved';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator, type WidgetMode } from './WidgetConfigurator';
+
+/**
+ * @file The widget chooser for the items of a multiple field. It shows the default widget of the
+ * items field or a widget that is set only for this multiple widget.
+ */
 
 /**
  * Picker for a FieldMultiple's per-item widget, mirroring the field-level
@@ -85,7 +91,7 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
     // Active widget TYPE label, matched from the items field-type's catalogue.
     const itemFieldType = itemsField?.fieldType ?? '';
     const typesFilter = itemFieldType
-        ? JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${itemFieldType}` })
+        ? JSON.stringify({ widgetType: mode, forFieldsOf: fieldTypeOf(itemFieldType) })
         : '';
     const typesQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         typesFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(typesFilter)}` : undefined,

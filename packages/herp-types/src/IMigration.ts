@@ -1,4 +1,6 @@
 
+import type { ConfigMigrationAction } from './configTypes.js';
+
 /**
  * @file Shared contracts of migrations: the supported actions, a migration file's shape, the
  * parameters of its operations and the progress a running migration reports.
@@ -11,64 +13,20 @@
  * Other actions are mutative (the source knows the previous state).
  */
 export type MigrationAction =
-    // Bundle operations
-    | 'ensureBundle'
-    | 'removeBundle'
+    // ensure<Type> / remove<Type> of every config type written through migrations (CONFIG_TYPES):
+    // bundle, entity, field, menu, persona, layout, layoutEmbedded, form, view, display, dashboard,
+    // assetType, fieldWidgetType (app-provided widget types), fieldWidget, timeline, workflow,
+    // translation, counter
+    | ConfigMigrationAction
     // Entity operations
-    | 'ensureEntity'
     | 'createEntity'
-    | 'removeEntity'
     | 'renameEntity'
     // Field operations
-    | 'ensureField'
     | 'ensureFieldInEntity'
     | 'addField'
-    | 'removeField'
     | 'renameField'
     | 'changeFieldType'
     | 'setDefault'
-    // Menu operations
-    | 'ensureMenu'
-    | 'removeMenu'
-    // Persona operations
-    | 'ensurePersona'
-    | 'removePersona'
-    // Layout operations
-    | 'ensureLayout'
-    | 'removeLayout'
-    // LayoutEmbedded operations
-    | 'ensureLayoutEmbedded'
-    | 'removeLayoutEmbedded'
-    // Form operations
-    | 'ensureForm'
-    | 'removeForm'
-    // View operations
-    | 'ensureView'
-    | 'removeView'
-    // Display operations
-    | 'ensureDisplay'
-    | 'removeDisplay'
-    // Dashboard operations
-    | 'ensureDashboard'
-    | 'removeDashboard'
-    // AssetType operations
-    | 'ensureAssetType'
-    | 'removeAssetType'
-    // FieldWidgetType operations (app-provided widget types)
-    | 'ensureFieldWidgetType'
-    | 'removeFieldWidgetType'
-    // FieldWidget operations
-    | 'ensureFieldWidget'
-    | 'removeFieldWidget'
-    // Timeline operations
-    | 'ensureTimeline'
-    | 'removeTimeline'
-    // Workflow operations
-    | 'ensureWorkflow'
-    | 'removeWorkflow'
-    // Translation operations
-    | 'ensureTranslation'
-    | 'removeTranslation'
     // Free-form
     | 'script'
     // Custom database script (file-based) — runs an external .ts/.js module

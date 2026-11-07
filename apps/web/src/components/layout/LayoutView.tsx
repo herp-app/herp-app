@@ -4,9 +4,14 @@ import { useRef } from 'react';
 import { ViewProvider } from '../views/ViewContext';
 import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../utils/helper';
+import { getHid, isHidOrTempId } from '../../utils/helper';
 import HtmlComment from '../../utils/HtmlComment';
 import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
+
+/**
+ * @file Layout element that embeds a view (table, kanban, …) in a dashboard,
+ * display or form layout.
+ */
 
 /**
  * Renderer for `slot.element = { view: { viewReference, filterOverride? } }`.
@@ -19,7 +24,7 @@ import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
  * — the same channel the URL / settings layers feed query filters through.
  *
  * **Stability invariants** (canvas-editing experience):
- *   - Only fetch against fully-formed hids (`isValidHid`). Half-typed
+ *   - Only fetch against full hids or temp ids (`isHidOrTempId`). Half-typed
  *     `viewReference` values produce 500s and worse — toggle `viewDoc`
  *     between defined / undefined, cycling the View subtree's mount state.
  *   - Hold a `lastGoodRef` so the View stays mounted across re-fetches
@@ -32,7 +37,7 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
             ? getHid(variant.viewReference)
             : '';
     const { data: viewDoc } = useConfiguration<IView>(
-        isValidHid(viewHid) ? `/views/${viewHid}` : undefined,
+        isHidOrTempId(viewHid) ? `/views/${viewHid}` : undefined,
     );
 
     const lastGoodRef = useRef<IView | null>(null);
@@ -66,13 +71,11 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
     return (
         <Box sx={{ width: '100%' }}>
             {marker}
-            {/* Keep this embedded view's action buttons local — without
-                the scope override, `SectionHeaderActions` portals up to
-                the host Dashboard/Display's own `SectionHeader`, mixing
-                multiple embedded views' actions together (BUG_BACKLOG
-                "Embedded view action menus escape to the host section
-                header"). The local anchor sits above the view's own
-                element container. */}
+            {/* Keep this embedded view's action buttons local. Without the
+                scope override, `SectionHeaderActions` portals up to the
+                host Dashboard/Display's own `SectionHeader` and mixes the
+                actions of several embedded views. The local anchor sits
+                above the view's own element container. */}
             <ScopedSectionActions>
                 <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery} baseFilter={variant.defaultFilter}>
                     <View view={showDoc} disableActions={false} />

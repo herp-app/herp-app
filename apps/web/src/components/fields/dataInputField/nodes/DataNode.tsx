@@ -3,10 +3,13 @@ import type { DOMConversionMap, DOMConversionOutput, DOMExportOutput, EditorConf
 import PillComponent from './PillComponent';
 import type { PillParamDef, PillParams } from './PillComponent';
 import { isDebugFallbackText } from '../../../../app/dataContext/unresolvedContext';
+import { t } from '../../../translation/Translation';
+import { dataPillTransform, dataPillTransformParams } from '../utils/dataPillTransform';
+import type { DataPillTransformParams } from '../utils/dataPillTransform';
 
 /**
- * @file Lexical node of a `{{context(key:path;fallback)}}` pill: its import/export and the inline
- * pill with the fallback mode and value transform.
+ * @file Lexical node of a `{{context(key:path;fallback;transform)}}` pill: its import/export and
+ * the inline pill with the fallback mode and the value transform (count, or truncate with a length).
  */
 
 
@@ -58,15 +61,38 @@ const FALLBACK_VALUE_DEF: PillParamDef = {
     placeholder: 'value',
     width: 12,
 };
-const TRANSFORM_DEF: PillParamDef = {
-    key: 'transform',
-    type: 'select',
-    tooltip: 'Transform applied to the resolved value',
-    options: [
-        { label: 'Value', value: '' },
-        { label: 'Count', value: 'count' },
-    ],
-};
+
+/** The transform select, plus the length input while truncate is picked. Built per render so the
+ *  texts go through the current translations. */
+function transformParamDefs(transform: string): PillParamDef[] {
+    const select: PillParamDef = {
+        key: 'transform',
+        type: 'select',
+        tooltip: t('Transform applied to the resolved value'),
+        options: [
+            { label: t('Value'), value: '' },
+            { label: t('Count'), value: 'count' },
+            { label: t('Truncate'), value: 'truncate' },
+        ],
+    };
+    if (transform !== 'truncate') return [select];
+    const length: PillParamDef = {
+        key: 'length',
+        type: 'number',
+        tooltip: t('Maximum characters, the ellipsis included'),
+        placeholder: '120',
+        min: 1,
+        width: 5,
+    };
+    return [select, length];
+}
+
+/** The pill's label names the transform around the context path. */
+function pillLabel(contextKey: string, path: string, { transform, length }: DataPillTransformParams): string {
+    if (transform === 'count') return `count(${contextKey}:${path})`;
+    if (transform === 'truncate') return `truncate(${contextKey}:${path};${length})`;
+    return `${contextKey}:${path}`;
+}
 
 function convertDataElement(
     domNode: HTMLSpanElement,
@@ -87,7 +113,7 @@ export type SerializedDataNode = Spread<
     contextKey: string;
     path: string;
     fallback: string;
-    /** Value transform ('' = none, 'count' — see herp-expressions). */
+    /** Value transform as written ('' = none, 'count', 'truncate:<length>' — see herp-expressions). */
     transform?: string;
     type: 'data';
   },
@@ -175,23 +201,27 @@ export class DataNode extends DecoratorNode<JSX.Element> {
   getError(): string {
     return this.__fallback;
   }
+  getTransform(): string {
+    return this.__transform;
+  }
 
   decorate(editor: LexicalEditor, _config: EditorConfig): JSX.Element {
     const nodeKey = this.getKey();
     const contextKey = this.getContextKey();
     const path = this.getPath();
     const transform = this.__transform;
+    const transformParams = dataPillTransformParams(transform);
     const { mode, value } = parseFallback(this.__fallback);
     // For modes without a value the inline text input is irrelevant; drop it
     // from the param defs so the pill renders compactly.
     const paramDefs: PillParamDef[] = (mode === 'debug' || mode === 'empty')
-        ? [FALLBACK_MODE_DEF, TRANSFORM_DEF]
-        : [FALLBACK_MODE_DEF, FALLBACK_VALUE_DEF, TRANSFORM_DEF];
-    const params: PillParams = { mode, value, transform };
+        ? [FALLBACK_MODE_DEF, ...transformParamDefs(transformParams.transform)]
+        : [FALLBACK_MODE_DEF, FALLBACK_VALUE_DEF, ...transformParamDefs(transformParams.transform)];
+    const params: PillParams = { mode, value, ...transformParams };
     return (
       <PillComponent
         expressionType="context"
-        label={transform === 'count' ? `count(${contextKey}:${path})` : `${contextKey}:${path}`}
+        label={pillLabel(contextKey, path, transformParams)}
         paramDefs={paramDefs}
         params={params}
         collapsible
@@ -203,7 +233,7 @@ export class DataNode extends DecoratorNode<JSX.Element> {
             const nextValue = String(next.value ?? '');
             const writable = node.getWritable();
             writable.__fallback = buildFallback(nextMode, nextValue, contextKey, path);
-            writable.__transform = String(next.transform ?? '');
+            writable.__transform = dataPillTransform(next, transform);
           });
         }}
       />

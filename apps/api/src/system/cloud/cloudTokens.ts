@@ -5,7 +5,7 @@ import { CLOUD_INSTANCE_TOKEN_TTL_SECONDS, CLOUD_JWT_ALGORITHM, CLOUD_TOKEN_TYPE
 import type { CloudInstanceId, CloudInstanceTokenAudience, ICloudFingerprint, ICloudInstanceTokenClaims } from 'herp-types/cloud';
 
 /**
- * @file Instance tokens: the core speaking for itself to herp Cloud (plan §8.1). Only the core mints
+ * @file Instance tokens: the core speaking for itself to herp Cloud. Only the core mints
  * them, with the instance key, and the cloud verifies them against the contract in `herp-types/cloud`
  * (`ICloudInstanceTokenClaims`). Every rule of that contract is met here on purpose, not by library
  * defaults:

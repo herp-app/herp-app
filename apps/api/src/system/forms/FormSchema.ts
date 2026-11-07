@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import _ from 'lodash';
 import type { IValues } from "../fields/BaseCollection.js";
 import Form from "./Form.js";
@@ -14,9 +15,10 @@ import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { fieldDesignItems, labelPlacementItems } from "../layout/presentationItems.js";
 
 /**
- * @file Schema of form configurations: identity, header title, the host presentation defaults
+ * @file The schema of a form configuration: identity, header title, the host presentation defaults
  * (field design, label placement), entity, layouts, header actions and their order, and the
- * declared host context.
+ * declared host context. Its build passes the validation options on (e.g. a build without defaults
+ * for a configuration's save-back).
  */
 
 /**
@@ -147,8 +149,8 @@ export default class FormSchema extends Schema {
      * @return {*}  {Form}
      * @memberof FormSchema
      */
-    build(data: IForm, dataBeforeUpdate?: IValues): Form {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IForm, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Form {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Form(fieldsValues.values as IForm, this);
     }
 }

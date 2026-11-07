@@ -3,7 +3,7 @@ import { assetHidOf } from "../media/assetImage";
 import type { IMobileUserInfo } from "../session/sessionClient";
 
 /**
- * @file Pure helpers of the home screen (plan §4): card grouping, user and tenant labels.
+ * @file Pure helpers of the home screen: card grouping, user and tenant labels.
  */
 
 export interface ITriggerGroup {

@@ -1,0 +1,53 @@
+# The sidebar entry of the mail templates and the row actions of their table.
+---
+_hid: Menu.6adbdc54ed9c9cc9c7db5ab1
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: emailTemplates
+label: E-Mail Templates
+tooltip: Mail templates the sendMail workflow node renders
+icon: drafts
+parent: Menu.6adbdc511080fd044f084bb7
+weight: 1
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc542e33cbbe183b1f11
+  link: View.6adbdc5149d406ab879b30ee
+
+---
+_hid: Menu.6adbdc5557baa3726a02f02e
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: add_email_template
+label: Add
+icon: add
+parent: Menu.6adbdc54ed9c9cc9c7db5ab1
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc55458fd187f727eabf
+  link: Form.6adbdc4f52c8e8fdca221b44
+
+---
+_hid: Menu.6adbdc55979d30378fe43474
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: edit_email_template
+label: Edit
+icon: edit
+parent: Menu.6adbdc54ed9c9cc9c7db5ab1
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6adbdc5528cc01bc14b383c9
+  edit: Form.6adbdc4f52c8e8fdca221b44
+
+---
+_hid: Menu.6adbdc56aa58fe4135600d8e
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: delete_email_template
+label: Delete
+icon: delete
+parent: Menu.6adbdc54ed9c9cc9c7db5ab1
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6adbdc56644aa71a57407cbd
+  delete: Entity.6adbdc450a13074f246b8718

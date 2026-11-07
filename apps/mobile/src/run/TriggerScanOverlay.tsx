@@ -7,7 +7,7 @@ import { ScannerFrame } from "../components/ScannerFrame";
 import { triggerScanRead } from "./scanRead";
 
 /**
- * @file The home scan button's camera (follow-ups §3): a full-screen QR scanner over home in the
+ * @file The home scan button's camera. It is a full-screen QR scanner over home in the
  * shared `ScannerFrame`. A herp scan code is handed to the owner at once, which closes this view and
  * starts the code's workflow through the run flow (no confirmation); a pairing code or any other
  * code shows a hint and scanning goes on (`scanRead.ts`). Scanned text is never opened as a URL.

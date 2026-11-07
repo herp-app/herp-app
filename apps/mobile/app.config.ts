@@ -2,21 +2,23 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 
 /**
  * @file Expo app config: name, bundle id, iOS ATS and Android cleartext rules per build variant
- * (APP_VARIANT), plus the camera, image picker, document scanner, splash, secure-store and
+ * (APP_VARIANT), the EAS project, the export compliance answer for App Store uploads, plus the camera, image picker, document scanner, splash, secure-store and
  * network-security plugins. The camera plugins share one camera permission text.
  */
 
 /**
- * Build variants (notes/MOBILE_SHELL_PLAN.md §2):
+ * Build variants:
  * - `APP_VARIANT=development`: "herp dev", id app.herp.mobile.dev, local networking / cleartext allowed.
- * - anything else: "herp", id app.herp.mobile, https only.
- * Both bundle ids are placeholders until a paid Apple developer account exists.
+ * - anything else: "herp", id app.herp.mobile, https only (the release build, eas.json `production`).
  */
 const IS_DEV_VARIANT = process.env.APP_VARIANT === "development";
 
 const APP_ID = IS_DEV_VARIANT ? "app.herp.mobile.dev" : "app.herp.mobile";
 const APP_NAME = IS_DEV_VARIANT ? "herp dev" : "herp";
 const BACKGROUND = "#000000";
+
+/** Id of the EAS project @herp-app/herp-mobile (builds, credentials, submissions). */
+const EAS_PROJECT_ID = "c5254514-2c81-44a0-aed3-c216cd718c95";
 
 /**
  * The one camera permission text (iOS `NSCameraUsageDescription`): expo-camera, expo-image-picker
@@ -34,6 +36,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: APP_NAME,
   slug: "herp-mobile",
+  // The EAS project @herp-app/herp-mobile (organisation account herp-app, `eas init`).
+  owner: "herp-app",
   version: "0.0.1",
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -45,6 +49,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     infoPlist: {
       NSLocalNetworkUsageDescription: "herp connects to your herp server on the local network.",
       NSAppTransportSecurity: APP_TRANSPORT_SECURITY,
+      // Only HTTPS / standard encryption: no export compliance question per upload.
+      ITSAppUsesNonExemptEncryption: false,
     },
   },
   android: {
@@ -88,5 +94,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ],
   extra: {
     appVariant: IS_DEV_VARIANT ? "development" : "production",
+    eas: { projectId: EAS_PROJECT_ID },
   },
 });

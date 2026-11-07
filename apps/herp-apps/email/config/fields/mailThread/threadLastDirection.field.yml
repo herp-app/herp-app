@@ -1,0 +1,11 @@
+_hid: Field__enumeration.6ae9e9434d3af506ee62e5ea
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadLastDirection
+label: Last direction
+description: Whether the latest mail was received or sent
+optional: true
+items:
+  in: Incoming
+  out: Outgoing

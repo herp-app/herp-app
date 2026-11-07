@@ -7,7 +7,7 @@ import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../../../../utils/helper';
+import { getHid, isHidOrTempId } from '../../../../../utils/helper';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
 import DisplayChooser from '../../displays/DisplayChooser';
@@ -51,14 +51,15 @@ export function DisplayElementSettings({
     const actionRef = useRef<FormActionRef>(null);
 
     // Resolve the picked display so we can derive its entity for the
-    // contentId reference type. Skipped for half-typed / empty / temp hids.
+    // contentId reference type. Skipped for half-typed and empty hids. A temp id of the designer
+    // passes (see `isHidOrTempId`).
     const displayHid = typeof value.displayReference === 'string'
         ? value.displayReference
         : value.displayReference
             ? getHid(value.displayReference)
             : '';
     const { data: displayDoc } = useConfiguration<IDisplay>(
-        isValidHid(displayHid) ? `/displays/${displayHid}` : undefined,
+        isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined,
     );
 
     // `Content__<bundle>__<entity>` is the herp content-type identifier

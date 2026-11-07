@@ -7,7 +7,7 @@ const { AndroidConfig, withAndroidManifest, withDangerousMod } = require("expo/c
  * @file Writes android/app/src/main/res/xml/network_security_config.xml and points the manifest at it.
  *
  * - Trust anchors: system + user CAs, app-wide, so a self-hosted herp behind an internal CA works
- *   once the user installed that CA on the device (notes/MOBILE_SHELL_PLAN.md §2, Q9).
+ *   once the user installed that CA on the device.
  * - Cleartext only when `cleartextTrafficPermitted` is true (dev variant). Pitfall: this config
  *   overrides `android:usesCleartextTraffic`, so a debug build without the dev variant cannot
  *   reach Metro.

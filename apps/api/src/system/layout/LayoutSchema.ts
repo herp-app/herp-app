@@ -6,7 +6,7 @@ import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
 import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
 import type { ILayoutRegion, ILayoutElement, PageAreaKind } from "herp-types";
-import type { ISchema } from "../schemas/ISchema.js";
+import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import Schema from "../schemas/Schema.js";
 import SchemaCache from "../schemas/SchemaCache.js";
 import Layout from "./Layout.js";
@@ -23,7 +23,10 @@ import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
  * @file Schema of the reusable layout tree (Region → Element → Region): the atomic region and slot
  * fields, the block schemas (tabs, collapse, fieldset, wrapper, fixToTop, root-only pageArea), the
  * designer settings schemas served by `/layouts/element-schemas`, and `LayoutSchema`, which grows
- * its schema by the data's nesting and enforces the page-area rule after building.
+ * its schema by the data's nesting and enforces the page-area rule after building. Its build passes
+ * the validation options on (e.g. a build without defaults for a configuration's save-back). An
+ * update takes the sent elements and tabs as they are, so a deleted or moved slot never leaves its
+ * settings on its neighbour.
  */
 
 const B = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -91,9 +94,9 @@ function leafElementsField(): IFieldMultiple {
     return {
         _hid: new HerpId("Field__Multiple").toString(),
         type: "field", fieldType: "multiple", bundle: B, name: "elements", label: "Elements",
-        // Designers always send the whole root. The default index-pairing update would graft
-        // the previous element's keys (a cleared minColumnWidth, description, …) onto whatever
-        // element now sits at that index — the sent array must win as-is.
+        // The designer sends the whole list. Pairing items by index would give a slot the settings
+        // (align, gap, layout) of the slot that was at its place before a delete or a move. Layout
+        // items hold nothing a client cannot see, so the sent list wins as it is.
         options: { updateItems: "replace" },
         items: {
             type: "field", fieldType: "block", bundle: B, name: "element", label: "Element",
@@ -173,7 +176,7 @@ function tabsBlockSchema(): IFieldDocument {
                     tabs: {
                         _hid: new HerpId("Field__Multiple").toString(),
                         type: "field", fieldType: "multiple", bundle: B, name: "tabs", label: "Tabs",
-                        // Sent whole by the designers; see leafElementsField.
+                        // The sent tabs win as they are, for the same reason as the elements.
                         options: { updateItems: "replace" },
                         items: {
                             type: "field", fieldType: "document", bundle: B, name: "tab", label: "Tab",
@@ -484,7 +487,7 @@ export default class LayoutSchema extends Schema {
      * violation throws a ValidationError carrying its yml path, so a designer save, an app
      * delivery and a boot load (layout skipped, logged) all refuse the same layouts.
      */
-    build(data: ILayout, dataBeforeUpdate?: ILayout): Layout {
+    build(data: ILayout, dataBeforeUpdate?: ILayout, options?: ISchemaValidationOptions): Layout {
         if (!this._cachedRootSchema) {
             this._cachedRootSchema = _.cloneDeep(rootRegionField());
         }
@@ -503,7 +506,7 @@ export default class LayoutSchema extends Schema {
         }
 
         // Build with schema cache so nested field schemas are reused across layouts
-        const fieldsValues = super.build(data, dataBeforeUpdate, { schemaCache: this._schemaCache });
+        const fieldsValues = super.build(data, dataBeforeUpdate, { ...options, schemaCache: this._schemaCache });
         const builtValues = (fieldsValues.values as unknown) as ILayout;
 
         const [violation] = builtValues.root ? pageAreaViolations(builtValues.root) : [];

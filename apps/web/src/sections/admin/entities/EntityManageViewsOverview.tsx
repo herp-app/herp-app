@@ -8,7 +8,7 @@ import EntityResourceOverviewCard, { entityResourceFilterPath } from "./EntityRe
 import { getHid } from "../../../utils/helper";
 
 /**
- * @file Per-entity card listing the entity's Views.
+ * @file Per-entity card listing the entity's Views with their view type.
  */
 
 type Props = {
@@ -16,7 +16,11 @@ type Props = {
 }
 
 const viewKind = (view: IView): string =>
-    view.viewType?.table ? "Table" : view.viewType?.kanban ? "Kanban" : view.viewType?.cardList ? "Card List" : "—";
+    view.viewType?.table ? "Table"
+        : view.viewType?.kanban ? "Kanban"
+            : view.viewType?.cardList ? "Card List"
+                : view.viewType?.listDetail ? "List and detail"
+                    : "—";
 
 export default function EntityManageViewsOverview({ entity }: Props) {
     const { data, isLoading } = useConfiguration<{ data: Array<IView>; length: number }>(

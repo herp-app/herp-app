@@ -1,0 +1,30 @@
+_hid: Entity.6adbdc449f6155467e479896
+type: entity
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailbox
+label: Mailbox
+description: An address mails are sent from and received at — the send account it sends with and the IMAP login it receives with
+disableVersion: true
+defaultMenu: Menu.6ae1b24461ee3bd96643d2f6
+defaultDisplay: Display.6ae1b244116d72467973ceb0
+defaultReferenceLabel: '{{context(referencedContent:/mailboxName;defaultValue:-)}}'
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  mailboxName: Field__string.6adbdc45a8f7bb32ea83cc00
+  mailboxKey: Field__string.6adbdc4569a504e19ae1d304
+  mailboxAddress: Field__string.6adbdc467b7c6754bf4aff9f
+  mailboxSenderName: Field__string.6adbdc4616a37c4d0f5f45ce
+  mailboxActive: Field__boolean.6adbdc46dc37e4678eaf7dc3
+  mailboxSendAccount: Field__reference.6ae1b240815b467a68db2ec1
+  mailboxSaveToSent: Field__boolean.6ae1b2420a63acf5a090f6aa
+  mailboxImapHost: Field__string.6ae1b2404f6b762bf8880290
+  mailboxImapPort: Field__number.6ae1b241757d9c7e49581433
+  mailboxImapSecurity: Field__enumeration.6ae1b241925c6383281770b5
+  mailboxUser: Field__string.6adbdc47a6c0f1c5a1cb7d84
+  mailboxPassword: Field__secret.6aed93280d8def1167a19bdb
+  mailboxReceive: Field__boolean.6ae1b241067307c6cb6a6bb8
+  mailboxSync: Field__document.6ae1b24286f8463b2af1085f

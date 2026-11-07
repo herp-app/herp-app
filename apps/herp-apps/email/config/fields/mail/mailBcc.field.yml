@@ -1,0 +1,20 @@
+---
+_hid: Field__multiple.6adbdc4a37316e9912854a46
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailBcc
+label: Bcc
+description: Addresses in blind copy; only outgoing mails know them, a received mail does not reveal them
+optional: true
+items: Field__string.6adbdc4ade51256386fa5bbb
+defaultValue: []
+
+---
+_hid: Field__string.6adbdc4ade51256386fa5bbb
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailBccAddress
+label: Address
+optional: false

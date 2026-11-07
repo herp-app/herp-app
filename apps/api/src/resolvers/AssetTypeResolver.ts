@@ -1,4 +1,5 @@
 import type { IAssetType } from "../system/assetTypes/AssetType.js";
+import _ from "lodash";
 import LabelService from "../system/labels/LabelService.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -10,7 +11,14 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import User from "../system/user/User.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
+/**
+ * @file Asset type resolver: listing, reading, creating, updating and removing asset type
+ * definitions, gated on the AssetType permissions, and their schema for the create form. What a
+ * user reads, its `_label` included, goes through the user's read mask. An update hands a
+ * description the designer cleared on to AssetTypeService as null, so the yml loses it.
+ */
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read an AssetType",
@@ -74,8 +82,9 @@ class AssetTypeResolver {
         limit?: number;
         skip?: number;
         sort?: IListSort;
+        q?: string;
     }): Promise<IListResponse<Partial<IAssetType>>> {
-        const { user, limit, skip, sort } = args;
+        const { user, limit, skip, sort, q } = args;
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
@@ -91,11 +100,11 @@ class AssetTypeResolver {
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
-        const assetTypes = AssetTypeService.getInstance().getAssetTypes({ skip, limit, sort, filter });
+        const assetTypes = AssetTypeService.getInstance().getAssetTypes({ skip, limit, sort, filter, q });
         const raw = assetTypes.data.map((assetType) => assetType.cloneValues());
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(raw), assetTypes.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(raw), assetTypes.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: assetTypes.length,
         };
     }
@@ -106,7 +115,7 @@ class AssetTypeResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const assetType = AssetTypeService.getInstance().getAssetTypeById(id);
-        return assetType ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()), assetType) : undefined;
+        return assetType ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()), assetType, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
 
@@ -136,8 +145,12 @@ class AssetTypeResolver {
         }
         const schemaUpdate = SchemaService.getInstance().getSchema("assetType");
         const updateData = schemaUpdate.build(toUpdateWithPermission as IAssetType, loaded.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it. Only the description's: any other
+        // key cleared to null keeps its yml key, as before.
+        const cleared = _.pick(ConfigTypeRegistry.getInstance().clearedValues("assetType", toUpdateWithPermission), "description");
 
-        const updated = await AssetTypeService.getInstance().updateAssetType(id, updateData.values, source);
+        const updated = await AssetTypeService.getInstance().updateAssetType(id, { ...updateData.values, ...cleared } as IAssetType, source);
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updated.cloneValues());
     }
 

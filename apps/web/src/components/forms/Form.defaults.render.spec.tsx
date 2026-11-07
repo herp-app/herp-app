@@ -1,6 +1,6 @@
 import type { IField, ISchema, IValues } from "herp-types";
 import type { FormActionRef } from "./FormAction";
-import { FormValidationModes } from "herp-types";
+import { FormValidationModes, fieldTypeOf, toHid } from "herp-types";
 import { createRef } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -27,7 +27,7 @@ vi.mock("../translation/Translation", () => ({
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 function field(name: string, fieldType: string, hex: string, extra: Partial<IField> = {}): IField {
-    return { _hid: `Field__${fieldType}.${hex}`, type: "field", bundle: BUNDLE, name, label: name, fieldType, optional: true, ...extra };
+    return { _hid: toHid(fieldTypeOf(fieldType), hex), type: "field", bundle: BUNDLE, name, label: name, fieldType, optional: true, ...extra };
 }
 
 afterEach(() => {

@@ -4,7 +4,12 @@ import _ from 'lodash';
 import { getConfigurationValues } from '../../serverconfig/index.js';
 
 /**
- * Handles loading and writing of configurations
+ * @file Loads the configurations through ConfigurationDAO and hands out the documents of a type with
+ * their `{{config(path)}}` wild tags replaced by the server config's values. It writes none.
+ */
+
+/**
+ * Handles loading of configurations
  *
  * @class ConfigurationService
  */
@@ -92,16 +97,6 @@ class ConfigurationService {
         const output = configurations.map(config => this._replaceWildTags(config));
         
         return output;
-    }
-
-    /**
-     * saves configuration to file
-     *
-     * @param {IValues} data
-     * @memberof ConfigurationService
-     */
-    public async saveConfiguration(data: IValues) {
-        await ConfigurationDAO.getInstance().set(data);
     }
 }
 

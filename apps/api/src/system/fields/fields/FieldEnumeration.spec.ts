@@ -1,6 +1,11 @@
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldEnumeration, { type IFieldEnumeration } from './FieldEnumeration.js';
 
+/**
+ * @file Spec of the enumeration field: valid keys, defaults, protection and forbidden. On an update
+ * an absent value keeps the stored key, also for an optional enumeration, and a null empties it.
+ */
+
 describe('FieldEnumeration Tests', () => {
     const fieldConfiguration: IFieldEnumeration = {
         type: "field", 
@@ -37,12 +42,33 @@ name: "test",
         expect(valid).toBe('h3');
     });
 
-    it('should reset field if it is optional', async () => {
+    it('should keep the stored value of an optional field when the update leaves it out', async () => {
         const field = new FieldEnumeration({
             ...fieldConfiguration,
             optional: true,
         });
         const valid = field.validate({validationMode: ValidationMode.update}, undefined, 'h3');
+
+        expect(valid).toBe('h3');
+    });
+
+    it('keeps the stored value over the default on an update that leaves it out', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            optional: true,
+            defaultValue: 'h1',
+        });
+        const valid = field.validate({validationMode: ValidationMode.update}, undefined, 'h3');
+
+        expect(valid).toBe('h3');
+    });
+
+    it('should empty an optional field when the update sends null', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            optional: true,
+        });
+        const valid = field.validate({validationMode: ValidationMode.update}, null, 'h3');
 
         expect(valid).toBeUndefined();
     });

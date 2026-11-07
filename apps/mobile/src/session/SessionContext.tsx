@@ -18,10 +18,10 @@ import {
 import { createSessionStore, type IServerEndpoints, type IStoredSession } from "./sessionStore";
 
 /**
- * @file App-wide session state (plan §4 "State"): the session client lives in a ref, the phase and
- * what the screens show in `useState`. No navigation library: `App.tsx` switches on `phase`.
- * Also the settings' verified address change and re-pairing with a new code (follow-ups plan §6):
- * a re-pairing unmounts home (phase "switching") before the client switches servers, so nothing
+ * @file App-wide session state. The session client lives in a ref. The phase and what the screens
+ * show live in `useState`. There is no navigation library. `App.tsx` switches on `phase`.
+ * It also runs the verified address change and the re-pairing with a new code from the settings.
+ * A re-pairing unmounts home (phase "switching") before the client switches servers, so nothing
  * bound to the old server ever gets the new server's tokens.
  */
 

@@ -3,7 +3,7 @@
 # Ordermanagement
 
 Resolves the price of an order position — price tables, price rules, tax matrix — and provides the
-price widgets. The model is described in `notes/PRICING_MODEL.md` (in the herp-app repository).
+price widgets. The most specific price table that has prices wins, not the cheapest one.
 
 ## What it does
 

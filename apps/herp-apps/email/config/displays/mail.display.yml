@@ -1,0 +1,97 @@
+# One mail with all it carries: direction, sender, Reply-To, recipients, date, status, the mail as
+# its sender wrote it (its html in a sandboxed frame, else its text), attachments, assignment and
+# links. Its actions answer and edit it.
+_hid: Display.6adbdc4f9d71afc88d6c3347
+type: display
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailDisplay
+label: Mail
+description: One mail with its direction, headers, text and attachments (a timeline shows the compact "Mail in a timeline")
+defaultFieldDesign: boxWhenLabeled
+entity: Entity.6adbdc448db31f21662735a5
+headerTitle: '{{context(contentValues:/mailSubject;defaultValue:-)}}'
+actions:
+  - Menu.6ae9e94726c03a80bffac5e9
+  - Menu.6adbdc58a67b94c751fbb87d
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbce8
+    slots:
+      - slotId: main
+        element:
+          badge:
+            text: Received
+            color: blue
+            icon: call_received
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"mailDirection":{"$eq":"in"}}}'
+      - slotId: main
+        element:
+          badge:
+            text: Sent
+            color: green
+            icon: call_made
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"mailDirection":{"$eq":"out"}}}'
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6adbdc48c1826f523a120b76
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6adbdc48524f9e004b899e07
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6ae9e940e1b029567866b342
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6adbdc49f6717cd50d83eadf
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6adbdc494cbb33ba04adfb86
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6adbdc4a37316e9912854a46
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__date.6adbdc4a00c9b812d3357343
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__enumeration.6adbdc4a3d16aa773f28b5b3
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__enumeration.6adbdc4c0335f279f97724e9
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4d378617937ed25883
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4b003cf857e48cde79
+        widget: FieldWidget.6aeb045b7a2edb7060d7e2a2
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6adbdc4ba0ca02bd9997b2c1
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6ae1b2464dc6cac9574e04f9
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6ae2df16481005f5936749f5

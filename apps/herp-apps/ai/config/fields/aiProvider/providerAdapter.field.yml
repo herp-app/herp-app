@@ -1,0 +1,14 @@
+# Nearly every provider speaks the OpenAI protocol, so three adapters cover the market.
+_hid: Field__enumeration.6ae1ccbb249a1e9a13cbb6d9
+type: field
+fieldType: enumeration
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: providerAdapter
+label: Protocol
+description: How the app talks to the provider
+optional: false
+items:
+  openai-compatible: OpenAI compatible (LM Studio, Ollama, OpenRouter, Groq, DeepSeek, vLLM, …)
+  anthropic: Anthropic (Claude)
+  openai: OpenAI (GPT)
+defaultValue: openai-compatible

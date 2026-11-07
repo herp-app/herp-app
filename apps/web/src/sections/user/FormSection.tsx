@@ -33,14 +33,15 @@ import { useRevealOnce } from "../../components/forms/SensitiveValueRevealDialog
 import { recordCapabilities, useReadOnlyFields } from "../../components/forms/readOnlyFields";
 import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
 import PageHostRail from "../../ui/section/PageHostRail";
+import { useEmbeddedSection } from "../../ui/section/EmbeddedSection";
 
 /**
- * @file Section that edits or creates one record through a Form configuration: loads the form and
- * the record (the contentId of the own tab scope), saves through the content API, follows remote
- * updates of the record, and greys out a record the user may not update in its current state. The
- * page header offers the layout's page areas their targets (header media and meta), the page's
- * right sidebar the rail target; all disabled together with the form when the record may not be
- * updated.
+ * @file The form page of a menu: create or edit a record with the form's layout, save, "Save &
+ * Back", the form's own actions, prefill, out-of-sync reload and read-only states (a record the
+ * user may not update in its current state is greyed out). Embedded in another page (a list +
+ * detail pane) it leaves "Save & Back" out — back would leave that page. The page header offers the
+ * layout's page areas their targets (header media and meta), the page's right sidebar the rail
+ * target; all disabled together with the form when the record may not be updated.
  */
 
 type Props = {
@@ -117,6 +118,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // shown until the user closes the dialog.
     const { reveal, revealDialog } = useRevealOnce();
     const { backOne, promoteToEdit } = useTabNavigate();
+    const embedded = useEmbeddedSection();
     let [searchParams] = useSearchParams();
 
     // Refetch server values and re-seed the form atoms (discards local edits).
@@ -274,7 +276,11 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const baseLayout = (configuration?.actionLayout && configuration.actionLayout.length > 0)
         ? configuration.actionLayout
         : ["save", "saveBack", ...customHids];
-    const finalLayout = [...baseLayout, ...customHids.filter((h) => !baseLayout.includes(h))];
+    // Embedded, "Save & Back" becomes "Save" (back would leave the host page) — once, so a layout
+    // with both keeps one save button, and one with only "Save & Back" keeps a way to save.
+    const finalLayout = [...baseLayout, ...customHids.filter((h) => !baseLayout.includes(h))]
+        .map((token) => (embedded && token === "saveBack" ? "save" : token))
+        .filter((token, index, all) => token !== "save" || all.indexOf("save") === index);
 
     const headerActionNodes = finalLayout.map((token) => {
         if (token === "save") return saveButton;

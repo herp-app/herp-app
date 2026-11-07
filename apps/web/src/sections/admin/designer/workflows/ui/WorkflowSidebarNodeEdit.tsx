@@ -76,6 +76,28 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
     ],
 };
 
+/** Keys CONFIG_FORM_OVERRIDES already gives the form-schema widget. */
+const FORM_SCHEMA_KEYS = new Set(['formSchema', 'payloadSchema']);
+
+/**
+ * CONFIG_FORM_OVERRIDES plus the inline field designer on every further
+ * `schema` config key (e.g. an app node's output schema) — any node type gets
+ * it, not only the core ids nodeTypeBehaviors knows. Built once per key list
+ * (memoised in the component) for the remount reasoning of
+ * CONFIG_FORM_OVERRIDES.
+ */
+function configFormOverrides(schemaKeys: string[]): IFormOverrides {
+    if (schemaKeys.length === 0) return CONFIG_FORM_OVERRIDES;
+    const escape = (key: string) => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return {
+        componentByPath: [
+            ...(CONFIG_FORM_OVERRIDES.componentByPath ?? []),
+            ...schemaKeys.map((key): [RegExp, ComponentType<IFieldsInputWidgetProps<unknown>>] =>
+                [new RegExp(`^${escape(key)}$`), WorkflowFormSchemaWidget]),
+        ],
+    };
+}
+
 /**
  * Entity content form for the content input of the Create/Update/Clone data
  * nodes (`content`, or the behavior's `contentInputKey` such as the Clone
@@ -146,6 +168,16 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
         return rest;
     }, [configSchema, hasConditionsBuilder, hasCasesBuilder]);
     const hasConfigSchema = !!genericConfigSchema && Object.keys(genericConfigSchema).length > 0;
+    // Further `schema` config keys get the field designer; a string signature
+    // keeps the overrides' identity stable while the node type stays.
+    const schemaConfigKeys = useMemo(() => Object.entries(genericConfigSchema ?? {})
+        .filter(([key, field]) => field?.fieldType === 'schema' && !FORM_SCHEMA_KEYS.has(key))
+        .map(([key]) => key)
+        .join('|'), [genericConfigSchema]);
+    const configOverrides = useMemo(
+        () => configFormOverrides(schemaConfigKeys ? schemaConfigKeys.split('|') : []),
+        [schemaConfigKeys],
+    );
     // Keys a widget's own modal edits (behavior.hiddenInputKeys, e.g. the
     // Ask-user "Set initial values" modal) hide from the generic inputs form.
     const inputSchema = useMemo<ISchema | undefined>(() => {
@@ -316,7 +348,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
                     schema={genericConfigSchema}
                     values={{ _hid: '', ...node.data.config }}
                     onChange={handleConfigChange}
-                    overrides={CONFIG_FORM_OVERRIDES}
+                    overrides={configOverrides}
                     publishContext={false}
                     resetSignal={restoreVersion}
                     configuration={{

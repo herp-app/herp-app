@@ -1,0 +1,24 @@
+# A mail carries whatever files it was sent with. The slot still names an asset type — the core
+# requires one — but the type only gates uploads, and the field is not in the mail form: attachments
+# arrive through the app as asset hids, and linking one checks no type. Document is the type a
+# workflow stores its PDFs as; received attachments get a type of the app's own with the IMAP watcher.
+---
+_hid: Field__multiple.6adbdc4ba0ca02bd9997b2c1
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAttachments
+label: Attachments
+optional: true
+items: Field__asset.6adbdc4bb7c6313ea42640d5
+defaultValue: []
+
+---
+_hid: Field__asset.6adbdc4bb7c6313ea42640d5
+type: field
+fieldType: asset
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAttachment
+label: Attachment
+optional: false
+assetType: AssetType.6b0000000000000000000121

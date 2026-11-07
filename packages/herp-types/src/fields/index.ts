@@ -7,6 +7,7 @@ import type { IFieldFilter } from "./IFieldFilter.js";
 import type { IFieldMultiple } from "./IFieldMultiple.js";
 import type { IFieldNumber } from "./IFieldNumber.js";
 import type { IFieldPassword } from "./IFieldPassword.js";
+import type { IFieldSecret } from "./IFieldSecret.js";
 import type { IFieldReference } from "./IFieldReference.js";
 import type { IFieldReferenceMultiple } from "./IFieldReferenceMultiple.js";
 import type { IFieldReferenceBackwards } from "./IFieldReferenceBackwards.js";
@@ -17,6 +18,10 @@ import type { IFieldAsset } from "./IFieldAsset.js";
 import type { IFieldDynamicDocumentSchema } from "./IFieldDynamicDocumentSchema.js";
 import type { IFieldDynamicDocumentValues } from "./IFieldDynamicDocumentValues.js";
 import type { IFieldVocabulary } from "./IFieldVocabulary.js";
+
+/**
+ * @file The union of the field definition types the web works with.
+ */
 
 export type Fields = 
                                     IFieldBoolean
@@ -31,6 +36,7 @@ export type Fields =
                                     | IFieldReferenceBackwards
                                     | IFieldSerial
                                     | IFieldPassword
+                                    | IFieldSecret
                                     | IFieldFilter
                                     | IFieldString
                                     | IFieldKeyValue

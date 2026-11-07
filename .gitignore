@@ -73,6 +73,8 @@ apps/api/data/
 
 # Cloud Connect's instance key (cloud.keyPath), kept out of data/ and out of every backup.
 apps/api/keys/
+# The secret keyring of a dev core (secrets.keyPath): never in git.
+apps/api/secrets/
 
 # Private, separate repo mounted locally — not part of this project.
 apps/services-internal/

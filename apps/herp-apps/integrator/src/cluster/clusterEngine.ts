@@ -1,7 +1,7 @@
 /**
- * Row clustering engine (plan §1.4 / C2): group source rows into
- * product-proposal clusters as the working basis for manually creating
- * Products / ProductTypes (B4). Pure module — no I/O, fully testable.
+ * @file Row clustering engine. It groups source rows into product-proposal
+ * clusters. People use them as the working basis when they create Products /
+ * ProductTypes by hand. Pure module — no I/O, fully testable.
  *
  * GENERIC ENGINE: every domain-specific piece (normalization vocabulary,
  * generic form words, plural suffixes, type-suggestion heuristics, source
@@ -32,7 +32,7 @@
  *    two generic attribute columns, top unit, sample sourceKey+label pairs,
  *    and a SUGGESTED product name + productType via the optional
  *    `rules.suggestProductName` / `rules.suggestType` hooks. Both
- *    suggestions are heuristics for the manual B4 pass — never authoritative.
+ *    suggestions are only hints for the manual product setup, never final.
  */
 
 /**

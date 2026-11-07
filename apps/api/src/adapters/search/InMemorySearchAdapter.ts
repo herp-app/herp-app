@@ -11,6 +11,13 @@ import type {
     SearchTarget,
 } from "../../system/search/SearchEngine.js";
 
+/**
+ * @file The in-memory search engine: mingo for the structured filter, case-insensitive substring
+ * matching per query word for the free text (all string values, the searchable attributes or the
+ * query's search-on paths), with the share of matched words as the relevance score. The fallback
+ * without a Meilisearch host and the engine under unit tests.
+ */
+
 interface InMemoryIndex {
     schema: SearchIndexSchema;
     docs: Map<string, SearchDocument>;
@@ -74,34 +81,54 @@ export default class InMemorySearchAdapter implements SearchEngine {
         // Structured filter via mingo. `$text` is not a mingo operator — pull it
         // out and fold its search term into the free-text path.
         let freeText = query.q;
-        const fields = query.filter?.fields ? { ...query.filter.fields } : undefined;
-        if (fields && (fields as any).$text) {
-            const search = (fields as any).$text?.$search;
+        const fields: Record<string, unknown> | undefined = query.filter?.fields ? { ...query.filter.fields } : undefined;
+        if (fields?.$text) {
+            const search = (fields.$text as { $search?: unknown }).$search;
             if (typeof search === "string") {
                 freeText = [freeText, search].filter(Boolean).join(" ");
             }
-            delete (fields as any).$text;
+            delete fields.$text;
         }
         if (fields && Object.keys(fields).length > 0) {
             const mingoQuery = new Query(fields);
             docs = mingoQuery.find(docs).all() as SearchDocument[];
         }
 
-        // Free-text substring match across searchable attributes (union of the
-        // queried indexes' schemas), case-insensitive.
-        if (freeText && freeText.trim().length > 0) {
-            const needle = freeText.trim().toLowerCase();
-            const searchablePaths = _.uniq(
+        // Free-text: case-insensitive substring match per query word across the
+        // query's search-on paths, or else the searchable attributes (union of the
+        // queried indexes' schemas; `*` or none means every string value). The share
+        // of matched words is the relevance score; without a query every document
+        // scores 1, as an engine's placeholder search does.
+        const words = this._words(freeText);
+        const scores = new Map<SearchDocument, number>();
+        if (words.length > 0) {
+            const searchablePaths = query.searchOn ?? _.uniq(
                 indexes.flatMap((index) => index.schema.searchableAttributes ?? []),
             );
-            docs = docs.filter((doc) => this._matchesText(doc, needle, searchablePaths));
+            const everyValue = !query.searchOn && (searchablePaths.length === 0 || searchablePaths.includes("*"));
+            docs = docs.filter((doc) => {
+                const matched = this._matchedWords(doc, words, everyValue ? undefined : searchablePaths);
+                const score = matched / words.length;
+                if (matched === 0 || (query.matchAllWords && matched < words.length) || (query.minScore !== undefined && score < query.minScore)) {
+                    return false;
+                }
+                scores.set(doc, score);
+                return true;
+            });
         }
 
         const total = docs.length;
 
         const facets = this._computeFacets(docs, query.facets);
 
-        const sorted = this._applySort(docs, query.sort);
+        // The explicit sort first, then the score (stable, so the sort breaks ties) — when scores are
+        // returned, and for free text without a sort: the engine ranks documents matching more of the
+        // words first, so one that matches a single word never comes before the one matching all.
+        const sortedByField = this._applySort(docs, query.sort);
+        const ranked = query.withScore || (words.length > 0 && !query.sort?.length);
+        const sorted = ranked
+            ? [...sortedByField].sort((a, b) => (scores.get(b) ?? 1) - (scores.get(a) ?? 1))
+            : sortedByField;
 
         const page = Math.max(1, query.page ?? 1);
         const limit = query.limit ?? 20;
@@ -110,6 +137,9 @@ export default class InMemorySearchAdapter implements SearchEngine {
 
         const hits: SearchHit[] = pageDocs.map((doc) => {
             const hit: SearchHit = { _hid: doc._hid, _type: doc._type };
+            if (query.withScore) {
+                hit._score = scores.get(doc) ?? 1;
+            }
             const highlight = this._buildHighlight(doc, freeText, query.highlight);
             if (highlight) {
                 hit._highlight = highlight;
@@ -125,20 +155,27 @@ export default class InMemorySearchAdapter implements SearchEngine {
     }
 
     /**
-     * Federated search across targets with per-target filters. The in-memory
-     * fallback has no relevance score, so merged hits keep target order (no true
-     * cross-index ranking — that is Meilisearch's job); filters/total/facets are
-     * still correct.
+     * Federated search across targets with per-target filters and search-on
+     * paths. Merged hits keep target order (no true cross-index ranking — that is
+     * Meilisearch's job) unless scores are returned, then they are ordered by
+     * score (stable); filters/total/facets are still correct.
      */
     async multiSearch(targets: SearchTarget[], query: SearchQuery): Promise<SearchResult> {
         const page = Math.max(1, query.page ?? 1);
         const limit = query.limit ?? 20;
 
         const perTarget = await Promise.all(
-            targets.map((target) => this.search(target.index, { ...query, filter: target.filter, page: 1, limit: Number.MAX_SAFE_INTEGER })),
+            targets.map((target) => this.search(target.index, {
+                ...query,
+                filter: target.filter,
+                searchOn: target.searchOn ?? query.searchOn,
+                page: 1,
+                limit: Number.MAX_SAFE_INTEGER,
+            })),
         );
 
-        const hits = perTarget.flatMap((r) => r.hits);
+        const merged = perTarget.flatMap((r) => r.hits);
+        const hits = query.withScore ? [...merged].sort((a, b) => (b._score ?? 0) - (a._score ?? 0)) : merged;
         const total = perTarget.reduce((sum, r) => sum + r.total, 0);
         const facets: Record<string, Record<string, number>> = {};
         for (const r of perTarget) {
@@ -166,27 +203,25 @@ export default class InMemorySearchAdapter implements SearchEngine {
         return index;
     }
 
-    private _matchesText(doc: SearchDocument, needle: string, searchablePaths: string[]): boolean {
-        const values = searchablePaths.length > 0
-            ? searchablePaths.map((path) => _.get(doc, path))
-            : this._collectStrings(doc);
-        return values.some((value) => this._valueContains(value, needle));
+    /** The lowercased words of a free-text query (whitespace-separated); none for an empty one. */
+    private _words(freeText: string | undefined): string[] {
+        return _.uniq((freeText ?? "").toLowerCase().split(/\s+/).filter((word) => word.length > 0));
     }
 
-    private _valueContains(value: unknown, needle: string): boolean {
-        if (value === null || value === undefined) {
-            return false;
-        }
-        if (Array.isArray(value)) {
-            return value.some((item) => this._valueContains(item, needle));
-        }
-        if (typeof value === "object") {
-            return false;
-        }
-        return String(value).toLowerCase().includes(needle);
+    /**
+     * How many of `words` occur (substring) in the document's text: the values
+     * under `paths` (objects and arrays included, recursively), or every non-meta
+     * value when `paths` is undefined.
+     */
+    private _matchedWords(doc: SearchDocument, words: string[], paths: string[] | undefined): number {
+        const texts = (paths
+            ? paths.flatMap((path) => this._collectStrings(_.get(doc, path), false))
+            : this._collectStrings(doc)
+        ).map((text) => text.toLowerCase());
+        return words.filter((word) => texts.some((text) => text.includes(word))).length;
     }
 
-    /** All non-meta string/number leaf values, used when no searchableAttributes are declared. */
+    /** All string/number leaf values below `value`; at the root, meta attributes (`_…`) are left out. */
     private _collectStrings(value: unknown, isRoot = true): string[] {
         if (value === null || value === undefined) {
             return [];

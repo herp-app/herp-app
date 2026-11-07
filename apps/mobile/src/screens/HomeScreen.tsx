@@ -66,7 +66,7 @@ import { WebStackView } from "../web/WebStackView";
 const MAX_BANNERS = 3;
 const GRID_GAP = spacing.md;
 
-/** Home (plan §4/§5) for a stored session; renders nothing until the endpoints are known. */
+/** Home for a stored session. It renders nothing until the endpoints are known. */
 export function HomeScreen() {
     const { session, endpoints } = useSession();
     if (!session || !endpoints) return <View style={styles.root} />;
@@ -357,7 +357,7 @@ interface IOfflineHomeProps {
     onRetry: () => void;
 }
 
-/** A stored session whose server does not answer (plan §4 "Offline home"); the session is kept. */
+/** The offline home, for a stored session whose server does not answer. The session is kept. */
 function OfflineHome({ session, origin, retrying, onRetry }: IOfflineHomeProps) {
     return (
         <View style={styles.message}>

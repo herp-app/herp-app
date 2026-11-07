@@ -1,0 +1,7 @@
+_hid: FieldWidget.6aeb045b7a2edb7060d7e2a2
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailHtmlBody
+label: Mail as sent
+widgetType: FieldWidgetType.6aeb045b7ee5d89d8bef6579
+configuration: {}

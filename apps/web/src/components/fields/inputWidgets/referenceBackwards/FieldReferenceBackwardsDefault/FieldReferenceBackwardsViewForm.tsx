@@ -169,8 +169,9 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                     value = value.filter(item => item !== hid);
                 }
     
+                // null empties the link; an absent key would keep it.
                 if (!Array.isArray(value)) {
-                    value = undefined;
+                    value = null;
                 }
             }
 

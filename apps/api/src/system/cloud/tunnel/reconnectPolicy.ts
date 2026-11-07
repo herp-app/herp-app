@@ -1,5 +1,5 @@
 /**
- * @file When the tunnel dials the relay again (plan §12.2): after it lost the connection, after a
+ * @file When the tunnel dials the relay again: after it lost the connection, after a
  * handshake failed, and after the relay asked it to wait.
  */
 

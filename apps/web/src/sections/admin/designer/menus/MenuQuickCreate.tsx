@@ -1,4 +1,5 @@
 import type { IBundle, IListResponse, IMenu, IPersona, ISchema, IValues } from 'herp-types';
+import { CONFIG_TYPES } from 'herp-types';
 import {
     Box,
     Button,
@@ -126,18 +127,19 @@ export interface MenuQuickCreateProps {
 
 type ActionKind = 'link' | 'edit' | 'display' | 'delete';
 type TargetType = 'form' | 'display' | 'view' | 'dashboard';
+type TargetRow = Extract<(typeof CONFIG_TYPES)[number], { type: TargetType }>;
 const TARGET_TYPE_LABEL: Record<TargetType, string> = {
     form: 'Form',
     display: 'Display',
     view: 'View',
     dashboard: 'Dashboard',
 };
-const TARGET_TYPE_ENDPOINT: Record<TargetType, string> = {
-    form: '/forms',
-    display: '/displays',
-    view: '/views',
-    dashboard: '/dashboards',
-};
+// The list path a target type's resources are fetched from: the restPath of its CONFIG_TYPES row.
+const TARGET_TYPE_ENDPOINT = Object.fromEntries(
+    CONFIG_TYPES
+        .filter((row): row is TargetRow => row.type in TARGET_TYPE_LABEL)
+        .map((row) => [row.type, row.restPath]),
+) as Record<TargetType, string>;
 
 // Per action kind, the set of resource types the target picker should
 // offer. `link` ("Open") is permissive — any target makes sense as a
@@ -296,17 +298,10 @@ export default function MenuQuickCreate({
         [open],
     );
     const groupedResources = useMemo(() => {
-        const bundleHidOf = (r: TargetResource): string => {
-            const b = r.bundle;
-            if (!b) return '';
-            if (typeof b === 'string') return b;
-            if (typeof b === 'object' && '_hid' in b) return String((b as { _hid: unknown })._hid);
-            return '';
-        };
         const labelOf = (r: TargetResource) => r.label || r.name || String(r._hid);
         const groups = new Map<string, TargetResource[]>();
         for (const r of resources) {
-            const key = bundleHidOf(r);
+            const key = getHid(r.bundle);
             const arr = groups.get(key) ?? [];
             arr.push(r);
             groups.set(key, arr);

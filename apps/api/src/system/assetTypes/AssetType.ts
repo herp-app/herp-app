@@ -3,6 +3,8 @@ import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import AssetTypeSchema from "./AssetTypeSchema.js";
 
+/** @file The AssetType configuration class: the definition of a file purpose that Asset records are typed by. */
+
 export interface IAssetType extends OverrideKeys<IAssetTypeBase, {
     bundle: string | Hid<"Bundle">;
 }> {}
@@ -12,7 +14,6 @@ export interface IAssetType extends OverrideKeys<IAssetTypeBase, {
  * accepted extensions, author-defined metadata fields, viewer binding and
  * preview app. Persisted as a yml configuration; file instances are
  * Asset content records typed by this definition.
- * See notes/FILE_MANAGEMENT_PLAN.md.
  */
 export default class AssetType extends BaseCollection {
 

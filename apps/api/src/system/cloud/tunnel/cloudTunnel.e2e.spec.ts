@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { jest } from "@jest/globals";
 import nconf from "nconf";
 import type { CloudConnectEntitlementState } from "herp-types";
+import { contentTypeOf, hidHex, toHid } from "herp-types";
 import { CLOUD_TUNNEL_HOST } from "herp-types/cloud";
 import type { ICloudErrorBody, ICloudResponse } from "herp-types/cloud";
 import type { IValues } from "../../fields/BaseCollection.js";
@@ -31,6 +32,11 @@ import CloudStateStore from "../CloudStateStore.js";
 import CloudEnvelopeHandler from "./CloudEnvelopeHandler.js";
 import type { ICloudEnvelopeHandlerOptions } from "./CloudEnvelopeHandler.js";
 import CloudEnvelopeGuard, { CLOUD_ENVELOPE_HEADER, CLOUD_TUNNEL_REMOTE_ADDRESS } from "./envelopeGuard.js";
+
+/**
+ * @file End to end tests of herp Cloud envelopes through the real REST stack. They cover who gets
+ * through, the envelope guard, the limits, the entitlement and cloud access on the api key.
+ */
 
 // Content writes announce themselves on the websocket bus; no socket server runs here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
@@ -152,7 +158,7 @@ describe("herp Cloud envelopes through the REST stack", () => {
         const created = await signedInject(app, admin.key, "POST", "/api/content/system/userApiKeys", { label: `cloud ${owner}`, createdBy: owner, cloudAccess });
         expect(created.statusCode).toBe(200);
         const body = created.json<IValues>();
-        return { keyId: getHid(body).replace("Content__system__userApiKeys.", ""), secret: String(body.secret) };
+        return { keyId: hidHex(getHid(body)), secret: String(body.secret) };
     }
 
     beforeAll(async () => {
@@ -258,7 +264,7 @@ describe("herp Cloud envelopes through the REST stack", () => {
             expect(line.userHid).toBeUndefined();
 
             // The administrator closes the cloud key: the same key is refused from the next request on.
-            const keyHid = `Content__system__userApiKeys.${paulaCloudKey.keyId}`;
+            const keyHid = toHid(contentTypeOf("system", "userApiKeys"), paulaCloudKey.keyId);
             try {
                 expect((await signedInject(app, admin.key, "PUT", `/api/content/system/userApiKeys/${keyHid}`, { cloudAccess: false })).statusCode).toBe(200);
                 expect(errorOf(await through(envelopeFor(paulaCloudKey, "GET", "/api/users/info"))).code).toBe("bearer-invalid");

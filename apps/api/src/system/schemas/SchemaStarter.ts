@@ -8,6 +8,26 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import ValidationError from "./ValidationError.js";
 import _ from 'lodash';
+import { fieldTypeOf } from "herp-types";
+
+/**
+ * @file SchemaStarter is a schema made from a Joi object. Field classes use it for their own config
+ * schema, because a full Schema would import them in a loop.
+ */
+
+/**
+ * @file The joi-backed schema of the field definitions (each field type's `schema`): builds a
+ * definition, on an update merged onto the stored one — a list in the update replaces the stored
+ * list, a key left out keeps its stored value — and describes the joi structure as a herp schema.
+ */
+
+/**
+ * `_.mergeWith` customizer: a list replaces the list it is merged onto instead of merging into it
+ * by index — copied, as `_.merge` copies, so the built definition shares nothing with its sources.
+ */
+function replaceArrays(_target: unknown, source: unknown): unknown {
+    return Array.isArray(source) ? _.cloneDeep(source) : undefined;
+}
 
 /**
  * A Schema variant only handles schema structure with a joi object. This is needed to break self calling class loop
@@ -67,8 +87,10 @@ export default class SchemaStarter extends SchemaBase {
 
         // in case of an update
         if (dataBeforeUpdate) {
-            // merge unset fields in data from dataBeforeUpdate
-            data = _.merge({}, dataBeforeUpdate, data);
+            // merge unset fields in data from dataBeforeUpdate. A list sent replaces the stored
+            // one: merged index by index, it could never shrink or be emptied ([A, B] + [B] gave
+            // [B, B], [A] + [] gave [A]) — a field's `references`, `units`, `allowedTerms` …
+            data = _.mergeWith({}, dataBeforeUpdate, data, replaceArrays);
 
             // override protected values from dataBeforeUpdate to data
             for (const protectedPath of this._protected) {
@@ -227,7 +249,7 @@ export default class SchemaStarter extends SchemaBase {
                 }
             }
 
-            field._hid = new HerpId("Field__" + field.fieldType).toString();
+            field._hid = new HerpId(fieldTypeOf(field.fieldType)).toString();
             return field;
         };
 

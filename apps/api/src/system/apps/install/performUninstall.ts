@@ -10,19 +10,20 @@ import { discardIconAsset, syncAppUserAvatar } from '../package/appIcon.js';
 import { removeAppCredentials } from '../package/appCredentials.js';
 import { appAlias } from '../container/runContainer.js';
 import { consoleWarn } from '../../utils/helper.js';
+import AppSettingsService from '../settings/AppSettingsService.js';
 
 /**
  * @file The installation backwards, and the record's own removal.
  *
- * Uninstalling takes away the access — container, credentials, api keys, password — and
- * deliberately leaves everything that describes or holds data: the delivered configuration carries
- * the structure the user's records live in, the migration files describe what happened to exactly
- * those records, and the app user itself stays with its role, so a reinstall adopts the same
- * identity under the same hid instead of minting a new one. Every step treats "already gone" as
- * done, so a failed uninstall is retried by running it again.
+ * Uninstalling takes away the access — container, credentials, api keys, password, the grant to
+ * act as the user — and deliberately leaves everything that describes or holds data: the delivered
+ * configuration carries the structure the user's records live in, the migration files describe what
+ * happened to exactly those records, and the app user itself stays with its role, so a reinstall
+ * adopts the same identity under the same hid instead of minting a new one. Every step treats
+ * "already gone" as done, so a failed uninstall is retried by running it again.
  *
  * Removing is the separate second decision that the app is not wanted at all — and only ever for a
- * record that carries no installation.
+ * record that carries no installation. Its settings document goes with the record.
  */
 
 export async function performUninstall(service: AppService, id: string): Promise<{ uninstalled: boolean }> {
@@ -96,6 +97,8 @@ export async function performUninstall(service: AppService, id: string): Promise
         updated.updateChecksum = undefined;
         updated.containerId = undefined;
         updated.containerStatus = undefined;
+        // The grant to act as the user is part of the access: a reinstall asks for it again.
+        updated.actAsUser = undefined;
 
         const changed = current.schema.build(updated, current.values);
 
@@ -140,6 +143,12 @@ export async function removeApp(service: AppService, id: string): Promise<void> 
         await persistApp({ ...service.allApps[index].values, deleted: true });
         service.allApps.splice(index, 1);
     }
+
+    // The admin's values for it go the same way as the record: soft-deleted, so the history keeps
+    // them. Best-effort like the icon below: the record is already gone, and a document left
+    // behind only waits to be deleted.
+    await AppSettingsService.getInstance().removeApp(app).catch((e) =>
+        consoleWarn(`Removing the settings of "${app.name}" failed — its settings document stays: ${e instanceof Error ? e.message : String(e)}`));
 
     // The icon asset was the install's creation; with the record gone nothing references
     // it, and asset records have no garbage collection that would pick it up.

@@ -3,6 +3,13 @@ import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
+import { fieldTypeOf } from "herp-types";
+
+/**
+ * @file The shared schema factory for the slot element of layouts, used by layouts and the document
+ * widget types. Its field reference takes every field type, so any field can be placed in a form or a
+ * display.
+ */
 
 /**
  * The set of `Field__*` polymorphic targets accepted by the `field` variant's
@@ -15,10 +22,11 @@ import type { IFieldString } from "../fields/fields/FieldString.js";
  * circular dependency through the Field*.ts class chain that leaves the array
  * `undefined` when `buildSlotElementField()` runs. Hardcoding sidesteps the
  * bootstrap ordering entirely. If a new field type is added, append it here.
+ * slotElementSchema.spec.ts checks that it lists every registered field type.
  */
-const FIELD_TYPES = [
+export const FIELD_TYPES = [
     "boolean", "string", "document", "multiple", "schema", "date", "number",
-    "block", "enumeration", "password", "serial", "hid", "reference",
+    "block", "enumeration", "password", "secret", "serial", "hid", "reference",
     "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
     "asset", "dynamicDocumentSchema", "dynamicDocumentValues", "vocabulary",
     "measure", "percentage", "dateOnly", "phone",
@@ -26,8 +34,7 @@ const FIELD_TYPES = [
 
 /**
  * Shared schema factory for `ILayoutSlotElement` — the Block-shape discriminated
- * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline`)
- * introduced by notes/STANDALONE_LAYOUT_ELEMENTS.md.
+ * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline`).
  *
  * Three call sites need the same shape:
  *   1. LayoutSystemConfigurations — the top-level `layouts[].slots[].element`
@@ -56,7 +63,7 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
         bundle: B,
         name: "fieldReference",
         label: "Field",
-        references: FIELD_TYPES.map(t => ({ type: "Field__" + t })),
+        references: FIELD_TYPES.map(t => ({ type: fieldTypeOf(t) })),
     };
     return {
         _hid: opts.hid,

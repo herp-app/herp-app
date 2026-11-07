@@ -8,7 +8,13 @@ import ContentGenerator from "../../test/ContentGenerator.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
 import SocketService from "../api/websocket/SocketService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
+import type { IMigrationOperation } from "herp-types";
 
+/**
+ * @file Tests of FieldResolver: reading, creating and updating field definitions under the user's
+ * permissions, a list in an update replacing the stored list (down to the migration that writes
+ * the yml), and the field types offered.
+ */
 
 describe("Test FieldResolver", () => {
 
@@ -29,9 +35,23 @@ describe("Test FieldResolver", () => {
 
     let fieldResolver;
 
+    /** A type of a referenceMultiple as its definition stores it: `path` a dotted path. */
+    type ReferenceType = { type: string; path?: string };
+    const linkHid = "Field__referenceMultiple.6ae2df163c856894a469c5aa";
+    const link = {
+        _hid: linkHid,
+        label: "Link",
+        name: "link",
+        type: "field",
+        bundle: bundle._hid.toString(),
+        fieldType: "referenceMultiple",
+        references: [{ type: "Content__crm__customers", path: "name" }, { type: "Content__sales__orders" }] as Array<ReferenceType>,
+    };
+
     beforeAll(async () => {
         test.addConfiguration(bundle);
         test.addConfiguration(fields[0]);
+        test.addConfiguration(link);
         
         test.spy(ConfigurationDAO.getInstance(), "set").mockImplementation(async item => {}); 
         await test.beforeAll();
@@ -195,6 +215,54 @@ describe("Test FieldResolver", () => {
 
 
     describe("updateField", () => {
+
+        // Merged index by index onto the stored definition, `references` could never shrink or be
+        // cleared ([A, B] + [B] stayed [B, B], B taking A's path; [A] + [] stayed [A]).
+        describe("a list in the update", () => {
+            const fieldEditor = () => test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Field", ["all"]),
+                ContentGenerator.users.permission("Bundle", ["read"]),
+            ]));
+
+            /** The `references` the last field-update migration writes into the field's yml. */
+            const writtenReferences = (): unknown => {
+                const calls = test.mocks.MigrationService.createAndApplyMigration.mock.calls as Array<[string, string, string, Array<IMigrationOperation>]>;
+                const update = calls.filter(([, , description]) => description === "Update field link").at(-1);
+                return update?.[3].find((operation) => operation.action === "ensureField")?.params.references;
+            };
+
+            afterEach(async () => {
+                await fieldResolver.updateField(linkHid, { references: link.references }, fieldEditor());
+            });
+
+            it("replaces the stored list by a shorter one", async () => {
+                const field = await fieldResolver.updateField(linkHid, { references: [{ type: "Content__sales__orders" }] }, fieldEditor());
+
+                expect(field.references).toEqual([{ type: "Content__sales__orders" }]);
+                expect(writtenReferences()).toEqual([{ type: "Content__sales__orders" }]);
+            });
+
+            it("takes the path of an item as sent", async () => {
+                const field = await fieldResolver.updateField(linkHid, { references: [{ type: "Content__sales__orders", path: "number" }] }, fieldEditor());
+
+                expect(field.references).toEqual([{ type: "Content__sales__orders", path: "number" }]);
+                expect(writtenReferences()).toEqual([{ type: "Content__sales__orders", path: "number" }]);
+            });
+
+            it("empties it", async () => {
+                const field = await fieldResolver.updateField(linkHid, { references: [] }, fieldEditor());
+
+                expect(field.references).toEqual([]);
+                expect(writtenReferences()).toEqual([]);
+            });
+
+            it("keeps the stored list when the update leaves it out", async () => {
+                const field = await fieldResolver.updateField(linkHid, { label: "Record" }, fieldEditor());
+
+                expect(field.label).toBe("Record");
+                expect(field.references).toEqual(link.references);
+            });
+        });
 
         it("should update a Field", async () => {
             const user = test.createUser(ContentGenerator.users.user([

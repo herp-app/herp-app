@@ -1,9 +1,11 @@
 /**
+ * @file Types of a Context Contract, the shared declaration of one data-context key.
+ *
  * A **Context Contract** is a single declaration consumed by BOTH sides of the
  * data-context layer: the designer's pill picker (the SCHEMA side — "what keys
  * may I offer") and the runtime / backend resolver (the VALUE side — "what fills
  * the key"). Tying both into one declaration is what keeps the picker and the
- * runtime from drifting. See `notes/DATA_CONTEXT_CONTRACTS.md` for the model.
+ * runtime from drifting.
  */
 
 /** WHERE a contract is live. */

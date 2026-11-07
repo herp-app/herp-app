@@ -41,16 +41,16 @@ import { FieldPresentationProvider, toFieldDesign, toLabelPlacement } from '../.
  * @file The form designer's inner shell: loads the form, seeds its placements (with every
  * per-placement override), wires the palette-drop handler and mounts the layout designer with the
  * form editor. Form-level metadata edits (incl. the presentation defaults) are held here and
- * merged into the form FormSync pushes.
+ * merged into the form FormSync pushes; an emptied description is saved as null.
  */
 
 /** Form-level metadata edits. A cleared presentation default is sent as null: the settings form
  *  omits an empty value, and an omitted key would keep the stored one. */
-type FormMetadataEdits = Omit<Partial<IForm>, 'defaultFieldDesign' | 'defaultLabelPlacement'> & {
+type FormMetadataEdits = Omit<Partial<IForm>, 'description' | 'defaultFieldDesign' | 'defaultLabelPlacement'> & {
+    description?: string | null;
     defaultFieldDesign?: FieldDesignMode | null;
     defaultLabelPlacement?: LabelPlacement | null;
 };
-
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -106,7 +106,8 @@ export function FormDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
             // Absent = cleared → null, so the clear reaches the stored form.
             defaultFieldDesign: toFieldDesign(next.defaultFieldDesign) ?? null,
             defaultLabelPlacement: toLabelPlacement(next.defaultLabelPlacement) ?? null,
@@ -294,8 +295,8 @@ export function FormDesignerInner({
 
         // Standalone layout element (text / display / view). The palette drag
         // carries `layoutElementKind`; we drop a placement with an empty
-        // initial element block and select it so the right-sidebar settings
-        // (Phase 4) opens for first-config. No field-create / entity-update —
+        // initial element block and select it, so the right-sidebar settings
+        // open for the first configuration. No field-create / entity-update —
         // these variants don't live in `entity.fields`.
         const layoutKind = activeData.layoutElementKind;
         if (isStandaloneKind(layoutKind)) {
@@ -414,8 +415,7 @@ export function FormDesignerInner({
             const field = fieldHid ? fieldsByHid[fieldHid] : undefined;
             const embedded = embeddedHid ? embeddedByHid[embeddedHid] : undefined;
 
-            // Carry the saved per-placement overrides — `widget` (see
-            // notes/WIDGET_OVERRIDES_MIGRATION.md), the read widget
+            // Carry the saved per-placement overrides — `widget`, the read widget
             // `displayWidget`, `fieldDesign`, `labelPlacement` and the visibility
             // `condition` — so the designer round-trip doesn't drop them.
             // FormSync writes them back through the mirrored wire builder.

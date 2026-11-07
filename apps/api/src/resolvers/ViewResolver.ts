@@ -13,6 +13,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import ViewSchema from "../system/views/ViewSchema.js";
 import FilterService from "../system/filters/FilterService.js";
 import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
@@ -22,6 +23,7 @@ import Resolver from "../system/resolver/Resolver.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import CounterService from "../system/counters/CounterService.js";
 import { parse } from "herp-expressions";
+import { contentTypeOf } from "herp-types";
 import SchemaService from "../system/schemas/SchemaService.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import ValidationError from "../system/schemas/ValidationError.js";
@@ -35,6 +37,12 @@ import ContentResolver from "./ContentResolver.js";
 /**
  * @file Views: reading and writing view configurations with their permissions, and the kanban
  * card move (column change plus weight reordering, drawing parking weights from the counter).
+ * What a user reads, its `_label` included, goes through the user's read mask. Each write of a
+ * move generates a missing serial from what the mover reads (ContentResolver.recordReaderFor), or
+ * leaves it missing when that read withholds what it needs, so no write of the move fails for it.
+ * A row or header action keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS).
+ * The entity merged under `entity` is populated one level below the answer's top (depthOffset 1),
+ * so none of its records sits deeper than MAX_VALUE_DEPTH in the answer.
  */
 
 
@@ -95,11 +103,13 @@ class ViewResolver {
             maxLevel: 3,
             data: data,
             exclude: [["bundle"]],
+            excludeByType: MENU_POPULATE_EXCLUSIONS,
         });
 
         // Entity needs to be fully populated
         const entity = await Resolver.resolve("Entity", data.entity);
-        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]});
+        // Merged under `entity`, one level below the answer's top.
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, depthOffset: 1});
 
         // Populate per-column display-widget overrides. The column
         // `widget` is a FieldWidget reference nested deep in the table
@@ -171,7 +181,7 @@ class ViewResolver {
         const readable = views.data.filter((item) => !item.entity || userHasEntityContentAccess(item.entity, roles, ["read"], subjectOf(user)));
         const data: IView[] = await mapWithConcurrency(readable, 5, (item) => this._populate({data: item}));
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), readable),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), readable, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: data.length,
         };
     }
@@ -231,7 +241,7 @@ class ViewResolver {
                 }
             }
 
-            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedView), view);
+            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedView), view, (values) => permissionReadChecker.applyPermissionOnContent(values));
         }
 
         return undefined;
@@ -310,13 +320,13 @@ class ViewResolver {
         const indexKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => String(fieldReference) === String(kanbanSettings.weight))[0];
         
         const hasColumnPermission = PermissionService.getInstance().permission(
-            PermissionService.getInstance().createPermission({actions: ["update"], fields: [columnKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Column"}), 
+            PermissionService.getInstance().createPermission({actions: ["update"], fields: [columnKey], schema: contentTypeOf(bundleOfEntity.name, entityOfView.name), type: "allow", label: "Update Column"}), 
             roles,
             subject,
         ).hasAccess();
 
         const hasIndexPermission = PermissionService.getInstance().permission(
-            PermissionService.getInstance().createPermission({actions: ["update"], fields: [indexKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Index"}), 
+            PermissionService.getInstance().createPermission({actions: ["update"], fields: [indexKey], schema: contentTypeOf(bundleOfEntity.name, entityOfView.name), type: "allow", label: "Update Index"}), 
             roles,
             subject,
         ).hasAccess();
@@ -324,7 +334,7 @@ class ViewResolver {
         // The card must be a record of the view's entity: the move writes it through that
         // entity's schema and answers with it, so a foreign hid (a user, an api key) is refused
         // before anything is loaded or written.
-        const contentSchemaName = `Content__${bundleOfEntity.name}__${entityOfView.name}`;
+        const contentSchemaName = contentTypeOf(bundleOfEntity.name, entityOfView.name);
         const cardHid = String(update?._hid ?? "");
         if (!cardHid.startsWith(`${contentSchemaName}.`)) {
             throw new ValidationError({
@@ -350,6 +360,11 @@ class ViewResolver {
 
         const initialContent = contentToUpdate.cloneValues();
         const contentSchema = ContentService.getInstance().getContentSchemaByName(bundleOfEntity.name, entityOfView.name);
+        // Every write of the move runs the service's own preparation pass, which generates what a
+        // record still misses (a serial stored before its field existed). It reads as the mover
+        // reads (see ContentResolver.recordReaderFor), as a form save of theirs would: what that read
+        // withholds leaves the serial missing instead of failing the write.
+        const writeAsMover = { readRecord: ContentResolver.getInstance().recordReaderFor({ roles, viewer }) };
 
 
         // Update the dropped card
@@ -378,14 +393,14 @@ class ViewResolver {
                     if (!indexExpr || indexExpr.type !== 'index') continue;
                     const newIndex = await CounterService.getInstance().next(indexExpr.indexName);
                     const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.cloneValues());
-                    await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent);   
+                    await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent, writeAsMover);
                 }
                 // here could be implemented an alternative approach to reset the parking index when index resolution is not working.
             }
         }
 
         const updateContentToParking = contentSchema.build({...updateObject, [indexKey]: parkingIndex}, initialContent);
-        await ContentService.getInstance().update(update._hid.toString(), updateContentToParking);
+        await ContentService.getInstance().update(update._hid.toString(), updateContentToParking, writeAsMover);
 
         if (hasIndexPermission) {
             // Move all cards up or down
@@ -427,13 +442,13 @@ class ViewResolver {
                 const cardBetweenToChange = contentSchema.build({
                     [indexKey]: Number(contentRaw[indexKey]) + direction,
                 }, contentRaw);
-                await ContentService.getInstance().update(contentRaw._hid.toString(), cardBetweenToChange );
+                await ContentService.getInstance().update(contentRaw._hid.toString(), cardBetweenToChange, writeAsMover);
             }
         }
 
         // Set index back from parking index to the correct index
         const updateContent = contentSchema.build(updateObject, initialContent);
-        const contentToReturn = await ContentService.getInstance().update(update._hid.toString(), updateContent);
+        const contentToReturn = await ContentService.getInstance().update(update._hid.toString(), updateContent, writeAsMover);
 
         // Record a version only when the move actually changed the column. The
         // weight is an internal ordering index — a pure reorder is noise, so a

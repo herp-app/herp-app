@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../../schemas/ISchema.js";
 import type { IValues } from '../../fields/BaseCollection.js';
 import type { IApp } from './App.js';
 import Schema from '../../schemas/Schema.js';
@@ -9,7 +10,15 @@ import SystemConfigurationService from '../../configurations/SystemConfiguration
 import FieldMultiple from '../../fields/fields/FieldMultiple.js';
 import FieldNumber from '../../fields/fields/FieldNumber.js';
 import FieldAsset from '../../fields/fields/FieldAsset.js';
+import FieldUnknown from '../../fields/fields/FieldUnknown.js';
 import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
+
+/**
+ * @file The schema of an app record: identity and version, where this installation runs it
+ * (host, port, container), the operator's decisions (installation, published ports, the grant to
+ * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts)
+ * and the settings schema it declares.
+ */
 
 /**
  * A Schema that handles App
@@ -92,6 +101,21 @@ export default class AppSchema extends Schema {
                 name: 'installed',
                 label: 'Installed',
                 description: 'Indicates if the app is installed and usable',
+                optional: true,
+            }),
+        );
+
+        // Written only by the core, from the consented package at install and update; a
+        // registration can never claim it (registerApp forbids it).
+        this.setField(
+            'actAsUser',
+            new FieldBoolean({
+                type: 'field',
+                fieldType: 'boolean',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'actAsUser',
+                label: 'Acts as user',
+                description: 'The operator granted the manifest\'s actAsUser at install or update: the app may act as the user it works for',
                 optional: true,
             }),
         );
@@ -306,6 +330,23 @@ export default class AppSchema extends Schema {
             }),
         );
 
+        // The settings an app declares, as settings/settingsSchema.ts took them from its package —
+        // opaque on purpose: a `schema` field would merge an update into the stored value, so a
+        // setting the app dropped would never go. Here a write replaces it as a whole and `null`
+        // clears it.
+        this.setField(
+            'settingsSchema',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'settingsSchema',
+                label: 'Settings Schema',
+                description: 'The settings this app declares in its manifest; the values live in its settings document',
+                optional: true,
+            }),
+        );
+
         this.setField(
             'endpoints',
             new FieldMultiple({
@@ -471,6 +512,25 @@ export default class AppSchema extends Schema {
                                     fieldType: 'schema',
                                     optional: true,
                                 },
+                                // Output key → key of a `schema` setting in
+                                // `configuration`: the designer types that
+                                // output with the configured fields.
+                                outputSchemaFrom: {
+                                    type: "field",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'outputSchemaFrom',
+                                    label: 'Output schema from',
+                                    description: 'Outputs whose fields a schema setting of the node defines (output key → setting key)',
+                                    fieldType: 'keyValue',
+                                    optional: true,
+                                    items: {
+                                        type: 'field',
+                                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                        fieldType: 'string',
+                                        name: 'configurationKey',
+                                        label: 'Setting key',
+                                    },
+                                },
                             }
                         },
                     }
@@ -486,8 +546,8 @@ export default class AppSchema extends Schema {
      * @return {*}  {Menu}
      * @memberof MenuSchema
      */
-    build(data: IApp, dataBeforeUpdate?: IValues): App {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IApp, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): App {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new App(fieldsValues.values as IApp, this);
     }
 }

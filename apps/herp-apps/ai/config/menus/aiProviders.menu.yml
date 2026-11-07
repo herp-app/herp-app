@@ -1,0 +1,53 @@
+# The sidebar entry of the providers and the row actions of their table.
+---
+_hid: Menu.6ae1ccbd30302b831eafdba9
+type: menu
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: aiProviders
+label: AI providers
+tooltip: The LLM providers workflows ask, with their access keys and default models
+icon: hub
+parent: Menu.6ae1ccbc229a00e8cc660591
+weight: 0
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ae1ccbe7088ebca1bec250c
+  link: View.6ae1ccbc06b9354e8078652c
+
+---
+_hid: Menu.6ae1ccbd9913fbc07b074cf3
+type: menu
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: add_ai_provider
+label: Add
+icon: add
+parent: Menu.6ae1ccbd30302b831eafdba9
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ae1ccbee3f2bfeae240889c
+  link: Form.6ae1ccbcdc99c0b70594bd50
+
+---
+_hid: Menu.6ae1ccbd90e1715e9b490e11
+type: menu
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: edit_ai_provider
+label: Edit
+icon: edit
+parent: Menu.6ae1ccbd30302b831eafdba9
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6ae1ccbe471ff80758e09f44
+  edit: Form.6ae1ccbcdc99c0b70594bd50
+
+---
+_hid: Menu.6ae1ccbdd58eee304bda2034
+type: menu
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: delete_ai_provider
+label: Delete
+icon: delete
+parent: Menu.6ae1ccbd30302b831eafdba9
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6ae1ccbe6eed20b1c165cb94
+  delete: Entity.6ae1ccbb435e89e89be777bf

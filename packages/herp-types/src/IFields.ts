@@ -5,10 +5,16 @@ import type { IFormFieldState, IFormState } from "./IForm.js";
 import type { FieldPath, HerpId, IValues } from "./general.js";
 
 /**
- * @file Shared field contracts: field and widget documents, input/display widget props, and the
- * presentation vocabulary of a field (framing modes, label placements and the one system default
- * label placement).
+ * @file Field contracts shared by the core and its clients: a field's definition and options, its
+ * widgets and their props, the field types that name another record, and the presentation
+ * vocabulary of a field (framing modes, label placements and the one system default label placement).
  */
+
+/**
+ * The field types whose value names another record by its hid: the references and the asset slot.
+ * Populate follows only these; a hid-shaped string in any other field is data.
+ */
+export const REFERENCE_FIELD_TYPES: ReadonlyArray<string> = ["reference", "referenceMultiple", "referenceBackwards", "asset"];
 
 export interface IFieldExpressions {
     mode: 'store' | 'resolve';

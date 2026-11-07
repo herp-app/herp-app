@@ -1,0 +1,9 @@
+_hid: Field__boolean.6ae1b241067307c6cb6a6bb8
+type: field
+fieldType: boolean
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxReceive
+label: Receive
+optional: false
+defaultValue: false
+description: Reads the inbox and the Sent folder into herp — needs the IMAP host and login.

@@ -24,13 +24,14 @@ import { FieldLabelRow } from "../../fields/FieldLabelRow";
 import { useT } from "../../translation/Translation";
 
 /**
- * @file A form field: picks the input widget (placement override, field default, field-type default,
- * multiple/user special cases, app widget types, path overrides), wires it to the form state and
- * data input, and places its label — on top (the widget's own label) or in a left label column
- * (`FieldLabelRow`, the widget hides its own label), resolved like display fields: instance setting
- * > widget type default (static on the component) > container proposal > system default, `fact`
- * forcing top. Components without the static cannot hide their own label and always keep `top`,
- * even against an instance setting.
+ * @file A form field: reads the field state from the form, picks the input widget (placement
+ * override, field default, field-type default, multiple/user special cases, app widget types, path
+ * overrides), wraps it for data input when needed, and places its label — on top (the widget's own
+ * label) or in a left label column (`FieldLabelRow`, the widget hides its own label), resolved like
+ * display fields: instance setting > widget type default (static on the component) > container
+ * proposal > system default, `fact` forcing top. Components without the static cannot hide their
+ * own label and always keep `top`, even against an instance setting. Inside a designer it shows
+ * unsaved field and widget edits live.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,7 +93,7 @@ type PropsRenderer = {
         },
         [fieldState.schemaPath, props.field, schema],
     );
-    // P4 (Live-Overlay): when this Field is being rendered inside a designer
+    // When this Field is rendered inside a designer
     // (FormDesigner / DisplayDesigner / FieldEdit preview), `useResolvedField`
     // overlays the embedded shape with any pending `field:update` from
     // DesignerSave's change-set. Outside a designer there's no DesignerSave

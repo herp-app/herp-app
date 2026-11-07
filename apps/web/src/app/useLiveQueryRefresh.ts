@@ -1,14 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
 import useSystemEvents from "../utils/socket/useSystemEvents";
-import { parseContentHid } from "herp-types";
+import { CONFIG_TYPES, parseContentHid } from "herp-types";
 
 /**
  * @file `useLiveQueryRefresh`: refetches react-query data when the server announces content or
- * configuration changes (a record's queries by the hid the content event names). Shared by the
- * desktop app and the mobile entry.
+ * configuration changes (a record's queries by the hid the content event names, a config type's
+ * query families by the `liveRefresh` of its CONFIG_TYPES row). Shared by the desktop app and the
+ * mobile entry.
  */
 
 const CHANGED = ["create", "update", "delete"];
+
+const LIVE_REFRESH_BY_TYPE = new Map<string, ReadonlyArray<string>>(
+    CONFIG_TYPES.map((row): [string, ReadonlyArray<string>] => [row.type, row.liveRefresh]),
+);
 
 /**
  * The query key prefix of a record a content event names (`payload.content`, its hid): the key
@@ -20,6 +25,15 @@ export function contentQueryKeyOf(content: unknown): [string] | undefined {
     const ref = parseContentHid(content);
     if (!ref?.bundle || !ref.entity) return undefined;
     return [`/content/${ref.bundle}/${ref.entity}/${content}`];
+}
+
+/**
+ * The query families a config event refetches, by its source: the `liveRefresh` of the type the
+ * first element names exactly, so a `layoutEmbedded` is no `layout`. Nothing for a source that names
+ * no config type (a content event's, or none at all).
+ */
+export function configFamiliesOf(source: ReadonlyArray<string> | undefined): ReadonlyArray<string> {
+    return LIVE_REFRESH_BY_TYPE.get(source?.[0] ?? "") ?? [];
 }
 
 /**
@@ -40,17 +54,19 @@ export default function useLiveQueryRefresh(): void {
         queryClient.refetchQueries({ queryKey, exact: false });
     });
 
-    // Configuration changes arrive under one source pattern — [type, bundle, name] — whatever wrote
-    // them: a designer, an app delivering its bundle, or an operator editing a yml and asking for
-    // a reload. The api rebuilds its registries before announcing, so an event means the new state
-    // is there to be fetched. Necessary because useConfiguration holds every config query with
-    // staleTime Infinity: without this nothing would ever refetch on its own.
+    // Configuration changes arrive under a source that starts with their type — [type, bundle, name],
+    // or [app, hid] for an app's registration — whatever wrote them: a designer or an app delivering
+    // its bundle. A configuration reload sends no config events, so an operator's yml edit reaches an
+    // open browser only with its next page load. The api rebuilds its registries before announcing,
+    // so an event means the new state is there to be fetched. Necessary because useConfiguration
+    // holds every config query with staleTime Infinity: without this nothing would ever refetch on
+    // its own.
     // Matched on the key's string prefix, not with queryKey: react-query compares key *elements*, so
     // ["/displays"] would never match a query keyed ["/displays/Display.123"] — and the per-object
     // queries are exactly the ones a rendered display or form is built from. Refetching a type's
     // whole family on one change of that type is deliberately blunt: config collections are small,
     // and under-refetching is unrecoverable here because useConfiguration never goes stale on its own.
-    const refetchConfig = (collection: string) => () => {
+    const refetchConfig = (collection: string) => {
         queryClient.refetchQueries({
             predicate: (query) => {
                 const key = query.queryKey[0];
@@ -59,30 +75,16 @@ export default function useLiveQueryRefresh(): void {
         });
     };
 
-    useSystemEvents(["display"], CHANGED, refetchConfig("/displays"));
-    useSystemEvents(["view"], CHANGED, refetchConfig("/views"));
-    useSystemEvents(["form"], CHANGED, refetchConfig("/forms"));
-    useSystemEvents(["layout"], CHANGED, refetchConfig("/layouts"));
-    useSystemEvents(["dashboard"], CHANGED, refetchConfig("/dashboards"));
-    useSystemEvents(["persona"], CHANGED, refetchConfig("/personas"));
-
-    // A field or entity change reaches further than its own collection: a form, display or view is
-    // delivered with the entity *embedded* (FormResolver populates `output.entity` in full), so its
-    // payload carries a copy of the field set. Refetching only /entities would leave a form
-    // validating against a field the entity no longer has — and a required field with no widget to
-    // fill makes the form unsavable with nothing to show for it.
-    const refetchFieldConsumers = () => {
-        refetchConfig("/entities")();
-        refetchConfig("/fields")();
-        refetchConfig("/forms")();
-        refetchConfig("/displays")();
-        refetchConfig("/views")();
-    };
-    useSystemEvents(["entity"], CHANGED, refetchFieldConsumers);
-    useSystemEvents(["field"], CHANGED, refetchFieldConsumers);
-
+    // The table says how far a change reaches, and three rows reach beyond the type's own collection.
+    // A field or entity change: a form, display or view is delivered with the entity *embedded*
+    // (FormResolver populates `output.entity` in full), so its payload carries a copy of the field
+    // set. Refetching only /entities would leave a form validating against a field the entity no
+    // longer has — and a required field with no widget to fill makes the form unsavable with nothing
+    // to show for it.
     // An app that was installed, updated or re-registered delivers its widget types anew — above
     // all with a new bundle url (the url carries the installed version). Without the refetch a
     // rendered app widget kept the old url, and so the old bundle, until the page was reloaded.
-    useSystemEvents(["app"], CHANGED, refetchConfig("/fieldWidgets/types"));
+    useSystemEvents([], CHANGED, (changeEvent) => {
+        configFamiliesOf(changeEvent.source).forEach((family) => refetchConfig(family));
+    });
 }

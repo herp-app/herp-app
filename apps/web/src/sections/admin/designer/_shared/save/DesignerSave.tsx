@@ -28,6 +28,12 @@ import {
     flattenRefsForWire,
 } from './references';
 
+/**
+ * @file DesignerSave: the save boundary of every designer. It collects the
+ * pending changes, saves them to the API in dependency order and rewrites
+ * tempHids to the real hids.
+ */
+
 // ── Internal store shape ──────────────────────────────────────────────
 
 type ResourceMap = Record<string, ChangeOp>;
@@ -225,7 +231,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     const dryRunRef = useRef(dryRun);
     dryRunRef.current = dryRun;
 
-    // P4: when a <FieldResolverProvider> (DesignerStore) wraps this save
+    // When a <FieldResolverProvider> (DesignerStore) wraps this save
     // boundary, forward field / widget writes into it so the store stays
     // the authoritative source of truth — even inside nested scopes (e.g.
     // FieldStructureModal's own DesignerSave). Reads via `useField` /
@@ -262,7 +268,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     // Stable api closures: read latest state via setter callback, never via stale closure.
     const pushChange = useCallback(
         (change: DesignerChange) => {
-            // P4: forward field / widget writes to the DesignerStore so the
+            // Forward field / widget writes to the DesignerStore so the
             // store is the live source of truth. The store handles
             // normalize-on-input (extract embedded sub-refs into the flat
             // map) and re-keying (rotate parent.fields keys on rename).
@@ -367,7 +373,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 return all;
             });
         });
-        // P4: for field / inputWidget / displayWidget, the canonical save
+        // For field / inputWidget / displayWidget, the canonical save
         // plan comes from the DesignerStore diff (current vs baseline) — the
         // store is the single source of truth. Other resource types (form,
         // display, layout, element, slotAssignment) keep using the
@@ -517,7 +523,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 },
             }));
             clearChanges();
-            // P4: roll the store's baseline forward AND rotate every freshly
+            // Roll the store's baseline forward AND rotate every freshly
             // allocated tempHid to its persisted realHid — both as map keys
             // and inside any embedded references. Without the rotation the
             // next API refetch's `setBaseline` would split current/baseline

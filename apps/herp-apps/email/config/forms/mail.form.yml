@@ -1,0 +1,37 @@
+# What a person sets on a mail: its assignment and the records it is about (`mailLinks`, any entity).
+# Headers, text, attachments and send status are what was sent or received, written by the app and
+# shown in the mail's display.
+_hid: Form.6adbdc4f1201b91203c551dd
+type: form
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailForm
+label: Mail
+description: Whether the mail still has to be assigned to a record
+entity: Entity.6adbdc448db31f21662735a5
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.6ae2df16481005f5936749f5
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

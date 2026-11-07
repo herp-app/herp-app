@@ -1,9 +1,13 @@
 import ConfigurationService from './ConfigurationService.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import type { IReloadStep } from '../configTypes/lifecycle.js';
 import { consoleError, consoleLog } from '../utils/helper.js';
 
 /**
  * @file Re-read the configuration files and rebuild every registry built from them, in bootstrap
- * order — what an app installation and a hand edit of the yml tree call.
+ * order (LIFECYCLE_SLOTS). It runs after an app installation and after a hand edit of the yml tree.
+ * Every config type rebuilds through its descriptor's runtime, the content schemas through
+ * ContentService.
  */
 
 /**
@@ -21,7 +25,8 @@ import { consoleError, consoleLog } from '../utils/helper.js';
  *
  * Order is the bootstrap order and is not cosmetic — fields before entities before content, bundles
  * before anything that might write a config back (`ConfigurationDAO.set` resolves a bundle name
- * through BundleService and files the config under "unknown" when it cannot).
+ * through BundleService and files the config under "unknown" when it cannot). Both orders are the
+ * one table of `configTypes/lifecycle.ts`, which `ConfigTypeRegistry.reloadPlan` follows.
  *
  * `SystemConfigurationService.init()` is deliberately not repeated: it appends the code-seeded
  * configurations into its own list without clearing, so a second call would double every one of
@@ -71,67 +76,15 @@ class ConfigurationReloadService {
         // would be a lot of work to arrive back where we started.
         await ConfigurationService.getInstance().loadConfigurations();
 
-        // Imported here rather than at module level: several of these reach back into the
-        // configuration layer, and a cycle at module-evaluation time is a boot failure.
-        const [
-            { default: FieldService },
-            { default: FieldWidgetTypeService },
-            { default: FieldWidgetService },
-            { default: BundleService },
-            { default: EntityService },
-            { default: MenuService },
-            { default: PersonaService },
-            { default: ContentService },
-            { default: TranslationService },
-            { default: FormService },
-            { default: DisplayService },
-            { default: DashboardService },
-            { default: AssetTypeService },
-            { default: LayoutService },
-            { default: ViewService },
-            { default: TimelineConfigService },
-            { default: WorkflowConfigService },
-        ] = await Promise.all([
-            import('../fields/FieldService.js'),
-            import('../fieldWidgets/FieldWidgetTypeService.js'),
-            import('../fieldWidgets/FieldWidgetService.js'),
-            import('../bundles/BundleService.js'),
-            import('../entities/EntityService.js'),
-            import('../menu/MenuService.js'),
-            import('../personas/PersonaService.js'),
-            import('../content/ContentService.js'),
-            import('../translations/TranslationService.js'),
-            import('../forms/FormService.js'),
-            import('../displays/DisplayService.js'),
-            import('../dashboards/DashboardService.js'),
-            import('../assetTypes/AssetTypeService.js'),
-            import('../layout/LayoutService.js'),
-            import('../views/ViewService.js'),
-            import('../timelines/TimelineConfigService.js'),
-            import('../workflows/WorkflowConfigService.js'),
-        ]);
+        // Imported here rather than at module level, like the Resolver below: ContentService pulls in
+        // the system graph, which reaches back into the configuration layer, and a cycle at
+        // module-evaluation time is a boot failure.
+        const { default: ContentService } = await import('../content/ContentService.js');
 
-        // Sequential and in exactly the order bootstrap.ts uses (lines 107-178) — see the class
-        // comment. Copied rather than derived, so a change there has to be made here too.
-        const registries: Array<{ name: string; reload: () => Promise<void> }> = [
-            { name: 'fields', reload: () => FieldService.getInstance().reload() },
-            { name: 'widget types', reload: () => FieldWidgetTypeService.getInstance().reload() },
-            { name: 'field widgets', reload: () => FieldWidgetService.getInstance().reload() },
-            { name: 'bundles', reload: () => BundleService.getInstance().reload() },
-            { name: 'entities', reload: () => EntityService.getInstance().reload() },
-            { name: 'menus', reload: () => MenuService.getInstance().reload() },
-            { name: 'personas', reload: () => PersonaService.getInstance().reload() },
-            { name: 'content schemas', reload: () => ContentService.getInstance().reload() },
-            { name: 'timelines', reload: () => TimelineConfigService.getInstance().reload() },
-            { name: 'workflows', reload: () => WorkflowConfigService.getInstance().reload() },
-            { name: 'translations', reload: () => TranslationService.getInstance().reload() },
-            { name: 'forms', reload: () => FormService.getInstance().reload() },
-            { name: 'displays', reload: () => DisplayService.getInstance().reload() },
-            { name: 'dashboards', reload: () => DashboardService.getInstance().reload() },
-            { name: 'asset types', reload: () => AssetTypeService.getInstance().reload() },
-            { name: 'layouts', reload: () => LayoutService.getInstance().reload() },
-            { name: 'views', reload: () => ViewService.getInstance().reload() },
-        ];
+        // Sequential, in the bootstrap order — see the class comment. reloadPlan below lays the steps
+        // out in LIFECYCLE_SLOTS' order: every config type's slot rebuilds through its descriptor's
+        // runtime, and the content schemas, the one slot that is no config type, through this step.
+        const contentSchemas: IReloadStep = { name: 'content schemas', reload: () => ContentService.getInstance().reload() };
 
         // The Resolver cache has no expiry and still holds the instances of the registries being
         // replaced. Dropped before each registry, because a registry rebuilds from the ones before it
@@ -139,7 +92,8 @@ class ConfigurationReloadService {
         const { default: Resolver } = await import('../resolver/Resolver.js');
 
         const failed: Array<string> = [];
-        for (const registry of registries) {
+        const plan = ConfigTypeRegistry.getInstance().reloadPlan([contentSchemas]);
+        for (const registry of plan) {
             Resolver.clearCache();
             try {
                 await registry.reload();

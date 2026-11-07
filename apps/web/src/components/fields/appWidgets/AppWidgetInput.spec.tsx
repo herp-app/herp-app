@@ -5,6 +5,11 @@ import { AppWidgetInput, getAppInputWidget } from "./AppWidgetInput";
 import { AppWidgetLoadError, type LoadedAppWidget } from "./loadAppWidgetModule";
 import { useAppWidgetType } from "./useAppWidgetType";
 
+/**
+ * @file Specs of AppWidgetInput: the loaded app widget in the host's frame, and the default
+ * widget with a notice when the type is unknown, its app unavailable or its bundle broken.
+ */
+
 vi.mock("./useAppWidgetType", () => ({ useAppWidgetType: vi.fn() }));
 vi.mock("../inputWidgets/resolveDefaultInputWidget", () => ({
     resolveDefaultInputWidget: () => (props: { value: unknown }) => <input data-testid="default-widget" readOnly value={String(props.value ?? "")} />,
@@ -119,6 +124,13 @@ describe("<AppWidgetInput>", () => {
         expect(await screen.findByTestId("app-widget-notice-crashed")).toBeTruthy();
         expect(screen.getByTestId("default-widget")).toBeTruthy();
         consoleError.mockRestore();
+    });
+
+    it("shows a notice and the default widget when the registry does not know the type", () => {
+        useAppWidgetTypeMock.mockReturnValue({ loading: false, record: undefined });
+        render(<AppWidgetInput hid={HID} loader={loaderOf(LoadedWidget)} {...widgetProps()} />);
+        expect(screen.getByTestId("app-widget-notice-unknown")).toBeTruthy();
+        expect(screen.getByTestId("default-widget")).toBeTruthy();
     });
 
     it("renders the default widget without a notice for a type that has no source", () => {

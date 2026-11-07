@@ -1,8 +1,35 @@
 import type { FastifyInstance } from "fastify";
 import type { IBulkOperationRequest } from "herp-types";
+import { contentTypeOf } from "herp-types";
 import type { IContent } from "../../../system/content/Content.js";
+import { MAX_POPULATE_PATHS } from "herp-types";
 import Joi from "joi";
-import ContentResolver from "../../../resolvers/ContentResolver.js";
+import ContentResolver, { MAX_POPULATE_LEVEL } from "../../../resolvers/ContentResolver.js";
+
+/**
+ * @file The REST routes of content records. They list, read, create, update and delete records,
+ * and serve the filter schema, the effective schema, the hids of a filter and the bulk operations
+ * of an entity. A read's populateLevel above MAX_POPULATE_LEVEL is refused with 400 by the query
+ * schema, and so are more than MAX_POPULATE_PATHS populate paths (from herp-types, which the mcp
+ * app checks too). A path itself may have any number of parts: documents, blocks and lists are
+ * parts too (`deep.a.b.c.d.list` names one reference). The web asks every prefix of an output path,
+ * the mcp app the prefixes its field-type filter keeps. populateByPath bounds what the paths place
+ * by the depth (MAX_VALUE_DEPTH), by MAX_POPULATE_PATHS (a hid is expanded for free once per asked
+ * path below it) and, for any other expansion again, by its budgets.
+ */
+
+/** One populate path (`positions.article.group`); an empty value asks for nothing. */
+const POPULATE_PATH = { type: "string" };
+
+/** The populate query of a content read: one path, or a list of at most MAX_POPULATE_PATHS paths. */
+const POPULATE_QUERY = { anyOf: [POPULATE_PATH, { type: "array", items: POPULATE_PATH, maxItems: MAX_POPULATE_PATHS }] };
+
+/**
+ * @file REST routes of content records: list, read, a record's effective field schema, create,
+ * update (optionally without a version, which the resolver grants only to holders of the special
+ * permission), delete, filter and bulk schemas, hids and bulk operations. Every route only hands
+ * the request to ContentResolver, which checks the permissions.
+ */
 
 /** Upper bound of one content page over the API (the UI offers up to 500). */
 const MAX_LIST_LIMIT = 500;
@@ -32,8 +59,8 @@ export function routeContent(fastify: FastifyInstance) {
             querystring: {
                 type: 'object',
                 properties: {
-                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                    populateLevel: { type: "number" },
+                    populate: POPULATE_QUERY,
+                    populateLevel: { type: "number", maximum: MAX_POPULATE_LEVEL },
                     limit: { type: "number" },
                     skip: { type: "number" },
                     sort: { type: "string" },
@@ -112,7 +139,7 @@ export function routeContent(fastify: FastifyInstance) {
             // The id carries its own type — a URL whose segments do not match it
             // would otherwise silently serve whatever record the hid names.
             const { bundleName, entityName, id } = request.params;
-            if (!id.startsWith(`Content__${bundleName}__${entityName}.`)) {
+            if (!id.startsWith(`${contentTypeOf(bundleName, entityName)}.`)) {
                 reply.status(404).send({ message: `The id does not belong to "${bundleName}/${entityName}".` });
                 return;
             }
@@ -150,8 +177,8 @@ export function routeContent(fastify: FastifyInstance) {
             querystring: {
                 type: 'object',
                 properties: {
-                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                    populateLevel: { type: "number" },
+                    populate: POPULATE_QUERY,
+                    populateLevel: { type: "number", maximum: MAX_POPULATE_LEVEL },
                 },
                 additionalProperties: false
             },
@@ -201,11 +228,11 @@ export function routeContent(fastify: FastifyInstance) {
     });
 
 
-    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: { skipVersion?: boolean }}>({
         method: 'PUT',
         url: '/api/content/:bundleName/:entityName/:id',
         schema: {
-            description: 'Update a content entry with bundle, entity and id combination',
+            description: 'Update a content entry with bundle, entity and id combination. `skipVersion=true` records no version for the write — refused unless the caller holds the special permission Special__content__skipVersion (update).',
             tags: ['content'],
             response: 200,
             security: [
@@ -222,10 +249,22 @@ export function routeContent(fastify: FastifyInstance) {
                 },
                 additionalProperties: false
             },
+            querystring: {
+                type: 'object',
+                properties: {
+                    skipVersion: { type: "boolean" },
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const content = await ContentResolver.getInstance().updateContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, content: request.body as Partial<IContent>, tenant: request.tenant});
+                // The resolver decides whether the caller may skip the version.
+                const content = await ContentResolver.getInstance().updateContent({
+                    user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id,
+                    content: request.body as Partial<IContent>, tenant: request.tenant,
+                    ...(request.query.skipVersion === true ? { requestedSkipVersion: true } : {}),
+                });
                 reply.status(200).send(content);
             }
         }

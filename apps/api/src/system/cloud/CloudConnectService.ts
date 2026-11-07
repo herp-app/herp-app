@@ -75,7 +75,7 @@ export interface ICloudConnectServiceOptions {
 }
 
 /**
- * Cloud Connect: this installation's link to herp Cloud (plan §8.1). The one place the resolver
+ * Cloud Connect: this installation's link to herp Cloud. The one place the resolver
  * and the boot talk to; it owns the identity, the pairing, the entitlement and the tunnel.
  *
  * Constructed only while `cloud.enabled` is on. It stays dormant until a pairing code is claimed:

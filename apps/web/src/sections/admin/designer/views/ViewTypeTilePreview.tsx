@@ -1,13 +1,26 @@
 import { Box } from '@mui/material';
 
 /**
+ * @file Schematic SVG previews of the view types (table, kanban, card list, list and detail) for
+ * the view type chooser tiles.
+ */
+
+/**
  * Schematic preview tiles for the viewType chooser. Pure SVG — no layout
  * editing, no live data — meant only to communicate the shape of each
  * variant at a glance.
  */
-export type ViewTypeKind = 'table' | 'kanban' | 'cardList';
+export type ViewTypeKind = 'table' | 'kanban' | 'cardList' | 'listDetail';
+
+const SCHEMATICS: Record<ViewTypeKind, () => JSX.Element> = {
+    table: TableSchematic,
+    kanban: KanbanSchematic,
+    cardList: CardListSchematic,
+    listDetail: ListDetailSchematic,
+};
 
 export function ViewTypeTilePreview({ kind }: { kind: ViewTypeKind }) {
+    const Schematic = SCHEMATICS[kind];
     return (
         <Box
             sx={{
@@ -21,7 +34,7 @@ export function ViewTypeTilePreview({ kind }: { kind: ViewTypeKind }) {
             }}
         >
             <svg viewBox="0 0 160 100" width="100%" height="100%" preserveAspectRatio="none">
-                {kind === 'table' ? <TableSchematic /> : kind === 'kanban' ? <KanbanSchematic /> : <CardListSchematic />}
+                <Schematic />
             </svg>
         </Box>
     );
@@ -76,6 +89,47 @@ function CardListSchematic() {
                     <rect x={x + 4} y={y + 25} width="16" height="2.5" rx="1" fill="currentColor" fillOpacity="0.3" />
                 </g>
             )))}
+        </>
+    );
+}
+
+function ListDetailSchematic() {
+    // A narrow one-column list on the left (the second item selected), the
+    // wider pane with the opened record on the right.
+    const itemYs = [10, 30, 50, 70];
+    const selectedY = 30;
+    const detailLines = [
+        { y: 30, width: 52 },
+        { y: 38, width: 72 },
+        { y: 46, width: 64 },
+        { y: 58, width: 72 },
+        { y: 66, width: 44 },
+    ];
+    return (
+        <>
+            <rect x="4" y="4" width="152" height="92" rx="3" fill="none" stroke="currentColor" strokeOpacity="0.25" />
+            {itemYs.map((y) => (
+                <g key={`item-${y}`}>
+                    <rect
+                        x="8"
+                        y={y}
+                        width="44"
+                        height="16"
+                        rx="2"
+                        fill="currentColor"
+                        fillOpacity={y === selectedY ? 0.22 : 0.1}
+                        stroke="currentColor"
+                        strokeOpacity={y === selectedY ? 0.45 : 0.15}
+                    />
+                    <rect x="12" y={y + 4} width="26" height="3" rx="1" fill="currentColor" fillOpacity="0.55" />
+                    <rect x="12" y={y + 10} width="34" height="2.5" rx="1" fill="currentColor" fillOpacity="0.3" />
+                </g>
+            ))}
+            <rect x="58" y="10" width="94" height="80" rx="3" fill="currentColor" fillOpacity="0.06" stroke="currentColor" strokeOpacity="0.2" />
+            <rect x="64" y="16" width="40" height="4" rx="1" fill="currentColor" fillOpacity="0.55" />
+            {detailLines.map((line) => (
+                <rect key={`line-${line.y}`} x="64" y={line.y} width={line.width} height="3" rx="1" fill="currentColor" fillOpacity="0.3" />
+            ))}
         </>
     );
 }

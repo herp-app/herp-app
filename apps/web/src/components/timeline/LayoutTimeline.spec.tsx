@@ -1,5 +1,5 @@
 import type { QueryFunctionContext } from "@tanstack/react-query";
-import type { ISchema, IValues } from "herp-types";
+import type { IMenu, ISchema, IValues } from "herp-types";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
@@ -7,8 +7,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
 
 /**
- * @file Unit tests of the timeline element's structure reads: a create form (no host record) reads
- * neither the timeline config nor its target entity; with a host record both are read, quietly.
+ * @file Unit tests of the timeline element: its structure reads (a create form, without a host
+ * record, reads neither the timeline config nor its target entity; with a host record both are
+ * read, quietly) and its own actions, resolved from populated menus or hids, acting on the host record.
  */
 
 // Local-only providers and live updates: the server sync and sockets are not under test.
@@ -34,10 +35,17 @@ vi.mock("./useTimeline", async (importOriginal) => {
 });
 vi.mock("./CommentInput", () => ({ default: () => null }));
 vi.mock("./TimelineSettings", () => ({ default: () => null }));
+// MenuAction reports the menu and the acting record.
+vi.mock("../menus/MenuAction", () => ({
+    default: ({ menu, item, children }: { menu: IMenu; item?: IValues; children: ReactNode }) => (
+        <div data-testid="menu-action" data-menu={String(menu._hid)} data-item={String(item?._hid ?? "")}>{children}</div>
+    ),
+}));
 
 const { DataContextProvider } = await import("../../app/dataContext/DataContext");
 const { default: RecordContextPublisher } = await import("../records/RecordContextPublisher");
 const { default: LayoutTimeline } = await import("./LayoutTimeline");
+const { menusAtom } = await import("../menus/MenuContext");
 
 const TIMELINE_HID = "Timeline.65f000000000000000000001";
 const TARGET_HID = "Entity.65f000000000000000000002";
@@ -45,12 +53,16 @@ const RECORD_HID = "Content__shop__order.65f000000000000000000009";
 const RECORD: IValues = { _hid: RECORD_HID };
 const SCHEMA = {} as ISchema;
 
-function serve() {
+function menu(hid: string, label: string): IMenu {
+    return { _hid: hid, type: "menu", bundle: "mail", name: label.toLowerCase(), label, action: { _hid: "", link: { _hid: "", type: "form", bundle: "mail", name: "mail" } } };
+}
+
+function serve(actions?: ReadonlyArray<IMenu | string>) {
     const requests: Array<{ path: string; meta: Record<string, unknown> | undefined }> = [];
     const queryFn = vi.fn(async ({ queryKey, meta }: QueryFunctionContext) => {
         const path = String(queryKey[0]);
         requests.push({ path, meta });
-        if (path === `/timelines/${TIMELINE_HID}`) return { _hid: TIMELINE_HID, target: TARGET_HID, sources: { comments: false } };
+        if (path === `/timelines/${TIMELINE_HID}`) return { _hid: TIMELINE_HID, target: TARGET_HID, sources: { comments: false }, actions };
         if (path === `/entities/${TARGET_HID}`) return { _hid: TARGET_HID, fields: {} };
         throw new Error(`unexpected request ${path}`);
     });
@@ -58,10 +70,12 @@ function serve() {
     return { client, requests };
 }
 
-function renderTimeline(client: QueryClient, hostRecord: boolean) {
+function renderTimeline(client: QueryClient, hostRecord: boolean, knownMenus: IMenu[] = []) {
+    const store = createStore();
+    store.set(menusAtom, knownMenus);
     return render(
         <QueryClientProvider client={client}>
-            <Provider store={createStore()}>
+            <Provider store={store}>
                 <DataContextProvider contextName="root">
                     <DataContextProvider contextName="host" parent>
                         {hostRecord && <RecordContextPublisher hid={RECORD_HID} values={RECORD} schema={SCHEMA} />}
@@ -92,5 +106,29 @@ describe("LayoutTimeline structure reads", () => {
         for (const request of requests) {
             expect(request.meta?.quietStatuses).toEqual([403]);
         }
+    });
+});
+
+describe("LayoutTimeline actions", () => {
+    const CREATE_MAIL = menu("Menu.65f000000000000000000011", "Create E-Mail");
+    const CREATE_TASK = menu("Menu.65f000000000000000000012", "Create task");
+
+    it("renders the timeline's actions, populated or by hid, acting on the host record", async () => {
+        const { client } = serve([CREATE_MAIL, String(CREATE_TASK._hid), "Menu.65f000000000000000000019"]);
+        renderTimeline(client, true, [CREATE_TASK]);
+        await screen.findByText("Create E-Mail");
+        expect(screen.getByText("Create task")).toBeDefined();
+        expect(screen.queryAllByTestId("menu-action").map((element) => [element.dataset.menu, element.dataset.item])).toEqual([
+            [CREATE_MAIL._hid, RECORD_HID],
+            [CREATE_TASK._hid, RECORD_HID],
+        ]);
+    });
+
+    it("renders no actions when the timeline has none", async () => {
+        const { client, requests } = serve();
+        renderTimeline(client, true, [CREATE_MAIL]);
+        await waitFor(() => expect(requests.map((request) => request.path)).toContain(`/timelines/${TIMELINE_HID}`));
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+        expect(screen.queryAllByTestId("menu-action")).toHaveLength(0);
     });
 });

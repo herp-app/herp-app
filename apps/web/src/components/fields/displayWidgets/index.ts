@@ -18,6 +18,7 @@ import FieldDocumentContent from "./document/FieldDocumentContent";
 import FieldReferenceContent from "./reference/FieldReferenceContent";
 import FieldReferenceTextDisplay from "./reference/FieldReferenceTextDisplay";
 import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceBackwardsDefault";
+import FieldReferenceMultipleDefault from "./referenceMultiple/FieldReferenceMultipleDefault";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
 import FieldStringContentLink from "./string/FieldStringContentLink";
@@ -33,6 +34,18 @@ import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
+import FieldSecretDefault from "./secret/FieldSecretDefault";
+
+/**
+ * @file The registry of the display widgets: by component name for the default widget of a field
+ * type, and by field widget type hid.
+ */
+
+/**
+ * @file Registry of the display widgets: the default widget per field type (`Field<Type>Default`,
+ * for a multiple `FieldMultiple<ItemType>Default`) and the component of every display widget type
+ * hid the API defines.
+ */
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -40,6 +53,7 @@ const Widgets: {[key: string]: any} = {
     FieldDateDefault: FieldDateDefault,
     FieldReferenceDefault: FieldReferenceDefault,
     FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
+    FieldReferenceMultipleDefault,
     FieldMultipleDefault: FieldMultipleDefault,
     FieldMultipleStringDefault: FieldMultipleStringDefault,
     FieldEnumerationDefault: FieldEnumerationDefault,
@@ -54,9 +68,13 @@ const Widgets: {[key: string]: any} = {
     FieldDynamicDocumentSchemaDefault: FieldDynamicDocumentSchemaDefault,
     FieldVocabularyDefault: FieldVocabularyDefault,
     FieldKeyValueDefault,
+    FieldSecretDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
+
+    // Secret
+    "FieldWidgetType.6aeb3b50bbc06c0cc3d3de9d": FieldSecretDefault,
 
     // String
     "FieldWidgetType.6278f377f8755779ff3fbb85": FieldStringDefault,
@@ -108,6 +126,9 @@ const WidgetsById: {[key: string]: any} = {
     // (by hid / reference.type) and resolve the same way for a backwards field.
     "FieldWidgetType.6a0000000000000000000082": FieldReferenceTextDisplay,
     "FieldWidgetType.6a0000000000000000000083": FieldReferenceContent,
+
+    // Reference Multiple (one link to a record of one of several — or any — entities)
+    "FieldWidgetType.6283b01a50894e1fd60293c2": FieldReferenceMultipleDefault,
 
     // Block
     "FieldWidgetType.627cb9fb5b21665cf0af70ed": FieldBlockDefault,
