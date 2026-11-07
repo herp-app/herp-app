@@ -1,0 +1,38 @@
+# The order a list task returns its rows in. Without a field the content api's own order applies
+# (last changed first).
+---
+_hid: Field__document.6ae9adcc621bcd432298be90
+type: field
+fieldType: document
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskSort
+label: Sort
+optional: true
+fields:
+  field: Field__string.6ae9adccd30f1a49b0481c30
+  direction: Field__enumeration.6ae9adccfd36bc443f41878b
+description: The order of the listed rows, e.g. createdAt descending for newest first
+
+---
+_hid: Field__string.6ae9adccd30f1a49b0481c30
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskSortField
+label: Sort By
+optional: true
+options: {}
+description: Field path to sort by (e.g. createdAt, position, sku)
+
+---
+_hid: Field__enumeration.6ae9adccfd36bc443f41878b
+type: field
+fieldType: enumeration
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskSortDirection
+label: Direction
+optional: true
+items:
+  desc: Descending (newest or highest first)
+  asc: Ascending (oldest or lowest first)
+defaultValue: desc

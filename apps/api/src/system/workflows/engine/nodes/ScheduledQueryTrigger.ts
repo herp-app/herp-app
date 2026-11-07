@@ -6,6 +6,12 @@ import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 import { rejectInvalidConditions, validateEntityBinding } from "./configValidation.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
+/**
+ * @file The scheduled-query trigger: on a cron schedule, one job per record that matches the
+ * configured conditions, guarded against refiring an unchanged record; the job runs in the
+ * record's tenant.
+ */
+
 export const SCHEDULED_QUERY_DEFAULT_LIMIT = 100;
 
 export interface IScheduledQueryTriggerConfig {
@@ -30,6 +36,8 @@ export interface IScheduledQueryOccurrence extends Record<string, unknown> {
     bundle: string;
     entity: string;
     scheduledAt: string;
+    /** The matching record's tenant — the tenant the job runs in. */
+    tenant?: string;
 }
 
 /**
@@ -88,5 +96,6 @@ export class ScheduledQueryTrigger extends WorkflowTriggerNodeType {
         bundle: field("bundle", "string", "Bundle"),
         entity: field("entity", "string", "Entity"),
         scheduledAt: field("scheduledAt", "string", "Scheduled at", { description: "ISO timestamp of the tick" }),
+        tenant: field("tenant", "string", "Tenant", { optional: true, description: "The matching record's tenant" }),
     };
 }

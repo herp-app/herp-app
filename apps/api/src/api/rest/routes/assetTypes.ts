@@ -3,10 +3,15 @@ import type { IAssetType } from "../../../system/assetTypes/AssetType.js";
 import AssetTypeResolver from "../../../resolvers/AssetTypeResolver.js";
 import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
+/**
+ * @file REST routes of asset type configurations: list (with filter and free-text `q`),
+ * read, create, update and delete. Routes only call the AssetTypeResolver.
+ */
+
 export function routeAssetTypes(fastify: FastifyInstance) {
 
 
-    fastify.route<{ Querystring: { limit: number, skip: number, sort: string, filter: string } }>({
+    fastify.route<{ Querystring: { limit: number, skip: number, sort: string, filter: string, q: string } }>({
         method: 'GET',
         url: '/api/asset-types',
         schema: {
@@ -25,6 +30,7 @@ export function routeAssetTypes(fastify: FastifyInstance) {
                     skip: { type: "number" },
                     sort: { type: "string" },
                     filter: { type: "string" },
+                    q: { type: "string" },
                 },
                 additionalProperties: false
             },
@@ -35,6 +41,7 @@ export function routeAssetTypes(fastify: FastifyInstance) {
                 skip: request.query.skip,
                 sort: request.query.sort,
                 filter: request.query.filter,
+                q: request.query.q,
             });
 
             const assetTypes = await AssetTypeResolver.getInstance().getAssetTypes({

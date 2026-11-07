@@ -10,6 +10,12 @@ import { EmbeddedDraggable, FieldDraggable, NewFieldDraggable } from './FieldDra
 import { StandaloneElementPalette } from '../layout/standaloneElements';
 import { placedReferenceHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
 
+/**
+ * @file Left-sidebar palette of the form designer and the document layout
+ * editor. It lists the existing fields, new field types, embedded layouts and
+ * standalone layout elements as drag cards.
+ */
+
 /** Left-sidebar palette: search + Existing/New tabs over draggable cards.
  *
  *  `mode`:
@@ -191,9 +197,9 @@ function ExistingFieldsList({
                 </>
             )}
 
-            {/* Standalone layout elements (text / display / view / timeline) —
-                always available, placed by `kind`. Centralised in
-                standaloneElements.tsx. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */}
+            {/* Standalone layout elements (text / display / view / timeline),
+                always available and placed by `kind`. The list lives in
+                standaloneElements.tsx. */}
             <StandaloneElementPalette />
         </Box>
     );

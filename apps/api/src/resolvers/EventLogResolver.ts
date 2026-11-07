@@ -1,5 +1,5 @@
 import _ from "lodash";
-import { hidType, parseContentType } from "herp-types";
+import { contentTypeOf, hidType, parseContentType } from "herp-types";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import type EventLog from "../system/eventLogs/EventLog.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
@@ -226,7 +226,7 @@ class EventLogResolver {
 
     /** The audience's read checker of a content type, built on first use. */
     private _readerOf(audience: IEventAudience, bundleName: string, entityName: string): PermissionChecker {
-        const type = `Content__${bundleName}__${entityName}`;
+        const type = contentTypeOf(bundleName, entityName);
         const known = audience.readers.get(type);
         if (known) {
             return known;

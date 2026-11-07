@@ -1,12 +1,14 @@
 import Mongoose from 'mongoose';
 
+/** @file Counts the billable users of the installation for the herp Cloud entitlement refresh. */
+
 type Db = Mongoose.mongo.Db;
 
 /** A cap far above any installation, so a broken count never reports an absurd number. */
 const MAX_REPORTED_USERS = 1_000_000;
 
 /**
- * The billable users the entitlement refresh reports (plan §8.1, §14): every user of the
+ * The billable users the entitlement refresh reports: every user of the
  * installation that is not deleted and not an app user (`userType` without `app`), each once. A
  * user without `userType` predates the field and counts as a person.
  *

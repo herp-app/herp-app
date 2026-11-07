@@ -41,7 +41,8 @@ import { FieldPresentationProvider, toFieldDesign, toLabelPlacement } from '../.
 
 /** Display-level metadata edits. A cleared presentation default is sent as null (an omitted key
  *  would keep the stored value), `hideEmptyFields` as true/false (the service normalises false). */
-type DisplayMetadataEdits = Omit<Partial<IDisplay>, 'defaultFieldDesign' | 'defaultLabelPlacement'> & {
+type DisplayMetadataEdits = Omit<Partial<IDisplay>, 'description' | 'defaultFieldDesign' | 'defaultLabelPlacement'> & {
+    description?: string | null;
     defaultFieldDesign?: FieldDesignMode | null;
     defaultLabelPlacement?: LabelPlacement | null;
 };
@@ -89,7 +90,8 @@ export function DisplayDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
             // Presentation defaults: the settings form omits an empty value, so
             // absent = cleared → null (an omitted key would keep the stored one).
             defaultFieldDesign: toFieldDesign(next.defaultFieldDesign) ?? null,

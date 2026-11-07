@@ -9,19 +9,18 @@ import { buildSlotElementField } from "./slotElementSchema.js";
 import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
 
 /**
- * @file System configurations of layouts: the `layouts` field hosts carry (layout reference plus
- * slot mappings with element, widget, read widget, framing, label placement and visibility
- * conditions, plus visibility groups) and the built-in layout templates (one/two/three columns,
- * sidebar right/left).
+ * @file System configurations of the layout module: the shared `layouts` field of forms and
+ * displays (layout reference plus slot mappings with element, widget, read widget, framing, label
+ * placement and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
+ * columns, sidebar right/left).
  */
-
 
 export default function layoutSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();
 
-    // The slot element — see notes/STANDALONE_LAYOUT_ELEMENTS.md. Shared
-    // factory keeps the InputDocumentDefault / DisplayDocumentDefault widget
-    // schemas in lock-step with the form/display `layouts[].slots[].element`.
+    // The slot element. The shared factory (slotElementSchema.ts) keeps the
+    // InputDocumentDefault / DisplayDocumentDefault widget schemas in
+    // lock-step with the form/display `layouts[].slots[].element`.
     const element = buildSlotElementField({ hid: "Field__block.708297ce48c577cbe7afae02" });
 
     // A Layout Field - can be used everywhere a layout is needed
@@ -169,7 +168,7 @@ export default function layoutSystemConfiguration () {
                     // Structural / shared conditional visibility (consumer-side).
                     // Each group carries one JSON-serialized IFilter and the node
                     // ids / slotIds it gates — nothing is written into the reusable
-                    // layout structure. See notes/LAYOUT_CONDITIONS_PLAN.md.
+                    // layout structure.
                     visibilityGroups: {
                         _hid: "Field__multiple.70c0000000000000000000c4",
                         type: "field",

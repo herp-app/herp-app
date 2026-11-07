@@ -1,6 +1,15 @@
 import type { IAppNodeConfiguration, IAppNodeEndpoint, IAppNodeRequest, IAppNodeResponse } from "herp-types";
-import { callerOf } from "herp-types/utils";
+import { callerOf, tenantOf, userTokenOf } from "herp-types/utils";
+import { runInTenant } from "herp-connect";
 import type HerpAppInstance from "./HerpAppInstance.js";
+
+/**
+ * @file The SDK's workflow node: declares an app node's contract, answers the
+ * engine protocol on its route, and runs the execute handler in the job's
+ * tenant — every herp call the handler makes goes there without being told.
+ * For an app granted actAsUser it hands the handler the job user's delegated
+ * token the core forwarded (`request.userToken`).
+ */
 
 /** The engine request as the execute handler sees it — config/inputs typed
  *  by the node author. */
@@ -13,6 +22,17 @@ export interface IAppNodeExecuteRequest<TConfig, TInputs> extends Omit<IAppNodeR
      * that writes on the user's behalf names this user as the author instead of itself.
      */
     caller?: string;
+    /**
+     * The tenant the job runs in, forwarded by the core under `x-tenant`. The handler runs in it:
+     * every herp-connect call inside goes to this tenant unless it names another (or `null` for
+     * the installation's default).
+     */
+    tenant?: string;
+    /** The delegated user token, for an app whose manifest asks for actAsUser and was granted it: valid
+     *  for the node's timeout plus a minute. `app.userConnector(request)` (or
+     *  `app.connector.asUser(request.userToken)`) acts as the job's user, with its data rights only.
+     *  Never put it into outputs, logs or prompts. */
+    userToken?: string;
 }
 
 export type AppNodeResult<TOutputs> = { outputs: TOutputs } | { async: true };
@@ -31,7 +51,8 @@ export type AppNodeResult<TOutputs> = { outputs: TOutputs } | { async: true };
  * is needed. A thrown handler error answers 500 and fails the workflow node.
  *
  * `request.idempotencyKey` is stable across re-runs of the same node in the
- * same job (runner reclaim) — deduplicate side effects with it.
+ * same job (runner reclaim), and distinct per pass of a loop container —
+ * deduplicate side effects with it.
  */
 export default class HerpAppNode<
     TInputs = Record<string, unknown>,
@@ -49,12 +70,16 @@ export default class HerpAppNode<
                     throw new Error(`App node "${this._configuration.name}" has no execute handler`);
                 }
                 const body = req.body;
-                const result = await this._onExecute({
+                const execute = this._onExecute;
+                const tenant = tenantOf(req.headers);
+                const result = await runInTenant(tenant, () => execute({
                     ...body,
                     config: (body.config ?? {}) as TConfig,
                     inputs: (body.inputs ?? {}) as TInputs,
                     caller: callerOf(req.headers),
-                });
+                    tenant,
+                    userToken: userTokenOf(req.headers),
+                }));
                 if ("async" in result && result.async) {
                     res.code(202).send({ async: true });
                     return;

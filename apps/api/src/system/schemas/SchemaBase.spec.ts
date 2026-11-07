@@ -3,6 +3,11 @@ import BaseCollection, { type IValues } from "../fields/BaseCollection.js";
 import FieldString from "../fields/fields/FieldString.js";
 import SchemaBase from "./SchemaBase.js";
 
+/**
+ * @file Unit tests of SchemaBase: building data, the definition, protecting and forbidding fields.
+ * A build finds a value by an own key only, so data with a key named "hasOwnProperty" builds too.
+ */
+
 class SchemaTest extends SchemaBase {}
 
 describe("Schema Base Tests", () => {
@@ -62,6 +67,19 @@ describe("Schema Base Tests", () => {
         expect(fieldSpy).toHaveBeenCalledTimes(2);
 
         fieldSpy.mockClear();
+    });
+
+    it("should build data and stored data that have an own key hasOwnProperty", () => {
+        const optionalString = (name: string) => new FieldString({type: "field", name, bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: name, optional: true});
+        const ownKeySchema = new SchemaTest("Field").setField("hasOwnProperty", optionalString("hasOwnProperty")).setField("text", optionalString("text"));
+
+        const created = ownKeySchema.build({hasOwnProperty: "own", text: "Text"});
+        const updated = ownKeySchema.build({text: "New"}, {hasOwnProperty: "stored", text: "Old"});
+
+        expect(Object.getOwnPropertyDescriptor(created.values, "hasOwnProperty")?.value).toBe("own");
+        expect(created.values.text).toBe("Text");
+        expect(Object.getOwnPropertyDescriptor(updated.values, "hasOwnProperty")?.value).toBe("stored");
+        expect(updated.values.text).toBe("New");
     });
 
     it("should forbidd a field", () => {

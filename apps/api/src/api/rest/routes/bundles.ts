@@ -3,11 +3,16 @@ import type { IBundle } from "../../../system/bundles/Bundle.js";
 import BundleResolver from "../../../resolvers/BundleResolver.js";
 import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
+/**
+ * @file REST routes of bundle configurations: list (with filter and free-text `q`),
+ * read, create, update and delete. Routes only call the BundleResolver.
+ */
+
 export function routeBundles(fastify: FastifyInstance) {
 
 
     // Login
-    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string, q: string }}>({
         method: 'GET',
         url: '/api/bundles',
         schema: {
@@ -26,6 +31,7 @@ export function routeBundles(fastify: FastifyInstance) {
                     skip: { type: "number" },
                     sort: { type: "string" },
                     filter: { type: "string" },
+                    q: { type: "string" },
                 },
                 additionalProperties: false
             },
@@ -36,6 +42,7 @@ export function routeBundles(fastify: FastifyInstance) {
                 skip: request.query.skip,
                 sort: request.query.sort,
                 filter: request.query.filter,
+                q: request.query.q,
             });
 
             const bundles = await BundleResolver.getInstance().getBundles({

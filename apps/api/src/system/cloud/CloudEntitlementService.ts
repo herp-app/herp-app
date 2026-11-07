@@ -13,11 +13,13 @@ import type { CloudStateChanges, ICloudEntitlementRecord, ICloudState } from './
 import { verifyCloudEntitlement } from './entitlementVerifier.js';
 import type { ICloudVerifiedEntitlement } from './entitlementVerifier.js';
 
+/** @file The herp Cloud entitlement: fetched with the user count, kept, verified offline and refreshed hourly and on demand. */
+
 /** What asked for a refresh. */
 export type CloudRefreshTrigger = 'boot' | 'claim' | 'connect' | 'push' | 'timer' | 'reconnect';
 
 export const CLOUD_ENTITLEMENT_TIMING = {
-    /** The regular refresh, hourly (plan §8.1)... */
+    /** The regular refresh, hourly... */
     refreshIntervalMs: 60 * 60 * 1000,
     /** ...give or take this much, so cores restarted together do not refresh together. */
     refreshJitterMs: 5 * 60 * 1000,
@@ -135,7 +137,7 @@ function describeFailure(error: unknown): string {
 
 /**
  * The entitlement: what herp Cloud grants this instance, fetched with the user count, kept, and
- * verified offline against the anchor (plan §8.1, §9.3).
+ * verified offline against the anchor.
  *
  * Refreshes run hourly while the instance is paired, and on demand: after the claim, after every
  * tunnel connect, on an `entitlement-changed` push, and when the operator reconnects. They run one

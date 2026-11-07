@@ -2,8 +2,13 @@ import type { IElementTimelineVariant, ITimeline } from 'herp-types';
 import { Box, MenuItem, TextField, Typography } from '@mui/material';
 import type IDataContextAdmin from '../../../IDataContextAdmin';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../../../../utils/helper';
+import { getHid, isHidOrTempId } from '../../../../../utils/helper';
 import { useDataContextById } from '../../../../../app/dataContext/DataContext';
+
+/**
+ * @file Settings panel of a placed timeline element. It picks the timeline from the timelines of the
+ * designed entity. Without an entity it lists all timelines.
+ */
 
 /**
  * Settings panel for the `timeline` slot-element variant. Unlike View/Display
@@ -22,7 +27,7 @@ export function TimelineElementSettings({
     const entityHid = adminContext?.entity ? getHid(adminContext.entity._hid ?? adminContext.entity) : '';
 
     // Filter timelines to the current entity's target when known.
-    const filter = isValidHid(entityHid)
+    const filter = isHidOrTempId(entityHid)
         ? JSON.stringify({ _hid: '', fields: { target: { $eq: entityHid } } })
         : undefined;
     const { data: timelines } = useConfiguration<{ data: ITimeline[]; length: number }>(
@@ -43,7 +48,7 @@ export function TimelineElementSettings({
                     label="Timeline"
                     value={options.some((t) => String(t._hid) === current) ? current : ''}
                     onChange={(e) => onChange({ ...value, timelineReference: e.target.value as IElementTimelineVariant['timelineReference'] })}
-                    helperText={isValidHid(entityHid)
+                    helperText={isHidOrTempId(entityHid)
                         ? 'Timelines targeting this entity'
                         : 'All timelines (no entity context)'}
                 >

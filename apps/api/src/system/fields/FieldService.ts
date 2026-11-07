@@ -12,7 +12,8 @@ import fieldsList from "./fields/index.js";
 import SchemaBase from "../schemas/SchemaBase.js";
 import ValidationError from "../schemas/ValidationError.js";
 import _ from 'lodash';
-import { consoleError, consoleLog } from "../utils/helper.js";
+import { consoleError } from "../utils/helper.js";
+import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
@@ -23,8 +24,9 @@ import { registerFieldService } from "./fieldServiceAccessor.js";
 import { rebuildRegistry } from "../configurations/ConfigurationUtils.js";
 
 /**
- * @file The field registry: loads the field configurations, creates, updates and deletes fields
- * (through migrations) and refreshes the content schemas of the entities using a changed field.
+ * @file The field registry: loads the field configurations (a field that does not validate, and
+ * one built from it, is left out and reported in the system log), creates, updates and deletes
+ * fields (through migrations) and refreshes the content schemas of the entities using a changed field.
  */
 
 /**
@@ -36,6 +38,9 @@ class FieldService {
     private static instance: FieldService;
 
     private fields: Array<Field> = [];
+
+    /** The field configurations the running init() left out, by hid: their name and why. */
+    private _refused = new Map<string, { name: string; reason: string }>();
 
     public static getInstance(): FieldService {
         if (!FieldService.instance) {
@@ -89,6 +94,7 @@ class FieldService {
         // Then try all elements in the "try later" Array till the array is empty. If the array is not empty after X attempts then throw an error.
 
         const tryAgain: Array<{configuration: IValues, tries: number, lastError?: Error}> = [];
+        this._refused.clear();
         for (const configuration of configFields) {
             try {
                 this._setField(configuration as IFields);
@@ -101,6 +107,16 @@ class FieldService {
         const maxTries = 100;
         while (tryAgain.length > 0) {
             tryAgain.forEach((nextTry, index) => {
+                // A field built from a refused one — the items of a multiple — waits for something
+                // that never loads. It is left out like the refused field, which does not stop the
+                // boot either, instead of failing it after the last try as a loading-order problem.
+                const refusedDependency = this._refusedDependencyOf(nextTry.configuration);
+                if (refusedDependency) {
+                    tryAgain.splice(index, 1);
+                    this._refuse(nextTry.configuration, `it is built from the field "${refusedDependency.name}", which is not loaded`);
+                    return;
+                }
+
                 if (nextTry.tries > maxTries) {
                     // reached max tries. Delete form array and log error
                     tryAgain.splice(index, 1);
@@ -159,11 +175,47 @@ class FieldService {
             }
         } catch (e) {
             if (e instanceof ValidationError) {
-                consoleLog(`The configuration ${fieldConfiguration.name} is not valid`, e);
+                this._refuse(fieldConfiguration, e.message);
             } else {
                 throw e;
             }
         }
+    }
+
+
+    /**
+     * Leave a field configuration out of the registry. Its entity then has no content schema, which
+     * ContentService reports — but the cause is this field, so it goes to the system log under the
+     * field's name, not only to the console.
+     */
+    private _refuse(configuration: IValues, reason: string): void {
+        const name = String(configuration.name ?? configuration._hid ?? "");
+        if (typeof configuration._hid === "string") {
+            this._refused.set(configuration._hid, { name, reason });
+        }
+        SystemLogMessageService.getInstance().log({
+            message: `The field "${name}" is not loaded: ${reason}`,
+            variant: "error",
+            source: "server",
+            category: "administration",
+            readableOnUi: false,
+        });
+    }
+
+
+    /** The refused field a configuration is built from by hid: the items of a multiple, the fields of a document. */
+    private _refusedDependencyOf(configuration: IValues): { name: string; reason: string } | undefined {
+        const fields = configuration.fields;
+        const candidates = [configuration.items, ...(fields && typeof fields === "object" ? Object.values(fields) : [])];
+        for (const candidate of candidates) {
+            if (typeof candidate === "string" || candidate instanceof String) {
+                const refused = this._refused.get(String(candidate));
+                if (refused) {
+                    return refused;
+                }
+            }
+        }
+        return undefined;
     }
 
 

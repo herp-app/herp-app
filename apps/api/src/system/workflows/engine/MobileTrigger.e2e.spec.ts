@@ -37,7 +37,8 @@ import EventLogService from "../../eventLogs/EventLogService.js";
  * @file End-to-end tests of the mobile trigger: starting via the mobile source, the card list
  * filtered by the execute chain (keys, disabled workflows, missing bundles, ambiguous yml keys),
  * label/description/icon fallbacks and sort order, save-time key validation, resolver-only
- * permission registration, and the populated icon/color widgets of `GET /api/workflows/nodeTypes`.
+ * permission registration, and the populated icon/color widgets of `GET /api/workflows/nodeTypes`
+ * (input widgets, as an app node's prompt input carries them, too).
  */
 
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
@@ -367,6 +368,26 @@ describe("Mobile trigger e2e", () => {
         expect(String((color as IFieldWidget).widgetType)).toBe("FieldWidgetType.67ce1a01b3f4e7a1c0d5e003");
         // Fields without a widget stay untouched.
         expect(mobile?.configurationSchema?.key?.defaultInputWidget).toBeUndefined();
+    });
+
+    it("getNodeTypes delivers input widgets as widget objects too (an app node's prompt input)", async () => {
+        const descriptor = {
+            id: "workflow/app/test.herp.app/nodes/prompt",
+            inputSchema: {
+                prompt: { _hid: "workflowNodeField.prompt", type: "field", bundle: "Bundle.x", name: "prompt", label: "Prompt",
+                    fieldType: "string", defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e020" },
+            },
+        } as unknown as INodeTypeDescriptor;
+        const spy = jest.spyOn(NodeTypeService.getInstance(), "getNodeTypeDescriptors").mockReturnValue([descriptor]);
+        try {
+            const nodeTypes = await WorkflowResolver.getInstance().getNodeTypes(privilegedUser());
+            const prompt = nodeTypes.data[0].inputSchema?.prompt?.defaultInputWidget as IFieldWidget | string | undefined;
+            expect(typeof prompt).toBe("object");
+            expect(String((prompt as IFieldWidget).widgetType)).toBe("FieldWidgetType.67ce1a01b3f4e7a1c0d5e001");
+            expect(nodeTypes.data[0].configurationSchema).toBeUndefined();
+        } finally {
+            spy.mockRestore();
+        }
     });
     // ── Over the real REST stack ───────────────────────────────────────
 

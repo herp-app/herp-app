@@ -11,11 +11,11 @@ import { useAppWidgetType } from "./useAppWidgetType";
 import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "../fieldPresentation";
 
 /**
- * @file Display side of app-provided widget types: loads the widget bundle of a type hid the static
- * registry does not know, renders it inside the host's label and framing (`FieldDisplayLabel`), and
- * falls back to the field's default display widget with a notice when the app cannot serve it. The
- * type record's label-placement default applies here, because it is known only once the record loads
- * (re-provided as the field's resolved placement through `FieldPresentationScope`).
+ * @file `AppWidgetDisplay`: the display widget of an app-provided widget type. It loads the widget
+ * bundle from its app, renders it inside the host's label and framing (`FieldDisplayLabel`), and
+ * falls back to the field's default display widget with a notice saying why when the app cannot
+ * serve it. The type record's label-placement default applies here, because it is known only once
+ * the record loads (re-provided as the field's resolved placement through `FieldPresentationScope`).
  */
 
 type Props = IFieldsDisplayWidgetProps<unknown>;
@@ -74,6 +74,13 @@ export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }
 
     if (loading) {
         return <Skeleton variant="text" />;
+    }
+    if (!record) {
+        // The registry does not know the type: say so — a silent fallback looks like a broken widget.
+        return <>
+            <AppWidgetNotice kind="unknown" />
+            <Fallback {...widgetProps} />
+        </>;
     }
     if (!source) {
         return <Fallback {...widgetProps} />;

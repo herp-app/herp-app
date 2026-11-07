@@ -1,0 +1,7 @@
+_hid: Field__string.6adbdc4a3b356720712f2929
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailSubject
+label: Subject
+optional: true

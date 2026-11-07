@@ -38,9 +38,9 @@ export function useWorkflowNodeTrace(nodeId: string): NodeTraceInfo | undefined 
 }
 
 /**
- * Loads and provides ONE job's trace to the canvas + sidebar. Two data
- * sources behind the same render model (plan: SharedDocument instead of
- * REST polling):
+ * Loads and provides ONE job's trace to the canvas + sidebar. Live jobs use
+ * a SharedDocument instead of REST polling. Two data sources feed the same
+ * render model:
  *   - every job is fetched ONCE via REST (`/workflows/jobs/:jobId`) — for
  *     finished jobs that is the whole story;
  *   - jobs that are still active (pending/running/suspended) additionally

@@ -11,9 +11,9 @@ import { presentation } from 'herp-context';
 import type { PresentationValues } from '../../app/dataContext/presentationContext';
 
 /**
- * @file Conditional-visibility runtime for layouts (see
- * notes/LAYOUT_CONDITIONS_PLAN.md). All visibility lives on the consumer
- * `ILayoutConfiguration` — never in the reusable `ILayout` structure:
+ * @file Conditional-visibility runtime for layouts. All visibility lives on
+ * the consumer `ILayoutConfiguration` — never in the reusable `ILayout`
+ * structure:
  *
  *  - **Structural / shared** — `config.visibilityGroups`: each group's filter
  *    gates the node `id`s / `slotId`s it lists. Resolved here into a

@@ -6,7 +6,7 @@ import * as Colors from '@mui/material/colors';
 
 /**
  * @file Shared web helpers: type checks, labels of documents, hid helpers (the web entry point of
- * the herp-types hid module: `getHid`, `isValidHid`, `parseContentType`), deep omit/iterate, colors
+ * the herp-types hid module: `getHid`, `isHidOrTempId`, `parseContentType`), deep omit/iterate, colors
  * and checksums.
  */
 
@@ -72,7 +72,7 @@ export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = 
             const value = (item as Record<string, unknown>)[key];
             if (typeof value !== "string") continue;
             if (value.length === 0) continue;
-            if (isValidHid(value)) continue;
+            if (isHidOrTempId(value)) continue;
             return key;
         }
 }
@@ -137,8 +137,8 @@ export const getLabel = (item: IValues, labelField?: string, separator: string =
  * Returns `""` for shapes that don't carry an extractable hid (e.g.
  * `undefined`, plain `{}`, numbers) — callers can guard with
  * `getHid(x) || undefined` when they need to distinguish "no hid" from
- * "empty string". `isValidHid` is the stricter cousin for "is this a
- * fully-formed hid".
+ * "empty string". `isHidOrTempId` is the stricter cousin. It checks the
+ * hid shape, but it also lets the designer's temp ids through.
  *
  * The web entry point of herp-types' `getHid` (the hid module owns the
  * implementation; CLAUDE.md: stringify hid values with this function).
@@ -146,20 +146,22 @@ export const getLabel = (item: IValues, labelField?: string, separator: string =
 export { getHid };
 
 /**
- * Is `value` a fully-formed herp content hid? Hids look like
- * `<TypePrefix>.<24-char hex objectId>` — e.g. `Field__string.6179165c20…`
- * or `Content__bundle__entity.68d521ab…`. Partial / typed-in-progress
- * strings (`Field__string.abc`, `Content`) come back `false`.
+ * Is `value` a full hid or a temp id of the designer? A hid looks like
+ * `<TypePrefix>.<24-char hex objectId>`, for example `Field__string.6179165c20…`
+ * or `Content__bundle__entity.68d521ab…` (see `isHid`). A temp id is any string
+ * that starts with `__tmp_` or `__sim_`. The designer gives `__tmp_` ids to
+ * records it has not saved yet, and its dry run save hands out `__sim_` ids.
+ * Every other string gives `false`, also a partial or half-typed one
+ * (`Field__string.abc`, `Content`).
  *
- * Used by network-fetch sites that don't want to fire requests against
- * half-typed hids (results in 500 / 404 noise + risks unmount races when
- * the briefly-returned `undefined` from the query toggles the renderer's
- * tree shape).
+ * Fetch sites use it so that they send no request for a half-typed hid. Such a
+ * request gives 500 or 404 noise. It can also cause unmount races when the
+ * query briefly returns `undefined` and the renderer changes its tree shape.
+ * A temp id passes too, so these sites do not filter it out.
  */
-export function isValidHid(value: unknown): value is string {
+export function isHidOrTempId(value: unknown): value is string {
     if (typeof value !== 'string' || !value) return false;
-    // Allow tempHids the designer uses (`__tmp_…` / `__sim_…`) — those go
-    // through their own resolution path, not REST.
+    // The designer's temp ids (`__tmp_…` and `__sim_…`) pass as well.
     if (value.startsWith('__tmp_') || value.startsWith('__sim_')) return true;
     return isHid(value);
 }

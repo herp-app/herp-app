@@ -1,10 +1,15 @@
-import type { ISchema } from "../schemas/ISchema.js";
+import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IFilter } from "./Filter.js";
 import Schema from "../schemas/Schema.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Filter from "./Filter.js";
 import type FilterSchema from "./FilterSchema.js";
 import { getFiltersForField } from "./FilterUtils.js";
+
+/**
+ * @file The schema of a filter form. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 
 class FilterFormSchema extends Schema {
@@ -104,8 +109,8 @@ class FilterFormSchema extends Schema {
     }
 
 
-    build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
-        const filterValues = super.build(data, dataBeforeUpdate);
+    build(data: IFilter, dataBeforeUpdate?: IFilter, options?: ISchemaValidationOptions): Filter {
+        const filterValues = super.build(data, dataBeforeUpdate, options);
         return new Filter(filterValues.values as IFilter, this as unknown as FilterSchema);
     }
 }

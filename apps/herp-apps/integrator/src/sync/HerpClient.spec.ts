@@ -1,5 +1,11 @@
 import { describe, it, expect } from "@jest/globals";
+import { contentTypeOf, toHid } from "herp-types";
 import { createHerpClientFromApp, type IHerpConnectorLike, type IHerpRest } from "./HerpClient.js";
+
+/**
+ * @file Covers `createHerpClientFromApp`. A fake connector records the calls the specs check, so
+ * they can see which content and rest calls the client makes and what it gives back.
+ */
 
 interface RecordedCall {
     method: string;
@@ -38,7 +44,7 @@ function buildFakeConnector(): { connector: IHerpConnectorLike; calls: RecordedC
                 calls.push({ method: "content.listRaw", path: `${bundle}/${entity}`, body: opts });
                 return {
                     data: [
-                        { _hid: `Content__${bundle}__${entity}.1`, averpId: 7, title: "Flat Doc" },
+                        { _hid: toHid(contentTypeOf(bundle, entity), "1"), averpId: 7, title: "Flat Doc" },
                     ],
                 };
             },
@@ -52,7 +58,7 @@ function buildFakeConnector(): { connector: IHerpConnectorLike; calls: RecordedC
                 return { _hid: hid, ...values, computed: "by-server" };
             },
             async create(bundle, entity, values) {
-                return { _hid: `Content__${bundle}__${entity}.1`, values, async save() {} };
+                return { _hid: toHid(contentTypeOf(bundle, entity), "1"), values, async save() {} };
             },
             async delete(hid) {
                 calls.push({ method: "content.delete", path: hid });

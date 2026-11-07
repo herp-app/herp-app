@@ -3,6 +3,7 @@ import type { IAppIcon, IAppInstallationData, IAppReleaseImage } from "../IApp.j
 import type { IAppMigration } from "../IMigration.js";
 import type { IAppRelease } from "../IAppRelease.js";
 import type { IAppManifest } from "../IAppManifest.js";
+import { hidPattern } from "../hid/index.js";
 
 /**
  * @file What an app says it is, read from the files it ships.
@@ -253,8 +254,8 @@ export const APP_NAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,31}$/;
 const NAME_PATTERN = APP_NAME_PATTERN;
 
 /** The two identities a manifest carries, in the only shape the core mints them in. */
-const HID_PATTERN = /^App\.[0-9a-f]{24}$/;
-const BUNDLE_PATTERN = /^Bundle\.[0-9a-f]{24}$/;
+const APP_HID_PATTERN = hidPattern("App");
+const BUNDLE_HID_PATTERN = hidPattern("Bundle");
 
 /**
  * Semantic version, MAJOR.MINOR.PATCH with optional pre-release/build. Checked at authoring time
@@ -374,6 +375,21 @@ function assertIngress(manifest: IAppManifest, source: string): void {
 
 
 /**
+ * What `actAsUser` has to look like: a yml boolean, or left out.
+ *
+ * The flag asks the operator to let the app act as the user it works for, so a value that only
+ * looks like a yes must fail at the author's startup rather than be read either way — js-yaml 4
+ * reads `yes` and `"true"` as strings.
+ */
+function assertActAsUser(manifest: IAppManifest, source: string): void {
+    const value: unknown = manifest.actAsUser;
+    if (value !== undefined && typeof value !== 'boolean') {
+        throw new Error(`"${source}": actAsUser must be true or false — "${String(value)}" is neither.`);
+    }
+}
+
+
+/**
  * Validate what a manifest says, whichever way its content was obtained.
  *
  * `source` only ever appears in the error messages — it is the path or image the content came from,
@@ -400,16 +416,17 @@ export function parseManifest(content: string, source: string): IAppManifest {
     if (!NAME_PATTERN.test(manifest.name)) {
         throw new Error(`"${source}": name "${manifest.name}" is not usable — lowercase letters, digits, "_", ".", "-", starting with a letter or digit, at most 32 characters. It becomes the container name and a folder name.`);
     }
-    if (!HID_PATTERN.test(String(manifest.hid))) {
+    if (!APP_HID_PATTERN.test(String(manifest.hid))) {
         throw new Error(`"${source}": hid "${manifest.hid}" is not an app id — expected "App." followed by 24 hex characters.`);
     }
-    if (!BUNDLE_PATTERN.test(String(manifest.bundle))) {
+    if (!BUNDLE_HID_PATTERN.test(String(manifest.bundle))) {
         throw new Error(`"${source}": bundle "${manifest.bundle}" is not a bundle id — expected "Bundle." followed by 24 hex characters.`);
     }
     if (!SEMVER_PATTERN.test(manifest.version)) {
         throw new Error(`"${source}": version "${manifest.version}" is not semantic (MAJOR.MINOR.PATCH). Updates, migrations and release notes are all keyed by it — a version the core cannot compare silently disables all three.`);
     }
     assertIngress(manifest, source);
+    assertActAsUser(manifest, source);
 
     return manifest;
 }
@@ -474,6 +491,9 @@ export function installationDataFromManifest(
         configurations: [...(manifest.configurations ?? []), ...area('config', parseConfigurations)],
         migrations,
         releases: [...(manifest.releases ?? []), ...area('releases', parseReleases)],
+        // Inside the consented payload, so the operator's review covers it; only when asked for, so
+        // the digest of every app that does not ask stays what it was.
+        ...(manifest.actAsUser === true ? { actAsUser: true } : {}),
     };
 }
 
@@ -514,7 +534,7 @@ export function parseConfigurations(files: Array<IAppFile>): NonNullable<IAppIns
 /**
  * The migrations an app ships, in filename order.
  *
- * Keeping these as plain yml files — the exact output of `capture-bundle` — means an app author
+ * These stay plain yml files, the exact output of `export-bundle-migration`. So an app author
  * can copy, move and diff them like any other configuration file instead of maintaining a generated
  * blob inside the source. Filename order is preserved so several migrations of one version keep
  * their sequence; ordering *between* versions is the core's job, which compares them as semver.

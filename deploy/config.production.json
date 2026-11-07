@@ -40,5 +40,8 @@
     "keyPath": "keys/cloud/instance.pem",
     "dataPath": "data/cloud",
     "auditRetentionDays": 90
+  },
+  "secrets": {
+    "keyPath": "secrets/keyring.json"
   }
 }

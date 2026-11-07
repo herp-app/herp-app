@@ -2,14 +2,44 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import * as os from 'os';
 import * as yaml from 'js-yaml';
+import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
+import { hidPattern } from 'herp-types';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
+import type { MigrationActionMethods } from './MigrationAdapter.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
+import { fixtureHid } from '../../../test/configTree/configTree.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
- * @file Specs of the yml-writing migration adapter: entity, field, workflow and host-config
- * operations write only populated keys, delete cleared ones, and `changeKind` tells a create from
- * an update from a no-op (incl. the host presentation defaults of forms and displays).
+ * @file Tests of ConfigMigrationAdapter on a temp configuration tree: the entity, field and workflow
+ * writers, which the built-in types' ensure and remove reach through `run`, the entity and field
+ * instructions, setDefault and the change detection per action; and, with probe descriptors in
+ * ConfigTypeRegistry, the registry-driven `supports`, `run` and `changeKind` — the built-in timeline
+ * written through `run` to the bytes and change kinds pinned here (a cleared description
+ * deletes its key), the built-in counter, a type only the registry knows, a registered
+ * type's remove keeping the switch's detector, a config type's actions unsupported without its
+ * descriptor, and the "no implementation" error for the rest. And every registered type's ensure and
+ * remove and every entity or field instruction refused before it writes anything when its bundle,
+ * the name of the document it writes or renames to, a translation's language or the key a field
+ * docks under is no config name (`sub/probe` among them, which once failed half-way with ENOENT) —
+ * a dock refusing exactly the keys removeField refuses as names — while names of letters, digits,
+ * `_` and `-` are written. A standalone field rewritten with a shorter or an emptied list replaces
+ * the stored list, it is not merged into it.
  */
 
+
+/** A config yml as read back: the keys the assertions reach typed, every other one unknown. */
+interface IConfigYaml {
+    _hid: string;
+    type: string;
+    bundle: string;
+    name: string;
+    label: string;
+    fields: Record<string, string>;
+    [key: string]: unknown;
+}
 
 const TEST_BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
 const TEST_ENTITY_HID = 'Entity.bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -109,25 +139,25 @@ describe('ConfigMigrationAdapter', () => {
     describe('ensureEntity', () => {
 
         it('should create bundle and entity when neither exists', async () => {
-            await adapter.ensureEntity({ name: 'article', bundle: 'shop', label: 'Article' });
+            await adapter.run('ensureEntity', { name: 'article', bundle: 'shop', label: 'Article' });
 
             // Bundle should be created
             const bundlePath = Path.join(tmpDir, 'shop', 'shop.bundle.yml');
             expect(Fs.existsSync(bundlePath)).toBe(true);
-            const bundle = readYaml<any>(bundlePath);
+            const bundle = readYaml<IConfigYaml>(bundlePath);
             expect(bundle.type).toBe('bundle');
             expect(bundle.name).toBe('shop');
-            expect(bundle._hid).toMatch(/^Bundle\.[a-f0-9]{24}$/);
+            expect(bundle._hid).toMatch(hidPattern('Bundle'));
 
             // Entity should be created
             const entityPath = Path.join(tmpDir, 'shop', 'entities', 'article.entity.yml');
             expect(Fs.existsSync(entityPath)).toBe(true);
-            const entity = readYaml<any>(entityPath);
+            const entity = readYaml<IConfigYaml>(entityPath);
             expect(entity.type).toBe('entity');
             expect(entity.name).toBe('article');
             expect(entity.label).toBe('Article');
             expect(entity.bundle).toBe(bundle._hid);
-            expect(entity._hid).toMatch(/^Entity\.[a-f0-9]{24}$/);
+            expect(entity._hid).toMatch(hidPattern('Entity'));
             expect(entity.fields).toEqual({});
         });
 
@@ -135,9 +165,9 @@ describe('ConfigMigrationAdapter', () => {
         it('should create entity when bundle already exists', async () => {
             await createBundle(tmpDir, 'masterdata');
 
-            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', label: 'Product' });
+            await adapter.run('ensureEntity', { name: 'product', bundle: 'masterdata', label: 'Product' });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'entities', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'entities', 'product.entity.yml'));
             expect(entity.name).toBe('product');
             expect(entity.bundle).toBe(TEST_BUNDLE_HID);
         });
@@ -147,7 +177,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, { title: TEST_FIELD_HID });
 
-            await adapter.ensureEntity({
+            await adapter.run('ensureEntity', {
                 name: 'product',
                 bundle: 'masterdata',
                 label: 'Changed Label',
@@ -169,9 +199,9 @@ describe('ConfigMigrationAdapter', () => {
         it('should delete a cleared optional key rather than storing it empty', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product');
-            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', description: 'Temporary' });
+            await adapter.run('ensureEntity', { name: 'product', bundle: 'masterdata', description: 'Temporary' });
 
-            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', description: '' });
+            await adapter.run('ensureEntity', { name: 'product', bundle: 'masterdata', description: '' });
 
             const entity = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity).not.toHaveProperty('description');
@@ -181,14 +211,14 @@ describe('ConfigMigrationAdapter', () => {
         it('should include description when provided', async () => {
             await createBundle(tmpDir, 'masterdata');
 
-            await adapter.ensureEntity({
+            await adapter.run('ensureEntity', {
                 name: 'article',
                 bundle: 'masterdata',
                 label: 'Article',
                 description: 'Products in the shop',
             });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'entities', 'article.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'entities', 'article.entity.yml'));
             expect(entity.description).toBe('Products in the shop');
         });
     });
@@ -201,7 +231,7 @@ describe('ConfigMigrationAdapter', () => {
 
             await adapter.createEntity({ name: 'customer', bundle: 'masterdata', label: 'Customer' });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'entities', 'customer.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'entities', 'customer.entity.yml'));
             expect(entity.name).toBe('customer');
             expect(entity.type).toBe('entity');
         });
@@ -235,7 +265,7 @@ describe('ConfigMigrationAdapter', () => {
             const entityPath = Path.join(tmpDir, 'masterdata', 'product.entity.yml');
             expect(Fs.existsSync(entityPath)).toBe(true);
 
-            await adapter.removeEntity({ name: 'product', bundle: 'masterdata' });
+            await adapter.run('removeEntity', { name: 'product', bundle: 'masterdata' });
 
             expect(Fs.existsSync(entityPath)).toBe(false);
         });
@@ -247,7 +277,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
 
             await expect(
-                adapter.removeEntity({ name: 'nonexistent', bundle: 'masterdata' }),
+                adapter.run('removeEntity', { name: 'nonexistent', bundle: 'masterdata' }),
             ).resolves.toBeUndefined();
         });
     });
@@ -261,7 +291,7 @@ describe('ConfigMigrationAdapter', () => {
 
             await adapter.renameEntity({ from: 'product', to: 'article', bundle: 'masterdata' });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.name).toBe('article');
         });
 
@@ -277,7 +307,7 @@ describe('ConfigMigrationAdapter', () => {
                 label: 'New Label',
             });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.label).toBe('New Label');
         });
 
@@ -298,7 +328,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product');
 
-            await adapter.ensureField({
+            await adapter.run('ensureField', {
                 entity: 'product',
                 name: 'title',
                 bundle: 'masterdata',
@@ -309,13 +339,13 @@ describe('ConfigMigrationAdapter', () => {
             // Field file should be created
             const fieldPath = Path.join(tmpDir, 'masterdata', 'fields', 'title.field.yml');
             expect(Fs.existsSync(fieldPath)).toBe(true);
-            const field = readYaml<any>(fieldPath);
+            const field = readYaml<IConfigYaml>(fieldPath);
             expect(field.name).toBe('title');
             expect(field.fieldType).toBe('string');
-            expect(field._hid).toMatch(/^Field__string\.[a-f0-9]{24}$/);
+            expect(field._hid).toMatch(hidPattern('Field__string'));
 
             // Entity should reference the field
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.title).toBe(field._hid);
         });
 
@@ -326,7 +356,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createField(tmpDir, 'masterdata', 'status', 'string');
 
-            await expect(adapter.ensureField({
+            await expect(adapter.run('ensureField', {
                 name: 'status',
                 bundle: 'masterdata',
                 fieldType: 'string',
@@ -335,7 +365,7 @@ describe('ConfigMigrationAdapter', () => {
             })).rejects.toThrow(/different id/);
 
             // The operator's file is untouched.
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'status.field.yml'));
+            const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'status.field.yml'));
             expect(field._hid).toBe(TEST_FIELD_HID);
         });
 
@@ -356,7 +386,7 @@ describe('ConfigMigrationAdapter', () => {
                 bundle: 'masterdata',
             });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields).toEqual({ renamedTitle: TEST_FIELD_HID });
 
             expect(await adapter.changeKind('ensureFieldInEntity', {
@@ -369,6 +399,42 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
+        // A field update writes its whole definition: a list narrowed in the field editor has to
+        // reach the yml shorter, or emptied, not merged into the stored one.
+        it('rewrites a standalone field with a shorter or an emptied list', async () => {
+            const linkHid = 'Field__referenceMultiple.dddddddddddddddddddddddd';
+            const linkPath = Path.join(tmpDir, 'masterdata', 'link.field.yml');
+            await createBundle(tmpDir, 'masterdata');
+            await writeYaml(linkPath, {
+                _hid: linkHid,
+                type: 'field',
+                fieldType: 'referenceMultiple',
+                bundle: TEST_BUNDLE_HID,
+                name: 'link',
+                label: 'Link',
+                references: [{ type: 'Content__crm__customers', path: 'name' }, { type: 'Content__sales__orders' }],
+            });
+            const params = (references: Array<{ type: string; path?: string }>) => ({
+                name: 'link',
+                bundle: 'masterdata',
+                bundleHid: TEST_BUNDLE_HID,
+                fieldType: 'referenceMultiple',
+                label: 'Link',
+                _hid: linkHid,
+                references,
+            });
+
+            expect(await adapter.changeKind('ensureField', params([{ type: 'Content__sales__orders' }]))).toBe('update');
+            await adapter.run('ensureField', params([{ type: 'Content__sales__orders' }]));
+            expect(readYaml<{ references?: unknown }>(linkPath).references).toEqual([{ type: 'Content__sales__orders' }]);
+
+            expect(await adapter.changeKind('ensureField', params([]))).toBe('update');
+            await adapter.run('ensureField', params([]));
+            expect(readYaml<{ references?: unknown }>(linkPath).references).toEqual([]);
+            expect(await adapter.changeKind('ensureField', params([]))).toBe('unchanged');
+        });
+
+
         it('should skip if field already exists (idempotent)', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createField(tmpDir, 'masterdata', 'title', 'string');
@@ -377,7 +443,7 @@ describe('ConfigMigrationAdapter', () => {
             });
 
             // Should not throw
-            await adapter.ensureField({
+            await adapter.run('ensureField', {
                 entity: 'product',
                 name: 'title',
                 bundle: 'masterdata',
@@ -386,7 +452,7 @@ describe('ConfigMigrationAdapter', () => {
             });
 
             // Entity should still have original field reference
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.title).toBe(TEST_FIELD_HID);
         });
     });
@@ -407,16 +473,16 @@ describe('ConfigMigrationAdapter', () => {
             });
 
             // Field file
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'fields', 'price.field.yml'));
+            const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'fields', 'price.field.yml'));
             expect(field.type).toBe('field');
             expect(field.fieldType).toBe('number');
             expect(field.name).toBe('price');
             expect(field.label).toBe('Price');
             expect(field.bundle).toBe(TEST_BUNDLE_HID);
-            expect(field._hid).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+            expect(field._hid).toMatch(hidPattern('Field__number'));
 
             // Entity updated
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.price).toBe(field._hid);
         });
 
@@ -439,7 +505,7 @@ describe('ConfigMigrationAdapter', () => {
                 fieldType: 'string',
                 label: 'Title',
             });
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.title).toBe(TEST_FIELD_HID);
 
             // Same hid — the very field, tolerated the same way.
@@ -480,7 +546,7 @@ describe('ConfigMigrationAdapter', () => {
                 default: true,
             });
 
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'fields', 'active.field.yml'));
+            const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'fields', 'active.field.yml'));
             expect(field.optional).toBe(true);
             expect(field.defaultValue).toBe(true);
         });
@@ -496,7 +562,7 @@ describe('ConfigMigrationAdapter', () => {
                 title: TEST_FIELD_HID,
             });
 
-            await adapter.removeField({
+            await adapter.run('removeField', {
                 entity: 'product',
                 name: 'title',
                 bundle: 'masterdata',
@@ -506,7 +572,7 @@ describe('ConfigMigrationAdapter', () => {
             expect(Fs.existsSync(Path.join(tmpDir, 'masterdata', 'title.field.yml'))).toBe(false);
 
             // Entity should no longer reference the field
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.title).toBeUndefined();
         });
 
@@ -517,7 +583,7 @@ describe('ConfigMigrationAdapter', () => {
             await createEntity(tmpDir, 'masterdata', 'product');
 
             await expect(
-                adapter.removeField({
+                adapter.run('removeField', {
                     entity: 'product',
                     name: 'nonexistent',
                     bundle: 'masterdata',
@@ -545,12 +611,12 @@ describe('ConfigMigrationAdapter', () => {
             });
 
             // Field YAML should be updated
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'title.field.yml'));
+            const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'title.field.yml'));
             expect(field.name).toBe('headline');
             expect(field.label).toBe('Headline');
 
             // Entity should reference with new key
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.title).toBeUndefined();
             expect(entity.fields.headline).toBe(TEST_FIELD_HID);
         });
@@ -610,13 +676,13 @@ describe('ConfigMigrationAdapter', () => {
                 to: 'number',
             });
 
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
+            const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
             expect(field.fieldType).toBe('number');
-            expect(field._hid).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+            expect(field._hid).toMatch(hidPattern('Field__number'));
             expect(field._hid).not.toBe(TEST_FIELD_HID);
 
             // Entity should reference new HID
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.price).toBe(field._hid);
         });
 
@@ -658,10 +724,10 @@ describe('ConfigMigrationAdapter', () => {
                 to: 'string',
             });
 
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
+            const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
             expect(field.fieldType).toBe('string');
             expect(field._hid).toBe(TEST_FIELD_HID);
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.price).toBe(TEST_FIELD_HID);
         });
     });
@@ -839,10 +905,10 @@ describe('ConfigMigrationAdapter', () => {
                 });
                 const displayPath = Path.join(tmpDir, 'masterdata', 'myDisplay.display.yml');
 
-                await adapter.ensureDisplay({ ...params, defaultFieldDesign: 'fact', defaultLabelPlacement: 'left', hideEmptyFields: true });
+                await adapter.run('ensureDisplay', { ...params, defaultFieldDesign: 'fact', defaultLabelPlacement: 'left', hideEmptyFields: true });
                 expect(readYaml<Record<string, unknown>>(displayPath)).toMatchObject({ defaultFieldDesign: 'fact', defaultLabelPlacement: 'left', hideEmptyFields: true });
 
-                await adapter.ensureDisplay({ ...params, defaultFieldDesign: null, defaultLabelPlacement: null, hideEmptyFields: null });
+                await adapter.run('ensureDisplay', { ...params, defaultFieldDesign: null, defaultLabelPlacement: null, hideEmptyFields: null });
                 const cleared = readYaml<Record<string, unknown>>(displayPath);
                 expect(cleared).not.toHaveProperty('defaultFieldDesign');
                 expect(cleared).not.toHaveProperty('defaultLabelPlacement');
@@ -1051,7 +1117,7 @@ describe('ConfigMigrationAdapter', () => {
                 default: false,
             });
 
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'active.field.yml'));
+            const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'active.field.yml'));
             expect(field.defaultValue).toBe(false);
         });
 
@@ -1101,7 +1167,7 @@ describe('ConfigMigrationAdapter', () => {
         it('ensureWorkflow creates the yml with only populated keys', async () => {
             await createBundle(tmpDir, 'masterdata');
 
-            await adapter.ensureWorkflow({
+            await adapter.run('ensureWorkflow', {
                 name: 'stockbooking',
                 bundle: 'masterdata',
                 bundleHid: TEST_BUNDLE_HID,
@@ -1135,7 +1201,7 @@ describe('ConfigMigrationAdapter', () => {
                 nodes: NODES,
             });
 
-            await adapter.ensureWorkflow({
+            await adapter.run('ensureWorkflow', {
                 name: 'stockbooking',
                 bundle: 'masterdata',
                 bundleHid: TEST_BUNDLE_HID,
@@ -1192,7 +1258,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createWorkflow(tmpDir, 'masterdata', 'stockbooking');
 
-            await adapter.removeWorkflow({ name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID });
+            await adapter.run('removeWorkflow', { name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID });
 
             const wf = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'workflows', 'stockbooking.workflow.yml'));
             expect(wf.deleted).toBe(true);
@@ -1201,8 +1267,355 @@ describe('ConfigMigrationAdapter', () => {
         it('removeWorkflow throws when the config does not exist', async () => {
             await createBundle(tmpDir, 'masterdata');
             await expect(
-                adapter.removeWorkflow({ name: 'ghost', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID }),
+                adapter.run('removeWorkflow', { name: 'ghost', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID }),
             ).rejects.toThrow(/not found/);
+        });
+    });
+
+
+    describe('registered config types (through ConfigTypeRegistry)', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const TIMELINE_HID = fixtureHid('Timeline', 'timeline');
+        const TIMELINE = { name: 'feed', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID };
+
+        /** A designer's timeline: create, a save that changes nothing, cleared and changed keys, delete, delete again. */
+        const TIMELINE_STEPS: Array<[MigrationAction, IMigrationOperationParams]> = [
+            ['ensureTimeline', {
+                _hid: TIMELINE_HID, ...TIMELINE, label: 'Feed', description: 'Parcel events', target: TEST_ENTITY_HID,
+                sources: { versions: true }, actions: [],
+            }],
+            ['ensureTimeline', { ...TIMELINE, label: 'Feed', description: 'Parcel events', target: TEST_ENTITY_HID, sources: { versions: true }, actions: [] }],
+            ['ensureTimeline', { ...TIMELINE, label: 'Parcel feed', description: '', sources: { versions: true, comments: true } }],
+            ['removeTimeline', TIMELINE],
+            ['removeTimeline', { ...TIMELINE, name: 'ghost' }],
+        ];
+
+        /** The timeline yml after the steps' create, after their update (its cleared description gone), and after their remove. */
+        const TIMELINE_HEAD = [`_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${TEST_BUNDLE_HID}`, 'name: feed'];
+        const CREATED_YML = [
+            ...TIMELINE_HEAD, 'label: Feed', 'description: Parcel events', `target: ${TEST_ENTITY_HID}`, 'sources:', '  versions: true', 'actions: []', '',
+        ];
+        const UPDATED_YML = [
+            ...TIMELINE_HEAD, 'label: Parcel feed', `target: ${TEST_ENTITY_HID}`, 'sources:', '  versions: true', '  comments: true', 'actions: []', '',
+        ];
+        const REMOVED_YML = [...UPDATED_YML.slice(0, -1), 'deleted: true', ''];
+
+        /**
+         * Runs the timeline steps on a fresh tree through `run` and renders every change kind,
+         * outcome and the file after each.
+         */
+        async function renderTimelineSteps(): Promise<string> {
+            const root = await Fs.promises.mkdtemp(Path.join(os.tmpdir(), 'herp-config-adapter-registry-'));
+            try {
+                await createBundle(root, 'masterdata');
+                const config = new ConfigMigrationAdapter(root);
+                const lines: Array<string> = [];
+                for (const [action, params] of TIMELINE_STEPS) {
+                    lines.push(`${action} ${String(params.name)} — before: ${await config.changeKind(action, params)}`);
+                    try {
+                        await config.run(action, params);
+                        lines.push('ok');
+                    } catch (error) {
+                        lines.push(`error: ${error instanceof Error ? error.message : String(error)}`);
+                    }
+                    lines.push(`after: ${await config.changeKind(action, params)}`);
+                    lines.push(await Fs.promises.readFile(Path.join(root, 'masterdata', 'timelines', 'feed.timeline.yml'), 'utf-8'));
+                }
+                return lines.join('\n');
+            } finally {
+                await Fs.promises.rm(root, { recursive: true, force: true });
+            }
+        }
+
+        afterEach(() => {
+            registry.resetForTests();
+        });
+
+
+        it('supports a config type\'s ensure and remove only through its descriptor, the instructions without one', async () => {
+            registry.resetForTests([]);
+            expect(adapter.supports('ensureTimeline')).toBe(false);
+            expect(adapter.supports('removeEntity')).toBe(false);
+            expect(adapter.supports('ensureCounter')).toBe(false);
+            expect(adapter.supports('renameEntity')).toBe(true);
+            expect(adapter.supports('ensureFieldInEntity')).toBe(true);
+
+            await expect(adapter.run('ensureTimeline', TIMELINE)).rejects.toThrow(
+                'Adapter "config" claims to support "ensureTimeline" but has no implementation',
+            );
+            expect(Fs.existsSync(Path.join(tmpDir, 'masterdata'))).toBe(false);
+        });
+
+
+        it('writes the built-in timeline through run to its bytes, with its change kinds', async () => {
+            expect(registry.get('timeline')).toBe(timelineConfigType);
+
+            // Create, the no-op save, the update (a description cleared to '' deletes its key) and both removes.
+            expect(await renderTimelineSteps()).toBe([
+                'ensureTimeline feed — before: create', 'ok', 'after: unchanged', ...CREATED_YML,
+                'ensureTimeline feed — before: unchanged', 'ok', 'after: unchanged', ...CREATED_YML,
+                'ensureTimeline feed — before: update', 'ok', 'after: unchanged', ...UPDATED_YML,
+                'removeTimeline feed — before: update', 'ok', 'after: update', ...REMOVED_YML,
+                'removeTimeline ghost — before: update', 'error: Timeline "ghost" not found', 'after: update', ...REMOVED_YML,
+            ].join('\n'));
+        });
+
+
+        it('supports, runs and classifies the built-in counter, a type only the registry knows', async () => {
+            const ensureCounter = 'ensureCounter';
+            const removeCounter = 'removeCounter';
+            const counter = {
+                _hid: fixtureHid('Counter', 'counter'), name: 'orderNumber', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
+                label: 'Order number', period: 'week', start: 1,
+            };
+            const file = Path.join(tmpDir, 'masterdata', 'counters', 'orderNumber.counter.yml');
+            await createBundle(tmpDir, 'masterdata');
+            expect(registry.get('counter')).toBe(counterConfigType);
+
+            expect(adapter.supports(ensureCounter)).toBe(true);
+            expect(adapter.supports(removeCounter)).toBe(true);
+            // Without the registry the answer would be the fallback "update".
+            expect(await adapter.changeKind(ensureCounter, counter)).toBe('create');
+
+            await adapter.run(ensureCounter, counter);
+            expect(Fs.readFileSync(file, 'utf-8')).toBe([
+                `_hid: ${counter._hid}`, 'type: counter', `bundle: ${TEST_BUNDLE_HID}`, 'name: orderNumber', 'label: Order number',
+                'period: week', 'start: 1', '',
+            ].join('\n'));
+            expect(await adapter.changeKind(ensureCounter, counter)).toBe('unchanged');
+            expect(await adapter.changeKind(ensureCounter, { ...counter, period: 'year' })).toBe('update');
+
+            // A remove has no detector of its own: it claims work, as every remove without one does.
+            expect(await adapter.changeKind(removeCounter, counter)).toBe('update');
+            await adapter.run(removeCounter, counter);
+            expect(readYaml<IConfigYaml>(file).deleted).toBe(true);
+
+            registry.resetForTests([]);
+            expect(adapter.supports(ensureCounter)).toBe(false);
+            await expect(adapter.run(ensureCounter, counter)).rejects.toThrow(
+                'Adapter "config" claims to support "ensureCounter" but has no implementation',
+            );
+        });
+
+
+        it('runs and classifies a registered ensure through the descriptor, its remove keeping the switch\'s detector', async () => {
+            const calls: Array<string> = [];
+            const received: Array<IMigrationOperationParams> = [];
+            /** Entity, its operations replaced by hooks that log what reaches them. */
+            const entityProbe = defineConfigType({
+                info: configTypeInfo('entity'),
+                noun: 'entity', nounCapitalized: 'Entity',
+                schema: async () => {
+                    throw new Error('the adapter never loads a schema');
+                },
+                runtime: async () => ({ getById: () => undefined }),
+                lifecycle: { slot: 'entity' },
+                persistence: {
+                    kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'], keys: [],
+                    remove: 'unlink', changeKind: 'keys',
+                    hooks: {
+                        ensure: async (ctx, params) => {
+                            calls.push(`ensure ${String(params.name)} in ${ctx.configurationsPath}`);
+                            received.push(params);
+                        },
+                        remove: async (ctx, params) => {
+                            calls.push(`remove ${String(params.name)} in ${ctx.configurationsPath}`);
+                            received.push(params);
+                        },
+                        changeKind: async (ctx, params): Promise<ConfigChangeKind> => {
+                            calls.push(`changeKind ${String(params.name)} in ${ctx.configurationsPath}`);
+                            received.push(params);
+                            return 'create';
+                        },
+                    },
+                },
+            });
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+            registry.resetForTests([entityProbe]);
+            const product = { name: 'product', bundle: 'masterdata' };
+
+            // The stored entity would make ensureEntity's own detector answer "update" or "unchanged".
+            expect(await adapter.changeKind('ensureEntity', product)).toBe('create');
+            // removeEntity keeps its detector: work while the entity is there, none once it is gone.
+            expect(await adapter.changeKind('removeEntity', product)).toBe('update');
+            expect(await adapter.changeKind('removeEntity', { ...product, name: 'ghost' })).toBe('unchanged');
+
+            // What a migration file delivers: run hands it on as it came, the executor's _sourcePath included.
+            const delivered = { ...product, bundleHid: TEST_BUNDLE_HID, _sourcePath: Path.join(tmpDir, 'masterdata', 'migrations', '0001__product.migration.yml') };
+            await adapter.run('ensureEntity', delivered);
+            await adapter.run('removeEntity', delivered);
+            expect(calls).toEqual([`changeKind product in ${tmpDir}`, `ensure product in ${tmpDir}`, `remove product in ${tmpDir}`]);
+            expect(received).toStrictEqual([product, delivered, delivered]);
+
+            // The type's instructions are no registry operations: supported by name, never run here.
+            expect(adapter.supports('renameEntity')).toBe(true);
+            await expect(adapter.run('renameEntity', { from: 'product', to: 'article', bundle: 'masterdata' })).rejects.toThrow(
+                'Adapter "config" claims to support "renameEntity" but has no implementation',
+            );
+        });
+
+
+        it('refuses in run every action no registered type owns, in the executor\'s wording, and writes nothing', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            registry.resetForTests([timelineConfigType]);
+            const actions: Array<MigrationAction> = ['ensureView', 'removeView', 'setDefault', 'ensureTranslation', 'script'];
+
+            for (const action of actions) {
+                await expect(adapter.run(action, { name: 'parcels', bundle: 'masterdata' })).rejects.toThrow(
+                    `Adapter "config" claims to support "${action}" but has no implementation`,
+                );
+            }
+            expect(await Fs.promises.readdir(Path.join(tmpDir, 'masterdata'))).toEqual(['masterdata.bundle.yml']);
+        });
+    });
+
+
+    describe('names that are no config names (configNames)', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        /** Out of the tree, into a folder below, a backslash and a leading dot. */
+        const NON_NAMES = ['../../../escaped', 'sub/probe', 'sub\\probe', '.hidden'];
+        let tree: string;
+        let config: ConfigMigrationAdapter;
+
+        /** Every file and folder below `directory`, folders ending in `/`, sorted. */
+        async function entriesBelow(directory: string): Promise<Array<string>> {
+            const entries: Array<string> = [];
+            const walk = async (current: string): Promise<void> => {
+                for (const entry of await Fs.promises.readdir(current, { withFileTypes: true })) {
+                    const fullPath = Path.join(current, entry.name);
+                    const relativePath = Path.relative(directory, fullPath);
+                    if (entry.isDirectory()) {
+                        entries.push(`${relativePath}/`);
+                        await walk(fullPath);
+                    } else {
+                        entries.push(relativePath);
+                    }
+                }
+            };
+            await walk(directory);
+            return entries.sort();
+        }
+
+        /** What a call did: `ok`, or its error message. */
+        async function outcomeOf(call: () => Promise<void>): Promise<string> {
+            try {
+                await call();
+                return 'ok';
+            } catch (error) {
+                return error instanceof Error ? error.message : String(error);
+            }
+        }
+
+        /** The refusal of the value of `key`. */
+        function refusal(key: string, value: string): string {
+            return `${key} ${JSON.stringify(value)} is no config name: it becomes part of a file path, so it may hold letters, digits, "_" and "-" only`;
+        }
+
+        beforeEach(async () => {
+            // The tree one folder down, so a write steered out of it still lands where entriesBelow looks.
+            tree = Path.join(tmpDir, 'tree');
+            await createBundle(tree, 'masterdata');
+            await createEntity(tree, 'masterdata', 'product', TEST_BUNDLE_HID, { title: TEST_FIELD_HID });
+            await createField(tree, 'masterdata', 'title');
+            config = new ConfigMigrationAdapter(tree);
+        });
+
+
+        it('refuses the ensure and remove of every registered type whose bundle or document name is no config name, and writes nothing', async () => {
+            const before = await entriesBelow(tmpDir);
+            const outcomes: Array<string> = [];
+            const refusals: Array<string> = [];
+            for (const descriptor of registry.list()) {
+                const nameParam = registry.nameParamOf(descriptor.type);
+                if (!nameParam) {
+                    continue; // not written through migrations
+                }
+                const typeName = `${descriptor.type.charAt(0).toUpperCase()}${descriptor.type.slice(1)}`;
+                for (const action of [`ensure${typeName}`, `remove${typeName}`] as Array<MigrationAction>) {
+                    for (const key of ['bundle', nameParam]) {
+                        for (const nonName of NON_NAMES) {
+                            const params = { [nameParam]: 'probe', label: 'Probe', fieldType: 'string', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, [key]: nonName };
+                            outcomes.push(`${action} ${key}: ${await outcomeOf(() => config.run(action, params))}`);
+                            refusals.push(`${action} ${key}: ${refusal(key, nonName)}`);
+                        }
+                    }
+                }
+            }
+            expect(outcomes).toEqual(refusals);
+            expect(outcomes.length).toBeGreaterThan(0);
+            expect(await entriesBelow(tmpDir)).toEqual(before);
+        });
+
+
+        it('refuses an entity or field instruction whose bundle, the name it creates or renames to, or the key it docks under is no config name, and writes nothing', async () => {
+            const instructions: Array<[MigrationAction, IMigrationOperationParams, ReadonlyArray<string>]> = [
+                ['createEntity', { name: 'article', bundle: 'masterdata' }, ['bundle', 'name']],
+                ['renameEntity', { from: 'product', to: 'article', bundle: 'masterdata' }, ['bundle', 'to']],
+                ['ensureFieldInEntity', { entity: 'product', key: 'heading', field: TEST_FIELD_HID, bundle: 'masterdata' }, ['bundle', 'key']],
+                ['addField', { entity: 'product', name: 'subtitle', fieldType: 'string', bundle: 'masterdata' }, ['bundle', 'name']],
+                ['renameField', { entity: 'product', from: 'title', to: 'heading', bundle: 'masterdata' }, ['bundle', 'to']],
+                ['changeFieldType', { entity: 'product', name: 'title', from: 'string', to: 'number', bundle: 'masterdata' }, ['bundle']],
+                ['setDefault', { entity: 'product', name: 'title', default: 'untitled', bundle: 'masterdata' }, ['bundle']],
+            ];
+            const methods: MigrationActionMethods = config;
+            const before = await entriesBelow(tmpDir);
+            const outcomes: Array<string> = [];
+            const refusals: Array<string> = [];
+            for (const [action, params, keys] of instructions) {
+                const method = methods[action];
+                if (!method) {
+                    throw new Error(`ConfigMigrationAdapter has no method ${action}`);
+                }
+                for (const key of keys) {
+                    for (const nonName of NON_NAMES) {
+                        outcomes.push(`${action} ${key}: ${await outcomeOf(() => method.call(config, { ...params, [key]: nonName }))}`);
+                        refusals.push(`${action} ${key}: ${refusal(key, nonName)}`);
+                    }
+                }
+            }
+            expect(outcomes).toEqual(refusals);
+            expect(await entriesBelow(tmpDir)).toEqual(before);
+        });
+
+
+        // A docked field's key is the name its entity knows it by: removeField takes it out by that
+        // `name`, which is refused when it is no config name. So a dock refuses what a remove would,
+        // and a key it docks can be removed again.
+        it('docks under a key exactly what removeField takes out by name', async () => {
+            const before = await entriesBelow(tmpDir);
+            const dock = (key: string) => outcomeOf(() => config.ensureFieldInEntity({ entity: 'product', key, field: TEST_FIELD_HID, bundle: 'masterdata' }));
+            const remove = (name: string) => outcomeOf(() => config.run('removeField', { entity: 'product', name, bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID }));
+            for (const nonName of NON_NAMES) {
+                expect([await dock(nonName), await remove(nonName)]).toEqual([refusal('key', nonName), refusal('name', nonName)]);
+            }
+            expect(await entriesBelow(tmpDir)).toEqual(before);
+
+            await createEntity(tree, 'masterdata', 'variant', TEST_BUNDLE_HID, {}, 'Entity.dddddddddddddddddddddddd');
+            await config.ensureFieldInEntity({ entity: 'variant', key: 'sub_title-2', field: TEST_FIELD_HID, bundle: 'masterdata' });
+            expect(readYaml<IConfigYaml>(Path.join(tree, 'masterdata', 'variant.entity.yml')).fields).toEqual({ 'sub_title-2': TEST_FIELD_HID });
+            await config.run('removeField', { entity: 'variant', name: 'sub_title-2', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID });
+            expect(readYaml<IConfigYaml>(Path.join(tree, 'masterdata', 'variant.entity.yml')).fields).toEqual({});
+        });
+
+
+        it('writes names of letters, digits, "_" and "-", the shape of every name the configurations hold', async () => {
+            await config.run('ensureView', { name: 'list_all-2', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, label: 'All' });
+            await config.run('ensureTranslation', { language: 'de-CH', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, strings: { Parcel: 'Paket' } });
+            await config.run('ensureBundle', { name: 'masterdata-management', label: 'Management' });
+            await config.createEntity({ name: 'form_addresses', bundle: 'masterdata' });
+            await config.renameField({ entity: 'product', from: 'title', to: 'sub_title-2', bundle: 'masterdata' });
+
+            expect((await entriesBelow(tree)).filter((entry) => !entry.endsWith('/'))).toEqual([
+                'masterdata-management/masterdata-management.bundle.yml',
+                'masterdata/entities/form_addresses.entity.yml',
+                'masterdata/masterdata.bundle.yml',
+                'masterdata/product.entity.yml',
+                'masterdata/title.field.yml',
+                'masterdata/translation.masterdata.de-CH.yml',
+                'masterdata/views/list_all-2.view.yml',
+            ]);
+            expect(readYaml<IConfigYaml>(Path.join(tree, 'masterdata', 'product.entity.yml')).fields).toEqual({ 'sub_title-2': TEST_FIELD_HID });
         });
     });
 });

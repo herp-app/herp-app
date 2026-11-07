@@ -19,7 +19,8 @@ import { consoleWarn } from '../../utils/helper.js';
  * would install without its code having executed once. A hosted app will be the first again,
  * only under a versioned path.
  *
- * Both answers carry the manifest, so the caller can identify an app it has never spoken to.
+ * Both answers carry the manifest, so the caller can identify an app it has never spoken to, and
+ * both carry the manifest's `actAsUser` inside the consented payload — and only when it is true.
  */
 
 /** What a source answers: what the app says it is, and what it would install. */
@@ -173,6 +174,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
             permissions: data.permissions ?? [],
             migrations: data.migrations,
             releases: data.releases,
+            actAsUser: data.actAsUser,
         }),
         // Outside the validated payload on purpose: it is not something the app delivers, it is
         // something the core worked out about the image so it can mount where the app reads.
@@ -199,8 +201,11 @@ function validate(data: unknown): IInstallationRead {
     // Manifest, icon and note images travel alongside the installation, never inside it: identity
     // and illustration, and the consent checksum must cover what an app DOES, not what it looks
     // like. Both are re-validated here — an external app's answer is as untrusted as an image.
-    const { manifest, icon: rawIcon, releaseImages: rawReleaseImages, ...installation } = valid.value as IAppInstallation
+    const { manifest, icon: rawIcon, releaseImages: rawReleaseImages, actAsUser, ...rest } = valid.value as IAppInstallation
         & { manifest?: IAppManifest; icon?: IAppIcon; releaseImages?: Array<IAppReleaseImage> };
+    // The ask to act as the user is kept only when made: an explicit `false` hashes like a
+    // package that never mentions it, so it changes no digest the operator already consented to.
+    const installation: IAppInstallation = actAsUser === true ? { ...rest, actAsUser: true } : rest;
 
     let icon: IAppIcon | undefined;
     if (rawIcon) {

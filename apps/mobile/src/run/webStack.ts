@@ -2,7 +2,7 @@ import type { MobileScreen, MobileTaskButton } from "herp-types/mobile";
 import type { NativeTaskView } from "./taskPresentation";
 
 /**
- * @file The WebView stack over the home screen (plan §4/§5). Pure state functions: every operation
+ * @file The WebView stack over the home screen. Pure state functions: every operation
  * returns a new stack and the host renders `entries` in order, keyed by `key`, so a WebView keeps
  * its instance while it moves from hidden to visible.
  *

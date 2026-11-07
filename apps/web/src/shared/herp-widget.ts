@@ -1,5 +1,5 @@
 /**
- * The host's implementation of the `herp-widget` runtime, served at /herp-shared/herp-widget.js.
+ * @file The host's implementation of the `herp-widget` runtime, served at /herp-shared/herp-widget.js.
  *
  * A widget bundle imports `herp-widget`; the import map resolves it to this module, so the widget
  * runs on the very same form atoms, data context, translation and query client as a built-in
@@ -24,5 +24,6 @@ export { t, useT, default as T } from "../components/translation/Translation";
 export { useSystemLogMessage } from "../components/systemLogMessages/SystemLogMessagesContext";
 export { default as OutlinedFieldset } from "../components/forms/fieldsLayer/OutlinedFieldset";
 export { useOpenRecord } from "../components/records/openRecord";
+export { useOpenFile } from "../components/assets/openFile";
 
 export { createAppApi, useAppApi, useAppQuery } from "herp-widget/runtime";

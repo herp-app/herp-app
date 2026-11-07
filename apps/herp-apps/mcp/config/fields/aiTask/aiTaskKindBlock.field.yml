@@ -1,0 +1,59 @@
+# The task's kind is the block's choice: one alternative per kind, each holding only that kind's
+# settings. A record stores { _hid, <kind>: <settings> }; readers take the one key that does not
+# start with "_". The resultLimit leaf is one definition linked into search and list. create and
+# workflow get an alternative once they are built — adding one is additive.
+---
+_hid: Field__block.6ae9adcb22dd6cc5aa806bf0
+type: field
+fieldType: block
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskKindBlock
+label: Kind
+optional: false
+fields:
+  search: Field__document.6ae9adcbbadd758533fc6e69
+  list: Field__document.6ae9adcb3278f350e495bc0c
+  get: Field__enumeration.6ae9adcc5588a62b63bb65be
+description: What the task does with the target entity; each kind brings only its own settings
+
+---
+_hid: Field__document.6ae9adcbbadd758533fc6e69
+type: field
+fieldType: document
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskSearch
+label: Search
+optional: false
+fields:
+  resultLimit: Field__number.2cf47176af98a582154f099c
+description: Full-text search on the target entity — the tool takes a query and returns the best hits
+
+---
+_hid: Field__document.6ae9adcb3278f350e495bc0c
+type: field
+fieldType: document
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskList
+label: List (exact filters)
+optional: false
+fields:
+  filterFields: Field__multiple.e8b90441055d2f14f2188078
+  resultLimit: Field__number.2cf47176af98a582154f099c
+  sort: Field__document.6ae9adcc621bcd432298be90
+description: Exact filters on the target entity — one optional tool parameter per filter field, at least one per call
+
+---
+# A get needs no setting, but a block alternative must hold a value to be stored (the form saves a
+# block only through a filled leaf), so get keeps its one lookup. A later "by a unique field" would
+# be a second item here.
+_hid: Field__enumeration.6ae9adcc5588a62b63bb65be
+type: field
+fieldType: enumeration
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskGet
+label: Get
+optional: false
+items:
+  hid: By hid
+defaultValue: hid
+description: One record of the target entity, read by the hid the model passes

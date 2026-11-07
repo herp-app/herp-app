@@ -5,10 +5,11 @@ import LayoutSchema from "./LayoutSchema.js";
 import ValidationError from "../schemas/ValidationError.js";
 
 /**
- * @file Specs of the layout schema: small and nested layouts build unchanged, the detail-page keys
- * (root page areas, fieldset icon/description, strip wrapper, slot presentation keys) round-trip
- * strictly, the page-area rule and the slot-only `inline` layout are enforced, and updates replace
- * the element and tab lists so cleared or shifted keys never survive.
+ * @file Unit tests for the layout schema: valid and invalid layouts, nested blocks, updates of an
+ * existing layout; the detail-page keys (root page areas, fieldset icon/description, strip wrapper,
+ * slot presentation keys) round-trip strictly, the page-area rule and the slot-only `inline` layout
+ * are enforced, and an update takes the sent elements and tabs as they are, so cleared or shifted
+ * keys never survive.
  */
 
 describe("LayoutSchema Tests", () => {
@@ -309,6 +310,23 @@ describe("LayoutSchema Tests", () => {
             ...bigLayout,
             _hid: "Layout.5e464570b8bb5fe826741c97",
         });
+    });
+
+
+    it("does not move the settings of a deleted slot to the next one", async () => {
+        const stored: ILayout = {
+            ...smallLayout,
+            root: {
+                id: "root-region", layout: "stack", gap: "md",
+                elements: [
+                    { slot: { id: "slot-a", layout: "grid", gap: "xl", align: "center" } },
+                    { slot: { id: "slot-b" } },
+                ],
+            },
+        };
+        const sent: ILayout = { ...smallLayout, root: { id: "root-region", layout: "stack", gap: "md", elements: [{ slot: { id: "slot-b" } }] } };
+        const data = schema.build(sent, schema.build(stored).cloneValues() as ILayout);
+        expect(data.cloneValues().root.elements).toEqual([{ slot: { id: "slot-b" } }]);
     });
 
 });

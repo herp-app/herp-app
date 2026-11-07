@@ -20,8 +20,9 @@ type Authenticator = (request: FastifyRequest, reply: FastifyReply, done: Authen
 declare module 'fastify' {
     interface FastifyRequest {
       User: User;
-      /** Which credential authenticated the request (an api key or an access token), so a
-       *  resolver can refuse a credential regardless of the header scheme it arrived in. */
+      /** Which credential authenticated the request (an api key, an access token, or an app acting
+       *  as a user), so a resolver can refuse a credential regardless of the header scheme it
+       *  arrived in. */
       credential?: RequestCredential;
     }
 

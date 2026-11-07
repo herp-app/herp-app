@@ -1,6 +1,7 @@
 import type { Expression, ResolverContext } from './types.js';
 import { parse } from './parser.js';
 import { translateText } from './translate.js';
+import { applyContextTransform } from './contextTransforms.js';
 import { format as formatDate } from 'date-fns';
 
 /**
@@ -98,9 +99,10 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
       return { value: expr.text };
 
     case 'context': {
-      // The optional transform applies to whatever the resolution yields —
-      // the real value or a non-error fallback (count of a missing list is
-      // an honest 0, not an error).
+      // The optional transform (count, truncate:N — see contextTransforms.ts)
+      // applies to whatever the resolution yields — the real value or a
+      // non-error fallback (count of a missing list is an honest 0, not an
+      // error; a defaultValue is truncated like a real value).
       const transform = (result: ResolveResult): ResolveResult =>
         (expr.transform ? { ...result, value: applyContextTransform(expr.transform, result.value) } : result);
       if (ctx.resolvePath) {
@@ -228,21 +230,6 @@ function resolveDateType(dateType: string, date: Date): string {
       }
       // Otherwise a date-fns format string like "YY", "ww", "MM".
       return formatDate(date, dateType, DATE_FORMAT_OPTIONS);
-    }
-  }
-}
-
-/** `count` semantics mirror code: array length, string character count,
- *  object key count; nil counts as 0, other primitives via their string
- *  form (digits of a number). */
-function applyContextTransform(transform: 'count', value: unknown): unknown {
-  switch (transform) {
-    case 'count': {
-      if (value === undefined || value === null) return 0;
-      if (Array.isArray(value)) return value.length;
-      if (typeof value === 'string') return value.length;
-      if (typeof value === 'object') return Object.keys(value).length;
-      return String(value).length;
     }
   }
 }

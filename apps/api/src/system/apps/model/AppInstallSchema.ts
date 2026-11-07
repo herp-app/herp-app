@@ -1,5 +1,11 @@
 import Joi from "joi";
 
+/**
+ * @file The gate an app's installation answer passes, from its endpoint or read out of its image:
+ * manifest, icon and note images (identity and illustration) next to what the consent covers —
+ * configuration, permissions, migrations, release notes and the ask to act as the user.
+ */
+
 // @todo remove joi and create an own Schema for it instead
 export const AppInstallSchema = Joi.object().keys({
     /**
@@ -85,4 +91,7 @@ export const AppInstallSchema = Joi.object().keys({
             notes: Joi.string().allow('').required(),
         }),
     ).optional(),
+    // The manifest's ask to act as the user it works for. Strict: a boolean only — a string
+    // "true" is refused rather than coerced, the same rule the manifest itself is read under.
+    actAsUser: Joi.boolean().strict().optional(),
 });

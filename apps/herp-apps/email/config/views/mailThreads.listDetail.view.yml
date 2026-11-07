@@ -1,0 +1,16 @@
+# The conversations as a list, newest first, beside the one picked: every item is the conversation
+# card, the pane opens the conversation with its timeline through the table's Show menu.
+_hid: View.6ae2d45b2de68a423baf5e86
+type: view
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadsListDetail
+label: Conversations
+viewType:
+  listDetail:
+    display: Display.6ae2d45b169e01bff345f294
+    detailAction: Menu.6adbdc564e8d3d9096186e11
+entity: Entity.6adbdc45649cce8592c296ca
+actions:
+  - Menu.6adbdc56b269f34cadb23c0d
+defaultSort: '{"threadLastDate":-1}'
+defaultLimit: 50

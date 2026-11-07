@@ -6,4 +6,5 @@ name: aiTaskName
 label: Tool Name
 optional: false
 options: {}
-description: Machine name the LLM calls the tool by (e.g. searchParcels) — unique, no spaces
+defaultInputWidget: FieldWidget.6ae9adcc20e4848a4d81e564
+description: Machine name the LLM calls the tool by (e.g. searchParcels) — generated from the label, unique, letters and digits only

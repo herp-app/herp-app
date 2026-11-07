@@ -1,9 +1,0 @@
-_hid: Field__string.a7fe0ab443f0b2668bb014f2
-type: field
-fieldType: string
-bundle: Bundle.f49adb913c5b5c7696d529eb
-name: aiTaskTargetEntity
-label: Target Entity
-optional: false
-options: {}
-description: Machine name of the entity the task works on (e.g. parcel)

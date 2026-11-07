@@ -1,10 +1,12 @@
+import { CONFIG_TYPES } from 'herp-types';
+
 /**
  * @file Resource types saved by DesignerSave, the cross-resource reference graph,
- * and the save order. Co-locating these keeps them consistent: the order must
- * be a valid topological sort of REFERENCES (referenced types saved first).
+ * the save order and the endpoints the types are saved to. Co-locating these
+ * keeps them consistent: the order must cover every type REFERENCES names.
  *
  * Reference paths are tentative for non-trivial shapes (layout slot assignments,
- * entity field arrays); they are refined per real save flow in later phases.
+ * entity field arrays) and may still change per save flow.
  * The mechanism — temp-hid allocation + post-save rewriting — is what's stable.
  */
 
@@ -19,11 +21,10 @@ export type ResourceType =
     | 'entity'
     | 'assetType'
     // Leaf resource types that show up as `refType` targets in the
-    // per-variant `slots[].element.<variant>.*Reference` paths introduced
-    // by notes/STANDALONE_LAYOUT_ELEMENTS.md. They're not (yet) created
-    // through the designer — currently loaded from yml — but the path
-    // declarations need a type tag so the rewriter's path-walker has a
-    // homogeneous registry. `validateSaveOrder` treats them as leaves.
+    // per-variant `slots[].element.<variant>.*Reference` paths. The designer
+    // does not create them yet (they are loaded from yml), but the path
+    // declarations need a type tag so the rewriter's path walker has one
+    // uniform registry. `validateSaveOrder` treats them as leaves.
     | 'layoutEmbedded'
     | 'view'
     | 'menu'
@@ -184,16 +185,14 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layoutHid', refType: 'layout' },
         // Form-level layouts array: each `layout` is the layout doc's hid.
         { path: 'layouts[].layout', refType: 'layout' },
-        // Block-shape slot element — one variant key sets its `*Reference`
-        // hid. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
+        // Block-shape slot element: one variant key sets its `*Reference` hid.
         { path: 'layouts[].slots[].element.field.fieldReference', refType: 'field' },
         { path: 'layouts[].slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
         { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },
         { path: 'layouts[].slots[].element.view.viewReference', refType: 'view' },
-        // Per-placement widget override (the surviving `slot.widget` after
-        // the `for` removal). When the user picks a brand-new widget via
-        // the placement chooser, the placement holds the widget's tempHid
-        // until save rewrites it.
+        // Per-placement widget override (`slot.widget`). When the user picks
+        // a brand-new widget via the placement chooser, the placement holds
+        // the widget's tempHid until save rewrites it.
         { path: 'layouts[].slots[].widget', refType: 'inputWidget' },
         // Read widget of a form placement (`slot.displayWidget`, set through the
         // form designer's "Read widget" chooser) — a display-widget tempHid.
@@ -266,6 +265,12 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // and optional per-card item actions.
         { path: 'viewType.cardList.display', refType: 'display', flatten: true },
         { path: 'viewType.cardList.itemActions[]', refType: 'menu', flatten: true },
+        // List-and-detail variant — the Display every list item is drawn
+        // with, the menu that opens the selected record in the pane, and
+        // optional per-item actions.
+        { path: 'viewType.listDetail.display', refType: 'display', flatten: true },
+        { path: 'viewType.listDetail.detailAction', refType: 'menu', flatten: true },
+        { path: 'viewType.listDetail.itemActions[]', refType: 'menu', flatten: true },
         // View-level toolbar actions.
         { path: 'actions[]', refType: 'menu', flatten: true },
     ],
@@ -305,29 +310,36 @@ export const SAVE_ORDER: ResourceType[] = [
     'workflow',
 ];
 
+type RestPathRow = Extract<(typeof CONFIG_TYPES)[number], { restPath: string }>;
+
+// The restPath of every CONFIG_TYPES row that has one.
+const REST_PATHS = Object.fromEntries(
+    CONFIG_TYPES
+        .filter((row): row is RestPathRow => 'restPath' in row)
+        .map((row) => [row.type, row.restPath]),
+) as Record<RestPathRow['type'], string>;
+
 /**
- * Endpoints used to label requests in dryRun logs and (eventually) hit the
- * backend in Phase 8. Plural-form REST defaults; refined when wiring real saves.
+ * The REST path of each resource type, read from its CONFIG_TYPES row:
+ * DesignerSave POSTs, PUTs and DELETEs there, labels its dryRun log with it and
+ * invalidates the queries below it after a commit.
  */
 export const ENDPOINTS: Record<ResourceType, string> = {
-    field: '/fields',
-    form: '/forms',
-    layout: '/layouts',
-    display: '/displays',
-    dashboard: '/dashboards',
-    menu: '/menus',
+    field: REST_PATHS.field,
+    form: REST_PATHS.form,
+    layout: REST_PATHS.layout,
+    display: REST_PATHS.display,
+    dashboard: REST_PATHS.dashboard,
+    menu: REST_PATHS.menu,
     // Both input + display widgets share the `/fieldWidgets` endpoint;
     // discrimination is via the `widgetType` field on the document itself.
-    inputWidget: '/fieldWidgets',
-    displayWidget: '/fieldWidgets',
-    entity: '/entities',
-    assetType: '/asset-types',
-    // Leaves — referenced from slot-variant paths but not (yet) written by
-    // DesignerSave. Endpoints kept here for completeness so the rewriter's
-    // dryRun log can label them if one ever shows up as a `kind: 'create'`.
-    layoutEmbedded: '/layoutEmbeddeds',
-    view: '/views',
-    workflow: '/workflows',
+    inputWidget: REST_PATHS.fieldWidget,
+    displayWidget: REST_PATHS.fieldWidget,
+    entity: REST_PATHS.entity,
+    assetType: REST_PATHS.assetType,
+    layoutEmbedded: REST_PATHS.layoutEmbedded,
+    view: REST_PATHS.view,
+    workflow: REST_PATHS.workflow,
 };
 
 /**

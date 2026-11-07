@@ -3,6 +3,15 @@ import _ from "lodash";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
+import { isHidOfType } from "herp-types";
+
+/**
+ * @file Unit tests of Schema. They cover adding and loading fields, building valid and invalid data,
+ * unknown fields in normal and strict mode, and defaults that still hold an unresolved expression.
+ * They also check that the value of a sensitive field stays out of validation errors, and that an
+ * update works when the stored values have a key named "hasOwnProperty".
+ * IdProvider is mocked, so every new hid is the same.
+ */
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
@@ -22,6 +31,7 @@ const { default: BaseCollection } = await import("../fields/BaseCollection.js");
 const { default: FieldBoolean } = await import("../fields/fields/FieldBoolean.js");
 const { default: FieldString } = await import("../fields/fields/FieldString.js");
 const { default: Schema } = await import("./Schema.js");
+const { default: ValidationError } = await import("./ValidationError.js");
 
 
 describe("Schema Tests", () => {
@@ -57,7 +67,7 @@ describe("Schema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(BaseCollection);
-        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(isHidOfType(data.values._hid, "BaseCollection")).toBe(true);
         expect(_.omit(data.values, "_hid")).toEqual(values);
     });
 
@@ -166,6 +176,81 @@ describe("Schema Tests", () => {
 
             expect(collection.values.plain).toBe("fallback");
             expect(collection.values.sent).toBe("{{context(currentTenant:/currentTenant)}}");
+        });
+    });
+
+
+    describe("values with a key named like an Object.prototype member", () => {
+
+        const stringField = (name: string): IFieldString => ({
+            type: "field",
+            name,
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            label: name,
+            optional: true,
+        });
+
+        it("updates a record whose stored values have an own key hasOwnProperty", async () => {
+            // A dynamic document builds its values with a schema like this one, one field per entry.
+            const schema = new Schema("BaseCollection").load({ hasOwnProperty: stringField("hasOwnProperty"), title: stringField("title") });
+
+            const updated = schema.build({ title: "new" }, { hasOwnProperty: "stored", title: "old" });
+
+            expect(updated.values.title).toBe("new");
+            expect(Object.getOwnPropertyDescriptor(updated.values, "hasOwnProperty")?.value).toBe("stored");
+        });
+    });
+
+
+    describe("sensitive fields", () => {
+
+        const secretField = (optional: boolean): IFieldString => ({
+            type: "field",
+            name: "secret",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            label: "Secret",
+            optional,
+            sensitive: true,
+        });
+
+        const buildError = (schema: InstanceType<typeof Schema>, data: IValues): InstanceType<typeof ValidationError> => {
+            try {
+                schema.build(data);
+            } catch (e) {
+                return e as InstanceType<typeof ValidationError>;
+            }
+            throw new Error("build did not fail");
+        };
+
+        it("throws the error of a sensitive field without its value", async () => {
+            const schema = new Schema("BaseCollection").load({ secret: secretField(true) });
+
+            const error = buildError(schema, { secret: 987654321 } as unknown as IValues);
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.value).toBeUndefined();
+            expect(error.message).not.toContain("987654321");
+            expect(error.path).toEqual(["secret"]);
+            expect(error.schemaName).toBe("BaseCollection");
+        });
+
+        it("keeps the text of an error when no value was sent", async () => {
+            const schema = new Schema("BaseCollection").load({ secret: secretField(false) });
+
+            const error = buildError(schema, {});
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.errorText).toContain("required");
+        });
+
+        it("keeps the value in the error of a normal field", async () => {
+            const schema = new Schema("BaseCollection").load({ plain: { ...secretField(true), name: "plain", sensitive: false } });
+
+            const error = buildError(schema, { plain: 987654321 } as unknown as IValues);
+
+            expect(error.message).toContain("987654321");
         });
     });
 

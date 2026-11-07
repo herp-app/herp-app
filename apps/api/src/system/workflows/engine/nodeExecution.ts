@@ -11,9 +11,9 @@ import NodeTypeService from "./NodeTypeService.js";
 
 /**
  * @file One node execution, shared by the main engine loop and the loop-container subgraph
- * runner: the run record, input resolution, the node type's execute(), output publication and
- * the run's snapshots (the compensation snapshot first, then the trimmed trace copies, which can
- * never fail the run) and its budgeted log messages.
+ * runner: the run record, input resolution, the node type's execute() (a loop child learns its
+ * pass), output publication and the run's snapshots (the compensation snapshot first, then the
+ * trimmed trace copies, which can never fail the run) and its budgeted log messages.
  */
 
 export interface IExecuteNodeOnceArgs {
@@ -30,6 +30,8 @@ export interface IExecuteNodeOnceArgs {
     /** Runner for this node's child subgraph (container nodes only; child
      *  executions receive a rejecting stub — nesting is unsupported). */
     subgraph: ISubgraphRunner;
+    /** The loop pass a child node runs in (subgraph runner only). */
+    iteration?: { containerId: string; index: number };
     resuming: boolean;
     resumePayload?: Record<string, unknown>;
 }
@@ -96,6 +98,7 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
             resuming: args.resuming,
             resumePayload: args.resumePayload,
             subgraph: args.subgraph,
+            iteration: args.iteration,
         });
 
         // Decision nodes report everything they looked at — always stored

@@ -5,6 +5,11 @@ import { AppWidgetDisplay, getAppDisplayWidget } from "./AppWidgetDisplay";
 import type { LoadedAppWidget } from "./loadAppWidgetModule";
 import { useAppWidgetType } from "./useAppWidgetType";
 
+/**
+ * @file Specs of AppWidgetDisplay: the loaded app display with the host's label, and the default
+ * display with a notice when the type is unknown or its app unavailable.
+ */
+
 vi.mock("./useAppWidgetType", () => ({ useAppWidgetType: vi.fn() }));
 vi.mock("../displayWidgets/resolveDefaultDisplayWidget", () => ({
     resolveDefaultDisplayWidget: () => (props: { value: unknown }) => <span data-testid="default-display">{String(props.value ?? "")}</span>,
@@ -64,6 +69,13 @@ describe("<AppWidgetDisplay>", () => {
         typeRecord(false);
         render(<AppWidgetDisplay hid={HID} loader={loaderOf(LoadedDisplay)} {...props} />);
         expect(screen.getByTestId("app-widget-notice-unavailable")).toBeTruthy();
+        expect(screen.getByTestId("default-display").textContent).toBe("42");
+    });
+
+    it("shows the default display with a notice when the registry does not know the type", () => {
+        useAppWidgetTypeMock.mockReturnValue({ loading: false, record: undefined });
+        render(<AppWidgetDisplay hid={HID} loader={loaderOf(LoadedDisplay)} {...props} />);
+        expect(screen.getByTestId("app-widget-notice-unknown")).toBeTruthy();
         expect(screen.getByTestId("default-display").textContent).toBe("42");
     });
 

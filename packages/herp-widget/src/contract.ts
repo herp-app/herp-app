@@ -4,6 +4,11 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { FieldPath, IDataContextState, IFormFieldState, IFormState, ISchema, ISystemLogMessage, IValues } from "herp-types";
 import type { AppQueryOptions } from "./runtime/useAppQuery.js";
 
+/**
+ * @file The runtime contract between the herp web app and the widgets apps ship: every hook and
+ * component the host provides under `herp-widget`, and the types they take.
+ */
+
 /** Everything a widget may do to the form it lives in. Each method is a no-op outside a form. */
 export interface FormActions {
     setValue: (p: { fieldPath: FieldPath; value: unknown; userId?: string; silent?: boolean }) => void;
@@ -48,6 +53,14 @@ export interface OutlinedFieldsetProps {
 /** How `useOpenRecord` shows a record: in a modal over the current tab (default), in a new tab, or in a split pane. */
 export interface OpenRecordOptions {
     mode?: "modal" | "tab" | "pane";
+}
+
+/** A file a widget hands to the host's viewer: its bytes and the name it is shown and saved under. */
+export interface ViewedFile {
+    blob: Blob;
+    filename: string;
+    /** The media type, when the blob does not carry it (`blob.type` is empty). */
+    contentType?: string;
 }
 
 /** The react-query options a widget may pass through — the plain-value subset every host accepts. */
@@ -106,6 +119,12 @@ export interface HerpWidgetRuntime {
      * it without knowing what renders that record.
      */
     useOpenRecord(): (hid: string, options?: OpenRecordOptions) => void;
+    /**
+     * Shows a file in the host's viewer — the modal assets open in — with a download button: what
+     * the browser can show (pictures, PDF, video, audio, text). A type it cannot show is downloaded
+     * at once. Text is shown as plain text, never rendered: an html file does not run.
+     */
+    useOpenFile(): (file: ViewedFile) => void;
 
     // ── The widget's own app ────────────────────────────────────────────
     /** An axios instance bound to `/apps/<app>/api`, authenticated as the current user. */

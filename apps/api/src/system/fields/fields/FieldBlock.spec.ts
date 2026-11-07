@@ -4,6 +4,32 @@ import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldBlock from './FieldBlock.js';
 import type { IFieldBlock } from './FieldBlock.js';
+import ValidationError from '../../schemas/ValidationError.js';
+
+/**
+ * @file Specs for FieldBlock: branch selection, defaults, protection and
+ * forbidding, referenced branch fields, and the refusal of values that do not
+ * name one of the block's own options — by rule, never quoting the value.
+ */
+
+/** Runs a validation expected to be refused and returns its ValidationError; any other error propagates. */
+const catchValidationError = (validate: () => unknown): ValidationError => {
+    try {
+        validate();
+    } catch (error) {
+        if (error instanceof ValidationError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('The value was not refused.');
+};
+
+/**
+ * @file Tests of FieldBlock: one variant per value, defaults, optional and update semantics,
+ * protected and forbidden fields, a variant picked without values, and blocks holding documents
+ * with references.
+ */
 
 describe('FieldBlock Tests', () => {
     const fieldConfiguration: IFieldBlock = {
@@ -84,6 +110,22 @@ describe('FieldBlock Tests', () => {
         expect(valid).toStrictEqual(defaultValue);
     });
 
+    it('keeps a variant picked without values', async () => {
+        const field = new FieldBlock({
+            ...fieldConfiguration,
+            optional: true,
+            fields: {
+                ...fieldConfiguration.fields,
+                card: ConfigurationGenerator.fields.fieldDocument({
+                    settings: { ...ConfigurationGenerator.fields.fieldDocument({ hidden: { ...ConfigurationGenerator.fields.fieldBoolean(), optional: true } }), optional: true },
+                }),
+            },
+        } as IFieldBlock);
+        const valid = field.validate({validationMode: ValidationMode.update}, { card: { settings: {} } } as unknown as IValues);
+
+        expect(valid).toStrictEqual({ card: {} });
+    });
+
     it('should throw error on invalid data', async () => {
         const field = new FieldBlock(fieldConfiguration);
 
@@ -116,6 +158,39 @@ describe('FieldBlock Tests', () => {
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, { headline: 'hello', text: 'i should only be able to select one D:' });
         }).toThrow();
+    });
+
+    // A refusal reaches logs and readers other than the sender: it names the rule, never the value.
+    it.each([
+        ['no object', 'top-secret', '"value" must be an object naming one branch'],
+        ['two branches', { headline: 'hello', text: 'top-secret' }, '"value" must name one branch only'],
+    ])('should refuse %s by its rule without quoting the value', async (_case, value, rule) => {
+        const field = new FieldBlock(fieldConfiguration);
+        const refusal = catchValidationError(() => field.validate({validationMode: ValidationMode.create}, value));
+
+        expect(refusal.errorText).toBe(rule);
+        expect(refusal.message).not.toContain('top-secret');
+    });
+
+    it('should refuse a block that is not an option', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+        const refusal = catchValidationError(() => field.validate({validationMode: ValidationMode.create}, { teaser: 'x' }));
+
+        expect(refusal.errorText).toBe('The block teaser is not an option.');
+    });
+
+    // A branch is looked up among the block's own options only: a value naming
+    // an inherited key must be refused like any unknown branch instead of
+    // reaching the prototype's member and crashing with a TypeError.
+    it.each(['toString', 'constructor', '__proto__'])('should refuse the inherited key %s like a block that is not an option', async (blockKey) => {
+        const field = new FieldBlock(fieldConfiguration);
+        // A computed key is an own property, even for __proto__ (as JSON.parse makes it).
+        const value: Record<string, unknown> = { [blockKey]: 'x' };
+        expect(Object.keys(value)).toStrictEqual([blockKey]);
+
+        const refusal = catchValidationError(() => field.validate({validationMode: ValidationMode.create}, value));
+
+        expect(refusal.errorText).toBe(`The block ${blockKey} is not an option.`);
     });
 
     it('should protect the fields value on update', async () => {

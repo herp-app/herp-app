@@ -2,17 +2,29 @@ import { jest } from '@jest/globals';
 import TestSetup from '../../../test/TestSetup.js';
 import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
 import BundleService from '../bundles/BundleService.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import { BUILT_IN_CONFIG_TYPES } from '../configTypes/builtInConfigTypes.js';
+import { defineConfigType } from '../configTypes/defineConfigType.js';
 import ContentService from '../content/ContentService.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type Field from '../fields/Field.js';
 import FieldService from '../fields/FieldService.js';
 import Resolver from '../resolver/Resolver.js';
+import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
+import TimelineConfigService from '../timelines/TimelineConfigService.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
+import WorkflowConfigService from '../workflows/WorkflowConfigService.js';
 import ConfigurationService from './ConfigurationService.js';
 import ConfigurationReloadService from './ConfigurationReloadService.js';
 
 /**
- * @file Unit tests of ConfigurationReloadService: after a reload the Resolver answers with the
- * rebuilt configurations, not with the ones it cached before.
+ * @file Unit tests of ConfigurationReloadService. After a reload the Resolver answers with the
+ * rebuilt configurations, not with the ones it cached before. A config type rebuilds through its
+ * descriptor's runtime in its lifecycle slot. Here a probe stands in for the built-in Timeline. It
+ * is registered only in this spec, beside the other built-ins and the content schemas. The Resolver
+ * cache is dropped around every step, and a failing runtime reload does not stop the registries
+ * after it. A content schema that does not build is reported in the system log.
  */
 
 describe('ConfigurationReloadService', () => {
@@ -85,5 +97,123 @@ describe('ConfigurationReloadService', () => {
         expect(FieldService.getInstance().getFieldById(fieldHid)?.values.label).toBe('New label');
         expect((await Resolver.resolve('Field', fieldHid)).values.label).toBe('New label');
         expect(labelInContentSchema()).toBe('New label');
+    });
+
+    // An app install ends in a reload. An entity it delivered whose content schema does not build
+    // used to be reported on the console only; every read of it then failed with "Schema ... does
+    // not exist", and the system log had nothing on the cause.
+    describe('a content schema that does not build', () => {
+        const messages = (): Array<string> => logSpy.mock.calls.map(([entry]) => entry.message);
+        let logSpy: jest.SpiedFunction<SystemLogMessageService['log']>;
+
+        beforeEach(() => {
+            logSpy = jest.spyOn(SystemLogMessageService.getInstance(), 'log');
+            spies.push(logSpy);
+        });
+
+        it('is reported in the system log for an entity that arrived with the reload', async () => {
+            const arrived = ConfigurationGenerator.entities.entity({ numberOfFields: 0, bundle: bundle._hid.toString() });
+            (arrived.fields as Record<string, unknown>).ghost = new HerpId('Field__string').toString();
+            // Into the file snapshot directly: addConfiguration is for the boot, the reload reads this.
+            test.configurations.push(arrived as unknown as IValues);
+            try {
+                await ConfigurationReloadService.getInstance().reload();
+
+                expect(messages()).toContainEqual(expect.stringContaining(`The entity "${arrived.name}" has no valid content schema:`));
+            } finally {
+                test.configurations.splice(test.configurations.findIndex((item) => item._hid === arrived._hid), 1);
+            }
+        });
+
+        it('keeps the schema an entity had, and the log says so', async () => {
+            const stored = test.configurations.find((item) => item._hid === entity._hid);
+            if (!stored) throw new Error('The entity fixture is missing');
+            const fields = stored.fields as Record<string, unknown>;
+            fields.ghost = new HerpId('Field__string').toString();
+            try {
+                await ConfigurationReloadService.getInstance().reload();
+
+                expect(messages()).toContainEqual(expect.stringContaining(`The content schema of the entity "${entity.name}" could not be rebuilt and stays as it was:`));
+                expect(ContentService.getInstance().getContentSchemaByName(bundle.name, entity.name)).toBeDefined();
+            } finally {
+                delete fields.ghost;
+            }
+        });
+    });
+
+    // The reload plan comes from LIFECYCLE_SLOTS; a type's slot reloads through its runtime at its
+    // place (the timelines after the content schemas, before the workflows). The probe stands in for
+    // the built-in Timeline: every other slot reloads through its built-in's runtime, and the content
+    // schemas through ContentService.
+    describe('a config type reloading through its descriptor\'s runtime', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+
+        afterEach(() => {
+            registry.resetForTests();
+        });
+
+        function registerTimeline(reload: () => Promise<void>): void {
+            const probe = defineConfigType({ ...timelineConfigType, runtime: async () => ({ getById: () => undefined, reload }) });
+            registry.resetForTests(BUILT_IN_CONFIG_TYPES.map((descriptor) => (descriptor === timelineConfigType ? probe : descriptor)));
+        }
+
+        it('reloads through its runtime in its slot, the built-in\'s service untouched', async () => {
+            const runtimeReload = jest.fn(async (): Promise<void> => undefined);
+            registerTimeline(runtimeReload);
+            const builtIn = jest.spyOn(TimelineConfigService.getInstance(), 'reload');
+            const before = jest.spyOn(ContentService.getInstance(), 'reload');
+            const after = jest.spyOn(WorkflowConfigService.getInstance(), 'reload');
+            spies.push(builtIn, before, after);
+
+            await ConfigurationReloadService.getInstance().reload();
+
+            expect(runtimeReload).toHaveBeenCalledTimes(1);
+            expect(builtIn).not.toHaveBeenCalled();
+            expect(before.mock.invocationCallOrder[0]).toBeLessThan(runtimeReload.mock.invocationCallOrder[0]);
+            expect(runtimeReload.mock.invocationCallOrder[0]).toBeLessThan(after.mock.invocationCallOrder[0]);
+        });
+
+        // The cache is dropped before every step of the reload plan and once after the last. The
+        // registered slot is a step like any other.
+        it('clears the Resolver cache before every step and once after the last, the registered slot included', async () => {
+            const calls: Array<string> = [];
+            registerTimeline(async () => {
+                calls.push('runtime timeline');
+            });
+            const plan = registry.reloadPlan.bind(registry);
+            const clearCache = Resolver.clearCache.bind(Resolver);
+            const names: Array<string> = [];
+            spies.push(jest.spyOn(registry, 'reloadPlan').mockImplementation((steps) => plan(steps).map((step) => {
+                names.push(step.name);
+                return { name: step.name, reload: async () => {
+                    calls.push(step.name);
+                    await step.reload();
+                } };
+            })));
+            spies.push(jest.spyOn(Resolver, 'clearCache').mockImplementation(() => {
+                calls.push('clear');
+                clearCache();
+            }));
+
+            await ConfigurationReloadService.getInstance().reload();
+
+            expect(names).toContain('timelines');
+            expect(calls).toEqual([
+                ...names.flatMap((name) => ['clear', name, ...(name === 'timelines' ? ['runtime timeline'] : [])]),
+                'clear',
+            ]);
+        });
+
+        it('a failing runtime reload does not stop the registries after it', async () => {
+            registerTimeline(async () => {
+                throw new Error('timelines broke');
+            });
+            const after = jest.spyOn(WorkflowConfigService.getInstance(), 'reload');
+            spies.push(after);
+
+            await expect(ConfigurationReloadService.getInstance().reload()).resolves.toBeUndefined();
+
+            expect(after).toHaveBeenCalledTimes(1);
+        });
     });
 });

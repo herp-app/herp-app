@@ -4,9 +4,16 @@ import IndexerService from "./IndexerService.js";
 import { setSearchEngine } from "./SearchEngineFactory.js";
 import { indexNameFor } from "./searchDocument.js";
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
-import type { SearchEngine, SearchQuery, SearchResult } from "./SearchEngine.js";
-import type { IFilter } from "herp-types";
+import type { SearchEngine, SearchQuery, SearchResult, SearchTarget } from "./SearchEngine.js";
+import type { IFilter, ISchemaSearchConfig } from "herp-types";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
+import EntityService from "../entities/EntityService.js";
+
+/**
+ * @file Unit tests of SearchService against a fake engine: single, federated and per-type
+ * searches, merging, failure handling, and the forwarding of the free-text options with the
+ * compact twins of a type's exact paths added to its search-on paths.
+ */
 
 class FakeEngine implements SearchEngine {
     public readonly calls: Array<{ name: string | string[]; query: SearchQuery }> = [];
@@ -25,7 +32,7 @@ class FakeEngine implements SearchEngine {
         }
         return r ?? { hits: [], total: 0, page: query.page ?? 1 };
     }
-    async multiSearch(targets: { index: string }[], query: SearchQuery): Promise<SearchResult> {
+    async multiSearch(targets: SearchTarget[], query: SearchQuery): Promise<SearchResult> {
         // Federated: all-or-nothing — throw if any target errors.
         const results: SearchResult[] = [];
         for (const t of targets) {
@@ -77,7 +84,7 @@ describe("SearchService", () => {
         });
         setSearchEngine(engine);
         const res = await SearchService.getInstance().search(
-            [{ bundle: "crm", entity: "customer", filter: { fields: { status: { $eq: "active" } } } as any }],
+            [{ bundle: "crm", entity: "customer", filter: { fields: { status: { $eq: "active" } } } as unknown as IFilter }],
             { q: "acme", page: 1, limit: 10 },
         );
         expect(res.total).toBe(1);
@@ -274,6 +281,115 @@ describe("SearchService", () => {
             await expect(
                 SearchService.getInstance().search([{ bundle: "crm", entity: "customer" }, { bundle: "sales", entity: "order" }], { perType: 3 }),
             ).rejects.toThrow(UnsupportedSearchFilterError);
+        });
+    });
+
+    describe("free-text options", () => {
+        /** Give each `bundle__entity` the search config of its entity definition (none for others). */
+        function searchConfigs(configs: Record<string, ISchemaSearchConfig>): void {
+            const getEntityByName = (bundle: string, name: string): ReturnType<EntityService["getEntityByName"]> => {
+                const search = configs[`${bundle}__${name}`];
+                return search ? ({ values: { search } } as unknown as ReturnType<EntityService["getEntityByName"]>) : undefined;
+            };
+            jest.spyOn(EntityService, "getInstance").mockReturnValue({ getEntityByName } as unknown as EntityService);
+        }
+
+        const options = { q: "A2644001", searchOn: ["number", "name"], matchAllWords: true, minScore: 0.4, withScore: true };
+
+        beforeEach(() => {
+            searchConfigs({
+                sales__order: { enabled: true, fields: [{ path: "number", as: "exact" }, { path: "legacy", as: "exact", indexed: false }] },
+                crm__customer: { enabled: true, fields: [{ path: "name", searchable: true }] },
+            });
+        });
+
+        it("forwards the options to a single type and adds the compact twin of an exact path", async () => {
+            const engine = new FakeEngine({});
+            setSearchEngine(engine);
+            await SearchService.getInstance().search([{ bundle: "sales", entity: "order" }], options);
+            expect(engine.calls[0].query).toEqual(expect.objectContaining({
+                q: "A2644001",
+                searchOn: ["number", "number__compact", "name"],
+                matchAllWords: true,
+                minScore: 0.4,
+                withScore: true,
+            }));
+        });
+
+        it("leaves searchOn out when the caller gave none", async () => {
+            const engine = new FakeEngine({});
+            setSearchEngine(engine);
+            await SearchService.getInstance().search([{ bundle: "sales", entity: "order" }], { q: "acme" });
+            expect(engine.calls[0].query.searchOn).toBeUndefined();
+        });
+
+        it("does not add a twin for an exact path that is not indexed", async () => {
+            const engine = new FakeEngine({});
+            setSearchEngine(engine);
+            await SearchService.getInstance().search([{ bundle: "sales", entity: "order" }], { q: "x", searchOn: ["legacy"] });
+            expect(engine.calls[0].query.searchOn).toEqual(["legacy"]);
+        });
+
+        it("puts each type's own searchOn on its federated target and forwards the rest", async () => {
+            indexesKnown();
+            const engine = new FakeEngine({
+                [indexNameFor("sales", "order")]: { hits: [{ ...hit("Content__sales__order.1", "sales__order"), _score: 0.9 }], total: 1, page: 1 },
+                [indexNameFor("crm", "customer")]: { hits: [{ ...hit("Content__crm__customer.1", "crm__customer"), _score: 0.5 }], total: 1, page: 1 },
+            });
+            const multiSearch = jest.spyOn(engine, "multiSearch");
+            setSearchEngine(engine);
+            const res = await SearchService.getInstance().search(
+                [{ bundle: "sales", entity: "order" }, { bundle: "crm", entity: "customer" }],
+                options,
+            );
+            const [targets, query] = multiSearch.mock.calls[0];
+            expect(targets.map((target) => [target.index, target.searchOn])).toEqual([
+                [indexNameFor("sales", "order"), ["number", "number__compact", "name"]],
+                [indexNameFor("crm", "customer"), ["number", "name"]],
+            ]);
+            expect(query).toEqual(expect.objectContaining({ q: "A2644001", searchOn: ["number", "name"], matchAllWords: true, minScore: 0.4, withScore: true }));
+            expect(res.hits.map((h) => h._score)).toEqual([0.9, 0.5]);
+        });
+
+        it("gives the federated targets no searchOn when the caller gave none", async () => {
+            indexesKnown();
+            const engine = new FakeEngine({});
+            const multiSearch = jest.spyOn(engine, "multiSearch");
+            setSearchEngine(engine);
+            await SearchService.getInstance().search([{ bundle: "sales", entity: "order" }, { bundle: "crm", entity: "customer" }], { q: "acme" });
+            expect(multiSearch.mock.calls[0][0].every((target) => !("searchOn" in target))).toBe(true);
+        });
+
+        it("forwards the options to every per-type query and keeps the scores when interleaving", async () => {
+            indexesKnown();
+            const engine = new FakeEngine({
+                [indexNameFor("sales", "order")]: { hits: [{ ...hit("Content__sales__order.1", "sales__order"), _score: 1 }], total: 1, page: 1 },
+                [indexNameFor("crm", "customer")]: { hits: [{ ...hit("Content__crm__customer.1", "crm__customer"), _score: 0.5 }], total: 1, page: 1 },
+            });
+            setSearchEngine(engine);
+            const res = await SearchService.getInstance().search(
+                [{ bundle: "sales", entity: "order" }, { bundle: "crm", entity: "customer" }],
+                { ...options, perType: 3 },
+            );
+            expect(engine.calls.map((c) => c.query.searchOn)).toEqual([["number", "number__compact", "name"], ["number", "name"]]);
+            expect(engine.calls.every((c) => c.query.matchAllWords === true && c.query.minScore === 0.4 && c.query.withScore === true)).toBe(true);
+            expect(res.hits.map((h) => [h._hid, h._score])).toEqual([["Content__sales__order.1", 1], ["Content__crm__customer.1", 0.5]]);
+        });
+
+        it("forwards the options to the per-type fallback of a failed federated search", async () => {
+            indexesKnown();
+            const engine = new FakeEngine({
+                [indexNameFor("sales", "order")]: { hits: [{ ...hit("Content__sales__order.1", "sales__order"), _score: 0.7 }], total: 1, page: 1 },
+            });
+            jest.spyOn(engine, "multiSearch").mockRejectedValue(new Error("engine hiccup"));
+            setSearchEngine(engine);
+            const res = await SearchService.getInstance().search(
+                [{ bundle: "sales", entity: "order" }, { bundle: "crm", entity: "customer" }],
+                options,
+            );
+            expect(engine.calls.map((c) => c.query.searchOn)).toEqual([["number", "number__compact", "name"], ["number", "name"]]);
+            expect(engine.calls.every((c) => c.query.matchAllWords === true && c.query.minScore === 0.4 && c.query.withScore === true)).toBe(true);
+            expect(res.hits).toEqual([{ ...hit("Content__sales__order.1", "sales__order"), _score: 0.7 }]);
         });
     });
 

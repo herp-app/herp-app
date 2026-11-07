@@ -1,6 +1,11 @@
 import type { IFieldMigrationDecision, IFilter } from 'herp-types';
 
 /**
+ * @file The data-migration decisions a designer save asks for a field change, as drafts before
+ * the operator chose, and their wire form.
+ */
+
+/**
  * A detected field mutation that needs a data-migration decision, before the user picks a strategy.
  * `_fieldHid` joins the draft back to its field op at save time; `fieldType` lets the review UI
  * render the default value with the field's own widget. Choice fields (`strategy`/`convert`/
@@ -19,7 +24,9 @@ export type DraftFieldMigration = { _fieldHid: string; entity: string; fieldType
         strategy?: 'fill' | 'optional' | 'none';
         /** The field is being created, not changed. Web-only: the save gate uses it to drop the
          *  question when the entity holds no records yet, and it never reaches the wire. */
-        isNewField?: boolean }
+        isNewField?: boolean;
+        /** The field is optional already, so `optional` is no choice. Web-only. */
+        optionalField?: boolean }
     | { kind: 'remove'; field: string; strategy?: 'drop' | 'keep' }
 );
 

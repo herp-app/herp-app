@@ -251,7 +251,7 @@ export function relaySocketOptions(relayUrl: string, auth: (callback: (data: ICl
 }
 
 /**
- * The tunnel: one outbound socket.io connection to herp Cloud's relay (plan §8.1, §10.3), over which
+ * The tunnel: one outbound socket.io connection to herp Cloud's relay, over which
  * the relay hands the core its envelopes and the core answers them. Nothing listens on the
  * installation's side; the core dials out, and keeps dialing.
  *

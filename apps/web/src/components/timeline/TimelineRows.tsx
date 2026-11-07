@@ -3,7 +3,7 @@ import { useMemo, useRef, useEffect } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { Box, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
 import useConfiguration from "../../utils/useConfiguration";
-import { getHid, isValidHid } from "../../utils/helper";
+import { getHid, isHidOrTempId } from "../../utils/helper";
 import Display from "../displays/Display";
 import FieldDisplay from "../fields/FieldDisplay";
 import { rendersDocument } from "../fields/displayWidgets";
@@ -12,10 +12,12 @@ import T from "../translation/Translation";
 import { timelineHighlightAtom } from "./timelineHighlight";
 import { parseChanges, changeKind, changeValueToString, compactChangeText, isDocumentValue, type ResolveChangeField } from "./fieldChanges";
 import { RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, actionVerb } from "./timelineShared";
+import TimelineEntryActions from "./TimelineEntryActions";
 
 /**
- * @file Timeline entry rows by source: version changes (field-wise change lines), comments and
- * plug-in sources rendered through their own Display (with that display's host defaults).
+ * @file The rows of a timeline. A row shows a version change (field-wise change lines), a comment or
+ * a plug-in entry. A plug-in entry is drawn with the display of its source (with that display's host
+ * defaults). The actions of that display run on the record of the entry.
  */
 
 /**
@@ -151,25 +153,30 @@ function CommentRow({ comment, ts, dateKey }: { comment: IComment; ts: string; d
 
 /** A plug-in entry — the source's configured icon on the rail (distinct from
  *  comments, which show the author avatar), the source's Display in a card. Any
- *  user/avatar is the Display's concern, not the rail. */
+ *  user/avatar is the Display's concern, not the rail. The display's actions sit
+ *  at the end of the entry's header and act on the entry's record, as they act
+ *  on the shown record in a display page's section header. */
 function PluginRow({ source, values, ts, dateKey }: { source?: ITimelineSource; values: IValues; ts: string; dateKey?: string }) {
     const displayHid = source ? getHid(source.display) : "";
-    const { data: displayDoc } = useConfiguration<IDisplay>(isValidHid(displayHid) ? `/displays/${displayHid}` : undefined);
+    const { data: displayDoc } = useConfiguration<IDisplay>(isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined);
     const actor = getHid((values as { createdBy?: unknown }).createdBy) || String((values as { createdBy?: unknown }).createdBy ?? "");
     return (
         <Stack direction="row" spacing={1} alignItems="flex-start">
             <RailMarker><MuiIcon fontSize="small" color="action">{source?.icon || "extension"}</MuiIcon></RailMarker>
             <Card variant="outlined" sx={{ flex: 1, minWidth: 0 }}>
                 <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
-                    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ mb: 0.5 }}>
-                        {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
-                        {isValidHid(actor) && <>
-                            <Typography variant="body2" color="text.secondary"><T>by</T></Typography>
-                            <UserAvatarById hid={actor} size={20} />
-                            <UserNameById hid={actor} />
-                        </>}
-                        <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
-                    </Stack>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+                        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ flex: 1, minWidth: 0 }}>
+                            {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
+                            {isHidOrTempId(actor) && <>
+                                <Typography variant="body2" color="text.secondary"><T>by</T></Typography>
+                                <UserAvatarById hid={actor} size={20} />
+                                <UserNameById hid={actor} />
+                            </>}
+                            <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
+                        </Stack>
+                        {displayDoc && <TimelineEntryActions actions={displayDoc.actions} item={values} schema={displayDoc.entity.fields as unknown as ISchema} />}
+                    </Box>
                     {displayDoc
                         ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} defaultFieldDesign={displayDoc.defaultFieldDesign} defaultLabelPlacement={displayDoc.defaultLabelPlacement} />
                         : <Skeleton variant="rectangular" height={32} />}

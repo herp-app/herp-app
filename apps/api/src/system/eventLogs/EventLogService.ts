@@ -4,6 +4,11 @@ import EventLog from './EventLog.js';
 import SchemaService from '../schemas/SchemaService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 
+/**
+ * @file Keeps the event log in memory. It holds the newest 100 system events and calls the
+ * listeners whose source and actions match an event.
+ */
+
 type ListenerCallback = (event: EventLog) => void;
 type EventLogListener = {
     callback: ListenerCallback;
@@ -40,9 +45,9 @@ class EventLogService {
 
 
     private _isSourceMatch(rule?: string[], actual?: string[]) {
-        if (!rule || rule.length === 0) return true;            // leer => alle
+        if (!rule || rule.length === 0) return true;            // empty => all
         if (!actual || actual.length < rule.length) return false;
-        // rule muss Prefix von actual sein
+        // rule must be a prefix of actual
         for (let i = 0; i < rule.length; i++) {
         if (actual[i] !== rule[i]) return false;
         }
@@ -50,7 +55,7 @@ class EventLogService {
     }
 
     private _isActionMatch(rule?: string[], actual?: string) {
-        if (!rule || rule.length === 0) return true;            // leer => alle
+        if (!rule || rule.length === 0) return true;            // empty => all
         return rule.includes(actual);
     }
 

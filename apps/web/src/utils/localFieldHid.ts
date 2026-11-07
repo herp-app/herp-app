@@ -1,3 +1,9 @@
+import { fieldTypeOf, toHid } from "herp-types";
+
+/**
+ * @file Hids that the web makes on its own, for fields and widgets that exist only in the client.
+ */
+
 /**
  * Hids for field definitions that exist only CLIENT-SIDE: entries a widget
  * authors into a record VALUE (dynamic document schema entries) and transient
@@ -13,13 +19,13 @@
  * must not collide there.
  */
 export function localFieldHid(fieldType: string, seed?: string): string {
-    return `Field__${fieldType}.${seed === undefined ? randomHash() : derivedHash(seed)}`;
+    return toHid(fieldTypeOf(fieldType), seed === undefined ? randomHash() : derivedHash(seed));
 }
 
 /** Same contract for a widget INSTANCE embedded in a record value (dynamic
  *  document schema entries) — never a config resource. */
 export function localWidgetHid(): string {
-    return `FieldWidget.${randomHash()}`;
+    return toHid("FieldWidget", randomHash());
 }
 
 function randomHash(): string {

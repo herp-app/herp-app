@@ -1,0 +1,20 @@
+---
+_hid: Field__multiple.6adbdc480ab6cbcc923b3b26
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailReferences
+label: References
+description: Message-IDs of the conversation so far, oldest first (the References header)
+optional: true
+items: Field__string.6adbdc4897edc63031f4908c
+defaultValue: []
+
+---
+_hid: Field__string.6adbdc4897edc63031f4908c
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailReference
+label: Message-ID
+optional: false

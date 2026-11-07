@@ -2,7 +2,7 @@ import EventLogService from "../eventLogs/EventLogService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import FilterService from "../filters/FilterService.js";
-import { consoleError } from "../utils/helper.js";
+import { consoleError, hidIdPart } from "../utils/helper.js";
 import { buildVersionValues } from "./buildVersionValues.js";
 import type { IContentChangeInput } from "./buildVersionValues.js";
 import { eventToContentChange } from "./eventToContentChange.js";
@@ -14,7 +14,7 @@ import type EventLog from "../eventLogs/EventLog.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFilter } from "../filters/Filter.js";
 import type { IFieldChange, IVersion as IVersionBase, Hid } from "herp-types";
-import { parseContentHid } from "herp-types";
+import { contentTypeOf, hidHex, isHidOfType, parseContentHid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 
 /**
@@ -51,20 +51,6 @@ interface IEntityVersionSettings {
     disableVersion?: boolean;
     disableVersionSnapshot?: boolean;
     versionSquashWindowMinutes?: number;
-}
-
-/**
- * The ID part of a reference in any of its shapes (hid string, HerpId,
- * ReferenceValue, bare ObjectId, populated record) — the same normalisation
- * `pickReplayedAuditFields` uses, so a populated `createdBy` compares equal
- * to the actor hid it came from.
- */
-function hidIdPart(value: unknown): string {
-    if (value === null || value === undefined) return "";
-    const raw = typeof value === "object" && "_hid" in (value as Record<string, unknown>)
-        ? String((value as Record<string, unknown>)._hid)
-        : String(value);
-    return raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
 }
 
 /** The stored `changes` JSON of a version as IFieldChange[]; anything unreadable counts as no diff. */
@@ -165,9 +151,9 @@ class VersionService {
     }
 
     private _isVersionContent(hid: string): boolean {
-        // Version hids are minted under the versions content collection; the
-        // hid type prefix encodes the entity, so a string check suffices.
-        return hid.startsWith("Content__system__versions.");
+        // A version hid has the content type of the versions entity. The type of a hid names its
+        // entity, so checking the type is enough.
+        return isHidOfType(hid, contentTypeOf(VERSION_BUNDLE, VERSION_ENTITY));
     }
 
     /**
@@ -277,7 +263,7 @@ class VersionService {
     /** Hard-delete version records + their snapshots. */
     private async _deleteVersions(versionHids: string[]): Promise<void> {
         for (const hid of versionHids) {
-            const objectId = hid.split(".").pop() ?? "";
+            const objectId = hidHex(hid);
             await MongoAdapter.getInstance().deleteDocumentHardById(VERSION_COLLECTION, objectId);
         }
         await VersionSnapshotService.getInstance().deleteForVersions(versionHids);

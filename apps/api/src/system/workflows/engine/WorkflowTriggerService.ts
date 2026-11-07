@@ -29,7 +29,9 @@ import ContextService from "../../contexts/ContextService.js";
 import CronService from "../../cron/CronService.js";
 import UserService from "../../user/UserService.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
+import { hidOf } from "../../utils/helper.js";
 import { consoleError } from "../../utils/helper.js";
+import { stripSensitive } from "../../utils/sensitiveValues.js";
 import DataError from "../../systemLogMessages/DataError.js";
 import NotFoundError from "../../systemLogMessages/NotFoundError.js";
 import ValidationError from "../../schemas/ValidationError.js";
@@ -253,7 +255,8 @@ class WorkflowTriggerService {
         // instead of comparing the literal template string.
         let conditions: Record<string, unknown>;
         try {
-            const contextData = { currentUser: { values: user.cloneValues() as Record<string, unknown> } };
+            // Credentials never enter the context, same as the execution user in Engine.
+            const contextData = { currentUser: { values: stripSensitive(user.schema, user.cloneValues()) as Record<string, unknown> } };
             const resolverContext: ResolverContext = {
                 ...ContextService.getInstance().getSystemResolverContext(),
                 resolvePath: (contextKey: string, path: string): unknown =>
@@ -300,14 +303,18 @@ class WorkflowTriggerService {
                     if (!contentHid) continue;
                     const contentUpdatedAt = this._asDate(content.updatedAt);
 
+                    // The record's tenant is the job's: what its nodes read and write (a reminder
+                    // sent from that tenant's mailbox) belongs to it, not to the default tenant.
+                    const tenant = hidOf(content.tenant);
                     const occurrence: IScheduledQueryOccurrence = {
                         content,
                         contentHid,
                         bundle,
                         entity,
                         scheduledAt,
+                        ...(tenant ? { tenant } : {}),
                     };
-                    // Refire guard (plan decision #7), claimed atomically by
+                    // Refire guard, claimed atomically by
                     // _createJob right before the insert (after the
                     // concurrency-policy decision, so a dropped trigger does
                     // not consume the record state): at-most-once per record
@@ -602,9 +609,8 @@ class WorkflowTriggerService {
         const store = JobStore.getInstance();
         const concurrencyKey = this._resolveConcurrencyKey(workflow, occurrence);
 
-        // Concurrency policy (plan decision #6): parallel is the default and
-        // needs no check; the others are decided against the active siblings
-        // on the same key.
+        // Concurrency policy: parallel is the default and needs no check.
+        // The others are decided against the active siblings on the same key.
         const policy = workflow.concurrency?.policy ?? "parallel";
         if (policy !== "parallel") {
             const active = await store.findActive(String(workflow._hid), concurrencyKey);

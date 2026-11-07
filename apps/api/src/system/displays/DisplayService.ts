@@ -9,13 +9,17 @@ import { rebuildRegistry, setConfiguration } from "../configurations/Configurati
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 import { hidOf } from "../utils/helper.js";
 
 /**
  * @file Registry of Displays: loads system and configured displays, creates/updates them through
- * MigrationService, and answers lookups (by id, filtered lists, an entity's default display).
+ * MigrationService, and answers lookups (by id, filtered lists, an entity's default display). The
+ * `ensureDisplay` params of a create and an update are built from Display's registered descriptor
+ * (display.configType.ts); an update hands it the description before, so a description cleared in
+ * the designer leaves the yml.
  */
 
 class DisplayService {
@@ -92,22 +96,7 @@ class DisplayService {
                 bundleName,
                 source,
                 `Create display ${values.name}`,
-                [{ action: 'ensureDisplay', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    defaultFieldDesign: values.defaultFieldDesign ?? null,
-                    defaultLabelPlacement: values.defaultLabelPlacement ?? null,
-                    hideEmptyFields: values.hideEmptyFields === true ? true : null,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    contextSchema: values.contextSchema,
-                }}],
+                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName) }],
             );
             return newDisplay;
         } else {
@@ -128,29 +117,16 @@ class DisplayService {
         const existingDisplayArrayIndex = this._displays.findIndex(display => display._hid.toString() === id); // name property has to be unique
 
         if (existingDisplayArrayIndex >= 0) {
-            this._displays[existingDisplayArrayIndex] = this._displays[existingDisplayArrayIndex].schema.build(displayConfiguration, this._displays[existingDisplayArrayIndex].values);
+            const previous = this._displays[existingDisplayArrayIndex].values;
+            this._displays[existingDisplayArrayIndex] = this._displays[existingDisplayArrayIndex].schema.build(displayConfiguration, previous);
             const values = this._displays[existingDisplayArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 source,
                 `Update display ${values.name}`,
-                [{ action: 'ensureDisplay', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    defaultFieldDesign: values.defaultFieldDesign ?? null,
-                    defaultLabelPlacement: values.defaultLabelPlacement ?? null,
-                    hideEmptyFields: values.hideEmptyFields === true ? true : null,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    contextSchema: values.contextSchema,
-                }}],
+                // A key the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName, previous) }],
             );
             return this._displays[existingDisplayArrayIndex];
         } else {

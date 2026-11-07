@@ -1,0 +1,83 @@
+# A conversation as one item of the Conversations list, like a mail program's: who wrote last (the
+# name, else the address) and when, the subject with the number of mails, the beginning of the last
+# mail's own text, whether that one came in or went out, and the mailboxes the conversation is in. The
+# app keeps these summary fields on the conversation; each part shows only when it has something to
+# say. No boxes — the list item is the frame. Sender and text are written by whoever sent the mail, so
+# they are fields shown as plain text, never markdown `text` elements (a picture there would load from
+# the sender's server in every viewer's browser). The mailboxes show by name as text
+# (`threadMailboxNames`), not as references (`threadMailboxes`): a reference would load the mailbox
+# record with its IMAP login into the browser, and a viewer who may not read mailboxes would see a hid.
+_hid: Display.6ae2d45b169e01bff345f294
+type: display
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadCard
+label: Conversation card
+description: A conversation as an item of the Conversations list — last sender, date, subject, count, last text, direction and mailboxes
+defaultFieldDesign: none
+entity: Entity.6adbdc45649cce8592c296ca
+layouts:
+  - layout: Layout.6ae9e94a1e4ee2839d4e33b8
+    slots:
+      - slotId: sender
+        element:
+          field:
+            fieldReference: Field__string.6ae9e9420aa4efb924daab1f
+        widget: FieldWidget.6aea0747a15b5dafc9c0d8d0
+        condition:
+          filter: '{"_hid":"","fields":{"threadLastFromName":{"$regex":"\\S"}}}'
+      - slotId: sender
+        element:
+          field:
+            fieldReference: Field__string.6ae9e941072b706bda48bac7
+        widget: FieldWidget.6aea0747a15b5dafc9c0d8d0
+        condition:
+          filter: '{"_hid":"","fields":{"threadLastFromName":{"$not":{"$regex":"\\S"}}}}'
+      - slotId: date
+        element:
+          field:
+            fieldReference: Field__date.6adbdc4d98548469b12b5955
+      - slotId: subject
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4da1897e09b0ad5e66
+      # `truncate` turns the number into text: a badge shows a resolved value only when it is a string.
+      - slotId: count
+        element:
+          badge:
+            text: '{{context(contentValues:/threadMailCount;defaultValue:;truncate:9)}}'
+            icon: mail
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"threadMailCount":{"$gt":1}}}'
+      - slotId: snippet
+        element:
+          field:
+            fieldReference: Field__string.6ae9e94316323a94496f0542
+        widget: FieldWidget.6aea0748de11c5708e7c15bd
+        condition:
+          filter: '{"_hid":"","fields":{"threadSnippet":{"$regex":"\\S"}}}'
+      - slotId: direction
+        element:
+          badge:
+            text: Received
+            color: blue
+            icon: call_received
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"threadLastDirection":{"$eq":"in"}}}'
+      - slotId: direction
+        element:
+          badge:
+            text: Sent
+            color: green
+            icon: call_made
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"threadLastDirection":{"$eq":"out"}}}'
+      - slotId: mailboxes
+        element:
+          field:
+            fieldReference: Field__multiple.6aea532e2bb44c20948fbd95
+        widget: FieldWidget.6aea532e9d7caac2b521d077
+        condition:
+          filter: '{"_hid":"","fields":{"threadMailboxNames":{"$regex":"\\S"}}}'

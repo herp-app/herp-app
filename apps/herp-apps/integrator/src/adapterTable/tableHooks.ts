@@ -1,7 +1,14 @@
+import type Adapter from "../adapter/Adapter.js";
+import type { HerpContent, HerpValues, IHerpClient } from "../sync/HerpClient.js";
+import type { IReportSink } from "../sync/RunReport.js";
+import Fs from "node:fs";
+import { createRequire } from "node:module";
+import { clusterKeyForLabel } from "../cluster/clusterEngine.js";
+
 /**
- * Table hooks (plan C3): a sync table yml may declare a hooks module via the
- * top-level `hooks` key (a filename inside `configuration/`, e.g.
- * `articleImport.cjs`). The module is DOMAIN configuration — unversioned like
+ * @file Table hooks for sync tables. A sync table yml may declare a hooks
+ * module via the top-level `hooks` key (a filename inside `configuration/`,
+ * e.g. `articleImport.cjs`). The module is DOMAIN configuration — unversioned like
  * `configuration/sync.cjs` / `configuration/cluster.cjs` — and supplies
  * per-run/per-row derivation logic the declarative yml mapping cannot express
  * (usage-window lookups, conditional assignments, free-text parsers, ...).
@@ -29,12 +36,6 @@
  * without hooks (warned), an existing-but-invalid module throws a boot
  * validation error naming the file.
  */
-import type Adapter from "../adapter/Adapter.js";
-import type { HerpContent, HerpValues, IHerpClient } from "../sync/HerpClient.js";
-import type { IReportSink } from "../sync/RunReport.js";
-import Fs from "node:fs";
-import { createRequire } from "node:module";
-import { clusterKeyForLabel } from "../cluster/clusterEngine.js";
 
 /**
  * Generic engine mechanics exposed to hooks modules, so domain code can reuse

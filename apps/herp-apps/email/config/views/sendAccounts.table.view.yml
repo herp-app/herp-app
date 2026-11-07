@@ -1,0 +1,22 @@
+_hid: View.6ae1b23dd37bd11eeaa907d6
+type: view
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: sendAccounts
+label: Send accounts
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6ae1b23a0074222db18a0868
+      - sortable: true
+        field: Field__string.6ae1b23b73b1307ab2222be0
+      - sortable: true
+        field: Field__enumeration.6ae1b23ba66e824924e7b052
+      - sortable: true
+        field: Field__string.6ae1b23cda98854ef4faf1b3
+    rowActions:
+      - Menu.6ae1b23f70275bbbab011547
+      - Menu.6ae1b240bc7ae4548bd80b29
+entity: Entity.6ae1b23a720237f12cd96c3a
+actions:
+  - Menu.6ae1b23f1e569cde98416701

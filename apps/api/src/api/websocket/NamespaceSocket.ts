@@ -273,10 +273,11 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
      * Standard wiring between one connected socket and a joined
      * SharedDocument user: init emit, patch/sync/presence fan-out, the
      * client-side patch/sync/presence listeners and the disconnect handling.
-     * Extracted so namespaces exposing a shared document don't re-implement
-     * the protocol (currently used by WorkflowJobsNamespace; migrating the
-     * pre-existing FormCollaboration/Context namespaces is a follow-up —
-     * they add custom behavior around several of these events).
+     * It lives here so namespaces that expose a shared document do not
+     * build the protocol again. The workflow job, bulk operation and app
+     * install namespaces use it. The older FormCollaboration and Context
+     * namespaces do not use it yet, because they add custom behavior around
+     * several of these events.
      */
     protected _wireSharedDocumentSocket(args: {
         socket: Socket;

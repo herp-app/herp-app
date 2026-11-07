@@ -1,0 +1,23 @@
+# The mailboxes the conversation's mails were sent from or received in — usually one; two when a
+# colleague's mailbox was in copy.
+---
+_hid: Field__multiple.6ae9e9440bca6a008913dfdb
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadMailboxes
+label: Mailboxes
+description: The mailboxes the mails of the conversation belong to
+optional: true
+items: Field__reference.6ae9e94581298057435b9a76
+
+---
+_hid: Field__reference.6ae9e94581298057435b9a76
+type: field
+fieldType: reference
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadMailbox
+label: Mailbox
+optional: false
+reference:
+  type: Content__email__mailbox

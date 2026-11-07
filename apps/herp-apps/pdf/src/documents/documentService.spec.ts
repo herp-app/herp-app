@@ -3,11 +3,12 @@ import { PDFDocument, rgb } from "pdf-lib";
 import type { IDocumentSource } from "./documentService.js";
 import type { IPdfTemplate } from "../template/types.js";
 import type { IPdfRenderer } from "../pdf/gotenberg.js";
-import { DocumentService } from "./documentService.js";
+import { DocumentService, templateIssues } from "./documentService.js";
 
 /**
- * The pipeline without a container: Gotenberg is faked, everything around it
- * (template lookup, inlined images, letterhead) is the real thing.
+ * @file Specs of the document pipeline without a container: Gotenberg is
+ * faked, everything around it (template lookup, registry check, inlined
+ * images, letterhead) is the real thing.
  */
 describe("DocumentService", () => {
 
@@ -124,6 +125,25 @@ describe("DocumentService", () => {
 
         expect(preview.letterhead).toBeUndefined();
         expect(preview.warning).toMatch(/Content__system__assets.404 could not be read/);
+    });
+
+    it("finds nothing in a template that renders as written", () => {
+        expect(templateIssues({ styles: { meta: {} }, blocks: [{ type: "text", style: "meta", value: "x" }, { type: "spacer", height: 4 }] })).toEqual([]);
+    });
+
+    it("previews a template with issues anyway, and names them", async () => {
+        const service = new DocumentService(source({
+            template: async () => ({ blocks: [{ type: "text", value: "Offer", style: "headline" }, { type: "spacer" }] }) as IPdfTemplate,
+        }), unusedRenderer);
+
+        const preview = await service.preview({ template: { key: "offer" } });
+
+        expect(preview.html).toContain("Offer");
+        expect(preview.warning).toBeUndefined();
+        expect(preview.issues).toEqual([
+            `blocks[0].style names no style of the document ("headline")`,
+            "blocks[1].height is required",
+        ]);
     });
 
     it("fails when the letterhead cannot be read instead of printing on white paper", async () => {

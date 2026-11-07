@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IAssetType } from "./AssetType.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
@@ -7,6 +8,11 @@ import AssetType from "./AssetType.js";
 import type Field from "../fields/Field.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of an asset type configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -231,8 +237,8 @@ export default class AssetTypeSchema extends Schema {
     /**
      * Builds an AssetType instance containing this schema and the given data.
      */
-    build(data: IAssetType, dataBeforeUpdate?: IValues): AssetType {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IAssetType, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): AssetType {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new AssetType(fieldsValues.values as IAssetType, this);
     }
 }

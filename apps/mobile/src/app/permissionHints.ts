@@ -1,6 +1,6 @@
 /**
- * @file Text hints where the user turns a permission back on. The app deliberately never links to
- * the system settings (follow-ups plan §6); these sentences say where to go instead. Pure module.
+ * @file Text hints where the user turns a permission back on. The app never links to the system
+ * settings on purpose, so these sentences say where to go instead. Pure module.
  */
 
 /** Where to turn the camera on again, for `Platform.OS`. */

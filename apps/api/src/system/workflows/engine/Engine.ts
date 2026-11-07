@@ -16,6 +16,7 @@ import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import UserService from "../../user/UserService.js";
 import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageService.js";
 import { consoleError } from "../../utils/helper.js";
+import { stripSensitive } from "../../utils/sensitiveValues.js";
 
 /**
  * @file The workflow engine: executes one claimed job over its workflow snapshot — scheduling,
@@ -81,8 +82,8 @@ class Engine {
             user = await this._resolveUser(job);
         } catch (e) {
             // Pre-execution identity failure: no node ran with this claim, so
-            // no compensation sweep (plan decision: compensate only failures
-            // of actual execution).
+            // there is no compensation sweep. Only failures of real execution
+            // are compensated.
             await this._finishTerminal({
                 job, instanceId, status: "failed", context, nodeRuns,
                 error: `Execution identity could not be resolved: ${(e as Error).message}`,
@@ -94,8 +95,7 @@ class Engine {
         // `currentUser.…`) — same values the scheduled-query trigger exposes.
         // Credentials never enter the context: an inspected condition key
         // would persist its value into the job record.
-        const { password: _password, ...safeUserValues } = user.cloneValues() as Record<string, unknown>;
-        context.attachExecutionUser(safeUserValues);
+        context.attachExecutionUser(stripSensitive(user.schema, user.cloneValues()) as Record<string, unknown>);
 
         // Rebuild the workflow from the snapshot (never from the live config).
         const workflow = new WorkflowSchema().build(job.workflowSnapshot);
@@ -163,7 +163,7 @@ class Engine {
                 return;
             }
             if (run.status === "suspended") {
-                // Phase 4 wires the wake-ups; the engine already parks cleanly.
+                // The job parks here. A user task, a delay or a resume call wakes it later.
                 const waitState: IWaitState = { reason: "callback", ...suspendState, nodeId: nextNode.id };
                 let parked: boolean;
                 try {
@@ -368,11 +368,12 @@ class Engine {
     }
 
     /**
-     * Terminal failure with a best-effort compensation sweep (plan decision:
-     * failed → compensated, no ACID): walk the DONE runs (and failed runs
-     * carrying their compensation snapshot) in reverse execution order —
-     * loop child runs included — and call compensate() on every compensable
-     * node type. Each attempt is logged onto its nodeRun
+     * Terminal failure with a best-effort compensation sweep. There is no
+     * transaction, so a failed job is undone node by node and can end as
+     * `compensated`. The sweep walks the DONE runs (and failed runs carrying
+     * their compensation snapshot) in reverse execution order — loop child
+     * runs included — and calls compensate() on every compensable node type.
+     * Each attempt is logged onto its nodeRun
      * ("compensated" / "compensation failed: …"). At least one success
      * finishes the job as `compensated`, otherwise `failed`; the error stays
      * either way. Applies to node failures, timeouts and deadlocks — never to

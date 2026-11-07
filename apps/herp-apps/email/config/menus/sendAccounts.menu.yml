@@ -1,0 +1,53 @@
+# The sidebar entry of the send accounts and the row actions of their table.
+---
+_hid: Menu.6ae1b23e12af439956683b39
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: sendAccounts
+label: Send accounts
+tooltip: The SMTP accounts mails go out through
+icon: outbox
+parent: Menu.6adbdc511080fd044f084bb7
+weight: 5
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ae1b23e8fa55408b21ba6a3
+  link: View.6ae1b23dd37bd11eeaa907d6
+
+---
+_hid: Menu.6ae1b23f1e569cde98416701
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: add_send_account
+label: Add
+icon: add
+parent: Menu.6ae1b23e12af439956683b39
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ae1b23f712a380a84866026
+  link: Form.6ae1b23da6e3c3897e494a76
+
+---
+_hid: Menu.6ae1b23f70275bbbab011547
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: edit_send_account
+label: Edit
+icon: edit
+parent: Menu.6ae1b23e12af439956683b39
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6ae1b23f712c5366a67afe22
+  edit: Form.6ae1b23da6e3c3897e494a76
+
+---
+_hid: Menu.6ae1b240bc7ae4548bd80b29
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: delete_send_account
+label: Delete
+icon: delete
+parent: Menu.6ae1b23e12af439956683b39
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6ae1b240579bb204124c1f0f
+  delete: Entity.6ae1b23a720237f12cd96c3a

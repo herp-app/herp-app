@@ -1,0 +1,7 @@
+_hid: FieldWidget.6adbdc5af9d2d3beacdc8ea6
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTextBody
+label: Mail body
+widgetType: FieldWidgetType.6adbdc59d2e35763ef5b668f
+configuration: {}

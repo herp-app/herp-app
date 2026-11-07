@@ -7,6 +7,12 @@ import SchemaBase from "../schemas/SchemaBase.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import ValidationError from "../schemas/ValidationError.js";
 import { StorageTypes } from "../../adapters/MongoAdapter.js";
+import { fieldTypeOf, joinType } from "herp-types";
+
+/**
+ * @file The base class of the field types whose value is a fixed object with one level, such as
+ * measure. The shape is a real sub-schema named `Field__<type>__components`.
+ */
 
 /**
  * Base for field types whose value is a FIXED, one-level object (`measure`,
@@ -32,7 +38,7 @@ export default abstract class FieldComposite extends Field {
 
     /** Load the fixed component schema. Call once from the subclass constructor. */
     protected _loadSubSchema(definition: ISchemaInternal): void {
-        this._subSchema = new Schema("Field__" + (this.constructor as typeof Field).fieldType + "__components", { generateHid: false })
+        this._subSchema = new Schema(joinType(fieldTypeOf((this.constructor as typeof Field).fieldType), "components"), { generateHid: false })
             .load(definition);
     }
 

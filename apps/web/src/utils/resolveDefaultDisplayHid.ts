@@ -10,21 +10,15 @@ import { getHid } from "./helper";
  * the mobile display screen.
  */
 
-/** Bundle and entity name of a content hid (`Content__<bundle>__<entity>.<id>`); the entity name
- *  may itself contain `__`. Undefined for anything that is not a content hid. */
-export function contentEntityRef(contentHid: string): { bundle: string; entityName: string } | undefined {
-    const ref = parseContentHid(String(contentHid));
-    return ref ? { bundle: ref.bundle, entityName: ref.entity } : undefined;
-}
-
 /** The entity of a content hid, read through the (cached) config query. Undefined when the hid is
  *  no content hid or the entity cannot be loaded. */
 export async function fetchContentEntity(contentHid: string, client: QueryClient = appQueryClient): Promise<IEntity | undefined> {
-    const ref = contentEntityRef(contentHid);
+    // String() makes an id that is no string give no ref instead of an error.
+    const ref = parseContentHid(String(contentHid));
     if (!ref) return undefined;
     try {
         return await client.fetchQuery<IEntity>({
-            queryKey: [`/entities/${ref.bundle}/${ref.entityName}`],
+            queryKey: [`/entities/${ref.bundle}/${ref.entity}`],
             staleTime: Infinity,
         });
     } catch {

@@ -1,0 +1,34 @@
+# The two "Reply" actions: one on a conversation, which answers its latest mail, and one on a single
+# mail — in its display, as a row action of the Mails table and on its entry in a timeline. Both start
+# workflowReplyMail, each with its own trigger.
+---
+_hid: Menu.6ae9e94686d96cdf0dcb233f
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: replyConversation
+label: Reply
+icon: reply
+tooltip: Answer the latest mail of this conversation
+parent: Menu.6adbdc56b269f34cadb23c0d
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_workflow.6ae9e946ffbf378e21d56e7f
+  workflow:
+    workflow: Workflow.6ae9e94836c0f5afd024fc6b
+    trigger: reply-thread
+
+---
+_hid: Menu.6ae9e94726c03a80bffac5e9
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: replyMail
+label: Reply
+icon: reply
+tooltip: Answer this mail
+parent: Menu.6adbdc57cfe06328a355e9fd
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_workflow.6ae9e947e545a7ec30e5d3aa
+  workflow:
+    workflow: Workflow.6ae9e94836c0f5afd024fc6b
+    trigger: reply-mail

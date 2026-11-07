@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IView } from "./View.js";
 import _ from 'lodash';
@@ -14,13 +15,15 @@ import FieldNumber from "../fields/fields/FieldNumber.js";
 import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { cardListSchema } from "./types/ViewCardList.js";
+import { listDetailSchema } from "./types/ViewListDetail.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 import { fieldDesignItems } from "../layout/presentationItems.js";
 
 /**
- * @file Schema of view configurations: identity, the view type block (table, kanban, card list),
- * entity, header actions, the default filter, sort and limit, the default field design and the
- * predefined filters.
+ * @file The schema of a view configuration: identity, the view type block (table, kanban, card list,
+ * list + detail), entity, header actions, the default filter, sort and limit, the default field
+ * design and the predefined filters. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
  */
 
 /**
@@ -59,6 +62,7 @@ export default class ViewSchema extends Schema {
                 table: tableSchema,
                 kanban: kanbanSchema,
                 cardList: cardListSchema,
+                listDetail: listDetailSchema,
             }
         }));
 
@@ -193,8 +197,8 @@ export default class ViewSchema extends Schema {
      * @return {*}  {View}
      * @memberof ViewSchema
      */
-    build(data: IView, dataBeforeUpdate?: IValues): View {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IView, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): View {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new View(fieldsValues.values as IView, this);
     }
 }

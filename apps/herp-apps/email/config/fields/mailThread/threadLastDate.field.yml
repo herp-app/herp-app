@@ -1,0 +1,9 @@
+_hid: Field__date.6adbdc4d98548469b12b5955
+type: field
+fieldType: date
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadLastDate
+label: Last mail
+description: When the latest mail of the conversation was sent or received
+optional: true
+index: true

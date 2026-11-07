@@ -11,6 +11,15 @@ import SchemaService from "../schemas/SchemaService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file The field widget registry (`*.fieldWidget.yml`): boots and reloads the documents, answers
+ * them by hid and filter, and writes the designer's changes as `ensureFieldWidget` /
+ * `removeFieldWidget` migrations; the params of a create and an update are built from FieldWidget's
+ * registered descriptor (fieldWidget.configType.ts), and an update hands it the values before, so a
+ * description cleared in the designer leaves the yml.
+ */
 
 /**
  * Service singleton to work with layouts
@@ -171,17 +180,7 @@ class FieldWidgetService {
             bundleName,
             source,
             `Create fieldWidget ${values.name}`,
-            [{ action: 'ensureFieldWidget', params: {
-                _hid: values._hid.toString(),
-                name: values.name,
-                bundle: bundleName,
-                bundleHid: values.bundle.toString(),
-                label: values.label,
-                description: values.description,
-                widgetType: values.widgetType?.toString(),
-                forField: values.forField?.toString(),
-                configuration: values.configuration,
-            }}],
+            [{ action: 'ensureFieldWidget', params: ConfigTypeRegistry.getInstance().toParams('fieldWidget', values, bundleName) }],
         );
         return newFieldWidget;
     }
@@ -199,24 +198,16 @@ class FieldWidgetService {
         const existingFieldWidgetArrayIndex = this._widgets.findIndex(fieldWidget => fieldWidget._hid.toString() === id); // name property has to be unique
 
         if (existingFieldWidgetArrayIndex >= 0) {
-            this._widgets[existingFieldWidgetArrayIndex] = this._widgets[existingFieldWidgetArrayIndex].schema.build(fieldWidgetConfiguration, this._widgets[existingFieldWidgetArrayIndex].values);
+            const previous = this._widgets[existingFieldWidgetArrayIndex].values;
+            this._widgets[existingFieldWidgetArrayIndex] = this._widgets[existingFieldWidgetArrayIndex].schema.build(fieldWidgetConfiguration, previous);
             const values = this._widgets[existingFieldWidgetArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 source,
                 `Update fieldWidget ${values.name}`,
-                [{ action: 'ensureFieldWidget', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    widgetType: values.widgetType?.toString(),
-                    forField: values.forField?.toString(),
-                    configuration: values.configuration,
-                }}],
+                // A description the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureFieldWidget', params: ConfigTypeRegistry.getInstance().toParams('fieldWidget', values, bundleName, previous) }],
             );
             return this._widgets[existingFieldWidgetArrayIndex];
         } else {

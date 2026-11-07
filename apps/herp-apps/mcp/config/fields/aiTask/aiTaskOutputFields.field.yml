@@ -7,7 +7,7 @@ name: aiTaskOutputFields
 label: Output Fields
 optional: true
 items: Field__string.6a39068a8d40a822d736c9c4
-description: Field paths returned to the LLM (e.g. title, notes, responsible). Empty returns the whole document.
+description: Field paths returned to the LLM (e.g. title, notes, responsible, customer._label). A dot walks into a document, a block or a populated reference; _label is a record's display label. Empty returns the whole document. herp populates at most 32 paths in one read; each prefix of an output path that can end at a reference counts as one (a list field or a document inside a referenced record counts too), and so does each Populate path. A task that needs more is refused when it runs.
 
 ---
 _hid: Field__string.6a39068a8d40a822d736c9c4

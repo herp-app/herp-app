@@ -10,6 +10,12 @@ import _ from 'lodash';
 import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+import { fieldTypeOf } from "herp-types";
+
+/**
+ * @file The schema field type. Its value is a schema configuration: a config-only map of field
+ * definitions, each checked against its field type's definition schema.
+ */
 
 export interface IFieldSchema extends IField {
     defaultValue?: IValues;
@@ -37,7 +43,7 @@ export default class FieldSchema extends Field {
         ).min(1).optional(),
     }).id('FieldSchema');
 
-    static schema = new SchemaStarter("Field__" + FieldSchema.fieldType, FieldSchema.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldSchema.fieldType), FieldSchema.schemaRaw);
 
 
     private _protectedPaths: Array<string> = [];
@@ -183,9 +189,12 @@ export default class FieldSchema extends Field {
                     const joiFieldValidation = fieldSchema.schemaRaw.validate(fieldConfiguration);
                     if (joiFieldValidation.error) {
                         const errorDetails = joiFieldValidation.error.details[0];
+                        // A custom rule carries its text in the context; Joi's own errors (a
+                        // required setting) only in the detail itself.
+                        const contextMessage: unknown = errorDetails.context?.message;
                         throw new ValidationError({
-                            path: [...this._path, fieldName, ...errorDetails.path.map(item => item.toString())],   
-                            message: errorDetails.context.message,
+                            path: [...this._path, fieldName, ...errorDetails.path.map(item => item.toString())],
+                            message: typeof contextMessage === "string" ? contextMessage : errorDetails.message,
                             type: ValidationErrorType.required,
                             schemaName: this.name,
                         });

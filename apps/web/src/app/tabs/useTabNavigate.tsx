@@ -1,29 +1,26 @@
 import type { IMenu, IValues } from "herp-types";
+import { parseContentHid } from "herp-types";
 import { useContext } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, useTabById, useTabId, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
+import { isDirectChildMenu } from "./menuHierarchy";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
 import { personaAtom } from "../AppContext";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { queryClient } from "../../Initializer";
 import { getHid } from "../../utils/helper";
-import { contentEntityRef, fetchContentEntity, resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
+import { fetchContentEntity, resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
 import type { ContentNavigationOptions } from "../navigation/ContentNavigationContext";
 import { ContentNavigationContext } from "../navigation/ContentNavigationContext";
 
 /**
  * @file Tab navigation hooks of the desktop: opening menus and records in the current tab, a new
  * tab or a split pane (`go`, `goToContent`), with the before-navigate hooks of open tabs.
- * `goToContent` defers to a ContentNavigationContext override when one is mounted.
+ * `goToContent` defers to a ContentNavigationContext override when one is mounted. Whether `go`
+ * pushes or replaces the nav stack is judged by the parent's hid (see menuHierarchy), so a
+ * populated parent of a view's row action pushes as the bare hid of the menu list does.
  */
-
-/**
- * Check if targetMenu is a direct child of the menu identified by currentMenuHid.
- */
-function isDirectChildMenu(targetMenu: IMenu, currentMenuHid: string): boolean {
-    return targetMenu.parent === currentMenuHid;
-}
 
 /**
  * Tab-aware navigation hook. Replaces useMenuNavigate for tab-integrated navigation.
@@ -208,9 +205,10 @@ export default function useTabNavigate() {
             await contentNavigationOverride(contentId, opts);
             return;
         }
-        const ref = contentEntityRef(contentId);
+        // String() makes an id that is no string give no ref instead of an error.
+        const ref = parseContentHid(String(contentId));
         if (!ref) return;
-        const { bundle, entityName } = ref;
+        const { bundle, entity: entityName } = ref;
 
         // A failed entity load falls through to the display-less no-op.
         const entity = await fetchContentEntity(contentId, queryClient);

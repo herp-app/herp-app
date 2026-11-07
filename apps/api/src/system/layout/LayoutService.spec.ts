@@ -9,6 +9,13 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import { legacyLayoutParams } from "../../../test/configTypes/legacyDesignerParams.js";
+
+/**
+ * @file Unit tests of LayoutService: loading, creating and updating layouts, and the `ensureLayout`
+ * params of a create and an update, built through the registered Layout descriptor
+ * (ConfigTypeRegistry.toParams). The params must equal legacyLayoutParams, key order included.
+ */
 
 // @ts-ignore
 LayoutService.getInstance = jest.fn().mockImplementation(() => { return new LayoutService(); });
@@ -19,10 +26,11 @@ BundleService.getInstance = jest.fn().mockImplementation(() => ({
     init: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
+/** MigrationService's one stand-in: the operations of every save are read back from its calls. */
+const createAndApplyMigration = jest.fn<MigrationService["createAndApplyMigration"]>().mockResolvedValue(null);
+
 // @ts-ignore
-MigrationService.getInstance = jest.fn().mockImplementation(() => ({
-    createAndApplyMigration: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-}));
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({ createAndApplyMigration }));
 
 describe("Layout App Tests", () => {
 
@@ -170,6 +178,36 @@ describe("Layout App Tests", () => {
         expect(newLayout).toHaveProperty("_hid");
         expect(layoutService.getLayouts()).toHaveLength(2);
         expect(layoutService.getLayouts().data[0].label).toEqual("Super Layout");
+    });
+
+    it("a create and an update send the migration the expected params, in the expected key order", async () => {
+        const layoutService = LayoutService.getInstance();
+        await layoutService.init();
+        // The params of the one operation the last save handed MigrationService.
+        const lastParams = () => {
+            const calls = createAndApplyMigration.mock.calls;
+            return calls[calls.length - 1][3][0].params;
+        };
+        const layout: ILayout = {
+            ...ConfigurationGenerator.layouts.twoColumns(),
+            _hid: "Layout.6ae87fe02492cdd938331bd2",
+            name: "parcelLayout",
+            label: "Parcel",
+        };
+
+        const created = await layoutService.createLayout(layout);
+        const createParams = lastParams();
+        expect(Object.entries(createParams)).toEqual(Object.entries(legacyLayoutParams(created.values, "myBundle")));
+        expect(createParams).toStrictEqual(legacyLayoutParams(created.values, "myBundle"));
+        expect(createParams.root).toBe(created.values.root);
+        expect(createParams).toMatchObject({ _hid: "Layout.6ae87fe02492cdd938331bd2", bundle: "myBundle", label: "Parcel" });
+
+        const updated = await layoutService.updateLayout("Layout.6ae87fe02492cdd938331bd2", { ...layout, label: "Parcels" });
+        const updateParams = lastParams();
+        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyLayoutParams(updated.values, "myBundle")));
+        expect(updateParams).toStrictEqual(legacyLayoutParams(updated.values, "myBundle"));
+        expect(updateParams.root).toBe(updated.values.root);
+        expect(updateParams).toMatchObject({ _hid: "Layout.6ae87fe02492cdd938331bd2", label: "Parcels" });
     });
 
     it("should not update a not existing layout", async () => {

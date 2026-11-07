@@ -4,30 +4,42 @@ import type { IFilter } from "../filters/Filter.js";
 import type { IPermission } from "./Permission.js";
 import type { Populate } from "../schemas/Population.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
-import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { IField } from "../fields/Field.js";
+import type SchemaBase from "../schemas/SchemaBase.js";
 import type User from "../user/User.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import SchemaService from "../schemas/SchemaService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import { eachFieldDeep } from "../schemas/SchemaUtils.js";
+import { eachFieldDeep, eachReferenceValue, referencesAsHids, type IReferenceValue } from "../schemas/SchemaUtils.js";
 import Role from "../user/Role.js";
 import { allOf, hidOf, isOfType } from "../utils/helper.js";
 import { sensitiveValuePaths } from "../utils/sensitiveValues.js";
-import { withoutPaths, withValueAt } from "../utils/valuePaths.js";
+import { isWalkable, withoutPaths, withValueAt } from "../utils/valuePaths.js";
 import Permission from "./Permission.js";
 import _ from 'lodash';
 import { Query } from "mingo";
+import { CONTENT_TYPE_ROOT, typeFamilyOf } from "herp-types";
 import { hidType } from "herp-types";
 import { OWN_ACTIONS, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isOwnAction, specialFlagSchema } from "herp-types/utils";
 import { ownerFieldOf } from "./guardedTypes.js";
+import { actingAppMayCheck } from "./actingApp.js";
 
 /**
  * @file Decides what a user's roles may do with a schema: which role entries are relevant to a
  * check (a grant covers its schema and the schemas below it by whole `__` segment, see
  * `grantSchemaCovers`; `Special` flags and the administrator grant by name), whether the roles
- * have access loosely or for one record, the record filter of a list, and which fields and
- * populated references stay hidden.
+ * have access loosely or for one record (record filters judge a record as it is stored, its
+ * populated references as hids), the record filter of a list, and which fields and
+ * populated references stay hidden — of a content record every populated reference, wherever it
+ * sits (see `_judgedReferences`), each judged as the record its own `_hid` names (the hid it was
+ * resolved under, its address) whenever that differs from the type its field declares; one in a
+ * list or a keyValue, or the one a block chose,
+ * keeps its hid in place, a populated record a field rule masks loses its `_label`, and the
+ * request's tenant is shown whole to every reader while the records it names are judged — only a
+ * record that is a tenant, though: anything else in the tenant field is judged as what it is. A
+ * role an app acting as the user holds (see actingAppRole) passes only the checks
+ * `actingAppMayCheck` allows. The hidden paths are collected one by one, never spread into a call,
+ * so a record hiding more than 130,000 paths does not overflow the stack.
  */
 
 /**
@@ -45,20 +57,15 @@ export function subjectOf(user: User): IPermissionSubject {
 }
 
 /**
- * Whether a field holds references item by item: a referenceMultiple (one reference that may name
- * one of several types; older values are arrays) or a multiple field whose items are references,
- * like `users.roles`. eachFieldDeep never hands a multiple's items to its adjuster, so such a list
- * is recognised at the multiple field itself.
+ * The one type a reference field names (`reference`, `referenceBackwards`); undefined for a field
+ * that may name several (`referenceMultiple`) or names its records by their own hid (`asset`).
  */
-function holdsReferenceItems(field: IField): boolean {
-    if (field.fieldType === "referenceMultiple") {
-        return true;
+function referencedTypeOf(field: IField): string | undefined {
+    if (!isOfType<IFieldReference>(field, "reference")) {
+        return undefined;
     }
-    if (field.fieldType !== "multiple" || !isOfType<IFieldMultiple>(field, "items")) {
-        return false;
-    }
-    const items = field.items;
-    return typeof items === "object" && items !== null && (items.fieldType === "reference" || items.fieldType === "referenceMultiple");
+    const type = field.reference?.type;
+    return typeof type === "string" && type ? type : undefined;
 }
 
 /**
@@ -81,6 +88,19 @@ interface IPopulatedItem {
     readonly reader: PermissionChecker;
     /** Whether the roles may read the item: its type, and the item itself where reading the type sets a condition on the record. */
     readonly readable: boolean;
+    /** Shown with all its own fields whatever the roles say of its type (the request's tenant); only the records it names are judged. */
+    readonly whole?: boolean;
+}
+
+/** A reference the read mask judges (see PermissionChecker._judgedReferences). */
+interface IJudgedReference extends IReferenceValue {
+    /** In the injected system `tenant` field, request context once it holds a tenant (see PermissionChecker._populatedReference). */
+    readonly tenant: boolean;
+    /**
+     * Unreadable, it keeps its hid in place instead of going as a whole: an entry of a list or a
+     * keyValue, a reference anywhere below one, and the alternative a content record's block chose.
+     */
+    readonly keepsHid: boolean;
 }
 
 export default class PermissionChecker {
@@ -106,6 +126,8 @@ export default class PermissionChecker {
     private _ownGrants = new WeakSet<IPermission>();
     /** The own grants made for nobody (see _ownGrant): they reach no record. */
     private _unowned = new WeakSet<IPermission>();
+    /** Whether a role an app acting as the user holds may count for this check (see actingAppMayCheck). */
+    private _actingAppMayCheck: boolean;
 
 
     constructor(permissionToCheck: Permission, roles: Array<Role>, subject?: IPermissionSubject) {
@@ -115,6 +137,7 @@ export default class PermissionChecker {
         // A check of an own action asks for its base action: `all`, the base action and the own
         // action meet it, the own action on the subject's own records only.
         this._checkedActions = _.uniq((permissionToCheck.values.actions ?? []).map((action) => isOwnAction(action) ? OWN_ACTIONS[action] : action));
+        this._actingAppMayCheck = actingAppMayCheck(permissionToCheck.values.schema, this._checkedActions);
 
         this._getRelevantPermissions();
     }
@@ -135,6 +158,11 @@ export default class PermissionChecker {
 
         for (const [index, role] of this._roles.entries()) {
             this._relevantPermissionsPerRole[index] = [];
+            // A role an app acting as the user holds (actingAppRole) grants nothing outside the user's data
+            // and the configuration reads, whatever pattern or broad grant it carries.
+            if (role.actingApp !== undefined && !this._actingAppMayCheck) {
+                continue;
+            }
             if (!role.permissions) {
                 continue;
             }
@@ -211,8 +239,30 @@ export default class PermissionChecker {
                 .sort((a, b) => {
                     return b.actions.includes("all") ? 1 : -1;
                 });
+
+            this._relevantPermissionsPerRole[index] = this._disallowsDecide(this._relevantPermissionsPerRole[index]);
         }
 
+    }
+
+    /**
+     * Within one role a disallow beats an allow of the same schema, whichever the role lists first:
+     * the last entry setting access decides (hasAccess, hasAccessStrict), so each plain disallow
+     * (no record filter, no fields) moves behind the last plain allow of its schema. Entries of other
+     * schemas, own grants and filtered or field entries keep their order.
+     */
+    private _disallowsDecide(relevant: Array<IPermission>): Array<IPermission> {
+        const plain = (p: IPermission) => !p.filter && !p.fields && !this._ownGrants.has(p);
+        const ordered = [...relevant];
+        for (const disallow of relevant.filter((p) => p.type === "disallow" && plain(p))) {
+            const from = ordered.indexOf(disallow);
+            const lastAllow = _.findLastIndex(ordered, (p) => p.type === "allow" && plain(p) && p.schema === disallow.schema);
+            if (lastAllow > from) {
+                ordered.splice(from, 1);
+                ordered.splice(lastAllow, 0, disallow);
+            }
+        }
+        return ordered;
     }
 
     /**
@@ -294,16 +344,31 @@ export default class PermissionChecker {
     }
 
     /**
-     * Whether a record passes a permission filter. The owner field is compared by its hid, whatever
-     * shape it has here: a stored hid, a HerpId or a populated record (a list read populates
-     * `createdBy` before it judges the record).
+     * Whether a record passes a permission filter, judged as the record is stored (see _asStored),
+     * as the list filter judges it in the store: a record whose own references were populated
+     * before it is judged (populateLevel 2, a nested populate path) must not slip past a condition
+     * on a reference field, nor fail one. This holds for every caller alike: hasAccessStrict, a
+     * populated record's verdict (_mayReadRecord) and the filtered field rules. The owner field is
+     * compared by its hid, whatever shape it has here: a stored hid, a HerpId or a populated record
+     * (a list read populates `createdBy` before it judges the record).
      */
     private _matches(filter: IFilter["fields"], content: IValues): boolean {
         const ownerField = ownerFieldOf(this._permissionToCheck.values.schema);
-        const record = content && ownerField && content[ownerField] !== undefined
-            ? { ...content, [ownerField]: hidOf(content[ownerField]) }
-            : content;
+        const stored = this._asStored(content);
+        const record = stored && ownerField && stored[ownerField] !== undefined
+            ? { ...stored, [ownerField]: hidOf(stored[ownerField]) }
+            : stored;
         return new Query(filter).find([record]).count() === 1;
+    }
+
+    /**
+     * A record of this checker's type as it is stored: every populated reference, wherever its
+     * schema holds one, back to its hid (see referencesAsHids). Copy-on-write: the record comes
+     * back as is when nothing is populated, and is never mutated.
+     */
+    private _asStored(content: IValues): IValues {
+        const schema = content ? SchemaService.getInstance().getSchemaGeneric(this._permissionToCheck.values.schema) : undefined;
+        return schema ? referencesAsHids(schema, content) : content;
     }
 
     /**
@@ -482,6 +547,47 @@ export default class PermissionChecker {
      */
     public getNotPermittedFieldPaths(content: IValues | BaseCollection, args?: {populate: Populate}): FieldPath[] {
         const c = isOfType<BaseCollection>(content, "cloneValues") ? content.cloneValues() : content;
+        return this._hiddenPaths(c).paths;
+    }
+
+    /**
+     * What the mask hides of a record of this checker's type (see getNotPermittedFieldPaths): the
+     * paths, and whether the roles' field rules hide one of the record's own values — then the
+     * record's `_label`, built from those values, goes too where the record sits populated in
+     * another one (see _populationPaths).
+     */
+    private _hiddenPaths(c: IValues): { paths: FieldPath[]; hidesOwnValues: boolean } {
+        const own = this._fieldRulePaths(c);
+        let paths: FieldPath[] = [...own];
+
+        const schema = SchemaService.getInstance().getSchemaGeneric(this._permissionToCheck.values.schema);
+        if (schema) {
+            // One by one: a record can hide more paths than a call takes arguments.
+            for (const path of this._populationPaths(schema, c)) {
+                paths.push(path);
+            }
+        }
+
+        // Credentials (fields flagged `sensitive`) never leave on a read, for administrators
+        // neither: no role grants them. Populated documents nested in the content are judged by
+        // their own type. Only reads: a create or update check must keep a new password in the
+        // payload it filters.
+        if (this._checkedActions.includes("read")) {
+            paths = [...paths, ...sensitiveValuePaths(schema, c)];
+        }
+
+        // A nested path can be reached twice (a populated document's own check and the
+        // sensitive walk); callers turn each path into an operation, so list it once. Keyed by
+        // the joined path, so a long list of unreadable items stays linear.
+        const unique = new Map<string, FieldPath>();
+        for (const path of paths) {
+            unique.set(path.join("\u0000"), path);
+        }
+        return { paths: [...unique.values()], hidesOwnValues: own.some((path) => _.has(c, path)) };
+    }
+
+    /** The paths the roles' rules hide of a record of this checker's type: whole-record disallows and field rules. */
+    private _fieldRulePaths(c: IValues): FieldPath[] {
         let paths: FieldPath[] = [];
 
         // Add general disallow from schema when no permission. Roles add up (see hasAccess): a role
@@ -549,98 +655,155 @@ export default class PermissionChecker {
                 }
             }
         }
+        return paths;
+    }
 
-        // Handle population
+    /**
+     * The paths the mask hides of the populated references in `c`. A bare hid is an address, not
+     * the referenced record's data: whoever may read the document it sits in may see it, and the
+     * gate on following it (read, execute, open) is checked where it is followed. So an order
+     * names its customer to a role without customer rights, the audit fields name the author a
+     * caller with the createdFields override set deliberately (an app writing in the asking user's
+     * name), and a menu names the workflow it triggers to a role holding `execute` but no `read` —
+     * that last case lost the hid and left the trigger button dead. A POPULATED reference is a read
+     * of the referenced record and still needs read rights on its type, on the record itself where
+     * reading its type sets a condition on the record (see _populatedReference). Of an unreadable
+     * reference that keeps its hid (an entry of a list or a keyValue, a reference in an item's
+     * document, the alternative a content record's block chose; see _judgedReferences) every key
+     * but its `_hid` is listed here, as callers omit these paths (the update payload included): the
+     * address stays in place, so a row saved back or merged by index keeps its own reference and a
+     * block its choice. applyPermissionOnContent shows the bare hid. Any other single reference is
+     * omitted as a whole (see _populatedItem). A readable populated record is masked by its own
+     * type's rules, its own populated references included; the request's tenant only by the latter
+     * (see _populatedReference). Its `_label` (SchemaUtils sets it from the record's own values,
+     * the records it names as hids) goes with any of its own values those rules hide: a label built
+     * from a hidden title is that title.
+     */
+    private _populationPaths(schema: SchemaBase, c: IValues): FieldPath[] {
+        const paths: FieldPath[] = [];
+        const readers = new Map<string, PermissionChecker>();
+        for (const reference of this._judgedReferences(schema, c)) {
+            const populated = this._populatedReference(reference, readers);
+            if (!populated) {
+                continue;
+            }
+            if (populated.readable) {
+                if (isOfType<IValues>(populated.record, "_hid")) {
+                    if (populated.whole) {
+                        for (const path of populated.reader._namedRecordPaths(populated.record)) {
+                            paths.push([...reference.path, ...path]);
+                        }
+                        continue;
+                    }
+                    const hidden = populated.reader._hiddenPaths(populated.record);
+                    for (const path of hidden.paths) {
+                        paths.push([...reference.path, ...path]);
+                    }
+                    if (hidden.hidesOwnValues && populated.record._label !== undefined) {
+                        paths.push([...reference.path, "_label"]);
+                    }
+                }
+            } else if (reference.keepsHid) {
+                for (const key of Object.keys(populated.record)) {
+                    if (key !== "_hid") {
+                        paths.push([...reference.path, key]);
+                    }
+                }
+            } else {
+                paths.push(reference.path);
+            }
+        }
+        return paths;
+    }
+
+    /**
+     * The paths the mask hides of a record of this checker's type that its readers see whole (the
+     * request's tenant, see _populatedReference): only what the records it names hide (see
+     * _populationPaths), never one of its own fields.
+     */
+    private _namedRecordPaths(record: IValues): FieldPath[] {
         const schema = SchemaService.getInstance().getSchemaGeneric(this._permissionToCheck.values.schema);
-        if (schema) {
-            const readers = new Map<string, PermissionChecker>();
-            eachFieldDeep(schema, (fieldPath, fieldName, field, schemaPath) => {
-                if (
-                    isOfType<IFieldReference>(field, "reference") &&
-                    field.fieldType === "reference" &&
-                    _.has(c, fieldPath)
-                ) {
-                    // The injected system `tenant` reference is request context, not
-                    // user-populated data: a role must NOT need read rights on the
-                    // tenants entity to carry (or see) the tenant of its own content.
-                    // Stripping it here silently dropped the tenant from creates and
-                    // reads of every non-admin role (e.g. app users).
-                    if (String(field._hid) === SystemConfigurationService.getInstance().getHid("field", "system", "tenant")) {
-                        return;
-                    }
-                    // A bare hid is an address, not the referenced record's data: whoever may
-                    // read the document it sits in may see it, and the gate on following it
-                    // (read, execute, open) is checked where it is followed. So an order names
-                    // its customer to a role without customer rights, the audit fields name
-                    // the author a caller with the createdFields override set deliberately (an
-                    // app writing in the asking user's name), and a menu names the workflow it
-                    // triggers to a role holding `execute` but no `read` — that last case lost
-                    // the hid and left the trigger button dead. A POPULATED reference is a read
-                    // of the referenced record and still needs read rights on its type.
-                    if (typeof _.get(c, fieldPath) !== "object") {
-                        return;
-                    }
-                    // Populated content only needs read permission, on the populated record itself
-                    // where reading its type sets a condition on the record (see _mayReadRecord).
-                    const childChecker = this._readCheckerFor(field.reference.type, readers);
-                    const childContent = _.get(c, fieldPath);
-                    if (!childChecker?.hasAccess() || (isOfType<IValues>(childContent, "_hid") && !childChecker._mayReadRecord(childContent))) {
-                        paths = [...paths, fieldPath];
-                        return;
-                    }
+        return schema ? this._populationPaths(schema, record) : [];
+    }
 
-                    if (!isOfType<IValues>(childContent, "_hid")) {
-                        // skip further processing if content is not an populated object
-                        return;
-                    }
-
-                    const childForbiddenPaths = childChecker.getNotPermittedFieldPaths(childContent);
-                    paths = [...paths, ...childForbiddenPaths.map(p => [...fieldPath, ...p])];
-                }
-                
-                if (holdsReferenceItems(field) && _.has(c, fieldPath)) {
-                    // References item by item (a list of references, or one referenceMultiple):
-                    // bare hid strings until populated, objects once populated. Each populated
-                    // item is judged by `_populatedItem`. Of an unreadable list item every key but
-                    // its `_hid` is listed here, as callers omit these paths (the update payload
-                    // included); applyPermissionOnContent shows the bare hid.
-                    const childContent = _.get(c, fieldPath);
-                    const isList = Array.isArray(childContent);
-                    const items: Array<unknown> = isList ? childContent : [childContent];
-                    items.forEach((item, itemIndex) => {
-                        const populated = this._populatedItem(item, readers);
-                        if (!populated) {
-                            return;
-                        }
-                        const itemPath: FieldPath = isList ? [...fieldPath, String(itemIndex)] : fieldPath;
-                        if (populated.readable) {
-                            paths.push(...populated.reader.getNotPermittedFieldPaths(populated.record).map((p) => [...itemPath, ...p]));
-                        } else if (isList) {
-                            paths.push(...Object.keys(populated.record).filter((key) => key !== "_hid").map((key) => [...itemPath, key]));
-                        } else {
-                            paths.push(fieldPath);
-                        }
-                    });
-                }
+    /**
+     * The references of a record the read mask judges once they are populated (see
+     * eachReferenceValue). Of a content record every one, wherever it sits: a populated record is a
+     * read of that record as a top-level reference, as the reference of a list's document, as an
+     * entry of a keyValue, as a backwards reference or as an asset. Of a config record the
+     * references inside its lists stay unjudged as they always were: they are its structure (a
+     * form's slots name the fields, views and displays it shows), populated for whoever may read
+     * the config. The injected system `tenant` reference is marked: it is request context, not
+     * user-populated data (see _populatedReference).
+     *
+     * An unreadable reference keeps its hid where losing it would change the record a client saves
+     * back (see keepsHid): in a list or a keyValue, and as the alternative a content record's block
+     * chose — an emptied block is saved as no choice at all. A config's block loses it as a whole,
+     * as it always did: MenuResolver hides a menu whose `action.link` it lost.
+     */
+    private _judgedReferences(schema: SchemaBase, content: IValues): IJudgedReference[] {
+        const isContent = typeFamilyOf(this._permissionToCheck.values.schema) === CONTENT_TYPE_ROOT;
+        let tenantField: string | undefined;
+        const references: IJudgedReference[] = [];
+        eachReferenceValue(schema, content, (reference) => {
+            if (reference.inList && !isContent) {
+                return;
+            }
+            tenantField ??= String(SystemConfigurationService.getInstance().getHid("field", "system", "tenant"));
+            references.push({
+                ...reference,
+                tenant: String(reference.field._hid) === tenantField,
+                keepsHid: reference.entry || reference.inList || (reference.choice && isContent),
             });
-        }
+        });
+        return references;
+    }
 
-        // Credentials (fields flagged `sensitive`) never leave on a read, for administrators
-        // neither: no role grants them. Populated documents nested in the content are judged by
-        // their own type. Only reads: a create or update check must keep a new password in the
-        // payload it filters.
-        if (this._checkedActions.includes("read")) {
-            paths = [...paths, ...sensitiveValuePaths(schema, c)];
+    /**
+     * A populated reference with its read verdict (see _populatedItem): undefined for a bare hid
+     * and for what names no record. A single reference of one type (`reference`,
+     * `referenceBackwards`) is read with the checker of that type: the roles need read rights on
+     * it, and on its record where reading the type sets a condition on the record. An entry of a
+     * list or a keyValue, and a single reference without one type (`referenceMultiple`, `asset`),
+     * is read by the type its own `_hid` names — and so is a populated record whose own `_hid`
+     * names another type than its field declares. That `_hid` is the record's address, not its
+     * claim: populate gives a record the hid it was resolved under (SchemaUtils' asResolved), and a
+     * content record's `_hid` names its own type on every write (FieldHid). So it names another type
+     * only where the reference itself does — a record the storage populated whose stored `_hid`
+     * names another type, which FieldReference takes as the reference's hid and populate then
+     * resolves at that address — and it is a read of the record it is, not of the one the field
+     * promises. A `_hid` without a type part names no other type and stays with the field's.
+     *
+     * The injected system `tenant` is request context: a role must not need read rights on the
+     * tenants entity to carry (or see) the tenant of its own content — stripping it silently dropped
+     * the tenant from creates and reads of every non-admin role (e.g. app users). Populated, it is
+     * readable and whole for every reader, whatever the roles say of tenants, but the records it
+     * names (its author, say) are judged like those of any readable record. That holds for a record
+     * that is a tenant, one whose own `_hid` names the type the field declares, and for nothing
+     * else: a record of another type in the tenant field (a secret, a user) is judged by its own
+     * type like any populated record, so the field it sits in never opens a record to every reader.
+     */
+    private _populatedReference(reference: IJudgedReference, readers: Map<string, PermissionChecker>): IPopulatedItem | undefined {
+        const type = reference.entry ? undefined : referencedTypeOf(reference.field);
+        const ownType = isOfType<IValues>(reference.value, "_hid") ? hidType(String(reference.value._hid)) : "";
+        if (reference.tenant && isOfType<IValues>(reference.value, "_hid") && ownType !== "" && ownType === type) {
+            const reader = this._readCheckerFor(ownType, readers);
+            return reader ? { record: reference.value, reader, readable: true, whole: true } : undefined;
         }
-
-        // A nested path can be reached twice (a populated document's own check and the
-        // sensitive walk); callers turn each path into an operation, so list it once. Keyed by
-        // the joined path, so a long list of unreadable items stays linear.
-        const unique = new Map<string, FieldPath>();
-        for (const path of paths) {
-            unique.set(path.join("\u0000"), path);
+        const foreign = type !== undefined && ownType !== "" && ownType !== type;
+        if (!type || foreign) {
+            return this._populatedItem(reference.value, readers);
         }
-        return [...unique.values()];
+        if (!isWalkable(reference.value) || Array.isArray(reference.value)) {
+            return undefined;
+        }
+        const record: IValues = reference.value;
+        const reader = this._readCheckerFor(type, readers);
+        if (!reader) {
+            return undefined;
+        }
+        const readable = reader.hasAccess() === true && (!isOfType<IValues>(record, "_hid") || reader._mayReadRecord(record));
+        return { record, reader, readable };
     }
 
     /**
@@ -666,9 +829,12 @@ export default class PermissionChecker {
      * or an item without a type. A populated item is a read of the record it names, so it needs
      * read rights on the type its own `_hid` names — one list may mix types, and the type name,
      * never the raw hid, goes into Permission.schema. Of an unreadable item, a single reference
-     * value (a reference, or one referenceMultiple) is omitted as a whole, as callers rely on the
-     * missing field (MenuResolver hides a menu whose link it lost); an item of a list keeps its
-     * `_hid`, an address and never a hole in the list.
+     * value (a reference, or one referenceMultiple) at the top or in documents, and the choice of a
+     * config's block, is omitted as a whole, as callers rely on the missing field (MenuResolver
+     * hides a menu whose link it lost); an entry of a list or a keyValue, a reference anywhere
+     * below one, and the choice of a content record's block keep their `_hid`: an address in place
+     * and never a hole, so a row or a block saved back keeps its own reference (see
+     * _judgedReferences).
      */
     private _populatedItem(item: unknown, readers: Map<string, PermissionChecker>): IPopulatedItem | undefined {
         if (!isOfType<IValues>(item, "_hid")) {
@@ -679,12 +845,14 @@ export default class PermissionChecker {
     }
 
     /**
-     * The content as it may be shown: every populated item of a list of references the roles may
-     * not read becomes its bare hid — the address stays, the record does not, never a hole or
-     * null. A single reference value is left to getNotPermittedFieldPaths, which omits it as a
-     * whole (see `_populatedItem`). Readable populated items and references are walked with their
-     * own type's checker, so an unreadable item deeper down collapses too. Copy-on-write: the
-     * input is never mutated and comes back as is when nothing collapses.
+     * The content as it may be shown: every populated reference that keeps its hid (in a list or a
+     * keyValue, or the choice of a content record's block; see _judgedReferences) the roles may not
+     * read becomes its bare hid — the address stays in place, the record does not, never a hole or
+     * null. Any other single reference is left to getNotPermittedFieldPaths, which omits it as a
+     * whole (see `_populatedItem`). Readable
+     * populated records are walked with their own type's checker, so an unreadable one deeper down
+     * collapses too. Copy-on-write: the input is never mutated and comes back as is when nothing
+     * collapses.
      */
     private _collapseUnreadableReferences(content: IValues): IValues {
         const schema = SchemaService.getInstance().getSchemaGeneric(this._permissionToCheck.values.schema);
@@ -693,34 +861,21 @@ export default class PermissionChecker {
         }
         let shown = content;
         const readers = new Map<string, PermissionChecker>();
-        eachFieldDeep(schema, (fieldPath, fieldName, field) => {
-            const isMultiple = holdsReferenceItems(field);
-            const isSingle = isOfType<IFieldReference>(field, "reference") && field.fieldType === "reference";
-            if (!isMultiple && !isSingle) {
-                return;
+        for (const reference of this._judgedReferences(schema, content)) {
+            const populated = this._populatedReference(reference, readers);
+            if (!populated) {
+                continue;
             }
-            const value = _.get(shown, fieldPath);
-            const showItem = (item: unknown, collapse: boolean): unknown => {
-                const populated = this._populatedItem(item, readers);
-                if (!populated) {
-                    return item;
-                }
-                if (!populated.readable) {
-                    return collapse ? String(populated.record._hid) : item;
-                }
-                return populated.reader._collapseUnreadableReferences(populated.record);
-            };
-            let next: unknown = value;
-            if (isMultiple && Array.isArray(value)) {
-                const items = value.map((item) => showItem(item, true));
-                next = items.some((item, itemIndex) => item !== value[itemIndex]) ? items : value;
-            } else if (value && typeof value === "object" && !Array.isArray(value)) {
-                next = showItem(value, false);
+            let next: unknown = reference.value;
+            if (populated.readable) {
+                next = populated.reader._collapseUnreadableReferences(populated.record);
+            } else if (reference.keepsHid) {
+                next = String(populated.record._hid);
             }
-            if (next !== value) {
-                shown = withValueAt(shown, fieldPath, next) as IValues;
+            if (next !== reference.value) {
+                shown = withValueAt(shown, reference.path, next) as IValues;
             }
-        });
+        }
         return shown;
     }
 

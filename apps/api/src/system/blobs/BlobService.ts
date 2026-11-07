@@ -26,8 +26,8 @@ export interface ISweepResult {
 
 /**
  * System-wide entry point to binary storage. Owns the configured
- * {@link BlobStorageAdapter} (content-addressed disk by default, see
- * `blobs.path` server config; S3/MinIO is the documented scale-out) and the
+ * {@link BlobStorageAdapter} (content-addressed disk by default, see the
+ * `blobs.path` server config) and the
  * sweep half of mark-and-sweep GC: the asset module collects every
  * referenced key (Assets + Versions + the registered reference collectors =
  * the mark), {@link sweep} deletes what is stored but unreferenced.

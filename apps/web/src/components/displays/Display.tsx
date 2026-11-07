@@ -7,10 +7,11 @@ import { FieldPresentationBoundary } from "../fields/fieldPresentation";
 import { READ_PRESENTATION_DATA } from "../../app/dataContext/presentationContext";
 
 /**
- * @file A display host: renders a content record through its Display configuration in a data
- * context of its own (publishing `contentValues`, and `presentation: read` from the first render
- * on), and opens the presentation boundary of its fields with the host defaults (field design,
- * label placement). It may hide the record's empty fields (`hideEmptyFields`).
+ * @file `Display`: a display host. It renders a record through its Display configuration in a
+ * data-context scope of its own (holding the record as `contentValues` while mounted, and
+ * `presentation: read` from the first render on), and opens the presentation boundary of its fields
+ * with the host defaults (field design, label placement). It may hide the record's empty fields
+ * (`hideEmptyFields`).
  */
 
 type Props = {
@@ -76,13 +77,14 @@ export default function Display(props: Props) {
 function DisplayPublishContext({ schema, values }: { schema: ISchema; values: IValues }) {
     const [setContext] = useDataContextSet("contentValues");
     const clearContext = useDataContextClear("contentValues");
+    // Set again whenever the record changes (a live update of a timeline entry, a refetch).
     useEffect(() => {
         setContext(values, schema);
-        // Microtask-defer the clear — see the longer note in earlier
-        // iterations of this file. Synchronous atom-writes during the
-        // unmount commit raced with MUI portal cleanup in surrounding
-        // subtrees.
-        return () => { queueMicrotask(clearContext); };
-    }, [values, schema]);
+    }, [values, schema, setContext]);
+    // Cleared on unmount only. The clear is deferred to a microtask: synchronous atom writes
+    // during the unmount commit raced with MUI portal cleanup in surrounding subtrees. In the
+    // same effect as the set, that deferred clear ran after the next set and left the display
+    // without its record after every change of its values.
+    useEffect(() => () => { queueMicrotask(clearContext); }, [clearContext]);
     return null;
 }

@@ -1,0 +1,145 @@
+# Golden of the translation migration writers (ensureTranslation, removeTranslation, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
+
+## create
+ensureTranslation {"_hid":"Translation.6ae0c04cdbca815eef47a516","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket","Carrier":"Spediteur"}}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Parcel: Paket
+  Carrier: Spediteur
+~~~
+
+## update: shipped strings win, the operator's own strings stay
+ensureTranslation {"bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket","Carrier":"Spediteur"}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Parcel: Paket
+  Own: Eigenes
+  Carrier: Spediteur
+~~~
+
+## update: the shipped strings are already there ("unchanged")
+ensureTranslation {"bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket","Carrier":"Spediteur"}}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Parcel: Paket
+  Carrier: Spediteur
+  Own: Eigenes
+~~~
+
+## update: found by language among several translation files
+ensureTranslation {"bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"en","strings":{"Carrier":"Carrier"}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/translation.safety.en.yml
+~~~
+_hid: Translation.6ae0c04cff5c91a45f83ff7b
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: en
+strings:
+  Parcel: Parcel
+  Carrier: Carrier
+~~~
+
+## remove: strips the shipped keys, the operator's own strings stay
+removeTranslation {"bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket"}}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Own: Eigenes
+~~~
+
+## remove: the last string goes — the file is soft-deleted
+removeTranslation {"bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket"}}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings: {}
+deleted: true
+~~~
+
+## remove: missing translation
+removeTranslation {"bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket","Carrier":"Spediteur"}}
+changeKind before: update · result: error: Adapter "config" failed on action "removeTranslation": Translation "de" not found in bundle "safety" · changeKind after: update
+(no file changed)
+
+## create: a long string — the dump folds a line over 80 characters
+ensureTranslation {"_hid":"Translation.6ae0c04cdbca815eef47a516","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"A label long enough that js-yaml folds it: a yml line is cut at eighty characters, at a space, unless the writer says otherwise"}}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Parcel: >-
+    A label long enough that js-yaml folds it: a yml line is cut at eighty
+    characters, at a space, unless the writer says otherwise
+~~~
+
+## update: a multi-line string — the dump picks the block style
+ensureTranslation {"bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Carrier":"A note kept over several lines,\nwhose second line runs past the eighty characters js-yaml allows on one line before it folds the value\nand a third."}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Parcel: Packerl
+  Own: Eigenes
+  Carrier: >-
+    A note kept over several lines,
+
+    whose second line runs past the eighty characters js-yaml allows on one line
+    before it folds the value
+
+    and a third.
+~~~
+
+## update: a delivered hid that differs from the stored one — found by language, the stored hid stays
+ensureTranslation {"_hid":"Translation.6ae1210999ca51c0897ef461","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket","Carrier":"Spediteur"}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Parcel: Paket
+  Own: Eigenes
+  Carrier: Spediteur
+~~~

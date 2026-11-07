@@ -1,7 +1,7 @@
 import type { IWorkflowMessageSignal } from "herp-types";
 
 /**
- * @file Show-message signals on `/events/workflowMessage` (plan §5 "Messages"). The server already
+ * @file Show-message signals on `/events/workflowMessage`. The server already
  * delivers only the events addressed to this user or one of their roles (EventLogResolver guard),
  * so the shell only validates the shape. Pure module.
  */

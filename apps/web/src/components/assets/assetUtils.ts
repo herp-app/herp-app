@@ -5,8 +5,8 @@ import { queryClient } from "../../Initializer";
 
 /**
  * @file Shared helpers of the asset UI: blob, preview and version URLs, tile sizes, file-type
- * badges, upload / replace / delete calls, the readable reason of a failed upload and the
- * internal viewer kind of a mime type.
+ * badges, upload / replace / delete calls, the readable reason of a failed upload, the
+ * internal viewer kind of a mime type and the decoding of a text file the viewer shows.
  */
 
 /** Stream URL of an asset's original bytes (range-capable endpoint). */
@@ -140,4 +140,25 @@ export function viewerKindForMime(mimeType?: string): IAssetViewerInternal["kind
     if (mimeType.startsWith("audio/")) return "audio";
     if (mimeType.startsWith("text/") || mimeType === "application/json") return "text";
     return undefined;
+}
+
+/**
+ * Text bytes as a string: in the declared charset, else UTF-8 when they are, else Windows-1252.
+ * `partial` is the beginning of a longer file — a character cut at its end is not a reason to
+ * give up on UTF-8.
+ */
+export function decodeText(bytes: Uint8Array, type: string, partial = false): string {
+    const declared = /charset="?([^";\s]+)"?/i.exec(type)?.[1];
+    if (declared) {
+        try {
+            return new TextDecoder(declared).decode(bytes, { stream: partial });
+        } catch {
+            // An unknown charset label: guess below.
+        }
+    }
+    try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: partial });
+    } catch {
+        return new TextDecoder("windows-1252").decode(bytes);
+    }
 }

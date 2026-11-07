@@ -13,8 +13,9 @@ import useContextRequestGate, { type IContextRequestGate } from '../../app/dataC
 import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
 
 /**
- * @file State of a rendered view: data, query, settings and selection atoms, their persistence, and the
- * provider that loads the view's data.
+ * @file State of a rendered view: data, query, settings, selection and open-record atoms, their
+ * persistence, and the provider that loads the view's data (a list + detail view also refetches
+ * when records of its entity arrive).
  */
 
 const localStorageKey = "views";
@@ -32,6 +33,12 @@ viewQueryAtom.debugLabel = 'View:query';
 
 export const viewSelectedAtom = atom<string[]>([]);
 viewSelectedAtom.debugLabel = 'View:selected';
+
+/** The record a list + detail view shows beside its list when the view keeps it itself (embedded,
+ *  outside a tab page — see ViewRecordBindingContext). Apart from the selection: a search or a
+ *  filter change leaves it open. */
+export const viewOpenRecordAtom = atom<string | undefined>(undefined);
+viewOpenRecordAtom.debugLabel = 'View:openRecord';
 
 /** Selection mode of this view instance — undefined outside selection mode.
  *  Injected by a host (reference picker, `host: true`) or started by the user
@@ -352,7 +359,7 @@ viewContextWaitAtom.debugLabel = 'View:contextWait';
 // --- All atoms that must be scoped per ViewProvider instance ---
 
 const scopedAtoms = [
-    viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom,
+    viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom, viewOpenRecordAtom,
     viewSelectionAtom, viewSelectionApplyAtom, viewRequestPathAtom, viewEffectiveQueryAtom,
     viewSettingsAtom, viewConfigAtom, viewUserFiltersAtom, activeFilterLabelAtom,
     setViewDataAtom, setViewDataItemAtom, kanbanSetIndexAtom,
@@ -433,6 +440,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const blockSettings = (configuration.viewType?.table?.settings
         ?? configuration.viewType?.kanban?.settings
         ?? configuration.viewType?.cardList?.settings
+        ?? configuration.viewType?.listDetail?.settings
         ?? {}) as { disableSorting?: boolean; disablePagination?: boolean };
     let configDefaultSort: IQuery["sort"];
     if (configuration.defaultSort) {
@@ -666,6 +674,19 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         if (loadedIds.current?.indexOf(updateEvent.payload?.content || "") >= 0) {
             refetch();
         }
+    });
+
+    // A list + detail view also shows what arrives: a new record (a new mail) and one an update moves
+    // into the page (a conversation's latest date) — fetched again at most every two seconds.
+    const arrivalRefetch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(arrivalRefetch.current), []);
+    const [, listBundle, listEntity] = (requestPath ?? "").split("/");
+    useSystemEvents(["content", listBundle ?? "", listEntity ?? ""], ["create", "update"], () => {
+        if (!configuration.viewType?.listDetail || !listBundle || arrivalRefetch.current) return;
+        arrivalRefetch.current = setTimeout(() => {
+            arrivalRefetch.current = undefined;
+            refetch();
+        }, 2000);
     });
 
     return <>{children}</>;

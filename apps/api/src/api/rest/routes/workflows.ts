@@ -8,6 +8,7 @@ import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 import { WORKFLOW_TASK_FILE_MAX_BYTES } from "herp-types";
 import { requireFile } from "../general/multipart.js";
+import { setFileSafetyHeaders } from "../general/fileHeaders.js";
 
 /**
  * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
@@ -26,7 +27,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
     /** The `source` enum of the trigger routes: every external trigger source. */
     const triggerSources = Object.keys(EXTERNAL_TRIGGER_NODE_TYPES);
 
-    fastify.route<{ Querystring: { filter?: string } }>({
+    fastify.route<{ Querystring: { filter?: string; q?: string } }>({
         method: "GET",
         url: "/api/workflows",
         schema: {
@@ -36,13 +37,13 @@ export function routeWorkflows(fastify: FastifyInstance) {
             security: [{ "Authorization": [] }],
             querystring: {
                 type: "object",
-                properties: { filter: { type: "string" } },
+                properties: { filter: { type: "string" }, q: { type: "string" } },
                 additionalProperties: false,
             },
         },
         handler: async function (request, reply) {
             const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
-            const data = await WorkflowResolver.getInstance().getWorkflows(request.User, filter);
+            const data = await WorkflowResolver.getInstance().getWorkflows(request.User, filter, request.query.q?.trim() || undefined);
             reply.status(200).send(data);
         },
     });
@@ -230,12 +231,12 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 taskId: request.params.taskId,
                 fileId: request.params.fileId,
             });
-            reply.header("content-type", file.contentType);
             reply.header("content-length", file.size);
             reply.header("content-disposition", `inline; filename="${encodeURIComponent(file.filename)}"`);
             reply.header("cache-control", "private, no-store");
-            // The type is the uploader's claim (checked against the task's intake): never sniff.
-            reply.header("x-content-type-options", "nosniff");
+            // The type is the uploader's claim (checked against the task's intake): served as one
+            // well-formed type, never sniffed, and sandboxed.
+            setFileSafetyHeaders(reply, file.contentType);
             // Async-handler contract: return the reply after send(), or the stream is cut off.
             return reply.status(200).send(file.stream);
         },
@@ -321,10 +322,10 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
-    // Generic resume channel (external callbacks, Phase 5). Authenticated
-    // route; the correlation token is the actual gate — `resumed: false`
-    // covers both "unknown/not suspended" and "wrong token" without leaking
-    // which one it was.
+    // Generic resume channel for external callbacks. The route needs an api key
+    // or a JWT, but the correlation token is the real gate. `resumed: false` covers
+    // both "unknown or not suspended" and "wrong token", so it does not tell which
+    // one it was.
     fastify.route<{ Params: { jobId: string }, Body: { token: string; payload?: Record<string, unknown> } }>({
         method: "POST",
         url: "/api/workflows/jobs/:jobId/resume",

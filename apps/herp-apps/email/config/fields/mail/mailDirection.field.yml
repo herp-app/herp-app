@@ -1,0 +1,10 @@
+_hid: Field__enumeration.6adbdc4a3d16aa773f28b5b3
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailDirection
+label: Direction
+optional: true
+items:
+  in: Incoming
+  out: Outgoing

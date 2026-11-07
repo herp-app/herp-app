@@ -1,4 +1,5 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useCallback, useContext, useMemo, useRef } from 'react';
@@ -17,6 +18,7 @@ import { bindDependentSettings } from './bindDependentSettings';
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
+import ReferenceTargetsChooser from './ReferenceTargetsChooser';
 import EnumerationItemsEditor from '../structure/EnumerationItemsEditor';
 import DefaultValueOverride from '../widget/DefaultValueOverride';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
@@ -31,6 +33,10 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  *
  *   - `defaultInputWidget`  → `<WidgetChooserButton mode="input">`
  *   - `defaultDisplayWidget`→ `<WidgetChooserButton mode="display">`
+ *   - `reference` (reference only) → `<ReferenceChooserButton>` — the one
+ *      entity the field points to, plus its option filter.
+ *   - `references` (referenceMultiple only) → `<ReferenceTargetsChooser>` —
+ *      the entities the field may link to; none picked = any content entity.
  *   - `items` (multiple only) → `<ItemsChooserButton>` — opens a Dialog with
  *      an items-fieldType picker and a nested `<FieldEdit>` for the items
  *      field.
@@ -47,9 +53,9 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  * visibility.
  *
  * Saving: every form change pushes a full `field:update` snapshot into the
- * surrounding `<DesignerSave>`. Per DESIGNER_STRUCTURE.md the field is the
- * snapshot owner — the inner `<WidgetConfigurator>` skips its own `field:update`
- * push when given an `onWidgetCommit` callback (wired by the chooser button).
+ * surrounding `<DesignerSave>`. The field owns the snapshot, so the inner
+ * `<WidgetConfigurator>` skips its own `field:update` push when it gets an
+ * `onWidgetCommit` callback (the chooser button wires it).
  */
 
 export interface FieldEditProps {
@@ -61,9 +67,8 @@ export interface FieldEditProps {
     previewValue?: unknown;
     /** ElementPlacer placement id when the FieldEdit is opened from a
      *  canvas chip click (FormDesigner / DisplayDesigner). When set, the
-     *  Widgets fieldset gets a per-placement override chooser below the
-     *  field-level defaults (`slot.widget` — see
-     *  `notes/WIDGET_OVERRIDES_MIGRATION.md`). Unset for opens that don't
+     *  Widgets fieldset gets a per-placement override chooser (`slot.widget`)
+     *  below the field-level defaults. Unset for opens that don't
      *  come from a placement (no per-placement scope, no button). */
     placementId?: string;
     /** Set by a parent multiple-field whose chosen INPUT widget is a
@@ -93,7 +98,7 @@ export interface FieldEditProps {
 // schema previously caused parent edits to clobber child fields, because
 // the form atom held a stale snapshot the chooser buttons never updated.
 const ALLOWED_FIELDS_INPUT = [
-    'label', 'description', 'reference', 'format',
+    'label', 'description', 'reference', 'references', 'format',
     'defaultInputWidget',
     'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique', 'index',
     'assetType', 'vocabulary',
@@ -109,7 +114,9 @@ const ALLOWED_FIELDS_DISPLAY = [
 // section. Empty groups (no matching schema fields) are skipped.
 const IDENTITY_FIELDS = ['label', 'description', 'name', 'bundle'];
 const IDENTITY_FIELDS_DISPLAY = ['label', 'description'];
-const REFERENCE_FIELDS = ['reference'];
+// `reference` (FieldReference: one entity) / `references` (FieldReferenceMultiple: the entities
+// it may link, none = any content entity).
+const REFERENCE_FIELDS = ['reference', 'references'];
 // FieldAsset settings — which AssetType the slot accepts. Many files =
 // FieldMultiple with items: asset, so there is no multiple toggle here.
 const ASSET_FIELDS = ['assetType'];
@@ -195,6 +202,7 @@ export default function FieldEdit({
     const isMultiple = field?.fieldType === 'multiple';
     const hasSubFields = field?.fieldType === 'document' || field?.fieldType === 'block';
     const isReference = field?.fieldType === 'reference';
+    const isReferenceMultiple = field?.fieldType === 'referenceMultiple';
     const isEnumeration = field?.fieldType === 'enumeration';
     const items: IField | undefined = isMultiple ? (field as IFieldMultiple).items : undefined;
 
@@ -243,11 +251,11 @@ export default function FieldEdit({
     // DISPLAY widget also covers the items.
     const combinedInputFilter = useMemo(() => {
         if (!isMultiple || !items || !showsInput) return null;
-        return JSON.stringify({ widgetType: 'input', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'input', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsInput]);
     const combinedDisplayFilter = useMemo(() => {
         if (!isMultiple || !items || !showsDisplay) return null;
-        return JSON.stringify({ widgetType: 'display', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'display', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsDisplay]);
     const combinedInputQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         combinedInputFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(combinedInputFilter)}` : undefined,
@@ -310,8 +318,9 @@ export default function FieldEdit({
             [/^defaultValue$/, DefaultValueOverride],
         ];
         if (isReference) entries.push([/^reference$/, ReferenceChooserButton]);
+        if (isReferenceMultiple) entries.push([/^references$/, ReferenceTargetsChooser]);
         return { componentByPath: entries };
-    }, [isReference]);
+    }, [isReference, isReferenceMultiple]);
 
     const ctxValue = useMemo(() => {
         if (!field) return null;
@@ -458,7 +467,7 @@ export default function FieldEdit({
  *
  * Sections (in order, empty groups skipped):
  *   1. Identity   — bundle, name, label, description
- *   2. Items      — items (enumeration values, multiple's items chooser)
+ *   2. Reference  — reference / references; then Asset, Vocabulary
  *   3. Widgets    — defaultInputWidget, defaultDisplayWidget
  *   4. Advanced   — everything else, collapsed by default
  *

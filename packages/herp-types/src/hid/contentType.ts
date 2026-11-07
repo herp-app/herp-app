@@ -1,4 +1,4 @@
-import { typeOfHidOrType } from "./hid.js";
+import { TYPE_SEPARATOR, typeOfHidOrType } from "./hid.js";
 
 /**
  * @file Content types: every record of an entity is a `Content__<bundle>__<entity>` and its hid is
@@ -9,8 +9,8 @@ import { typeOfHidOrType } from "./hid.js";
 /** The first segment of every content type. */
 export const CONTENT_TYPE_ROOT = "Content";
 
-/** The separator between the segments of a content type. */
-export const CONTENT_TYPE_SEPARATOR = "__";
+/** The separator between the segments of a content type: the generic `TYPE_SEPARATOR` of every type. */
+export const CONTENT_TYPE_SEPARATOR = TYPE_SEPARATOR;
 
 /** Bundle and entity name of a content type. */
 export interface IContentTypeRef {

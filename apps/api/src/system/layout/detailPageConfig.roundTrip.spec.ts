@@ -73,8 +73,7 @@ describe("Detail-page config round trip", () => {
             createAndApplyMigration: async (_bundle: string, _source: string, _label: string, operations: IMigrationOperation[]) => {
                 for (const operation of operations) {
                     applied.push(operation);
-                    const run = (adapter as unknown as Record<string, (params: IMigrationOperationParams) => Promise<void>>)[operation.action];
-                    await run.call(adapter, operation.params);
+                    await adapter.run(operation.action, operation.params);
                 }
                 return null;
             },
@@ -214,10 +213,10 @@ describe("Detail-page config round trip", () => {
             expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
         });
 
-        it("normalises an unset hideEmptyFields to null and reports it unchanged", async () => {
+        it("leaves an unset hideEmptyFields out of the params and reports it unchanged", async () => {
             await DisplayService.getInstance().createDisplay(display("plainDisplay"));
 
-            expect(lastParams().hideEmptyFields).toBeNull();
+            expect(lastParams().hideEmptyFields).toBeUndefined();
             expect(readYaml(configPath("displays", "plainDisplay", "display"))).not.toHaveProperty("hideEmptyFields");
             expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
         });

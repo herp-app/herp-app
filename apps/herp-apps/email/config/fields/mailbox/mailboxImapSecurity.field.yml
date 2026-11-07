@@ -1,0 +1,13 @@
+_hid: Field__enumeration.6ae1b241925c6383281770b5
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxImapSecurity
+label: IMAP security
+description: How the connection to the incoming mail server is encrypted
+optional: false
+items:
+  tls: TLS
+  starttls: STARTTLS
+  none: None (local test servers only)
+defaultValue: tls

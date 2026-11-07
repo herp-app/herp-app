@@ -11,8 +11,8 @@ import NotFoundError from "../../../system/systemLogMessages/NotFoundError.js";
 
 /**
  * @file Spec of the task file routes: the multipart upload hands the file stream, its name and
- * type to the resolver, the read streams the bytes inline with their headers, the delete reaches
- * the resolver, and refusals keep their status.
+ * type to the resolver, the read streams the bytes inline with their headers (sandboxed, a type
+ * list served as a download), the delete reaches the resolver, and refusals keep their status.
  */
 
 const TASK = "Content__system__workflowTasks.6ad000000000000000000001";
@@ -95,6 +95,31 @@ describe("workflow task file routes", () => {
         expect(response.headers["content-length"]).toBe("5");
         expect(response.headers["content-disposition"]).toBe('inline; filename="IMG%201.jpg"');
         expect(response.headers["cache-control"]).toBe("private, no-store");
+        expect(response.headers["x-content-type-options"]).toBe("nosniff");
+        expect(response.headers["content-security-policy"]).toMatch(/^sandbox;/);
+    });
+
+    it("serves a type list an image intake let through as a sandboxed download", async () => {
+        jest.spyOn(WorkflowTaskResolver.getInstance(), "getTaskFile").mockResolvedValue({
+            stream: Readable.from([Buffer.from("<script/>")]), filename: "photo.png", contentType: "image/png,text/html", size: 9,
+        });
+
+        const response = await fastify.inject({ method: "GET", url: `/api/workflows/tasks/${TASK}/files/f1` });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["content-type"]).toBe("application/octet-stream");
+        expect(response.headers["content-security-policy"]).toMatch(/^sandbox;/);
+    });
+
+    it("sandboxes a file whose type would run as a document of herp", async () => {
+        jest.spyOn(WorkflowTaskResolver.getInstance(), "getTaskFile").mockResolvedValue({
+            stream: Readable.from([Buffer.from("<svg/>")]), filename: "logo.svg", contentType: "image/svg+xml", size: 6,
+        });
+
+        const response = await fastify.inject({ method: "GET", url: `/api/workflows/tasks/${TASK}/files/f1` });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["content-security-policy"]).toMatch(/^sandbox;/);
         expect(response.headers["x-content-type-options"]).toBe("nosniff");
     });
 
