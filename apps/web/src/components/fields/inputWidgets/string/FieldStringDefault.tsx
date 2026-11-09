@@ -16,7 +16,7 @@ import { useFieldPresentation } from '../../fieldPresentation';
 /**
  * @file Default input widget of a string field. Honours the label placement (in a left label row the
  * row labels the input and the widget drops its own label) and renders a compact input in a
- * key-facts cell (`fieldDesign: fact`).
+ * key-facts cell (`fieldDesign: fact`), there without the field description.
  */
 
 export interface IFieldStringDefaultConfiguration extends IValues {
@@ -57,7 +57,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
 
     const helperText = errorShow && error ? t(error, {"$max": maxLength}) :
         maxLength >= 0 ? t("$currentLength of $maxLength characters, $leftCharacters left", {"$maxLength": maxLength, "$currentLength": fieldValue.length, "$leftCharacters": maxLength - fieldValue.length})
-        : field.description ? t(field.description) : "";
+        : field.description && !compact ? t(field.description) : "";
 
     const prefix = field.options?.prefix;
     const suffix = field.options?.suffix;

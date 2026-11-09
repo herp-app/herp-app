@@ -14,7 +14,7 @@ import styles from '../inputSpacing.module.css';
  * @file Default input widget of an enumeration field, on herp-ui: a Select for up to 15 items (an
  * optional field gets a "None" entry), a searchable Autocomplete from 16 items on (countries, units,
  * time zones). Like FieldStringDefault it honours the label placement (a left label row labels the
- * box and the widget drops its own label) and renders compact in a key-facts cell. A form's
+ * box and the widget drops its own label) and renders compact in a key-facts cell (without the field description). A form's
  * MUI-typed `SelectField` / `TextField` overrides arrive through the herp-ui adapters.
  */
 
@@ -59,7 +59,7 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
     const className = (labelVisible ? labelledMarginClassName : marginClassName)[margin];
 
     const invalid = !!(errorShow && error);
-    const helperText = invalid && error ? t(error) : field.description ? t(field.description) : undefined;
+    const helperText = invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined;
     const prefix = field.options?.prefix;
     const suffix = field.options?.suffix;
     const shared = {

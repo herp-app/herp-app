@@ -23,7 +23,7 @@ import { isHumanUser } from '../../../../utils/userTypes';
  * @file Input widget of a user reference (single or multiple): a user picker with avatars, on
  * herp-ui's Autocomplete. A single reference shows the chosen user's avatar in the box, a multiple
  * one chips with avatars; "Assign me" adds the current user. Honours the label placement like
- * FieldStringDefault.
+ * FieldStringDefault and leaves the field description out in a key-facts cell.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -158,7 +158,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
         required: !field.optional,
         disabled,
         error: invalid,
-        helperText: invalid && error ? t(error) : field.description ? t(field.description) : undefined,
+        helperText: invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined,
         options: options ? options.data : [],
         loading: isLoading,
         loadingText: t("Loading…"),

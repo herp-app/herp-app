@@ -16,7 +16,8 @@ import styles from '../inputSpacing.module.css';
  * @file Tags input widget of a multiple field of enumeration values, on herp-ui's Autocomplete: the
  * chosen values are chips in the box, coloured by the widget's `colors` (or the list item's colour),
  * the list offers each value as a chip in its colour. Adding and removing go through the form's
- * multiple-value actions, one value at a time. Honours the label placement like FieldStringDefault.
+ * multiple-value actions, one value at a time. Honours the label placement like FieldStringDefault
+ * and leaves the field description out in a key-facts cell.
  */
 
 type Option = {
@@ -90,7 +91,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
     const invalid = !!(errorShow && error);
     const helperText = invalid && error
         ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999})
-        : field.description ? t(field.description) : undefined;
+        : field.description && !compact ? t(field.description) : undefined;
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <Autocomplete<Option>

@@ -27,7 +27,7 @@ import { autoSearchLabelFields, buildReferenceSearchFilter, referenceOptionValue
  * on herp-ui's Autocomplete. The options load when the list opens; typing searches the server (a
  * `$regex` on the label field), the selected record loads on its own so it always displays, and a
  * deleted or missing reference stays visible with a prefix. Like FieldStringDefault it honours the
- * label placement and renders compact in a key-facts cell.
+ * label placement and renders compact in a key-facts cell, without the field description.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -258,7 +258,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const labelVisible = !!label && !hideLabel;
     const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
     const invalid = !!(errorShow && error);
-    const message = invalid && error ? t(error) : field.description ? t(field.description) : "";
+    const message = invalid && error ? t(error) : field.description && !compact ? t(field.description) : "";
     const helperText = referenceMissing || message || hasInvisibleOptions
         ? <Stack component="span" spacing={0}>
             {referenceMissing && <Text variant="caption" color="warning" component="span"><T>The referenced record no longer exists.</T></Text>}
