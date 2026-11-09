@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import styles from './FieldLabelRow.module.css';
+import { FieldRow } from 'herp-ui';
 
 /**
- * @file The label row of a field whose label sits on the left (`labelPlacement: left`): a label
- * column (2fr) beside the value column (3fr), a divider below and a min-height of a small control.
- * Below 320px of its own width it collapses to label-on-top (container query). Shared by display
- * fields (`FieldDisplayLabel`, mode `read`) and form inputs (`Field`, mode `edit`, where the label
- * is a `<label htmlFor>` of the input and the widget drops its own label).
+ * @file The label row of a field whose label sits on the left (`labelPlacement: left`), drawn by the
+ * herp-ui FieldRow: a label column (2/5) beside the value column (3/5), a divider between rows (the
+ * SectionCard hides the one under its header) and below 320px of its own width the label on top.
+ * Shared by display fields (`FieldDisplayLabel`, mode `read`) and form inputs (`Field`, mode `edit`,
+ * where the label is a `<label htmlFor>` of the input, the row aligns at the top and the widget
+ * drops its own label). `data-field-label-row` marks the row for specs and the designer preview.
  */
 
 interface FieldLabelRowProps {
@@ -22,16 +23,16 @@ interface FieldLabelRowProps {
 }
 
 export function FieldLabelRow({ label, required = false, htmlFor, mode = 'read', children }: FieldLabelRowProps) {
-    const requiredMark = required ? <span className={styles.requiredMark} aria-hidden="true">{' *'}</span> : null;
     return (
-        <div className={styles.root} data-field-label-row="">
-            <div className={styles.grid} data-mode={mode}>
-                {mode === 'edit'
-                    ? <label className={styles.label} htmlFor={htmlFor}>{label}{requiredMark}</label>
-                    : <div className={styles.label}>{label}{requiredMark}</div>}
-                <div className={styles.value}>{children}</div>
-            </div>
-        </div>
+        <FieldRow
+            label={label}
+            required={required}
+            // FieldRow is in edit mode (a real label, top-aligned) exactly when it names an input.
+            htmlFor={mode === 'edit' ? (htmlFor ?? '') : undefined}
+            data-field-label-row=""
+        >
+            {children}
+        </FieldRow>
     );
 }
 
