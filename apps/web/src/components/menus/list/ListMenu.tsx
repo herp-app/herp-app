@@ -1,9 +1,15 @@
 import type { FieldPath, IMenu } from 'herp-types';
-import { List, ListItem, ListItemIcon} from '@mui/material';
-import Skeleton from '@mui/material/Skeleton';
+import { List, ListItem, ListItemIcon, Skeleton } from 'herp-ui';
 import ListMenuItem from './ListMenuItem';
 import { useAtomValue } from "jotai";
 import { menuUiAtom } from "../../../app/AppContext";
+import styles from './ListMenu.module.css';
+
+/**
+ * @file The left menu's list of one level, on herp-ui List: the entries under a menu, sorted by
+ * `weight` like the Menu Designer, each a ListMenuItem; while the menus load, a skeleton list on the
+ * first level (round icon placeholders, and text lines unless the menu is in icon mode).
+ */
 
 type ListMenuProps = {
     menus: Array<IMenu>;
@@ -24,12 +30,12 @@ const ListMenu = (props: ListMenuProps) => {
     // Generate a loading skeleton list only on first hierarchical level
     if(isFirstLevel && !isMaxDepthReached){
         return (
-            <List component="nav" aria-label="main" data-testid="list menu loading skeleton">
+            <List aria-label="main" data-testid="list menu loading skeleton">
                 {[1,2,3,4,5,6].map(key => <ListItem key={key}>
-                <ListItemIcon>
-                    <Skeleton variant="circular" width={32} height={32} />
-                </ListItemIcon>
-                    {menuMode !== "icon" && <Skeleton variant="text" width={"100%"} height={24} />}
+                    <ListItemIcon>
+                        <Skeleton variant="circular" width={24} height={24} />
+                    </ListItemIcon>
+                    {menuMode !== "icon" && <Skeleton variant="text" className={styles.skeletonText} />}
                 </ListItem>)}
             </List>
         );
@@ -49,7 +55,7 @@ const ListMenu = (props: ListMenuProps) => {
 
     const displayedPath = path.length === 0 ? [parentMenu.name] : path;
 
-    return <List data-testid="list menu items">
+    return <List data-testid="list menu items" disablePadding={path.length > 0}>
         {menuItems.map(item => <ListMenuItem key={item._hid} menuItem={item} menus={menus} path={displayedPath} maxDepth={maxDepth} />)}
     </List>;
 }

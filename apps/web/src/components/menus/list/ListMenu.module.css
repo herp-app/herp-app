@@ -1,0 +1,66 @@
+/**
+ * @file Styles of the left menu on herp-ui List parts: entries indented by their depth (centred icons
+ * in icon mode), the group heading as a full-width button, nested lists in their own list item, the
+ * hover actions of link entries shown on hover or keyboard focus, and the skeleton text line.
+ */
+
+.button {
+    padding-left: calc(var(--herp-space-2) + var(--menu-depth, 0) * var(--herp-space-1));
+}
+
+.button[data-icon-mode] {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.row {
+    position: relative;
+}
+
+.actions {
+    display: inline-flex;
+    align-items: center;
+    padding-right: var(--herp-space-1);
+}
+
+.hoverAction {
+    opacity: 0;
+    transition: opacity 150ms;
+}
+
+.row:hover .hoverAction,
+.row:focus-within .hoverAction {
+    opacity: 1;
+}
+
+.children {
+    list-style: none;
+    margin-bottom: var(--herp-space-2);
+}
+
+.subheader[data-icon-mode] {
+    height: var(--herp-space-1);
+    overflow: hidden;
+    opacity: 0;
+}
+
+.subheaderButton {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.subheaderButton:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+}
+
+.skeletonText {
+    flex: 1;
+}
