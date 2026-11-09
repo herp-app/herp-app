@@ -9,7 +9,8 @@ import { FieldRow } from "../FieldRow/FieldRow";
 import { SectionCard } from "./SectionCard";
 
 /**
- * @file Specs of the detail page parts: SectionCard folds through its chevron and reports it, FieldRow
+ * @file Specs of the detail page parts: SectionCard folds through its chevron (or custom toggle icons,
+ * or its title when the toggle is hidden) and reports it, FieldRow
  * names its input with a real label in edit mode, FactCell shows an en dash for an empty value and
  * its lock, ActivityRail switches to the strip and back, Chip resolves colours and its remove button.
  * Rendered with react-dom into jsdom (no Testing Library).
@@ -51,6 +52,28 @@ describe("SectionCard", () => {
         expect(onToggle).toHaveBeenLastCalledWith(false);
         React.act(() => button("Expand").click());
         expect(onToggle).toHaveBeenLastCalledWith(true);
+    });
+
+    it("swaps two custom toggle icons by state and turns a single one", () => {
+        render(<SectionCard title="Pricing" collapsible expandedIcon="remove" collapsedIcon="add" collapseLabel="Collapse" expandLabel="Expand" />);
+        expect(button("Collapse").textContent).toBe("remove");
+        React.act(() => button("Collapse").click());
+        expect(button("Expand").textContent).toBe("add");
+
+        render(<SectionCard key="single" title="Pricing" collapsible expandedIcon="arrow_drop_down" collapseLabel="Collapse" expandLabel="Expand" />);
+        expect(button("Collapse").dataset.turned).toBe("");
+        React.act(() => button("Collapse").click());
+        expect(button("Expand").dataset.turned).toBeUndefined();
+    });
+
+    it("folds through its title when the toggle is hidden", () => {
+        const onToggle = vi.fn();
+        render(<SectionCard title="Pricing" collapsible hideToggle onToggle={onToggle} />);
+        const buttons = container.querySelectorAll("button");
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0].closest("h2")?.textContent).toBe("Pricing");
+        React.act(() => buttons[0].click());
+        expect(onToggle).toHaveBeenLastCalledWith(false);
     });
 
     it("renders the yml variant and the meta", () => {

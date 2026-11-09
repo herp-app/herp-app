@@ -22,7 +22,7 @@ import {
     TextField,
     Tooltip,
 } from "../../src";
-import { TileGroup } from "../Tile";
+import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./DetailPageSection.module.css";
 
 /**
@@ -31,6 +31,8 @@ import styles from "./DetailPageSection.module.css";
  * key-facts strip, three columns of section cards with label | value rows, the activity rail. A
  * switch flips the page into edit mode with the same layout (Improvement 15): the values become
  * inputs, locked facts keep their lock, a changed fact shows its marker. Values are the real record.
+ * A second group shows the SectionCard on its own: the three yml variants, folding, and the yml's
+ * toggle options (custom icons, a title that folds).
  */
 
 interface Fact {
@@ -207,11 +209,49 @@ function RailSample() {
     );
 }
 
+function SectionCardStates() {
+    const rows = (
+        <>
+            <FieldRow label="Width" disableDivider>57 mm</FieldRow>
+            <FieldRow label="Height">52 mm</FieldRow>
+        </>
+    );
+    return (
+        <TileGroup title="SectionCard: variants and folding">
+            <TileGrid>
+                <Tile name="card (default), with icon and meta">
+                    <SectionCard icon="architecture" title="Architecture" meta="+2 empty">{rows}</SectionCard>
+                </Tile>
+                <Tile name="bordered, with description">
+                    <SectionCard variant="bordered" title="Architecture" description="Measures of the printed label">{rows}</SectionCard>
+                </Tile>
+                <Tile name="section (no frame)">
+                    <SectionCard variant="section" title="Architecture">{rows}</SectionCard>
+                </Tile>
+                <Tile name="Collapsible, starts closed">
+                    <SectionCard title="Architecture" collapsible defaultOpen={false} collapseLabel="Collapse" expandLabel="Expand">{rows}</SectionCard>
+                </Tile>
+                <Tile name="Custom toggle icons (swapped)">
+                    <SectionCard title="Architecture" collapsible expandedIcon="remove" collapsedIcon="add" collapseLabel="Collapse" expandLabel="Expand">{rows}</SectionCard>
+                </Tile>
+                <Tile name="One custom icon (turns while open)">
+                    <SectionCard title="Architecture" collapsible expandedIcon="arrow_drop_down" collapseLabel="Collapse" expandLabel="Expand">{rows}</SectionCard>
+                </Tile>
+                <Tile name="Toggle hidden, the title folds">
+                    <SectionCard title="Architecture" collapsible hideToggle>{rows}</SectionCard>
+                </Tile>
+            </TileGrid>
+        </TileGroup>
+    );
+}
+
 export function DetailPageSection() {
     const [editing, setEditing] = React.useState(false);
     const [showEmpty, setShowEmpty] = React.useState(false);
 
     return (
+        <>
+        <SectionCardStates />
         <TileGroup title="The variant page, built from the kit (switch to edit mode)">
             <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
                 <Switch checked={editing} onCheckedChange={setEditing} label="Edit mode" />
@@ -279,5 +319,6 @@ export function DetailPageSection() {
                 <RailSample />
             </div>
         </TileGroup>
+        </>
     );
 }
