@@ -13,8 +13,8 @@ import Form from "./Form";
  * payload form) seeds and submits. An empty text ('') is never a default, whatever the field
  * type: an enumeration seeded with '' was submitted and refused ("must be one of …"), a date
  * with '' is no date, and a text that has to be filled is not filled by ''. A boolean whose
- * default is an unresolved `{{…}}` expression shows unchecked — the form seeds nothing from it,
- * so a checked box would show a value that is never sent.
+ * default is an unresolved `{{…}}` expression shows its switch off — the form seeds nothing from
+ * it, so an "on" would show a value that is never sent.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -86,8 +86,9 @@ describe("Form defaults: a boolean with an unresolved expression default", () =>
     it("shows unchecked and submits nothing for it while the record has no value", async () => {
         const form = renderForm(schema, { _hid: "Content__task.6ad000000000000000000067", title: "t" }, FormValidationModes.edit);
 
-        const box = await screen.findByLabelText("notify") as HTMLInputElement;
-        expect(box.checked).toBe(false);
+        // The herp-ui Switch, named by the field label.
+        const control = await screen.findByRole("switch", { name: "notify" });
+        expect(control.getAttribute("aria-checked")).toBe("false");
 
         const { ok, submitted } = await form.save();
         expect(ok).toBe(true);
@@ -97,8 +98,8 @@ describe("Form defaults: a boolean with an unresolved expression default", () =>
     it("submits true once it is checked", async () => {
         const form = renderForm(schema, { _hid: "Content__task.6ad000000000000000000067", title: "t" }, FormValidationModes.edit);
 
-        fireEvent.click(await screen.findByLabelText("notify"));
-        await waitFor(() => expect((screen.getByLabelText("notify") as HTMLInputElement).checked).toBe(true));
+        fireEvent.click(await screen.findByRole("switch", { name: "notify" }));
+        await waitFor(() => expect(screen.getByRole("switch", { name: "notify" }).getAttribute("aria-checked")).toBe("true"));
 
         const { ok, submitted } = await form.save();
         expect(ok).toBe(true);
