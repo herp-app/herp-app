@@ -1,4 +1,5 @@
-import type { IField, IView } from 'herp-types';
+import type { EnumerationItemsHolder, IEnumerationItem, IField, IView } from 'herp-types';
+import { enumerationItems } from 'herp-types';
 import { Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -9,6 +10,11 @@ import { SortableList } from '../../_shared/SortableList';
 import { useFieldResolver } from '../../_shared/field/FieldResolver';
 import { getHid } from '../../../../../utils/helper';
 import { labelToKey } from '../../_shared/labelToKey';
+
+/**
+ * @file Editor of the kanban columns: the labels of the column-driver enumeration's items, in order.
+ * Item documents keep their other fields (colour, icon) when a label changes.
+ */
 
 /**
  * Editor for the kanban column-driver enum field's `items` map. Each
@@ -45,18 +51,14 @@ export function KanbanColumnItemsEditor({
         return undefined;
     }, [kanbanField, fieldHid, view.entity]);
 
-    const items: Record<string, string> = useMemo(() => {
-        const raw = (field as undefined | { items?: unknown })?.items;
-        if (raw && typeof raw === 'object') return raw as Record<string, string>;
-        return {};
-    }, [field]);
-
-    const entries = useMemo(() => Object.entries(items), [items]);
+    // Both item shapes read as documents; the editor edits their labels and keeps their other fields.
+    const itemDocs = useMemo(() => enumerationItems(field as EnumerationItemsHolder | undefined), [field]);
+    const entries = useMemo(() => Object.entries(itemDocs).map(([key, item]): [string, string] => [key, item.label]), [itemDocs]);
 
     const updateItems = useCallback((nextEntries: Array<[string, string]>) => {
         if (!field) return;
-        const nextItems: Record<string, string> = {};
-        for (const [k, v] of nextEntries) nextItems[k] = v;
+        const nextItems: Record<string, IEnumerationItem> = {};
+        for (const [k, v] of nextEntries) nextItems[k] = { ...(itemDocs[k] ?? {}), label: v };
         // The column field is required (every row lands in some column)
         // and the convention is "first item = default". Re-pin
         // `defaultValue` to the first key on every edit so reorders /
