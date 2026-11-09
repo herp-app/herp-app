@@ -1,6 +1,7 @@
 import type { IFieldEnumeration, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Autocomplete, Chip } from 'herp-ui';
-import { useMemo } from 'react';
+import { enumerationItem, enumerationItems } from 'herp-types';
+import { Autocomplete, Chip, Icon } from 'herp-ui';
+import { useMemo, type ReactNode } from 'react';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import { useT } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -8,16 +9,17 @@ import type { FieldInputMargin } from '../../FieldUtils';
 import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { enumerationItemText } from '../../enumerationItemText';
+import { enumerationItemColor } from '../../displayWidgets/enumeration/EnumerationChip';
 import { getHid } from '../../../../utils/helper';
 import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
 
 /**
  * @file Tags input widget of a multiple field of enumeration values, on herp-ui's Autocomplete: the
- * chosen values are chips in the box, coloured by the widget's `colors` (or the list item's colour),
- * the list offers each value as a chip in its colour. Adding and removing go through the form's
- * multiple-value actions, one value at a time. Honours the label placement like FieldStringDefault
- * and leaves the field description out in a key-facts cell.
+ * chosen values are chips in the box in the colour and with the icon of their item (the colour comes
+ * from the field's items, the widget holds none), the list offers each value as such a chip. Adding
+ * and removing go through the form's multiple-value actions, one value at a time. Honours the label
+ * placement like FieldStringDefault and leaves the field description out in a key-facts cell.
  */
 
 type Option = {
@@ -25,9 +27,7 @@ type Option = {
     label: string;
 }
 
-interface IFieldEnumerationTagsWidgetConfiguration extends IValues {
-    colors: {[key: string]: string}
-}
+type IFieldEnumerationTagsWidgetConfiguration = IValues;
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
 const marginClassName: Record<FieldInputMargin, string | undefined> = {
@@ -60,15 +60,13 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
     const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     const itemField = field.items as IFieldEnumeration;
-    const options: Option[] = Object.entries(itemField.items).map(([key, text]) => ({ key, label: text }));
+    const options: Option[] = Object.entries(enumerationItems(itemField)).map(([key, item]) => ({ key, label: item.label }));
     const values: Array<Option> = fieldValue.map(key => options.find(o => o.key === key) ?? { key, label: key });
 
-    const colorOf = (option: Option): string | undefined => {
-        const configured = widget?.configuration?.colors?.[option.key];
-        if (configured) return configured;
-        // Fallback: a color carried on the list item (options.itemsSource).
-        const metaColor = itemField.itemsMeta?.[option.key]?.color;
-        return typeof metaColor === "string" && metaColor ? metaColor : undefined;
+    const colorOf = (option: Option): string | undefined => enumerationItemColor(itemField, option.key);
+    const iconOf = (option: Option): ReactNode => {
+        const icon = enumerationItem(itemField, option.key)?.icon;
+        return typeof icon === "string" && icon !== "" ? <Icon name={icon} size="sm" /> : undefined;
     };
     const textOf = (option: Option): string => enumerationItemText(itemField, option.key, t);
 
@@ -113,7 +111,8 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
             getOptionKey={(option) => option.key}
             isOptionEqualToValue={(option, selected) => option.key === selected.key}
             getOptionColor={colorOf}
-            renderOption={(option) => <Chip label={textOf(option)} color={colorOf(option)} variant={colorOf(option) ? "filled" : "outlined"} />}
+            renderChipIcon={iconOf}
+            renderOption={(option) => <Chip label={textOf(option)} color={colorOf(option)} icon={iconOf(option)} variant={colorOf(option) ? "filled" : "outlined"} />}
             getRemoveLabel={(text) => t("Remove $value", { "$value": text })}
             startAdornment={field.options?.prefix}
             endAdornment={<>

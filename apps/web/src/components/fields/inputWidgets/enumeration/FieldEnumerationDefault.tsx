@@ -5,6 +5,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import { useT } from '../../../translation/Translation';
 import type { FieldInputMargin } from '../../FieldUtils';
 import { getSelectFieldOverrides, getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { enumerationItemMarker } from '../../EnumerationItemMarker';
 import { enumerationItemText } from '../../enumerationItemText';
 import { getHid } from '../../../../utils/helper';
 import { useFieldPresentation } from '../../fieldPresentation';
@@ -14,7 +15,8 @@ import styles from '../inputSpacing.module.css';
  * @file Default input widget of an enumeration field, on herp-ui: a Select for up to 15 items (an
  * optional field gets a "None" entry), a searchable Autocomplete from 16 items on (countries, units,
  * time zones). Like FieldStringDefault it honours the label placement (a left label row labels the
- * box and the widget drops its own label) and renders compact in a key-facts cell (without the field description). A form's
+ * box and the widget drops its own label) and renders compact in a key-facts cell (without the field
+ * description). The Select shows each item's marker (its icon, or a dot in its colour). A form's
  * MUI-typed `SelectField` / `TextField` overrides arrive through the herp-ui adapters.
  */
 
@@ -95,7 +97,7 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
 
     const options: SelectOption[] = itemKeys.map((key) => {
         const text = enumerationItemText(field, key, t);
-        return { value: key, label: text, textLabel: text };
+        return { value: key, label: text, textLabel: text, icon: enumerationItemMarker(field, key) };
     });
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>

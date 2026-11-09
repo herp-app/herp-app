@@ -10,6 +10,7 @@ import FieldBlockDefault from "./block/FieldBlockDefault";
 import FieldNumberDefault from "./number/FieldNumberDefault";
 import FieldStringMarkdown from "./string/FieldStringMarkdown";
 import FieldMultipleEnumerationTags from "./enumeration/FieldMultipleEnumerationTags";
+import FieldEnumerationTag from "./enumeration/FieldEnumerationTag";
 import FieldDocumentDefault from "./document/FieldDocumentDefault";
 import FieldReferenceUser from "./reference/FieldReferenceUser";
 import FieldReferenceUsers from "./reference/FieldReferenceUsers";
@@ -113,6 +114,7 @@ const WidgetsById: {[key: string]: any} = {
     // Enumeration
     "FieldWidgetType.6283a9f7ab7ea5c06a410dfb": FieldEnumerationDefault,
     "FieldWidgetType.61ee70a5399d147f6693b1ab": FieldMultipleEnumerationTags,
+    "FieldWidgetType.6af1d5afd88eb8163fd585f6": FieldEnumerationTag,
 
     // Reference
     "FieldWidgetType.627a2496d4c92b2920742dec": FieldReferenceUser,
