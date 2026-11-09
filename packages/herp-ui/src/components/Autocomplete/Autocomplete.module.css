@@ -1,6 +1,6 @@
 /**
  * @file Styles of the herp-ui Autocomplete's own parts, inside the shared FieldFrame box: the input in
- * the input text size, small round clear / arrow buttons and the loading spinner on the right, chips
+ * the input text size (shrinking with a narrow box; between chips at least a fact cell wide), small round clear / arrow buttons and the loading spinner on the right, chips
  * of the chosen values (multiple) wrapping inside the box, and the popup: paper with elevation 8, at
  * least as wide as the box, items of the control height with a check column, highlighted in the hover
  * colour, the chosen ones in the readable blue, and a status line for loading and no matches.
@@ -19,7 +19,7 @@
     .input {
         flex: 1;
         align-self: stretch;
-        min-width: var(--herp-size-fact-min-width);
+        min-width: 0;
         margin: 0;
         padding: 0;
         border: 0;
@@ -30,6 +30,12 @@
         font-size: var(--herp-text-input-size);
         line-height: var(--herp-text-body-line-height);
         text-overflow: ellipsis;
+    }
+
+    /* Between chips the typing area keeps a usable width and wraps to its own line instead. A single
+       value's input shrinks, so the clear and arrow buttons stay inside a narrow box. */
+    .multiple .input {
+        min-width: var(--herp-size-fact-min-width);
     }
 
     .input::placeholder {
