@@ -1,21 +1,22 @@
-import { IconButton, Badge, Popover } from "@mui/material";
-import NotificationsIcon from '@mui/icons-material/Notifications';
+import { Badge, Icon, IconButton, Popover, Tooltip } from "herp-ui";
 import React from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { markAllReadAtom, notificationsAtom } from "./NotificationContext";
 import { markServerNotificationRead } from "./notificationsApi";
 import NotificationHistory from "./NotificationHistory";
 import NotificationSync from "./NotificationSync";
+import { useT } from "../translation/Translation";
+
+/**
+ * @file The notification bell in the app bar on herp-ui (IconButton, Badge, Tooltip, Popover): the
+ * number of unread notifications on the bell, the history in a popover; closing it marks all read.
+ */
 
 export default function NotificationBell () {
-
+    const t = useT();
     const notifications = useAtomValue(notificationsAtom);
     const markAllRead = useSetAtom(markAllReadAtom);
-    const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(null);
-
-    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-      setAnchorEl(event.currentTarget);
-    };
+    const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 
     const handleClose = () => {
       setAnchorEl(null);
@@ -26,9 +27,7 @@ export default function NotificationBell () {
       });
       markAllRead();
     };
-  
-    const open = Boolean(anchorEl);
-    const id = open ? 'simple-popover' : undefined;
+
     // Unread = backend hasn't marked it read (server-backed) / still active
     // (local), and it's sitting in the bell (hidden, not shown as a toast).
     const badgeContent = notifications.filter(notification =>
@@ -38,26 +37,15 @@ export default function NotificationBell () {
     return <>
     {/* Pulls server notifications over the /notifications socket into the atoms. */}
     <NotificationSync />
-    <IconButton color="inherit" onClick={handleClick} size="large">
-        <Badge badgeContent={badgeContent} color="secondary">
-            <NotificationsIcon />
-        </Badge>
-    </IconButton>
+    <Tooltip title={t("Notifications")}>
+        <IconButton color="inherit" size="large" aria-label={t("Notifications")} onClick={(event) => setAnchorEl(event.currentTarget)}>
+            <Badge badgeContent={badgeContent} color="primary">
+                <Icon name="notifications" size="lg" />
+            </Badge>
+        </IconButton>
+    </Tooltip>
 
-    <Popover
-        id={id}
-        open={open}
-        anchorEl={anchorEl}
-        onClose={handleClose}
-        anchorOrigin={{
-        vertical: 'bottom',
-        horizontal: 'center',
-        }}
-        transformOrigin={{
-        vertical: 'top',
-        horizontal: 'center',
-        }}
-    >
+    <Popover open={anchorEl !== null} anchorEl={anchorEl} onClose={handleClose} placement="bottom" aria-label={t("Notifications")}>
         <NotificationHistory />
     </Popover>
     </>;

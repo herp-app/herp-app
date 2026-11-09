@@ -1,0 +1,21 @@
+/**
+ * @file Styles of the task inbox popover: a fixed width with its own scroll, the empty note's padding
+ * and the description / due lines of a task, each on one line.
+ */
+
+.panel {
+    width: 360px;
+    max-height: 420px;
+    overflow: auto;
+}
+
+.empty {
+    padding: var(--herp-space-2);
+}
+
+.line {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

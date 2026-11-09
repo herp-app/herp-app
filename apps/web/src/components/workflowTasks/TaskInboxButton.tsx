@@ -1,18 +1,16 @@
 import React from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { workflowTaskKind } from "herp-types";
-import { Badge, Box, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Popover, Typography } from "@mui/material";
-import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
-import EditNoteIcon from "@mui/icons-material/EditNote";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import T from "../translation/Translation";
+import { Badge, Icon, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Popover, Text, Tooltip } from "herp-ui";
+import T, { useT } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import TaskFormDialog from "./TaskFormDialog";
 import TaskInboxSync from "./TaskInboxSync";
+import styles from "./TaskInboxButton.module.css";
 
 /**
- * @file Top-bar workflow task inbox: open-task badge, the task list (with a kind icon per row)
- * and the task dialog.
+ * @file Top-bar workflow task inbox on herp-ui (IconButton, Badge, Tooltip, Popover, List): open-task
+ * badge, the task list (with a kind icon per row) and the task dialog.
  */
 
 /**
@@ -22,70 +20,51 @@ import TaskInboxSync from "./TaskInboxSync";
  * tasks simply disappear (for the whole assignee role).
  */
 export default function TaskInboxButton() {
+    const t = useT();
     const tasks = useAtomValue(workflowTasksAtom);
     const setActive = useSetAtom(activeWorkflowTaskAtom);
-    const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(null);
-
-    const open = Boolean(anchorEl);
+    const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 
     return <>
         {/* Pulls the task inbox over the /events stream into the atoms. */}
         <TaskInboxSync />
-        <IconButton color="inherit" onClick={(event) => setAnchorEl(event.currentTarget)} size="large">
-            <Badge badgeContent={tasks.length} color="secondary">
-                <AssignmentIndIcon />
-            </Badge>
-        </IconButton>
+        <Tooltip title={t("Tasks")}>
+            <IconButton color="inherit" size="large" aria-label={t("Tasks")} onClick={(event) => setAnchorEl(event.currentTarget)}>
+                <Badge badgeContent={tasks.length} color="error">
+                    <Icon name="assignment_ind" size="lg" />
+                </Badge>
+            </IconButton>
+        </Tooltip>
 
-        <Popover
-            id={open ? "workflow-task-inbox" : undefined}
-            open={open}
-            anchorEl={anchorEl}
-            onClose={() => setAnchorEl(null)}
-            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-            transformOrigin={{ vertical: "top", horizontal: "right" }}
-        >
-            <Box sx={{ width: 360, maxHeight: 420, overflow: "auto" }}>
-                {tasks.length === 0 && (
-                    <Typography color="text.secondary" sx={{ p: 2 }}>
-                        <T>No open tasks</T>
-                    </Typography>
-                )}
-                <List dense disablePadding>
-                    {tasks.map((task) => (
+        <Popover open={anchorEl !== null} anchorEl={anchorEl} onClose={() => setAnchorEl(null)} placement="bottom-end" aria-label={t("Tasks")} className={styles.panel}>
+            {tasks.length === 0 && (
+                <Text color="muted" className={styles.empty}><T>No open tasks</T></Text>
+            )}
+            <List dense disablePadding>
+                {tasks.map((task) => (
+                    <ListItem key={String(task._hid)}>
                         <ListItemButton
-                            key={String(task._hid)}
                             onClick={() => {
                                 setActive(task);
                                 setAnchorEl(null);
                             }}
                         >
-                            <ListItemIcon sx={{ minWidth: 36 }}>
+                            <ListItemIcon>
                                 {workflowTaskKind(task.kind) === "display"
-                                    ? <InfoOutlinedIcon fontSize="small" aria-label="Information" />
-                                    : <EditNoteIcon fontSize="small" aria-label="Form" />}
+                                    ? <Icon name="info_outline" size="md" label={t("Information")} />
+                                    : <Icon name="edit_note" size="md" label={t("Form")} />}
                             </ListItemIcon>
                             <ListItemText
                                 primary={task.title}
-                                primaryTypographyProps={{ noWrap: true }}
-                                secondaryTypographyProps={{ component: "div" }}
-                                secondary={<>
-                                    {task.description && (
-                                        <Typography variant="body2" color="text.secondary" noWrap component="div">
-                                            {task.description}
-                                        </Typography>
-                                    )}
-                                    {task.due && (
-                                        <Typography variant="caption" color="text.secondary" component="div">
-                                            <T>Due</T>: {new Date(task.due).toLocaleString()}
-                                        </Typography>
-                                    )}
-                                </>}
+                                secondary={(task.description || task.due) ? <>
+                                    {task.description && <span className={styles.line}>{task.description}</span>}
+                                    {task.due && <span className={styles.line}><T>Due</T>: {new Date(task.due).toLocaleString()}</span>}
+                                </> : undefined}
                             />
                         </ListItemButton>
-                    ))}
-                </List>
-            </Box>
+                    </ListItem>
+                ))}
+            </List>
         </Popover>
 
         <TaskFormDialog />
