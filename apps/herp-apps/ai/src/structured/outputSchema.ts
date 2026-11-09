@@ -1,5 +1,5 @@
-import { parseWorkflowUserForm, workflowUserFormSchema } from "herp-types";
-import type { IField, ISchema } from "herp-types";
+import { enumerationItemLabel, parseWorkflowUserForm, workflowUserFormSchema } from "herp-types";
+import type { EnumerationItemsHolder, IField, ISchema } from "herp-types";
 
 /**
  * @file The node's output schema: the `schema` config value (the inline designer's blob or a plain
@@ -53,9 +53,13 @@ function fieldSchema(field: IField): JsonSchema {
         case "boolean":
             return { type: "boolean", ...describe(field) };
         case "enumeration": {
-            const items = (field as IField & { items?: Record<string, string> }).items ?? {};
-            const keys = Object.keys(items);
-            const labels = keys.map((key) => items[key] && items[key] !== key ? `${key} (${items[key]})` : key);
+            // Items are documents ({ label, … }) or, in older schemas, the label alone.
+            const holder = field as IField & EnumerationItemsHolder;
+            const keys = Object.keys(holder.items ?? {});
+            const labels = keys.map((key) => {
+                const label = enumerationItemLabel(holder, key);
+                return label && label !== key ? `${key} (${label})` : key;
+            });
             return { type: "string", enum: keys, ...describe(field, keys.length ? `One of: ${labels.join(", ")}` : undefined) };
         }
         case "date":

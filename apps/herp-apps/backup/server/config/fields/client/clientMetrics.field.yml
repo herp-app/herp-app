@@ -76,9 +76,15 @@ label: Status
 optional: true
 options: {}
 items:
-  online: Online
-  offline: Offline
-  enrolling: Enrolling
+  online:
+    label: Online
+    color: green
+  offline:
+    label: Offline
+    color: red
+  enrolling:
+    label: Enrolling
+    color: primary
 
 ---
 _hid: FieldWidget.6a3a51ca42393426553a2f27
@@ -88,11 +94,7 @@ name: clientStatusInputWidget
 label: Client Status Input Widget
 forField: Field__multiple.6a3a51ca8daafbe54f288ec3
 widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
-configuration:
-  colors:
-    online: '#4caf50'
-    offline: '#aa2e25'
-    enrolling: '#0276aa'
+configuration: {}
 
 ---
 _hid: FieldWidget.6a3a51ca7145ba596ec2dffd
@@ -104,7 +106,3 @@ forField: Field__multiple.6a3a51ca8daafbe54f288ec3
 widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
 configuration:
   displayLabel: disable
-  colors:
-    online: '#4caf50'
-    offline: '#aa2e25'
-    enrolling: '#0276aa'
