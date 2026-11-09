@@ -379,8 +379,8 @@ the sweep starts once all of them are covered.
 | Avatar | Base UI Avatar | **done**: Avatar (accent colours, three sizes), AvatarGroup | |
 | Breadcrumbs | none (`<nav>` + `<ol>`) | **done** | |
 | PageHeader | none | **done**: breadcrumb, media, title, subtitle, meta, actions | |
-| SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible | |
-| FieldRow | none | **done**: label | value row, left or top, container-responsive | |
+| SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible, custom toggle icons, title as toggle; hides the divider under its header | |
+| FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned and without dividers in edit mode | |
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked, changed | |
 | ActivityRail | none | **done**: header, scrolling body, footer, collapsed strip; ActivityGroup, ActivityItem | |
 | DatePicker / DateField | React Aria Components | open | |
