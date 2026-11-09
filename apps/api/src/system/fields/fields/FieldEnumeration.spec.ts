@@ -4,6 +4,8 @@ import FieldEnumeration, { type IFieldEnumeration } from './FieldEnumeration.js'
 /**
  * @file Spec of the enumeration field: valid keys, defaults, protection and forbidden. On an update
  * an absent value keeps the stored key, also for an optional enumeration, and a null empties it.
+ * Items: a configuration may write an item document (label, colour, icon, more fields) or the label
+ * alone; the field serves every item as a document and refuses an item without a label.
  */
 
 describe('FieldEnumeration Tests', () => {
@@ -17,6 +19,26 @@ name: "test",
         optional: false,
         items: { h1: 'Human-One', h2: 'Human-Two', h3: 'Human-Three' },
     };
+
+    it('serves shorthand and document items as documents, extra fields kept', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            items: { active: { label: 'Active', color: 'success', icon: 'check_circle', order: 1 }, draft: 'Draft' },
+        });
+        expect(field.getDefinition().items).toEqual({
+            active: { label: 'Active', color: 'success', icon: 'check_circle', order: 1 },
+            draft: { label: 'Draft' },
+        });
+        expect(field.validate({validationMode: ValidationMode.create}, 'active')).toBe('active');
+        expect(() => field.validate({validationMode: ValidationMode.create}, 'gone')).toThrow();
+    });
+
+    it('refuses an item document without a label', async () => {
+        expect(() => new FieldEnumeration({
+            ...fieldConfiguration,
+            items: { active: { color: 'success' } as unknown as string },
+        })).toThrow();
+    });
 
     it('should validate data', async () => {
         const field = new FieldEnumeration(fieldConfiguration);

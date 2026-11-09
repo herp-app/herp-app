@@ -1,6 +1,6 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
-import type { IFieldEnumeration as IFieldEnumerationBase, Hid } from 'herp-types';
-import { fieldTypeOf } from 'herp-types';
+import type { IEnumerationItem, IFieldEnumeration as IFieldEnumerationBase, Hid } from 'herp-types';
+import { enumerationItems, fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import _ from 'lodash';
@@ -14,7 +14,9 @@ import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
 
 /**
  * @file The enumeration field type. Its value is one key out of fixed items or the items of a list
- * configuration. Inactive list items stay valid for stored values but are refused when authoring.
+ * configuration. An item is a document `{ label, color, icon, … }` (the shape of a list item without
+ * its key, open for more fields); the label alone stays valid as a shorthand in ymls and code, and
+ * the field serves every item as a document. Inactive list items stay valid for stored values but are refused when authoring.
  * On an update it follows the rule of every field: an absent value keeps the stored key, also for an
  * optional enumeration, and a null empties it.
  */
@@ -41,7 +43,8 @@ export default class FieldEnumeration extends Field {
 
     declare public readonly defaultValue: string;
     declare public readonly options: IFieldEnumeration["options"];
-    public readonly items: { [key: string]: string };
+    /** Every item as a document, shorthand labels included (`{ label }`). */
+    public readonly items: { [key: string]: IEnumerationItem };
     /** Extra per-item data when items come from a list (symbol, active, itemFields like color). */
     public readonly itemsMeta?: IFieldEnumeration["itemsMeta"];
     /** Keys that stay VALID for stored values but are rejected on authoring. */
@@ -52,7 +55,15 @@ export default class FieldEnumeration extends Field {
             _hid: Joi.string().default(() => new HerpId("Field__enumeration").toString()),
             fieldType: Joi.string().valid('enumeration').required().label("Field Type"),
             defaultValue: Joi.string().optional().label("Default Value"),
-            items: Joi.object().pattern(Joi.string(), [Joi.string()]).label("Items").meta({fieldType: "keyValue"}),
+            // An item document (label, colour, icon, more fields of a list item kept), or its label alone.
+            items: Joi.object().pattern(Joi.string(), Joi.alternatives().try(
+                Joi.object({
+                    label: Joi.string().required().label("Label"),
+                    color: Joi.string().optional().label("Color"),
+                    icon: Joi.string().optional().label("Icon"),
+                }).unknown(true),
+                Joi.string(),
+            )).label("Items").meta({fieldType: "keyValue"}),
             options: Field.schemaOptions.keys({
                 itemsSource: Joi.string().optional().label("Items Source")
                     .description("Name of a list configuration to take the items from"),
@@ -76,7 +87,7 @@ export default class FieldEnumeration extends Field {
 
         const itemsSource = field.options?.itemsSource;
         if (!itemsSource) {
-            this.items = field.items;
+            this.items = enumerationItems(field);
             return;
         }
 
@@ -88,13 +99,14 @@ export default class FieldEnumeration extends Field {
         const listItems = getListServiceInstance().getItems(itemsSource, field.options?.itemsFilter) as Array<{ key: string; label: string; active?: boolean }>;
 
         const subset = field.options?.itemsSubset;
-        const items: { [key: string]: string } = {};
+        const items: { [key: string]: IEnumerationItem } = {};
         const itemsMeta: NonNullable<IFieldEnumeration["itemsMeta"]> = {};
         for (const item of listItems) {
             if (subset && subset.length > 0 && !subset.includes(item.key)) {
                 continue;
             }
-            items[item.key] = item.label;
+            // The list item without its key is the enumeration item (label, symbol, colour, …).
+            items[item.key] = _.omit(item, ["key"]) as IEnumerationItem;
             const meta = _.omit(item, ["key", "label"]);
             if (Object.keys(meta).length > 0) {
                 itemsMeta[item.key] = meta;
@@ -203,7 +215,7 @@ export default class FieldEnumeration extends Field {
         if (isAuthoring && typeof output === "string" && this._inactiveKeys.has(output) && output !== valueBeforeUpdate) {
             throw new ValidationError({
                 path: this._path,
-                message: `"${this.items[output]}" is no longer offered and cannot be selected.`,
+                message: `"${this.items[output]?.label ?? output}" is no longer offered and cannot be selected.`,
             });
         }
 
