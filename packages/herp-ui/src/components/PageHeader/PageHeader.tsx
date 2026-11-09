@@ -19,6 +19,9 @@ export interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>,
     title: React.ReactNode;
     /** Heading element of the title; default `h1`. */
     titleComponent?: "h1" | "h2" | "h3";
+    /** `medium` (default): the title in the title style; `small`: in the heading style, for a page
+     *  embedded in another page (e.g. the detail pane beside a list). */
+    size?: "medium" | "small";
     /** One line under the title in the muted body style. */
     subtitle?: React.ReactNode;
     /** Under the title: chips, the parent record, key states. */
@@ -34,11 +37,11 @@ function hasContent(node: React.ReactNode): boolean {
 }
 
 export const PageHeader = React.forwardRef<HTMLElement, PageHeaderProps>(function PageHeader(props, ref) {
-    const { breadcrumb, media, title, titleComponent = "h1", subtitle, meta, actions, className, ...headerProps } = props;
+    const { breadcrumb, media, title, titleComponent = "h1", size = "medium", subtitle, meta, actions, className, ...headerProps } = props;
     const Title = titleComponent;
 
     return (
-        <header {...headerProps} ref={ref} className={cx(styles.root, className)}>
+        <header {...headerProps} ref={ref} className={cx(styles.root, className)} data-size={size}>
             {hasContent(media) && <div className={styles.media}>{media}</div>}
             <div className={styles.main}>
                 {hasContent(breadcrumb) && <div className={styles.breadcrumb}>{breadcrumb}</div>}

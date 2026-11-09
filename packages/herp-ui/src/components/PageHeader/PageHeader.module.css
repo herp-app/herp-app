@@ -1,7 +1,8 @@
 /**
  * @file Styles of the herp-ui PageHeader: media, the title block and the actions in one wrapping row,
  * the actions pushed right and aligned to the title block's bottom; breadcrumb above the title, the
- * title in the title text style, subtitle muted, meta in a wrapping row of 8px gaps.
+ * title in the title text style (the heading style at `data-size="small"`), subtitle muted, meta in a
+ * wrapping row of 8px gaps.
  */
 @layer herp.components {
     .root {
@@ -40,6 +41,13 @@
         line-height: var(--herp-text-title-line-height);
         font-weight: var(--herp-text-title-weight);
         letter-spacing: var(--herp-text-title-letter-spacing);
+    }
+
+    .root[data-size="small"] .title {
+        font-size: var(--herp-text-heading-size);
+        line-height: var(--herp-text-heading-line-height);
+        font-weight: var(--herp-text-heading-weight);
+        letter-spacing: var(--herp-text-heading-letter-spacing);
     }
 
     .subtitle {

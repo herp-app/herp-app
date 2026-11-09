@@ -5,8 +5,8 @@ import styles from "./PageHeaderSection.module.css";
 /**
  * @file Gallery section of the herp-ui PageHeader with Breadcrumbs, plus Divider and Skeleton: the
  * list page head (path, title, actions), the variant detail head (picture, title, meta with the
- * parent record, actions) and its loading state, then the Breadcrumbs, Divider and Skeleton pieces
- * on their own.
+ * parent record, actions), the small head of an embedded page and the loading state, then the
+ * Breadcrumbs, Divider and Skeleton pieces on their own.
  */
 
 export function PageHeaderSection() {
@@ -37,6 +37,15 @@ export function PageHeaderSection() {
                                     <Button variant="contained" startIcon={<Icon name="edit" size="md" />}>Edit</Button>
                                 </>
                             }
+                        />
+                    </div>
+                    <div className={styles.frame}>
+                        <PageHeader
+                            size="small"
+                            titleComponent="h2"
+                            title="Small (embedded in a list + detail page): 1000000001"
+                            subtitle="The heading style instead of the title style"
+                            actions={<Button size="small" startIcon={<Icon name="edit" size="md" />}>Edit</Button>}
                         />
                     </div>
                     <div className={styles.frame} aria-busy="true">
