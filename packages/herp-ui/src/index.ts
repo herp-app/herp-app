@@ -16,7 +16,7 @@ export {
     type ActivityItemProps,
     type ActivityRailProps,
 } from "./components/ActivityRail/ActivityRail";
-export { Autocomplete, type AutocompleteProps } from "./components/Autocomplete/Autocomplete";
+export { Autocomplete, type AutocompleteInputChangeReason, type AutocompleteProps } from "./components/Autocomplete/Autocomplete";
 export { Avatar, AvatarGroup, type AvatarGroupProps, type AvatarProps } from "./components/Avatar/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export { Breadcrumbs, type BreadcrumbsProps } from "./components/Breadcrumbs/Breadcrumbs";

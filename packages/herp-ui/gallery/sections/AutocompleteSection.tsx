@@ -67,7 +67,7 @@ function ReferenceTile() {
                 getOptionKey={(material) => material.id}
                 isOptionEqualToValue={(a, b) => a.id === b.id}
                 filterOptions={false}
-                onInputChange={search}
+                onInputChange={(text, reason) => { if (reason === "input") search(text); }}
                 loading={loading}
                 loadingText="Searching…"
                 noOptionsText="No material found"

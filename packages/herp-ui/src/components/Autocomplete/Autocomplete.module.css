@@ -99,56 +99,15 @@
         min-width: 0;
     }
 
+    /* The chosen values are herp-ui Chips (Chip.module.css); here only their keyboard focus. */
     .chip {
-        box-sizing: border-box;
-        display: inline-flex;
-        align-items: center;
-        gap: var(--herp-space-0-5);
-        max-width: 100%;
-        height: var(--herp-size-chip);
-        padding: 0 var(--herp-space-0-5) 0 var(--herp-space-1);
-        border: 1px solid var(--herp-color-border-control);
-        border-radius: var(--herp-radius-pill);
-        color: var(--herp-color-text);
-        font-size: var(--herp-text-label-size);
-        line-height: var(--herp-text-label-line-height);
-        font-weight: var(--herp-text-label-weight);
-        letter-spacing: var(--herp-text-label-letter-spacing);
         outline: 0;
     }
 
     .chip[data-highlighted],
     .chip:focus-visible {
-        border-color: var(--herp-color-focus-ring);
-        background-color: var(--herp-color-primary-tint);
-    }
-
-    .chipLabel {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .chipRemove {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: var(--herp-size-icon-sm);
-        height: var(--herp-size-icon-sm);
-        padding: 0;
-        border: 0;
-        border-radius: var(--herp-radius-round);
-        background-color: transparent;
-        color: var(--herp-color-text-muted);
-        cursor: pointer;
-    }
-
-    @media (hover: hover) {
-        .chipRemove:hover {
-            background-color: var(--herp-color-hover);
-            color: var(--herp-color-text);
-        }
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 1px;
     }
 
     /* Popup */

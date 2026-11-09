@@ -60,6 +60,24 @@ type ChipDeleteProps =
 
 export type ChipProps = ChipBaseProps & ChipDeleteProps;
 
+/**
+ * The colour of a chip as its attributes: an accent key (semantic names and other MUI names mapped),
+ * or a picked hex value as custom properties. Internal to the kit (also used by Autocomplete's chips).
+ */
+export function chipColorAttributes(color: string | undefined, style?: React.CSSProperties): {
+    accent: AccentColor | undefined;
+    picked: string | undefined;
+    style: React.CSSProperties | undefined;
+} {
+    const accent = !color || color === "default" ? undefined : SEMANTIC[color] ?? resolveAccentColor(color);
+    const picked = color && color !== "default" && accent === undefined && parseHexColor(color) ? color : undefined;
+    return {
+        accent,
+        picked,
+        style: picked ? ({ ...style, "--chip-dot": picked, "--chip-tint": tintColor(picked, 0.16) } as React.CSSProperties) : style,
+    };
+}
+
 export const Chip = React.forwardRef<HTMLElement, ChipProps>(function Chip(props, ref) {
     const {
         label,
@@ -78,11 +96,7 @@ export const Chip = React.forwardRef<HTMLElement, ChipProps>(function Chip(props
         ...elementProps
     } = props;
 
-    const accent = color === "default" ? undefined : SEMANTIC[color] ?? resolveAccentColor(color);
-    const picked = color !== "default" && accent === undefined && parseHexColor(color) ? color : undefined;
-    const pickedStyle = picked
-        ? ({ ...style, "--chip-dot": picked, "--chip-tint": tintColor(picked, 0.16) } as React.CSSProperties)
-        : style;
+    const { accent, picked, style: pickedStyle } = chipColorAttributes(color, style);
 
     const look = {
         className: cx(styles.root, className),
