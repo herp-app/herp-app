@@ -1,20 +1,51 @@
 import type { IFieldEnumeration, IFieldMeasure, IFieldsInputWidgetProps, IFieldWidget, IMeasureValue, IValues } from 'herp-types';
-import { InputAdornment, MenuItem, Select, TextField, Typography } from '@mui/material';
+import { Icon, Menu, MenuItem, TextField } from 'herp-ui';
 import React, { useRef, useState } from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { enumerationItemText } from '../../enumerationItemText';
 import { evaluateNumberExpression, isPlainNumber } from '../number/numberExpression';
+import { getHid } from '../../../../utils/helper';
+import { useFieldPresentation } from '../../fieldPresentation';
+import spacing from '../inputSpacing.module.css';
+import styles from './FieldMeasureDefault.module.css';
+
+/**
+ * @file Default input widget of a measure field (amount + unit), on the herp-ui TextField: the unit
+ * sits inside the box as its suffix, plain text when there is nothing to choose, else a small button
+ * that opens a herp-ui Menu of the units. Switching the unit converts the amount; an arithmetic
+ * expression resolves on blur or Enter. Honours the label placement (left label row, key-facts cell)
+ * and renders compact without the field description in a key-facts cell.
+ */
+
+/** The class giving the TextField root its outer spacing; `none` needs none (the root has no margin). */
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: spacing.spacingNormal,
+    dense: spacing.spacingDense,
+    none: undefined,
+};
+
+/** The same spacing while the label shows: the label above the box takes the top space itself. */
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: spacing.spacingNormalLabelled,
+    dense: spacing.spacingDenseLabelled,
+    none: undefined,
+};
 
 type MeasureField = IFieldMeasure & { fields?: { unit?: IFieldEnumeration } };
 
 function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, MeasureField, IFieldWidget<IValues>>) {
     const t = useT();
-    const { value, field, onChange, error, errorShow, editedUsers, overrides, formConfiguration } = props;
+    const { value, field, onChange, error, errorShow, editedUsers, focusingUsers, overrides, formConfiguration } = props;
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const path = props.path ? props.path : [];
-    const overrideProps = getOverrides("TextField", overrides, path);
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
+    const { externalLabel, fieldDesign } = useFieldPresentation();
+    const compact = fieldDesign === 'fact';
+    const [unitMenuAnchor, setUnitMenuAnchor] = useState<HTMLElement | null>(null);
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
 
     const unitField = field.fields?.unit;
@@ -112,8 +143,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
         emit(amount, nextUnit);
     };
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const raw = e.target.value;
+    const handleChange = (raw: string) => {
         setAmountText(raw);
         if (raw.trim() === "") {
             emit(null, unit);
@@ -128,66 +158,74 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
         if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
     };
 
-    // The unit lives INSIDE the amount input as its suffix: plain text when
-    // there is nothing to choose, otherwise a naked select (no fieldset, no
-    // label) that opens on click and lists "Minute (min)"-style options.
-    const unitAdornment = (
-        <InputAdornment position="end">
-            {singleUnit || unitKeys.length === 0 ? (
-                <Typography component="span" sx={{ color: "text.secondary" }}>{unit ? symbolOf(unit) : ""}</Typography>
-            ) : (
-                <Select
-                    variant="standard"
-                    disabled={disabled}
-                    disableUnderline
-                    displayEmpty
-                    inputProps={{ tabIndex: -1 }}
-                    value={unit}
-                    onChange={(e) => { changeUnit(e.target.value); }}
-                    renderValue={(key) => (
-                        <Typography component="span" sx={{ color: "text.secondary" }}>
-                            {symbolOf((key as string) || defaultUnit)}
-                        </Typography>
-                    )}
-                    sx={{ "&::before, &::after": { display: "none" } }}
-                >
-                    {unitKeys.map((key) => (
-                        <MenuItem key={key} value={key}>
-                            {unitField ? enumerationItemText(unitField, key, t) : key}
-                        </MenuItem>
-                    ))}
-                </Select>
-            )}
-        </InputAdornment>
-    );
+    // The unit lives INSIDE the amount input as its suffix: plain text when there is nothing to
+    // choose, otherwise a small button (out of the tab order, as before) opening a menu that lists
+    // "Minute (min)"-style options.
+    const unitAdornment = singleUnit || unitKeys.length === 0
+        ? <span className={styles.unit}>{unit ? symbolOf(unit) : ""}</span>
+        : <>
+            <button
+                type="button"
+                className={styles.unitButton}
+                tabIndex={-1}
+                disabled={disabled}
+                aria-haspopup="menu"
+                aria-label={t("Unit")}
+                onClick={(e) => setUnitMenuAnchor(e.currentTarget)}
+            >
+                {symbolOf(unit || defaultUnit)}
+                <Icon name="arrow_drop_down" size="md" />
+            </button>
+            <Menu open={unitMenuAnchor !== null} anchorEl={unitMenuAnchor} onClose={() => setUnitMenuAnchor(null)} aria-label={t("Unit")} placement="bottom-end">
+                {unitKeys.map((key) => (
+                    <MenuItem key={key} selected={key === unit} onClick={() => { changeUnit(key); }}>
+                        {unitField ? enumerationItemText(unitField, key, t) : key}
+                    </MenuItem>
+                ))}
+            </Menu>
+        </>;
+
+    const invalid = !!(errorShow && error);
+    const helperText = invalid && error ? t(error) : field.description && !compact ? t(field.description) : "";
+    // Under an external label (left label row, key-facts cell) the container's `<label htmlFor>` names the input.
+    const label = externalLabel ? undefined : t(field.label);
+    const labelVisible = !!label && !textFieldOverrides.props.hideLabel;
+    // A key-facts cell or a label row brings its own spacing.
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <TextField
-            fullWidth
-            label={t(field.label)}
+            id={getHid(field._hid)}
+            className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
+            label={label}
+            hideLabel={externalLabel}
+            size={compact ? "small" : undefined}
             value={amountText}
             disabled={disabled}
-            required={field.optional ? false : true}
-            error={errorShow && error ? true : false}
-            helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
-            margin="normal"
-            onChange={handleChange}
+            required={!field.optional}
+            error={invalid}
+            helperText={helperText || undefined}
+            onValueChange={handleChange}
             onKeyDown={handleKeyDown}
-            onBlur={(e) => {
+            onBlur={(e: React.FocusEvent<HTMLInputElement>) => {
                 commit(e.target.value);
                 props.onBlur(lastEmitted.current ?? undefined);
             }}
             onFocus={props.onFocus}
-            InputProps={{ endAdornment: unitAdornment }}
-            inputProps={{
-                inputMode: 'text',
-                // Browsers compile `pattern` with the `v` flag: `(`, `)`, `/`
-                // and `-` must be escaped inside a character class.
-                pattern: '[\\-+*\\/\\(\\).,0-9 ]*',
-            }}
-            {...overrideProps ? overrideProps : {}}
+            inputMode="text"
+            // Browsers compile `pattern` with the `v` flag: `(`, `)`, `/` and `-` must be escaped
+            // inside a character class.
+            pattern={'[\\-+*\\/\\(\\).,0-9 ]*'}
+            endAdornment={<React.Fragment>
+                {unitAdornment}
+                <FieldFocusingUsers focusing={focusingUsers} />
+            </React.Fragment>}
+            {...textFieldOverrides.props}
         />
     </FieldEditedUsersDefaultWrapper>;
 }
+
+// Can drop its own label for a left label row or a key-facts cell: the container decides.
+FieldMeasureDefault.labelPlacement = 'inherit' as const;
 
 export default FieldMeasureDefault;
