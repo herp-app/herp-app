@@ -1,5 +1,10 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file System configurations of users: the user entity and its fields, among them the user type
+ * (human / app) as tags whose colours come from the type items.
+ */
+
 
 
 export default function userSystemConfiguration() {
@@ -132,9 +137,10 @@ export default function userSystemConfiguration() {
             name: "userTypeItem",
             fieldType: "enumeration",
             label: "User Type",
+            // The tags widgets colour each type by its item.
             items: {
-                human: "Human",
-                app: "App",
+                human: { label: "Human", color: "primary" },
+                app: { label: "App", color: "amber" },
             },
         },
         protectedFields: [],
@@ -171,10 +177,6 @@ export default function userSystemConfiguration() {
             widgetType: "FieldWidgetType.61ee701cab7c017edfedf4b3",
             configuration: {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b1",
-                colors: {
-                    human: "#2E8BC4",
-                    app: "#C46A2E",
-                },
             },
         },
         protectedFields: [],
@@ -193,10 +195,6 @@ export default function userSystemConfiguration() {
             configuration: {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b2",
                 displayLabel: "disable",
-                colors: {
-                    human: "#2E8BC4",
-                    app: "#C46A2E",
-                },
             },
         },
         protectedFields: [],

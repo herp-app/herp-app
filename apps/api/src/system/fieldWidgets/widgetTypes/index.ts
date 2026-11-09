@@ -36,6 +36,7 @@ import InputDocumentDefault from "./document/InputDocumentDefault.js";
 import InputDocumentEmbedded from "./document/InputDocumentEmbedded.js";
 import DisplayEnumerationDefault from "./enumeration/DisplayEnumerationDefault.js";
 import DisplayEnumerationMultipleTags from "./enumeration/DisplayEnumerationMultipleTags.js";
+import DisplayEnumerationTag from "./enumeration/DisplayEnumerationTag.js";
 import InputEnumerationDefault from "./enumeration/InputEnumerationDefault.js";
 import InputEnumerationMultipleTags from "./enumeration/InputEnumerationMultipleTags.js";
 import DisplayMultipleDefault from "./multiple/DisplayMultipleDefault.js";
@@ -175,6 +176,7 @@ const widgetList: Array<IFieldWidgetType> = [
     // enumeration
     DisplayEnumerationDefault,
     DisplayEnumerationMultipleTags,
+    DisplayEnumerationTag,
     InputEnumerationDefault,
     InputEnumerationMultipleTags,
 

@@ -1,5 +1,11 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
+/**
+ * @file The "Tags" input widget type of a multiple enumeration: the chosen values as chips in the
+ * colour and with the icon of their item. The colour comes from the field's items (the widget no
+ * longer holds a key → colour map).
+ */
+
 const InputEnumerationMultipleTags: IFieldWidgetType = {
     _hid: "FieldWidgetType.61ee701cab7c017edfedf4b3",
     type: "fieldWidgetType",
@@ -10,23 +16,6 @@ const InputEnumerationMultipleTags: IFieldWidgetType = {
     label: "Tags",
     multiple: true,
     configurationSchema: {
-        colors: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "keyValue",
-            name: "colors",
-            label: "Colors of the tags",
-            optional: true,
-            items: {
-                type: "field",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                fieldType: "string",
-                name: "color",
-                label: "Color of the label",
-                defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e040",
-                defaultDisplayWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e041",
-            }
-        },
     }
 };
 
