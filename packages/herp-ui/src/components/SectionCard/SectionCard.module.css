@@ -135,17 +135,17 @@
     }
 
     /*
-     * Rows draw their divider above them, so only the lines between rows should show. The content
-     * moves up by the divider's 1px and clips that 1px: whatever sits first (also after hidden empty
-     * fields, or nested in slots) loses its top line under the header. Sides and bottom stay open
-     * by a spacing step, so focus rings are not cut.
+     * A FieldRow draws its divider just outside its top edge, so only the lines between rows should
+     * show. The content clips at its own top edge: the divider of whatever row sits first (also after
+     * hidden empty fields, or nested in slots) falls outside and is cut, while everything inside the
+     * content (a notice's border, an input) stays whole. Sides and bottom stay open by a spacing step,
+     * so focus rings are not cut.
      */
     .content {
         display: flex;
         flex-direction: column;
         min-width: 0;
-        margin-top: calc(-1 * var(--herp-size-hairline));
-        clip-path: inset(var(--herp-size-hairline) calc(-1 * var(--herp-space-1)) calc(-1 * var(--herp-space-1)));
+        clip-path: inset(0 calc(-1 * var(--herp-space-1)) calc(-1 * var(--herp-space-1)));
     }
 
     /*
