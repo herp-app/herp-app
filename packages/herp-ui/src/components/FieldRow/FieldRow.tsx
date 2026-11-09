@@ -7,7 +7,10 @@ import styles from "./FieldRow.module.css";
  * with the props the handover proposes: `label`, `required`, `htmlFor`, the value or input as
  * children, plus `labelPlacement` (the yml's `left` / `top`). A left row is a 32px grid of label 2/5
  * and value 3/5 with a divider above; below 320px of its own width the label moves on top, as the
- * app's FieldLabelRow does today. In edit mode the label is a real `<label for>` of the input.
+ * app's FieldLabelRow does today. In edit mode (`htmlFor` set) the label is a real `<label for>` of the
+ * input, the row has no divider (the inputs frame themselves), and label and input align at the
+ * top, the label on the input's first text line, so a multi-line input keeps its label beside its
+ * first line.
  */
 
 export interface FieldRowProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -15,7 +18,7 @@ export interface FieldRowProps extends React.HTMLAttributes<HTMLDivElement> {
     label: React.ReactNode;
     /** Shows the required mark after the label. */
     required?: boolean;
-    /** Id of the input the label names (edit mode); without it the label is plain text. */
+    /** Id of the input the label names (edit mode: top-aligned row); without it the label is plain text. */
     htmlFor?: string;
     /** `left` (default) or `top`. */
     labelPlacement?: "left" | "top";
@@ -37,7 +40,7 @@ export const FieldRow = React.forwardRef<HTMLDivElement, FieldRowProps>(function
     );
 
     return (
-        <div {...divProps} ref={ref} className={cx(styles.root, className)} data-placement={labelPlacement} data-divider={disableDivider ? undefined : ""}>
+        <div {...divProps} ref={ref} className={cx(styles.root, className)} data-placement={labelPlacement} data-divider={disableDivider ? undefined : ""} data-mode={htmlFor !== undefined ? "edit" : "read"}>
             <div className={styles.row}>
                 {htmlFor !== undefined
                     ? <label className={styles.label} htmlFor={htmlFor}>{labelContent}</label>
