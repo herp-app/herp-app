@@ -24,6 +24,11 @@ import CloudConnectService from "./CloudConnectService.js";
 import CloudIdentityService from "./CloudIdentityService.js";
 import CloudStateStore from "./CloudStateStore.js";
 
+/**
+ * @file Cloud Connect's REST routes end to end: who may read and manage, the claim and disconnect
+ * against a stub cloud-api, the tunnel switch's input, and no routes while the cloud is switched off.
+ */
+
 // Content writes announce themselves on the websocket bus; no socket server runs here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
@@ -165,6 +170,16 @@ describe("Cloud Connect over REST", () => {
             expect((await signed(systemReader.key, "POST", "/api/cloud/claim", { code: newCode(), label: "herp live" })).statusCode).toBe(403);
             expect((await signed(systemReader.key, "DELETE", "/api/cloud/claim")).statusCode).toBe(403);
             expect((await signed(systemReader.key, "POST", "/api/cloud/reconnect")).statusCode).toBe(403);
+            expect((await signed(systemReader.key, "PUT", "/api/cloud/tunnel", { enabled: false })).statusCode).toBe(403);
+        });
+
+        it("switches the tunnel only with a boolean", async () => {
+            expect((await signed(admin.key, "PUT", "/api/cloud/tunnel", { enabled: "no" })).statusCode).toBe(400);
+            expect((await signed(admin.key, "PUT", "/api/cloud/tunnel", {})).statusCode).toBe(400);
+            const off = await signed(admin.key, "PUT", "/api/cloud/tunnel", { enabled: false });
+            expect(off.statusCode).toBe(200);
+            expect(statusOf(off).tunnel).toMatchObject({ enabled: false });
+            expect(statusOf(await signed(admin.key, "PUT", "/api/cloud/tunnel", { enabled: true })).tunnel).toMatchObject({ enabled: true });
         });
 
         it("does not let System: all manage", async () => {
@@ -288,8 +303,9 @@ describe("Cloud Connect over REST", () => {
             nconf.set("cloud", { enabled: "off" });
             const off = await buildRestApp();
             try {
-                for (const [method, url] of [["GET", "/api/cloud/status"], ["GET", "/api/cloud/entitlements"], ["POST", "/api/cloud/claim"], ["DELETE", "/api/cloud/claim"], ["POST", "/api/cloud/reconnect"]] as Array<[Method, string]>) {
-                    const response = await signedInject(off, admin.key, method, url, method === "POST" ? { code: newCode(), label: "herp live" } : undefined);
+                for (const [method, url] of [["GET", "/api/cloud/status"], ["GET", "/api/cloud/entitlements"], ["POST", "/api/cloud/claim"], ["DELETE", "/api/cloud/claim"], ["POST", "/api/cloud/reconnect"], ["PUT", "/api/cloud/tunnel"]] as Array<[Method, string]>) {
+                    const body = method === "POST" ? { code: newCode(), label: "herp live" } : method === "PUT" ? { enabled: false } : undefined;
+                    const response = await signedInject(off, admin.key, method, url, body);
                     expect([method, url, response.statusCode]).toEqual([method, url, 404]);
                 }
                 expect(off.hasRoute({ method: "GET", url: "/api/cloud/status" })).toBe(false);

@@ -418,6 +418,37 @@ describe("Cloud Connect's tunnel, end to end", () => {
         expect(relay.accepted()).toHaveLength(2);
     });
 
+    it("closes the tunnel at the operator's switch, keeps it shut across a grant and a boot, and opens it again", async () => {
+        await service.start(app);
+        const instanceId = await pair();
+        await online();
+
+        const off = await signedInject(app, admin.key, "PUT", "/api/cloud/tunnel", { enabled: false });
+        expect(off.statusCode).toBe(200);
+        await relay.waitFor(() => !relay.connected(instanceId), "the core to close its tunnel", 2_000);
+        expect((await status()).tunnel).toMatchObject({ enabled: false, state: "stopped", reason: "disabled" });
+        expect((await status()).pairing).toBeDefined();
+
+        const grants = cloud.requestsTo("entitlements").length;
+        scheduler.advance(60 * 60 * 1000);
+        await eventually(() => cloud.requestsTo("entitlements").length > grants, "the next grant");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(relay.accepted()).toHaveLength(1);
+
+        await service.stop();
+        use(create());
+        await service.start(app);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(relay.accepted()).toHaveLength(1);
+        expect((await status()).tunnel).toMatchObject({ enabled: false, reason: "disabled" });
+
+        const on = await signedInject(app, admin.key, "PUT", "/api/cloud/tunnel", { enabled: true });
+        expect(on.statusCode).toBe(200);
+        await online();
+        expect(relay.accepted()).toHaveLength(2);
+        expect((await status()).tunnel).toMatchObject({ enabled: true, state: "online" });
+    });
+
     it("takes up its pairing at boot, and closes its tunnel when it stops", async () => {
         await service.start(app);
         const instanceId = await pair();

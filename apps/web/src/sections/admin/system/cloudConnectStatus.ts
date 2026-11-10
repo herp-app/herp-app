@@ -31,6 +31,8 @@ export interface ICloudCardActions {
     pair: boolean;
     reconnect: boolean;
     disconnect: boolean;
+    /** The switch whether the instance is reachable from outside (`PUT /api/cloud/tunnel`). */
+    tunnel: boolean;
 }
 
 /** A tenant as far as the card reads it. */
@@ -85,16 +87,18 @@ export function cloudPairingStateOf(status: ICloudConnectStatus): CloudPairingSt
  * - reconnect: paired with a usable key while the tunnel is not up or on its way up;
  * - disconnect: paired and not disconnecting already. Without the key the pairing is only forgotten
  *   locally, which works whatever else is missing; with a foreign key in its place, it cannot.
+ * - tunnel: paired and not disconnecting; the core only stores the switch, so nothing else stops it.
  */
 export function cloudCardActionsOf(status: ICloudConnectStatus): ICloudCardActions {
     const paired = !!status.pairing;
     if (!status.canManage) {
-        return { pair: false, reconnect: false, disconnect: false };
+        return { pair: false, reconnect: false, disconnect: false, tunnel: false };
     }
     return {
         pair: !paired && status.available,
         reconnect: paired && status.available && status.identity === "ready" && RECONNECTABLE_TUNNEL_STATES.includes(status.tunnel.state),
         disconnect: paired && status.tunnel.state !== "disconnecting" && (status.identity === "key-missing" || status.available),
+        tunnel: paired && status.tunnel.state !== "disconnecting",
     };
 }
 

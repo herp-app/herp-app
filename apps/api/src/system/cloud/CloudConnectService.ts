@@ -221,7 +221,7 @@ class CloudConnectService {
             ...(state.identity ? { instanceId: state.identity.instanceId } : {}),
             ...(state.pairing ? { pairing: state.pairing } : {}),
             entitlement: entitlement.status,
-            tunnel: this._tunnelStatus(state, identity),
+            tunnel: { ...this._tunnelStatus(state, identity), enabled: !state.tunnelDisabled },
             ...(state.activeUsers !== undefined ? { activeUsers: state.activeUsers } : {}),
             clockOffsetMs: this._clock.offsets(),
         };
@@ -357,8 +357,24 @@ class CloudConnectService {
             // dials now, the backoff's waits starting small again.
             const refreshed = await this._store.load();
             const tunnel = this._tunnel;
-            if (tunnel && tunnel.state !== 'online' && tunnel.state !== 'connecting' && refreshed.pairing && !refreshed.instanceUnknown && !refreshed.entitlement?.revoked) {
+            if (tunnel && tunnel.state !== 'online' && tunnel.state !== 'connecting' && refreshed.pairing && !refreshed.tunnelDisabled && !refreshed.instanceUnknown && !refreshed.entitlement?.revoked) {
                 await tunnel.restart();
+            }
+        });
+    }
+
+    /**
+     * The operator's switch: off closes the tunnel and keeps it shut, across refreshes and boots, while
+     * the pairing and the entitlement go on; on opens it again if the instance may connect. The switch
+     * outlives a forgotten pairing, so a new pairing starts the way the operator left it.
+     */
+    public async setTunnelEnabled(enabled: boolean): Promise<void> {
+        await this._exclusive('tunnel', async () => {
+            await this._store.update({ tunnelDisabled: enabled ? null : true });
+            if (enabled) {
+                await this._resumeTunnel();
+            } else {
+                await this._tunnel?.stop();
             }
         });
     }
@@ -468,8 +484,8 @@ class CloudConnectService {
     }
 
     /**
-     * Opens the tunnel when it should be open and is not: paired, with a usable identity, and neither
-     * revoked nor unknown to the cloud as far as the last refresh knows. A tunnel the relay stopped
+     * Opens the tunnel when it should be open and is not: paired, switched on by the operator, with a
+     * usable identity, and neither revoked nor unknown to the cloud as far as the last refresh knows. A tunnel the relay stopped
      * comes back here only for the reasons a grant settles (`RESUMED_BY_A_GRANT`).
      */
     private async _resumeTunnel(): Promise<void> {
@@ -481,7 +497,7 @@ class CloudConnectService {
             return;
         }
         const state = await this._store.load();
-        if (!state.pairing || state.instanceUnknown || state.entitlement?.revoked || !this._version()) {
+        if (!state.pairing || state.tunnelDisabled || state.instanceUnknown || state.entitlement?.revoked || !this._version()) {
             return;
         }
         if ((await this._identity.state()) !== 'ready' || this._disconnecting) {
@@ -519,16 +535,19 @@ class CloudConnectService {
 
     /**
      * The tunnel as the card shows it: the tunnel's own status while it has one, otherwise why there
-     * is none. None is opened before a pairing, without a usable key, nor while the cloud refuses the
-     * instance.
+     * is none. None is opened before a pairing, without a usable key, while the operator switched it
+     * off, nor while the cloud refuses the instance.
      */
-    private _tunnelStatus(state: ICloudState, identity: CloudConnectIdentityState): ICloudConnectTunnel {
-        const stopped = (reason: ICloudConnectTunnel['reason'], message: string): ICloudConnectTunnel => ({ state: 'stopped', since: this._startedAt, reason, message, inFlight: 0 });
+    private _tunnelStatus(state: ICloudState, identity: CloudConnectIdentityState): Omit<ICloudConnectTunnel, 'enabled'> {
+        const stopped = (reason: ICloudConnectTunnel['reason'], message: string): Omit<ICloudConnectTunnel, 'enabled'> => ({ state: 'stopped', since: this._startedAt, reason, message, inFlight: 0 });
         if (state.pairing && identity !== 'ready') {
             return stopped('identity', 'The instance key is missing or wrong.');
         }
         if (this._tunnel && this._tunnel.state !== 'idle') {
             return this._tunnel.status();
+        }
+        if (state.pairing && state.tunnelDisabled) {
+            return stopped('disabled', 'The tunnel is switched off: nothing of this instance is reachable from outside.');
         }
         if (state.pairing && state.instanceUnknown) {
             return stopped('instance-unknown', 'herp Cloud no longer knows this instance.');

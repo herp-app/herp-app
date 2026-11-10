@@ -346,7 +346,8 @@ class CloudTunnelService {
         return this._mode === 'running';
     }
 
-    public status(): ICloudConnectTunnel {
+    /** The tunnel's own state; the operator's switch (`enabled`) is added by CloudConnectService. */
+    public status(): Omit<ICloudConnectTunnel, 'enabled'> {
         return {
             state: this._state,
             since: new Date(this._since).toISOString(),

@@ -44,11 +44,13 @@ export type CloudConnectEntitlementState = 'none' | 'valid' | 'grace' | 'expired
  *   `protocol-unsupported`, `identity` and `debug-logging` it stays down until the operator acts.
  *   After `instance-unknown` (the cloud no longer knows the instance) the pairing is kept; it is
  *   forgotten when the operator disconnects, or when the cloud repeats the answer over a day.
+ *   With reason `disabled` the operator switched the tunnel off: the pairing and the entitlement go
+ *   on, but nothing of the instance is reachable from outside until it is switched on again.
  */
 export type CloudConnectTunnelState = 'idle' | 'connecting' | 'online' | 'backoff' | 'disconnecting' | 'stopped';
 
 /** Why the tunnel is not online: the relay's notice code, or one of the core's own reasons. */
-export type CloudConnectTunnelReason = CloudSocketNoticeCode | 'transport' | 'heartbeat-timeout' | 'identity' | 'debug-logging';
+export type CloudConnectTunnelReason = CloudSocketNoticeCode | 'transport' | 'heartbeat-timeout' | 'identity' | 'debug-logging' | 'disabled';
 
 /** The pairing as the claim answered it, plus the operator's label. */
 export interface ICloudConnectPairing {
@@ -76,6 +78,8 @@ export interface ICloudConnectEntitlement {
 }
 
 export interface ICloudConnectTunnel {
+    /** The operator's switch (`PUT /api/cloud/tunnel`); on unless switched off. */
+    enabled: boolean;
     state: CloudConnectTunnelState;
     /** When the tunnel entered `state`. */
     since: string;
@@ -124,6 +128,11 @@ export interface ICloudConnectClaimRequest {
     code: string;
     /** The operator's name for the instance, shown in the console. */
     label: string;
+}
+
+/** `PUT /api/cloud/tunnel`: whether the instance opens its tunnel, so it is reachable from outside. */
+export interface ICloudConnectTunnelRequest {
+    enabled: boolean;
 }
 
 /**

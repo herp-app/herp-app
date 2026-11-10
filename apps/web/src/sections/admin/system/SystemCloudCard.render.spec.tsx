@@ -9,6 +9,11 @@ import { queryClient } from "../../../utils/queryClient";
 import SystemCloudCard from "./SystemCloudCard";
 import { cloudCardActionsOf, cloudStatusOf, cloudStatusRefetchInterval, suggestedInstanceName } from "./cloudConnectStatus";
 
+/**
+ * @file The Cloud Connect card against a fake api: hidden where Cloud Connect is off, the pairing form,
+ * the rows of a paired instance, the tunnel switch, reconnect and disconnect, and the card's helpers.
+ */
+
 // Translated as is, with the replacements filled in: the real hook reports every unknown string to
 // the backend.
 vi.mock("../../../components/translation/Translation", () => ({
@@ -24,7 +29,7 @@ const NOT_PAIRED: ICloudConnectStatus = {
     canManage: true,
     identity: "none",
     entitlement: { state: "none" },
-    tunnel: { state: "idle", since: "2026-10-15T08:00:00.000Z", inFlight: 0 },
+    tunnel: { enabled: true, state: "idle", since: "2026-10-15T08:00:00.000Z", inFlight: 0 },
     clockOffsetMs: {},
 };
 
@@ -45,7 +50,7 @@ const PAIRED: ICloudConnectStatus = {
         validUntil: "2026-10-16T08:00:00.000Z",
         refreshedAt: "2026-10-15T08:00:00.000Z",
     },
-    tunnel: { state: "online", since: "2026-10-15T08:00:00.000Z", inFlight: 0 },
+    tunnel: { enabled: true, state: "online", since: "2026-10-15T08:00:00.000Z", inFlight: 0 },
     activeUsers: 12,
 };
 
@@ -58,7 +63,7 @@ const TENANTS: IListResponse<ICloudCardTenant> = {
     ],
 };
 
-type Method = "get" | "post" | "delete";
+type Method = "get" | "post" | "put" | "delete";
 type Answer = { status: number; data: unknown };
 type Handler = (body: unknown) => Answer;
 
@@ -95,6 +100,7 @@ beforeEach(() => {
     api = new FakeApi();
     vi.spyOn(Axios, "get").mockImplementation(((url: string) => api.answer("get", url)) as unknown as typeof Axios.get);
     vi.spyOn(Axios, "post").mockImplementation(((url: string, body?: unknown) => api.answer("post", url, body)) as unknown as typeof Axios.post);
+    vi.spyOn(Axios, "put").mockImplementation(((url: string, body?: unknown) => api.answer("put", url, body)) as unknown as typeof Axios.put);
     vi.spyOn(Axios, "delete").mockImplementation(((url: string) => api.answer("delete", url)) as unknown as typeof Axios.delete);
     // The tenants come through useContent, which keeps the client's default retries; a refused
     // read must settle at once here.
@@ -239,6 +245,20 @@ describe("SystemCloudCard", () => {
 
         expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
+        expect((await inputOf(/Reachable from outside/)).checked).toBe(true);
+    });
+
+    it("switches the tunnel off at the operator's word and says why it is down", async () => {
+        const off: ICloudConnectStatus = { ...PAIRED, tunnel: { enabled: false, state: "stopped", since: "2026-10-15T08:05:00.000Z", reason: "disabled", message: "The tunnel is switched off.", inFlight: 0 } };
+        api.on("get", "/api/cloud/status", { status: 200, data: PAIRED })
+            .on("put", "/api/cloud/tunnel", { status: 200, data: off });
+        renderCard();
+
+        fireEvent.click(await inputOf(/Reachable from outside/));
+
+        await waitFor(() => expect(api.callsTo("put", "/api/cloud/tunnel")).toEqual([expect.objectContaining({ body: { enabled: false } })]));
+        expect(await screen.findByText("Switched off")).toBeTruthy();
+        expect((await inputOf(/Reachable from outside/)).checked).toBe(false);
     });
 
     it("shows a viewer who does not manage Cloud Connect the state and no actions", async () => {
@@ -248,6 +268,7 @@ describe("SystemCloudCard", () => {
         expect(await screen.findByText("Stopped")).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
+        expect(screen.queryByLabelText(/Reachable from outside/)).toBeNull();
         paired.unmount();
         queryClient.clear();
 
@@ -263,7 +284,7 @@ describe("SystemCloudCard", () => {
             ...PAIRED,
             problems: ["herp Cloud has not known this instance since 2026-10-14T08:00:00.000Z. The pairing is kept; disconnect to forget it."],
             entitlement: { ...PAIRED.entitlement, state: "grace", lastError: "herp Cloud does not know this instance." },
-            tunnel: { state: "stopped", since: "2026-10-14T08:00:00.000Z", reason: "instance-unknown", message: "herp Cloud no longer knows this instance.", inFlight: 0 },
+            tunnel: { enabled: true, state: "stopped", since: "2026-10-14T08:00:00.000Z", reason: "instance-unknown", message: "herp Cloud no longer knows this instance.", inFlight: 0 },
         };
         api.on("get", "/api/cloud/status", { status: 200, data: unknown })
             .on("post", "/api/cloud/reconnect", { status: 200, data: { ...PAIRED, tunnel: { ...PAIRED.tunnel, state: "connecting" } } });
@@ -331,7 +352,7 @@ describe("SystemCloudCard", () => {
     it("shows when the next attempt is due while the tunnel waits", async () => {
         api.on("get", "/api/cloud/status", { status: 200, data: {
             ...PAIRED,
-            tunnel: { state: "backoff", since: "2026-10-15T08:00:00.000Z", reconnectAt: "2026-10-15T08:00:30.000Z", reason: "heartbeat-timeout", message: "The relay did not answer the heartbeat.", inFlight: 0 },
+            tunnel: { enabled: true, state: "backoff", since: "2026-10-15T08:00:00.000Z", reconnectAt: "2026-10-15T08:00:30.000Z", reason: "heartbeat-timeout", message: "The relay did not answer the heartbeat.", inFlight: 0 },
         } });
         renderCard();
 
@@ -359,8 +380,9 @@ describe("cloudConnectStatus", () => {
     });
 
     it("offers no action that the core would refuse", () => {
-        expect(cloudCardActionsOf({ ...PAIRED, identity: "key-mismatch", available: false })).toEqual({ pair: false, reconnect: false, disconnect: false });
-        expect(cloudCardActionsOf({ ...PAIRED, tunnel: { ...PAIRED.tunnel, state: "disconnecting" } })).toEqual({ pair: false, reconnect: false, disconnect: false });
+        expect(cloudCardActionsOf({ ...PAIRED, identity: "key-mismatch", available: false })).toEqual({ pair: false, reconnect: false, disconnect: false, tunnel: true });
+        expect(cloudCardActionsOf({ ...PAIRED, tunnel: { ...PAIRED.tunnel, state: "disconnecting" } })).toEqual({ pair: false, reconnect: false, disconnect: false, tunnel: false });
+        expect(cloudCardActionsOf({ ...NOT_PAIRED }).tunnel).toBe(false);
         expect(cloudCardActionsOf({ ...PAIRED, available: false, identity: "key-missing" }).disconnect).toBe(true);
         expect(cloudCardActionsOf({ ...NOT_PAIRED, available: false }).pair).toBe(false);
     });
