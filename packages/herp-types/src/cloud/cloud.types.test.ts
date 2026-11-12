@@ -15,6 +15,10 @@ import type {
     ICloudSocketNotice,
 } from './index.js';
 
+/**
+ * @file Type checks of the cloud contract: the shapes compile as the core and the relay use them.
+ */
+
 /*
  * The protocol's types as a compile-time contract: every line under a `@ts-expect-error` must fail to
  * compile, and every other line must compile. `tsc -p tsconfig.test.json`, the first half of this
@@ -44,7 +48,7 @@ const userClaims: ICloudInstanceUserTokenClaims = {
 };
 const auth: ICloudSocketAuth = { token: 'jwt', protocol: CLOUD_PROTOCOL_VERSION };
 const notice: ICloudSocketNotice = { code: 'replaced', message: 'A newer tunnel took over.', reconnect: 'backoff', retryAfterSeconds: 60, serverTime: '2026-10-13T00:00:00.000Z' };
-const tunnel: ICloudConnectTunnel = { state: 'stopped', since: '2026-10-13T00:00:00.000Z', reason: 'instance-revoked', inFlight: 0 };
+const tunnel: ICloudConnectTunnel = { enabled: true, state: 'stopped', since: '2026-10-13T00:00:00.000Z', reason: 'instance-revoked', inFlight: 0 };
 
 describe('the protocol types', () => {
     it('accept what the protocol defines', () => {
