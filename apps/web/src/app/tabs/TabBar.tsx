@@ -4,99 +4,24 @@ import { useSetAtom } from "jotai";
 import { tabAtom, useTabsForPanel, useActiveTabForPanel } from "./TabContext";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
-import { Box, IconButton, styled } from "@mui/material";
-import Icon from "../../ui/Icon";
-import CloseIcon from "@mui/icons-material/Close";
+import { Icon, IconButton } from "herp-ui";
 import { useT } from "../../components/translation/Translation";
 import { useSortable, SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useDroppable } from "@dnd-kit/core";
+import styles from "./TabBar.module.css";
+
+/**
+ * @file The tab bar of one panel (app code with a CSS Module; Base UI Tabs does not cover closable,
+ * draggable document tabs): 36px high, one tab per open page with its menu icon and label, the
+ * active one on the paper surface with a bottom line in the primary colour while its panel has
+ * focus, a close button (shown on hover and on the active tab), drag and drop by @dnd-kit with drop
+ * markers, and a double click that maximises the panel.
+ */
 
 type Props = {
     panelId: string;
     panelHasFocus: boolean;
 };
-
-const TabBarContainer = styled(Box)(({ theme }) => ({
-    display: "flex",
-    alignItems: "stretch",
-    minHeight: 36,
-    maxHeight: 36,
-    backgroundColor: theme.palette.background.default,
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    overflowX: "auto",
-    overflowY: "hidden",
-    scrollbarWidth: "thin",
-    position: "relative",
-    "&::-webkit-scrollbar": {
-        height: 3,
-    },
-    "&::-webkit-scrollbar-thumb": {
-        backgroundColor: theme.palette.divider,
-    },
-}));
-
-const TabStyled = styled(Box, {
-    shouldForwardProp: (prop) => prop !== "active" && prop !== "panelHasFocus",
-})<{ active?: boolean; panelHasFocus?: boolean }>(({ theme, active, panelHasFocus }) => ({
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    padding: "0 8px 0 12px",
-    minWidth: 0,
-    maxWidth: 200,
-    cursor: "grab",
-    whiteSpace: "nowrap",
-    fontSize: 13,
-    userSelect: "none",
-    position: "relative",
-    borderRight: `1px solid ${theme.palette.divider}`,
-    backgroundColor: active ? theme.palette.background.paper : "transparent",
-    borderBottom: active
-        ? `2px solid ${panelHasFocus ? theme.palette.primary.main : theme.palette.action.disabled}`
-        : "2px solid transparent",
-    color: active ? theme.palette.text.primary : theme.palette.text.secondary,
-    "&[data-dragging='true']": {
-        opacity: 0.4,
-    },
-    "&:hover": {
-        backgroundColor: active ? theme.palette.background.paper : theme.palette.action.hover,
-    },
-    "& .tab-close": {
-        opacity: active ? 0.7 : 0,
-        transition: "opacity 0.15s",
-    },
-    "&:hover .tab-close": {
-        opacity: 0.7,
-    },
-    // Drop indicators via data attributes — no React re-renders needed
-    "&[data-drop='left']::before": {
-        content: '""',
-        position: "absolute",
-        left: -1,
-        top: 0,
-        bottom: 0,
-        width: 2,
-        backgroundColor: theme.palette.primary.main,
-        zIndex: 1,
-    },
-    "&[data-drop='right']::after": {
-        content: '""',
-        position: "absolute",
-        right: -1,
-        top: 0,
-        bottom: 0,
-        width: 2,
-        backgroundColor: theme.palette.primary.main,
-        zIndex: 1,
-    },
-}));
-
-const TabLabel = styled("span")({
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    flexShrink: 1,
-    minWidth: 0,
-});
 
 function DraggableTab({
     tab,
@@ -121,6 +46,7 @@ function DraggableTab({
     onDoubleClick: () => void;
     canClose: boolean;
 }) {
+    const t = useT();
     const {
         attributes,
         listeners,
@@ -133,10 +59,11 @@ function DraggableTab({
     });
 
     return (
-        <TabStyled
+        <div
             ref={setNodeRef}
-            active={isActive}
-            panelHasFocus={panelHasFocus}
+            className={styles.tab}
+            data-active={isActive || undefined}
+            data-panel-focus={panelHasFocus || undefined}
             data-tab-id={tab.id}
             data-dragging={isDragging || undefined}
             onClick={() => onActivate(tab.id)}
@@ -144,22 +71,18 @@ function DraggableTab({
             {...attributes}
             {...listeners}
         >
-            {icon && (
-                <Box component="span" sx={{ fontSize: 16, display: "flex", alignItems: "center" }}>
-                    <Icon>{icon}</Icon>
-                </Box>
-            )}
-            <TabLabel>{label}</TabLabel>
+            {icon && <Icon name={icon} size="md" className={styles.icon} />}
+            <span className={styles.label}>{label}</span>
             {canClose && <IconButton
-                className="tab-close"
+                className={styles.close}
                 size="small"
+                aria-label={t("Close")}
                 onClick={(e) => onClose(e, tab.id)}
                 onPointerDown={(e) => e.stopPropagation()}
-                sx={{ padding: "2px", ml: "auto" }}
             >
-                <CloseIcon sx={{ fontSize: 14 }} />
+                <Icon name="close" size="sm" />
             </IconButton>}
-        </TabStyled>
+        </div>
     );
 }
 
@@ -205,7 +128,7 @@ export default function TabBar({ panelId, panelHasFocus }: Props) {
     };
 
     return (
-        <TabBarContainer ref={setDropRef} data-tabbar-panel={panelId}>
+        <div ref={setDropRef} className={styles.bar} data-tabbar-panel={panelId}>
             <SortableContext
                 items={tabs.map(t => t.id)}
                 strategy={horizontalListSortingStrategy}
@@ -226,6 +149,6 @@ export default function TabBar({ panelId, panelHasFocus }: Props) {
                     />
                 ))}
             </SortableContext>
-        </TabBarContainer>
+        </div>
     );
 }
