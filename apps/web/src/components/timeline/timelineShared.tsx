@@ -8,6 +8,7 @@ import useConfiguration from "../../utils/useConfiguration";
 import { isHidOrTempId } from "../../utils/helper";
 import ToggleableDate from "../dates/ToggleableDate";
 import UserAvatar from "../user/UserAvatar";
+import rowStyles from "./TimelineRows.module.css";
 
 /**
  * @file Small parts that the timeline rows share. These are the relative time, the action icon and
@@ -77,5 +78,6 @@ export function UserAvatarById({ hid, size }: { hid: string; size: number }) {
 export function UserNameById({ hid }: { hid: string }) {
     const { data: user } = useConfiguration<IValues>(isHidOrTempId(hid) ? `/content/system/users/${hid}` : undefined);
     const name = (user?.realName as string) || (user?.username as string) || hid;
-    return <Typography variant="body2" sx={{ fontWeight: 500 }}>{name}</Typography>;
+    // Inline and in the surrounding size, so a row reads "Name did this · when" on one line.
+    return <span className={rowStyles.strong}>{name}</span>;
 }

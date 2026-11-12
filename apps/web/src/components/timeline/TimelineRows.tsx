@@ -17,7 +17,8 @@ import TimelineEntryActions from "./TimelineEntryActions";
 
 /**
  * @file The rows of a timeline as herp-ui ActivityItems (designer, 2026-11-12: the board's look): an
- * icon of the kind, the text, who and when in the meta line. A row shows a version change (who did
+ * icon of the kind and one line "who did what · when" in the body size, the time muted (designer,
+ * 2026-11-12: one line, one font size). A row shows a version change (who did
  * what, then field-wise change lines), a comment (its markdown) or a plug-in entry, drawn with the
  * display of its source (with that display's host defaults); the actions of that display run on the
  * record of the entry. The deep-link target scrolls into view and flashes.
@@ -92,8 +93,11 @@ function ChangeRow({ version, ts, resolveChange, dateKey, rowRef, className }: {
     const changes = useMemo(() => parseChanges(version), [version]);
     const actor = getHid(version.createdBy) || String(version.createdBy ?? "");
     return (
-        <ActivityItem ref={rowRef} className={className} icon={actionIconName(version.action)} meta={<RelativeTime ts={ts} storageKey={dateKey} />}>
-            <span className={styles.headline}><strong><UserNameById hid={actor} /></strong> <T>{actionVerb(version.action)}</T></span>
+        <ActivityItem ref={rowRef} className={className} icon={actionIconName(version.action)}>
+            <span className={styles.headline}>
+                <UserNameById hid={actor} /> <T>{actionVerb(version.action)}</T>
+                <span className={styles.when}> · <RelativeTime ts={ts} storageKey={dateKey} /></span>
+            </span>
             {changes.length > 0 && <span className={styles.changes}>
                 {changes.map((change, i) => {
                     const kind = changeKind(change);
@@ -123,7 +127,11 @@ function ChangeRow({ version, ts, resolveChange, dateKey, rowRef, className }: {
 function CommentRow({ comment, ts, dateKey, rowRef, className }: { comment: IComment; ts: string; dateKey?: string } & RowProps) {
     const actor = getHid(comment.createdBy) || String(comment.createdBy ?? "");
     return (
-        <ActivityItem ref={rowRef} className={className} icon="chat_bubble_outline" meta={<><UserNameById hid={actor} /> · <T>commented</T> · <RelativeTime ts={ts} storageKey={dateKey} /></>}>
+        <ActivityItem ref={rowRef} className={className} icon="chat_bubble_outline">
+            <span className={styles.headline}>
+                <UserNameById hid={actor} /> <T>commented</T>
+                <span className={styles.when}> · <RelativeTime ts={ts} storageKey={dateKey} /></span>
+            </span>
             {comment.body ? <span className={styles.comment}><MarkdownRenderer>{String(comment.body)}</MarkdownRenderer></span> : null}
         </ActivityItem>
     );
@@ -143,13 +151,13 @@ function PluginRow({ source, values, ts, dateKey, rowRef, className }: { source?
             ref={rowRef}
             className={className}
             icon={source?.icon || "extension"}
-            meta={<>
-                {isHidOrTempId(actor) && <><T>by</T> <UserNameById hid={actor} /> · </>}
-                <RelativeTime ts={ts} storageKey={dateKey} />
-            </>}
         >
             <span className={styles.pluginHead}>
-                {source?.label && <strong>{source.label}</strong>}
+                <span className={styles.headline}>
+                    {source?.label && <span className={styles.strong}>{source.label}</span>}
+                    {isHidOrTempId(actor) && <> <T>by</T> <UserNameById hid={actor} /></>}
+                    <span className={styles.when}> · <RelativeTime ts={ts} storageKey={dateKey} /></span>
+                </span>
                 {displayDoc && <TimelineEntryActions actions={displayDoc.actions} item={values} schema={displayDoc.entity.fields as unknown as ISchema} />}
             </span>
             {displayDoc
