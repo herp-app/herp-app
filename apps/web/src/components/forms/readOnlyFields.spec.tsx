@@ -9,6 +9,11 @@ import FieldStringMarkdown from "../fields/inputWidgets/string/FieldStringMarkdo
 import Layout from "../layout/Layout";
 import { recordCapabilities, useReadOnlyFields, withReadOnlyFields } from "./readOnlyFields";
 
+/**
+ * @file Tests of the read-only fields of a form: flagging, the capabilities of a record and the input
+ * a read-only field keeps from its widget.
+ */
+
 // Translated as is: the real hook reports every unknown string to the backend.
 vi.mock("../translation/Translation", () => ({
     default: ({ children }: { children: string }) => <>{children}</>,

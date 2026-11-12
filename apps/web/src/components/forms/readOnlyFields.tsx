@@ -3,6 +3,11 @@ import type React from "react";
 import { Box } from "@mui/material";
 import { cloneElement, useCallback, useMemo } from "react";
 
+/**
+ * @file The read-only fields of a form: the fields of a loaded record the viewer may read but not
+ * change (`_can.readOnlyFields`), rendered read-only.
+ */
+
 /** The capabilities (`_can`) a loaded record carries, if it carries any. */
 export function recordCapabilities(values: unknown): IRecordCapabilities | undefined {
     if (typeof values !== "object" || values === null) return undefined;

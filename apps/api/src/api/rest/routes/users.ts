@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { IPairingTokenRequest, IPairRequest, IRefreshTokenBody } from "herp-types";
 import UserService from "../../../system/user/UserService.js";
 import DeviceSessionResolver from "../../../resolvers/DeviceSessionResolver.js";
+import ApiKeyResolver from "../../../resolvers/ApiKeyResolver.js";
 import { bearerFromHeader } from "../plugins/jwt.js";
 import Bcrypt from "bcryptjs";
 import * as Configs from "../../../serverconfig/index.js";
@@ -13,7 +14,8 @@ import SystemLogMessageService from "../../../system/systemLogMessages/SystemLog
  * @file REST routes of the user session: password login, logout and token refresh for browsers
  * (cookies) and for phones (refresh token in the body), the media cookie a cookie-less page needs
  * for `<img>` assets, phone pairing (mint, poll and cancel a one-time pairing token, then
- * `POST /api/users/pair`) and the signed-in user's info. Refusals the client handles itself carry
+ * `POST /api/users/pair`), the signed-in user's info, and whether they may issue api keys for other
+ * users (the api key form asks it). Refusals the client handles itself carry
  * `readableOnUi: false`; a session check that fails for transient reasons answers 503, never 401.
  */
 
@@ -303,6 +305,26 @@ export function routeUsers(fastify: FastifyInstance) {
                 return reply.status(401).send({ reason: result.reason, readableOnUi: false });
             }
             reply.status(200).send(result);
+        }
+    });
+
+    // Whether the caller may issue api keys for other users: the api key form offers the choice of
+    // the user only then.
+    fastify.route({
+        method: 'GET',
+        url: '/api/users/api-keys/issue-info',
+        schema: {
+            description: 'Whether the caller may issue api keys for other users (administrators only)',
+            tags: ['users'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ]
+        },
+        handler: async function (request, reply) {
+            reply.status(200).send(await ApiKeyResolver.getInstance().getIssueInfo(request.User));
         }
     });
 

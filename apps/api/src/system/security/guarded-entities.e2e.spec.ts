@@ -265,6 +265,15 @@ describe("Guarded system entities on the content API", () => {
         expect(hidOf(info.json<{ user: IValues }>().user._hid)).toBe(bob.hid);
     });
 
+    // The create form of an api key lets an administrator pick the user it is issued for; the form
+    // asks this, and only this, to know whether to offer the choice. createdBy stays locked elsewhere.
+    it("tells the api key form whether the viewer may issue keys for other users", async () => {
+        const forAdmin = await signed(admin.key, "GET", "/api/users/api-keys/issue-info");
+        expect(forAdmin.statusCode).toBe(200);
+        expect(forAdmin.json()).toEqual({ issueForOthers: true });
+        expect((await signed(alice.key, "GET", "/api/users/api-keys/issue-info")).json()).toEqual({ issueForOthers: false });
+    });
+
     it("keys and device sessions are owner-scoped for default-role users", async () => {
         const bobKeyHid = apiKeyHid(bob.key);
         const aliceKeyHid = apiKeyHid(alice.key);

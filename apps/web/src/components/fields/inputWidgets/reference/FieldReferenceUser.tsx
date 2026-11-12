@@ -16,7 +16,7 @@ import { useAtomValue } from 'jotai';
 import { userAtom } from '../../../user/UserContext';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { showOnlyHumanUsersAtom } from '../../../../app/AppContext';
-import { isHumanUser } from '../../../../utils/userTypes';
+import { isHumanUser, isUserOfTypes } from '../../../../utils/userTypes';
 
 /**
  * @file Input widget of a user reference (single or multiple): a user picker with avatars.
@@ -25,9 +25,16 @@ import { isHumanUser } from '../../../../utils/userTypes';
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;
 
-function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
+/**
+ * `userTypes` limits the offered users to those types (a user without a type counts as human), for
+ * a form that names them itself, such as the api key form (humans and technical users, no app
+ * users). Without it the picker follows the app-wide human-only switch. Pass a stable array.
+ */
+type UserReferenceProps = (FieldSingle | FieldMultiple) & { userTypes?: ReadonlyArray<string> };
+
+function FieldReferenceUser(props: UserReferenceProps) {
     const t = useT();
-    const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration } = props;
+    const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, userTypes } = props;
     const isMultiple = props.field.fieldType === "multiple";
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const [open, setOpen] = React.useState(false);
@@ -41,9 +48,11 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     // not populated (the server leaves them out of other users' records anyway).
     const {data: rawOptions, isLoading} = useContent<IUser>("/content/system/users");
     const options = React.useMemo(() => {
-        if (!rawOptions || !showOnlyHumanUsers) return rawOptions;
+        if (!rawOptions) return rawOptions;
+        if (userTypes) return { ...rawOptions, data: rawOptions.data.filter((user) => isUserOfTypes(user, userTypes)) };
+        if (!showOnlyHumanUsers) return rawOptions;
         return { ...rawOptions, data: rawOptions.data.filter(isHumanUser) };
-    }, [rawOptions, showOnlyHumanUsers]);
+    }, [rawOptions, showOnlyHumanUsers, userTypes]);
 
     // Match value with options to set the fieldValue as full IUser object
     React.useEffect(() => {
