@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, FieldDesignMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
 import { resolveLabelPlacement } from 'herp-types/utils';
-import { Box, Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import { createContext, useContext, type ReactNode } from 'react';
 import T from '../../translation/Translation';
 import { useFieldPresentation } from '../fieldPresentation';
@@ -36,7 +36,7 @@ export const DataViewContext = createContext<boolean>(false);
  * empty value (a placeholder, an empty box, or nothing).
  *
  * `inlineVariant`: when set in inline modes, the wrapper renders the label
- * AND children inside a single `<Typography variant={inlineVariant}>` so the
+ * AND children inside a single herp-ui `<Text variant={inlineVariant}>` so the
  * widget's text-styling applies to both. Block modes always render the label
  * as a small caption; the widget's own typography styles the body below.
  */
@@ -91,7 +91,7 @@ export function FieldDisplayLabel({
     const inline = effectiveMode === 'inline' || effectiveMode === 'inlineHide';
 
     if (inline) {
-        const labelPart = showLabel ? <strong><T>{field.label}</T>: </strong> : null;
+        const labelPart = showLabel ? <span className={styles.inlineLabel}><T>{field.label}</T>: </span> : null;
         // When the host widget passes a Typography variant, wrap both label
         // and children in one Typography so the same style applies. Without a
         // variant, fall back to a transparent span so widgets that render
@@ -99,17 +99,17 @@ export function FieldDisplayLabel({
         const inlineVariantSafe: FieldDisplayVariant = inlineVariant ?? 'body1';
         if (inlineVariant) {
             return (
-                <Typography variant={inlineVariantSafe === 'default' ? 'body1' : inlineVariantSafe} component="span">
+                <Text variant={inlineVariantSafe === 'default' ? 'body1' : inlineVariantSafe} component="span">
                     {labelPart}
                     {children}
-                </Typography>
+                </Text>
             );
         }
         return (
-            <Box component="span">
+            <span>
                 {labelPart}
                 {children}
-            </Box>
+            </span>
         );
     }
 
@@ -134,13 +134,7 @@ export function FieldDisplayLabel({
 
     // The label, when shown, sits as a small caption above the value.
     const labelCaption = showLabel ? (
-        <Typography
-            variant="caption"
-            component="div"
-            sx={{ color: 'text.secondary', fontWeight: 600, lineHeight: 1.4 }}
-        >
-            <T>{field.label}</T>
-        </Typography>
+        <div className={styles.aboveLabel}><T>{field.label}</T></div>
     ) : null;
 
     // Label on the left: the row draws the label column; the frame applies to the value cell only.
@@ -157,19 +151,10 @@ export function FieldDisplayLabel({
     // widgets (e.g. table cells).
     if (showBox) {
         return (
-            <Box
-                sx={{
-                    bgcolor: 'action.hover',
-                    borderRadius: 1,
-                    px: 1.5,
-                    py: 1,
-                    mt: 2,
-                    mb: 1,
-                }}
-            >
+            <div className={styles.box}>
                 {labelCaption}
                 {children}
-            </Box>
+            </div>
         );
     }
 
@@ -180,9 +165,9 @@ export function FieldDisplayLabel({
         return <>{children}</>;
     }
     return (
-        <Box>
+        <div className={styles.above}>
             {labelCaption}
             {children}
-        </Box>
+        </div>
     );
 }
