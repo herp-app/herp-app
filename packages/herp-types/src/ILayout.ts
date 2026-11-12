@@ -339,6 +339,16 @@ export interface IElementUsagesVariant {
     title?: string;
 }
 
+/**
+ * Who created and who last updated the record currently rendered, as two short
+ * lines ("Updated <date> · <user>", "Created <date> · <user>") read from its
+ * system fields createdAt / createdBy / updatedAt / updatedBy. Entity-agnostic.
+ */
+export interface IElementRecordInfoVariant {
+    /** Optional heading above the lines (literal or herp-expression). */
+    title?: string;
+}
+
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
@@ -350,6 +360,7 @@ export interface ILayoutSlotElement {
     message?: IElementMessageVariant;
     versions?: IElementVersionsVariant;
     usages?: IElementUsagesVariant;
+    recordInfo?: IElementRecordInfoVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -417,6 +428,7 @@ export function slotElementVariantKey(
     if (element.message) return "message";
     if (element.versions) return "versions";
     if (element.usages) return "usages";
+    if (element.recordInfo) return "recordInfo";
     return undefined;
 }
 
