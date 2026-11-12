@@ -15,9 +15,10 @@ import styles from './ListMenu.module.css';
 /**
  * @file One entry of the left menu, on herp-ui List parts: a group heading (second level, a
  * ListSubheader that folds the group) or a ListItemButton with icon and label, selected for the
- * current route, indented by its depth. In icon mode only the icon shows, with the label as a
- * tooltip. A link entry offers "open in new tab" / "open in split" on hover; an entry with children
- * folds them in a Collapse, its open state kept per tab.
+ * current route, indented by its depth below the group. In icon mode only the icon shows, with the
+ * label as a tooltip. A link entry offers "open in new tab" / "open in split" on hover or focus, overlaid on the
+ * end of the entry so they take no room otherwise; an entry with children folds them in a Collapse,
+ * its open state kept per tab.
  */
 
 type ItemsProps = {
@@ -75,26 +76,29 @@ const MenuItemList = (props: ItemsProps) => {
         </>;
     }
 
+    // The open-in actions take no room until the row is hovered or focused: they overlay the end of the
+    // pill, and only then does the label make way (CSS), so a narrow menu keeps the whole label.
+    const hasHoverActions = !iconMode && isLinkMenu;
     const actions = !iconMode && (isLinkMenu || childrenExist) ? <span className={styles.actions}>
-        {isLinkMenu && <>
+        {hasHoverActions && <span className={styles.hoverActions}>
             <Tooltip title={t("Open in new tab")}>
-                <IconButton size="small" className={styles.hoverAction} aria-label={t("Open in new tab")} onClick={() => openInNewTab(menuItem)}>
+                <IconButton size="small" className={styles.actionButton} aria-label={t("Open in new tab")} onClick={() => openInNewTab(menuItem)}>
                     <Icon name="open_in_new" size="sm" />
                 </IconButton>
             </Tooltip>
             <Tooltip title={t("Open in split")}>
-                <IconButton size="small" className={styles.hoverAction} aria-label={t("Open in split")} onClick={() => openInSplit(menuItem)}>
+                <IconButton size="small" className={styles.actionButton} aria-label={t("Open in split")} onClick={() => openInSplit(menuItem)}>
                     <Icon name="vertical_split" size="sm" />
                 </IconButton>
             </Tooltip>
-        </>}
-        {childrenExist && <IconButton size="small" aria-label={collapseOpen ? t("Collapse") : t("Expand")} aria-expanded={collapseOpen} onClick={toggleCollapse}>
+        </span>}
+        {childrenExist && <IconButton size="small" className={styles.expandButton} aria-label={collapseOpen ? t("Collapse") : t("Expand")} aria-expanded={collapseOpen} onClick={toggleCollapse}>
             <Icon name={collapseOpen ? "expand_less" : "expand_more"} size="md" />
         </IconButton>}
     </span> : undefined;
 
     return <>
-        <ListItem className={styles.row} secondaryAction={actions}>
+        <ListItem className={styles.row} secondaryAction={actions} data-hover-actions={hasHoverActions ? "" : undefined}>
             <Tooltip title={iconMode ? label : ""} placement="right">
                 <ListItemButton
                     className={styles.button}
