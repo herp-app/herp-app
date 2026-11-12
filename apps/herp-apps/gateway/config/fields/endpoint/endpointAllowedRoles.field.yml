@@ -1,0 +1,22 @@
+# Who may call the endpoint, together with Allowed Users. Both empty means nobody: an endpoint is
+# closed until an administrator opens it. The instance's rights apply on top.
+---
+_hid: Field__multiple.6af3210c5ec6069b99f51dbf
+type: field
+fieldType: multiple
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointAllowedRoles
+label: Allowed Roles
+optional: true
+items: Field__reference.6af3210c1b178e8ed9987aa2
+description: Users with one of these roles may call the endpoint. With no role and no user, nobody may.
+
+---
+_hid: Field__reference.6af3210c1b178e8ed9987aa2
+type: field
+fieldType: reference
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointAllowedRole
+label: Role
+reference:
+  type: Content__system__roles

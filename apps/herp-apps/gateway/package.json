@@ -1,0 +1,33 @@
+{
+    "name": "herp-app-gateway",
+    "version": "1.0.0",
+    "description": "Publishes admin-defined data and action endpoints of herp as a REST api with OpenAPI docs.",
+    "main": "build/index.js",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsc -p tsconfig.json",
+        "start": "node build/index.js",
+        "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+        "type-check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.jest.json --noEmit"
+    },
+    "author": "Johannes Hoffmann",
+    "license": "",
+    "devDependencies": {
+        "@jest/globals": "^30.4.1",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.1.0",
+        "jest": "^30.2.0",
+        "ts-jest": "^29.4.0",
+        "tsx": "^4.21.0",
+        "typescript": "~5.9.2"
+    },
+    "dependencies": {
+        "@fastify/swagger-ui": "^5.2.4",
+        "fastify": "^5.5.0",
+        "herp-app": "workspace:*",
+        "herp-connect": "workspace:*",
+        "herp-types": "workspace:*"
+    }
+}

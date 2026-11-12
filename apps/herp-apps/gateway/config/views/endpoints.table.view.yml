@@ -1,0 +1,22 @@
+_hid: View.6af32105646b9c4bddcb9a99
+type: view
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpoints
+label: Endpoints
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6af32108c2cfa2b167c8f589
+      - sortable: true
+        field: Field__string.6af32108a66a2e5ff5688817
+      - sortable: true
+        field: Field__block.6af32109cfed6d696e6ef43c
+      - sortable: true
+        field: Field__boolean.6af3210dfb9577e3c950deac
+    rowActions:
+      - Menu.6af321066c7e43cf5053919e
+      - Menu.6af32107310ffe90adcaea0c
+entity: Entity.6af3210542851c0bda5b0c40
+actions:
+  - Menu.6af32106af1a1f524f6ac3cd

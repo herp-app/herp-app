@@ -1,0 +1,13 @@
+# The entity a data endpoint works on, stored as its hid. The filter offers only the entities of
+# the bundle chosen in the same form.
+_hid: Field__reference.6af32109dbbbfa02a69c61a8
+type: field
+fieldType: reference
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointTargetEntityReference
+label: Target Entity
+optional: true
+reference:
+  type: Entity
+  filter: '{"fields": {"bundle": {"$eq": "{{context(formValues:/targetBundle;error:Select a target bundle first)}}"}}}'
+description: The entity a data endpoint works on, one of the target bundle's

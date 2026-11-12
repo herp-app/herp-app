@@ -1,0 +1,13 @@
+# The app's group in the Setup persona — see the pdf app's documents.menu.yml for why apps dock
+# one group here instead of reaching into a customer's menu tree.
+_hid: Menu.6af32106c261fb51f015f8c7
+type: menu
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: gatewaySetup
+label: API Gateway
+tooltip: What the public api of this installation offers
+icon: swap_horiz
+parent: Menu.6b0000000000000000000503
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6af32107f3beb636b49c9bd9
+  link: View.6af32105646b9c4bddcb9a99

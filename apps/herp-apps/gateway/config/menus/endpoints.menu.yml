@@ -1,0 +1,64 @@
+---
+_hid: Menu.6af3210630cf1acd211dd8d2
+type: menu
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpoints
+label: Endpoints
+tooltip: The routes of the public api
+icon: route
+parent: Menu.6af32106c261fb51f015f8c7
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6af321076eab3eca6c067d6b
+  link: View.6af32105646b9c4bddcb9a99
+
+---
+_hid: Menu.6af32107feb316e4525ee69e
+type: menu
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: apiDocs
+label: API Docs
+tooltip: The OpenAPI docs of the public api
+icon: menu_book
+parent: Menu.6af32106c261fb51f015f8c7
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6af321083baf7a636fd138e6
+  link: Dashboard.6af3210684c0ff5b77b07a57
+
+---
+_hid: Menu.6af32106af1a1f524f6ac3cd
+type: menu
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: add_endpoint
+label: Add
+icon: add
+parent: Menu.6af3210630cf1acd211dd8d2
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6af32107c27396c4a0e2e5cf
+  link: Form.6af3210525361ad4ddd3d1ab
+
+---
+_hid: Menu.6af321066c7e43cf5053919e
+type: menu
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: edit_endpoint
+label: Edit
+icon: edit
+parent: Menu.6af3210630cf1acd211dd8d2
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6af32108e376aa0de1309d1d
+  edit: Form.6af3210525361ad4ddd3d1ab
+
+---
+_hid: Menu.6af32107310ffe90adcaea0c
+type: menu
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: delete_endpoint
+label: Delete
+icon: delete
+parent: Menu.6af3210630cf1acd211dd8d2
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6af321080e3a64de0b8171ca
+  delete: Entity.6af3210542851c0bda5b0c40

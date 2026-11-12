@@ -1,0 +1,22 @@
+# Who may call the endpoint, together with Allowed Roles; usually the technical user whose api key
+# a website or shop server holds.
+---
+_hid: Field__multiple.6af3210c70ce17a1eeda4063
+type: field
+fieldType: multiple
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointAllowedUsers
+label: Allowed Users
+optional: true
+items: Field__reference.6af3210d5fda4dc5eec024b8
+description: These users may call the endpoint, e.g. the technical user of a shop server
+
+---
+_hid: Field__reference.6af3210d5fda4dc5eec024b8
+type: field
+fieldType: reference
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointAllowedUser
+label: User
+reference:
+  type: Content__system__users

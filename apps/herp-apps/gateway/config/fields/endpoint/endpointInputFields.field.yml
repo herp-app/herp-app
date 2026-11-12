@@ -1,0 +1,20 @@
+---
+_hid: Field__multiple.6af3210aae1c86851c63ed9a
+type: field
+fieldType: multiple
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointInputFields
+label: Input Fields
+optional: true
+defaultInputWidget: FieldWidget.6af43532aa92dae0ca3b818b
+items: Field__string.6af3210ab98f05304876343a
+description: The fields of the target entity a request body may set; any other field is refused, and create and update need at least one
+
+---
+_hid: Field__string.6af3210ab98f05304876343a
+type: field
+fieldType: string
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointInputField
+label: Field
+options: {}
