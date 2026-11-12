@@ -36,6 +36,18 @@ export function BadgeSection() {
                             <Tooltip title="Unread updates"><IconButton><Icon name="notifications_none" /></IconButton></Tooltip>
                         </Badge>
                     </Tile>
+                    <Tile name="dot bottom-right">
+                        <Badge variant="dot" color="primary" anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
+                            <Tooltip title="Unread updates"><IconButton><Icon name="notifications_none" /></IconButton></Tooltip>
+                        </Badge>
+                    </Tile>
+                    <Tile name="merged inbox">
+                        <Badge badgeContent={2}>
+                            <Badge variant="dot" color="primary" anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
+                                <Tooltip title="Inbox: 2 tasks, 3 new notifications"><IconButton><Icon name="notifications_none" /></IconButton></Tooltip>
+                            </Badge>
+                        </Badge>
+                    </Tile>
                     <Tile name="0 (hidden)">
                         <Badge badgeContent={0}>
                             <Tooltip title="No tasks"><IconButton><Icon name="notifications_none" /></IconButton></Tooltip>

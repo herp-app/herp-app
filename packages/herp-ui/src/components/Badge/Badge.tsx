@@ -5,7 +5,8 @@ import styles from "./Badge.module.css";
 /**
  * @file herp-ui Badge: a count or a dot on the top-right corner of its child, the counterpart of
  * MUI's Badge with the same props (`badgeContent`, `color`, `variant`, `max`, `invisible`,
- * `showZero`). Counts above `max` read "max+". The badge is decorative (`aria-hidden`): the child's
+ * `showZero`, `anchorOrigin`). Counts above `max` read "max+". Two Badges nest on one child, e.g. the
+ * merged inbox: a red count top-right and a dot bottom-right. The badge is decorative (`aria-hidden`): the child's
  * own label has to carry the number, e.g. "Inbox: 2 tasks".
  */
 
@@ -22,6 +23,8 @@ export interface BadgeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 
     invisible?: boolean;
     /** Shows a 0 count. */
     showZero?: boolean;
+    /** The corner it sits on; default top-right. */
+    anchorOrigin?: { vertical: "top" | "bottom"; horizontal: "left" | "right" };
     /** The element the badge sits on, e.g. an IconButton. */
     children?: React.ReactNode;
     /** Class on the root element (layout only; the root has no outer margin). */
@@ -36,6 +39,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(function Badg
         max = 99,
         invisible = false,
         showZero = false,
+        anchorOrigin,
         className,
         children,
         ...spanProps
@@ -50,7 +54,14 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(function Badg
         <span {...spanProps} ref={ref} className={cx(styles.root, className)}>
             {children}
             {!hidden && (
-                <span className={styles.badge} data-color={color} data-variant={variant} aria-hidden="true">
+                <span
+                    className={styles.badge}
+                    data-color={color}
+                    data-variant={variant}
+                    data-vertical={anchorOrigin?.vertical ?? "top"}
+                    data-horizontal={anchorOrigin?.horizontal ?? "right"}
+                    aria-hidden="true"
+                >
                     {variant === "standard" ? content : null}
                 </span>
             )}

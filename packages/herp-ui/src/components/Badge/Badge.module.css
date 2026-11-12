@@ -1,6 +1,6 @@
 /**
- * @file Styles of the herp-ui Badge: an inline wrapper holding its child and, on the child's top-right
- * corner, a pill with the count in the label text style (or an 8px dot), filled per `data-color`,
+ * @file Styles of the herp-ui Badge: an inline wrapper holding its child and, on one of the child's
+ * corners (`data-vertical`, `data-horizontal`; default top-right), a pill with the count in the label text style (or an 8px dot), filled per `data-color`,
  * ringed in the surface colour so it stands off the icon below.
  */
 @layer herp.components {
@@ -56,5 +56,33 @@
         height: var(--herp-size-badge-dot);
         padding: 0;
         transform: translate(25%, -25%);
+    }
+
+    .badge[data-vertical="bottom"] {
+        top: auto;
+        bottom: 0;
+        transform: translate(30%, 30%);
+    }
+
+    .badge[data-horizontal="left"] {
+        right: auto;
+        left: 0;
+        transform: translate(-30%, -30%);
+    }
+
+    .badge[data-vertical="bottom"][data-horizontal="left"] {
+        transform: translate(-30%, 30%);
+    }
+
+    .badge[data-variant="dot"][data-vertical="bottom"] {
+        transform: translate(25%, 25%);
+    }
+
+    .badge[data-variant="dot"][data-horizontal="left"] {
+        transform: translate(-25%, -25%);
+    }
+
+    .badge[data-variant="dot"][data-vertical="bottom"][data-horizontal="left"] {
+        transform: translate(-25%, 25%);
     }
 }
