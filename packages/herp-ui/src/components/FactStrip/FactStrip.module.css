@@ -2,8 +2,7 @@
  * @file Styles of the herp-ui FactStrip: an auto-filling grid of cells at least `--herp-size-fact-min-width`
  * wide on the paper surface, framed by a 1px divider with 4px corners; the hairlines between the
  * cells are the grid gap showing the divider colour behind them. A cell: label (label style, muted,
- * with a 16px lock) above the value (bodyStrong, one line, tabular figures); `data-changed` marks it
- * with a warning bar on its left edge.
+ * with a 16px lock) above the value (bodyStrong, one line, tabular figures).
  */
 @layer herp.components {
     .strip {
@@ -28,15 +27,6 @@
         min-width: 0;
         padding: var(--herp-space-1) var(--herp-space-2);
         background-color: var(--herp-color-surface-paper);
-    }
-
-    .cell[data-changed]::before {
-        position: absolute;
-        inset: var(--herp-space-1) auto var(--herp-space-1) 0;
-        width: 2px;
-        border-radius: var(--herp-radius-pill);
-        background-color: var(--herp-color-warning-fill);
-        content: "";
     }
 
     .label {

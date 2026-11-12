@@ -30,7 +30,7 @@ import styles from "./DetailPageSection.module.css";
  * ActivityRail) put together as the variant page of the board "PROPOSED · Variant detail": header,
  * key-facts strip, three columns of section cards with label | value rows, the activity rail. A
  * switch flips the page into edit mode with the same layout (Improvement 15): the values become
- * inputs, locked facts keep their lock, a changed fact shows its marker. Values are the real record.
+ * inputs, locked facts keep their lock, a changed input shows its warning border. Values are the real record.
  * A second group shows the SectionCard on its own: the three yml variants, folding, and the yml's
  * toggle options (custom icons, a title that folds).
  */
@@ -293,7 +293,6 @@ export function DetailPageSection() {
                                 label={fact.label}
                                 locked={editing && fact.locked}
                                 lockedLabel="Locked"
-                                changed={editing && fact.label === "Customer SKU"}
                                 value={editing && !fact.locked
                                     ? <TextField size="small" hideLabel label={fact.label} defaultValue={fact.value} changed={fact.label === "Customer SKU"} />
                                     : fact.value}
