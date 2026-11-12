@@ -17,8 +17,8 @@ import styles from './FieldMeasureDefault.module.css';
  * @file Default input widget of a measure field (amount + unit), on the herp-ui TextField: the unit
  * sits inside the box as its suffix, plain text when there is nothing to choose, else a small button
  * that opens a herp-ui Menu of the units. Switching the unit converts the amount; an arithmetic
- * expression resolves on blur or Enter. Honours the label placement (left label row, key-facts cell)
- * and renders compact without the field description in a key-facts cell.
+ * expression resolves on blur or Enter. Honours the label placement (left label row)
+ * and renders compact without the field description in a `strip` wrapper.
  */
 
 /** The class giving the TextField root its outer spacing; `none` needs none (the root has no margin). */
@@ -43,8 +43,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const path = props.path ? props.path : [];
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
-    const { externalLabel, fieldDesign } = useFieldPresentation();
-    const compact = fieldDesign === 'fact';
+    const { externalLabel, compact } = useFieldPresentation();
     const [unitMenuAnchor, setUnitMenuAnchor] = useState<HTMLElement | null>(null);
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
 
@@ -187,10 +186,10 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
 
     const invalid = !!(errorShow && error);
     const helperText = invalid && error ? t(error) : field.description && !compact ? t(field.description) : "";
-    // Under an external label (left label row, key-facts cell) the container's `<label htmlFor>` names the input.
+    // Under an external label (left label row) the container's `<label htmlFor>` names the input.
     const label = externalLabel ? undefined : t(field.label);
     const labelVisible = !!label && !textFieldOverrides.props.hideLabel;
-    // A key-facts cell or a label row brings its own spacing.
+    // A `strip` wrapper (compact) or a label row brings its own spacing.
     const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
@@ -225,7 +224,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
     </FieldEditedUsersDefaultWrapper>;
 }
 
-// Can drop its own label for a left label row or a key-facts cell: the container decides.
+// Can drop its own label for a left label row: the container decides.
 FieldMeasureDefault.labelPlacement = 'inherit' as const;
 
 export default FieldMeasureDefault;

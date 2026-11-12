@@ -10,8 +10,7 @@ import styles from './FieldBooleanDefault.module.css';
 
 /**
  * @file The default input of a boolean field: a herp-ui Switch with its word ("Yes" / "No") beside
- * it (designer, 2026-11-06), the field label above it (or in the container: a left label row or a
- * key-facts cell), the description and the error below. The switch is named by the field label; the
+ * it (designer, 2026-11-06), the field label above it (or in a left label row), the description and the error below. The switch is named by the field label; the
  * word only repeats its state. A value that is not there (undefined) shows on only for a real
  * boolean `true` default. The form never seeds an unresolved `{{…}}` default or an empty text
  * (shared generateFieldState), so the switch shows off for them; any other non-boolean default
@@ -31,11 +30,10 @@ function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoole
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const fieldValue: boolean = value === undefined ? field.defaultValue === true : value === null ? false : value;
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
-    const { externalLabel, fieldDesign } = useFieldPresentation();
-    const compact = fieldDesign === 'fact';
+    const { externalLabel, compact } = useFieldPresentation();
 
     const label = t(field.label);
-    // The container labels the switch (left row, key-facts cell), or the widget / a form override hides the label.
+    // The container labels the switch (left row), or the widget / a form override hides the label.
     const showLabel = !externalLabel && !widget?.configuration?.hideLabel && !textFieldOverrides.props.hideLabel;
     const invalid = !!(errorShow && error);
     const helper = invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined;
@@ -64,7 +62,7 @@ function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoole
     </FieldEditedUsersDefaultWrapper>;
 }
 
-// Can drop its own label for a left label row or a key-facts cell: the container decides.
+// Can drop its own label for a left label row: the container decides.
 FieldBooleanDefault.labelPlacement = 'inherit' as const;
 
 export default FieldBooleanDefault;

@@ -86,19 +86,20 @@ export function slotPresentationProposal(
 }
 
 /** The box of a slot. The legacy branches (grid by columns, aligned stack, plain stack) are kept
- *  as they were; `inline` and the auto-fit grid of `minColumnWidth` are CSS Modules. */
+ *  as they were; `inline` and the auto-fit grid of `minColumnWidth` are CSS Modules. Every branch
+ *  carries `data-slot`, so a container (a `strip` wrapper) can address the slot's items. */
 function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; children: ReactNode }): ReactElement {
     const align = data.align;
     const moduleBox = slotModuleBox(data);
     if (moduleBox) {
         return (
-            <div className={moduleBox.className} data-slot-layout={moduleBox.layout} data-align={align} style={moduleBox.style}>
+            <div className={moduleBox.className} data-slot="" data-slot-layout={moduleBox.layout} data-align={align} style={moduleBox.style}>
                 {children}
             </div>
         );
     }
     if (data.layout === 'grid' && data.columns) {
-        return <Box sx={{
+        return <Box data-slot="" sx={{
             display: 'grid',
             gridTemplateColumns: data.columns.map((c) => `${c.span}fr`).join(' '),
             gap: getGap(data.gap),
@@ -109,13 +110,13 @@ function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; childr
     // width and aligns them on the cross axis. Only applied when set, so
     // the default keeps full-width stacked children.
     if (align) {
-        return <Box sx={{
+        return <Box data-slot="" sx={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
         }}>{children}</Box>;
     }
-    return <div>{children}</div>;
+    return <div data-slot="">{children}</div>;
 }
 
 /** A slot: its box, plus its presentation proposal for the fields inside (only the axes it sets;

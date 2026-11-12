@@ -30,7 +30,6 @@ const PRESENTATION_SCHEMA: ISchema = {
             boxWhenLabeled: 'Box when labelled',
             box: 'Always in a box',
             none: 'No box (plain value)',
-            fact: 'Key fact',
         },
     } as unknown as ISchema[string],
     labelPlacement: {

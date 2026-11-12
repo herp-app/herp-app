@@ -13,8 +13,8 @@ import spacing from '../inputSpacing.module.css';
 /**
  * @file Default input widget of a serial field: a locked herp-ui TextField (the value is generated
  * on save, so it is shown, not edited; a not yet generated or hidden value as the placeholder), a
- * plain string input in search forms. Honours the label placement (left label row, key-facts cell)
- * and renders compact without the field description in a key-facts cell.
+ * plain string input in search forms. Honours the label placement (left label row)
+ * and renders compact without the field description in a `strip` wrapper.
  */
 
 /** The class giving the TextField root its outer spacing; `none` needs none (the root has no margin). */
@@ -42,8 +42,7 @@ function FieldSerialNumberDefaultCreate(props: IFieldsInputWidgetProps<string, I
     const hidden = !hasValue && field.sensitive === true && recordHid !== "";
     const placeholder = t(hidden ? "hidden — shown once at creation" : "will be created after document is saved");
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
-    const { externalLabel, fieldDesign } = useFieldPresentation();
-    const compact = fieldDesign === 'fact';
+    const { externalLabel, compact } = useFieldPresentation();
     const invalid = !!(errorShow && error);
     const helperText = invalid && error ? t(error) : field.description && !compact ? t(field.description) : "";
     const label = externalLabel ? undefined : t(field.label);
@@ -75,7 +74,7 @@ function FieldSerialNumberDefault(props: IFieldsInputWidgetProps<string, IFieldS
     return <FieldSerialNumberDefaultCreate {...props} />;
 }
 
-// Can drop its own label for a left label row or a key-facts cell: the container decides.
+// Can drop its own label for a left label row: the container decides.
 FieldSerialNumberDefault.labelPlacement = 'inherit' as const;
 
 export default FieldSerialNumberDefault;

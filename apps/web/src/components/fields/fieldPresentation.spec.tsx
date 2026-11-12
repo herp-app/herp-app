@@ -31,11 +31,11 @@ describe("fieldPresentation", () => {
 
     it("re-provides only the axes a provider sets", () => {
         render(<FieldPresentationBoundary fieldDesign="none" labelPlacement="left">
-            <FieldPresentationProvider fieldDesign="fact">
+            <FieldPresentationProvider fieldDesign="box">
                 <Probe />
             </FieldPresentationProvider>
         </FieldPresentationBoundary>);
-        expect(seen()).toBe("fact|left|-|own");
+        expect(seen()).toBe("box|left|-|own");
     });
 
     it("keeps both axes when a provider sets nothing (null counts as unset)", () => {
@@ -57,7 +57,7 @@ describe("fieldPresentation", () => {
     });
 
     it("resets everything at a host boundary, also the per-field keys", () => {
-        render(<FieldPresentationProvider fieldDesign="fact" labelPlacement="left">
+        render(<FieldPresentationProvider fieldDesign="box" labelPlacement="left">
             <FieldPresentationScope labelPlacement="left" externalLabel={true} keepLabelProposal>
                 <FieldPresentationBoundary>
                     <Probe />
@@ -68,7 +68,7 @@ describe("fieldPresentation", () => {
     });
 
     it("opens a boundary with the host's own defaults", () => {
-        render(<FieldPresentationProvider fieldDesign="fact">
+        render(<FieldPresentationProvider fieldDesign="box">
             <FieldPresentationBoundary fieldDesign="none" labelPlacement="left">
                 <Probe />
             </FieldPresentationBoundary>
@@ -78,7 +78,7 @@ describe("fieldPresentation", () => {
 
     it("keeps the enclosing field's framing at a boundary without a field design of its own", () => {
         render(<FieldPresentationScope fieldDesign="none" labelPlacement="top">
-            <FieldPresentationProvider fieldDesign="fact" labelPlacement="left">
+            <FieldPresentationProvider fieldDesign="box" labelPlacement="left">
                 <FieldPresentationBoundary>
                     <Probe />
                 </FieldPresentationBoundary>
@@ -98,11 +98,11 @@ describe("fieldPresentation", () => {
 
     it("sets the field's presentation in a field scope and resets the proposal for its subtree", () => {
         render(<FieldPresentationBoundary fieldDesign="box" labelPlacement="left">
-            <FieldPresentationScope fieldDesign="fact" labelPlacement="top" externalLabel={true}>
+            <FieldPresentationScope fieldDesign="box" labelPlacement="top" externalLabel={true}>
                 <Probe />
             </FieldPresentationScope>
         </FieldPresentationBoundary>);
-        expect(seen()).toBe("fact|-|top|external");
+        expect(seen()).toBe("box|-|top|external");
     });
 
     it("keeps the framing and the external label a field scope does not set", () => {

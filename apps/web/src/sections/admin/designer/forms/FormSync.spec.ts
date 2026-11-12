@@ -44,7 +44,7 @@ const LOADED_FORM = {
                 element: { field: { fieldReference: { _hid: 'Field.title', name: 'title' } } },
                 widget: { _hid: 'FieldWidget.input', widgetType: 'FieldWidgetType.text' },
                 displayWidget: { _hid: 'FieldWidget.read', widgetType: 'FieldWidgetType.plain' },
-                fieldDesign: 'fact',
+                fieldDesign: 'none',
                 labelPlacement: 'left',
                 condition: null,
             },
@@ -145,7 +145,7 @@ describe('placement wire builders', () => {
             element: { field: { fieldReference: 'Field.title' } },
             widget: 'FieldWidget.input',
             displayWidget: 'FieldWidget.read',
-            fieldDesign: 'fact',
+            fieldDesign: 'none',
             labelPlacement: 'left',
             condition: null,
         });
@@ -199,7 +199,7 @@ describe('FormSync', () => {
             widget: null,
         });
         // The other placement keeps its overrides.
-        expect(slots?.[0]).toMatchObject({ displayWidget: 'FieldWidget.read', labelPlacement: 'left', fieldDesign: 'fact' });
+        expect(slots?.[0]).toMatchObject({ displayWidget: 'FieldWidget.read', labelPlacement: 'left', fieldDesign: 'none' });
     });
 
     it('sends a cleared override as null, never omitted', async () => {
@@ -210,6 +210,6 @@ describe('FormSync', () => {
         const first = lastPushedSlots(pushes)?.[0];
         expect(first).toHaveProperty('displayWidget', null);
         expect(first).toHaveProperty('labelPlacement', null);
-        expect(first).toHaveProperty('fieldDesign', 'fact');
+        expect(first).toHaveProperty('fieldDesign', 'none');
     });
 });

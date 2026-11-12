@@ -74,8 +74,8 @@ describe("LayoutElement: slot presentation proposal", () => {
     });
 
     it("proposes the slot's own field design and label placement", () => {
-        renderSlot({ fieldDesign: "fact", labelPlacement: "top" });
-        expect(screen.getByTestId("probe").textContent).toBe("fact|top");
+        renderSlot({ fieldDesign: "box", labelPlacement: "top" });
+        expect(screen.getByTestId("probe").textContent).toBe("box|top");
     });
 
     it("proposes labels on top in an inline slot", () => {

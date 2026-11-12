@@ -23,7 +23,7 @@ import { isHumanUser } from '../../../../utils/userTypes';
  * @file Input widget of a user reference (single or multiple): a user picker with avatars, on
  * herp-ui's Autocomplete. A single reference shows the chosen user's avatar in the box, a multiple
  * one chips with avatars; "Assign me" adds the current user. Honours the label placement like
- * FieldStringDefault and leaves the field description out in a key-facts cell.
+ * FieldStringDefault and leaves the field description out in a `strip` wrapper.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -56,8 +56,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     const [fieldValue, setFieldValue] = React.useState<Array<IUser>>([]);
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
     // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
-    const { externalLabel, fieldDesign } = useFieldPresentation();
-    const compact = fieldDesign === 'fact';
+    const { externalLabel, compact } = useFieldPresentation();
     const currentUser = useAtomValue(userAtom);
     const formActions = useFormActions();
     const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);

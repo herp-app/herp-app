@@ -27,7 +27,7 @@ import { autoSearchLabelFields, buildReferenceSearchFilter, referenceOptionValue
  * on herp-ui's Autocomplete. The options load when the list opens; typing searches the server (a
  * `$regex` on the label field), the selected record loads on its own so it always displays, and a
  * deleted or missing reference stays visible with a prefix. Like FieldStringDefault it honours the
- * label placement and renders compact in a key-facts cell, without the field description.
+ * label placement and renders compact in a `strip` wrapper, without the field description.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -53,8 +53,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
     // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
-    const { externalLabel, fieldDesign } = useFieldPresentation();
-    const compact = fieldDesign === 'fact';
+    const { externalLabel, compact } = useFieldPresentation();
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
     // Search-as-you-type term. The option list is fetched capped (default

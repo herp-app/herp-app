@@ -14,8 +14,8 @@ import styles from '../inputSpacing.module.css';
 /**
  * @file Default input widget of a number field, on the herp-ui TextField: plain numbers commit while
  * typing, an arithmetic expression ("10*2") resolves on blur. Honours the label placement (in a left
- * label row or a key-facts cell the container labels the input) and renders a compact input without
- * the field description in a key-facts cell (`fieldDesign: fact`).
+ * label row the container labels the input) and renders a compact input without
+ * the field description in a `strip` wrapper (the `compact` presentation flag).
  */
 
 /** The class giving the TextField root its outer spacing; `none` needs none (the root has no margin). */
@@ -38,8 +38,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
     const path = props.path ? props.path : [];
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
-    const { externalLabel, fieldDesign } = useFieldPresentation();
-    const compact = fieldDesign === 'fact';
+    const { externalLabel, fieldDesign, compact } = useFieldPresentation();
 
     // Local text so the user can type an arithmetic expression (e.g. "10*2").
     // Plain numbers commit live; expressions resolve on blur. Kept in sync when
@@ -85,10 +84,10 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
         ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999})
         : field.description && !compact ? t(field.description) : "";
 
-    // Under an external label (left label row, key-facts cell) the container's `<label htmlFor>` names the input.
+    // Under an external label (left label row) the container's `<label htmlFor>` names the input.
     const label = externalLabel ? undefined : t(field.label);
     const labelVisible = !!label && !textFieldOverrides.props.hideLabel;
-    // A key-facts cell or a label row brings its own spacing.
+    // A `strip` wrapper (compact) or a label row brings its own spacing.
     const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
@@ -120,7 +119,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
     </FieldEditedUsersDefaultWrapper>;
 }
 
-// Can drop its own label for a left label row or a key-facts cell: the container decides.
+// Can drop its own label for a left label row: the container decides.
 FieldNumberDefault.labelPlacement = 'inherit' as const;
 
 export default FieldNumberDefault;

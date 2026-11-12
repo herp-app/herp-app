@@ -9,8 +9,8 @@ import styles from './FieldDisplayLabel.module.css';
 
 /**
  * @file The label and framing wrapper every display widget renders its value in: resolves the
- * label mode, frames the value by the field design (`useFieldPresentation().fieldDesign`: box, none, box when
- * labelled, key-facts cell) and places the label by the field's resolved label placement (on top,
+ * label mode, frames the value by the field design (`useFieldPresentation().fieldDesign`: box, none,
+ * box when labelled) and places the label by the field's resolved label placement (on top,
  * or in a left label column via `FieldLabelRow`).
  */
 
@@ -113,17 +113,6 @@ export function FieldDisplayLabel({
         );
     }
 
-    // Key-facts cell: a small secondary label on top, one ellipsised value line. Strip
-    // wrappers draw the dividers between cells (`data-fact-cell`).
-    if (fieldDesign === 'fact') {
-        return (
-            <div className={styles.factCell} data-fact-cell="">
-                {showLabel && <div className={styles.factLabel}><T>{field.label}</T></div>}
-                <div className={styles.factValue}>{children}</div>
-            </div>
-        );
-    }
-
     // Block layout. The field-design frames the value:
     //   - 'box'            → always a filled box;
     //   - 'none'           → never a box;
@@ -141,7 +130,7 @@ export function FieldDisplayLabel({
     if (placement === 'left' && showLabel) {
         return (
             <FieldLabelRow label={<T>{field.label}</T>}>
-                {showBox ? <div className={styles.valueBox}>{children}</div> : children}
+                {showBox ? <div className={styles.valueBox} data-field-box="">{children}</div> : children}
             </FieldLabelRow>
         );
     }
@@ -151,7 +140,7 @@ export function FieldDisplayLabel({
     // widgets (e.g. table cells).
     if (showBox) {
         return (
-            <div className={styles.box}>
+            <div className={styles.box} data-field-box="">
                 {labelCaption}
                 {children}
             </div>

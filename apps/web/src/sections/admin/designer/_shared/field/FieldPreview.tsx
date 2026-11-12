@@ -168,12 +168,10 @@ function FieldPreviewDisplayDirect({ field, widget, initialValue }: FieldPreview
         [field, effectiveWidget],
     );
     const displayConfig = effectiveWidget?.configuration ?? {};
-    // Resolved like `FieldDisplay` does at runtime: a key-facts cell keeps its label on top;
-    // otherwise instance setting > widget type default > the designer's proposal > system default.
+    // Resolved like `FieldDisplay` does at runtime: instance setting > widget type default > the
+    // designer's proposal > system default.
     const { fieldDesign, labelProposal } = useFieldPresentation();
-    const labelPlacement = fieldDesign === 'fact'
-        ? 'top'
-        : resolveLabelPlacement({
+    const labelPlacement = resolveLabelPlacement({
             instance: toLabelPlacement(effectiveWidget?.configuration?.labelPlacement),
             type: WidgetComponent.labelPlacement,
             proposal: labelProposal,

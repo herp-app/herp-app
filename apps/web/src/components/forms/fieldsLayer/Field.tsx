@@ -21,7 +21,6 @@ import { isFieldInputDisabled } from "../../fields/FieldUtils";
 import { FieldReadOnlyContext } from "./FieldReadOnlyContext";
 import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "../../fields/fieldPresentation";
 import { FieldLabelRow } from "../../fields/FieldLabelRow";
-import { FactEditCell } from "../../fields/FactEditCell";
 import { useT } from "../../translation/Translation";
 
 /**
@@ -30,8 +29,8 @@ import { useT } from "../../translation/Translation";
  * overrides), wraps it for data input when needed, and places its label — on top (the widget's own
  * label) or in a left label column (`FieldLabelRow`, the widget hides its own label), resolved like
  * display fields: instance setting > widget type default (static on the component) > container
- * proposal > system default, `fact` forcing top; in a key-facts cell (`fact`) the input sits in a
- * FactEditCell, which shows the label when the widget can hide its own. Components without the static cannot hide their
+ * proposal > system default. In a `strip` wrapper the inputs are compact (the wrapper draws the
+ * cells). Components without the static cannot hide their
  * own label and always keep `top`, even against an instance setting. Inside a designer it shows
  * unsaved field and widget edits live.
  */
@@ -347,19 +346,15 @@ type PropsRenderer = {
     const useWrapper = dataInputEnabled && !InputWidgetComponent.hasDataInput;
 
     // Label placement: an input component without the static cannot hide its own label, so it
-    // keeps `top` whatever its instance setting says (else the label would show twice); a
-    // key-facts cell is always `top`.
-    const labelPlacement = fieldDesign === "fact" || InputWidgetComponent.labelPlacement === undefined
+    // keeps `top` whatever its instance setting says (else the label would show twice).
+    const labelPlacement = InputWidgetComponent.labelPlacement === undefined
         ? "top"
         : resolveLabelPlacement({
             instance: toLabelPlacement(effectiveWidget?.configuration?.labelPlacement),
             type: InputWidgetComponent.labelPlacement,
             proposal: labelProposal,
         });
-    // A key-facts cell shows the label itself when the widget can hide its own.
-    const factCell = fieldDesign === "fact";
-    const factOwnLabel = factCell && InputWidgetComponent.labelPlacement !== undefined;
-    const externalLabel = labelPlacement === "left" || factOwnLabel;
+    const externalLabel = labelPlacement === "left";
 
     // `data-field-path` marks the rendered field for tools that let the user point at a field
     // (an app widget's pick mode): the path is unique per instance, the field hid is not.
@@ -375,11 +370,9 @@ type PropsRenderer = {
     // Nested fields (document/multiple items) never inherit this field's label placement.
     return <FieldReadOnlyContext.Provider value={subtreeReadOnly}><Box data-field-path={path.join(".")}>
         <FieldPresentationScope labelPlacement={labelPlacement} externalLabel={externalLabel}>
-            {factCell
-                ? <FactEditCell label={factOwnLabel ? t(field.label) : undefined} required={!field.optional} htmlFor={getHid(field._hid)}>{body}</FactEditCell>
-                : externalLabel
-                    ? <FieldLabelRow mode="edit" label={t(field.label)} required={!field.optional} htmlFor={getHid(field._hid)}>{body}</FieldLabelRow>
-                    : body}
+            {externalLabel
+                ? <FieldLabelRow mode="edit" label={t(field.label)} required={!field.optional} htmlFor={getHid(field._hid)}>{body}</FieldLabelRow>
+                : body}
         </FieldPresentationScope>
         {debugging}
     </Box></FieldReadOnlyContext.Provider>

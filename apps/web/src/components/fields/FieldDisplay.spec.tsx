@@ -8,7 +8,7 @@ import { FieldPresentationBoundary, FieldPresentationProvider } from "./fieldPre
 /**
  * @file Render specs of the display field presentation cascade: framing (host boundary < slot
  * provider < placement `display.fieldDesign`) and label placement (host < slot/placement proposal <
- * widget type < instance setting; `fact` forces top), host boundaries of embedded Displays, nested
+ * widget type < instance setting), host boundaries of embedded Displays, nested
  * multiple items (inherit framing, not the label placement) and document widgets (always top).
  */
 
@@ -54,41 +54,41 @@ const address = {
 /** A display config without any placement override. */
 const NO_DISPLAY = { _hid: "" };
 
-const factCells = (container: HTMLElement) => container.querySelectorAll("[data-fact-cell]").length;
+const boxes = (container: HTMLElement) => container.querySelectorAll("[data-field-box]").length;
 const labelRows = (container: HTMLElement) => container.querySelectorAll("[data-field-label-row]").length;
 
 describe("FieldDisplay: field design cascade", () => {
     it("takes the host boundary's design", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="fact">
+        const { container } = render(<FieldPresentationBoundary fieldDesign="none">
             <FieldDisplay display={NO_DISPLAY} field={title} value="Hello" />
         </FieldPresentationBoundary>);
-        expect(factCells(container)).toBe(1);
+        expect(boxes(container)).toBe(0);
     });
 
     it("lets a slot provider win over the host", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="fact">
+        const { container } = render(<FieldPresentationBoundary fieldDesign="none">
             <FieldPresentationProvider fieldDesign="box">
                 <FieldDisplay display={NO_DISPLAY} field={title} value="Hello" />
             </FieldPresentationProvider>
         </FieldPresentationBoundary>);
-        expect(factCells(container)).toBe(0);
+        expect(boxes(container)).toBe(1);
     });
 
     it("lets the placement override in `display` win over the slot", () => {
         const { container } = render(<FieldPresentationBoundary fieldDesign="box">
             <FieldPresentationProvider fieldDesign="box">
-                <FieldDisplay field={title} value="Hello" display={{ _hid: "", fieldDesign: "fact" }} />
+                <FieldDisplay field={title} value="Hello" display={{ _hid: "", fieldDesign: "none" }} />
             </FieldPresentationProvider>
         </FieldPresentationBoundary>);
-        expect(factCells(container)).toBe(1);
+        expect(boxes(container)).toBe(0);
     });
 
     it("hands the design down to a multiple's items", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="fact">
+        const { container } = render(<FieldPresentationBoundary fieldDesign="box">
             <FieldDisplay display={NO_DISPLAY} field={numbers} value={[1, 2]} />
         </FieldPresentationBoundary>);
         // The multiple itself plus its two items.
-        expect(factCells(container)).toBe(3);
+        expect(boxes(container)).toBe(3);
     });
 });
 
@@ -124,12 +124,12 @@ describe("FieldDisplay: label placement", () => {
         expect(labelRows(container)).toBe(0);
     });
 
-    it("keeps a key-facts cell's label on top", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="fact" labelPlacement="left">
+    it("places a boxed value's label on the left under a left proposal", () => {
+        const { container } = render(<FieldPresentationBoundary fieldDesign="box" labelPlacement="left">
             <FieldDisplay display={NO_DISPLAY} field={title} value="Hello" />
         </FieldPresentationBoundary>);
-        expect(factCells(container)).toBe(1);
-        expect(labelRows(container)).toBe(0);
+        expect(boxes(container)).toBe(1);
+        expect(labelRows(container)).toBe(1);
     });
 
     it("does not hand a left placement down to a multiple's items", () => {
@@ -154,10 +154,11 @@ describe("Display: host boundary", () => {
     const values: IValues = { _hid: "Content__test.6526b7e0f1c2a3b4c5d6e717", title: "Hello" };
 
     it("does not inherit the presentation of an enclosing host", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="fact" labelPlacement="left">
+        const { container } = render(<FieldPresentationBoundary fieldDesign="none" labelPlacement="left">
             <Display schema={schema} values={values} />
         </FieldPresentationBoundary>);
-        expect(factCells(container)).toBe(0);
+        // Its own default (box when labelled) and the system's label placement (top).
+        expect(boxes(container)).toBe(1);
         expect(labelRows(container)).toBe(0);
     });
 
@@ -167,7 +168,7 @@ describe("Display: host boundary", () => {
     });
 
     it("frames by its own default field design", () => {
-        const { container } = render(<Display schema={schema} values={values} defaultFieldDesign="fact" />);
-        expect(factCells(container)).toBe(1);
+        const { container } = render(<Display schema={schema} values={values} defaultFieldDesign="none" />);
+        expect(boxes(container)).toBe(0);
     });
 });

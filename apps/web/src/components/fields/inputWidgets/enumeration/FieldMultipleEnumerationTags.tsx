@@ -19,7 +19,7 @@ import styles from '../inputSpacing.module.css';
  * chosen values are chips in the box in the colour and with the icon of their item (the colour comes
  * from the field's items, the widget holds none), the list offers each value as such a chip. Adding
  * and removing go through the form's multiple-value actions, one value at a time. Honours the label
- * placement like FieldStringDefault and leaves the field description out in a key-facts cell.
+ * placement like FieldStringDefault and leaves the field description out in a `strip` wrapper.
  */
 
 type Option = {
@@ -52,8 +52,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
     const disabled = isFieldInputDisabled(field, formConfiguration);
 
     // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
-    const { externalLabel, fieldDesign } = useFieldPresentation();
-    const compact = fieldDesign === 'fact';
+    const { externalLabel, compact } = useFieldPresentation();
     const label = externalLabel ? undefined : t(field.label);
     const hideLabel = externalLabel || textFieldOverrides.props.hideLabel;
     const labelVisible = !!label && !hideLabel;

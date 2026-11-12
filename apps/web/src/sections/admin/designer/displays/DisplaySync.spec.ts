@@ -46,7 +46,7 @@ const LOADED_DISPLAY = {
                 element: { field: { fieldReference: { _hid: 'Field.title', name: 'title' } } },
                 widget: { _hid: 'FieldWidget.display', widgetType: 'FieldWidgetType.plain' },
                 displayWidget: 'FieldWidget.read',
-                fieldDesign: 'fact',
+                fieldDesign: 'none',
                 labelPlacement: 'left',
             },
             {

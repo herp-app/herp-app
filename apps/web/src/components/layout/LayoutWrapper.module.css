@@ -1,9 +1,10 @@
 /**
  * @file Styles of the `strip` wrapper variant: a key-facts strip with a 1px divider frame, the paper
- * surface and no padding. The fact cells inside (`data-fact-cell`, rendered by FieldDisplayLabel for
- * `fieldDesign: fact`) draw 1px divider lines just outside their end and bottom edges; the strip
- * clips at its padding box, so a line that would double the frame (last cell of a row, last row)
- * disappears under it, in any slot layout and when the cells wrap onto several lines.
+ * surface and no padding of its own. Every item of the strip's slots (`[data-slot] > *`) is a cell
+ * with the cell padding; the cells draw 1px divider lines just outside their end and bottom edges and
+ * the strip clips at its padding box, so a line that would double the frame (last cell of a row, last
+ * row) disappears under it, in any slot layout and when the cells wrap onto several lines. While
+ * reading (`data-mode="read"`) the values take the strong weight.
  */
 
 .strip {
@@ -13,29 +14,34 @@
     background-color: var(--herp-color-surface-paper);
 }
 
-.strip [data-fact-cell] {
+.strip [data-slot] > * {
     position: relative;
     box-sizing: border-box;
+    min-width: 0;
     height: 100%;
+    padding: var(--herp-space-1) var(--herp-space-1-5);
 }
 
-.strip [data-fact-cell]::before,
-.strip [data-fact-cell]::after {
-    content: "";
+.strip [data-slot] > *::before,
+.strip [data-slot] > *::after {
     position: absolute;
+    content: "";
     pointer-events: none;
 }
 
-/* Divider after the cell (inline end). */
-.strip [data-fact-cell]::after {
+.strip [data-slot] > *::after {
     inset-block: 0 -1px;
     inset-inline-end: -1px;
     border-inline-end: 1px solid var(--herp-color-divider);
 }
 
-/* Divider below the cell (block end). */
-.strip [data-fact-cell]::before {
+.strip [data-slot] > *::before {
     inset-inline: 0 -1px;
     inset-block-end: -1px;
     border-block-end: 1px solid var(--herp-color-divider);
+}
+
+/* Values read in the strong weight; the labels already carry it. */
+.strip[data-mode="read"] [data-slot] > * * {
+    font-weight: var(--herp-text-body-strong-weight);
 }

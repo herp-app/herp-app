@@ -14,8 +14,8 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "
  * @file Renders one field's value with its display widget: resolves the widget (placement override,
  * field default, field-type default, multiple/user special cases, app widget types), the field's
  * framing (placement override in `display.fieldDesign` → container field presentation) and its
- * label placement (instance setting → widget type default → container proposal → system default;
- * `fact` forces top), and provides both to the widget through a `FieldPresentationScope`. Nested
+ * label placement (instance setting → widget type default → container proposal → system default),
+ * and provides both to the widget through a `FieldPresentationScope`. Nested
  * fields inherit the framing but never the label placement (the proposal is reset for the subtree);
  * nested hosts without a framing of their own keep this field's (the scope's enclosing framing).
  * Inside a designer it shows unsaved field and widget edits live.
@@ -143,15 +143,12 @@ export default function FieldDisplay (props: Props) {
         // }
     }
 
-    // Label placement of this field: a key-facts cell always has its label on top;
-    // otherwise instance setting > widget type default (static on the component,
+    // Label placement of this field: instance setting > widget type default (static on the component,
     // absent = inherit) > container proposal > DEFAULT_LABEL_PLACEMENT.
     const instancePlacement = typeof configuration === "object" && configuration
         ? toLabelPlacement((configuration as IFieldWidget).configuration?.labelPlacement)
         : undefined;
-    const labelPlacement = fieldDesign === "fact"
-        ? "top"
-        : resolveLabelPlacement({ instance: instancePlacement, type: DisplayWidgetComponent.labelPlacement, proposal: labelProposal });
+    const labelPlacement = resolveLabelPlacement({ instance: instancePlacement, type: DisplayWidgetComponent.labelPlacement, proposal: labelProposal });
 
     // Hosts and content rendered inside this field without a framing of their own keep it; nested
     // items and sub-fields never inherit this field's placement (the scope resets the proposal).

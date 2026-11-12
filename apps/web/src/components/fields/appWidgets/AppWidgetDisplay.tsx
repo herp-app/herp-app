@@ -51,11 +51,11 @@ export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }
     // FieldDisplay resolved the placement without the type record (an app component has no static,
     // so it counted as `inherit`): its value is the instance setting, or else the container proposal
     // (or the system default). A concrete type default beats the proposal but neither an instance
-    // setting nor a key-facts cell (always top).
-    const { labelPlacement: fieldPlacement, fieldDesign } = useFieldPresentation();
+    // setting.
+    const { labelPlacement: fieldPlacement } = useFieldPresentation();
     const instancePlacement = toLabelPlacement((widgetProps.widget as LabelledWidget | undefined)?.configuration?.labelPlacement);
     const typePlacement = record?.labelPlacement;
-    const labelPlacement = instancePlacement || fieldDesign === "fact" || !typePlacement || typePlacement === "inherit"
+    const labelPlacement = instancePlacement || !typePlacement || typePlacement === "inherit"
         ? fieldPlacement
         : resolveLabelPlacement({ type: typePlacement, proposal: fieldPlacement });
 

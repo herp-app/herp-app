@@ -10,7 +10,8 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
  * enclosing field). Hosts (Display, Form) open a `FieldPresentationBoundary` with their own
  * defaults, so nested hosts never inherit an outer host's presentation — except that a host (or
  * non-field slot content) without its own field design keeps the framing of the nearest enclosing
- * field; structural slots and placement mappings override only the keys they set through
+ * field; structural slots, placement mappings and wrappers (label proposal, and `compact` for a
+ * `strip`) override only the keys they set through
  * `FieldPresentationProvider`; every field opens a `FieldPresentationScope` for its subtree. Each
  * component merges with the parent value, so the nearest ancestor wins per key. The resolver and the
  * one system default of the label axis live in herp-types (`resolveLabelPlacement`,
@@ -44,6 +45,9 @@ export interface FieldPresentation {
      *  placement does), so a boundary without a field design of its own falls back to it: content
      *  rendered inside a field keeps that field's framing. Widgets read `fieldDesign` instead. */
     enclosingFieldDesign: FieldDesignMode;
+    /** The fields sit in a compact container (a `strip` wrapper): inputs render small and without
+     *  their description. Set by the container, kept for nested fields, reset by a host boundary. */
+    compact: boolean;
 }
 
 const DEFAULT_FIELD_PRESENTATION: FieldPresentation = {
@@ -52,6 +56,7 @@ const DEFAULT_FIELD_PRESENTATION: FieldPresentation = {
     externalLabel: false,
     labelProposal: undefined,
     enclosingFieldDesign: DEFAULT_FIELD_DESIGN,
+    compact: false,
 };
 
 const FieldPresentationContext = createContext<FieldPresentation>(DEFAULT_FIELD_PRESENTATION);
@@ -76,19 +81,22 @@ interface FieldPresentationProviderProps {
     fieldDesign?: FieldDesignMode | null;
     /** The label placement PROPOSAL for the fields inside. */
     labelPlacement?: LabelPlacement | null;
+    /** Marks the fields inside as compact (a `strip` wrapper); unset keeps the enclosing value. */
+    compact?: boolean;
     children: ReactNode;
 }
 
 /** Partial override: sets only the keys that are given (structural slot, placement mapping), the
  *  field design and the label proposal; unset keys (null / undefined) keep flowing from the
  *  enclosing container. */
-export function FieldPresentationProvider({ fieldDesign, labelPlacement, children }: FieldPresentationProviderProps) {
+export function FieldPresentationProvider({ fieldDesign, labelPlacement, compact, children }: FieldPresentationProviderProps) {
     const parent = useFieldPresentation();
     const value = useMemo<FieldPresentation>(() => ({
         ...parent,
         fieldDesign: fieldDesign || parent.fieldDesign,
         labelProposal: labelPlacement || parent.labelProposal,
-    }), [parent, fieldDesign, labelPlacement]);
+        compact: compact ?? parent.compact,
+    }), [parent, fieldDesign, labelPlacement, compact]);
     return <FieldPresentationContext.Provider value={value}>{children}</FieldPresentationContext.Provider>;
 }
 
@@ -113,6 +121,7 @@ export function FieldPresentationBoundary({ fieldDesign, labelPlacement, childre
         externalLabel: false,
         labelProposal: labelPlacement,
         enclosingFieldDesign: enclosing,
+        compact: false,
     }), [enclosing, fieldDesign, labelPlacement]);
     return <FieldPresentationContext.Provider value={value}>{children}</FieldPresentationContext.Provider>;
 }
@@ -142,6 +151,7 @@ export function FieldPresentationScope({ fieldDesign, labelPlacement, externalLa
         externalLabel: externalLabel ?? parent.externalLabel,
         labelProposal: keepLabelProposal ? parent.labelProposal : undefined,
         enclosingFieldDesign: fieldDesign ?? parent.enclosingFieldDesign,
+        compact: parent.compact,
     }), [parent, fieldDesign, labelPlacement, externalLabel, keepLabelProposal]);
     return <FieldPresentationContext.Provider value={value}>{children}</FieldPresentationContext.Provider>;
 }
