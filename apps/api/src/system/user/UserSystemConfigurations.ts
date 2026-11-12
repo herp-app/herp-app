@@ -1,5 +1,10 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file The system configurations of users and roles: the user entity and its fields (the user
+ * type among them: human, app, technical), forms, views and menus.
+ */
+
 
 
 export default function userSystemConfiguration() {
@@ -135,6 +140,9 @@ export default function userSystemConfiguration() {
             items: {
                 human: "Human",
                 app: "App",
+                // A user for a machine, e.g. the api key holder of a shop server: gets user tokens
+                // like a person, but is not counted as a billable user.
+                technical: "Technical",
             },
         },
         protectedFields: [],

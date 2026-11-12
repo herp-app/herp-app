@@ -156,6 +156,12 @@ describe("userDelegation", () => {
             expect(mintUserToken({ user: alice, app, ttlSeconds: 120 })).toEqual(expect.any(String));
         });
 
+        // A technical user (the api key holder of a shop server) is no app's service user: the
+        // gateway runs its calls as that user, so it gets a token like a person.
+        it("mints for a technical user like for a person", () => {
+            expect(mintUserToken({ user: person({ userType: ["technical"] }), app: GRANTED._hid.toString(), ttlSeconds: 120 })).toEqual(expect.any(String));
+        });
+
         it("reads the grant live: a record that loses it mints nothing from then on", () => {
             const alice = person();
             const revoked = appRecord(GRANTED._hid.toString(), GRANTED.name, { actAsUser: true });
