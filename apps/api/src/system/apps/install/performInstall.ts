@@ -24,6 +24,7 @@ import { appAlias, runContainer } from '../container/runContainer.js';
 import { consoleWarn } from '../../utils/helper.js';
 import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 import { sealApiKeySecret } from '../../secrets/apiKeySecrets.js';
+import { assertPublicApiPrefixFree } from '../model/publicApiPrefix.js';
 
 /**
  * @file Installing an app: the one moment the operator's consent turns into everything the app is
@@ -88,6 +89,9 @@ export async function performInstall(service: AppService, id: string, reconcile?
         // and an author must learn about a broken one at their own first install — not when a
         // customer's update reaches its version.
         await validateAppMigrations(response.migrations, response.configurations);
+        if (response.publicApi !== undefined) {
+            assertPublicApiPrefixFree(service.allApps, appHid, response.publicApi.prefix);
+        }
         installRun.setStep(appHid, 'validation', 'done');
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -336,6 +340,8 @@ export async function performInstall(service: AppService, id: string, reconcile?
     // The grant to act as the user is the consented package's: `response` passed the checksum,
     // so the operator saw this ask in the review they approved.
     newApp.actAsUser = response.actAsUser === true ? true : undefined;
+    // The public api, like the grant above, is the consented package's; its prefix is where it starts.
+    newApp.publicApiPrefix = response.publicApi?.prefix;
     newApp.settingsSchema = declaredSettings;
     if (iconAssetHid) {
         newApp.icon = iconAssetHid;

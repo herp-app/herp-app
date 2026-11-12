@@ -129,6 +129,33 @@ describe('installing an app', () => {
         expect(app.getAppById(id).values).toMatchObject({ installed: true, actAsUser: true });
     });
 
+    // The public api is consented to with the package like the ask to act as the user; the record
+    // keeps the prefix the reviewed package asked for.
+    it('records the public api prefix the reviewed package asks for', async () => {
+        packaged({ publicApi: { prefix: 'shop' } });
+        const { app, id } = await addApp(runtime, { package: false });
+
+        const review = await app.getInstallInfo(id);
+        expect(review.publicApi).toEqual({ prefix: 'shop' });
+        await app.installApp(id);
+
+        expect(app.getAppById(id).values).toMatchObject({ installed: true, publicApiPrefix: 'shop' });
+    });
+
+    // One prefix routes to one app: an install that asks for a prefix another installed app holds
+    // is refused before it writes anything.
+    it('refuses a public api prefix another installed app already holds', async () => {
+        const service = AppService.getInstance();
+        const holder = await installedApp(runtime, { name: 'webshop-svc', image: 'registry.example/webshop-svc:1.0.0', manifest: { hid: 'App.6af31904518a828c47050284' }, service });
+        service.getAppById(holder.id).values.publicApiPrefix = 'shop';
+        packaged({ publicApi: { prefix: 'shop' } });
+        const { app, id } = await addApp(runtime, { package: false, service });
+        await app.getInstallInfo(id);
+
+        await expect(app.installApp(id)).rejects.toThrow(/"shop" is already used/);
+        expect(app.getAppById(id).values.installed).not.toBe(true);
+    });
+
     it('records no grant for a package that does not ask to act as the user', async () => {
         const { app, id } = await install();
 

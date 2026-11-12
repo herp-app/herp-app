@@ -183,6 +183,31 @@ describe('Test AppResolver', () => {
         });
     });
 
+    describe('public api prefix', () => {
+        it('moves the prefix with install permission and delegates', async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("App", ["install"]),
+            ]));
+            const setMock = jest.spyOn(AppService.getInstance(), 'setPublicApiPrefix');
+            setMock.mockResolvedValue({ cloneValues: () => ({ publicApiPrefix: 'webshop' }) } as unknown as App);
+
+            const result = await AppResolver.getInstance().setPublicApiPrefix('App.6af31a73a74da51491c8f143', 'webshop', user);
+
+            expect(setMock).toHaveBeenCalledWith('App.6af31a73a74da51491c8f143', 'webshop');
+            expect(result).toEqual({ publicApiPrefix: 'webshop' });
+        });
+
+        it('refuses without install permission and never reaches the app service', async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("App", ["install"], {type: "disallow"}),
+            ]));
+            const setMock = jest.spyOn(AppService.getInstance(), 'setPublicApiPrefix');
+
+            await expect(AppResolver.getInstance().setPublicApiPrefix('App.6af31a73a74da51491c8f143', null, user)).rejects.toBeInstanceOf(PermissionError);
+            expect(setMock).not.toHaveBeenCalled();
+        });
+    });
+
     describe('managed containers', () => {
         it('adds a managed app with install permission and delegates', async () => {
             // Arrange

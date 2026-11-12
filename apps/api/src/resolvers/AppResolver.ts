@@ -443,6 +443,18 @@ class AppResolver {
     }
 
     /**
+     * Move an app's public api to another prefix, or take it away with `null`.
+     *
+     * Install-level like the ports: where the internet reaches an app is the operator's decision.
+     */
+    public async setPublicApiPrefix(id: string, prefix: string | null, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return (await AppService.getInstance().setPublicApiPrefix(id, prefix)).cloneValues();
+    }
+
+    /**
      * Re-apply the delivered configuration under the consent on record — drift repair.
      */
     public async reapplyConfiguration(id: string, user: User) {

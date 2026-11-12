@@ -1,4 +1,5 @@
 import Joi from "joi";
+import { isCloudAppPrefix } from "herp-types/cloud";
 
 /**
  * @file The gate an app's installation answer passes, from its endpoint or read out of its image:
@@ -94,4 +95,9 @@ export const AppInstallSchema = Joi.object().keys({
     // The manifest's ask to act as the user it works for. Strict: a boolean only — a string
     // "true" is refused rather than coerced, the same rule the manifest itself is read under.
     actAsUser: Joi.boolean().strict().optional(),
+    // The manifest's ask for a public api through herp Cloud, under a prefix herp Cloud can route
+    // and that is not reserved for herp (isCloudAppPrefix).
+    publicApi: Joi.object({
+        prefix: Joi.string().required().custom((value: string, helpers) => (isCloudAppPrefix(value) ? value : helpers.error('any.invalid'))),
+    }).optional(),
 });

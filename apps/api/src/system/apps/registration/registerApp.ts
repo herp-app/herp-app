@@ -81,6 +81,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
     // The operator's grant to act as the user: written only from a consented package at install
     // and update. A refresh keeps the stored value — it is in neither list of owned fields.
     schema.forbidField("actAsUser");
+    schema.forbidField("publicApiPrefix");
     // The core reads it from the app's package, never from what a process says about itself.
     schema.forbidField("settingsSchema");
 

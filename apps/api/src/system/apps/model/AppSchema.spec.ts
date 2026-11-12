@@ -142,6 +142,25 @@ describe("AppSchema Tests", () => {
         expect(() => schema.build({ ...values, actAsUser: "yes" } as unknown as IApp)).toThrow();
     });
 
+    it("keeps the granted public api prefix as an optional field", () => {
+        const schema = new AppSchema();
+        const values: IApp = {
+            _hid: "App.6af31a73a74da51491c8f143",
+            label: "Gateway",
+            name: "gateway",
+            type: "app",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+            installed: true,
+            publicApiPrefix: "shop",
+        };
+
+        expect(schema.fields.publicApiPrefix?.optional).toBe(true);
+        expect(schema.build(values).cloneValues().publicApiPrefix).toBe("shop");
+    });
+
     it("should not build invalid data", async () => {
         // @ts-expect-error
         const values: IApp = {text2: "Test Text"};

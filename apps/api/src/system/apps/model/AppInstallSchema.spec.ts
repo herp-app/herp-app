@@ -66,6 +66,14 @@ describe('AppInstallSchema', () => {
 
     // The ask to act as the user is consented to, so it is a boolean or nothing — never coerced
     // from a string an author or a yml parser left behind.
+    it('accepts publicApi with a usable prefix and refuses anything else', () => {
+        const payload = (publicApi: unknown) => ({ configurations: [], permissions: [], publicApi });
+        expect(AppInstallSchema.validate(payload({ prefix: 'shop' })).error).toBeUndefined();
+        for (const bad of [{ prefix: '_herp' }, { prefix: 'api' }, { prefix: 'Shop' }, {}, { prefix: 'shop', other: 1 }, true]) {
+            expect(AppInstallSchema.validate(payload(bad)).error?.message).toContain('publicApi');
+        }
+    });
+
     it('accepts actAsUser as a boolean and refuses anything else', () => {
         const payload = (actAsUser: unknown) => ({ configurations: [], permissions: [], actAsUser });
 

@@ -198,6 +198,52 @@ describe('applying an update', () => {
         expect(app.getAppById(id).values.actAsUser).toBeUndefined();
     });
 
+    // The prefix the administrator chose stays across an update that still asks for a public api;
+    // a version that no longer asks takes the public api away.
+    it('keeps the chosen prefix while the new version asks for a public api, and drops it when it does not', async () => {
+        const first = await installed();
+        first.app.getAppById(first.id).values.publicApiPrefix = 'webshop';
+        packaged({ version: '1.4.0', publicApi: { prefix: 'shop' } });
+        await first.app.getUpdateInfo(first.id);
+        registerOnCandidate(first.app, '1.4.0');
+        await expect(first.app.updateApp(first.id)).resolves.toMatchObject({ updated: true });
+        expect(first.app.getAppById(first.id).values.publicApiPrefix).toBe('webshop');
+
+        const second = await installed();
+        second.app.getAppById(second.id).values.publicApiPrefix = 'shop';
+        packaged({ version: '1.4.0' });
+        await second.app.getUpdateInfo(second.id);
+        registerOnCandidate(second.app, '1.4.0');
+        await expect(second.app.updateApp(second.id)).resolves.toMatchObject({ updated: true });
+        expect(second.app.getAppById(second.id).values.publicApiPrefix).toBeUndefined();
+    });
+
+    it('grants the public api with a reviewed version that asks for it', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0', publicApi: { prefix: 'shop' } });
+
+        expect((await app.getUpdateInfo(id)).publicApi).toEqual({ prefix: 'shop' });
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true });
+
+        expect(app.getAppById(id).values.publicApiPrefix).toBe('shop');
+    });
+
+    it('refuses an update that newly asks for a prefix another installed app holds', async () => {
+        const service = AppService.getInstance();
+        const holder = await installedApp(runtime, {
+            name: 'webshop-svc', image: 'registry.example/webshop-svc:1.0.0', manifest: { hid: 'App.6af31904518a828c47050284' }, service,
+        });
+        service.getAppById(holder.id).values.publicApiPrefix = 'shop';
+        const { app, id } = await installedApp(runtime, { service });
+        packaged({ version: '1.4.0', publicApi: { prefix: 'shop' } });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+
+        await expect(app.updateApp(id)).rejects.toThrow(/"shop" is already used/);
+        expect(app.getAppById(id).values.publicApiPrefix).toBeUndefined();
+    });
+
     it('refuses an update whose package asks to act as the user only after the review', async () => {
         const { app, id } = await installed();
         packaged({ version: '1.4.0' });

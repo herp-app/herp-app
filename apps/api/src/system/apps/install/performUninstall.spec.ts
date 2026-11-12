@@ -113,6 +113,17 @@ describe('uninstalling an app', () => {
         expect(app.getAppById(id).values.actAsUser).toBeUndefined();
     });
 
+    it('takes the public api with the installation', async () => {
+        packaged({ publicApi: { prefix: 'shop' } });
+        const { app, id } = await install();
+        expect(app.getAppById(id).values.publicApiPrefix).toBe('shop');
+        test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
+
+        await expect(app.uninstallService(id)).resolves.toEqual({ uninstalled: true });
+
+        expect(app.getAppById(id).values.publicApiPrefix).toBeUndefined();
+    });
+
     // A failed uninstall is retried by running it again: every step treats "already gone"
     // as done, and the record stays installed until everything fallible ran.
     it('retries a failed uninstall from where it stopped', async () => {

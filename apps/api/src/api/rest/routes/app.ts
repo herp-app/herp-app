@@ -563,6 +563,48 @@ export function routeApps(fastify: FastifyInstance) {
         },
     });
 
+    fastify.route<{ Params: { id: string }; Body: { prefix: string | null } }>({
+        method: 'PUT',
+        url: '/api/apps/:id/public-api',
+        schema: {
+            description: 'Move the app\'s public api (granted in its install or update review) to another prefix, or take it away with null.',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+            body: {
+                type: 'object',
+                properties: {
+                    prefix: { type: ['string', 'null'] },
+                },
+                required: ['prefix'],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await AppResolver.getInstance().setPublicApiPrefix(request.params.id, request.body.prefix, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
     fastify.route<{ Params: { id: string }; Body: { ports: Array<IAppPublishedPort> } }>({
         method: 'PUT',
         url: '/api/apps/:id/ports',

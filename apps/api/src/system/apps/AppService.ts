@@ -1,7 +1,7 @@
 import type { IApp } from './model/App.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppManifestIngress, IAppMigration, IAppPublishedPort, IAppRelease, IAppReleaseImage, IAppManifest, IAppOwnSettings, IAppSettingsUpdate } from 'herp-types';
+import type { IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppManifestIngress, IAppMigration, IAppPublishedPort, IAppRelease, IAppReleaseImage, IAppManifest, IAppOwnSettings, IAppPublicApi, IAppSettingsUpdate } from 'herp-types';
 import { Readable } from 'node:stream';
 import AssetService from '../assets/AssetService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
@@ -44,6 +44,7 @@ import type { PullNoteKey } from './update/pullDecision.js';
 import { readFromEndpoint, readFromImage, readManifestFromImage } from './package/installationSource.js';
 import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from './package/appIcon.js';
 import { getIngress, setPublishedPorts } from './container/publishedPorts.js';
+import { setPublicApiPrefix } from './model/publicApiPrefix.js';
 import { MANAGED_APP_PORT, appAlias, configMountPath, containerEnvironment, runCandidate, runContainer } from './container/runContainer.js';
 import { getContainerState, restartApp, startApp, stopApp } from './container/containerControl.js';
 import AppProvisioning, { type IProvisionView } from './container/provisioning.js';
@@ -103,6 +104,8 @@ export interface IAppInstallation {
     /** The manifest's actAsUser, present only when true: part of the hashed payload, so the
      *  operator's consent covers it and a package without it hashes as it always did. */
     actAsUser?: boolean;
+    /** The manifest's public api ask, present only when asked for; hashed like actAsUser. */
+    publicApi?: IAppPublicApi;
 }
 
 /**
@@ -639,6 +642,11 @@ class AppService {
     /** Publish (or stop publishing) an app's ports — see {@link getIngress}. */
     public setPublishedPorts(id: string, ports: Array<IAppPublishedPort>): Promise<App> {
         return setPublishedPorts(this, id, ports);
+    }
+
+    /** Moves an app's granted public api to another prefix, or takes it away with `null`. */
+    public setPublicApiPrefix(id: string, prefix: string | null): Promise<App> {
+        return setPublicApiPrefix(this, id, prefix);
     }
 
 

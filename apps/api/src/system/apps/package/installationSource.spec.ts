@@ -46,6 +46,15 @@ describe('reading what an app would install', () => {
             expect(data).not.toHaveProperty('actAsUser');
         });
 
+        it('keeps the ask for a public api inside the payload, and refuses a malformed one', async () => {
+            answering({ publicApi: { prefix: 'shop' } });
+            expect((await readFromEndpoint('127.0.0.1', 6100)).data.publicApi).toEqual({ prefix: 'shop' });
+
+            answering({ publicApi: { prefix: 'api' } });
+            const refused = await readFromEndpoint('127.0.0.1', 6100).then(() => undefined, (error: unknown) => error);
+            expect((refused as AppError).status).toBe('badData');
+        });
+
         it('refuses an ask that is not a boolean', async () => {
             answering({ actAsUser: 'true' });
 

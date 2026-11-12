@@ -22,6 +22,7 @@ import { appAlias, runCandidate, runContainer } from '../container/runContainer.
 import { releaseImagesFor } from '../package/releaseImages.js';
 import { consoleWarn } from '../../utils/helper.js';
 import { declaredSettingsSchema, putSettingsSchemaInForce } from '../settings/settingsSchema.js';
+import { assertPublicApiPrefixFree } from '../model/publicApiPrefix.js';
 
 /**
  * @file Applying a reviewed update: the candidate proves the new version comes up, then it takes
@@ -169,6 +170,11 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         // With the delivery: migration targets must exist today or arrive in this very
         // package, or the migrations-before-configuration order would wedge at apply time.
         await validateAppMigrations(response.migrations, response.configurations);
+
+        // A prefix the app already holds stays (see below); only a new ask has to be free.
+        if (response.publicApi !== undefined && app.values.publicApiPrefix === undefined) {
+            assertPublicApiPrefixFree(service.allApps, appHid, response.publicApi.prefix);
+        }
 
         // Everything that has to be true before the first write belongs here. The app's own
         // user is one of those things: the permissions step cannot refresh a role that has no
@@ -324,6 +330,9 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
     // The grant to act as the user follows the consented package: a version that drops the
     // ask revokes it, one that adds it was reviewed with it (`response` passed the checksum).
     updated.actAsUser = response.actAsUser === true ? true : undefined;
+    // The public api follows the consented package too, but keeps the prefix the administrator chose
+    // while the new version still asks for one.
+    updated.publicApiPrefix = response.publicApi !== undefined ? (updated.publicApiPrefix ?? response.publicApi.prefix) : undefined;
     if (!reconcile) {
         // Consent given for the update is consent recorded for the installation. A reconcile
         // ran UNDER the recorded installation consent — moving an (empty) updateChecksum over

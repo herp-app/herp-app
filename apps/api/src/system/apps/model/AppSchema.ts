@@ -120,6 +120,21 @@ export default class AppSchema extends Schema {
             }),
         );
 
+        // Written only by the core, from the consented package (and later the administrator's choice);
+        // a registration can never claim it (registerApp forbids it).
+        this.setField(
+            'publicApiPrefix',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'publicApiPrefix',
+                label: 'Public api prefix',
+                description: 'The operator granted the manifest\'s public api: the app is reachable through herp Cloud under <slug>.cloud.herp.app/<prefix>/',
+                optional: true,
+            }),
+        );
+
         this.setField(
             'version',
             new FieldString({

@@ -175,6 +175,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
             migrations: data.migrations,
             releases: data.releases,
             actAsUser: data.actAsUser,
+            ...(data.publicApi !== undefined ? { publicApi: data.publicApi } : {}),
         }),
         // Outside the validated payload on purpose: it is not something the app delivers, it is
         // something the core worked out about the image so it can mount where the app reads.

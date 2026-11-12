@@ -99,6 +99,8 @@ export async function performUninstall(service: AppService, id: string): Promise
         updated.containerStatus = undefined;
         // The grant to act as the user is part of the access: a reinstall asks for it again.
         updated.actAsUser = undefined;
+        // So is the public api: a reinstall asks for it again.
+        updated.publicApiPrefix = undefined;
 
         const changed = current.schema.build(updated, current.values);
 
