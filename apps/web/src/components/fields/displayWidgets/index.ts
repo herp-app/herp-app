@@ -29,6 +29,7 @@ import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDocumentValuesDefault";
 import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
+import FieldMultipleVocabularyTags from "./vocabulary/FieldMultipleVocabularyTags";
 import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
@@ -148,6 +149,7 @@ const WidgetsById: {[key: string]: any} = {
 
     // Vocabulary
     "FieldWidgetType.6a8c5e12957ed61ad61a5739": FieldVocabularyDefault,
+    "FieldWidgetType.6af5e72bec7c3763eb554cac": FieldMultipleVocabularyTags,
 
     // Key value
     "FieldWidgetType.68123a01b3f4e7a1c0d6a002": FieldKeyValueDefault,

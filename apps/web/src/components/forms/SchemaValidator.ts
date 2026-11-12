@@ -3,6 +3,7 @@ import * as Yup from "yup";
 import { ObjectSchema } from "yup";
 import { getHid } from "../../utils/helper";
 import { FormValidationModes } from "herp-types";
+import { isColorValue } from "herp-types/utils";
 
 /**
  * @file The yup validation a Form runs before a save, built from the herp schema per field type
@@ -140,6 +141,13 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         }
         if (format === "url") {
             schema = (schema as Yup.StringSchema).url("This value should be a valid URL!");
+        }
+        if (format === "color") {
+            schema = (schema as Yup.StringSchema).test(
+                "color",
+                "This value should be #rrggbb, primary, secondary or a MUI color name!",
+                (value) => !value || isColorValue(value),
+            );
         }
     }
 

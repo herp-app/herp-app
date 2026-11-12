@@ -1,4 +1,4 @@
-import type { ISchema, IValues } from "herp-types";
+import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
 import type { IVocabularySummary } from "./VocabulariesSection";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Paper, Stack, Typography } from "@mui/material";
@@ -10,16 +10,21 @@ import { useSystemLogMessage } from "../../../components/systemLogMessages/Syste
 import { clientMessage } from "../../../components/systemLogMessages/utils";
 import { localFieldHid } from "../../../utils/localFieldHid";
 
+/**
+ * @file The curating surface of one vocabulary in Administration > Vocabularies: relabel, colour
+ * and retire its terms.
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 const TERMS_FORM_HID = "Form.6a87db54d2fd536127cdb13a";
+/** FieldStringColor — the colour picker widget (hex / MUI preset), as layout badges use it. */
+const COLOR_WIDGET = "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003";
 
-interface ITerm {
-    label?: string;
-    active?: boolean;
-}
+/** A term as the form edits it: the colour widget empties a colour with null. */
+export type ITermEdit = Omit<IVocabularyTerm, "color"> & { color?: string | null };
 
-/** One `label` + `active` pair per term, keyed by the term's stable key. */
-function buildTermsSchema(terms: Record<string, ITerm>): ISchema {
+/** One `label` + `color` + `active` set per term, keyed by the term's stable key. */
+function buildTermsSchema(terms: Record<string, IVocabularyTerm>): ISchema {
     const schema: ISchema = {};
     for (const key of Object.keys(terms)) {
         // Seeded hids: the form binds its atoms to the field hid, so it has to
@@ -40,6 +45,18 @@ function buildTermsSchema(terms: Record<string, ITerm>): ISchema {
                     name: `${key}Label`,
                     label: "Label",
                 },
+                color: {
+                    _hid: localFieldHid("string", `vocabularyTerm:${key}:color`),
+                    type: "field",
+                    fieldType: "string",
+                    bundle: BUNDLE,
+                    name: `${key}Color`,
+                    label: "Color",
+                    description: "Color of the term's chip in tag displays. Empty shows the default chip.",
+                    optional: true,
+                    options: { format: "color" },
+                    defaultInputWidget: { widgetType: COLOR_WIDGET },
+                },
                 active: {
                     _hid: localFieldHid("boolean", `vocabularyTerm:${key}:active`),
                     type: "field",
@@ -54,9 +71,42 @@ function buildTermsSchema(terms: Record<string, ITerm>): ISchema {
     return schema;
 }
 
+/** One term write: the PATCH body of a term that the form changed. */
+export interface ITermPatch {
+    key: string;
+    body: { label?: string; active: boolean; color?: string | null };
+}
+
 /**
- * Curating surface for one vocabulary's terms: relabel, and retire from new
- * input.
+ * The writes a saved terms form needs. Only what actually changed is sent:
+ * each term is its own write, so an untouched one must not be rewritten just
+ * because the form was saved. The colour is only sent when it changed, and an
+ * emptied colour is sent as null, which removes it.
+ */
+export function termPatches(terms: Record<string, IVocabularyTerm>, next: Record<string, ITermEdit | undefined>): Array<ITermPatch> {
+    const patches: Array<ITermPatch> = [];
+    for (const [key, term] of Object.entries(terms)) {
+        const edited = next[key];
+        if (!edited) continue;
+        const labelChanged = (edited.label ?? "") !== (term?.label ?? key);
+        const colorChanged = (edited.color ?? "") !== (term?.color ?? "");
+        const activeChanged = (edited.active !== false) !== (term?.active !== false);
+        if (!labelChanged && !colorChanged && !activeChanged) continue;
+        patches.push({
+            key,
+            body: {
+                label: edited.label,
+                active: edited.active !== false,
+                ...(colorChanged ? { color: edited.color || null } : {}),
+            },
+        });
+    }
+    return patches;
+}
+
+/**
+ * Curating surface for one vocabulary's terms: relabel, colour, and retire
+ * from new input. The colour is what tag displays fill the term's chip with.
  *
  * There is no delete. A record stores the term's KEY, so removing a term would
  * leave existing records pointing at nothing — and no read path could tell that
@@ -73,33 +123,19 @@ export default function VocabularyTerms({ vocabulary, onChanged }: { vocabulary:
     const values = useMemo(() => {
         const built: Record<string, unknown> = { _hid: "" };
         for (const [key, term] of Object.entries(terms)) {
-            built[key] = { label: term?.label ?? key, active: term?.active !== false };
+            built[key] = { label: term?.label ?? key, color: term?.color ?? null, active: term?.active !== false };
         }
         return built as unknown as IValues;
     }, [terms]);
 
     const submit = useCallback(async (submitted: IValues) => {
         setError(undefined);
-        const next = submitted as unknown as Record<string, ITerm | undefined>;
-
-        // Only what actually changed is sent: each term is its own write, so an
-        // untouched one must not be rewritten just because the form was saved.
-        const changed = Object.entries(terms).filter(([key, term]) => {
-            const edited = next[key];
-            if (!edited) return false;
-            return (edited.label ?? "") !== (term?.label ?? key)
-                || (edited.active !== false) !== (term?.active !== false);
-        });
-
-        if (changed.length === 0) return;
+        const patches = termPatches(terms, submitted as unknown as Record<string, ITermEdit | undefined>);
+        if (patches.length === 0) return;
 
         try {
-            for (const [key] of changed) {
-                const edited = next[key] as ITerm;
-                await Axios.patch(`${Config.backend_uri}/vocabularies/${vocabulary.name}/terms/${key}`, {
-                    label: edited.label,
-                    active: edited.active !== false,
-                });
+            for (const patch of patches) {
+                await Axios.patch(`${Config.backend_uri}/vocabularies/${vocabulary.name}/terms/${patch.key}`, patch.body);
             }
             addMessage(clientMessage({
                 title: t("Vocabulary"),

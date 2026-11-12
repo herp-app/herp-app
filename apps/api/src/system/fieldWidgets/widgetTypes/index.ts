@@ -14,6 +14,7 @@ import DisplayPercentageDefault from "./percentage/DisplayPercentageDefault.js";
 import DisplayMeasureDefault from "./measure/DisplayMeasureDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
 import InputVocabularyMultipleTags from "./vocabulary/InputVocabularyMultipleTags.js";
+import DisplayVocabularyMultipleTags from "./vocabulary/DisplayVocabularyMultipleTags.js";
 import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
 import DisplayAssetImage from "./asset/DisplayAssetImage.js";
 import DisplayAssetMultipleDefault from "./asset/DisplayAssetMultipleDefault.js";
@@ -224,6 +225,7 @@ const widgetList: Array<IFieldWidgetType> = [
     InputVocabularyDefault,
     InputVocabularyMultipleTags,
     DisplayVocabularyDefault,
+    DisplayVocabularyMultipleTags,
 ];
 
 export default widgetList;

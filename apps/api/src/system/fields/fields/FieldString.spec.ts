@@ -1,5 +1,11 @@
 import { ValidationMode } from "../../schemas/ISchema.js";
 import FieldString, { type IFieldString } from "./FieldString.js";
+import ValidationError from "../../schemas/ValidationError.js";
+
+/**
+ * @file Tests of FieldString: defaults, optional and required values, protected and forbidden
+ * fields, and the color format.
+ */
 
 describe("FieldString Tests", () => {
 
@@ -97,6 +103,34 @@ name: "test",
         field.protect();
         const value2 = field.validate({validationMode: ValidationMode.create}, "touched");
         expect(value2).toEqual("touched");
+    });
+
+
+    describe("color format", () => {
+
+        const colorField = () => new FieldString({
+            ...fieldConfiguration,
+            optional: true,
+            options: { format: "color" },
+        });
+
+        it("accepts #rrggbb, theme roles, MUI color names and empty", () => {
+            for (const color of ["#1a2B3c", "primary", "secondary", "red", "blueGrey", ""]) {
+                expect(colorField().validate({validationMode: ValidationMode.create}, color)).toBe(color);
+                expect(colorField().validate({validationMode: ValidationMode.update}, color, "red")).toBe(color);
+            }
+        });
+
+        it("refuses anything else on create and update, so no CSS gets into a chip style", () => {
+            for (const color of ["#fff", "crimson", "rgb(255,0,0)", "#000;}body{display:none", "#000000;background-image:url(x)"]) {
+                expect(() => colorField().validate({validationMode: ValidationMode.create}, color)).toThrow(ValidationError);
+                expect(() => colorField().validate({validationMode: ValidationMode.update}, color, "red")).toThrow(ValidationError);
+            }
+        });
+
+        it("keeps a stored value readable when it is loaded", () => {
+            expect(colorField().validate({validationMode: ValidationMode.saveLoad}, "crimson")).toBe("crimson");
+        });
     });
 
 

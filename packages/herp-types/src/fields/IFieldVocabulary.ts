@@ -24,6 +24,18 @@ export interface IFieldVocabularyOptions extends IFieldOptions {
 }
 
 /**
+ * One term of a vocabulary as it is stored and read. Older records carry no
+ * `color`; a missing colour means "no colour".
+ */
+export interface IVocabularyTerm {
+    label?: string;
+    /** False once a curator retired the term. Missing means active. */
+    active?: boolean;
+    /** Chip colour: `#rrggbb`, a theme role or a MUI colour name (see `isColorValue`). */
+    color?: string;
+}
+
+/**
  * A value picked from a SHARED, named list whose entries are DATA, not
  * configuration — and which permitted users may extend while entering values.
  *
