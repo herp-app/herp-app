@@ -100,7 +100,20 @@ const UserMenu = () => {
                 onClick={handleProfileMenuOpen}
                 color="inherit"
                 size="large">
-              {user.avatar ? <UserAvatar user={user} sx={{"& img": {height: "100%"}}} /> : <Icon name="account_circle" size="lg" />}
+              {user.avatar ? <UserAvatar user={user} sx={{
+                  "& img": {height: "100%"},
+                  // As large as the inbox bell next to it (24px icon), not MUI's 40px avatar.
+                  width: "var(--herp-size-icon-lg)",
+                  height: "var(--herp-size-icon-lg)",
+                  fontSize: "var(--herp-text-label-size)",
+                  fontWeight: "var(--herp-text-label-weight)",
+                  // Like the outlined bell next to it: no fill, the initial and a ring in the bar's text colour,
+                  // 2px like the stroke of the Material icons.
+                  bgcolor: "transparent",
+                  color: "inherit",
+                  border: "2px solid currentColor",
+                  boxSizing: "border-box",
+              }} /> : <Icon name="account_circle" size="lg" />}
             </IconButton>
         </Tooltip>
         {renderMenu}

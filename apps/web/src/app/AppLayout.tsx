@@ -50,6 +50,8 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
     shouldForwardProp: (prop) => prop !== 'open',
   })<AppBarProps>(({ theme, open }) => ({
     background: theme.palette.bar.main,
+    // Text and icons on the bar (tenant, inbox, user menu inherit it): dark on the light bar, white on the dark one.
+    color: "var(--herp-color-on-bar)",
     ...(open && {
       width: "100%"
     }),
