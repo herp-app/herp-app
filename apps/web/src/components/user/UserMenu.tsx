@@ -4,7 +4,6 @@ import Logout from "./Logout";
 import T, { useT } from "../../components/translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { userAtom } from "./UserContext";
-import NotificationBell from "../notifications/NotificationBell";
 import UserAvatar from "./UserAvatar";
 import ConnectPhoneDialog from "./ConnectPhoneDialog";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
@@ -18,7 +17,7 @@ import {
 /**
  * @file The user menu in the app bar on herp-ui (IconButton, Tooltip, Menu): account, connect phone,
  * logs, the browser notifications switch (its state as a word, the entry keeps the menu open) and
- * sign out. The notification bell sits before it.
+ * sign out. The inbox (tasks and notifications) sits before it, in the app bar.
  */
 
 const UserMenu = () => {
@@ -94,8 +93,6 @@ const UserMenu = () => {
       );
 
     return <>
-        <NotificationBell />
-
         <Tooltip title={t("Account")}>
             <IconButton
                 aria-haspopup="menu"

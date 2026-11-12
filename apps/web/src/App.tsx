@@ -17,14 +17,14 @@ import PaletteTrigger from './components/palette/PaletteTrigger';
 import ModalRoot from './app/modal/ModalRoot';
 import { RecordModalHost } from './components/records/openRecord';
 import { FileViewerHost } from './components/assets/openFile';
-import TaskInboxButton from './components/workflowTasks/TaskInboxButton';
+import InboxButton from './components/inbox/InboxButton';
 import WorkflowNavigateSync from './components/workflowNavigation/WorkflowNavigateSync';
 import WorkflowMessageSync from './components/workflowNavigation/WorkflowMessageSync';
 
 /**
  * @file The desktop app shell: app bar (tenant switcher under the logo, persona switcher, command
- * palette, task inbox, user menu), persona menus, modals and the desktop-only workflow navigation and message
- * syncs. Server-driven refetches come from useLiveQueryRefresh, shared with the mobile entry.
+ * palette, inbox for tasks and notifications, user menu), persona menus, modals and the desktop-only
+ * workflow navigation and message syncs. Server-driven refetches come from useLiveQueryRefresh, shared with the mobile entry.
  */
 
 const App = () => {
@@ -39,7 +39,7 @@ const App = () => {
     <AppLayout
         barRight={
             <Stack direction="row" spacing={1} alignItems="center">
-                <TaskInboxButton />
+                <InboxButton />
                 <UserMenu />
             </Stack>
         }
