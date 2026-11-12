@@ -1,8 +1,13 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldPhone, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Link, Typography } from '@mui/material';
+import { Link, Text } from 'herp-ui';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/min';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of a phone field: the number formatted internationally as a
+ * `tel:` link, in the herp-ui text style of the configured variant.
+ */
 
 interface IFieldPhoneDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -12,7 +17,7 @@ interface IFieldPhoneDefaultDisplayWidgetConfiguration extends IValues {
 function FieldPhoneDefault(props: IFieldsDisplayWidgetProps<string, IFieldPhone, IFieldWidget<IFieldPhoneDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
     const hasValue = typeof value === 'string' && value.length > 0;
 
@@ -29,9 +34,9 @@ function FieldPhoneDefault(props: IFieldsDisplayWidgetProps<string, IFieldPhone,
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {hasValue && <Link href={`tel:${parsed ? parsed.number : value}`} underline="hover">{text}</Link>}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

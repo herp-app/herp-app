@@ -1,0 +1,8 @@
+/**
+ * @file Styles of the FieldDocumentContent display widget: the subfield label in front of each
+ * value of the "label: value" line, in the strong weight of the surrounding text.
+ */
+
+.subLabel {
+    font-weight: var(--herp-text-body-strong-weight);
+}

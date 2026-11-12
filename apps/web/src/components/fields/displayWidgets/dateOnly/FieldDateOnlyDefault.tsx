@@ -1,7 +1,12 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldDateOnly, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of a date-only field: the stored "YYYY-MM-DD" in the
+ * viewer's locale, in the herp-ui text style of the configured variant.
+ */
 
 interface IFieldDateOnlyDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -18,7 +23,7 @@ export function formatDateOnly(value: string): string {
 function FieldDateOnlyDefault(props: IFieldsDisplayWidgetProps<string, IFieldDateOnly, IFieldWidget<IFieldDateOnlyDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
     const hasValue = typeof value === 'string' && value.length > 0;
 
@@ -31,9 +36,9 @@ function FieldDateOnlyDefault(props: IFieldsDisplayWidgetProps<string, IFieldDat
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {hasValue && formatDateOnly(value)}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

@@ -1,0 +1,33 @@
+/**
+ * @file Styles of the markdown renderer (FieldStringMarkdown): the spacing below headings and
+ * paragraphs, the gap between list items, and the mention pill (primary fill, `@` icon in the size
+ * of the pill's text).
+ */
+
+.gutterBottom {
+    margin-bottom: var(--herp-space-0-5);
+}
+
+.paragraph {
+    margin-bottom: var(--herp-space-2);
+}
+
+.listItem {
+    margin-top: var(--herp-space-1);
+}
+
+.mentionPill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--herp-space-0-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-primary);
+    color: var(--herp-color-on-primary);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    vertical-align: middle;
+}
+
+.mentionIcon {
+    font-size: inherit;
+}

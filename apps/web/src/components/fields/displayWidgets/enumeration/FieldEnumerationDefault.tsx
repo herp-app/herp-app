@@ -1,9 +1,14 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldEnumeration, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { useT } from '../../../translation/Translation';
 import { enumerationItemText } from '../../enumerationItemText';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of an enumeration field: the selected item's text in the
+ * herp-ui text style of the configured variant.
+ */
 
 interface IFieldEnumerationDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -14,7 +19,7 @@ function FieldEnumerationDefault(props: IFieldsDisplayWidgetProps<string, IField
     const { value, field, display, widget } = props;
     const t = useT();
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
     const hasValue = !!value && !!field.items?.[value];
 
@@ -27,9 +32,9 @@ function FieldEnumerationDefault(props: IFieldsDisplayWidgetProps<string, IField
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {hasValue && enumerationItemText(field, value, t)}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

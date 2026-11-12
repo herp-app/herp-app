@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, IDisplay, IEntity, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { parseContentType } from 'herp-types';
-import { Skeleton, Typography } from '@mui/material';
+import { Skeleton, Text } from 'herp-ui';
 import { useEffect, useState } from 'react';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -84,7 +84,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
             <div>
                 <HtmlComment text="Display Widget: FieldReferenceContent " />
                 <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                    <Typography variant="body2" color="warning.main"><T>The referenced record no longer exists.</T></Typography>
+                    <Text variant="body2" color="warning"><T>The referenced record no longer exists.</T></Text>
                 </FieldDisplayLabel>
             </div>
         );
@@ -102,7 +102,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     }
 
     if (hasValue && (!entity || !reference)) {
-        return <Skeleton width="100%" height={140} />;
+        return <Skeleton variant="rounded" width="100%" height={140} />;
     }
 
     return (
