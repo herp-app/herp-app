@@ -1,11 +1,7 @@
-import type { AvatarProps } from "@mui/material";
 import type {IMenu, IPersona} from "herp-types";
-import { Stack, Tooltip, styled, Badge, Box, ClickAwayListener, Portal } from "@mui/material";
-import AvatarUnstyled from "@mui/material/Avatar";
-import Icon from "../../ui/Icon";
+import type { CSSProperties } from "react";
+import { Avatar, Chip, Icon, IconButton, Popover, Skeleton, Tooltip, resolveAccentColor } from "herp-ui";
 import useConfiguration from "../../utils/useConfiguration"
-import {grey} from '@mui/material/colors';
-import * as Colors from '@mui/material/colors';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { personaAtom, setPersonaAtom } from "../../app/AppContext";
@@ -14,63 +10,23 @@ import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { useActiveTab } from "../../app/tabs/TabContext";
 import { addNotificationAtom } from "../notifications/NotificationContext";
 import { useT } from "../translation/Translation";
-import { getHid, resolvePersonaColor } from "../../utils/helper";
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import VerticalSplitIcon from '@mui/icons-material/VerticalSplit';
+import { getHid } from "../../utils/helper";
+import styles from "./PersonaSwitcher.module.css";
 
 /**
- * @file Persona switcher of the app bar: the personas as avatars, activating one navigates to its
- * primary menu; the active persona follows the tab's current menu.
+ * @file Persona (workspace) switcher of the app bar on herp-ui: the active persona as a pill in a
+ * tint of its colour with its avatar and name (weight 500, the menu's selected rule), the others as
+ * 24px avatars named by a tooltip (designer, 2026-11-06). Activating one navigates to its primary
+ * menu; the active persona follows the tab's current menu. Hovering or pressing an avatar for a
+ * second offers "open in new tab" / "open in split" in a popover below it.
  */
 
-const colors = Colors as {[key: string]: {[key: string | number]: string}}
-
-interface AvatarP extends AvatarProps {
-    color: string;
-  }
-
-  const Avatar = styled(AvatarUnstyled, {
-    shouldForwardProp: (prop) => prop !== 'color' 
-})<AvatarP>(({ theme, color }) => {
-    const resolvedColor = resolvePersonaColor(color, theme.palette.mode, theme.palette);
-
-    return {
-        backgroundColor: resolvedColor,
-        color: theme.palette.mode === "dark" ? grey[100] : grey[100],
-        cursor: "pointer",
-    };
-});
-
-const StyledBadge = styled(Badge)(({ theme }) => ({
-    '& .MuiBadge-badge': {
-        backgroundColor:  theme.palette.mode === "dark" ? grey[100] : grey[500],
-        color: theme.palette.mode === "dark" ? grey[100] : grey[500],
-        boxShadow: `0 0 0 2px ${theme.palette.background.paper}`,
-        transform: "translate(-125%, 125%)",
-        '&::after': {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            borderRadius: '50%',
-            // animation: 'ripple 1.2s infinite ease-in-out',
-            border: '1px solid currentColor',
-            content: '""',
-         },
-    },
-    '@keyframes ripple': {
-        '0%': {
-            transform: 'scale(.8)',
-            opacity: 1,
-        },
-        '100%': {
-            transform: 'scale(2.4)',
-            opacity: 0,
-        },
-    },
-  }));
-
+/** The CSS colour of a persona colour: the fill of its accent (MUI names map onto accents), else the value (hex). */
+export function personaColorValue(color: string | undefined): string {
+    if (!color) return "var(--herp-color-accent-grey-fill)";
+    const accent = resolveAccentColor(color);
+    return accent ? `var(--herp-color-accent-${accent}-fill)` : color;
+}
 
 export default function PersonaSwitcher() {
     const t = useT();
@@ -137,13 +93,9 @@ export default function PersonaSwitcher() {
     }, [activePersona, notify, persistPersona]);
 
     if (isLoading) {
-        return <Stack direction="row" spacing={1}>
-        {[1, 2, 3].map(persona => {
-           return <Avatar color={"grey"} key={persona}>
-                <br />
-            </Avatar>
-       })}
-   </Stack>
+        return <div className={styles.row} aria-busy="true">
+            {[1, 2, 3].map(key => <Skeleton key={key} variant="circular" width={24} height={24} />)}
+        </div>;
     }
 
     // persistPersona's atom update isn't visible synchronously inside
@@ -175,7 +127,7 @@ export default function PersonaSwitcher() {
         }
     }
 
-    return <Stack direction="row" spacing={1}>
+    return <div className={styles.row}>
          {[...(personas ?? [])].sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0)).map(persona => (
             <PersonaAvatar
                 key={persona.name}
@@ -187,13 +139,12 @@ export default function PersonaSwitcher() {
                 onOpenInSplit={() => openPersonaInSplit(persona)}
             />
         ))}
-    </Stack>
+    </div>
 }
 
-
 /**
- * Single persona avatar with an action-menu that pops below it on
- * long-press (mousedown 2s) or hover (2s). Two mini-circles offer
+ * Single persona avatar (the active one as a pill) with an action popover below it on
+ * long-press (mousedown 1s) or hover (1s). Two small buttons offer
  * "open in new tab" / "open in new pane"; click-away dismisses.
  *
  * A plain click within the long-press threshold still calls
@@ -215,8 +166,8 @@ const HOVER_DELAY_MS = 1000;
 function PersonaAvatar(props: PersonaAvatarProps) {
     const { persona, active, label, onClick, onOpenInNewTab, onOpenInSplit } = props;
     const [menuOpen, setMenuOpen] = useState(false);
-    const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
-    const avatarRef = useRef<HTMLDivElement>(null);
+    const t = useT();
+    const avatarRef = useRef<HTMLSpanElement>(null);
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -248,19 +199,7 @@ function PersonaAvatar(props: PersonaAvatarProps) {
         clearClose();
     }, []);
 
-    // Snapshot the avatar's viewport rect when the menu opens so the
-    // portalled action circles can be positioned with `position: fixed`.
-    // The portal sidesteps the parent's stacking context (the MUI
-    // Tooltip portal would otherwise paint over the circles) and stops
-    // the menu from inflating the avatar row's height.
-    const captureRect = () => {
-        if (avatarRef.current) {
-            setAvatarRect(avatarRef.current.getBoundingClientRect());
-        }
-    };
-
     const openMenu = () => {
-        captureRect();
         setMenuOpen(true);
     };
 
@@ -268,9 +207,9 @@ function PersonaAvatar(props: PersonaAvatarProps) {
         clearClose();
         // Small grace window so the user can move the mouse from the
         // avatar onto a portalled action circle without the menu
-        // closing in between — the portal renders outside the avatar's
+        // closing in between — the popover renders outside the avatar's
         // DOM subtree, so a direct mouseleave on the avatar fires even
-        // when the cursor lands on a circle next.
+        // when the cursor lands on a button next.
         closeTimerRef.current = setTimeout(() => {
             clearHover();
             setMenuOpen(false);
@@ -315,90 +254,49 @@ function PersonaAvatar(props: PersonaAvatarProps) {
         if (menuOpen) scheduleClose();
     };
 
-    const avatar = active
-        ? <StyledBadge
-            overlap="circular"
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            variant="dot"
-        >
-            <Avatar color={persona.color}>
-                <Icon>{persona.icon}</Icon>
-            </Avatar>
-        </StyledBadge>
-        : <Avatar color={persona.color}>
-            <Icon>{persona.icon}</Icon>
-        </Avatar>;
+    const icon = <Icon name={persona.icon || "person"} size="sm" />;
+    const triggerProps = {
+        onClick: handleClick,
+        onMouseDown: handleMouseDown,
+        onMouseUp: handleMouseUp,
+        onMouseEnter: handleAvatarMouseEnter,
+        onMouseLeave: handleAvatarMouseLeave,
+    };
 
-    return (
-        <ClickAwayListener onClickAway={() => setMenuOpen(false)}>
-            <Box sx={{ position: "relative" }}>
-                <Tooltip
-                    title={label}
-                    // Suppress the avatar's hover tooltip while the
-                    // action menu is open — otherwise the tooltip popper
-                    // would paint over the action circles.
-                    disableHoverListener={menuOpen}
-                    open={menuOpen ? false : undefined}
-                >
-                    <Box
-                        ref={avatarRef}
-                        onClick={handleClick}
-                        onMouseDown={handleMouseDown}
-                        onMouseUp={handleMouseUp}
-                        onMouseEnter={handleAvatarMouseEnter}
-                        onMouseLeave={handleAvatarMouseLeave}
-                    >
-                        {avatar}
-                    </Box>
+    return <>
+        {active
+            // The active persona: a pill in a tint of its colour, avatar and name.
+            ? <span ref={avatarRef} className={styles.anchor} {...triggerProps}>
+                <Chip
+                    className={styles.active}
+                    style={{ "--persona-color": personaColorValue(persona.color) } as CSSProperties}
+                    size="medium"
+                    label={label}
+                    avatar={<Avatar size="small" color={persona.color}>{icon}</Avatar>}
+                    onClick={() => undefined}
+                    aria-current="true"
+                />
+            </span>
+            : <Tooltip title={menuOpen ? "" : label}>
+                <span ref={avatarRef} className={styles.anchor} {...triggerProps}>
+                    <IconButton size="small" aria-label={label} className={styles.avatarButton}>
+                        <Avatar size="small" color={persona.color}>{icon}</Avatar>
+                    </IconButton>
+                </span>
+            </Tooltip>}
+        <Popover open={menuOpen} anchorEl={avatarRef.current} onClose={() => setMenuOpen(false)} placement="bottom" aria-label={label} className={styles.actions}>
+            <span className={styles.actionRow} onMouseEnter={clearClose} onMouseLeave={scheduleClose}>
+                <Tooltip title={t("Open in new tab")}>
+                    <IconButton size="small" aria-label={t("Open in new tab")} onClick={() => { clearClose(); setMenuOpen(false); onOpenInNewTab(); }}>
+                        <Icon name="open_in_new" size="sm" />
+                    </IconButton>
                 </Tooltip>
-                {menuOpen && avatarRect && (
-                    <Portal>
-                        <Box
-                            onMouseEnter={clearClose}
-                            onMouseLeave={scheduleClose}
-                            sx={{
-                                position: "fixed",
-                                // Tuck the action row right against the
-                                // avatar's bottom edge (slight overlap
-                                // matches the reference mockup) and
-                                // center horizontally on the avatar.
-                                top: avatarRect.bottom - 4,
-                                left: avatarRect.left + avatarRect.width / 2,
-                                transform: "translateX(-50%)",
-                                display: "flex",
-                                flexDirection: "row",
-                                gap: 1.5,
-                                zIndex: (theme) => theme.zIndex.tooltip + 2,
-                            }}
-                        >
-                            <Avatar
-                                color={persona.color}
-                                sx={{ width: 28, height: 28, cursor: "pointer" }}
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    clearClose();
-                                    setMenuOpen(false);
-                                    onOpenInNewTab();
-                                }}
-                            >
-                                <OpenInNewIcon sx={{ fontSize: 16 }} />
-                            </Avatar>
-                            <Avatar
-                                color={persona.color}
-                                sx={{ width: 28, height: 28, cursor: "pointer" }}
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    clearClose();
-                                    setMenuOpen(false);
-                                    onOpenInSplit();
-                                }}
-                            >
-                                <VerticalSplitIcon sx={{ fontSize: 16 }} />
-                            </Avatar>
-                        </Box>
-                    </Portal>
-                )}
-            </Box>
-        </ClickAwayListener>
-    );
+                <Tooltip title={t("Open in split")}>
+                    <IconButton size="small" aria-label={t("Open in split")} onClick={() => { clearClose(); setMenuOpen(false); onOpenInSplit(); }}>
+                        <Icon name="vertical_split" size="sm" />
+                    </IconButton>
+                </Tooltip>
+            </span>
+        </Popover>
+    </>;
 }

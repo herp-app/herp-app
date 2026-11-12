@@ -1,0 +1,35 @@
+/**
+ * @file Styles of the persona switcher: the personas in a row on the bar, the active one as a pill in
+ * a tint of its colour (`--persona-color`) with its name in weight 500, the others as round avatar
+ * buttons, and the action popover's button row.
+ */
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+.anchor {
+    display: inline-flex;
+}
+
+.active {
+    border-color: transparent;
+    background-color: color-mix(in srgb, var(--persona-color) 22%, transparent);
+    color: var(--herp-color-on-bar);
+    font-weight: var(--herp-text-body-strong-weight);
+}
+
+.avatarButton {
+    padding: 0;
+}
+
+.actions {
+    padding: var(--herp-space-0-5);
+}
+
+.actionRow {
+    display: flex;
+    gap: var(--herp-space-0-5);
+}

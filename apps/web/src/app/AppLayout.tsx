@@ -8,7 +8,15 @@ import Typography from '@mui/material/Typography';
 //@ts-ignore
 import logo from '../assets/logo.svg';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { menuUiAtom, setMenuWidthAtom } from './AppContext';
+import { menuUiAtom, personaAtom, setMenuWidthAtom } from './AppContext';
+import { personaColorValue } from '../components/app/PersonaSwitcher';
+import layoutStyles from './AppLayout.module.css';
+
+/**
+ * @file The desktop app frame: the fixed app bar (logo, the bar slots left / centre / right, a line in
+ * the active persona's colour along its bottom), the resizable left drawer with the primary menu, and
+ * the main area with the split tab panels.
+ */
 import { serverAvailabilityAtom, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
 import DrawerResizeDragger from './DrawerResizeDragger';
 import { Box, GlobalStyles, Link } from '@mui/material';
@@ -59,6 +67,7 @@ type AppLayoutProps = {
 
 export default function AppLayout(props: AppLayoutProps) {
     const menuUi = useAtomValue(menuUiAtom);
+    const persona = useAtomValue(personaAtom);
     const setMenuWidth = useSetAtom(setMenuWidthAtom);
     const { available } = useAtomValue(serverAvailabilityAtom);
     const barOffset = available ? 0 : SERVER_BAR_HEIGHT;
@@ -148,6 +157,12 @@ export default function AppLayout(props: AppLayoutProps) {
                     {barRight}
 
                 </Toolbar>
+                {/* A line in the active persona's colour under the bar (designer, 2026-11-06). */}
+                <span
+                    className={layoutStyles.personaLine}
+                    style={{ '--persona-color': personaColorValue(persona?.color) } as React.CSSProperties}
+                    aria-hidden="true"
+                />
             </AppBar>
 
             <Drawer
