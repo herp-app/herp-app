@@ -22,8 +22,8 @@ import WorkflowNavigateSync from './components/workflowNavigation/WorkflowNaviga
 import WorkflowMessageSync from './components/workflowNavigation/WorkflowMessageSync';
 
 /**
- * @file The desktop app shell: app bar (persona switcher, command palette, tenant switcher, task
- * inbox, user menu), persona menus, modals and the desktop-only workflow navigation and message
+ * @file The desktop app shell: app bar (tenant switcher under the logo, persona switcher, command
+ * palette, task inbox, user menu), persona menus, modals and the desktop-only workflow navigation and message
  * syncs. Server-driven refetches come from useLiveQueryRefresh, shared with the mobile entry.
  */
 
@@ -39,11 +39,11 @@ const App = () => {
     <AppLayout
         barRight={
             <Stack direction="row" spacing={1} alignItems="center">
-                <TenantSwitcher />
                 <TaskInboxButton />
                 <UserMenu />
             </Stack>
         }
+        barBrand={<TenantSwitcher />}
         barLeft={<PersonaSwitcher />}
         barCenter={<PaletteTrigger />}
         menuPrimary={

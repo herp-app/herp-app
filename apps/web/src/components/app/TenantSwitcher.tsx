@@ -7,10 +7,12 @@ import useContent from "../../utils/useContent";
 import { getHid } from "../../utils/helper";
 import { assetPreviewUrl } from "../assets/assetUtils";
 import { useT } from "../translation/Translation";
+import styles from "./TenantSwitcher.module.css";
 
 /**
  * @file The tenant switcher in the app bar on herp-ui (Button, Menu, Avatar): the current tenant's
- * logo and name as a button, the tenants in a menu with the current one selected. Keeps the
+ * name as a small line under the hERP wordmark, the tenants with their logos in a menu with the
+ * current one selected. Keeps the
  * selection on an available tenant (the first one when none or a gone one is selected).
  */
 
@@ -55,17 +57,20 @@ export default function TenantSwitcher() {
     if (!tenants?.data || tenants.data.length === 0) return null;
 
     const current = tenants.data.find(t => getHid(t) === tenant);
+    const name = current ? (current.title || current.name) : t("Tenant");
 
     return (
         <>
             <Button
                 color="inherit"
-                startIcon={<TenantLogo tenant={current} />}
-                endIcon={<Icon name="arrow_drop_down" size="md" />}
+                size="small"
+                className={styles.trigger}
+                endIcon={<Icon name="arrow_drop_down" size="sm" />}
                 aria-haspopup="menu"
+                aria-label={`${t("Tenant")}: ${name}`}
                 onClick={(event) => setAnchorEl(event.currentTarget)}
             >
-                {current ? (current.title || current.name) : t("Tenant")}
+                <span className={styles.name}>{name}</span>
             </Button>
             <Menu open={anchorEl !== null} anchorEl={anchorEl} onClose={() => setAnchorEl(null)} aria-label={t("Tenant")}>
                 {tenants.data.map(item => (

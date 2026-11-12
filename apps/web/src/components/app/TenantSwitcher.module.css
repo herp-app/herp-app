@@ -1,0 +1,28 @@
+/**
+ * @file Styles of the tenant switcher: a compact trigger under the hERP wordmark, the tenant's name in
+ * the caption style, a little muted, with a small drop-down arrow (board AppBar).
+ */
+
+.trigger {
+    gap: 0;
+    height: auto;
+    max-width: 180px;
+    margin-left: calc(-1 * var(--herp-space-0-5));
+    padding: 0 var(--herp-space-0-5);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    font-weight: var(--herp-text-caption-weight);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
+    opacity: 0.75;
+}
+
+.trigger:hover,
+.trigger:focus-visible {
+    opacity: 1;
+}
+
+.name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
