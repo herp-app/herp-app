@@ -7,7 +7,7 @@ import { loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } fr
 
 /**
  * @file Specs of reading an app's manifest and what it delivers at install (folders, migrations,
- * permissions, the actAsUser request, icon and release images).
+ * permissions, the actAsUser request, the public api request, icon and release images).
  *
  * The manifest is what an app *is*, so this is written against real files in a temp directory:
  * the whole point of the file is that it can be read without a build, and a mocked filesystem would
@@ -172,6 +172,34 @@ describe("appManifest", () => {
                 .toThrow(/actAsUser must be true or false — "yes" is neither/);
             expect(() => readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\nactAsUser: "true"\n` })))
                 .toThrow(/actAsUser must be true or false/);
+        });
+    });
+
+
+    describe("publicApi", () => {
+
+        it("reads the request for a public api with its prefix", () => {
+            expect(readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\npublicApi:\n  prefix: shop\n` })).publicApi).toEqual({ prefix: 'shop' });
+            expect(readManifest(appFolder({ 'manifest.yml': MANIFEST })).publicApi).toBeUndefined();
+        });
+
+        // The prefix becomes the first segment of a public address; one that is reserved for herp, or
+        // that herp Cloud could not route, must fail at the author's startup.
+        it("rejects a prefix that is malformed or reserved, and a publicApi without one", () => {
+            for (const prefix of ['_herp', 'api', 'apps', 'Shop', 'shop/']) {
+                expect(() => readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\npublicApi:\n  prefix: "${prefix}"\n` })))
+                    .toThrow(/publicApi.prefix/);
+            }
+            expect(() => readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\npublicApi: true\n` }))).toThrow(/publicApi/);
+        });
+
+        // Like actAsUser, the request rides inside the consented payload, so the operator's review covers it.
+        it("carries publicApi into the installation data only when asked for", () => {
+            const asking = appFolder({ 'manifest.yml': `${MANIFEST}\npublicApi:\n  prefix: shop\n` });
+            const silent = appFolder({ 'manifest.yml': MANIFEST });
+
+            expect(loadInstallationData(readManifest(asking), asking).publicApi).toEqual({ prefix: 'shop' });
+            expect(loadInstallationData(readManifest(silent), silent)).not.toHaveProperty('publicApi');
         });
     });
 

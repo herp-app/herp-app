@@ -117,6 +117,11 @@ export interface IApp extends IValues {
     /** The operator granted the manifest's actAsUser at the last install or update; written only by the core. */
     actAsUser?: boolean;
     /**
+     * The operator granted the manifest's public api at the last install or update: the prefix it is
+     * reachable under (`<slug>.cloud.herp.app/<prefix>/…`); written only by the core.
+     */
+    publicApiPrefix?: string;
+    /**
      * The manifest of a pending update, armed when the operator asked to see it.
      *
      * Kept apart from `installationChecksum` on purpose: that one records consent already given,
@@ -250,6 +255,8 @@ export interface IAppInstallationData {
     releases?: Array<IAppRelease>;
     /** The manifest's actAsUser, inside the consented payload; present only when true. */
     actAsUser?: boolean;
+    /** The manifest's public api request, inside the consented payload; present only when asked for. */
+    publicApi?: IAppPublicApi;
     /**
      * What the app says it is, as its manifest states it.
      *
@@ -335,4 +342,12 @@ export interface IAppTask {
     confirmDialogTitle?: string;
     confirmDialogText?: string;
     confirmDialogButtonText?: string;
+}
+
+/**
+ * An app's public api through herp Cloud: `<slug>.cloud.herp.app/<prefix>/<path>` reaches the app's
+ * `/apps/<app>/api/<path>`. The prefix follows `isCloudAppPrefix` (herp-types/cloud).
+ */
+export interface IAppPublicApi {
+    prefix: string;
 }

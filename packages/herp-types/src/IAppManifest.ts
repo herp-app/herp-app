@@ -1,5 +1,5 @@
 import type { HerpId } from "./general.js";
-import type { IAppInstallationData } from "./IApp.js";
+import type { IAppInstallationData, IAppPublicApi } from "./IApp.js";
 import type { IPermission } from "./IPermission.js";
 
 /**
@@ -184,6 +184,12 @@ export interface IAppManifest {
      * review; granted only by the operator.
      */
     actAsUser?: boolean;
+    /**
+     * Asks for a public api through herp Cloud: `<slug>.cloud.herp.app/<prefix>/…` reaches the app's
+     * own api. Asking, not taking: shown in the install and update review, granted by the operator,
+     * and only reachable while the instance's entitlement names the app.
+     */
+    publicApi?: IAppPublicApi;
     /**
      * The settings an administrator decides for this app. The schema travels with the package;
      * the values are kept by the core and edited by administrators only.

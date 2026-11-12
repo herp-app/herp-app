@@ -4,6 +4,7 @@ import type { IAppMigration } from "../IMigration.js";
 import type { IAppRelease } from "../IAppRelease.js";
 import type { IAppManifest } from "../IAppManifest.js";
 import { hidPattern } from "../hid/index.js";
+import { isCloudAppPrefix } from "../cloud/apps.js";
 
 /**
  * @file What an app says it is, read from the files it ships.
@@ -390,6 +391,25 @@ function assertActAsUser(manifest: IAppManifest, source: string): void {
 
 
 /**
+ * What `publicApi` has to look like: a mapping with a `prefix` that herp Cloud can route and that is
+ * not reserved for herp, or left out.
+ */
+function assertPublicApi(manifest: IAppManifest, source: string): void {
+    const value: unknown = manifest.publicApi;
+    if (value === undefined) {
+        return;
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error(`"${source}": publicApi must be a mapping with a prefix, e.g. "publicApi: {prefix: shop}".`);
+    }
+    const prefix: unknown = (value as { prefix?: unknown }).prefix;
+    if (typeof prefix !== 'string' || !isCloudAppPrefix(prefix)) {
+        throw new Error(`"${source}": publicApi.prefix "${String(prefix)}" is not usable — 1 to 32 lowercase letters, digits and inner hyphens, not starting with "_" and not a reserved name like "api" or "apps".`);
+    }
+}
+
+
+/**
  * Validate what a manifest says, whichever way its content was obtained.
  *
  * `source` only ever appears in the error messages — it is the path or image the content came from,
@@ -427,6 +447,7 @@ export function parseManifest(content: string, source: string): IAppManifest {
     }
     assertIngress(manifest, source);
     assertActAsUser(manifest, source);
+    assertPublicApi(manifest, source);
 
     return manifest;
 }
@@ -494,6 +515,7 @@ export function installationDataFromManifest(
         // Inside the consented payload, so the operator's review covers it; only when asked for, so
         // the digest of every app that does not ask stays what it was.
         ...(manifest.actAsUser === true ? { actAsUser: true } : {}),
+        ...(manifest.publicApi !== undefined ? { publicApi: { prefix: manifest.publicApi.prefix } } : {}),
     };
 }
 
