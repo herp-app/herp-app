@@ -274,7 +274,8 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
         && nodes.length === 0
         && configurationBundles.length === 0
         && migrations.length === 0
-        && data.actAsUser !== true;
+        && data.actAsUser !== true
+        && data.publicApi === undefined;
 
     if (deliversNothing) {
         return <Typography variant="body2" color="text.secondary">{t("This app does not deliver anything.")}</Typography>;
@@ -333,6 +334,15 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
                     <Typography variant="subtitle2" gutterBottom>{t("Acting as the user")}</Typography>
                     <Alert severity="warning">
                         {t("Every signed-in request to the app's api — from its pages and widgets, or from another app acting for the user — and each of its workflow nodes carries a short-lived token of that user: the app reads and writes data with that user's permissions. It cannot administer the installation, except through workflows it starts, which run as that user with all of their rights. The records it writes name that user.")}
+                    </Alert>
+                </Box>
+            )}
+
+            {data.publicApi !== undefined && (
+                <Box>
+                    <Typography variant="subtitle2" gutterBottom>{t("A public api through herp Cloud")}</Typography>
+                    <Alert severity="warning">
+                        {t("herp Cloud will reach this app's api from the internet under https://<slug>.cloud.herp.app/$prefix$/… — once this instance is connected and the subscription covers the app. Every call needs an api key with cloud access and runs with the rights of the key's user. You can move the prefix or take the public api away on the app's page.", { "$prefix$": data.publicApi.prefix })}
                     </Alert>
                 </Box>
             )}

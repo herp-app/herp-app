@@ -39,6 +39,7 @@ const AppManage = () => {
         {key: "installedVersion", label: "Installed Version", value: app.installedVersion ?? "not installed yet"},
         {key: "installed", label: "Installed", value: app.installed ? "Yes" : "No"},
         {key: "actAsUser", label: "Acts as user", value: app.actAsUser ? "Yes" : "No"},
+        {key: "publicApiPrefix", label: "Public API", value: app.publicApiPrefix ? `/${app.publicApiPrefix}` : "No"},
         {key: "host", label: "Host", value: app.host},
         {key: "port", label: "Port", value: app.port},
     ];

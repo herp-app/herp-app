@@ -16,11 +16,19 @@ import PublishedWithChangesIcon from "@mui/icons-material/PublishedWithChanges";
 import ReplayIcon from "@mui/icons-material/Replay";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import SettingsEthernetIcon from "@mui/icons-material/SettingsEthernet";
+import PublicIcon from "@mui/icons-material/Public";
 import Config from "../../../Config";
 import T, { useT } from "../../../components/translation/Translation";
 import { Modal } from "../../../app/modal/Modal";
 import AppInstallProgress from "./AppInstallProgress";
 import AppManagePorts, { formatPort, portsQueryKey } from "./AppManagePorts";
+import AppManagePublicApi from "./AppManagePublicApi";
+
+/**
+ * @file The lifecycle card of an app's manage page: the container the core runs (state, ports,
+ * start, stop, restart, redeploy), the public api herp Cloud reaches the app under, drift repair,
+ * and uninstall or removal.
+ */
 
 type LifecycleAction = "start" | "stop" | "restart" | "redeploy";
 
@@ -79,6 +87,9 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
         { enabled: Boolean(app.managed), refetchOnWindowFocus: false, retry: false },
     );
     const published = ports?.published ?? [];
+
+    // The public api the install review granted; any app may have one, managed or not.
+    const [publicApiOpen, setPublicApiOpen] = useState(false);
 
     // Drift repair.
     const [reapplying, setReapplying] = useState(false);
@@ -291,6 +302,38 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
                             onRedeploy={() => runContainerAction("redeploy")}
                         />
 
+                        <Divider sx={{ my: 2 }} />
+                    </>
+                )}
+
+                {/* Only for an app that holds a prefix: granting a public api is the install or
+                    update review's, so there is nothing to change for one that never got one. */}
+                {app.installed && app.publicApiPrefix && (
+                    <>
+                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
+                            <Box>
+                                <Typography variant="body2" color="text.secondary"><T>Public API</T></Typography>
+                                <Typography variant="body2">/{app.publicApiPrefix}</Typography>
+                            </Box>
+                            <Tooltip title={<T>herp Cloud reaches this app's api under this prefix. Move it to another one, or take the public api away.</T>}>
+                                <span>
+                                    <Button
+                                        variant="outlined"
+                                        size="small"
+                                        startIcon={<PublicIcon />}
+                                        onClick={() => setPublicApiOpen(true)}
+                                    >
+                                        {t("Change public API")}
+                                    </Button>
+                                </span>
+                            </Tooltip>
+                        </Box>
+                        <AppManagePublicApi
+                            app={app}
+                            open={publicApiOpen}
+                            onClose={() => setPublicApiOpen(false)}
+                            onChanged={onChanged}
+                        />
                         <Divider sx={{ my: 2 }} />
                     </>
                 )}
