@@ -20,6 +20,8 @@ import CloudStateStore from './CloudStateStore.js';
 import type { ICloudInstanceUnknownRecord, ICloudState } from './CloudStateStore.js';
 import CloudEnvelopeHandler from './tunnel/CloudEnvelopeHandler.js';
 import CloudTunnelService from './tunnel/CloudTunnelService.js';
+import { resolveCloudPublicApp } from './tunnel/publicApps.js';
+import AppService from '../apps/AppService.js';
 import type { ICloudTunnelTiming } from './tunnel/CloudTunnelService.js';
 
 /**
@@ -462,6 +464,8 @@ class CloudConnectService {
             scheduler,
             now: this._now,
             entitlementState: async () => (await this.getEntitlement()).state,
+            // Read per envelope: an app installed or a prefix changed after the tunnel came up counts at once.
+            publicApp: async (prefix) => resolveCloudPublicApp(AppService.getInstance().allApps, prefix, (await this.getEntitlement()).features),
         });
         this._tunnel = new CloudTunnelService({
             anchor,

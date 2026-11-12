@@ -1,11 +1,12 @@
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import nconf from 'nconf';
 import { buildRestApp } from '../../../../test/restHarness.js';
-import { CLOUD_TUNNEL_ROUTES, isCloudTunnelContentAccess, isCloudTunnelPath, isCloudTunnelRoute } from './tunnelRoutes.js';
+import { CLOUD_TUNNEL_ROUTES, isCloudTunnelAppPath, isCloudTunnelAppRoute, isCloudTunnelContentAccess, isCloudTunnelPath, isCloudTunnelRoute } from './tunnelRoutes.js';
 
 /**
  * @file Spec of the cloud tunnel's route allowlist: what passes, and what never does — the admin
- * plane, unauthenticated routes, app settings, local apps and every encoding trick.
+ * plane, unauthenticated routes, app settings, local apps and every encoding trick. An app's public
+ * prefix reaches only that app's api proxy route.
  */
 
 /** A concrete path of a route pattern, every parameter filled with `value`. */
@@ -43,6 +44,12 @@ describe('tunnelRoutes', () => {
             for (const route of CLOUD_TUNNEL_ROUTES) {
                 const response = await app.inject({ method: route.method, url: concrete(route.url) });
                 expect({ route: `${route.method} ${route.url}`, status: response.statusCode }).toEqual({ route: `${route.method} ${route.url}`, status: 401 });
+            }
+        });
+
+        it('include the app api proxy route a public prefix is routed to', () => {
+            for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const) {
+                expect(app.hasRoute({ method, url: '/apps/:app/api/*' })).toBe(true);
             }
         });
 
@@ -173,6 +180,25 @@ describe('tunnelRoutes', () => {
             expect(isCloudTunnelRoute('GET', '/:asset')).toBe(false);
             expect(isCloudTunnelRoute('GET', '/*')).toBe(false);
             expect(isCloudTunnelRoute('GET', undefined)).toBe(false);
+        });
+    });
+
+    describe('public app paths', () => {
+        it.each(['', '/orders', '/orders/42', '/a%20b'])('lets the rest %p through', (rest) => {
+            expect(isCloudTunnelAppPath(rest)).toBe(true);
+        });
+
+        it.each(['orders', '/', '/orders/', '//orders', '/a%2Fb', '/a%5Cb', '/a\\b', '/..', '/%2e%2e', '/a%00'])('refuses the rest %p', (rest) => {
+            expect(isCloudTunnelAppPath(rest)).toBe(false);
+        });
+
+        it('accepts only the api proxy route of the routed app', () => {
+            expect(isCloudTunnelAppRoute('/apps/:app/api/*', { app: 'gateway', '*': 'orders' }, 'gateway')).toBe(true);
+            expect(isCloudTunnelAppRoute('/apps/:app/api', { app: 'gateway' }, 'gateway')).toBe(true);
+            expect(isCloudTunnelAppRoute('/apps/:app/api/*', { app: 'mcp' }, 'gateway')).toBe(false);
+            expect(isCloudTunnelAppRoute('/apps/:app/ui/*', { app: 'gateway' }, 'gateway')).toBe(false);
+            expect(isCloudTunnelAppRoute('/api/users/info', {}, 'gateway')).toBe(false);
+            expect(isCloudTunnelAppRoute(undefined, { app: 'gateway' }, 'gateway')).toBe(false);
         });
     });
 });

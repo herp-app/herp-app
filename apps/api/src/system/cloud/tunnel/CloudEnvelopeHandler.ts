@@ -1,6 +1,6 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { CloudConnectEntitlementState } from 'herp-types';
-import { CLOUD_TUNNEL_BYTE_BUDGETS, CLOUD_TUNNEL_HOST, CLOUD_TUNNEL_LIMITS, cloudRequestTarget, parseCloudBearer } from 'herp-types/cloud';
+import { CLOUD_TUNNEL_BYTE_BUDGETS, CLOUD_TUNNEL_HOST, CLOUD_TUNNEL_LIMITS, cloudAppPrefixOf, cloudRequestTarget, isCloudAppPrefix, parseCloudBearer } from 'herp-types/cloud';
 import type { CloudRequestHeader, ICloudRequest, ICloudResponse } from 'herp-types/cloud';
 import CloudAuditLog from '../CloudAuditLog.js';
 import type { CloudAuditOutcome } from '../CloudAuditLog.js';
@@ -13,7 +13,7 @@ import CloudEnvelopeGuard, { CLOUD_ENVELOPE_HEADER, CLOUD_TUNNEL_REMOTE_ADDRESS 
 import type { ICloudEnvelopeContext } from './envelopeGuard.js';
 import { abandonInjectedResponse, readCloudResponse } from './responseMapper.js';
 import type { ICloudMappedResponse } from './responseMapper.js';
-import { isCloudTunnelPath } from './tunnelRoutes.js';
+import { isCloudTunnelAppPath, isCloudTunnelPath } from './tunnelRoutes.js';
 import { CloudTunnelError } from './tunnelErrors.js';
 
 /**
@@ -25,7 +25,8 @@ import { CloudTunnelError } from './tunnelErrors.js';
  * envelope guard; and the route's answer travels back as an envelope (responseMapper). A refusal
  * becomes a protocol error (tunnelErrors), and every outcome, without payload, goes to the tunnel
  * audit log. A request keeps its slot until its route has finished, also after its 30 s timeout was
- * answered.
+ * answered. A path that starts with the public prefix of an app (`/<prefix>/...`) is routed to that
+ * app's api proxy (`/apps/<app>/api/...`) and may reach nothing else.
  */
 
 /** Answers a `request` event: the socket's ack callback. */
@@ -47,6 +48,14 @@ export const CLOUD_ENTITLEMENT_READ_SPACING_MS = 10_000;
  */
 const ACK_FRAME_BYTES = 256;
 
+/** The installed app that holds a public prefix, as the tunnel routes to it. */
+export interface ICloudPublicApp {
+    /** The app's safe name, the `<app>` of its proxy route `/apps/<app>/api`. */
+    safeName: string;
+    /** Whether the subscription covers the app (the entitlement's `apps:<hid>`). */
+    entitled: boolean;
+}
+
 export interface ICloudEnvelopeHandlerOptions {
     /** The REST stack envelopes go into: `RestService.getInstance().server` in production. */
     server: Pick<FastifyInstance, 'inject'>;
@@ -60,6 +69,8 @@ export interface ICloudEnvelopeHandlerOptions {
      * without it, no envelope is refused for the entitlement.
      */
     entitlementState?: () => Promise<CloudConnectEntitlementState>;
+    /** The app that holds a public prefix, or undefined; without it, no prefix reaches an app. */
+    publicApp?: (prefix: string) => Promise<ICloudPublicApp | undefined>;
     /** The protocol's limits unless given; specs pass smaller ones. */
     maxInFlight?: number;
     requestTimeoutMs?: number;
@@ -105,6 +116,7 @@ class CloudEnvelopeHandler {
     private readonly _scheduler: ICloudScheduler;
     private readonly _now: () => number;
     private readonly _entitlementState?: () => Promise<CloudConnectEntitlementState>;
+    private readonly _publicApp?: (prefix: string) => Promise<ICloudPublicApp | undefined>;
     private readonly _maxInFlight: number;
     private readonly _requestTimeoutMs: number;
     private readonly _maxBodyBytes: number;
@@ -122,6 +134,7 @@ class CloudEnvelopeHandler {
         this._scheduler = options.scheduler ?? systemCloudScheduler;
         this._now = options.now ?? Date.now;
         this._entitlementState = options.entitlementState;
+        this._publicApp = options.publicApp;
         this._maxInFlight = options.maxInFlight ?? CLOUD_TUNNEL_LIMITS.maxInFlight;
         this._requestTimeoutMs = options.requestTimeoutMs ?? CLOUD_TUNNEL_LIMITS.requestTimeoutMs;
         this._maxBodyBytes = options.maxBodyBytes ?? CLOUD_TUNNEL_LIMITS.maxBodyBytes;
@@ -162,15 +175,26 @@ class CloudEnvelopeHandler {
         }
         trace.request = request;
         trace.keyId = parseCloudBearer(request.headers.authorization)?.keyId;
+        let routed: ICloudRequest = request;
+        let app: string | undefined;
         if (!isCloudTunnelPath(request.method, request.path)) {
-            refuse(new CloudTunnelError('path-not-allowed', 'This path is not reachable through herp Cloud.'));
-            return;
+            const publicRoute = await this._publicRoute(request.path);
+            if (publicRoute === undefined) {
+                refuse(new CloudTunnelError('path-not-allowed', 'This path is not reachable through herp Cloud.'));
+                return;
+            }
+            if (!publicRoute.app.entitled) {
+                refuse(new CloudTunnelError('subscription-required', "The instance's herp Cloud subscription does not cover this app."));
+                return;
+            }
+            routed = { ...request, path: publicRoute.path };
+            app = publicRoute.app.safeName;
         }
         if (request.via === undefined && await this._consumersRefused()) {
             refuse(new CloudTunnelError('subscription-required', "The instance's herp Cloud subscription has run out."));
             return;
         }
-        const target = cloudRequestTarget(request);
+        const target = cloudRequestTarget(routed);
         const bridged = bridgeCloudBearer(request.method, target, request.headers.authorization);
         if (!bridged) {
             refuse(new CloudTunnelError('bearer-invalid', 'The request carries no Bearer api key (Authorization: Bearer <keyId>.<secret>).'));
@@ -183,7 +207,12 @@ class CloudEnvelopeHandler {
             return;
         }
 
-        const ticket = this._guard.open({ id: request.id, keyId: bridged.keyId, ...(request.via !== undefined ? { via: request.via } : {}) });
+        const ticket = this._guard.open({
+            id: request.id,
+            keyId: bridged.keyId,
+            ...(request.via !== undefined ? { via: request.via } : {}),
+            ...(app !== undefined ? { app } : {}),
+        });
         trace.context = ticket.context;
         let injected: LightMyRequestResponse | undefined;
         let sent = 0;
@@ -232,6 +261,20 @@ class CloudEnvelopeHandler {
             ticket.close();
             this._budget.settle(reserved, sent);
         }
+    }
+
+    /**
+     * The app and its api path for a path that starts with a public prefix, or undefined. Reserved
+     * names (`api`, `apps`, ...) are never a prefix, so the core's own routes and the direct proxy
+     * path never reach the lookup. A lookup that fails routes nowhere.
+     */
+    private async _publicRoute(path: string): Promise<{ app: ICloudPublicApp; path: string } | undefined> {
+        const split = cloudAppPrefixOf(path);
+        if (!this._publicApp || split === undefined || !isCloudAppPrefix(split.prefix) || !isCloudTunnelAppPath(split.rest)) {
+            return undefined;
+        }
+        const app = await this._publicApp(split.prefix).catch((): undefined => undefined);
+        return app !== undefined ? { app, path: `/apps/${app.safeName}/api${split.rest}` } : undefined;
     }
 
     /** Acks once and audits once; an ack whose socket is gone is dropped. */

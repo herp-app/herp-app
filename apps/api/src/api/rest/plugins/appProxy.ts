@@ -14,7 +14,8 @@ import { mintUserToken, PROXY_USER_TOKEN_TTL_SECONDS } from "../../../system/app
  * the app up per request, keeps the user's core credentials from the app, and refuses what must
  * not reach the app through it (see proxyRefusal). The authenticated user travels as
  * x-herp-caller and, on the api kind for an app granted actAsUser, as a short-lived user token
- * minted for the routed record.
+ * minted for the routed record. A request herp Cloud routed by the app's public prefix tells the app
+ * that prefix in x-forwarded-prefix.
  */
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
@@ -33,6 +34,8 @@ export interface AppUpstream {
     port?: number | string;
     /** The task and node paths the app registered. The core calls them on the app's port, never through the proxy. */
     corePaths?: string[];
+    /** The public api prefix the operator granted the app, under which herp Cloud reaches its api. */
+    publicApiPrefix?: string;
 }
 
 /** Where the proxy looks an app up — the app service, or a fake in a spec. */
@@ -164,7 +167,8 @@ function lookupInAppService(): AppLookup {
         const corePaths = (app.endpoints ?? [])
             .flatMap((endpoint) => [endpoint.task?.path, endpoint.node?.path])
             .filter((path): path is string => typeof path === "string" && path.length > 0);
-        return { hid: app._hid.toString(), name: app.name, host: app.host, port: app.port, corePaths };
+        const publicApiPrefix = typeof app.values.publicApiPrefix === "string" ? app.values.publicApiPrefix : undefined;
+        return { hid: app._hid.toString(), name: app.name, host: app.host, port: app.port, corePaths, ...(publicApiPrefix ? { publicApiPrefix } : {}) };
     };
 }
 
@@ -243,11 +247,16 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
                     // for the record this request is routed to — getUpstream looks up the same one.
                     const target = kind === "api" ? lookup((req as AppRequest).params.app) : undefined;
                     const userToken = target ? mintToken(target.hid, req.User, delegationExpiryOf(req.credential)) : undefined;
+                    // A request herp Cloud routed by the app's public prefix reached the app under
+                    // that prefix, so links and api docs the app builds must use it.
+                    const routedPrefix = target?.publicApiPrefix !== undefined && req.cloudEnvelope?.app === (req as AppRequest).params.app
+                        ? `/${target.publicApiPrefix}`
+                        : undefined;
                     return {
                         ...forwarded,
                         "x-forwarded-host": req.headers.host ?? "",
                         "x-forwarded-proto": req.protocol ?? "http",
-                        "x-forwarded-prefix": `/apps/${(req as AppRequest).params.app}/${kind}`,
+                        "x-forwarded-prefix": routedPrefix ?? `/apps/${(req as AppRequest).params.app}/${kind}`,
                         host: req.headers.host ?? headers.host,
                         ...(caller ? { [APP_CALLER_HEADER]: caller } : {}),
                         ...(userToken ? { [APP_USER_TOKEN_HEADER]: userToken } : {}),

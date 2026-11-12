@@ -7,8 +7,13 @@ import { ManualScheduler } from '../../../../test/manualScheduler.js';
 import CloudAuditLog from '../CloudAuditLog.js';
 import type { ICloudAuditEntry } from '../CloudAuditLog.js';
 import CloudEnvelopeHandler, { CLOUD_ENTITLEMENT_READ_SPACING_MS } from './CloudEnvelopeHandler.js';
-import type { ICloudEnvelopeHandlerOptions } from './CloudEnvelopeHandler.js';
+import type { ICloudEnvelopeHandlerOptions, ICloudPublicApp } from './CloudEnvelopeHandler.js';
 import CloudEnvelopeGuard, { CLOUD_ENVELOPE_HEADER, CLOUD_TUNNEL_REMOTE_ADDRESS } from './envelopeGuard.js';
+
+/**
+ * @file Spec of the envelope handler against a small REST server: parsing, the allowlist, the
+ * public app prefixes, the entitlement gate, the Bearer bridge, the inject and the limits.
+ */
 
 const KEY_ID = '0123456789abcdef01234567';
 const SECRET = 'aB3$%&/?!xY9zQ.w=k';
@@ -101,6 +106,13 @@ describe('CloudEnvelopeHandler', () => {
             return { data: [], length: 0 };
         });
         server.get('/api/cloud/status', async () => ({ leaked: true }));
+        // Stands in for the app proxy: it reads the envelope's mark like the guard does, so a spec
+        // sees which app the handler marked.
+        server.all('/apps/:app/api*', async (request) => {
+            record(request);
+            const admission = CloudEnvelopeGuard.getInstance().admit(request.headers[CLOUD_ENVELOPE_HEADER], request.ip);
+            return { app: admission.kind === 'tunnel' ? admission.context.app : undefined };
+        });
         await server.ready();
     });
 
@@ -265,6 +277,62 @@ describe('CloudEnvelopeHandler', () => {
 
             expect(audit.events.map((event) => event.variant)).toEqual(['warning', 'info']);
             expect(audit.events[0].message).toContain('expired');
+        });
+    });
+
+    describe('public app prefixes', () => {
+        const gateway: ICloudPublicApp = { safeName: 'gateway', entitled: true };
+        const publicApp = async (prefix: string): Promise<ICloudPublicApp | undefined> => {
+            lookedUp.push(prefix);
+            return { shop: gateway, blog: { safeName: 'blog', entitled: false } }[prefix];
+        };
+        let lookedUp: Array<string>;
+        beforeEach(() => {
+            lookedUp = [];
+        });
+
+        it('routes /<prefix>/<path> to the api of the app that holds the prefix, signed for that target', async () => {
+            const handler = handlerWith({ publicApp });
+            const request = envelope({ method: 'POST', path: '/shop/orders/42', query: 'x=1', headers: { authorization: BEARER, 'content-type': 'application/json' }, body: Buffer.from('{}') });
+            const response = await send(handler, request).acked;
+
+            expect(response.status).toBe(200);
+            expect(JSON.parse(Buffer.from(response.body ?? new Uint8Array()).toString('utf8'))).toEqual({ app: 'gateway' });
+            expect(seen.map((reached) => reached.url)).toEqual(['/apps/gateway/api/orders/42?x=1']);
+            expect(seen[0].headers.authorization).toMatch(/^Signature keyId="0123456789abcdef01234567"/);
+            // The audit keeps the path the consumer asked for.
+            expect(audit.entries[0]).toMatchObject({ method: 'POST', path: '/shop/orders/42', outcome: 'answered' });
+        });
+
+        it('routes the bare prefix to the root of the app api', async () => {
+            await send(handlerWith({ publicApp }), envelope({ path: '/shop' })).acked;
+            expect(seen.map((reached) => reached.url)).toEqual(['/apps/gateway/api']);
+        });
+
+        it.each([
+            ['an unknown prefix', '/nope/orders', 404, 'path-not-allowed'],
+            ['the app proxy itself', '/apps/gateway/api/orders', 404, 'path-not-allowed'],
+            ['a reserved prefix', '/docs/orders', 404, 'path-not-allowed'],
+            ['an encoded slash after the prefix', '/shop/a%2Fb', 404, 'path-not-allowed'],
+            ['a dot segment after the prefix', '/shop/../api/users/info', 400, 'envelope-invalid'],
+            ['an app the subscription does not cover', '/blog/posts', 402, 'subscription-required'],
+        ])('refuses %s', async (_label, path, status, code) => {
+            const response = await send(handlerWith({ publicApp }), envelope({ path })).acked;
+            expect(response.status).toBe(status);
+            expect(errorOf(response).code).toBe(code);
+            expect(seen).toHaveLength(0);
+        });
+
+        it('asks for no app on core paths and reserved prefixes', async () => {
+            const handler = handlerWith({ publicApp });
+            await send(handler, envelope({ path: '/api/users/info' })).acked;
+            await send(handler, envelope({ path: '/apps/gateway/api/orders' })).acked;
+            expect(lookedUp).toEqual([]);
+        });
+
+        it('reaches no app without a lookup', async () => {
+            const response = await send(handlerWith(), envelope({ path: '/shop/orders' })).acked;
+            expect(errorOf(response).code).toBe('path-not-allowed');
         });
     });
 

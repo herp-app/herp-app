@@ -28,6 +28,11 @@ export interface ICloudEnvelopeContext {
     readonly keyId: string;
     /** The central service the envelope comes from; absent for a consumer's request. */
     readonly via?: string;
+    /**
+     * The app (its safe name) a public prefix routed the envelope to; only that app's api proxy
+     * route may answer it. Absent for an envelope to the core's own routes.
+     */
+    readonly app?: string;
     /** The caller, once the guard let it through to the route. */
     userHid?: string;
     /** The guard's own refusal, when it answered in place of the route. */

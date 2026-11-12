@@ -10,7 +10,8 @@ import type User from '../../../system/user/User.js';
  * installed or moved after boot), the core credentials it never forwards (login cookies, bearer
  * tokens, an app's signature, client-sent caller and user-token headers), the caller header, and the
  * user token minted for exactly the routed record — on the api kind only, capped by the token a
- * delegated request came with — and the ui kind refusing writes and the app's core routes.
+ * delegated request came with — and the ui kind refusing writes and the app's core routes. A
+ * request herp Cloud routed by an app's public prefix tells the app that prefix as its own.
  */
 
 // The proxy's error path logs through the system log service, which needs the whole
@@ -79,6 +80,9 @@ describe('app proxy', () => {
             if (typeof delegatedExpiry === 'string') {
                 request.credential = { kind: 'delegated', app: CALLING_APP_HID, expiresAt: Number(delegatedExpiry) };
             }
+            // Stands in for the cloud envelope guard, which marks a request a public prefix routed.
+            const envelopeApp = request.headers['x-test-envelope-app'];
+            if (typeof envelopeApp === 'string') request.cloudEnvelope = { id: 'envelope', keyId: 'key', app: envelopeApp };
             done();
         });
         // Like mintUserToken: nothing without a user or for a record without the grant.
@@ -110,6 +114,14 @@ describe('app proxy', () => {
         const api = await fastify.inject({ method: 'POST', url: '/apps/ordermanagement-herp-app/api/price-provider', payload: { probe: true } });
         expect(api.statusCode).toBe(200);
         expect(api.json()).toEqual({ path: '/api/price-provider', prefix: '/apps/ordermanagement-herp-app/api', caller: null });
+    });
+
+    it('tells the app its public prefix on a request herp Cloud routed to it, and its proxy path otherwise', async () => {
+        apps.set('gateway-herp-app', { hid: ORDERS_HID, name: 'gateway.herp.app', host: '127.0.0.1', port: app.port, publicApiPrefix: 'shop' });
+        const routed = await fastify.inject({ method: 'GET', url: '/apps/gateway-herp-app/api/orders', headers: { 'x-test-envelope-app': 'gateway-herp-app' } });
+        expect(routed.json()).toMatchObject({ path: '/api/orders', prefix: '/shop' });
+        const local = await fastify.inject({ method: 'GET', url: '/apps/gateway-herp-app/api/orders' });
+        expect(local.json()).toMatchObject({ prefix: '/apps/gateway-herp-app/api' });
     });
 
     it('forwards the authenticated user under its own header and drops what a client claimed', async () => {

@@ -30,7 +30,7 @@ import CloudConnectService from "../CloudConnectService.js";
 import CloudIdentityService from "../CloudIdentityService.js";
 import CloudStateStore from "../CloudStateStore.js";
 import CloudEnvelopeHandler from "./CloudEnvelopeHandler.js";
-import type { ICloudEnvelopeHandlerOptions } from "./CloudEnvelopeHandler.js";
+import type { ICloudEnvelopeHandlerOptions, ICloudPublicApp } from "./CloudEnvelopeHandler.js";
 import CloudEnvelopeGuard, { CLOUD_ENVELOPE_HEADER, CLOUD_TUNNEL_REMOTE_ADDRESS } from "./envelopeGuard.js";
 
 /**
@@ -415,6 +415,47 @@ describe("herp Cloud envelopes through the REST stack", () => {
             }
             // An ordinary local request is not touched.
             expect((await signedInject(app, paula.key, "GET", "/api/users/info")).statusCode).toBe(200);
+        });
+    });
+
+    describe("public app prefixes", () => {
+        const gateway = async (prefix: string): Promise<ICloudPublicApp | undefined> => (prefix === "shop" ? { safeName: "gateway", entitled: true } : undefined);
+
+        it("routes a prefix to the app api proxy, past the guard and the auth, as the key's user", async () => {
+            const response = await through(envelopeFor(paulaCloudKey, "GET", "/shop/orders"), handlerWith({ publicApp: gateway }));
+            // No app "gateway" runs here: the proxy itself answers, so the request got past the guard.
+            expect(response.status).toBe(404);
+            expect(jsonOf<{ message: string }>(response).message).toBe('No app "gateway" is installed.');
+            const [line] = await auditLines();
+            expect(reached.map((entry) => [entry.url, entry.userHid])).toEqual([["/apps/gateway/api/orders", paula.hid]]);
+            expect(line).toMatchObject({ method: "GET", path: "/shop/orders", status: 404, outcome: "answered" });
+        });
+
+        it("lets an envelope routed to one app reach neither another app nor the core", async () => {
+            for (const [method, url] of [["GET", "/apps/mcp/api/tools"], ["GET", "/apps/gateway/ui/index.html"], ["GET", "/api/users/info"]] as const) {
+                const ticket = CloudEnvelopeGuard.getInstance().open({ id: randomUUID(), keyId: paulaCloudKey.keyId, app: "gateway" });
+                try {
+                    const response = await app.inject({ method, url, remoteAddress: CLOUD_TUNNEL_REMOTE_ADDRESS, headers: { [CLOUD_ENVELOPE_HEADER]: ticket.header } });
+                    expect({ url, status: response.statusCode, code: response.json<ICloudErrorBody>().code }).toEqual({ url, status: 404, code: "path-not-allowed" });
+                } finally {
+                    ticket.close();
+                }
+            }
+        });
+
+        it("keeps the app api proxy closed to an envelope no prefix routed", async () => {
+            const ticket = CloudEnvelopeGuard.getInstance().open({ id: randomUUID(), keyId: paulaCloudKey.keyId });
+            try {
+                const response = await app.inject({ method: "GET", url: "/apps/gateway/api/orders", remoteAddress: CLOUD_TUNNEL_REMOTE_ADDRESS, headers: { [CLOUD_ENVELOPE_HEADER]: ticket.header } });
+                expect(response.json<ICloudErrorBody>().code).toBe("path-not-allowed");
+            } finally {
+                ticket.close();
+            }
+        });
+
+        it("still refuses an administrator's key on an app", async () => {
+            const response = await through(envelopeFor(admin.key, "GET", "/shop/orders"), handlerWith({ publicApp: gateway }));
+            expect(response.status).toBe(403);
         });
     });
 
