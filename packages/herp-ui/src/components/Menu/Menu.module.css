@@ -59,13 +59,13 @@
     }
 
     .item[data-selected] {
-        background-color: var(--herp-color-primary-tint);
+        background-color: var(--herp-color-selected-tint);
         color: var(--herp-color-primary-text);
         font-weight: var(--herp-text-body-strong-weight);
     }
 
     .item[data-selected][data-highlighted] {
-        background-color: var(--herp-color-primary-tint);
+        background-color: var(--herp-color-selected-tint);
         box-shadow: none;
         outline: 2px solid var(--herp-color-focus-ring);
         outline-offset: -2px;

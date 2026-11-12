@@ -117,10 +117,14 @@
         outline-offset: 2px;
     }
 
-    .root[data-selected] {
+    /* The kit's selected look (as Menu and List): tint, accent text, weight 500. The outlined
+       selector is listed so it wins over the outlined chip's own text colour above. */
+    .root[data-selected],
+    .root[data-variant="outlined"][data-selected] {
         border-color: transparent;
-        background-color: var(--herp-color-primary-tint);
+        background-color: var(--herp-color-selected-tint);
         color: var(--herp-color-primary-text);
+        font-weight: var(--herp-text-body-strong-weight);
     }
 
     .root[data-disabled] {

@@ -105,6 +105,7 @@
     --herp-color-success-text: #2e7d32;
     --herp-color-primary-fill-hover: #5aa9cf;
     --herp-color-primary-tint: rgba(34, 114, 158, 0.06);
+    --herp-color-selected-tint: rgba(34, 114, 158, 0.1);
     --herp-color-error-fill: #d32f2f;
     --herp-color-on-error: #ffffff;
     --herp-color-error-fill-hover: #b71c1c;
@@ -182,6 +183,7 @@
     --herp-color-success-text: #66bb6a;
     --herp-color-primary-fill-hover: #8fcbe6;
     --herp-color-primary-tint: rgba(143, 203, 230, 0.12);
+    --herp-color-selected-tint: rgba(143, 203, 230, 0.18);
     --herp-color-error-fill: #f6685e;
     --herp-color-on-error: rgba(0, 0, 0, 0.87);
     --herp-color-error-fill-hover: #f88078;

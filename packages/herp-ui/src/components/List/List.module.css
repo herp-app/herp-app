@@ -83,14 +83,14 @@
     }
 
     .button[data-selected] {
-        background-color: var(--herp-color-primary-tint);
+        background-color: var(--herp-color-selected-tint);
         color: var(--herp-color-primary-text);
         font-weight: var(--herp-text-body-strong-weight);
     }
 
     @media (hover: hover) {
         .button[data-selected]:hover:not([data-disabled]) {
-            background-color: var(--herp-color-primary-tint);
+            background-color: var(--herp-color-selected-tint);
         }
     }
 

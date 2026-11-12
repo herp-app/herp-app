@@ -140,6 +140,8 @@ export const herpTokens = {
                 /** Button and IconButton tones: fill, text on the fill, fill on hover, tint behind text on hover. */
                 primaryFillHover: "#5aa9cf",
                 primaryTint: "rgba(34, 114, 158, 0.06)",
+                /** The selected look (filter chip, menu / list entry): ground behind primaryText, weight 500. */
+                selectedTint: "rgba(34, 114, 158, 0.1)",
                 errorFill: "#d32f2f",
                 onError: "#ffffff",
                 errorFillHover: "#b71c1c",
@@ -201,6 +203,7 @@ export const herpTokens = {
                 successText: "#66bb6a",
                 primaryFillHover: "#8fcbe6",
                 primaryTint: "rgba(143, 203, 230, 0.12)",
+                selectedTint: "rgba(143, 203, 230, 0.18)",
                 errorFill: "#f6685e",
                 onError: "rgba(0, 0, 0, 0.87)",
                 errorFillHover: "#f88078",
