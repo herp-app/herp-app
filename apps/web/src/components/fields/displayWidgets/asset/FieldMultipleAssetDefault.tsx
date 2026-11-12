@@ -1,12 +1,12 @@
 import type { DisplayLabelMode, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from "herp-types";
 import { useState } from "react";
-import { Box } from "@mui/material";
 import { getHid } from "../../../../utils/helper";
 import { FieldDisplayLabel, resolveDisplayLabel } from "../FieldDisplayLabel";
 import AssetThumb from "../../../assets/AssetThumb";
 import AssetViewer from "../../../assets/AssetViewer";
 import AssetClickArea from "./AssetClickArea";
 import { tileSizePx } from "../../../assets/assetUtils";
+import styles from "./FieldAssetDisplays.module.css";
 
 interface IFieldMultipleAssetDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -29,11 +29,11 @@ function FieldMultipleAssetDefault(props: IFieldsDisplayWidgetProps<Array<string
 
     return <FieldDisplayLabel field={field} hasValue={items.length > 0} mode={labelMode}>
         <AssetClickArea>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+            <div className={styles.gallery}>
                 {items.map((item, index) => (
                     <AssetThumb key={`${getHid(item)}-${index}`} asset={item} size={size} onClick={() => setViewer(item)} />
                 ))}
-            </Box>
+            </div>
             {viewer && (
                 <AssetViewer asset={viewer} open={!!viewer} onClose={() => setViewer(undefined)} />
             )}
