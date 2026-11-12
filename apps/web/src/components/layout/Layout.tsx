@@ -12,6 +12,7 @@ import LayoutMessage from './LayoutMessage';
 import LayoutTimeline from '../timeline/LayoutTimeline';
 import LayoutVersions from '../versions/LayoutVersions';
 import LayoutUsages from '../usages/LayoutUsages';
+import LayoutRecordInfo from '../recordInfo/LayoutRecordInfo';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -30,7 +31,7 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * the layout renderer, resolving each slot mapping to its element renderer (fields with their
  * per-placement widget — the read widget `displayWidget` first on display hosts — field-design and
  * label-placement overrides, embedded layouts, text, displays, views, badges, messages, timelines,
- * versions, usages) under the layout's visibility rules. Non-field content and code-supplied slot
+ * versions, usages, record info) under the layout's visibility rules. Non-field content and code-supplied slot
  * overrides get a presentation boundary, so the host's field design and label placement never leak
  * into them (they keep the enclosing field's framing, as before). Field placements keep their
  * element props referentially stable, so a layout re-render does not defeat `React.memo` on the
@@ -221,6 +222,11 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         const usages = slot.element.usages;
         if (!usages) return undefined;
         return <LayoutUsages title={usages.title} />;
+    },
+    recordInfo: ({ slot }) => {
+        const recordInfo = slot.element.recordInfo;
+        if (!recordInfo) return undefined;
+        return <LayoutRecordInfo title={recordInfo.title} />;
     },
 };
 
