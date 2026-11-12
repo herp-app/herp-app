@@ -25,6 +25,13 @@ export function RelativeTime({ ts, storageKey }: { ts: string; storageKey?: stri
     return <ToggleableDate date={date} storageKey={storageKey} defaultMode="relative" />;
 }
 
+/** Material Icons name of a version action, for the activity entries. */
+export function actionIconName(action: VersionAction): string {
+    if (action === "create") return "add_circle_outline";
+    if (action === "delete") return "delete_outline";
+    return "edit";
+}
+
 export function actionIcon(action: VersionAction) {
     const sx = { fontSize: 18 };
     if (action === "create") return <AddCircleOutline color="success" sx={sx} />;
