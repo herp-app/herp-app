@@ -120,17 +120,19 @@ describe("validateBlocks", () => {
         assert.deepEqual(validateBlocks(blocks), []);
     });
 
-    it("warns about what an e-mail cannot read, and refuses what it cannot draw", () => {
+    it("warns about what an e-mail cannot read, and accepts markdown in an e-mail", () => {
         const issues = validateBlocks(raw([
             { type: "text", value: "x", className: "small" },
             { type: "table", repeat: "{{context(record:/rows;)}}", rowClass: "{{context(item:/type;)}}", columns: [] },
             { type: "markdown", body: "# x" },
+            { type: "markdown", body: "x", className: "intro" },
         ]), { target: "mail" });
         assert.deepEqual(issues.map((issue) => [issue.severity, issue.code, issue.path]), [
             ["warning", "ignored", "blocks[0].className"],
             ["warning", "ignored", "blocks[1].rowClass"],
-            ["error", "notForTarget", "blocks[2]"],
+            ["warning", "ignored", "blocks[3].className"],
         ]);
+        assert.deepEqual(validateBlocks([{ type: "markdown", body: "{{context(reply:/text;)}}" }], { target: "mail" }), []);
         assert.equal(validateBlocks([{ type: "button", label: "Ansehen", href: "https://example.org" }], { target: "pdf" })[0]?.code, "notForTarget");
     });
 

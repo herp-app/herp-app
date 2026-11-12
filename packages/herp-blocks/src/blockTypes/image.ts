@@ -4,7 +4,7 @@ import { blockBase } from "./base.js";
 
 /**
  * @file Block type "image": one picture from an asset, with fallbacks for an
- * asset that is empty or unreadable.
+ * asset that is empty or unreadable. An e-mail can draw it round.
  */
 
 export const image = {
@@ -19,5 +19,6 @@ export const image = {
         width: { kind: "number", unit: "mm", min: 0, label: "Width" },
         height: { kind: "number", unit: "mm", min: 0, label: "Height" },
         preview: { kind: "boolean", label: "Use the preview image" },
+        round: { kind: "boolean", label: "Round", description: "Drawn as a circle, like an avatar.", targets: ["mail"] },
     },
 } as const satisfies IBlockTypeDef<IImageBlock>;
