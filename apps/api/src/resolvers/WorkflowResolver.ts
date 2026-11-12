@@ -104,7 +104,7 @@ class WorkflowResolver {
         if (!bundle) return;
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionService.createPermission({
-            label: `Permission to execute all workflows of bundle {{t(${bundle.name}}}`,
+            label: `Permission to execute all workflows of bundle {{t(${bundle.name})}}`,
             type: "allow",
             schema: `${WORKFLOW_SCHEMA}__${bundle.name}`,
             actions: ["execute"],

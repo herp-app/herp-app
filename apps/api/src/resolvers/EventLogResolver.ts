@@ -232,7 +232,7 @@ class EventLogResolver {
             return known;
         }
         const permissionRead = PermissionService.getInstance().createPermission({
-            label: `Read Content {{t(${entityName}}}`,
+            label: `Read Content {{t(${entityName})}}`,
             type: "allow",
             schema: type,
             actions: ["read"],

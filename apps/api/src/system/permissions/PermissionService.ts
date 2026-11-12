@@ -120,19 +120,19 @@ class PermissionService {
             // All contents have same context
             permissionSchema = "content";
             fields = [bundle.name, schema.entity];
-            label = `Permission for the Content  {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`;
+            label = `Permission for the Content {{t(${schema.entity})}} of bundle {{t(${bundle.name})}}`;
             return this.createPermission({label, schema: permissionSchema, type: "allow", fields, actions});
         } else if (schema instanceof SchemaStarter && typeFamilyOf(schema.name) === FIELD_TYPE_ROOT) {
             // all fields has same context
             permissionSchema = "field";
             fields = [];
-            label = `Permission for the Field {{t(${schema.name}}}`;
+            label = `Permission for the Field {{t(${schema.name})}}`;
             return this.createPermission({label, schema: permissionSchema, type: "allow", fields, actions});
         } else if (schema instanceof Schema) {
             const hidField = schema.getDefinition()._hid;
             if (isOfType<IFieldHid>(hidField, "idType")) {
                 permissionSchema = hidField.idType.toLowerCase();
-                label = `Permission for {{t(${hidField.idType}}}`;
+                label = `Permission for {{t(${hidField.idType})}}`;
             }
         }
 

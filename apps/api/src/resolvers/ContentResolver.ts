@@ -323,7 +323,7 @@ class ContentResolver {
         const bundle = BundleService.getInstance().getBundleByName(schema.bundle);
         const permission = PermissionService.getInstance().createPermission({
             // @todo resolve entity and bundle to put label into the string instead of machine name.
-            label: `Permissions for {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
+            label: `Permissions for {{t(${schema.entity})}} of bundle {{t(${bundle.name})}}`,
             type: "allow",
             schema: contentTypeOf(bundle.name, schema.entity),
             // `bulkOperations` gates editing MANY entries at once (on top of `update`).
@@ -335,7 +335,7 @@ class ContentResolver {
         // The bundle level of the chain: PermissionChecker matches a role's schema as a prefix,
         // so `Content__<bundle>` covers every entity of the bundle.
         permissionService.register(PermissionService.getInstance().createPermission({
-            label: `Permissions for all content of bundle {{t(${bundle.name}}}`,
+            label: `Permissions for all content of bundle {{t(${bundle.name})}}`,
             type: "allow",
             schema: joinType(CONTENT_TYPE_ROOT, bundle.name),
             actions: CONTENT_ACTIONS,
@@ -344,7 +344,7 @@ class ContentResolver {
         eachFieldDeep(schema, (path, fieldName, field) => {
             const permissionPerField = PermissionService.getInstance().createPermission({
                 // @todo resolve entity and bundle to put label into the string instead of machine name.
-                label: `Permissions for the Field {{t(${field.label})}} {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
+                label: `Permissions for the Field {{t(${field.label})}} {{t(${schema.entity})}} of bundle {{t(${bundle.name})}}`,
                 type: "allow",
                 schema: contentTypeOf(bundle.name, schema.entity),
                 fields: path,
@@ -671,7 +671,7 @@ class ContentResolver {
     /** Reading the entries of a type. */
     private _readPermission(bundleName: string, entity: string) {
         return PermissionService.getInstance().createPermission({
-            label: `Read Content {{t(${entity}}}`,
+            label: `Read Content {{t(${entity})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: ["read"],
@@ -682,7 +682,7 @@ class ContentResolver {
      *  `bulkOperations` — or `all` — on the type. */
     private _bulkPermission(bundleName: string, entity: string, action: BulkOperationAction = "update") {
         return PermissionService.getInstance().createPermission({
-            label: `Bulk ${action} on {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            label: `Bulk ${action} on {{t(${entity})}} of bundle {{t(${bundleName})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: [action === "delete" ? "delete" : "update", "bulkOperations"],
@@ -719,7 +719,7 @@ class ContentResolver {
         // one carrying every offered path. Plain `update` here, like the update
         // itself — a field-level disallow is declared for that action.
         const permissionUpdate = PermissionService.getInstance().createPermission({
-            label: `Update Content {{t(${entity}}}`,
+            label: `Update Content {{t(${entity})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: ["update"]
@@ -789,7 +789,7 @@ class ContentResolver {
             // the records as the caller reads them (see readerFor); credentials the service strips
             // itself.
             const writePermission = PermissionService.getInstance().createPermission({
-                label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+                label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundleName})}}`,
                 type: "allow",
                 schema: contentTypeOf(bundleName, entity),
                 actions: [action === "delete" ? "delete" : "update"],
@@ -1036,7 +1036,7 @@ class ContentResolver {
         const populate: Populate = {level: populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
 
         const permissionRead = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
+            label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundle})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: ["read"]
@@ -1163,7 +1163,7 @@ class ContentResolver {
             content.tenant = tenant;
         }
         const permissionCreate = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundleName})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: ["create"]
@@ -1334,7 +1334,7 @@ class ContentResolver {
         const {user, bundle, entity, id, content, tenant, requestedSkipVersion} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionUpdate = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundleName})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: ["update"]
@@ -1496,7 +1496,7 @@ class ContentResolver {
             return;
         }
         const permissionDelete = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundleName})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: ["delete"]
@@ -1509,7 +1509,7 @@ class ContentResolver {
         const {user, bundle, entity, id, tenant} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionDelete = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
+            label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundle})}}`,
             type: "allow",
             schema: contentTypeOf(bundleName, entity),
             actions: ["delete"]

@@ -40,11 +40,11 @@ abstract class ModulePermissionResolver<Action extends string> {
             bundles.add(schema.bundle);
             register(
                 joinType(this.root, schema.bundle, schema.entity),
-                `${this.root} permissions for {{t(${schema.entity}}} of bundle {{t(${schema.bundle}}}`,
+                `${this.root} permissions for {{t(${schema.entity})}} of bundle {{t(${schema.bundle})}}`,
             );
         }
         for (const bundle of bundles) {
-            register(joinType(this.root, bundle), `${this.root} permissions for bundle {{t(${bundle}}}`);
+            register(joinType(this.root, bundle), `${this.root} permissions for bundle {{t(${bundle})}}`);
         }
     }
 
