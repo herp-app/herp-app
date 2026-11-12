@@ -13,10 +13,13 @@ import { getHid, parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
 import HtmlComment from "../../../../utils/HtmlComment";
 import { isFieldInputDisabled } from "../../FieldUtils";
+import FieldFrame from "../../FieldFrame";
 
 /**
- * @file Input widget of a filter field. It shows the conditions of the filter as chips and edits
- * the whole filter in a dialog. The filter schema is a content type or the hid of an entity.
+ * @file Input widget of a filter field. It shows the conditions of the filter as chips in an
+ * outlined fieldset with the field's label (hidden with `hideLabel`) and description, like the other
+ * composite inputs, and edits the whole filter in a dialog. The filter schema is a content type or
+ * the hid of an entity.
  */
 
 /** The shape of an Entity hid, the second form a filter schema can take. */
@@ -24,6 +27,7 @@ const ENTITY_HID_PATTERN = hidPattern("Entity");
 
 interface IFieldFilterChipsConfiguration extends IValues {
     _hid: "";
+    hideLabel?: boolean;
 }
 
 type Props = IFieldsInputWidgetProps<string | null, IFieldFilter, IFieldWidget<IFieldFilterChipsConfiguration>>;
@@ -34,7 +38,7 @@ type Props = IFieldsInputWidgetProps<string | null, IFieldFilter, IFieldWidget<I
  * Value is stored as JSON string.
  */
 function FieldFilterChips(props: Props) {
-    const { value, field, onChange, path, formConfiguration } = props;
+    const { value, field, onChange, path, formConfiguration, widget, error, errorShow } = props;
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const t = useT();
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -181,7 +185,14 @@ function FieldFilterChips(props: Props) {
         } as unknown as IFilter;
     }, [loadedFilterSchema, hostContextSchema, (field as { contextFields?: boolean }).contextFields]);
 
-    return (<>
+    return (<FieldFrame
+        mode="fieldset"
+        id={getHid(field._hid)}
+        label={widget?.configuration?.hideLabel ? undefined : field.label}
+        description={field.description}
+        required={!field.optional}
+        error={!!(errorShow && error)}
+    >
         <HtmlComment text="Input Widget: FieldFilterChips" />
         <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, minHeight: 32 }}>
             {chips.map((chip) => (
@@ -223,7 +234,7 @@ function FieldFilterChips(props: Props) {
                 </Box>
             </Modal>
         </Box>
-    </>);
+    </FieldFrame>);
 }
 
 FieldFilterChips.hasDataInput = true;
