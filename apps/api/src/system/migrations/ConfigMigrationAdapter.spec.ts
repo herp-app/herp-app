@@ -844,13 +844,13 @@ describe('ConfigMigrationAdapter', () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
                     label: 'My Form',
-                    defaultFieldDesign: 'fact',
+                    defaultFieldDesign: 'none',
                 });
                 const params = { name: 'myForm', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, label: 'My Form' };
 
-                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'fact', defaultLabelPlacement: null })).toBe('unchanged');
+                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'none', defaultLabelPlacement: null })).toBe('unchanged');
                 expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'box', defaultLabelPlacement: null })).toBe('update');
-                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'fact', defaultLabelPlacement: 'left' })).toBe('update');
+                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'none', defaultLabelPlacement: 'left' })).toBe('update');
                 expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: null })).toBe('update');
             });
         });
@@ -894,7 +894,7 @@ describe('ConfigMigrationAdapter', () => {
 
                 expect(await adapter.changeKind('ensureDisplay', { ...params, defaultLabelPlacement: 'top' })).toBe('update');
                 expect(await adapter.changeKind('ensureDisplay', { ...params, hideEmptyFields: null })).toBe('update');
-                expect(await adapter.changeKind('ensureDisplay', { ...params, defaultFieldDesign: 'fact' })).toBe('update');
+                expect(await adapter.changeKind('ensureDisplay', { ...params, defaultFieldDesign: 'none' })).toBe('update');
             });
 
             it('writes set keys and deletes cleared ones', async () => {
@@ -905,8 +905,8 @@ describe('ConfigMigrationAdapter', () => {
                 });
                 const displayPath = Path.join(tmpDir, 'masterdata', 'myDisplay.display.yml');
 
-                await adapter.run('ensureDisplay', { ...params, defaultFieldDesign: 'fact', defaultLabelPlacement: 'left', hideEmptyFields: true });
-                expect(readYaml<Record<string, unknown>>(displayPath)).toMatchObject({ defaultFieldDesign: 'fact', defaultLabelPlacement: 'left', hideEmptyFields: true });
+                await adapter.run('ensureDisplay', { ...params, defaultFieldDesign: 'none', defaultLabelPlacement: 'left', hideEmptyFields: true });
+                expect(readYaml<Record<string, unknown>>(displayPath)).toMatchObject({ defaultFieldDesign: 'none', defaultLabelPlacement: 'left', hideEmptyFields: true });
 
                 await adapter.run('ensureDisplay', { ...params, defaultFieldDesign: null, defaultLabelPlacement: null, hideEmptyFields: null });
                 const cleared = readYaml<Record<string, unknown>>(displayPath);

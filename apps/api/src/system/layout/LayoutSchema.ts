@@ -17,7 +17,7 @@ import _ from 'lodash';
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { pageAreaViolations } from "herp-types/utils";
 import ValidationError, { ValidationErrorType } from "../schemas/ValidationError.js";
-import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
+import { fieldDesignItems, labelPlacementItems, wrapperLabelPlacementItems } from "./presentationItems.js";
 
 /**
  * @file Schema of the reusable layout tree (Region → Element → Region): the atomic region and slot
@@ -284,6 +284,13 @@ export function wrapperPropFields(): ISchema {
             _hid: "Field__enumeration.6512f5e700000000000f5e11",
             type: "field", fieldType: "enumeration", bundle: B, name: "variant", label: "Variant", optional: true,
             items: { card: "Card", paper: "Paper", outlined: "Outlined", plain: "Plain", strip: "Strip (key facts)" },
+        },
+        // The label placement the fields inside inherit; a strip proposes top when unset.
+        labelPlacement: {
+            _hid: "Field__enumeration.6512f5e700000000000f5e12",
+            type: "field", fieldType: "enumeration", bundle: B, name: "labelPlacement", label: "Label position", optional: true,
+            description: "Label position of the fields inside, unless a slot or field sets its own; a strip uses top by default",
+            items: wrapperLabelPlacementItems(),
         },
     };
 }

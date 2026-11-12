@@ -259,7 +259,7 @@ const TIMELINE_DOCUMENT: IValues = {
 
 const FORM_DOCUMENT: IValues = {
     _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Edit a parcel', headerTitle: 'A parcel',
-    defaultFieldDesign: 'fact', defaultLabelPlacement: 'left',
+    defaultFieldDesign: 'none', defaultLabelPlacement: 'left',
     entity: PROBE_ENTITY, layouts: PROBE_LAYOUTS, actions: PROBE_ACTIONS, actionLayout: ['save', 'cancel'], contextSchema: PROBE_CONTEXT_SCHEMA,
 };
 

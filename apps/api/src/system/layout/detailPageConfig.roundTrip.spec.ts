@@ -123,7 +123,7 @@ describe("Detail-page config round trip", () => {
                     { pageArea: { id: "area-rail", props: { area: "rail", label: "Details", icon: "info", region: region("rail-region", [{ slot: { id: "slot-rail" } }]) } } },
                     { pageArea: { id: "area-media", props: { area: "headerMedia", region: region("media-region", [{ slot: { id: "slot-media" } }]) } } },
                     { pageArea: { id: "area-meta", props: { area: "headerMeta", region: region("meta-region", [{ slot: { id: "slot-meta", layout: "inline" } }]) } } },
-                    { wrapper: { id: "wrapper-facts", props: { variant: "strip", region: region("facts-region", [{ slot: { id: "slot-facts", layout: "grid", fieldDesign: "fact", labelPlacement: "left", minColumnWidth: 120 } }]) } } },
+                    { wrapper: { id: "wrapper-facts", props: { variant: "strip", labelPlacement: "inherit", region: region("facts-region", [{ slot: { id: "slot-facts", layout: "grid", fieldDesign: "none", labelPlacement: "left", minColumnWidth: 120 } }]) } } },
                     { fieldset: { id: "fieldset-contact", props: { label: "Contact", icon: "contact_mail", description: "How to reach the customer", region: region("contact-region", [{ slot: { id: "slot-contact" } }]) } } },
                 ],
             },
@@ -147,7 +147,7 @@ describe("Detail-page config round trip", () => {
                 ...fixture,
                 root: region("root-region", [
                     { slot: { id: "slot-new" } },
-                    { wrapper: { id: "wrapper-facts", props: { variant: "strip", region: region("facts-region", [{ slot: { id: "slot-facts", layout: "grid" } }]) } } },
+                    { wrapper: { id: "wrapper-facts", props: { variant: "strip", labelPlacement: "inherit", region: region("facts-region", [{ slot: { id: "slot-facts", layout: "grid" } }]) } } },
                     { fieldset: { id: "fieldset-contact", props: { label: "Contact", region: region("contact-region", [{ slot: { id: "slot-contact" } }]) } } },
                 ]),
             };
@@ -168,7 +168,7 @@ describe("Detail-page config round trip", () => {
                     widget: new HerpId("FieldWidget").toString(),
                     displayWidget: new HerpId("FieldWidget").toString(),
                     labelPlacement: "left",
-                    fieldDesign: "fact",
+                    fieldDesign: "none",
                 },
             ],
         } as unknown as ILayoutConfiguration];
@@ -184,11 +184,11 @@ describe("Detail-page config round trip", () => {
         });
 
         it("writes, reads back and rebuilds the host defaults and placements unchanged", async () => {
-            const fixture = display("detailDisplay", { defaultFieldDesign: "fact", defaultLabelPlacement: "left", hideEmptyFields: true, layouts: layouts() });
+            const fixture = display("detailDisplay", { defaultFieldDesign: "none", defaultLabelPlacement: "left", hideEmptyFields: true, layouts: layouts() });
             const created = await DisplayService.getInstance().createDisplay(fixture);
 
             const written = readYaml(configPath("displays", "detailDisplay", "display"));
-            expect(written).toMatchObject({ defaultFieldDesign: "fact", defaultLabelPlacement: "left", hideEmptyFields: true });
+            expect(written).toMatchObject({ defaultFieldDesign: "none", defaultLabelPlacement: "left", hideEmptyFields: true });
             expect(written.layouts).toEqual(fixture.layouts);
             expect(new DisplaySchema().build(written as unknown as IDisplay).cloneValues()).toEqual(created.cloneValues());
             expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
@@ -249,17 +249,17 @@ describe("Detail-page config round trip", () => {
 
         it("writes, reads back and rebuilds the host defaults and placements unchanged", async () => {
             const fixture = form("detailForm", {
-                defaultFieldDesign: "fact",
+                defaultFieldDesign: "none",
                 defaultLabelPlacement: "left",
                 layouts: [{
                     layout: new HerpId("Layout").toString(),
-                    slots: [{ slotId: "slot-a", element: { field: { fieldReference: emailField() } }, labelPlacement: "left", fieldDesign: "fact" }],
+                    slots: [{ slotId: "slot-a", element: { field: { fieldReference: emailField() } }, labelPlacement: "left", fieldDesign: "none" }],
                 } as unknown as ILayoutConfiguration],
             });
             const created = await FormService.getInstance().createForm(fixture);
 
             const written = readYaml(configPath("forms", "detailForm", "form"));
-            expect(written).toMatchObject({ defaultFieldDesign: "fact", defaultLabelPlacement: "left" });
+            expect(written).toMatchObject({ defaultFieldDesign: "none", defaultLabelPlacement: "left" });
             expect(written.layouts).toEqual(fixture.layouts);
             expect(new FormSchema().build(written as unknown as IForm).cloneValues()).toEqual(created.cloneValues());
             expect(await adapter.changeKind("ensureForm", lastParams())).toBe("unchanged");

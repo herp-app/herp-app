@@ -206,8 +206,9 @@ describe("LayoutSchema Tests", () => {
                     id: "wrapper-facts",
                     props: {
                         variant: "strip",
+                        labelPlacement: "left",
                         region: region("facts-region", [
-                            { slot: { id: "slot-facts", layout: "inline", fieldDesign: "fact", labelPlacement: "left", minColumnWidth: 120 } },
+                            { slot: { id: "slot-facts", layout: "inline", fieldDesign: "none", labelPlacement: "left", minColumnWidth: 120 } },
                         ]),
                     },
                 },
@@ -281,7 +282,7 @@ describe("LayoutSchema Tests", () => {
 
     it("should replace elements on update so cleared and shifted keys never survive", async () => {
         const previous = withRoot(region("root-region", [
-            { slot: { id: "slot-a", layout: "grid", minColumnWidth: 160, fieldDesign: "fact" } },
+            { slot: { id: "slot-a", layout: "grid", minColumnWidth: 160, fieldDesign: "none" } },
             { fieldset: { id: "fieldset-a", props: { label: "A", description: "Old description", icon: "star", region: region("fs-region", [{ slot: { id: "slot-b" } }]) } } },
         ]));
         const next = withRoot(region("root-region", [
