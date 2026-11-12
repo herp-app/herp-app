@@ -1,5 +1,5 @@
 # A mail as an entry of its conversation: the same as "Mail in a timeline" — sender, direction,
-# attachments, Reply — but the mail as its sender wrote it, its html in a sandboxed frame with the
+# tags, attachments, Reply — but the mail as its sender wrote it, its html in a sandboxed frame with the
 # quoted history folded (the `mailHtmlBody` widget, read live from the mail server). Only the
 # conversation shows mails this way; the timelines of linked records keep the compact text.
 _hid: Display.6aeb045bf9304e65c48228b6
@@ -7,7 +7,7 @@ type: display
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailConversationEntry
 label: Mail in its conversation
-description: A mail as an entry of its conversation — sender, direction, the mail as sent and attachments
+description: A mail as an entry of its conversation — sender, direction, tags, the mail as sent and attachments
 defaultFieldDesign: none
 entity: Entity.6adbdc448db31f21662735a5
 actions:
@@ -54,6 +54,13 @@ layouts:
             wrapper: none
         condition:
           filter: '{"_hid":"","fields":{"mailDirection":{"$eq":"out"}}}'
+      - slotId: tags
+        element:
+          field:
+            fieldReference: Field__multiple.6af576902dff8fa646c810e7
+        widget: FieldWidget.6af5936d331402489a04319b
+        condition:
+          filter: '{"_hid":"","fields":{"mailTags.0":{"$exists":true}}}'
       - slotId: body
         element:
           field:

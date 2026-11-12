@@ -1,14 +1,17 @@
 import { describe, expect, it } from "@jest/globals";
-import type { IMailTemplate } from "./types.js";
+import type { IMailFrame, IMailTemplate } from "./types.js";
 import type { IMailAsset } from "./images.js";
-import { renderMail, safeHref } from "./render.js";
+import { pageOf, renderMail, safeHref } from "./render.js";
 import { intrinsicSize } from "./images.js";
 import { mmToPx, ptToPx } from "./units.js";
 
 /**
  * @file Specs of the mail renderer: a block document in, subject, html, plain
  * text and CID attachments out — html every client draws (tables and inline
- * styles), images attached once, the preview with the images inlined.
+ * styles), images attached once, the preview with the images inlined. And the
+ * look: the frame around a mail, the page's colours and background, the dark
+ * mode style sheet and round pictures. And the markdown block: safe, inline
+ * styled html, readable in the plain text.
  */
 
 const png = (name: string): IMailAsset => ({ data: Buffer.from(name), contentType: "image/png" });
@@ -311,7 +314,7 @@ describe("renderMail", () => {
         }), { data: offer });
 
         expect(mail.html).toContain(`<td align="center"><a href=`);
-        expect(mail.html).toMatch(/<a href="https:\/\/example.org\/A-1" style="[^"]*background-color:#0a5;color:#fff/);
+        expect(mail.html).toMatch(/<a href="https:\/\/example.org\/A-1" class="herp-button" style="[^"]*background-color:#0a5;color:#fff/);
         expect(mail.html).toContain("Angebot A-1 ansehen");
         expect(mail.text).toContain("Angebot A-1 ansehen https://example.org/A-1");
     });
@@ -324,10 +327,263 @@ describe("renderMail", () => {
         expect((await renderMail(template([{ type: "button", label: "", href: "https://example.org" }]))).html).not.toContain("<a ");
     });
 
-    it("refuses a block an e-mail does not draw, nested ones too", async () => {
-        await expect(renderMail(template([{ type: "columns", columns: [{ blocks: [{ type: "markdown", body: "# x" }] }] }])))
-            .rejects.toThrow(/"markdown" is not available for mail/);
+    it("refuses a block type it does not know, nested ones too", async () => {
+        await expect(renderMail(template([{ type: "columns", columns: [{ blocks: [{ type: "barcode" } as never] }] }])))
+            .rejects.toThrow(/Unknown block type "barcode"/);
         await expect(renderMail(template([{ type: "barcode" } as never]))).rejects.toThrow(/Unknown block type "barcode"/);
+    });
+});
+
+describe("renderMail: markdown", () => {
+
+    const markdown = (body: string, rest: Partial<IMailTemplate> = {}, data: unknown = {}) =>
+        renderMail(template([{ type: "markdown", body }], rest), { data });
+
+    /** The html the markdown block put into its cell. */
+    const cell = (html: string) => /<div>([\s\S]*)<\/div><\/td>/.exec(html)?.[1] ?? "";
+
+    it("makes paragraphs of empty lines and a line break of a single one", async () => {
+        const mail = await markdown("Guten Tag,\n\nanbei das Angebot.\nViele Grüße");
+
+        expect(cell(mail.html)).toMatch(/^<p style="margin:0 0 12px;[^"]*">Guten Tag,<\/p>\n<p style="margin:0 0 0;[^"]*">anbei das Angebot\.<br \/>\nViele Grüße<\/p>$/);
+        expect(mail.text).toBe("Guten Tag,\n\nanbei das Angebot.\nViele Grüße");
+    });
+
+    it("draws bold, italic, underlined and inline code", async () => {
+        const html = cell((await markdown("**fett**, *kursiv*, <u>unterstrichen</u> und `code`")).html);
+
+        expect(html).toContain("<strong>fett</strong>, <em>kursiv</em>, <u>unterstrichen</u> und <code style=\"font-family:Menlo, Consolas, 'Courier New', monospace;font-size:13px\">code</code>");
+    });
+
+    it("underlines only a pair in one paragraph; a lone <u> or </u> stays text", async () => {
+        const lone = cell((await markdown("Hallo <u>wichtig\n\nZweiter Absatz </u>")).html);
+
+        expect(lone).not.toContain("<u>");
+        expect(lone).not.toContain("</u>");
+        expect(lone).toContain("Hallo &lt;u&gt;wichtig</p>");
+        expect(lone).toContain("Zweiter Absatz &lt;/u&gt;</p>");
+        expect(cell((await markdown("<u>a</u> <u>b")).html)).toContain("<u>a</u> &lt;u&gt;b");
+        expect(cell((await markdown("**<u>fett</u>** und <u>**fett**</u>")).html))
+            .toContain("<strong><u>fett</u></strong> und <u><strong>fett</strong></u>");
+        // A pair across the end of a bold is no pair.
+        expect(cell((await markdown("**a<u>b** c</u>")).html)).toContain("<strong>a&lt;u&gt;b</strong> c&lt;/u&gt;");
+    });
+
+    it("draws lists with margins Outlook reads, nested ones too", async () => {
+        const html = cell((await markdown("- Flyer\n- Plakat\n  - A1\n\n1. eins\n2. zwei")).html);
+
+        expect(html).toContain("<ul style=\"margin:0 0 12px 24px;padding:0\">");
+        expect(html).toContain("<ul style=\"margin:4px 0 0 24px;padding:0\">");
+        expect(html).toContain("<ol style=\"margin:0 0 0 24px;padding:0\">");
+        expect(html).toMatch(/<li style="margin:0 0 4px;font-family:Helvetica, Arial, sans-serif;font-size:14px">Flyer<\/li>/);
+    });
+
+    it("keeps headings modest and in the mail's font", async () => {
+        const html = cell((await markdown("# Angebot\n\n## Positionen\n\n### Details\n\nText", { page: { font: "Georgia" } })).html);
+
+        expect(html).toContain("<h1 style=\"margin:0 0 8px;font-family:Georgia, Helvetica, Arial, sans-serif;font-size:20px;line-height:1.3;font-weight:600\">Angebot</h1>");
+        expect(html).toMatch(/<h2 style="[^"]*font-size:18px[^"]*">Positionen<\/h2>/);
+        expect(html).toMatch(/<h3 style="[^"]*font-size:16px[^"]*">Details<\/h3>/);
+    });
+
+    it("sets a quote off with a grey line at its left", async () => {
+        const html = cell((await markdown("> Sie schrieben:\n> bitte bis Freitag")).html);
+
+        expect(html).toMatch(/^<blockquote style="margin:0 0 0;padding:0 0 0 12px;border-left:3px solid #dddddd">\n<p [^>]*>Sie schrieben:<br \/>\nbitte bis Freitag<\/p>\n<\/blockquote>$/);
+    });
+
+    it("keeps a safe link and drops a javascript: or relative one, its text kept", async () => {
+        const html = cell((await markdown("[Angebot](https://example.org/a?x=1&y=2) [klick](javascript:alert(1)) [intern](/mails) <javascript:alert(2)>")).html);
+
+        expect(html).toContain("<a href=\"https://example.org/a?x=1&amp;y=2\">Angebot</a>");
+        expect(html.match(/<a /g)).toHaveLength(1);
+        expect(html).toContain(" klick intern javascript:alert(2)");
+        expect(html).not.toContain("javascript:alert(1)");
+    });
+
+    it("links addresses and mail addresses written out, as mail programs do", async () => {
+        const html = cell((await markdown("www.example.org oder info@example.org")).html);
+
+        expect(html).toContain("<a href=\"http://www.example.org\" data-text-format=\"autoLink\">www.example.org</a>");
+        expect(html).toContain("<a href=\"mailto:info@example.org\" data-text-format=\"autoLink\">info@example.org</a>");
+    });
+
+    it("writes a found address once in the plain text, a written link with its address", async () => {
+        const mail = await markdown("Siehe [hier](https://example.org/a?x=1), www.example.org, info@example.org und https://example.org/b");
+
+        expect(mail.text).toBe("Siehe hier https://example.org/a?x=1, www.example.org, info@example.org und https://example.org/b");
+    });
+
+    it("paints the links in the page's link colour", async () => {
+        const html = cell((await markdown("[Angebot](https://example.org)", { page: { link: "#429DDA" } })).html);
+
+        expect(html).toContain("<a href=\"https://example.org\" style=\"color:#429DDA\">Angebot</a>");
+    });
+
+    it("shows raw html as text", async () => {
+        const mail = await markdown("<script>alert(1)</script> <b onclick=\"x()\">fett</b> <u onclick=\"x()\">u</u>");
+
+        expect(mail.html).not.toContain("<script>");
+        expect(cell(mail.html)).toContain("&lt;script&gt;alert(1)&lt;/script&gt; &lt;b onclick=&quot;x()&quot;&gt;fett&lt;/b&gt; &lt;u onclick=&quot;x()&quot;&gt;u&lt;/u&gt;");
+    });
+
+    it("draws no image of the markdown, only its alt text", async () => {
+        const html = cell((await markdown("![Logo](https://example.org/logo.png) ![](cid:x)")).html);
+
+        expect(html).not.toContain("<img");
+        expect(html).toMatch(/^<p [^>]*>Logo <\/p>$/);
+    });
+
+    it("binds the body from a scope, and the bound text is never read as an expression again", async () => {
+        const mail = await renderMail(template([{ type: "markdown", body: "{{context(reply:/text;)}}" }]), {
+            scopes: { reply: { text: "Hallo **{{context(record:/number;)}}**" } },
+            data: offer,
+        });
+
+        expect(cell(mail.html)).toContain("Hallo <strong>{{context(record:/number;)}}</strong>");
+    });
+
+    it("sits in the block frame with the style token's text, and draws nothing for an empty body", async () => {
+        const mail = await markdown("Hallo", { styles: { intro: { color: "#ff0000", size: 12 } } });
+        const styled = await renderMail(template([{ type: "markdown", style: "intro", body: "Hallo" }], { styles: { intro: { color: "#ff0000", size: 12 } } }));
+
+        expect(mail.html).toMatch(/<td style="color:#111111;font-family:Helvetica, Arial, sans-serif;font-size:14px;line-height:1.4"><div><p /);
+        expect(styled.html).toMatch(new RegExp(`<td style="[^"]*color:#ff0000[^"]*"><div><p style="margin:0 0 0;font-family:Helvetica, Arial, sans-serif;font-size:${ptToPx(12)}px">Hallo</p>`));
+        expect((await markdown("{{context(record:/missing;)}}")).html).not.toContain("<div>");
+    });
+
+    it("has no slot in the preview — it is edited where its markdown comes from", async () => {
+        const mail = await renderMail(template([{ type: "markdown", body: "Hallo" }]), { preview: true });
+
+        expect(mail.html).not.toContain("data-slot");
+        expect(mail.html).not.toContain("contenteditable");
+    });
+
+    it("reads well as plain text: paragraphs, lists, headings as typed, a quote without \"> \", links with their address", async () => {
+        const mail = await markdown([
+            "# Ihr Angebot",
+            "",
+            "Guten Tag,",
+            "",
+            "- 500 Flyer",
+            "- 20 Plakate",
+            "",
+            "1. bestellen",
+            "2. zahlen",
+            "",
+            "> Bitte bis Freitag",
+            "",
+            "Mehr unter [unserer Seite](https://example.org).",
+        ].join("\n"));
+
+        expect(mail.text).toBe([
+            "Ihr Angebot",
+            "",
+            "Guten Tag,",
+            "",
+            " * 500 Flyer",
+            " * 20 Plakate",
+            "",
+            " 1. bestellen",
+            " 2. zahlen",
+            "",
+            // No "> ": mail programs and ownText would take the line for the quoted history.
+            "Bitte bis Freitag",
+            "",
+            "Mehr unter unserer Seite https://example.org.",
+        ].join("\n"));
+    });
+});
+
+describe("renderMail: frame and page", () => {
+
+    const frame: IMailFrame = {
+        styles: { title: { color: "#0000ff" } },
+        header: [{ type: "text", style: "title", value: "HEADER" }],
+        footer: [{ type: "text", style: "title", value: "Gruß, {{context(currentUser:/realName;)}} von {{context(tenant:/title;)}}" }],
+    };
+
+    it("draws the frame's header, the mail, the frame's footer and then the mail's after, each part with its own styles", async () => {
+        const mail = await renderMail(template(
+            [{ type: "text", style: "title", value: "BODY" }],
+            { styles: { title: { color: "#ff0000" } }, after: [{ type: "text", style: "title", value: "QUOTE" }] },
+        ), { data: offer, frame, currentUser: { realName: "Johannes" }, tenant: { title: "HIS" } });
+
+        const order = ["HEADER", "BODY", "Gruß, Johannes von HIS", "QUOTE"].map((text) => mail.text.indexOf(text));
+        expect(order.every((at) => at >= 0)).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+        // The last colour written before a text is the one of its cell.
+        const colorBefore = (text: string) => [...mail.html.slice(0, mail.html.indexOf(text)).matchAll(/color:(#[0-9a-f]{3,6})/gi)].at(-1)?.[1];
+        expect(colorBefore("HEADER")).toBe("#0000ff");
+        expect(colorBefore("BODY")).toBe("#ff0000");
+        expect(colorBefore("QUOTE")).toBe("#ff0000");
+    });
+
+    it("leaves a mail without a look as the plain column it was: no wrapper, no style sheet", async () => {
+        const mail = await renderMail(template([{ type: "text", value: "Hallo" }]), {});
+        expect(mail.html).not.toContain("herp-page");
+        expect(mail.html).not.toContain("<style");
+    });
+
+    it("carries the page's colour on a full-width table and its picture as a background, attached by cid", async () => {
+        const mail = await renderMail(template([{ type: "text", value: "Hallo" }], {
+            page: { background: "#f3fafe", backgroundImage: "Asset.arc", color: "#303841", link: "#429DDA" },
+        }), { loadAsset: async () => png("arc") });
+
+        expect(mail.html).toMatch(/<table[^>]*class="herp-page"[^>]*bgcolor="#f3fafe"/);
+        expect(mail.html).toMatch(/background-image:url\(cid:image1\.[^)"&]*@herp\)/);
+        expect(mail.html).toMatch(/<td style="padding:24px 16px" background="cid:image1\.[^"]*@herp">/);
+        expect(mail.attachments.map((file) => file.filename)).toEqual(["image1.png"]);
+        expect(mail.html).toMatch(/<td[^>]*color:#303841[^>]*>[\s\S]*Hallo/);
+        expect(mail.html).toContain(".herp-page a:not(.herp-button){color:#429DDA}");
+    });
+
+    it("writes the dark colours and picture into a media query that wins over the inline colours", async () => {
+        const mail = await renderMail(template([{ type: "text", value: "Hallo" }], {
+            page: { background: "#f3fafe", dark: { background: "#303841", backgroundImage: "Asset.dark", color: "#fff", link: "#9cf" } },
+        }), { preview: true, loadAsset: async () => png("dark") });
+
+        expect(mail.html).toContain("<meta name=\"color-scheme\" content=\"light dark\"");
+        expect(mail.html).toContain("@media (prefers-color-scheme: dark){.herp-page{background-color:#303841!important;background-image:url(\"data:image/png;base64,");
+        expect(mail.html).toContain("body{background-color:#303841!important}");
+        expect(mail.html).toContain(".herp-page td,.herp-page th,.herp-page div{color:#fff!important}");
+        expect(mail.html).toContain(".herp-page a:not(.herp-button){color:#9cf!important}");
+    });
+
+    it("leaves out a colour css could not take as it is", async () => {
+        const mail = await renderMail(template([{ type: "text", value: "Hallo" }], {
+            page: { background: "red}</style><script>", link: "#429DDA" },
+        }), {});
+        expect(mail.html).not.toContain("<script>");
+        expect(mail.html).toMatch(/bgcolor="#ffffff"/);
+    });
+
+    it("takes the frame's look under the mail's, the dark colours one by one", () => {
+        expect(pageOf(
+            { background: "#eee", color: "#333", dark: { background: "#000", color: "#fff" } },
+            { color: "#111", dark: { color: "#ddd" } },
+        )).toEqual({ background: "#eee", color: "#111", dark: { background: "#000", color: "#ddd" } });
+        expect(pageOf(undefined, undefined)).toEqual({});
+    });
+
+    it("takes the width from the mail, else from the frame", async () => {
+        const framed = await renderMail(template([]), { frame: { width: 640 } });
+        expect(framed.html).toContain("max-width:640px");
+        const own = await renderMail(template([], { width: 500 }), { frame: { width: 640 } });
+        expect(own.html).toContain("max-width:500px");
+    });
+
+    it("puts the column at the left when the page asks for it, Outlook's table too", async () => {
+        const left = await renderMail(template([{ type: "text", value: "Hallo" }]), { frame: { page: { align: "left" } } });
+        expect(left.html).toMatch(/<table align="left"[^>]*style="max-width:600px;margin-left:0"/);
+        expect(left.html).toContain(`<table role="presentation" align="left" width="600"`);
+        const centred = await renderMail(template([{ type: "text", value: "Hallo" }]), {});
+        expect(centred.html).toMatch(/<table align="center"[^>]*style="max-width:600px"/);
+    });
+
+    it("draws a round image as a circle", async () => {
+        const mail = await renderMail(template([{ type: "image", asset: "Asset.avatar", width: 11, round: true }]), { loadAsset: async () => png("avatar") });
+        expect(mail.html).toMatch(/<img[^>]*border-radius:50%/);
     });
 });
 

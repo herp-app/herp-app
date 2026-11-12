@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { IEventSocket } from "../receive/receiveService.js";
 import type { ISystemLog } from "../receive/systemLog.js";
-import type { IThreadContentClient } from "./threadSummary.js";
+import type { Assignment, IThreadContentClient } from "./threadSummary.js";
 import { FakeHerp } from "../testing/fakeHerp.js";
 import { herpSystemLog } from "../receive/systemLog.js";
 import { MailboxNames, SNIPPET_MAX, SummaryRefusedError, ThreadSummaries, changedFields, snippetOf, summarize } from "./threadSummary.js";
@@ -26,7 +26,14 @@ import { ThreadSummaryService, recomputeResponse } from "./threadSummaryService.
  * conversation of a removed mail it never saw, tells a refused write once and
  * does not try it again (a recompute that wrote nothing does not clear that),
  * catches up on the first connect and on a reconnect, and the task walks every
- * conversation of every tenant.
+ * conversation of every tenant. The links of a conversation are the links of
+ * its mails, each once, in the order they first show up; its assignment is
+ * "assigned" when a mail has a link or is assigned, else "open" while a
+ * received mail is open, else "none". A failed or pending send adds its
+ * links and assignment though it is not counted, a removed mail adds
+ * neither, the category and the assignees are never written, and the task
+ * fills the new fields in on conversations from before them (the links even
+ * when empty).
  */
 
 type Options = { tenant?: string | null; skipVersion?: boolean };
@@ -76,8 +83,14 @@ class SummaryHerp {
         },
     };
 
+    /** A conversation as the core creates it now: the links start with the field's default []. */
     public thread(tenant?: string, values: Record<string, unknown> = {}): string {
-        return this.herp.add("mailThread", { threadSubject: "Offer", ...values }, tenant);
+        return this.herp.add("mailThread", { threadSubject: "Offer", threadLinks: [], ...values }, tenant);
+    }
+
+    /** A conversation from before 0.5.0: it has no links and no assignment stored at all. */
+    public oldThread(values: Record<string, unknown>): string {
+        return this.herp.add("mailThread", { threadSubject: "Offer", ...values });
     }
 
     public mail(thread: string, values: Record<string, unknown> = {}, tenant?: string): string {
@@ -237,13 +250,65 @@ describe("summarize", () => {
             threadSnippet: "Thanks, go ahead.",
             threadMailCount: 3,
             threadMailboxes: [],
+            threadLinks: [],
+            threadAssignment: "open",
         });
     });
 
     it("gives a conversation without a counted mail count 0 and empty values", () => {
         expect(summarize([{ _hid: "Content__email__mail.1", mailStatus: "failed", mailText: "Never sent", mailFrom: "verkauf@his-print.de" }])).toEqual({
             threadLastFrom: "", threadLastFromName: "", threadLastDirection: null, threadSnippet: "", threadMailCount: 0, threadMailboxes: [],
+            threadLinks: [], threadAssignment: "none",
         });
+    });
+
+    it("joins the links of the mails, each once, in the order they first show up, oldest mail first", () => {
+        const order = "Content__ordermanagement__order.6af576669590a6b0161fe75e";
+        const customer = "Content__masterdata__customer.6af576663e77cad6b7993348";
+        const inquiry = "Content__ordermanagement__inquiry.6af5766773fc00182ad05289";
+        const summary = summarize([
+            { _hid: "Content__email__mail.3", mailLinks: [inquiry, customer], mailDate: "2026-11-03T09:00:00.000Z" },
+            // Populated references count by their hid.
+            { _hid: "Content__email__mail.1", mailLinks: [{ _hid: customer }, order], mailDate: "2026-11-01T09:00:00.000Z" },
+            { _hid: "Content__email__mail.2", mailLinks: [order], mailDate: "2026-11-02T09:00:00.000Z" },
+            // A removed mail adds no link.
+            { _hid: "Content__email__mail.5", mailLinks: ["Content__ordermanagement__order.6af57667863453e4cc2b732e"], deleted: true, mailDate: "2026-11-01T08:00:00.000Z" },
+        ]);
+        expect(summary.threadLinks).toEqual([customer, order, inquiry]);
+        expect(summary.threadAssignment).toBe("assigned");
+    });
+
+    it("takes the links of a failed or pending send too, though the send is not counted", () => {
+        const order = "Content__ordermanagement__order.6af576669590a6b0161fe75e";
+        const inquiry = "Content__ordermanagement__inquiry.6af5766773fc00182ad05289";
+        const summary = summarize([
+            { _hid: "Content__email__mail.1", mailDirection: "in", mailAssignment: "none", mailDate: "2026-11-01T09:00:00.000Z" },
+            { _hid: "Content__email__mail.2", mailDirection: "out", mailLinks: [order], mailStatus: "failed", mailDate: "2026-11-02T09:00:00.000Z" },
+            { _hid: "Content__email__mail.3", mailDirection: "out", mailLinks: [inquiry], mailStatus: "sending", mailDate: "2026-11-03T09:00:00.000Z" },
+        ]);
+        expect(summary.threadLinks).toEqual([order, inquiry]);
+        expect(summary.threadAssignment).toBe("assigned");
+        expect(summary.threadMailCount).toBe(1);
+        expect(summary.threadLastDirection).toBe("in");
+    });
+
+    const assignmentCases: Array<[Assignment, string, Array<Record<string, unknown>>]> = [
+        ["assigned", "a mail has a link, though a received one is open", [
+            { mailDirection: "in" },
+            { mailDirection: "out", mailLinks: ["Content__ordermanagement__order.6af576669590a6b0161fe75e"], mailAssignment: "none" },
+        ]],
+        ["assigned", "a mail is assigned without a link", [{ mailDirection: "in", mailAssignment: "assigned" }, { mailDirection: "in", mailAssignment: "open" }]],
+        ["open", "a received mail has no assignment yet", [{ mailDirection: "in" }, { mailDirection: "in", mailAssignment: "none" }]],
+        ["open", "a received mail is open", [{ mailDirection: "in", mailAssignment: "open" }, { mailDirection: "out" }]],
+        ["none", "only a sent mail is open", [{ mailDirection: "out", mailAssignment: "open" }, { mailDirection: "in", mailAssignment: "none" }]],
+        ["assigned", "only a failed send is assigned", [{ mailDirection: "in", mailAssignment: "none" }, { mailDirection: "out", mailStatus: "failed", mailAssignment: "assigned" }]],
+        ["none", "the conversation has only a failed send", [{ mailDirection: "out", mailStatus: "failed" }]],
+        ["open", "a removed mail was assigned", [{ mailDirection: "in" }, { mailDirection: "in", mailAssignment: "assigned", deleted: true }]],
+    ];
+
+    it.each(assignmentCases)("tells the assignment %s when %s", (expected, _when, mails) => {
+        const summary = summarize(mails.map((values, index) => ({ ...values, _hid: `Content__email__mail.${index}`, mailDate: `2026-11-0${index + 1}T09:00:00.000Z` })));
+        expect(summary.threadAssignment).toBe(expected);
     });
 });
 
@@ -277,9 +342,22 @@ describe("snippetOf", () => {
 describe("changedFields", () => {
     it("names only what differs; a missing value equals an empty one", () => {
         const summary = { ...summarize([]), threadMailboxNames: [] };
-        expect(changedFields({ _hid: "Content__email__mailThread.1" }, summary)).toEqual({ threadMailCount: 0 });
-        expect(changedFields({ _hid: "Content__email__mailThread.1", threadMailCount: 0, threadMailboxes: [{ _hid: "Content__email__mailbox.sales" }], threadMailboxNames: ["Sales"] }, summary))
+        // The assignment is new: a conversation without it always gets it. Missing links equal no links,
+        // because the core does not keep an empty list.
+        expect(changedFields({ _hid: "Content__email__mailThread.1" }, summary)).toEqual({ threadMailCount: 0, threadAssignment: "none" });
+        expect(changedFields({ _hid: "Content__email__mailThread.1", threadMailCount: 0, threadLinks: [], threadAssignment: "none", threadMailboxes: [{ _hid: "Content__email__mailbox.sales" }], threadMailboxNames: ["Sales"] }, summary))
             .toEqual({ threadMailboxes: [], threadMailboxNames: [] });
+    });
+
+    it("compares the links by hid and in their order", () => {
+        const order = "Content__ordermanagement__order.6af576669590a6b0161fe75e";
+        const customer = "Content__masterdata__customer.6af576663e77cad6b7993348";
+        const summary = { ...summarize([]), threadMailboxNames: [], threadLinks: [order, customer] };
+        const current = { _hid: "Content__email__mailThread.1", threadMailCount: 0, threadAssignment: "none" };
+        expect(changedFields({ ...current, threadLinks: [{ _hid: order }, customer] }, summary)).toEqual({});
+        expect(changedFields({ ...current, threadLinks: [customer, order] }, summary)).toEqual({ threadLinks: [order, customer] });
+        expect(changedFields({ ...current, threadLinks: [order] }, summary)).toEqual({ threadLinks: [order, customer] });
+        expect(changedFields({ ...current, threadLinks: [order, customer] }, { ...summary, threadLinks: [] })).toEqual({ threadLinks: [] });
     });
 });
 
@@ -292,7 +370,7 @@ describe("ThreadSummaries", () => {
         const summaries = new ThreadSummaries(herp.content);
 
         expect((await summaries.recompute(thread, tenant)).outcome).toBe("changed");
-        expect(herp.updates).toEqual([{ hid: thread, values: { threadSnippet: "Please send an offer.", threadMailCount: 1 }, options: { tenant, skipVersion: true } }]);
+        expect(herp.updates).toEqual([{ hid: thread, values: { threadSnippet: "Please send an offer.", threadMailCount: 1, threadAssignment: "open" }, options: { tenant, skipVersion: true } }]);
 
         expect((await summaries.recompute(thread, tenant)).outcome).toBe("unchanged");
         expect(herp.updates).toHaveLength(1);
@@ -337,6 +415,7 @@ describe("ThreadSummaries", () => {
                 threadMailCount: 2,
                 threadMailboxes: [sales, office],
                 threadMailboxNames: ["verkauf@his-print.de", "Office"],
+                threadAssignment: "open",
             },
             options: { tenant, skipVersion: true },
         }]);
@@ -417,6 +496,39 @@ describe("ThreadSummaries", () => {
         await expect(failure).rejects.toMatchObject({ operation: "read", record: thread });
         await expect(failure).rejects.toThrow(/Reading a mailbox for its name was refused/);
         expect(herp.updateAttempts).toBe(0);
+    });
+
+    it("writes the links and the assignment from the mails and drops those of a removed mail", async () => {
+        const herp = new SummaryHerp();
+        const order = "Content__ordermanagement__order.6af576669590a6b0161fe75e";
+        const thread = herp.thread();
+        herp.mail(thread, { mailMessageId: "<a@example.org>", mailDate: "2026-11-02T09:00:00.000Z" });
+        const linked = herp.mail(thread, { mailMessageId: "<b@example.org>", mailLinks: [order], mailAssignment: "assigned", mailDate: "2026-11-02T10:00:00.000Z" });
+        const summaries = new ThreadSummaries(herp.content);
+
+        await summaries.recompute(thread, null);
+        expect(herp.values(thread)).toMatchObject({ threadLinks: [order], threadAssignment: "assigned" });
+
+        herp.softDelete(linked);
+        expect((await summaries.recompute(thread, null)).outcome).toBe("changed");
+
+        expect(herp.updates.at(-1)?.values).toEqual({ threadMailCount: 1, threadLinks: [], threadAssignment: "open" });
+    });
+
+    it("never writes the category or the assignees a person or a workflow set", async () => {
+        const herp = new SummaryHerp();
+        const user = "Content__system__users.6ae9eb2ec4015d7b49b1f0ae";
+        const thread = herp.thread(undefined, { threadCategory: "offer", threadAssignees: [user] });
+        herp.mail(thread, { mailLinks: ["Content__ordermanagement__order.6af576669590a6b0161fe75e"] });
+        const summaries = new ThreadSummaries(herp.content);
+
+        expect((await summaries.recompute(thread, null)).outcome).toBe("changed");
+
+        for (const update of herp.updates) {
+            expect(update.values).not.toHaveProperty("threadCategory");
+            expect(update.values).not.toHaveProperty("threadAssignees");
+        }
+        expect(herp.values(thread)).toMatchObject({ threadCategory: "offer", threadAssignees: [user] });
     });
 
     it("tells a refused write as the permission the app lacks", async () => {
@@ -578,7 +690,7 @@ describe("ThreadSummaryService", () => {
     it("keeps the refused write told while recomputes that write nothing run in between", async () => {
         const { herp, socket, log } = serviceSetup();
         const settled = herp.thread(undefined, {
-            threadLastFrom: "kunde@example.org", threadLastFromName: "Max Kunde", threadLastDirection: "in", threadSnippet: "Hello", threadMailCount: 1, threadMailboxes: [],
+            threadLastFrom: "kunde@example.org", threadLastFromName: "Max Kunde", threadLastDirection: "in", threadSnippet: "Hello", threadMailCount: 1, threadMailboxes: [], threadAssignment: "open",
         });
         const settledMail = herp.mail(settled);
         herp.refuseUpdates = 403;
@@ -661,7 +773,7 @@ describe("Recompute conversations", () => {
         const outdated = herp.thread(tenantA);
         herp.mail(outdated, {}, tenantA);
         const current = herp.thread(tenantA, {
-            threadLastFrom: "kunde@example.org", threadLastFromName: "Max Kunde", threadLastDirection: "in", threadSnippet: "Hello", threadMailCount: 1, threadMailboxes: [],
+            threadLastFrom: "kunde@example.org", threadLastFromName: "Max Kunde", threadLastDirection: "in", threadSnippet: "Hello", threadMailCount: 1, threadMailboxes: [], threadAssignment: "open",
         });
         herp.mail(current, {}, tenantA);
         const other = herp.thread(tenantB);
@@ -676,6 +788,28 @@ describe("Recompute conversations", () => {
         expect(recomputeResponse(service.status()).done).toBe(true);
         expect(herp.updates.map((update) => [update.hid, update.options?.tenant]).sort()).toEqual([[outdated, tenantA], [other, tenantB]].sort());
         expect(herp.values(other).threadLastFrom).toBe("office@example.com");
+    });
+
+    it("fills the links and the assignment in on conversations from before them", async () => {
+        const herp = new SummaryHerp();
+        const order = "Content__ordermanagement__order.6af576669590a6b0161fe75e";
+        const before = {
+            threadLastFrom: "kunde@example.org", threadLastFromName: "Max Kunde", threadLastDirection: "in", threadSnippet: "Hello", threadMailCount: 1, threadMailboxes: [],
+        };
+        const linked = herp.oldThread(before);
+        herp.mail(linked, { mailLinks: [order], mailAssignment: "assigned" });
+        const open = herp.oldThread(before);
+        herp.mail(open);
+        const service = new ThreadSummaryService({ summaries: new ThreadSummaries(herp.content), events: () => new FakeSocket(), log: new RecordingLog() });
+        running.push(service);
+
+        service.recomputeAll();
+        while (service.status().running) await turns(1);
+
+        expect(service.status()).toMatchObject({ threads: 2, checked: 2, changed: 2 });
+        expect(herp.updates.find((update) => update.hid === linked)?.values).toEqual({ threadLinks: [order], threadAssignment: "assigned" });
+        // No links stay unwritten: the core does not keep an empty list anyway.
+        expect(herp.updates.find((update) => update.hid === open)?.values).toEqual({ threadAssignment: "open" });
     });
 
     it("reads each mailbox once in a run", async () => {

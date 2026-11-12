@@ -1,0 +1,15 @@
+# What kind of conversation it is (e.g. inquiry, complaint), from the vocabulary "mailCategories". A
+# person or a workflow sets it; the app never writes it. The vocabulary is made in Administration ›
+# Vocabularies; until it exists any term is taken, but no new term can be added from the form.
+_hid: Field__vocabulary.6af5761216c8565655de40b6
+type: field
+fieldType: vocabulary
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadCategory
+label: Category
+description: What kind of conversation it is
+optional: true
+index: true
+vocabulary: mailCategories
+options:
+  allowExtend: true

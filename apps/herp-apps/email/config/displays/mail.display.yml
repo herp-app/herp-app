@@ -73,6 +73,11 @@ layouts:
       - slotId: main
         element:
           field:
+            fieldReference: Field__multiple.6af576902dff8fa646c810e7
+        widget: FieldWidget.6af5e72ce12fa10ad9a683b0
+      - slotId: main
+        element:
+          field:
             fieldReference: Field__string.6adbdc4d378617937ed25883
       - slotId: main
         element:

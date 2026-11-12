@@ -5,7 +5,8 @@ model (herp-blocks) with a subject and a preheader — from a **mailbox** over i
 the app **receives** what arrives in a mailbox's inbox and Sent folder over IMAP. Every mail is kept as
 a `mail` record of its own, grouped into a **conversation** (`mailThread`) whose timeline shows its
 mails; **Reply** answers a mail or a conversation from herp. Tags from the mail server (IMAP keywords)
-come later.
+decide what comes in and reach workflows; a conversation carries its assignment, category and
+assignees.
 
 ## Send accounts and mailboxes
 
@@ -33,7 +34,9 @@ menu trigger → fetch (the record) → [ask user: mailPreview + edit texts] →
 1. The workflow's **fetch** node loads the record, with the permissions of the user who triggered it.
 2. **sendMail** (this app) renders the template with that data, stores the mail as a `mail` record
    (`mailStatus: sending`), submits it over the SMTP of the mailbox's send account and marks it `sent`
-   — or `failed` with the server's reason, failing the node.
+   — or `failed` with the server's reason, failing the node. A sent mail is linked to the record handed
+   in as `data` and marked assigned (not a record of this app; a refused link is a warning, the mail
+   stays sent); a mail that failed links nothing.
 3. The message is built once; the copy in the mailbox's Sent folder is the same bytes that went out.
    A copy that does not land is a warning on the node's result, never a failed send.
 4. Attachments are asset hids — a PDF the workflow created goes through **addAsset** first.
@@ -87,7 +90,7 @@ Reply (mail) ──────────────────────�
   under its sender name. Prepare reply fails before the form opens when the mail has no mailbox, or
   that mailbox is inactive, has no address or no send account, or belongs to another tenant.
 - **Subject** "Re: " and the answered subject without the "Re:", "AW:", "Fwd:" … it already carries.
-- **The form** has To, Cc, Subject, Text and the preview of the mail as it will go out, which follows
+- **The form** has To, Cc, Subject, Text (a Markdown editor: bold, lists, links, quotes …) and the preview of the mail as it will go out, which follows
   Subject and Text once typing pauses (with a template that marks editable slots, texts edited in the
   preview stay; the built-in reply has none). "Send" sends the reply into the conversation and links
   it to the records the answered mail links; "Cancel" sends nothing.
@@ -98,15 +101,18 @@ Reply (mail) ──────────────────────�
 
 **Built-in templates.** The app brings two templates, so this works on a fresh installation:
 
-- `reply` — the text (`{{context(reply:/text;)}}`, line breaks kept), then "On <date>, <sender>
+- `reply` — the text as Markdown (a `markdown` block on `{{context(reply:/text;)}}`, line breaks kept),
+  then "On <date>, <sender>
   wrote:" and the answered mail's own text as a grey quote; subject `{{context(reply:/subject;)}}`.
   Needs the scopes `reply` (`subject`, `text`) and `parent` (the answered mail).
-- `message` — a subject and a text and nothing else, for a workflow that sends a plain message:
-  scope `message` with `subject` and `text`.
+- `message` — a subject and a plain text (no Markdown) and nothing else, for a workflow that sends a
+  plain message: scope `message` with `subject` and `text`.
 
 A built-in is the last resort of a lookup by key: an active template of the same key in the tenant, or
 in the default tenant, wins. To word the reply in your own way, create a template with the key `reply`
-(the built-in shows how it reads the scopes); a template pinned by hid never falls back.
+(the built-in shows how it reads the scopes); a template pinned by hid never falls back. Since 0.5.0
+the reply text is Markdown: an own `reply` template draws it with a `markdown` block, else the
+Markdown shows as typed.
 
 ## How mail comes in
 
@@ -141,6 +147,27 @@ in the default tenant, wins. To word the reply in your own way, create a templat
   them instead of the sender. Mails received before the update have none, and Reply answers their
   sender.
 - Received mail is `open` for assignment; which customer or order it is about is a workflow's business.
+- **Tags.** A mail's tags on the server (IMAP keywords, as Thunderbird, Apple Mail or a Sieve rule set
+  them) are kept in `mailTags` as terms of the vocabulary **`mailTags`**. The app creates the vocabulary
+  when it is missing and adds every new keyword as a term with the keyword as its label; the core makes
+  the term's key from it (`jh` → `jh`, `$label1` → `label1`, `Johannes Hoffmann` → `johannesHoffmann`).
+  An admin may change the labels (Administration › Vocabularies) — the key stays, so **workflows compare
+  on the key**. A retired term is never added again: a new mail does not get it, a mail that holds it
+  keeps it. System flags (`\Seen` …) and technical markers (`$Forwarded`, `$MDNSent`, `$Junk`,
+  `NonJunk`, `$Phishing`, Apple's `$MailFlagBit0–2` …) are no tags. The app reads tag changes after each
+  read of a folder and when the inbox connection reports a flag change: with CONDSTORE only the mails
+  changed since the last time, without it the flags of the import window. A changed tag is a normal
+  update of the mail, so a workflow can react to it (tag X ⇒ assignee X). When the vocabulary cannot be
+  reached, the mail is stored without tags and gets them on a later pass. Mails show their tags in every
+  timeline.
+- **Import rule** per mailbox ("Import", `mailboxImportRule`): all mails (default), only mails with the
+  tag chosen in "Tag" (`mailboxImportKeyword`, a term of `mailTags`), or only mails with any tag. A mail
+  that gets its tag later is read then, when it is not older than the import window. Under a rule, a mail
+  of the Sent folder comes in only when it matches the rule (has the tag, or any tag) or belongs to a
+  conversation herp already has (a reply to a mail read in later is looked for again). Spam never comes
+  in from the inbox, whatever the rule: a mail tagged `$Junk`/`Junk` or with the header
+  `X-Spam-Flag: YES`. The sync state keeps the inbox UIDs read once (`inboxRead`), so a skipped or
+  removed mail is not read again.
 - **Conversations** lists the conversations newest first, each as a card like a mail program's (who
   wrote last and when, the subject with the number of mails, the first words of the last mail, whether
   it came in or went out, the mailboxes it is in), and opens the picked one beside the list with its
@@ -173,7 +200,8 @@ write them.
   of the conversation, from every mailbox, so a conversation carries the latest mail's sender and first
   words. A role that may read only some mails (a read filter on `mailMailbox`, a private mailbox in
   copy) must be restricted on `mailThread` the same way, or denied `threadSnippet`, `threadLastFrom`,
-  `threadLastFromName`, `threadMailboxes` and `threadMailboxNames`; the timeline keeps to the mail
+  `threadLastFromName`, `threadMailboxes`, `threadMailboxNames` and `threadLinks` (the records linked
+  from every mail of the conversation, also those the role cannot read); the timeline keeps to the mail
   permissions.
 - The app follows the mail records through herp's content events and recomputes a conversation shortly
   after its mails change, a removed mail included — no workflow needed; events missed during a restart
@@ -182,6 +210,35 @@ write them.
   version"), or every mail would add one to the conversation's history.
 - **After updating to 0.3.0, run the task "Recompute conversations" once:** it fills the summary of every
   conversation in every tenant (existing ones have none) and repairs anything else that drifted.
+- **Assignment and links (0.5.0).** `threadLinks` holds the records the conversation's mails link,
+  without duplicates, oldest mail first; `threadAssignment` is `assigned` when a mail links something or
+  is assigned, else `open` when a received mail is still open, else `none`. Both count every mail that
+  is not removed, a failed send included. The card shows "Open" (orange), "Assigned" (green) or "Nothing to assign" (grey) on the
+  left. **After updating to 0.5.0, run "Recompute conversations" once** to fill them.
+
+## Category and assignees
+
+Two fields of the conversation are set by people and workflows, never by the app: the **category**
+(`threadCategory`, vocabulary `mailCategories`, e.g. inquiry, order, complaint) and the **assignees**
+(`threadAssignees`, users). "Edit" on a conversation sets both; the card shows them; a fold of two
+conversations keeps both (the kept one's category first, the assignees of both).
+
+- **Create the vocabulary `mailCategories`** (Administration › Vocabularies) before choosing or adding
+  a category in the form. Without it a workflow may write any value, but the form cannot add terms.
+- **Views:** "My conversations" lists the conversations assigned to the user; the Conversations list has
+  the filters "Open" and "Assigned to me". A view such as "complaints not assigned yet" is a filter on
+  `threadCategory` and `threadAssignment` in the installation's own configuration.
+
+## Cleaning up
+
+The task **Clean up old conversations** removes (soft delete, like a delete in herp) the conversations
+nobody took up: last mail older than `cleanup.olderThanDays` (default 90) and in herp for that long, no
+linked records on the conversation or any of its mails, not assigned, no assignees, no category, no mail
+still sending and none that exists only in herp (a sent mail without a copy in a Sent folder). Their
+mails go with them; the mails stay on the mail server. The age is never less than
+the import window plus one day: a mail removed inside the window could be read in again. With
+`cleanup.automatic` on, it runs once a day by itself. A failure is written to the system log once per
+run.
 
 ## Attachments
 
@@ -201,6 +258,12 @@ mail created (content event) → [AI prompt: is this a print data delivery?] →
 A mail whose folder the server renumbered is found again by its Message-ID (when that is unique in
 the folder); one that is gone from the server has no attachments to load. A mailbox gives attachment
 reads at most two IMAP sessions at once — servers allow few logins per user.
+
+- **Gone from the server.** When the mail server no longer has a mail (its UID is gone), the mail view
+  says "This mail is no longer on the mail server" above the text, or above the html herp stored when
+  it sent the mail; the attachment list says the same. The routes answer such a mail with 410 and
+  `{ error, gone: true }`; the body route answers a mail whose html herp stored with 200 and
+  `{ html, gone: true }`.
 
 ## The mail as sent
 
@@ -230,13 +293,13 @@ text mail, or one the server no longer has — the text shows.
 
 ```json
 {
-  "subject": [{ "text": "Ihr Angebot " }, { "text": "{{context(record:/inquiryNumber;)}}" }],
-  "preheader": "Gültig bis {{context(record:/offerValidUntil;)}}",
+  "subject": [{ "text": "Your offer " }, { "text": "{{context(record:/inquiryNumber;)}}" }],
+  "preheader": "Valid until {{context(record:/offerValidUntil;)}}",
   "width": 600,
   "styles": { "cta": { "background": "#0a5", "color": "#fff", "align": "center" } },
   "blocks": [
-    { "type": "text", "slot": "intro", "value": "Guten Tag {{context(record:/customer/name;)}}," },
-    { "type": "button", "style": "cta", "label": "Angebot ansehen", "href": "https://…" }
+    { "type": "text", "slot": "intro", "value": "Dear {{context(record:/customer/name;)}}," },
+    { "type": "button", "style": "cta", "label": "View offer", "href": "https://…" }
   ]
 }
 ```
@@ -248,6 +311,59 @@ text mail, or one the server no longer has — the text shows.
 - Images travel as CID attachments (png, jpeg, gif; other pictures such as herp's WebP previews are
   converted to PNG); the preview inlines them.
 - `slot` texts are editable in the preview; the edits reach sendMail as `overrides`.
+- `after` holds blocks drawn below the frame's footer: the built-in `reply` puts its quote there, so
+  the signature sits between the answer and the quote.
+- An image block with `"round": true` is drawn as a circle (an avatar).
+- A `markdown` block (`{ "type": "markdown", "body": "…" }`) turns Markdown into mail html: paragraphs,
+  line breaks, bold, italic, underline, lists, headings, quotes, code and links (http(s), mailto and tel
+  only; others stay text). Raw html stays text, image syntax draws no picture (pictures come from image
+  blocks). Meant for text a person typed; data a workflow hands in belongs in a text block.
+
+Besides the handed data, every template can read two scopes the app fills itself:
+
+- `tenant`: the record of the job's tenant (else the default tenant), e.g. `{{context(tenant:/title;)}}`
+  and its logo `{{context(tenant:/logo;)}}`.
+- `currentUser`: the user the job runs for (the workflow's caller, in the preview the logged-in user),
+  e.g. `realName`, `email` and `avatar`. A workflow that hands in `currentUser` replaces it.
+
+## The page and the frame
+
+`page` sets the look of the whole mail:
+
+```json
+"page": {
+  "background": "#f3fafe", "backgroundImage": "<asset hid>", "color": "#303841", "link": "#429DDA",
+  "font": "Verdana", "align": "left",
+  "dark": { "background": "#303841", "backgroundImage": "<asset hid>", "color": "#ffffff" }
+}
+```
+
+`align` puts the column at the left of a wide window instead of the middle. The colours reach every client. The background picture (png, jpeg or gif, laid at the top left) shows
+in Apple Mail, iOS and Thunderbird; Gmail and Outlook show the colour alone. The `dark` colours are for a
+reader in dark mode: Apple Mail, iOS and Outlook.com use them, the others keep the light ones.
+
+What every mail of a tenant shares lives in a **frame**: an e-mail template with the key `frame`. Its
+document holds no subject and no blocks, but:
+
+```json
+{
+  "page": { "background": "#f3fafe", "color": "#303841" },
+  "styles": { "small": { "size": 8 } },
+  "header": [],
+  "footer": [
+    { "type": "text", "value": "Kind regards" },
+    { "type": "columns", "columns": [
+      { "width": 1, "blocks": [{ "type": "image", "asset": "{{context(currentUser:/avatar;)}}", "width": 11, "height": 11, "preview": true, "round": true }] },
+      { "width": 9, "blocks": [{ "type": "text", "value": "{{context(currentUser:/realName;)}}" }] }
+    ] }
+  ]
+}
+```
+
+Every mail is drawn in it: the frame's header, the mail's blocks, the frame's footer, then the mail's
+`after`. The mail's own `page` values win over the frame's; each part uses its own `styles`. The frame
+is looked up like a template, in the tenant and else in the default tenant; without one, a mail is drawn
+as before. A template names another frame with `"frame": "<key>"`, or none with `"frame": false`.
 
 ## Operating it
 
@@ -265,6 +381,13 @@ text mail, or one the server no longer has — the text shows.
     its own CA). Certificate checks are never turned off.
   - `receive.enabled` (default on), `receive.initialDays` (default 30; 0 starts with the next mail),
     `receive.sentIntervalMinutes` (default 5).
+  - `cleanup.olderThanDays` (default 90, at least `receive.initialDays` + 1) and `cleanup.automatic`
+    (default off), see "Cleaning up".
+- Since 0.5.0 the app also reads users (the signature's `currentUser`), deletes mails (the cleanup
+  task), and reads, extends and creates the vocabulary `mailTags` (permissions
+  `Content__system__vocabularies` read and `Vocabulary` extend/manage); the update asks for them.
+- The German texts come with the app in `config/translation.email.de.yml`, bound to its bundle. A new
+  label or description in the app needs its line there.
 - Before a deploy, check that the app's routes are not reachable by other processes, and that the
   attachment routes check the user's right to the mail (see the plan).
 
@@ -309,8 +432,10 @@ as copies, in the Dovecot Sent folder.
 | `/tasks/fetch-mail` | The task "Fetch new mail" |
 | `/tasks/recompute-threads` | The task "Recompute conversations" |
 | `/tasks/read-missing-texts` | The task "Read missing mail texts" |
+| `/tasks/clean-up-conversations` | The task "Clean up old conversations" |
 
 The preview takes `{ templateKey | template, tenant?, data?, scopes?, overrides?, currentUser? }`. The
-record travels in the body: the workflow loaded it with the job's permissions. The attachment routes
+record travels in the body: the workflow loaded it with the job's permissions. Without `currentUser`,
+the user the proxy names in `x-herp-caller` signs. The attachment routes
 take `?tenant=` for a mail outside the default tenant, and answer only a request the core's
 authenticated proxy (`/apps/<app>/api`) sends — it names the user in `x-herp-caller`.

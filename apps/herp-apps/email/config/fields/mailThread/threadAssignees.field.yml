@@ -1,0 +1,34 @@
+# The people who take care of the conversation. A person or a workflow sets them; the app never writes
+# them. Shown as avatars.
+---
+_hid: Field__multiple.6af576121140cdc81a12c310
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadAssignees
+label: Assignees
+description: The people who take care of the conversation
+defaultDisplayWidget: FieldWidget.6af5761347b0ba55e53e260a
+items: Field__reference.6af576138d99c9bcb73424cb
+optional: true
+index: true
+
+---
+_hid: Field__reference.6af576138d99c9bcb73424cb
+type: field
+fieldType: reference
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadAssignee
+label: User
+reference:
+  type: Content__system__users
+
+---
+_hid: FieldWidget.6af5761347b0ba55e53e260a
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadAssigneesDisplay
+label: Assignees
+widgetType: FieldWidgetType.627a29a49352b91ce12e6258
+configuration:
+  maxAvatars: 5

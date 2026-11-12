@@ -27,4 +27,6 @@ fields:
   mailboxUser: Field__string.6adbdc47a6c0f1c5a1cb7d84
   mailboxPassword: Field__secret.6aed93280d8def1167a19bdb
   mailboxReceive: Field__boolean.6ae1b241067307c6cb6a6bb8
+  mailboxImportRule: Field__enumeration.6af57691f6c929e40bbfad11
+  mailboxImportKeyword: Field__vocabulary.6af5926011ed9fd787bc29f0
   mailboxSync: Field__document.6ae1b24286f8463b2af1085f

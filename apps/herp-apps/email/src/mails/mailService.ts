@@ -1,13 +1,16 @@
 import type { ISlotOverrides } from "herp-blocks";
 import type { MailComposerOptions, SMTPTransportOptions } from "nodemailer";
-import type { IMailTemplate } from "../template/types.js";
+import type { IMailFrame, IMailTemplate } from "../template/types.js";
 import type { HerpMailSource, IFieldValues, IMailbox, IMailRecord, ISendAccount, ITemplateRef } from "./herpSource.js";
 import type { IRecipient } from "./headers.js";
 import type { IAppended } from "../imap/imapClient.js";
 import { createTransport } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { validateBlocks } from "herp-blocks";
+import { getHid, isHid, parseContentHid } from "herp-types";
+import { BUNDLE } from "./herpSource.js";
 import { renderMail } from "../template/render.js";
+import { frameKeyOf } from "../template/types.js";
 import { mailImageLoader } from "./imageLoader.js";
 import { messageIdFor, normalizeSubject, parseRecipients, replyHeaders } from "./headers.js";
 import { transportOptions } from "./smtp.js";
@@ -30,6 +33,25 @@ import { ownText } from "../receive/ownText.js";
  * The record keeps the mail's own text, as for a received one — a reply's
  * quote of the mail it answers is that mail, already in the conversation;
  * what goes out, and the stored html, stay whole.
+ *
+ * A reply joins the conversation of the mail it answers, unless that mail or
+ * its conversation was removed: then it starts a new one.
+ *
+ * A sent mail is linked to the record handed in as data (`mailLinks`) and is
+ * then "assigned"; without such a record it links nothing and stays "none".
+ * Only the data is linked, never a scope, and never a mail or conversation of
+ * this app. The link is written once the mail went out, not when it is
+ * stored: a send that fails links nothing, so its conversation is not shown
+ * as assigned and the cleanup can remove it. A link the core refuses (an
+ * installation may narrow the link field to some entities) is a warning; the
+ * mail stays sent. A re-run that finds the stored mail with links leaves its
+ * links and its assignment as they are — a person or a workflow may have
+ * changed them since. A conversation started for a mail that could not be
+ * stored is removed again.
+ *
+ * Besides the handed data, a template reads two records the app looks up
+ * itself, for the frame's signature: the tenant (scope `tenant`) and the user
+ * the job runs for (scope `currentUser`, unless the workflow hands one in).
  */
 
 /** What the server said about a submitted message — and the message as it went out. */
@@ -77,9 +99,11 @@ interface IRenderInputs {
     data?: unknown;
     scopes?: Record<string, unknown>;
     currentUser?: unknown;
-    /** The job's tenant, for the template's `tenant` scope. */
+    /** The job's tenant; its record is the template's `tenant` scope. */
     tenant?: string;
     overrides?: ISlotOverrides;
+    /** The user who asked: their record is `currentUser` when none is handed in. */
+    caller?: string;
 }
 
 export interface IPreviewRequest extends IRenderInputs {}
@@ -100,10 +124,9 @@ export interface ISendRequest extends IRenderInputs {
     parent?: string;
     /** Asset hids sent along as files. */
     attachments?: string[];
-    /** The engine's key of this node run — stable across re-runs, distinct per loop pass. */
+    /** The engine's key of this node run — stable across re-runs, distinct per loop pass. The job's
+     *  user (`caller`) is also the mail's author. */
     idempotencyKey: string;
-    /** The job's user: a mail sent from a workflow names them as its author. */
-    caller?: string;
 }
 
 export interface ISendResult extends Record<string, unknown> {
@@ -115,10 +138,33 @@ export interface ISendResult extends Record<string, unknown> {
     warning?: string;
 }
 
+/** Whether a user record is an app's own user (userType "app"), not a person. */
+function isAppUser(user: Record<string, unknown>): boolean {
+    const type = user.userType;
+    return Array.isArray(type) ? type.includes("app") : type === "app";
+}
+
+/** What the block registry finds wrong with one list of blocks, each issue under the list's own name. */
+function blockIssues(blocks: unknown, name: string, styles: IMailTemplate["styles"]): string[] {
+    return validateBlocks(blocks, { target: "mail", styles: styles ?? {} })
+        .map((issue) => `${issue.path.replace(/^blocks/, name)} ${issue.message}`);
+}
+
 /** What the block registry finds wrong with a template, one sentence per issue. */
 export function templateIssues(template: IMailTemplate): string[] {
-    return validateBlocks(template.blocks, { target: "mail", styles: template.styles ?? {} })
-        .map((issue) => `${issue.path} ${issue.message}`);
+    return [
+        ...blockIssues(template.blocks, "blocks", template.styles),
+        ...(template.after ? blockIssues(template.after, "after", template.styles) : []),
+    ];
+}
+
+/** What the block registry finds wrong with a frame. */
+export function frameIssues(frame: IMailFrame | undefined): string[] {
+    if (!frame) return [];
+    return [
+        ...(frame.header ? blockIssues(frame.header, "frame.header", frame.styles) : []),
+        ...(frame.footer ? blockIssues(frame.footer, "frame.footer", frame.styles) : []),
+    ];
 }
 
 /** The sources a template declares as REQUIRED but was not handed. */
@@ -151,6 +197,25 @@ function describeError(error: unknown): string {
         .join(" ");
 }
 
+/**
+ * What a sent mail links: the record the workflow handed in as data (a populated record, a hid, or
+ * `{ _hid }`). Only a content record, as the link field without `references` takes nothing else, so
+ * a data value that is no record (plain values for the template) links nothing. A mail or a
+ * conversation of this app links nothing either: a reply that gets the mail it answers as data is
+ * not "about" that mail, and linking it would mark the conversation assigned at once.
+ */
+export function dataLinkOf(data: unknown): { mailLinks?: string[]; mailAssignment: "assigned" | "none" } {
+    const hid = getHid(data).trim();
+    const type = isHid(hid) ? parseContentHid(hid) : undefined;
+    if (!type || type.bundle === BUNDLE) return { mailAssignment: "none" };
+    return { mailLinks: [hid], mailAssignment: "assigned" };
+}
+
+/** The links a stored mail has, as hids. */
+function linksOf(value: unknown): string[] {
+    return Array.isArray(value) ? value.map((entry) => getHid(entry)).filter((hid) => hid.length > 0) : [];
+}
+
 const addresses = (recipients: IRecipient[]) => recipients.map((recipient) => recipient.address);
 
 /** A stored list of addresses. */
@@ -180,14 +245,15 @@ export class MailService {
     public async preview(request: IPreviewRequest): Promise<IMailPreview> {
         const template = await this._source.template(request.template, request.tenant);
         this._checkSources(template, request);
-        const issues = templateIssues(template);
+        const frame = await this._frame(template, request.tenant);
+        const issues = [...templateIssues(template), ...frameIssues(frame)];
         const rendered = await renderMail(template, {
             data: request.data,
             scopes: request.scopes,
-            currentUser: request.currentUser,
-            tenant: request.tenant,
+            ...await this._people(request),
             overrides: request.overrides,
             preview: true,
+            frame,
             loadAsset: mailImageLoader((hid, preview) => this._source.asset(hid, preview, request.tenant)),
         });
         return { subject: rendered.subject, html: rendered.html, ...(issues.length > 0 ? { issues } : {}) };
@@ -206,19 +272,41 @@ export class MailService {
         const scopes = parent ? { ...request.scopes, parent: parent.values } : request.scopes;
         const template = await this._source.template(request.template);
         this._checkSources(template, { data: request.data, scopes });
-        const issues = templateIssues(template);
+        const frame = await this._frame(template);
+        const issues = [...templateIssues(template), ...frameIssues(frame)];
         if (issues.length > 0) console.warn(`[email] The template has issues: ${issues.join("; ")}`);
 
         const messageId = messageIdFor(request.idempotencyKey, mailbox.address);
         const running = this._inFlight.get(messageId);
         if (running) return running;
-        const work = this._store(request, { mailbox, account, parent, scopes, template, messageId, to, cc, bcc });
+        const work = this._store(request, { mailbox, account, parent, scopes, template, frame, messageId, to, cc, bcc });
         this._inFlight.set(messageId, work);
         try {
             return await work;
         } finally {
             this._inFlight.delete(messageId);
         }
+    }
+
+
+    /** The frame a template is drawn in, from the tenant the template is read in. */
+    private async _frame(template: IMailTemplate, tenant?: string): Promise<IMailFrame | undefined> {
+        const key = frameKeyOf(template);
+        return key ? this._source.frame(key, tenant) : undefined;
+    }
+
+
+    /**
+     * The records of the `tenant` and `currentUser` scopes: a handed-in user wins over the caller's
+     * record. An app's own user (a workflow started by an app's write) signs nothing: a signature
+     * must not show "email.herp.app".
+     */
+    private async _people(request: IRenderInputs): Promise<{ tenant?: unknown; currentUser?: unknown }> {
+        const [tenant, caller] = await Promise.all([
+            this._source.tenantRecord(request.tenant),
+            request.currentUser === undefined && request.caller ? this._source.user(request.caller) : undefined,
+        ]);
+        return { tenant, currentUser: request.currentUser ?? (caller && !isAppUser(caller) ? caller : undefined) };
     }
 
 
@@ -235,12 +323,13 @@ export class MailService {
         parent?: IMailRecord;
         scopes?: Record<string, unknown>;
         template: IMailTemplate;
+        frame?: IMailFrame;
         messageId: string;
         to: IRecipient[];
         cc: IRecipient[];
         bcc: IRecipient[];
     }): Promise<ISendResult> {
-        const { mailbox, account, parent, template, messageId, to, cc, bcc } = prepared;
+        const { mailbox, account, parent, template, frame, messageId, to, cc, bcc } = prepared;
         const caller = request.caller;
         const existing = await this._source.outgoing(messageId, mailbox.hid);
         if (existing?.status === "sent") {
@@ -258,9 +347,9 @@ export class MailService {
         const rendered = await renderMail(template, {
             data: request.data,
             scopes: prepared.scopes,
-            currentUser: request.currentUser,
-            tenant: request.tenant,
+            ...await this._people(request),
             overrides: request.overrides,
+            frame,
             loadAsset: mailImageLoader((hid, preview) => this._source.asset(hid, preview)),
         });
         const files = [];
@@ -268,11 +357,12 @@ export class MailService {
 
         const reply = parent ? replyHeaders(parent) : { references: [] };
         const now = new Date();
-        const thread = existing?.thread ?? parent?.thread ?? await this._source.createThread({
+        let started: string | undefined;
+        const thread = existing?.thread ?? await this._parentThread(parent) ?? (started = await this._source.createThread({
             threadSubject: normalizeSubject(rendered.subject),
             threadFirstDate: now.toISOString(),
             threadLastDate: now.toISOString(),
-        }, caller);
+        }, caller));
         const record: IFieldValues = {
             mailMessageId: messageId,
             mailInReplyTo: reply.inReplyTo,
@@ -291,16 +381,22 @@ export class MailService {
             mailAttachments: request.attachments ?? [],
             mailParent: parent?.hid,
             mailThread: thread,
-            mailAssignment: "none",
             mailStatus: "sending",
         };
         // Stored before it is sent: a crash mid-send leaves a trace, and a re-run finds it by its id.
+        // It links nothing yet: the link to the data record is written once the mail went out.
         let mail: string;
         if (existing) {
             await this._source.updateMail(existing.hid, record, caller);
             mail = existing.hid;
         } else {
-            mail = await this._source.createMail(record, caller);
+            try {
+                mail = await this._source.createMail({ ...record, mailAssignment: "none" }, caller);
+            } catch (e) {
+                // Without its mail the new conversation stays empty, and a re-run would start another one.
+                if (started) await this._source.deleteThread(started).catch(() => undefined);
+                throw e;
+            }
         }
 
         let info: ITransportResult;
@@ -332,10 +428,41 @@ export class MailService {
             // The mail is out; the workflow goes on, and the record says `sending` until someone looks.
             warnings.push(`The mail went out, but its record could not be updated: ${e instanceof Error ? e.message : String(e)}`);
         }
+        const linked = await this._linkData(mail, existing, request.data, caller);
+        if (linked) warnings.push(linked);
         const copied = await this._copyToSent(mailbox, mail, info.raw, now, caller);
         if (copied) warnings.push(copied);
         for (const warning of warnings) console.warn(`[email] ${warning}`);
         return { mail, thread, messageId, accepted: info.accepted, rejected: info.rejected, ...(warnings.length > 0 ? { warning: warnings.join(" ") } : {}) };
+    }
+
+
+    /**
+     * Links a sent mail to the data record and marks it assigned. A stored mail that has links
+     * already keeps them and its assignment: a person or a workflow set them. Never fails the send —
+     * the mail is out; a link the core refuses is a warning.
+     */
+    private async _linkData(mail: string, existing: IMailRecord | undefined, data: unknown, caller?: string): Promise<string | undefined> {
+        const link = dataLinkOf(data);
+        if (!link.mailLinks || linksOf(existing?.values.mailLinks).length > 0) return undefined;
+        try {
+            await this._source.updateMail(mail, link, caller);
+            return undefined;
+        } catch (e) {
+            return `The mail went out, but it could not be linked to ${link.mailLinks.join(", ")}: ${e instanceof Error ? e.message : String(e)}`;
+        }
+    }
+
+
+    /**
+     * The conversation of the mail answered, when the reply can join it. A mail or conversation
+     * that was removed (soft delete, for example by the cleanup) is still read by its hid, so this
+     * checks both. Without one the reply starts a new conversation. Its In-Reply-To and References
+     * stay, so mail clients still show it under the mail it answers.
+     */
+    private async _parentThread(parent: IMailRecord | undefined): Promise<string | undefined> {
+        if (!parent?.thread || parent.deleted) return undefined;
+        return await this._source.threadAlive(parent.thread) ? parent.thread : undefined;
     }
 
 

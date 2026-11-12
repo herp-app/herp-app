@@ -61,4 +61,12 @@ layouts:
       - slotId: main
         element:
           field:
+            fieldReference: Field__enumeration.6af57691f6c929e40bbfad11
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__vocabulary.6af5926011ed9fd787bc29f0
+      - slotId: main
+        element:
+          field:
             fieldReference: Field__document.6ae1b24286f8463b2af1085f

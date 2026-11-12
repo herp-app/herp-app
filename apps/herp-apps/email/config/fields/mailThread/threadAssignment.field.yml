@@ -1,0 +1,16 @@
+# Whether the conversation still has to be assigned to a record. The app works it out from the mails
+# and saves it without a version: "assigned" as soon as a mail has a link or is assigned, else "open"
+# while a received mail is open, else "none". The items are the ones of `mailAssignment`.
+_hid: Field__enumeration.6af576124907c419454e5e3e
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadAssignment
+label: Assignment
+description: Whether the conversation still has to be assigned to a record, worked out from its mails
+optional: true
+index: true
+items:
+  open: Open
+  assigned: Assigned
+  none: Nothing to assign

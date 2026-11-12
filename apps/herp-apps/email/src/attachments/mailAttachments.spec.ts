@@ -18,13 +18,16 @@ import { attachmentFilter, matchesPattern, registerMailAttachmentsNode } from ".
 import { contentDisposition, registerAttachmentRoutes } from "../routes/attachmentRoutes.js";
 import { herpSystemLog } from "../receive/systemLog.js";
 import { MailAttachments } from "./mailAttachments.js";
+import { MailGoneError } from "./mailGone.js";
 
 /**
  * @file Specs of a mail's attachments loaded from its mail server on demand,
  * against an in-memory herp and a fake IMAP server: the list with the inline
  * pictures flagged, the whole mail read once more, one file streamed while the connection stays open, the
  * files a workflow node picks, a renumbered folder found again by the
- * Message-ID, a mail without a place on a server, one logout in every path,
+ * Message-ID, a mail gone from the server under its UID (a MailGoneError,
+ * answered with 410) apart from one without a place on a server and a
+ * renumbered one the Message-ID does not find once (404), one logout in every path,
  * at most two sessions of a mailbox at once with a failed connect's session
  * given back — and the download routes with their Content-Disposition. Also
  * herp's once-per-cause system log, and the send account a mailbox names:
@@ -103,8 +106,9 @@ function imapServer(folders: Record<string, IServerFolder>) {
             },
             uidOfMessageId: async (messageId) => {
                 log.searched.push(messageId);
-                const found = Object.entries(selected?.mails ?? {}).find(([, mail]) => mail.messageId === messageId);
-                return found ? Number(found[0]) : undefined;
+                // Like the real reader: only a single match counts, two mails under one Message-ID give nothing.
+                const found = Object.entries(selected?.mails ?? {}).filter(([, mail]) => mail.messageId === messageId);
+                return found.length === 1 ? Number(found[0][0]) : undefined;
             },
         };
         const session: IImapSession = {
@@ -316,29 +320,66 @@ describe("finding the mail on the server", () => {
         expect(server.sessions[0]).toMatchObject({ searched: [MESSAGE_ID], sources: [UID] });
     });
 
-    it("fails when a renumbered folder no longer holds the mail, and logs out once", async () => {
+    it("fails, but not as gone, when a renumbered folder gives no mail for the Message-ID, and logs out once", async () => {
         const { attachments, mail, server } = await setup({ folders: { INBOX: { uidValidity: "1800000000", mails: {} } } });
 
-        await expect(attachments.list(mail, TENANT)).rejects.toThrow('The mail is no longer in "INBOX" on the server');
+        const failure = attachments.list(mail, TENANT);
+        await expect(failure).rejects.toThrow('The mail cannot be found again in "INBOX" by its Message-ID');
+        await expect(failure).rejects.not.toBeInstanceOf(MailGoneError);
         await settle();
-        expect(server.sessions[0]).toMatchObject({ released: 1, logouts: 1, sources: [] });
+        expect(server.sessions[0]).toMatchObject({ searched: [MESSAGE_ID], released: 1, logouts: 1, sources: [] });
     });
 
-    it("fails when the server no longer has the mail under its UID, and logs out once in every call", async () => {
+    it("fails, but not as gone, when two mails of a renumbered folder share the Message-ID, and reads neither", async () => {
+        const raw = await rawMail();
+        const { attachments, mail, server } = await setup({
+            folders: { INBOX: { uidValidity: "1800000000", mails: { 3: { raw, messageId: MESSAGE_ID }, 4: { raw, messageId: MESSAGE_ID } } } },
+        });
+
+        const failure = attachments.list(mail, TENANT);
+        await expect(failure).rejects.toThrow('The mail cannot be found again in "INBOX" by its Message-ID');
+        await expect(failure).rejects.not.toBeInstanceOf(MailGoneError);
+        await settle();
+        expect(server.sessions[0]).toMatchObject({ searched: [MESSAGE_ID], released: 1, logouts: 1, sources: [] });
+    });
+
+    it("fails, but not as gone, when a renumbered folder holds a mail without a Message-ID, without searching", async () => {
+        const { attachments, mail, server } = await setup({
+            mail: { mailMessageId: undefined },
+            folders: { INBOX: { uidValidity: "1800000000", mails: {} } },
+        });
+
+        const failure = attachments.list(mail, TENANT);
+        await expect(failure).rejects.toThrow('The mail cannot be found again in "INBOX": it has no Message-ID');
+        await expect(failure).rejects.not.toBeInstanceOf(MailGoneError);
+        await settle();
+        expect(server.sessions[0]).toMatchObject({ searched: [], released: 1, logouts: 1, sources: [] });
+    });
+
+    it("fails as gone when the server no longer has the mail under its UID, and logs out once in every call", async () => {
         const { attachments, mail, server } = await setup({ folders: { INBOX: { uidValidity: UID_VALIDITY, mails: {} } } });
 
-        await expect(attachments.list(mail, TENANT)).rejects.toThrow("The mail is no longer on the server");
-        await expect(attachments.open(mail, 0, TENANT)).rejects.toThrow("The mail is no longer on the server");
-        await expect(attachments.take(mail, () => true, async () => 1, TENANT)).rejects.toThrow("The mail is no longer on the server");
+        const calls: Array<() => Promise<unknown>> = [
+            () => attachments.list(mail, TENANT),
+            () => attachments.open(mail, 0, TENANT),
+            () => attachments.take(mail, () => true, async () => 1, TENANT),
+        ];
+        for (const call of calls) {
+            const failure = call();
+            await expect(failure).rejects.toThrow(MailGoneError);
+            await expect(failure).rejects.toThrow("The mail is no longer on the server");
+        }
         await settle();
         expect(server.sessions).toHaveLength(3);
         for (const session of server.sessions) expect(session).toMatchObject({ released: 1, logouts: 1 });
     });
 
-    it("fails when the folder is gone from the server, and logs out once", async () => {
+    it("fails, but not as gone, when the folder is gone from the server, and logs out once", async () => {
         const { attachments, mail, server } = await setup({ mail: { mailImapFolder: "Archiv/2025" } });
 
-        await expect(attachments.list(mail, TENANT)).rejects.toThrow("Mailbox doesn't exist: Archiv/2025");
+        const failure = attachments.list(mail, TENANT);
+        await expect(failure).rejects.toThrow("Mailbox doesn't exist: Archiv/2025");
+        await expect(failure).rejects.not.toBeInstanceOf(MailGoneError);
         await settle();
         expect(server.sessions[0]).toMatchObject({ released: 0, logouts: 1 });
     });
@@ -354,6 +395,7 @@ describe("finding the mail on the server", () => {
             await expect(attachments.list(mail, TENANT)).rejects.toThrow("This mail has no copy on a mail server herp can read");
             await expect(attachments.open(mail, 0, TENANT)).rejects.toThrow("This mail has no copy on a mail server herp can read");
             await expect(attachments.take(mail, () => true, async () => 1, TENANT)).rejects.toThrow("This mail has no copy on a mail server herp can read");
+            await expect(attachments.list(mail, TENANT)).rejects.not.toBeInstanceOf(MailGoneError);
             expect(server.sessions).toHaveLength(0);
         }
     });
@@ -688,7 +730,7 @@ describe("attachment routes", () => {
         await fastify.close();
     });
 
-    it("answers 404 with the reason when the mail cannot be read from a server", async () => {
+    it("answers 404 with the reason when the mail has no copy on a server it can read", async () => {
         const { fastify, mail } = await server({ mail: { mailImapFolder: undefined } });
 
         const list = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/attachments?tenant=${TENANT}` });
@@ -697,6 +739,40 @@ describe("attachment routes", () => {
         expect(list.statusCode).toBe(404);
         expect(list.json()).toEqual({ error: "This mail has no copy on a mail server herp can read" });
         expect(file.statusCode).toBe(404);
+        expect(file.json()).toEqual({ error: "This mail has no copy on a mail server herp can read" });
+        await fastify.close();
+    });
+
+    it("answers 404 when the server cannot be read, for a missing folder", async () => {
+        const { fastify, mail } = await server({ mail: { mailImapFolder: "Archiv/2025" } });
+
+        const list = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/attachments?tenant=${TENANT}` });
+
+        expect(list.statusCode).toBe(404);
+        expect(list.json()).toEqual({ error: "Mailbox doesn't exist: Archiv/2025" });
+        await fastify.close();
+    });
+
+    it("answers 404, not gone, when a renumbered folder gives no single mail for the Message-ID", async () => {
+        const { fastify, mail } = await server({ folders: { INBOX: { uidValidity: "1800000000", mails: {} } } });
+
+        const list = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/attachments?tenant=${TENANT}` });
+
+        expect(list.statusCode).toBe(404);
+        expect(list.json()).toEqual({ error: 'The mail cannot be found again in "INBOX" by its Message-ID' });
+        await fastify.close();
+    });
+
+    it("answers 410 with gone: true when the mail is gone from its server", async () => {
+        const { fastify, mail } = await server({ folders: { INBOX: { uidValidity: UID_VALIDITY, mails: {} } } });
+
+        const list = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/attachments?tenant=${TENANT}` });
+        const file = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/attachments/0?tenant=${TENANT}` });
+
+        expect(list.statusCode).toBe(410);
+        expect(list.json()).toEqual({ error: "The mail is no longer on the server", gone: true });
+        expect(file.statusCode).toBe(410);
+        expect(file.json()).toEqual({ error: "The mail is no longer on the server", gone: true });
         await fastify.close();
     });
 });

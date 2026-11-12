@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { MailService } from "../mails/mailService.js";
+import { callerOf } from "herp-types/utils";
 import { readOverrides, readScopes } from "../nodes/sendMailNode.js";
 
 /**
@@ -10,7 +11,8 @@ import { readOverrides, readScopes } from "../nodes/sendMailNode.js";
  * this app's own grant, in the tenant the request names — so a logged-in user
  * sees in the preview each image asset whose hid the bound data holds. That is
  * no wider than the default User role, which reads all assets, but it does
- * pass by a role that narrows asset reads.
+ * pass by a role that narrows asset reads. The user the core forwards with the
+ * request is the signature's `currentUser`, unless the body names one.
  */
 
 interface IPreviewBody {
@@ -48,7 +50,8 @@ export function registerPreviewRoutes(fastify: FastifyInstance, mails: MailServi
             tenant: typeof request.body.tenant === "string" && request.body.tenant ? request.body.tenant : undefined,
             data: request.body.data,
             scopes: readScopes(request.body.scopes),
-            currentUser: request.body.currentUser,
+            currentUser: request.body.currentUser ?? undefined,
+            caller: callerOf(request.headers),
             overrides: readOverrides(request.body.overrides),
         });
         // JSON with the markup as a string: the widget puts it into a shadow root itself, so

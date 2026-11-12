@@ -13,7 +13,8 @@ import { attachmentNames, messageIds, parseMail } from "./parseMail.js";
  * html that keeps its cid: links, the attachments in the parser's order with
  * their inline flag, the Content-ID of an inline one and a name for a nameless
  * one — and the handler that takes an attachment, lets it pass or stops
- * reading, the names a list shows, and a source that breaks off.
+ * reading, the names a list shows, and a source that breaks off. A mail a spam
+ * filter flagged (X-Spam-Flag: YES) is marked as spam.
  */
 
 /** A one-pixel PNG, the kind of logo a signature carries. */
@@ -170,6 +171,15 @@ describe("parseMail", () => {
             expect(mail.to).toEqual([]);
             expect(mail.cc).toEqual([]);
             expect(mail.bcc).toEqual([]);
+            expect(mail.spamFlag).toBeUndefined();
+        });
+
+        it("marks a mail a spam filter flagged (X-Spam-Flag: YES, in any case), and only that one", async () => {
+            const flagged = async (value: string) => (await parseMail(sourceOf(["From: kunde@example.org", `X-Spam-Flag: ${value}`, "", "x"].join("\r\n")))).spamFlag;
+
+            expect(await flagged("YES")).toBe(true);
+            expect(await flagged(" yes ")).toBe(true);
+            expect(await flagged("NO")).toBeUndefined();
         });
     });
 

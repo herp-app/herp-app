@@ -10,3 +10,16 @@ widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
 configuration:
   displayLabel: disable
   variant: caption
+
+---
+# The server's tags of a mail in its timeline entries: small chips in one row, no label. A tag whose
+# term has a colour in the vocabulary shows in that colour.
+_hid: FieldWidget.6af5936d331402489a04319b
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTimelineTags
+label: Timeline tags
+widgetType: FieldWidgetType.6af5e72bec7c3763eb554cac
+configuration:
+  displayLabel: disable
+  size: small

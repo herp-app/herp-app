@@ -1,6 +1,7 @@
 import type { Readable } from "node:stream";
 import type { HerpMailSource } from "../mails/herpSource.js";
 import type { AttachmentHandler, IParsedMail } from "../receive/parseMail.js";
+import { MailGoneError } from "../attachments/mailGone.js";
 
 /**
  * @file A mail's html as herp shows it, read live from the mail server: the html part with its
@@ -12,13 +13,17 @@ import type { AttachmentHandler, IParsedMail } from "../receive/parseMail.js";
  * same, in the tenant asked — the cache answers nobody the record would not.
  *
  * A mail without a copy on a server (sent by herp, not yet found in the Sent folder), or one the
- * server no longer has, shows the html herp stored when it sent it, if any.
+ * server no longer has, shows the html herp stored when it sent it, if any. For a gone mail the
+ * answer says `gone: true`, so the widget can tell it; a gone mail without stored html fails with
+ * the MailGoneError (the route answers 410).
  */
 
 /** What the widget gets. */
 export interface IMailBody {
     /** The html with its pictures written in; undefined for a mail without html, or one too large to show. */
     html?: string;
+    /** True when the mail is gone from its server and the html is the one herp stored. */
+    gone?: boolean;
 }
 
 /** Reads a stored mail from its server; `onAttachment` decides on each attachment on the way (MailAttachments.read). */
@@ -32,8 +37,12 @@ const MAX_PICTURES = 8 * 1024 * 1024;
 /** Characters of html the cache keeps at most; the ones unused longest go first. */
 const MAX_CACHE = 64 * 1024 * 1024;
 
-/** A `cid:` link as mailparser matches it. */
-const CID_LINK = /\bcid:([^'"\s]{1,256})/g;
+/**
+ * A `cid:` link as mailparser matches it, and inside CSS as well: a background picture in a style
+ * attribute reads `url(&quot;cid:…&quot;)` or `url(cid:…)`, so the Content-ID also ends at `&`,
+ * `)` and `;`, characters no Content-ID of a picture has.
+ */
+const CID_LINK = /\bcid:([^'"\s&);<>]{1,256})/g;
 /** A picture type that may name a data URI. */
 const PICTURE_TYPE = /^image\/[a-z0-9.+-]+$/i;
 
@@ -107,8 +116,8 @@ export class MailBodies {
         try {
             return await this._cache.get(`${hid}|${mail.imapKey}`, () => this._fromServer(hid, tenant));
         } catch (e) {
-            if (stored) return { html: stored };
-            throw e;
+            if (!stored) throw e;
+            return e instanceof MailGoneError ? { html: stored, gone: true } : { html: stored };
         }
     }
 

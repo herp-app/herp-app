@@ -6,8 +6,8 @@ import { imapFolderReader } from "../receive/folderSync.js";
 
 /**
  * @file One IMAP connection of a mailbox as the watcher uses it: read a
- * folder, find the Sent folder, hear about new mail in the selected folder,
- * notice the end of the connection. imapflow never reconnects an instance —
+ * folder, find the Sent folder, hear about new mail and changed flags (a tag
+ * set or removed) in the selected folder, notice the end of the connection. imapflow never reconnects an instance —
  * every connect is a new session, and a closed one stays closed. The password
  * comes from herp's secret store. After a failed connect it is read again on
  * the next try, so a changed password is picked up.
@@ -18,6 +18,11 @@ export interface IImapSession {
     findSentFolder(): Promise<string | undefined>;
     /** New mail in the selected folder (IDLE or a server push). */
     onNewMail(listener: () => void): void;
+    /**
+     * Changed flags of a mail in the selected folder (a tag set or removed) while the server pushes
+     * them (IDLE). Optional: a session that never listens (the attachments') needs none.
+     */
+    onFlagsChange?(listener: () => void): void;
     /** Settles when the connection is gone, whoever ended it; with the server's reason when it was the server. */
     readonly closed: Promise<Error | undefined>;
     readonly usable: boolean;
@@ -53,6 +58,7 @@ export function imapConnector(passwords: IImapPasswords, ca?: string): ImapConne
             reader: imapFolderReader(client),
             findSentFolder: () => findSentFolder(client),
             onNewMail: (listener) => { client.on("exists", () => listener()); },
+            onFlagsChange: (listener) => { client.on("flags", () => listener()); },
             closed,
             get usable() { return client.usable; },
             logout: async () => { await client.logout().catch(() => client.close()); },

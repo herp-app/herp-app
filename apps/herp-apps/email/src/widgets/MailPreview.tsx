@@ -100,10 +100,14 @@ function mergeAtPaths(scopes: unknown, values: Record<string, unknown>): unknown
     return merged;
 }
 
-/** The body of the mail's html: the head, title and preheader are not part of what the reader sees. */
+/**
+ * The body of the mail's html: the head, title and preheader are not part of what the reader sees.
+ * Only the hidden preheader goes; the other parts left out of the plain text (the rows of room
+ * between blocks, a spacer) are part of the look and stay.
+ */
 function bodyOf(html: string): string {
     const document = new DOMParser().parseFromString(html, "text/html");
-    document.querySelectorAll("[data-skip-in-text]").forEach((element) => element.remove());
+    document.querySelectorAll("[data-skip-in-text][style*=\"display:none\"]").forEach((element) => element.remove());
     return document.body.innerHTML;
 }
 
@@ -222,10 +226,16 @@ export default function MailPreview(props: Props) {
             clearTimeout(timerRef.current);
             timerRef.current = setTimeout(() => onChangeRef.current(serializeOverrides(overridesRef.current)), EDIT_DELAY_MS);
         };
+        // A link in the preview leads nowhere: a click would take the herp tab away from the unsent reply.
+        const onClick = (event: Event) => {
+            if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+        };
         root.addEventListener("input", onInput);
+        root.addEventListener("click", onClick);
 
         return () => {
             root.removeEventListener("input", onInput);
+            root.removeEventListener("click", onClick);
             // A pending edit still reaches the value when the mail goes away.
             if (timerRef.current !== undefined) {
                 clearTimeout(timerRef.current);

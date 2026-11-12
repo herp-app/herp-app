@@ -7,7 +7,7 @@ type: layout
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailTimelineEntryLayout
 label: Mail in a timeline
-description: Sender and direction in one row, the text and the attachments below
+description: Sender and direction in one row, the tags below them, then the text and the attachments
 root:
   id: root
   layout: stack
@@ -31,5 +31,7 @@ root:
           - slot:
               id: direction
               align: right
+    - slot:
+        id: tags
     - slot:
         id: body

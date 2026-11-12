@@ -3,11 +3,13 @@ import type { MailAttachments } from "../attachments/mailAttachments.js";
 import { callerOf } from "herp-types/utils";
 import { hidPattern } from "herp-types";
 import { MAIL_TYPE } from "../mails/herpSource.js";
+import { readFailure } from "../attachments/mailGone.js";
 
 /**
  * @file The attachment widget's routes: the list of a mail's attachments and
  * one of them as a download, both loaded from the mail server — and the
- * guards every route about a mail uses (bodyRoutes too).
+ * guards every route about a mail uses (bodyRoutes too). A mail gone from
+ * its server answers 410 with `gone: true`; any other failure answers 404.
  *
  * Only for a logged-in user: the core's `/apps/<app>/api` proxy names the
  * user it authenticated in `x-herp-caller` (and strips one a client sends);
@@ -56,7 +58,8 @@ export function registerAttachmentRoutes(fastify: FastifyInstance, attachments: 
         try {
             return reply.send({ attachments: await attachments.list(request.params.mail, tenantOf(request.query)) });
         } catch (e) {
-            return reply.code(404).send({ error: e instanceof Error ? e.message : String(e) });
+            const failure = readFailure(e);
+            return reply.code(failure.status).send(failure.body);
         }
     });
 
@@ -74,7 +77,8 @@ export function registerAttachmentRoutes(fastify: FastifyInstance, attachments: 
                 .header("content-security-policy", "sandbox")
                 .send(content);
         } catch (e) {
-            return reply.code(404).send({ error: e instanceof Error ? e.message : String(e) });
+            const failure = readFailure(e);
+            return reply.code(failure.status).send(failure.body);
         }
     });
 }

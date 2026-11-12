@@ -24,10 +24,19 @@ import { FakeHerp } from "../testing/fakeHerp.js";
  * at the same moment or left in two conversations by two processes end in one
  * (the smallest hid), a fold that stopped halfway is finished on the next read,
  * and a long References chain is looked up in its 20 nearest ancestors, asked
- * in slices of at most 25 ids.
+ * in slices of at most 25 ids. The server's tags go into `mailTags` of a new or
+ * placed mail, found only for a mail that is written (none when they cannot be
+ * found); a mail asked to come in only into a known conversation (the
+ * Sent folder under an import rule) is skipped without a trace when herp has
+ * neither a copy of it nor the mail it answers, and stored when it has one.
+ * A fold keeps the category and the assignees of the conversation it removes.
+ * A conversation that was removed (soft delete, or gone) takes no mails: a
+ * reply or a copy starts a new one and keeps its parent. exclusive() runs work
+ * in the tenant's queue of the stores, one tenant apart from the other.
  */
 
 const TENANT = "Content__system__tenants.6adbdd2b3c4f5a6b7c8d9e0f";
+const OTHER_TENANT = "Content__system__tenants.6af581401056807276ec8eb7";
 const UIDVALIDITY = "1700000000";
 
 const OCT_1 = "2026-10-01T08:00:00.000Z";
@@ -339,6 +348,20 @@ describe("MailIngest.ingest", () => {
         expect(threads[0]).toMatchObject({ threadFirstDate: OCT_1, threadLastDate: OCT_3 });
     });
 
+    it("keeps the category and the assignees of a conversation it folds away", async () => {
+        const { herp, sales, ingest } = setup();
+        await inTenant(() => ingest.ingest(inbox(sales, 2), parsed({ messageId: "<r1@kunde.example>", inReplyTo: "<p1@his-print.de>", date: new Date(OCT_2) })));
+        const orphanThread = String(mailOf(herp, "<r1@kunde.example>", sales).mailThread);
+        const orphan = herp.records.get(orphanThread)!;
+        orphan.values = { ...orphan.values, threadCategory: "complaint", threadAssignees: ["Content__system__users.6af57d9dd94f78e5addf4cbf"] };
+
+        await inTenant(() => ingest.ingest(sentFolder(sales, 5), parsed({ messageId: "<p1@his-print.de>", date: new Date(OCT_1) })));
+
+        const threads = herp.all("mailThread", TENANT);
+        expect(threads).toHaveLength(1);
+        expect(threads[0]).toMatchObject({ threadCategory: "complaint", threadAssignees: ["Content__system__users.6af57d9dd94f78e5addf4cbf"] });
+    });
+
     it("widens the conversation's dates to the reply it adopts", async () => {
         const { herp, sales, ingest } = setup();
         await inTenant(() => ingest.ingest(inbox(sales, 2), parsed({ messageId: "<r1@kunde.example>", inReplyTo: "<p1@his-print.de>", date: new Date(OCT_2) })));
@@ -624,5 +647,187 @@ describe("MailIngest.ingest of copies, races and long chains", () => {
 
         expect(asked).toEqual([ids.slice(0, 25), ids.slice(25, 50), ids.slice(50)]);
         expect(found.map((mail) => mail.messageId)).toEqual([ids[0], ids[30], ids[59]]);
+    });
+});
+
+describe("MailIngest.ingest — tags and the import rule", () => {
+
+    it("writes the tags of the server on a new mail, and on a herp-sent mail it only places", async () => {
+        const { herp, sales, ingest } = setup();
+        const own = herp.add("mail", { mailMessageId: "<p1@his-print.de>", mailDirection: "out", mailMailbox: sales.hid, mailStatus: "sent" }, TENANT);
+
+        await inTenant(() => ingest.ingest(inbox(sales, 7), parsed(), { tags: ["Rechnung"] }));
+        const placed = await inTenant(() => ingest.ingest(sentFolder(sales, 3), parsed({ messageId: "<p1@his-print.de>" }), { tags: ["herp"] }));
+
+        expect(mailOf(herp, "<p1@kunde.example>", sales).mailTags).toEqual(["Rechnung"]);
+        expect(placed).toBe("placed");
+        expect(herp.get(own)?.mailTags).toEqual(["herp"]);
+    });
+
+    it("writes no tags without being told any", async () => {
+        const { herp, sales, ingest } = setup();
+
+        await inTenant(() => ingest.ingest(inbox(sales, 7), parsed()));
+
+        expect(mailOf(herp, "<p1@kunde.example>", sales).mailTags).toBeUndefined();
+    });
+
+    it("finds the tags only for a mail it writes, and stores the mail without them when they cannot be found", async () => {
+        const { herp, sales, ingest } = setup();
+        const asked: string[] = [];
+        const tagsOf = (name: string, tags: string[] | undefined) => () => {
+            asked.push(name);
+            return Promise.resolve(tags);
+        };
+
+        await inTenant(() => ingest.ingest(inbox(sales, 7), parsed(), { tagsOf: tagsOf("new", ["rechnung"]) }));
+        const kept = await inTenant(() => ingest.ingest(inbox(sales, 7), parsed(), { tagsOf: tagsOf("kept", ["herp"]) }));
+        const skipped = await inTenant(() => ingest.ingest(sentFolder(sales, 1), parsed({ messageId: "<private@his-print.de>", inReplyTo: "<x@privat.example>" }), {
+            onlyKnownConversation: true, tagsOf: tagsOf("skipped", ["herp"]),
+        }));
+        await inTenant(() => ingest.ingest(inbox(sales, 8), parsed({ messageId: "<p2@kunde.example>" }), { tagsOf: tagsOf("failed", undefined) }));
+
+        expect([kept, skipped]).toEqual(["kept", "skipped"]);
+        expect(asked).toEqual(["new", "failed"]);
+        expect(mailOf(herp, "<p1@kunde.example>", sales).mailTags).toEqual(["rechnung"]);
+        expect(mailOf(herp, "<p2@kunde.example>", sales).mailTags).toBeUndefined();
+    });
+
+    it("skips a mail asked to come in only into a known conversation when herp has none for it, and starts no conversation", async () => {
+        const { herp, sales, ingest } = setup();
+
+        const outcome = await inTenant(() => ingest.ingest(sentFolder(sales, 1), parsed({ messageId: "<private@his-print.de>", inReplyTo: "<x@privat.example>" }), { onlyKnownConversation: true }));
+
+        expect(outcome).toBe("skipped");
+        expect(herp.all("mail", TENANT)).toEqual([]);
+        expect(herp.all("mailThread", TENANT)).toEqual([]);
+        expect(herp.writes).toEqual([]);
+    });
+
+    it("stores such a mail when herp has the mail it answers, or a copy of it from another mailbox", async () => {
+        const { herp, sales, office, ingest } = setup();
+        await inTenant(() => ingest.ingest(inbox(sales, 1), parsed({ messageId: "<a@kunde.example>" })));
+        await inTenant(() => ingest.ingest(inbox(office, 1), parsed({ messageId: "<both@kunde.example>" })));
+
+        const reply = await inTenant(() => ingest.ingest(sentFolder(sales, 1), parsed({ messageId: "<r@his-print.de>", inReplyTo: "<a@kunde.example>", date: new Date(OCT_2) }), { onlyKnownConversation: true }));
+        const copy = await inTenant(() => ingest.ingest(sentFolder(sales, 2), parsed({ messageId: "<both@kunde.example>" }), { onlyKnownConversation: true }));
+
+        expect([reply, copy]).toEqual(["created", "created"]);
+        expect(mailOf(herp, "<r@his-print.de>", sales).mailThread).toBe(mailOf(herp, "<a@kunde.example>", sales).mailThread);
+        expect(mailOf(herp, "<both@kunde.example>", sales).mailThread).toBe(mailOf(herp, "<both@kunde.example>", office).mailThread);
+    });
+
+    it("places a herp-sent mail asked to come in only into a known conversation: it is its own copy", async () => {
+        const { herp, sales, ingest } = setup();
+        herp.add("mail", { mailMessageId: "<p1@his-print.de>", mailDirection: "out", mailMailbox: sales.hid, mailStatus: "sent" }, TENANT);
+
+        expect(await inTenant(() => ingest.ingest(sentFolder(sales, 9), parsed({ messageId: "<p1@his-print.de>" }), { onlyKnownConversation: true }))).toBe("placed");
+    });
+});
+
+describe("MailIngest — removed conversations and the tenant's queue", () => {
+
+    it("starts a new conversation for a reply whose parent's conversation was removed, and keeps the parent", async () => {
+        const { herp, sales, ingest } = setup();
+        await inTenant(() => ingest.ingest(inbox(sales, 1), parsed()));
+        const parent = mailOf(herp, "<p1@kunde.example>", sales);
+        const removed = String(parent.mailThread);
+        // The cleanup soft-deletes the conversation; the parent mail is still listed here.
+        herp.softDelete(removed);
+
+        const outcome = await inTenant(() => ingest.ingest(inbox(sales, 2), parsed({
+            messageId: "<r1@his-print.de>", inReplyTo: "<p1@kunde.example>", references: ["<p1@kunde.example>"], subject: "Re: Angebot A-1", date: new Date(OCT_2),
+        })));
+
+        expect(outcome).toBe("created");
+        const reply = mailOf(herp, "<r1@his-print.de>", sales);
+        expect(reply.mailParent).toBe(parent._hid);
+        expect(reply.mailThread).not.toBe(removed);
+        expect(herp.get(String(reply.mailThread))).toMatchObject({ threadSubject: "Angebot A-1", threadFirstDate: OCT_2, threadLastDate: OCT_2 });
+        expect(herp.get(String(reply.mailThread))?.deleted).toBeUndefined();
+        // The removed conversation stays removed and gets nothing.
+        expect(herp.get(removed)).toMatchObject({ deleted: true, threadLastDate: OCT_1 });
+    });
+
+    it("starts a new conversation for a reply whose parent's conversation is gone", async () => {
+        const { herp, sales, ingest } = setup();
+        await inTenant(() => ingest.ingest(inbox(sales, 1), parsed()));
+        const parent = mailOf(herp, "<p1@kunde.example>", sales);
+        herp.records.delete(String(parent.mailThread));
+
+        await inTenant(() => ingest.ingest(inbox(sales, 2), parsed({ messageId: "<r1@kunde.example>", inReplyTo: "<p1@kunde.example>", date: new Date(OCT_2) })));
+
+        const reply = mailOf(herp, "<r1@kunde.example>", sales);
+        expect(reply.mailParent).toBe(parent._hid);
+        expect(herp.all("mailThread", TENANT).map((thread) => thread._hid)).toEqual([reply.mailThread]);
+    });
+
+    it("does not put a copy into the removed conversation of the first copy, and does not fold its new one away", async () => {
+        const { herp, sales, office, ingest } = setup();
+        const toBoth = { to: ["verkauf@his-print.de", "info@his-print.de"] };
+        await inTenant(() => ingest.ingest(inbox(sales, 1), parsed(toBoth)));
+        const removed = String(mailOf(herp, "<p1@kunde.example>", sales).mailThread);
+        herp.softDelete(removed);
+
+        expect(await inTenant(() => ingest.ingest(inbox(office, 1), parsed(toBoth)))).toBe("created");
+
+        const copy = mailOf(herp, "<p1@kunde.example>", office);
+        expect(copy.mailThread).not.toBe(removed);
+        // The removed conversation has the smaller hid, still the new one is kept.
+        expect(String(copy.mailThread) > removed).toBe(true);
+        expect(herp.get(String(copy.mailThread))?.deleted).toBeUndefined();
+        expect(mailOf(herp, "<p1@kunde.example>", sales).mailThread).toBe(removed);
+        expect(herp.writes.filter((write) => write.op === "delete")).toEqual([]);
+    });
+
+    it("runs exclusive work after the stores before it, and the stores after it wait for it", async () => {
+        const { herp, sales, ingest } = setup((fake) => ({
+            ...fake.content,
+            createRaw: async <T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: ReadOptions): Promise<T> => {
+                // A slow core: without the queue the exclusive work would run in between.
+                await new Promise<void>((resolve) => setTimeout(resolve, 5));
+                return fake.content.createRaw<T>(bundle, entity, content, options);
+            },
+        }));
+        const order: string[] = [];
+
+        await inTenant(() => Promise.all([
+            ingest.ingest(inbox(sales, 1), parsed()).then(() => order.push("first store")),
+            ingest.exclusive(async () => {
+                order.push(`exclusive sees ${herp.all("mail", TENANT).length} mail`);
+                await new Promise<void>((resolve) => setTimeout(resolve, 10));
+                order.push(`exclusive ends with ${herp.all("mail", TENANT).length} mail`);
+            }),
+            ingest.ingest(inbox(sales, 2), parsed({ messageId: "<p2@kunde.example>" })).then(() => order.push("second store")),
+        ]));
+
+        expect(order).toEqual(["first store", "exclusive sees 1 mail", "exclusive ends with 1 mail", "second store"]);
+    });
+
+    it("hands back the exclusive work's result or error, and a failure does not stop the queue", async () => {
+        const { herp, sales, ingest } = setup();
+
+        await expect(inTenant(() => ingest.exclusive(async () => { throw new Error("broken"); }))).rejects.toThrow("broken");
+        expect(await inTenant(() => ingest.exclusive(async () => 42))).toBe(42);
+        expect(await inTenant(() => ingest.ingest(inbox(sales, 1), parsed()))).toBe("created");
+        expect(herp.all("mail", TENANT)).toHaveLength(1);
+    });
+
+    it("keeps the queues of tenants apart: work of another tenant does not wait", async () => {
+        const { sales, ingest } = setup((fake) => ({
+            ...fake.content,
+            createRaw: async <T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: ReadOptions): Promise<T> => {
+                await new Promise<void>((resolve) => setTimeout(resolve, 20));
+                return fake.content.createRaw<T>(bundle, entity, content, options);
+            },
+        }));
+        const order: string[] = [];
+
+        await Promise.all([
+            inTenant(() => ingest.ingest(inbox(sales, 1), parsed())).then(() => order.push("store")),
+            runInTenant(OTHER_TENANT, () => ingest.exclusive(async () => { order.push("other tenant"); })),
+        ]);
+
+        expect(order).toEqual(["other tenant", "store"]);
     });
 });

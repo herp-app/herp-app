@@ -1,6 +1,7 @@
 import type { HerpMailSource, IMailbox } from "../mails/herpSource.js";
 import type { IMailboxStatus, IWatcherDeps } from "./mailboxWatcher.js";
 import { MailboxWatcher, connectionOf } from "./mailboxWatcher.js";
+import { MailTagVocabulary } from "./tagVocabulary.js";
 
 /**
  * @file Keeps one watcher per receiving mailbox. At the start it reads every
@@ -9,7 +10,8 @@ import { MailboxWatcher, connectionOf } from "./mailboxWatcher.js";
  * touches the connection restarts that mailbox's watcher, anything else (the
  * app's own sync writes among them) only hands it the new record. The bus
  * keeps nothing for a listener that was away, so a reconnect of the socket
- * reads the mailboxes again, and so does the task "Fetch new mail".
+ * reads the mailboxes again, and so does the task "Fetch new mail". The
+ * watchers share one memory of the tags' vocabulary: it belongs to no tenant.
  */
 
 /** The content event of a mailbox record, as the socket delivers it. */
@@ -54,7 +56,11 @@ export class ReceiveService {
     /** Serializes the changes, so an event and a re-read never start one mailbox twice. */
     private _queue: Promise<void> = Promise.resolve();
 
-    constructor(private readonly _deps: IReceiveDeps) {}
+    private readonly _deps: IReceiveDeps;
+
+    constructor(deps: IReceiveDeps) {
+        this._deps = { ...deps, tags: deps.tags ?? new MailTagVocabulary(deps.source, deps.log) };
+    }
 
     public async start(): Promise<void> {
         if (this._running) return;

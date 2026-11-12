@@ -231,16 +231,15 @@ nodes:
               - slot:
                   id: main
         widgets:
+          # The core's markdown editor: the text is Markdown, and template "reply" draws it with a
+          # markdown block (bold, lists, links). The editor has no options of its own.
           - _hid: FieldWidget.workflow_replyText
             type: fieldWidget
             bundle: Bundle.6adbdc445f549b792fddbfa1
             name: replyText
             label: Reply text
-            widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
-            configuration:
-              autoResize: true
-              minRows: 6
-              maxRows: 20
+            widgetType: FieldWidgetType.61e53d8783cb2a7fa58547c1
+            configuration: {}
           - _hid: FieldWidget.workflow_replyPreview
             type: fieldWidget
             bundle: Bundle.6adbdc445f549b792fddbfa1

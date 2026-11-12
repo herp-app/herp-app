@@ -14,7 +14,9 @@ import { imapLogin, imapOptions } from "./imapClient.js";
  * public roots, logging off), a mailbox record read with its field defaults,
  * and the herp source's reads and writes for receiving — the send account,
  * the mailbox of a key, the receiving mailboxes of a tenant, the tenants, the
- * sync state and the mails looked up by Message-ID — against an in-memory herp.
+ * sync state with the MODSEQs of the keyword pass, the import rule and its tag
+ * (a term key of the vocabulary field `mailboxImportKeyword`),
+ * and the mails looked up by Message-ID — against an in-memory herp.
  * The passwords are secret fields: a record never holds them, the source reads
  * them from the secret store. An IMAP password is read once and kept until a
  * failed login, an SMTP password is read for each send.
@@ -37,6 +39,7 @@ function mailbox(imap: Partial<IServerLogin> | null = {}, rest: Partial<IMailbox
         active: true,
         saveToSent: true,
         receive: true,
+        importRule: "all",
         sync: {},
         ...(imap ? { imap: { host: "imap.his-print.de", security: "tls" as const, user: "sales", password: "secret", ...imap } } : {}),
         ...rest,
@@ -216,6 +219,14 @@ describe("readMailbox", () => {
         expect(readMailbox({ _hid: "Content__email__mailbox.1", ...mailboxValues({ mailboxImapSecurity: "none" }) }).imap?.security).toBe("none");
     });
 
+    it("reads the import rule, all mails when it is missing or unknown, and the tag trimmed", () => {
+        expect(readMailbox({ _hid: "Content__email__mailbox.1" })).toMatchObject({ importRule: "all", importTag: undefined });
+        expect(readMailbox({ _hid: "Content__email__mailbox.1", mailboxImportRule: "everything" }).importRule).toBe("all");
+        expect(readMailbox({ _hid: "Content__email__mailbox.1", mailboxImportRule: "anyKeyword" }).importRule).toBe("anyKeyword");
+        expect(readMailbox({ _hid: "Content__email__mailbox.1", mailboxImportRule: "keyword", mailboxImportKeyword: " herp " })).toMatchObject({ importRule: "keyword", importTag: "herp" });
+        expect(readMailbox({ _hid: "Content__email__mailbox.1", mailboxImportRule: "keyword", mailboxImportKeyword: "  " }).importTag).toBeUndefined();
+    });
+
     it("reads the sync document where reading the server stopped", () => {
         const sync: IMailboxSync = {
             inboxUidValidity: "1700000000",
@@ -223,6 +234,10 @@ describe("readMailbox", () => {
             sentFolder: "Sent",
             sentUidValidity: "1700000001",
             sentLastUid: 7,
+            inboxModseq: "18446744073709551000",
+            sentModseq: "12",
+            inboxRule: "keyword:herp",
+            inboxRead: "1:3,7",
             lastSyncAt: "2026-10-28T08:00:00.000Z",
             lastError: "Connection refused",
         };
@@ -475,13 +490,13 @@ describe("HerpMailSource", () => {
             const box = readMailbox(herp.get(hid) ?? { _hid: hid });
             const sync: IMailboxSyncWrite = {
                 inboxUidValidity: "1700000000", inboxLastUid: 42, lastSyncAt: "2026-10-28T08:00:00.000Z",
-                sentFolder: null, sentUidValidity: null, sentLastUid: null, lastError: null,
+                sentFolder: null, sentUidValidity: null, sentLastUid: null, inboxModseq: "9001", sentModseq: null, inboxRule: null, inboxRead: null, lastError: null,
             };
 
             await runInTenant(OTHER_TENANT, () => source(herp).saveSync(box, sync));
 
             expect(herp.writes).toEqual([{ op: "update", hid, tenant: TENANT, values: { mailboxSync: sync } }]);
-            const read: IMailboxSync = { inboxUidValidity: "1700000000", inboxLastUid: 42, lastSyncAt: "2026-10-28T08:00:00.000Z" };
+            const read: IMailboxSync = { inboxUidValidity: "1700000000", inboxLastUid: 42, inboxModseq: "9001", lastSyncAt: "2026-10-28T08:00:00.000Z" };
             expect(readMailbox(herp.get(hid) ?? { _hid: hid }).sync).toEqual(read);
         });
 
@@ -494,7 +509,7 @@ describe("HerpMailSource", () => {
 
             await source(herp).saveSync(box, {
                 inboxUidValidity: "1700000000", inboxLastUid: 42,
-                sentFolder: null, sentUidValidity: null, sentLastUid: null, lastSyncAt: null, lastError: null,
+                sentFolder: null, sentUidValidity: null, sentLastUid: null, inboxModseq: null, sentModseq: null, inboxRule: null, inboxRead: null, lastSyncAt: null, lastError: null,
             });
 
             expect(herp.get(hid)?.mailboxSync).toMatchObject({ inboxLastUid: 42, lastError: null });
@@ -529,6 +544,27 @@ describe("HerpMailSource", () => {
 
             expect(await inTenant(() => source(herp).mailsByMessageIds([]))).toEqual([]);
             expect(listRaw).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("mailsByImapKeys", () => {
+
+        it("finds the tenant's mails of some places on the server, asked in slices of 25 keys", async () => {
+            const herp = new FakeHerp();
+            const keys = Array.from({ length: 30 }, (_, index) => `Content__email__mailbox.1/INBOX/1700000000/${index + 1}`);
+            const first = herp.add("mail", { mailImapKey: keys[0], mailTags: ["herp"] }, TENANT);
+            const last = herp.add("mail", { mailImapKey: keys[29] }, TENANT);
+            herp.add("mail", { mailImapKey: "Content__email__mailbox.1/INBOX/1700000000/99" }, TENANT);
+            herp.add("mail", { mailImapKey: keys[1] }, OTHER_TENANT);
+            const listRaw = jest.spyOn(herp.content, "listRaw");
+
+            const found = await inTenant(() => source(herp).mailsByImapKeys(keys));
+
+            expect(found.map((mail) => [mail.hid, mail.imapKey])).toEqual([[first, keys[0]], [last, keys[29]]]);
+            expect(found[0]?.values.mailTags).toEqual(["herp"]);
+            expect(listRaw.mock.calls.map(([, , params]) => (JSON.parse(params?.filter ?? "{}") as { fields: { mailImapKey: { $in: string[] } } }).fields.mailImapKey.$in.length)).toEqual([25, 5]);
+            expect(await inTenant(() => source(herp).mailsByImapKeys([]))).toEqual([]);
+            expect(listRaw).toHaveBeenCalledTimes(2);
         });
     });
 

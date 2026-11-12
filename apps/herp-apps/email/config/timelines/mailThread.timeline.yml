@@ -3,11 +3,11 @@ type: timeline
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: timelineMailThread
 label: Conversation
-description: The mails of a conversation and the comments on it
+description: The mails of a conversation
 target: Entity.6adbdc45649cce8592c296ca
 sources:
   versions: false
-  comments: true
+  comments: false
   plugins:
     - entity: Entity.6adbdc448db31f21662735a5
       parentReferenceField: mailThread
