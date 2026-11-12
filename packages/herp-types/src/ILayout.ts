@@ -1,5 +1,5 @@
 import type { HerpId, IValues } from "./general.js";
-import type { FieldDesignMode, IFieldWidget, LabelPlacement } from "./IFields.js";
+import type { FieldDesignMode, IFieldWidget, LabelPlacement, WidgetLabelPlacement } from "./IFields.js";
 
 /**
  * @file The layout contracts. A reusable layout is a tree of regions and element blocks (fieldsets,
@@ -168,6 +168,10 @@ export interface ILayoutWrapperData {
     props: {
         /** Visual container. Default: "card". */
         variant?: WrapperVariant;
+        /** The label placement the wrapper proposes to the fields inside it, which they inherit
+         *  unless a slot, placement or widget sets its own. `inherit` (and unset) passes the
+         *  enclosing proposal on; a `strip` proposes `top` when unset. */
+        labelPlacement?: WidgetLabelPlacement;
         region: ILayoutRegion;
     };
 }

@@ -96,13 +96,13 @@ export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, W
 export type DisplayLabelMode = "disable" | "above" | "aboveHide" | "inline" | "inlineHide";
 
 /** Every field-design (framing) mode, in the order the designers list them. */
-export const FIELD_DESIGN_MODES = ["none", "box", "boxWhenLabeled", "fact"] as const;
+export const FIELD_DESIGN_MODES = ["none", "box", "boxWhenLabeled"] as const;
 
 /** How a field's value is framed, independent of the widget. Framing only: where the
  *  label sits is a separate axis ({@link LabelPlacement}). `'box'` always wraps the
  *  value in a filled box, `'none'` never, `'boxWhenLabeled'` only when a label is
- *  shown, and `'fact'` renders a key-facts cell (small secondary label on top, one
- *  ellipsised value line). Set per view/display/form (`defaultFieldDesign`),
+ *  shown. Key facts are no framing mode: a `strip` wrapper presents the fields inside it
+ *  (Johannes, 2026-11-12). Set per view/display/form (`defaultFieldDesign`),
  *  overridable per layout slot and per placement (`fieldDesign`); unset resolves to
  *  `'boxWhenLabeled'`. */
 export type FieldDesignMode = (typeof FIELD_DESIGN_MODES)[number];
