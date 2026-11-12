@@ -1,16 +1,16 @@
-import type { IEntity, IField, IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
+import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { MenuItem, TextField } from '@mui/material';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { useFormField } from '../../../forms/formContext/FormContext';
 import { useT } from '../../../translation/Translation';
 import { isFieldInputDisabled } from '../../FieldUtils';
-import useConfiguration from '../../../../utils/useConfiguration';
-import { getHid, isHidOrTempId } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
+import useEntityFieldOptions from './useEntityFieldOptions';
 
 /**
- * @file System-only input widget that picks a field key of a referenced entity.
+ * @file Input widget that picks a field key of a referenced entity, instead of typing it. The
+ * entity comes from a reference field of the same form (see entityPathOf).
  */
 
 interface IFieldSelectorConfiguration extends IValues {
@@ -21,13 +21,10 @@ interface IFieldSelectorConfiguration extends IValues {
 }
 
 /**
- * System-only input widget: picks a field KEY of a referenced entity. Used in
- * the timeline plug-in config (parentReferenceField / datetimeField) so admins
- * choose from the entity's actual fields instead of typing a guessed key. Reads
- * the sibling entity reference from the form context and lists its field names.
- *
- * Not registered in the backend widget catalog (and flagged systemOnly), so it
- * never appears in the user-facing widget chooser.
+ * Input widget: picks a field KEY of a referenced entity. Used in the timeline
+ * plug-in config (parentReferenceField / datetimeField) and by apps that name
+ * fields of an entity in their records (the gateway's endpoint fields), so admins
+ * choose from the entity's actual fields instead of typing a guessed key.
  */
 function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldSelectorConfiguration>>) {
     const t = useT();
@@ -37,19 +34,12 @@ function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldS
     // `entityField` (widget config) names the field holding the entity reference.
     // Field state is keyed by the full path joined with "." (e.g.
     // "sources.plugins.0.entity"). A bare name is resolved as a SIBLING in the
-    // same document; a dotted value is treated as an absolute path from the form
-    // root — so the widget isn't tied to a literal "entity" sibling.
+    // same document; "/name" or a dotted value is an absolute path from the form
+    // root — so the widget isn't tied to a literal "entity" sibling (entityPathOf).
     const entityField = widget?.configuration?.entityField ?? 'entity';
-    const entityPath = entityField.includes(".") ? entityField : [...path.slice(0, -1), entityField].join(".");
-    const entityState = useFormField(entityPath);
-    const entityHid = getHid(entityState?.value as IValues | string | undefined);
+    const { options: fieldNames, hasEntity } = useEntityFieldOptions(entityField, path);
 
-    const { data: entity } = useConfiguration<IEntity>(isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined);
-    const fieldNames = entity?.fields
-        ? Object.entries(entity.fields).map(([key, f]) => ({ key, label: (f as IField)?.label || key }))
-        : [];
-
-    const disabled = isFieldInputDisabled(field, formConfiguration) || !isHidOrTempId(entityHid);
+    const disabled = isFieldInputDisabled(field, formConfiguration) || !hasEntity;
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringFieldSelector" />
@@ -62,7 +52,7 @@ function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldS
             error={!!(errorShow && error)}
             helperText={
                 errorShow && error ? t(error)
-                    : !isHidOrTempId(entityHid) ? t("Select an entity first")
+                    : !hasEntity ? t("Select an entity first")
                         : field.description ? t(field.description) : ""
             }
             margin="normal"

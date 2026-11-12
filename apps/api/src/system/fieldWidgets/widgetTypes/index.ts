@@ -82,6 +82,7 @@ import InputStringColor from "./string/InputStringColor.js";
 import DisplayStringColor from "./string/DisplayStringColor.js";
 import InputStringMachineName from "./string/InputStringMachineName.js";
 import InputStringFieldSelector from "./string/InputStringFieldSelector.js";
+import InputStringMultipleFieldSelector from "./string/InputStringMultipleFieldSelector.js";
 import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
 import InputFilterChips from "./filter/InputFilterChips.js";
@@ -104,6 +105,7 @@ const widgetList: Array<IFieldWidgetType> = [
     InputStringColor,
     InputStringMachineName,
     InputStringFieldSelector,
+    InputStringMultipleFieldSelector,
 
     // serial
     DisplaySerialDefault,

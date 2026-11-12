@@ -1,15 +1,14 @@
-import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
+import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
 import { FormValidationModes } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
 import React, { useCallback, useContext, useMemo } from "react";
 import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";
-import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
-import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
-import { getAppInputWidget } from "../../fields/appWidgets/AppWidgetInput";
+import { getHid, isOfType } from "../../../utils/helper";
+import fieldInputWidgets from "../../fields/inputWidgets";
 import { useEffect } from "react";
 import { useSetAtom } from "jotai";
 import { addPathAtom } from "../../layout/LayoutFormInfoContext";
-import FieldReferenceUser from "../../fields/inputWidgets/reference/FieldReferenceUser";
+import { inputWidgetFor } from "./inputWidgetFor";
 import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
 import { Box } from "@mui/material";
 import DataInputWrapper from "./DataInputWrapper";
@@ -202,45 +201,11 @@ type PropsRenderer = {
         return null;
     }
 
-    // Load the default widget
-    let InputWidgetComponent: FieldWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
-    const widgetPrefix = "Field";
-    const fieldType = capitalizeFirstLetter(field.fieldType);
-
-    // load the default widget of the field type
-    if (fieldInputWidgets.hasOwnProperty(widgetPrefix + fieldType + "Default")) {
-        InputWidgetComponent = fieldInputWidgets[widgetPrefix + fieldType + "Default"];
-    }
-
-    // Special Case: Reference Field references to user => switch default widget
-    if (isOfType<IFieldReference>(field, "fieldType", "reference")) {
-        if (field.reference.type === "Content__system__users") {
-            InputWidgetComponent = FieldReferenceUser;
-        }
-    }
-    
-    if (effectiveWidget && effectiveWidget.widgetType) {
-        // A hid the static registry does not know is an app-provided widget type (or a stale
-        // hid): the app wrapper loads the bundle, or falls back to the default widget.
-        const widgetTypeHid = getHid(effectiveWidget.widgetType);
-        InputWidgetComponent = getInputWidgetById(widgetTypeHid) ?? getAppInputWidget(widgetTypeHid);
-    }
-
-    // If field is a mutliple field try to find a multiple field input widget based on the items fieldType
-    if (isOfType<IFieldMultiple>(field, "items") && field.fieldType === "multiple" && typeof field.items === "object" && !field.items.defaultInputWidget) {
-        const itemFieldType = capitalizeFirstLetter(field.items.fieldType);
-
-        if (fieldInputWidgets.hasOwnProperty(widgetPrefix + fieldType + itemFieldType + "Default")) {
-            InputWidgetComponent = fieldInputWidgets[widgetPrefix + fieldType + itemFieldType + "Default"];
-        }
-
-        // Special Case: Reference Field references to user => switch default widget
-        if (isOfType<IFieldReference>(field.items, "fieldType", "reference")) {
-            if (field.items.reference.type === "Content__system__users") {
-                InputWidgetComponent = FieldReferenceUser;
-            }
-        }
-    }
+    // The widget of the field: its type's default, a list's by its items' type, or the configured one.
+    let InputWidgetComponent: FieldWidgetComponent = inputWidgetFor(
+        field,
+        effectiveWidget && effectiveWidget.widgetType ? getHid(effectiveWidget.widgetType) : undefined,
+    );
 
     // Custom component override by field path
     if (overrides?.componentByPath) {
