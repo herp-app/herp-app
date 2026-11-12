@@ -17,6 +17,7 @@ import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldAsset from '../system/fields/fields/FieldAsset.js';
 import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
 import FieldKeyValue from '../system/fields/fields/FieldKeyValue.js';
+import FieldBlock from '../system/fields/fields/FieldBlock.js';
 import FieldMultiple from '../system/fields/fields/FieldMultiple.js';
 import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
 import Filter from '../system/filters/Filter.js';
@@ -326,6 +327,11 @@ class MongoAdapter implements StorageAdapter {
     /**
      * Converts a SchemaBase to the mongoose schema
      *
+     * `parentMayBeMissing` is set below a block (only its chosen alternative is stored) and below an
+     * optional document: mongoose checks `required` on a nested path even when its parent is not
+     * there, so no `required` is set below such a parent. herp's own validation decides those
+     * fields, for the alternative that was chosen and the document that is there.
+     *
      * @private
      * @param {SchemaBase} schema
      * @return {*}  {Mongoose.SchemaDefinition}
@@ -336,6 +342,7 @@ class MongoAdapter implements StorageAdapter {
         path: Array<string> = [],
         skipPath?: boolean,
         indexes?: Array<IStorageIndexSpec>,
+        parentMayBeMissing: boolean = false,
     ): Mongoose.SchemaDefinition {
         const schemaDraft: Mongoose.SchemaDefinition  = { deleted: Boolean };
         for (const [key, field] of Object.entries(schema.fields)) {
@@ -373,7 +380,7 @@ class MongoAdapter implements StorageAdapter {
                             type: [
                                 this._convertToSchema(subSchema, [...path, key], true).items
                             ],
-                            required: !field.optional,
+                            required: !field.optional && !parentMayBeMissing,
                             default: undefined,
                         };
 
@@ -398,7 +405,8 @@ class MongoAdapter implements StorageAdapter {
                         break;
                     }
                     if (isOfType<IFieldWithSubFields>(field, "getSubSchema")) {
-                        schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]], undefined, indexes);
+                        const childrenMayBeMissing = parentMayBeMissing || field.optional === true || field instanceof FieldBlock;
+                        schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]], undefined, indexes, childrenMayBeMissing);
                         continue;
                     }
                     break;
@@ -427,7 +435,7 @@ class MongoAdapter implements StorageAdapter {
                         fieldDefinition = {
                             _objectId: {
                                 type: Mongoose.Schema.Types.ObjectId,
-                                required: !field.optional,
+                                required: !field.optional && !parentMayBeMissing,
                             },
                             _document: {
                                 type: Mongoose.Schema.Types.ObjectId,
@@ -435,7 +443,7 @@ class MongoAdapter implements StorageAdapter {
                             },
                             _type: {
                                 type: String,
-                                required: !field.optional,
+                                required: !field.optional && !parentMayBeMissing,
                             },
                             _model: {
                                 type: String,

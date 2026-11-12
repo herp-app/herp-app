@@ -752,6 +752,41 @@ describe('Mongo Adapter Tests', () => {
         });
     });
 
+    // A block stores only its chosen alternative, and an optional document may be left out. Mongoose
+    // checks `required` on nested paths even when their parent is missing, so a required list inside
+    // the other alternative (or inside the missing document) failed the save. herp's own validation
+    // decides those; the storage schema only keeps `required` where the parent is always there.
+    describe('required fields below a block or an optional document', () => {
+        const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+        const nestedCollection = 'testing__nestedRequired';
+        const requiredList = (name: string) => ({
+            type: "field", name, bundle: BUNDLE, fieldType: "multiple", label: name, optional: false,
+            items: { type: "field", name: `${name}Item`, bundle: BUNDLE, fieldType: "string", label: "Item" },
+        }) as const;
+        const nestedSchema = new Schema("BaseCollection").load({
+            title: { type: "field", name: "title", bundle: BUNDLE, fieldType: "string", label: "Title" },
+            kind: {
+                type: "field", name: "kind", bundle: BUNDLE, fieldType: "block", label: "Kind", optional: false,
+                fields: {
+                    data: { type: "field", name: "data", bundle: BUNDLE, fieldType: "document", label: "Data", optional: false, fields: { operations: requiredList("operations") } },
+                    action: { type: "field", name: "action", bundle: BUNDLE, fieldType: "document", label: "Action", optional: false, fields: { steps: requiredList("steps") } },
+                },
+            },
+            extra: { type: "field", name: "extra", bundle: BUNDLE, fieldType: "document", label: "Extra", optional: true, fields: { tags: requiredList("tags") } },
+        });
+
+        beforeAll(async () => {
+            await MongoAdapter.getInstance().createSchema(nestedCollection, nestedSchema);
+        });
+
+        it('stores the chosen alternative without the required list of the other one, and without the optional document', async () => {
+            const record = nestedSchema.build({ title: "Action only", kind: { action: { steps: ["a"] } } });
+            await expect(MongoAdapter.getInstance().createDocument(nestedCollection, record)).resolves.toBeDefined();
+            const other = nestedSchema.build({ title: "Data only", kind: { data: { operations: ["list"] } } });
+            await expect(MongoAdapter.getInstance().createDocument(nestedCollection, other)).resolves.toBeDefined();
+        });
+    });
+
     // A referenceMultiple is stored as `{ _objectId, _document, _type, _model }` (list items with an
     // own `_id` besides). A condition with a hid on it used to become that whole subdocument, in
     // another key order, and matched nothing; an index went on the subdocument, a list of
