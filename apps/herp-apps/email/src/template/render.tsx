@@ -12,13 +12,17 @@ import type {
     ISlotOverrides,
     IStyleToken,
 } from "herp-blocks";
-import type { IMailTemplate } from "./types.js";
+import type { IMailFrame, IMailPage, IMailPageColors, IMailTemplate } from "./types.js";
 import type { IMailAsset, IMailAttachment, IMailImage } from "./images.js";
 import { Fragment } from "react";
 import { Body, Button, Column, Container, Head, Html, Img, Preview, Row, render, toPlainText } from "react-email";
 import { bind, bindInline, boundOrOverride, fallbacksOf, renderBlock, rowPrefix, rowsOf } from "herp-blocks";
 import { MailImages } from "./images.js";
+import { safeHref } from "./links.js";
+import { AUTO_LINK_FORMAT, markdownToHtml } from "./markdown.js";
 import { mmToPx, ptToPx } from "./units.js";
+
+export { safeHref };
 
 /**
  * @file The mail app's renderer of the shared block model (herp-blocks): a
@@ -38,6 +42,19 @@ import { mmToPx, ptToPx } from "./units.js";
  * block that gains the target fails this file's compile until it is drawn
  * here, and what an e-mail cannot read (className, rowClass) is not there to
  * read.
+ *
+ * A markdown block (the answer typed in the reply form) is drawn by
+ * markdown.ts as html of its own, inside the block's frame like a text block.
+ * It has no slot: it is edited where its markdown comes from, not in the
+ * preview.
+ *
+ * A mail is drawn in its tenant's frame, when there is one: the frame's header,
+ * the mail's blocks, the frame's footer, then the mail's `after` blocks (a
+ * reply's quote under the signature). Each part reads its own style tokens.
+ * A mail with a look (colours, a background picture) sits in a full-width
+ * table that carries it: Gmail drops the body's style, and the preview shows
+ * only the body's content. The link colour and the dark mode colours need a
+ * style sheet, which the clients that read one apply.
  */
 
 export interface IMailRenderOptions {
@@ -53,6 +70,8 @@ export interface IMailRenderOptions {
     loadAsset?: (hid: string, preview: boolean) => Promise<IMailAsset | undefined>;
     /** The preview: images inline as data URIs, slots marked editable. */
     preview?: boolean;
+    /** The frame the mail is drawn in. */
+    frame?: IMailFrame;
 }
 
 export interface IRenderedMail {
@@ -71,10 +90,18 @@ const BLOCK_SPACING_MM = 4;
 /** Gap between columns (the PDF's 6mm). */
 const COLUMN_GAP_MM = 6;
 const FONT = "Helvetica, Arial, sans-serif";
+const TEXT_COLOR = "#111111";
+const PAGE_COLOR = "#ffffff";
+/** Room around the mail's column when the mail has a look of its own. */
+const PAGE_PADDING = "24px 16px";
 
 /** The text style every cell that holds text repeats. */
-const TEXT: CSSProperties = { color: "#111111", fontFamily: FONT, fontSize: "14px", lineHeight: "1.4" };
-const BODY: CSSProperties = { backgroundColor: "#ffffff", ...TEXT };
+const TEXT: CSSProperties = { color: TEXT_COLOR, fontFamily: FONT, fontSize: "14px", lineHeight: "1.4" };
+/** The classes the style sheet finds the page and the buttons by. */
+const PAGE_CLASS = "herp-page";
+const BUTTON_CLASS = "herp-button";
+/** A colour as css may take it from a template: a name, a hex value, rgb()/hsl(). Anything else is left out. */
+const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|rgba|hsl|hsla)\([0-9.,%\s]+\))$/i;
 const TH: CSSProperties = { fontWeight: 600, borderBottom: "2px solid #111111", padding: "6px 8px" };
 const TD: CSSProperties = { padding: "8px", borderBottom: "1px solid #dddddd", verticalAlign: "top" };
 const TOTALS_TD: CSSProperties = { padding: "4px 8px" };
@@ -88,16 +115,8 @@ const MSO_CLOSE_MARK = "<div data-mso=\"close\"></div>";
 const MSO_CLOSE = "<!--[if mso]></td></tr></table><![endif]-->";
 
 /** Outlook 2007–2016 ignore max-width: a fixed-width table only they read holds the column. */
-function msoOpen(width: number): string {
-    return `<!--[if mso]><table role="presentation" align="center" width="${width}" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->`;
-}
-
-const SAFE_LINK = /^(https?:|mailto:|tel:)/i;
-
-/** A link a mail may carry: http(s), mailto, tel. Anything else (javascript:, a relative path) is no link. */
-export function safeHref(value: string): string | undefined {
-    const href = value.trim();
-    return SAFE_LINK.test(href) ? href : undefined;
+function msoOpen(width: number, align: "left" | "center"): string {
+    return `<!--[if mso]><table role="presentation" align="${align}" width="${width}" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->`;
 }
 
 /** One line for a header: every kind of line break (CR, LF, VT, FF, NEL, U+2028, U+2029) folds into a space. */
@@ -112,6 +131,49 @@ function oneLine(value: string): string {
 /** Text with its line breaks: a description typed over three lines prints over three lines. */
 function lines(value: string): ReactNode {
     return value.split(/\r?\n/).map((line, index) => <Fragment key={index}>{index > 0 ? <br /> : null}{line}</Fragment>);
+}
+
+/** A colour a template names, if css can take it as it is. */
+function safeColor(value: string | undefined): string | undefined {
+    const color = value?.trim();
+    return color && SAFE_COLOR.test(color) ? color : undefined;
+}
+
+/** The frame's look under the mail's: each value the mail sets wins, the dark colours one by one. */
+export function pageOf(frame: IMailPage | undefined, template: IMailPage | undefined): IMailPage {
+    const dark = frame?.dark || template?.dark ? { ...frame?.dark, ...template?.dark } : undefined;
+    return { ...frame, ...template, ...(dark ? { dark } : {}) };
+}
+
+/** The html attribute `background` of a cell, which React does not know as a prop of a td. */
+function backgroundAttribute(src: string): Record<string, string> {
+    return { background: src };
+}
+
+/** Whether a page has anything to draw: a mail without a look stays the plain column it always was. */
+function hasLook(page: IMailPage): boolean {
+    return [page.background, page.backgroundImage, page.link, page.dark?.background, page.dark?.backgroundImage, page.dark?.color, page.dark?.link]
+        .some((value) => typeof value === "string" && value.trim().length > 0);
+}
+
+/** The style sheet: the link colour, and the dark colours with !important, because every cell repeats its colour inline. */
+function styleSheet(page: IMailPage, darkImage: string | undefined): string {
+    const rules: string[] = [];
+    const link = safeColor(page.link);
+    if (link) rules.push(`.${PAGE_CLASS} a:not(.${BUTTON_CLASS}){color:${link}}`);
+    const dark: string[] = [];
+    const background = safeColor(page.dark?.background);
+    const color = safeColor(page.dark?.color);
+    const darkLink = safeColor(page.dark?.link);
+    if (background || darkImage) {
+        dark.push(`.${PAGE_CLASS}{${background ? `background-color:${background}!important;` : ""}${darkImage ? `background-image:url("${darkImage}")!important;` : ""}}`);
+    }
+    // Below a short mail the body shows: it turns dark too.
+    if (background) dark.push(`body{background-color:${background}!important}`);
+    if (color) dark.push(`.${PAGE_CLASS} td,.${PAGE_CLASS} th,.${PAGE_CLASS} div{color:${color}!important}`);
+    if (darkLink) dark.push(`.${PAGE_CLASS} a:not(.${BUTTON_CLASS}){color:${darkLink}!important}`);
+    if (dark.length > 0) rules.push(`@media (prefers-color-scheme: dark){${dark.join("")}}`);
+    return rules.join("");
 }
 
 function keyed(nodes: ReactNode[]): ReactNode {
@@ -170,15 +232,28 @@ function textStyle(token: IStyleToken | undefined): CSSProperties {
     return { ...fontStyle(token), ...(token?.background ? { backgroundColor: token.background } : {}) };
 }
 
+/** The headings a markdown block may hold. */
+const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
+
 /** The plain-text part: tables of data (positions, totals) aligned as tables, a header as written (not
- *  shouted), a cell wrapped at 40 characters so a long description does not push the prices away. */
+ *  shouted), a cell wrapped at 40 characters so a long description does not push the prices away. The
+ *  headings of a markdown block are written as typed too. A quote of a markdown block (the only
+ *  blockquote a mail draws) is a plain paragraph, without "> " in front: mail programs and ownText
+ *  read "> " lines as the quoted history, so the stored text of a sent reply would keep the answered
+ *  mail or lose the quote. An address the markdown found in the text is written once, without the
+ *  "http://" link next to it. */
 function plainText(html: string): string {
     return toPlainText(html, {
-        selectors: [{
-            selector: "[data-text-format=\"dataTable\"]",
-            format: "dataTable",
-            options: { uppercaseHeaderCells: false, maxColumnWidth: 40 },
-        }],
+        selectors: [
+            {
+                selector: "[data-text-format=\"dataTable\"]",
+                format: "dataTable",
+                options: { uppercaseHeaderCells: false, maxColumnWidth: 40 },
+            },
+            ...HEADINGS.map((selector) => ({ selector, options: { uppercase: false } })),
+            { selector: "blockquote", format: "block" },
+            { selector: `a[data-text-format="${AUTO_LINK_FORMAT}"]`, format: "anchor", options: { ignoreHref: true } },
+        ],
     });
 }
 
@@ -232,7 +307,8 @@ interface ISlotProps {
 
 class MailRenderer {
 
-    private readonly _styles: Record<string, IStyleToken>;
+    /** The style tokens of the part being drawn: the mail's, or the frame's for its header and footer. */
+    private _styles: Record<string, IStyleToken>;
 
     private readonly _overrides: ISlotOverrides;
 
@@ -240,8 +316,10 @@ class MailRenderer {
 
     private readonly _images: MailImages;
 
-    /** The text style the cells repeat: the defaults, and inside a columns block that block's token. */
-    private _base: CSSProperties = TEXT;
+    private readonly _page: IMailPage;
+
+    /** The text style the cells repeat: the page's, and inside a columns block that block's token. */
+    private _base: CSSProperties;
 
     private readonly _renderers = {
         text: (block, scope) => this._text(block, scope),
@@ -252,6 +330,7 @@ class MailRenderer {
         spacer: (block) => this._spacer(block),
         columns: (block, scope) => this._columns(block, scope),
         button: (block, scope) => this._button(block, scope),
+        markdown: (block, scope) => this._markdown(block, scope),
     } satisfies BlockRenderers<"mail", [IBindScope], ReactNode | Promise<ReactNode>>;
 
     constructor(private readonly _template: IMailTemplate, private readonly _options: IMailRenderOptions) {
@@ -259,6 +338,13 @@ class MailRenderer {
         this._overrides = _options.overrides ?? {};
         this._formatting = { locale: _template.locale ?? "de-DE", currency: _template.currency ?? "EUR" };
         this._images = new MailImages(_options.loadAsset, _options.preview === true);
+        this._page = pageOf(_options.frame?.page, _template.page);
+        const font = this._page.font?.trim();
+        this._base = {
+            ...TEXT,
+            ...(safeColor(this._page.color) ? { color: safeColor(this._page.color) } : {}),
+            ...(font ? { fontFamily: `${font}, ${FONT}` } : {}),
+        };
     }
 
     public async render(): Promise<IRenderedMail> {
@@ -268,29 +354,79 @@ class MailRenderer {
             currentUser: this._options.currentUser,
             tenant: this._options.tenant,
         };
-        const blocks: ReactNode[] = [];
-        for (const block of this._template.blocks ?? []) {
-            blocks.push(await this._block(block, scope));
-        }
+        const frame = this._options.frame;
+        const blocks = [
+            ...await this._part(frame?.header, frame?.styles, scope),
+            ...await this._part(this._template.blocks, this._template.styles, scope),
+            ...await this._part(frame?.footer, frame?.styles, scope),
+            ...await this._part(this._template.after, this._template.styles, scope),
+        ];
         const subject = oneLine(bindInline(this._template.subject, scope, undefined, this._formatting));
         const preheader = oneLine(bindInline(this._template.preheader, scope, undefined, this._formatting));
-        const width = this._template.width ?? DEFAULT_WIDTH;
+        const width = this._template.width ?? frame?.width ?? DEFAULT_WIDTH;
+        const align = this._page.align === "left" ? "left" : "center";
+        const column = (
+            <>
+                <div data-mso="open" />
+                <Container align={align} style={{ maxWidth: `${width}px`, ...(align === "left" ? { marginLeft: 0 } : {}) }}>{keyed(blocks)}</Container>
+                <div data-mso="close" />
+            </>
+        );
+        const look = hasLook(this._page);
+        const background = safeColor(this._page.background) ?? PAGE_COLOR;
+        const image = look ? await this._pageImage(this._page.backgroundImage, scope) : undefined;
+        const darkImage = look ? await this._pageImage(this._page.dark?.backgroundImage, scope) : undefined;
+        const css = look ? styleSheet(this._page, darkImage) : "";
         const rendered = await render(
             <Html lang={this._formatting.locale}>
                 <Head>
                     <title>{subject}</title>
+                    {this._page.dark ? <meta name="color-scheme" content="light dark" /> : null}
+                    {this._page.dark ? <meta name="supported-color-schemes" content="light dark" /> : null}
+                    {/* Raw: React would escape the quotes of a url(). Only checked colours and the image srcs this app made go in. */}
+                    {css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null}
                 </Head>
-                <Body lang={this._formatting.locale} style={BODY}>
+                <Body lang={this._formatting.locale} style={{ ...this._base, backgroundColor: background, ...(look ? { margin: 0 } : {}) }}>
                     {preheader ? <Preview useTitleTag={false}>{preheader}</Preview> : null}
-                    <div data-mso="open" />
-                    <Container style={{ maxWidth: `${width}px` }}>{keyed(blocks)}</Container>
-                    <div data-mso="close" />
+                    {look ? (
+                        <table width="100%" border={0} cellPadding="0" cellSpacing="0" role="presentation" className={PAGE_CLASS} bgcolor={background} style={{
+                            backgroundColor: background,
+                            // No quotes in url(): inside a style attribute they turn into &quot;, which a viewer that
+                            // swaps cid: links for pictures reads as part of the Content-ID. A cid or data URI has
+                            // no space or bracket, so it needs none.
+                            ...(image ? { backgroundImage: `url(${image})`, backgroundRepeat: "no-repeat", backgroundPosition: "left top" } : {}),
+                        }}>
+                            <tbody>
+                                <tr>
+                                    {/* The old `background` attribute too: mail programs that drop a css background keep it. */}
+                                    <td style={{ padding: PAGE_PADDING }} {...(image ? backgroundAttribute(image) : {})}>{column}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    ) : column}
                 </Body>
             </Html>,
         );
         // React escapes every `<` of the data, so the marks can only be the ones written above.
-        const html = rendered.replace(MSO_OPEN_MARK, msoOpen(width)).replace(MSO_CLOSE_MARK, MSO_CLOSE);
+        const html = rendered.replace(MSO_OPEN_MARK, msoOpen(width, align)).replace(MSO_CLOSE_MARK, MSO_CLOSE);
         return { subject, html, text: plainText(html), attachments: this._images.attachments };
+    }
+
+
+    /** The blocks of one part of the mail, drawn with that part's style tokens. */
+    private async _part(blocks: IBlock[] | undefined, styles: Record<string, IStyleToken> | undefined, scope: IBindScope): Promise<ReactNode[]> {
+        this._styles = styles ?? {};
+        const drawn: ReactNode[] = [];
+        for (const block of blocks ?? []) drawn.push(await this._block(block, scope));
+        return drawn;
+    }
+
+
+    /** The src of the page's background picture; nothing when it is not set or cannot be read. */
+    private async _pageImage(asset: Bound | undefined, scope: IBindScope): Promise<string | undefined> {
+        const hid = asset ? bind(asset, scope) : "";
+        if (hid.length === 0) return undefined;
+        return (await this._images.image(hid, false))?.src;
     }
 
 
@@ -343,6 +479,21 @@ class MailRenderer {
     private _text(block: MailBlock<"text">, scope: IBindScope): ReactNode {
         const { text: value, slotKey: key } = boundOrOverride(block.value, block.slot, scope, this._overrides, block.format, this._formatting);
         return this._frame(block.style, <div {...this._slot(key)}>{lines(value)}</div>);
+    }
+
+
+    private _markdown(block: MailBlock<"markdown">, scope: IBindScope): ReactNode {
+        const text = { ...this._base, ...fontStyle(this._token(block.style)) };
+        const html = markdownToHtml(bind(block.body, scope), {
+            fontFamily: text.fontFamily,
+            fontSize: typeof text.fontSize === "number" ? `${text.fontSize}px` : text.fontSize,
+            color: text.color,
+            link: safeColor(this._page.link),
+        });
+        // Nothing to say leaves no gap, like a missing image.
+        if (html.length === 0) return null;
+        // Safe as it is: markdown.ts lets no html of the text through (only paired <u>) and keeps only safe links.
+        return this._frame(block.style, <div dangerouslySetInnerHTML={{ __html: html }} />);
     }
 
 
@@ -457,7 +608,8 @@ class MailRenderer {
         if (!image) return null;
         // Stretched to width and height like the PDF's image block; only cell images fit into their box.
         const size = imageSize(image, block.width, block.height, false);
-        return this._frame(block.style, <Img src={image.src} width={size.width} height={size.height} style={size.style} />);
+        const style: CSSProperties = block.round ? { ...size.style, borderRadius: "50%" } : size.style;
+        return this._frame(block.style, <Img src={image.src} width={size.width} height={size.height} style={style} />);
     }
 
 
@@ -503,7 +655,7 @@ class MailRenderer {
         const face: CSSProperties = { fontFamily: this._base.fontFamily, fontSize: this._base.fontSize, ...BUTTON, ...textStyle(token) };
         return (
             <Frame style={{}} align={token?.align} room={this._room(token)}>
-                <Button href={href} style={face}>{label}</Button>
+                <Button href={href} style={face} className={BUTTON_CLASS}>{label}</Button>
             </Frame>
         );
     }

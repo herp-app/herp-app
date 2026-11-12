@@ -5,10 +5,11 @@ import { missingSources, templateIssues } from "../mails/mailService.js";
 import { ownText } from "../receive/ownText.js";
 
 /**
- * @file Specs of the built-in templates: "reply" renders the reply text with
- * its line breaks, then the answered mail quoted under an "On …, … wrote:"
- * header below an empty line (which ownText cuts at), and needs both its
- * sources; "message" is a subject and a text. Both pass the block registry,
+ * @file Specs of the built-in templates: "reply" renders the reply text as
+ * Markdown with its line breaks, then the answered mail quoted as plain text
+ * under an "On …, … wrote:" header below an empty line (which ownText cuts
+ * at), and needs both its sources; a quote typed in the Markdown stays in the
+ * stored own text; "message" is a subject and a plain text. Both pass the block registry,
  * and every lookup hands out a copy of its own.
  */
 
@@ -55,9 +56,35 @@ describe("built-in templates", () => {
             "",
             "Max",
         ].join("\n"));
-        expect(rendered.html).toContain("gern machen wir Ihnen ein Angebot.<br/>Viele Grüße");
+        expect(rendered.html).toMatch(/<p style="[^"]*">gern machen wir Ihnen ein Angebot\.<br \/>\nViele Grüße<\/p>/);
         // The stored own text drops the quote at its header.
         expect(ownText(rendered.text)).toBe("Guten Tag Herr Muster,\n\ngern machen wir Ihnen ein Angebot.\nViele Grüße");
+    });
+
+    it("reply: the text is Markdown, the quoted mail stays plain text", async () => {
+        const rendered = await renderMail(builtInTemplate("reply")!, {
+            scopes: {
+                reply: { subject: "Re: Anfrage", text: "Gern **liefern** wir:\n\n- 500 Flyer\n- 20 Plakate" },
+                parent: { ...parent, mailText: "Bitte **schnell** liefern:\n- Flyer" },
+            },
+        });
+
+        expect(rendered.html).toContain("<strong>liefern</strong>");
+        expect(rendered.html).toMatch(/<li style="[^"]*">500 Flyer<\/li>/);
+        // The customer's text is never read as Markdown.
+        expect(rendered.html).toContain("Bitte **schnell** liefern:<br/>- Flyer");
+        expect(ownText(rendered.text)).toBe("Gern liefern wir:\n\n * 500 Flyer\n * 20 Plakate");
+    });
+
+    it("reply: a quote in the typed Markdown stays in the stored own text, the answered mail does not", async () => {
+        const render = (text: string) => renderMail(builtInTemplate("reply")!, { scopes: { reply: { subject: "Re", text }, parent } });
+
+        const first = await render("> Bitte bis Freitag liefern.\n\nDas klappt.");
+        expect(ownText(first.text)).toBe("Bitte bis Freitag liefern.\n\nDas klappt.");
+
+        const last = await render("Guten Tag,\n\ngern liefern wir.\n\n> Bitte bis Freitag liefern.");
+        expect(ownText(last.text)).toBe("Guten Tag,\n\ngern liefern wir.\n\nBitte bis Freitag liefern.");
+        expect(last.html).toMatch(/<blockquote style="[^"]*border-left:3px solid #dddddd">/);
     });
 
     it("reply: a sender without a name is quoted by the address", async () => {
@@ -74,9 +101,12 @@ describe("built-in templates", () => {
     });
 
     it("message: the subject and the text, nothing else", async () => {
-        const rendered = await renderMail(builtInTemplate("message")!, { scopes: { message: { subject: "Ihr Termin", text: "Guten Tag,\nbis morgen." } } });
+        const rendered = await renderMail(builtInTemplate("message")!, { scopes: { message: { subject: "Ihr Termin", text: "Guten Tag,\nbis *morgen*.\n-- \nMax" } } });
 
         expect(rendered.subject).toBe("Ihr Termin");
-        expect(rendered.text).toBe("Guten Tag,\nbis morgen.");
+        // Plain text: no Markdown is read, a signature line stays a line.
+        expect(rendered.text).toBe("Guten Tag,\nbis *morgen*.\n--\nMax");
+        expect(rendered.html).not.toContain("<em>");
+        expect(rendered.html).not.toContain("<h2");
     });
 });

@@ -22,7 +22,25 @@ import { ownText } from "./ownText.js";
  * Threading (RFC 5322 §3.6.4): the parent is the mail of In-Reply-To, else of
  * References from the newest; the conversation is the parent's, else a new
  * one. A reply that came before its parent is linked when the parent arrives,
- * and its conversation is folded into the parent's.
+ * and its conversation is folded into the parent's. A conversation that was
+ * removed (soft delete) takes no mails: the mail starts a new one and keeps
+ * its parent.
+ *
+ * The stores of a tenant run one after the other. Other work can join this
+ * queue with exclusive(): the cleanup checks and removes a conversation there,
+ * so no mail joins or leaves it in between.
+ *
+ * Tags: the mail's user keywords on the server, when the reader hands them
+ * over, go into `mailTags` of a new mail (later changes are the keyword pass's
+ * business, see keywordSync). They are term keys of a vocabulary, found only
+ * when the mail is written (`tagsOf`, see tagVocabulary): a mail that is kept
+ * or skipped adds no terms. When they cannot be found the mail is stored
+ * without tags. A mailbox that imports only some mails reads
+ * the Sent folder with `onlyKnownConversation`: a sent mail then comes in only
+ * when herp has its copy or the mail it answers — the same lookups as threading.
+ *
+ * When two conversations turn out to be one, the kept one takes over the
+ * category and the assignees people set on the one that goes away.
  *
  * Body: only the mail's own text — the history it quotes is left out (ownText),
  * the conversation holds those mails; a mail that came as html alone brings
@@ -40,8 +58,24 @@ export interface IMailPlace {
     direction: "in" | "out";
 }
 
-/** What storing a mail did. */
-export type IngestOutcome = "created" | "placed" | "kept";
+/**
+ * What storing a mail did. "skipped": it was asked to come in only into a conversation herp has,
+ * and herp has none for it.
+ */
+export type IngestOutcome = "created" | "placed" | "kept" | "skipped";
+
+/** How a mail is stored. */
+export interface IIngestOptions {
+    /** The mail's tags (term keys) on the server; written to a new mail and to one found again. */
+    tags?: string[];
+    /**
+     * Finds the mail's tags when it is written, in place of `tags`; undefined when they cannot be
+     * found, and the mail is written without them.
+     */
+    tagsOf?: () => Promise<string[] | undefined>;
+    /** Store the mail only when herp has a copy of it or the mail it answers; else it is skipped. */
+    onlyKnownConversation?: boolean;
+}
 
 /** Message-IDs a parent is looked for among: In-Reply-To and the newest References. A longer chain adds
  *  nothing a nearer ancestor does not, and an endless one is a mail built to stall the lookup. */
@@ -81,6 +115,12 @@ function span(dates: Array<string | undefined>): { first?: string; last?: string
     return { first: known[0], last: known[known.length - 1] };
 }
 
+/** The `mailTags` a write sets: nothing when the tags are not known. */
+async function tagValues(options: IIngestOptions): Promise<IFieldValues> {
+    const tags = options.tagsOf ? await options.tagsOf() : options.tags;
+    return tags ? { mailTags: tags } : {};
+}
+
 /** A stored mail that is this place's mail found again: a herp-sent mail without a place yet, or the
  *  same folder renumbered by the server — in the same direction (a mail to oneself is one each way). */
 function foundAgain(copy: IMailRecord, place: IMailPlace): boolean {
@@ -98,10 +138,19 @@ export class MailIngest {
     constructor(private readonly _source: HerpMailSource) {}
 
     /** Stores one mail of a mailbox's server; runs in the mailbox's tenant. */
-    public ingest(place: IMailPlace, mail: IParsedMail): Promise<IngestOutcome> {
+    public ingest(place: IMailPlace, mail: IParsedMail, options: IIngestOptions = {}): Promise<IngestOutcome> {
+        return this.exclusive(() => this._ingest(place, mail, options));
+    }
+
+    /**
+     * Runs some work in the queue of the current tenant: it waits for the stores before it, and
+     * the stores after it wait for it. The cleanup checks and removes a conversation this way, so
+     * no mail joins or leaves the conversation in between.
+     */
+    public exclusive<T>(work: () => Promise<T>): Promise<T> {
         const tenant = currentTenant() ?? "";
         const previous = this._queues.get(tenant) ?? Promise.resolve();
-        const next = previous.then(() => this._ingest(place, mail), () => this._ingest(place, mail));
+        const next = previous.then(work, work);
         const settled = next.catch(() => undefined);
         this._queues.set(tenant, settled);
         void settled.then(() => { if (this._queues.get(tenant) === settled) this._queues.delete(tenant); });
@@ -109,7 +158,7 @@ export class MailIngest {
     }
 
 
-    private async _ingest(place: IMailPlace, mail: IParsedMail): Promise<IngestOutcome> {
+    private async _ingest(place: IMailPlace, mail: IParsedMail, options: IIngestOptions): Promise<IngestOutcome> {
         const { mailbox } = place;
         const key = imapKeyOf(mailbox.hid, place.folder, place.uidValidity, place.uid);
         const stored = await this._source.mailByImapKey(key);
@@ -128,7 +177,8 @@ export class MailIngest {
         // its own: it never takes over the place, and so the attachments, of the mail stored first.
         const own = copies.find((copy) => copy.mailbox === mailbox.hid && foundAgain(copy, place));
         if (own) {
-            await this._source.updateMail(own.hid, imapPlace(mailbox.hid, place.folder, place.uidValidity, place.uid));
+            const tags = await tagValues(options);
+            await this._source.updateMail(own.hid, { ...imapPlace(mailbox.hid, place.folder, place.uidValidity, place.uid), ...tags });
             return "placed";
         }
 
@@ -136,9 +186,12 @@ export class MailIngest {
         // under the same Message-ID here — sits in its conversation; this one joins it.
         const copy = copies[0];
         const parent = copy?.parent ? undefined : await this._parentOf(mail);
+        // Nothing of its conversation in herp: a mail the rule leaves out stays out.
+        if (options.onlyKnownConversation && !copy && !parent) return "skipped";
         const date = (mail.date ?? new Date()).toISOString();
+        const tags = await tagValues(options);
         let started: string | undefined;
-        const thread = copy?.thread ?? parent?.thread ?? (started = await this._source.createThread({
+        const thread = await this._joinable([copy?.thread, parent?.thread]) ?? (started = await this._source.createThread({
             threadSubject: normalizeSubject(mail.subject ?? ""),
             threadFirstDate: date,
             threadLastDate: date,
@@ -166,6 +219,7 @@ export class MailIngest {
             mailAssignment: place.direction === "in" ? "open" : "none",
             ...(place.direction === "out" ? { mailStatus: "sent" } : {}),
             ...imapPlace(mailbox.hid, place.folder, place.uidValidity, place.uid),
+            ...tags,
         };
         let created: string;
         try {
@@ -197,10 +251,27 @@ export class MailIngest {
         const threads = new Set((await this._source.mailsByMessageIds([messageId])).map((copy) => copy.thread).filter((hid): hid is string => hid !== undefined));
         threads.add(thread);
         if (threads.size === 1) return thread;
+        // A removed conversation takes no mails: nothing is folded into it, and it is not folded away again.
+        for (const other of threads) {
+            if (other !== thread && !await this._source.threadAlive(other)) threads.delete(other);
+        }
         const sorted = [...threads].sort();
         const target = sorted[0] ?? thread;
         for (const other of sorted.slice(1)) await this._fold(other, target);
         return target;
+    }
+
+
+    /**
+     * The first of the conversations (of a copy, then of the parent) that can still take the mail.
+     * One that was removed (soft delete, for example by the cleanup) is passed over. With none left
+     * the mail starts a conversation of its own, but keeps its parent.
+     */
+    private async _joinable(threads: Array<string | undefined>): Promise<string | undefined> {
+        for (const thread of threads) {
+            if (thread !== undefined && await this._source.threadAlive(thread)) return thread;
+        }
+        return undefined;
     }
 
 
@@ -252,7 +323,25 @@ export class MailIngest {
             dates.push(...mails.map((mail) => mail.date));
         }
         await this._widen(into, dates);
+        await this._keepPeople(from, into);
         await this._source.deleteThread(from);
+    }
+
+
+    /**
+     * Carries over what people and workflows set on a conversation that goes away in a fold: the
+     * kept conversation keeps its own category (else it takes the other one's), and its assignees
+     * become those of both.
+     */
+    private async _keepPeople(from: string, into: string): Promise<void> {
+        const [gone, kept] = await Promise.all([this._source.threadPeople(from), this._source.threadPeople(into)]);
+        const assignees = [...new Set([...kept.assignees, ...gone.assignees])];
+        const category = kept.category ?? gone.category;
+        const changes: IFieldValues = {
+            ...(category !== kept.category ? { threadCategory: category } : {}),
+            ...(assignees.length !== kept.assignees.length ? { threadAssignees: assignees } : {}),
+        };
+        if (Object.keys(changes).length > 0) await this._source.updateThread(into, changes);
     }
 
 

@@ -1,0 +1,21 @@
+# What a person sets on a conversation: its category and the people who take care of it. Everything
+# else of a conversation is worked out by the app from its mails (links and assignment too, which are
+# set on the mails) and shown in the conversation's display.
+_hid: Form.6af5761362517c4241424747
+type: form
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadForm
+label: Conversation
+description: The category of the conversation and who takes care of it
+entity: Entity.6adbdc45649cce8592c296ca
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__vocabulary.6af5761216c8565655de40b6
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.6af576121140cdc81a12c310

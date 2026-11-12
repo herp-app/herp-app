@@ -1,0 +1,14 @@
+# The tag the import rule "Only mails with this tag" asks for: a term of the vocabulary "mailTags",
+# the same list the tags of the mails come from. A mail matches when one of its IMAP keywords
+# belongs to this term, upper or lower case does not matter.
+_hid: Field__vocabulary.6af5926011ed9fd787bc29f0
+type: field
+fieldType: vocabulary
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxImportKeyword
+label: Tag
+description: The tag (IMAP keyword) a mail needs. Only read with the import rule "Only mails with this tag".
+optional: true
+vocabulary: mailTags
+options:
+  allowExtend: true

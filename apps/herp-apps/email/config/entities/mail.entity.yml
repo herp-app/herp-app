@@ -43,3 +43,4 @@ fields:
   mailImapUid: Field__number.6ae1b245a091894e74729a00
   mailImapKey: Field__string.6ae1b245cc9908b5eb691b2b
   mailLinks: Field__multiple.6ae2df16481005f5936749f5
+  mailTags: Field__multiple.6af576902dff8fa646c810e7

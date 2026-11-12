@@ -8,7 +8,9 @@ import { textOfHtml } from "./htmlText.js";
  * @file Reads a raw message as it comes from the IMAP server — headers, text,
  * html and the list of attachments — without ever holding an attachment in
  * memory: each one streams past and is drained, unless the caller takes it.
- * A mail that came as html alone gets its text from the html.
+ * A mail that came as html alone gets its text from the html. The spam flag a
+ * filter on the server set (X-Spam-Flag: YES) is read too: such a mail does not
+ * come into herp.
  * The order of the attachments is the parser's, so the index a list hands
  * out is the index a later download asks for.
  */
@@ -43,6 +45,8 @@ export interface IParsedMail {
     text?: string;
     html?: string;
     attachments: IAttachmentInfo[];
+    /** True when a spam filter on the way marked the mail as spam (the header X-Spam-Flag: YES). */
+    spamFlag?: boolean;
 }
 
 /** What a caller does with one attachment: let it pass, take it (and keep reading), or stop reading. */
@@ -77,6 +81,12 @@ function addressesOf(value: HeaderValue | undefined): Array<{ address: string; n
 
 function stringOf(value: HeaderValue | undefined): string | undefined {
     return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+/** Whether an X-Spam-Flag header says YES; a filter that ran twice may have added it twice. */
+function isSpamFlag(value: HeaderValue | undefined): boolean {
+    const values = Array.isArray(value) ? value : [value];
+    return values.some((entry) => typeof entry === "string" && entry.trim().toUpperCase() === "YES");
 }
 
 /** An attachment's content as the readable stream it is (the typings only promise a Stream). */
@@ -140,6 +150,8 @@ export function parseMail(source: Readable, onAttachment?: AttachmentHandler): P
             mail.to = addressesOf(headers.get("to")).map((entry) => entry.address);
             mail.cc = addressesOf(headers.get("cc")).map((entry) => entry.address);
             mail.bcc = addressesOf(headers.get("bcc")).map((entry) => entry.address);
+            // Set only on a spam mail: a mail without it reads as before.
+            if (isSpamFlag(headers.get("x-spam-flag"))) mail.spamFlag = true;
         });
 
         parser.on("data", (data: AttachmentStream | MessageText) => {

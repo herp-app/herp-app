@@ -7,13 +7,17 @@ import { pipeline } from "node:stream/promises";
 import { runInTenant } from "herp-connect";
 import { parseMail } from "../receive/parseMail.js";
 import { imapPlace } from "../imap/imapKey.js";
+import { MailGoneError } from "./mailGone.js";
 
 /**
  * @file A mail's attachments, loaded from the mail server when somebody asks:
  * the list, one file as a stream, or the files a workflow picks — and the
  * whole mail read once more (its text, its html). herp keeps only the names
  * and the mail's own text; the mail stays where it is. A mail the server
- * renumbered is found again by its Message-ID.
+ * renumbered is found again by its Message-ID. A mail the server no longer
+ * has under its still valid UID fails with a MailGoneError, so herp can say
+ * it is gone. A renumbered mail that cannot be found again fails with a
+ * plain error, because herp cannot be sure it is gone.
  */
 
 /** Where a stored mail lives on the server. */
@@ -164,14 +168,11 @@ export class MailAttachments {
         try {
             const folder = await session.reader.open(located.folder);
             release = folder.release;
-            const known = folder.uidValidity === located.uidValidity && located.uid !== undefined;
-            const uid = known ? located.uid : located.messageId ? await session.reader.uidOfMessageId(located.messageId) : undefined;
-            if (uid === undefined) throw new Error(`The mail is no longer in "${located.folder}" on the server`);
-            if (!known) {
-                // Found again by its Message-ID: the record learns the new place, so the next time is direct.
-                const place = imapPlace(located.mailbox.hid, located.folder, folder.uidValidity, uid);
-                await runInTenant(located.tenant, () => this._source.updateMail(located.mail, place)).catch(() => undefined);
-            }
+            if (folder.uidValidity === located.uidValidity && located.uid !== undefined) return { session, uid: located.uid, close };
+            const uid = await this._findAgain(session, located);
+            // Found again by its Message-ID: the record learns the new place, so the next time is direct.
+            const place = imapPlace(located.mailbox.hid, located.folder, folder.uidValidity, uid);
+            await runInTenant(located.tenant, () => this._source.updateMail(located.mail, place)).catch(() => undefined);
             return { session, uid, close };
         } catch (e) {
             await close();
@@ -179,9 +180,23 @@ export class MailAttachments {
         }
     }
 
+    /**
+     * Finds a mail of a renumbered folder (or one without a stored UID) by its Message-ID. When this
+     * fails it is a plain error, not a MailGoneError: the lookup gives nothing both when no mail
+     * matches and when two mails share the Message-ID or the search itself failed, so herp cannot
+     * know the mail is gone. It only knows it cannot find it.
+     */
+    private async _findAgain(session: IImapSession, located: ILocated): Promise<number> {
+        if (!located.messageId) throw new Error(`The mail cannot be found again in "${located.folder}": it has no Message-ID`);
+        const uid = await session.reader.uidOfMessageId(located.messageId);
+        if (uid === undefined) throw new Error(`The mail cannot be found again in "${located.folder}" by its Message-ID`);
+        return uid;
+    }
+
+    /** The raw mail under its UID. The UID is still valid in this folder, so a missing source means the mail is gone. */
     private async _sourceOf(opened: IOpened): Promise<Readable> {
         const source = await opened.session.reader.source(opened.uid);
-        if (!source) throw new Error("The mail is no longer on the server");
+        if (!source) throw new MailGoneError("The mail is no longer on the server");
         return source;
     }
 }

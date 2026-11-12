@@ -22,6 +22,18 @@ import { ownText } from "../receive/ownText.js";
  * address, is taken and kept, once per run (a recompute, a run of the task, a
  * burst of events), and a mailbox that is gone is left out.
  *
+ * The summary also tells what the conversation is about and whether it still
+ * needs work: the records its mails are linked to (each once, in the order
+ * they first show up, oldest mail first) and one assignment state for the
+ * whole conversation. Here every mail that is not removed counts, a failed or
+ * pending send too, because a link on it is still a link someone set. The
+ * state is "assigned" as soon as one mail has a link or is assigned, else
+ * "open" while a received mail is still open, else "none". The links are
+ * always written on a conversation that has none stored yet, so the task
+ * fills them in on conversations from before the field. The category and the
+ * assignees of a conversation are set by people and workflows; the summary
+ * never writes them.
+ *
  * Reads and writes go to the tenant named, with the app's own rights; nothing
  * here reads a send account.
  */
@@ -40,6 +52,9 @@ export interface IThreadContentClient {
     updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: ITenantOptions & { skipVersion?: boolean }): Promise<T>;
 }
 
+/** The assignment state of a mail (`mailAssignment`) and of a conversation (`threadAssignment`). */
+export type Assignment = "open" | "assigned" | "none";
+
 /** The summary fields of a conversation (see config/fields/mailThread/). */
 export interface IThreadSummary {
     /** The address the latest mail came from, lower-cased. */
@@ -57,6 +72,10 @@ export interface IThreadSummary {
      * gone left out. Nothing else of a mailbox is ever written.
      */
     threadMailboxNames: string[];
+    /** The records the mails (not removed) are linked to (`mailLinks`), by hid, each once, in the order they first show up. */
+    threadLinks: string[];
+    /** "assigned" when a mail has a link or is assigned, else "open" when a received mail is open, else "none". */
+    threadAssignment: Assignment;
 }
 
 /** What the mails alone tell: the summary without the mailbox names, which are read from the mailboxes. */
@@ -140,6 +159,19 @@ function fieldsFilter(fields: Record<string, Record<string, unknown>>): string {
     return JSON.stringify({ fields });
 }
 
+/** A mail's assignment; a mail without one has the field's default "open". */
+function assignmentOf(mail: IMailRecord): Assignment {
+    const assignment = mail.values.mailAssignment;
+    return assignment === "assigned" || assignment === "none" ? assignment : "open";
+}
+
+/** The conversation's assignment from its mails (not removed) and the links they carry. */
+function threadAssignmentOf(mails: IMailRecord[], links: string[]): Assignment {
+    if (links.length > 0 || mails.some((mail) => assignmentOf(mail) === "assigned")) return "assigned";
+    if (mails.some((mail) => mail.direction === "in" && assignmentOf(mail) === "open")) return "open";
+    return "none";
+}
+
 /** Whether a mail is part of the conversation: sent, received — not a failed or pending send. */
 function counts(mail: IMailRecord): boolean {
     return mail.status !== "failed" && mail.status !== "sending";
@@ -161,13 +193,17 @@ export function snippetOf(text: string | undefined): string {
     return `${(space >= WORD_CUT_MIN ? room.slice(0, space) : room).trimEnd()}…`;
 }
 
-/** The summary of a conversation's mails; without a counted mail: count 0 and empty values. */
+/**
+ * The summary of a conversation's mails; without a counted mail: count 0 and empty values. The
+ * links and the assignment come from every mail that is not removed, a failed or pending send too.
+ */
 export function summarize(mails: IValues[]): IMailsSummary {
     // Oldest first, ties by hid: the same mails give the same summary in whatever order they were listed.
-    const counted = mails.map(readMailRecord).filter(counts)
+    const listed = mails.filter((values) => values.deleted !== true).map(readMailRecord)
         .map((mail) => ({ mail, at: timeOf(mail.date) }))
         .sort((a, b) => (a.at === b.at ? a.mail.hid.localeCompare(b.mail.hid) : a.at < b.at ? -1 : 1))
         .map(({ mail }) => mail);
+    const counted = listed.filter(counts);
     const messageIds = new Set<string>();
     let withoutId = 0;
     const mailboxes: string[] = [];
@@ -176,7 +212,13 @@ export function summarize(mails: IValues[]): IMailsSummary {
         else withoutId++;
         if (mail.mailbox && !mailboxes.includes(mail.mailbox)) mailboxes.push(mail.mailbox);
     }
+    // A Set keeps the order things were first added in.
+    const links = new Set<string>();
+    for (const mail of listed) {
+        for (const link of hidsOf(mail.values.mailLinks)) links.add(link);
+    }
     const latest = counted.at(-1);
+    const threadLinks = [...links];
     return {
         threadLastFrom: stringOf(latest?.values.mailFrom).trim().toLowerCase(),
         threadLastFromName: stringOf(latest?.values.mailFromName).trim(),
@@ -184,10 +226,17 @@ export function summarize(mails: IValues[]): IMailsSummary {
         threadSnippet: snippetOf(stringOf(latest?.values.mailText)),
         threadMailCount: messageIds.size + withoutId,
         threadMailboxes: mailboxes,
+        threadLinks,
+        threadAssignment: threadAssignmentOf(listed, threadLinks),
     };
 }
 
-/** The summary fields whose stored value differs; a missing value equals an empty one. */
+/**
+ * The summary fields whose stored value differs; a missing value equals an empty one. The core
+ * does not keep an empty list, so empty links are never written as such: a missing value already
+ * means "no links". The assignment is new since 0.5.0 and differs from every state when it is
+ * missing, so a conversation from before it gets it on its next recompute.
+ */
 export function changedFields(current: IValues, next: IThreadSummary): Partial<IThreadSummary> {
     const changes: Partial<IThreadSummary> = {};
     if (stringOf(current.threadLastFrom) !== next.threadLastFrom) changes.threadLastFrom = next.threadLastFrom;
@@ -198,6 +247,8 @@ export function changedFields(current: IValues, next: IThreadSummary): Partial<I
     if (current.threadMailCount !== next.threadMailCount) changes.threadMailCount = next.threadMailCount;
     if (!sameList(hidsOf(current.threadMailboxes), next.threadMailboxes)) changes.threadMailboxes = next.threadMailboxes;
     if (!sameList(stringsOf(current.threadMailboxNames), next.threadMailboxNames)) changes.threadMailboxNames = next.threadMailboxNames;
+    if (!sameList(hidsOf(current.threadLinks), next.threadLinks)) changes.threadLinks = next.threadLinks;
+    if (current.threadAssignment !== next.threadAssignment) changes.threadAssignment = next.threadAssignment;
     return changes;
 }
 

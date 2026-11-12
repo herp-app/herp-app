@@ -2,7 +2,7 @@
  * @file Barrel of `herp-types/utils`: the shared runtime helpers (field state, schema runner, app
  * caller, tenant and user-token headers, hids, file references, permission schema and the
  * acting-app allow-list, mobile bridge and QR parsers, task delivery/scanner helpers, random ids,
- * default labels, stable stringify).
+ * default labels, colour values, stable stringify).
  */
 export { generateFieldState } from "./generateFieldState.js";
 export type { GenerateFieldStateConfig } from "./generateFieldState.js";
@@ -17,6 +17,7 @@ export { MOBILE_BRIDGE_MAX_MESSAGE_BYTES, MOBILE_BRIDGE_VERSION, MOBILE_OPEN_EXT
 export type { MobileTaskButtonInput } from "./mobileBridge.js";
 export { randomUuid } from "./randomUuid.js";
 export { DEFAULT_LABEL_FIELDS, defaultLabelOf } from "./defaultLabel.js";
+export { COLOR_PALETTE_NAMES, COLOR_THEME_ROLES, isColorValue } from "./colorValue.js";
 export { MOBILE_API_PATH, MOBILE_CONNECTION_MAX_BYTES, MOBILE_CONNECTION_MAX_NAME_LENGTH, MOBILE_CONNECTION_MAX_SSID_BYTES, MOBILE_CONNECTION_VERSION, MOBILE_PAGE_PATH, parseMobileConnection } from "./mobileConnection.js";
 
 export function stableStringify(value: unknown): string {

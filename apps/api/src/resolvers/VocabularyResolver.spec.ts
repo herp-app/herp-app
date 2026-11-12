@@ -5,6 +5,7 @@ import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import VocabularyResolver, { toTermKey } from "./VocabularyResolver.js";
+import ContentResolver from "./ContentResolver.js";
 import vocabularySystemConfiguration from "../system/vocabularies/VocabularySystemConfigurations.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
@@ -12,7 +13,8 @@ import ValidationError from "../system/schemas/ValidationError.js";
 
 /**
  * @file Tests of VocabularyResolver and toTermKey. They cover the permission gates, adding,
- * renaming and retiring terms, the order of writes, how a vocabulary is found and creating one.
+ * renaming, colouring and retiring terms (also that the content schema refuses a bad colour on
+ * the generic content route), the order of writes, how a vocabulary is found and creating one.
  */
 
 // Touch the generator so the module graph primes (see jestPrime).
@@ -25,6 +27,7 @@ const emitMock = jest.spyOn(EventLogService.getInstance(), "emit").mockImplement
 interface ITermSeed {
     label?: string;
     active?: boolean;
+    color?: string;
 }
 
 interface IContentChangePayload {
@@ -192,6 +195,15 @@ describe("VocabularyResolver", () => {
             await expect(VocabularyResolver.getInstance().updateTerm({ user: extender, vocabulary: "colours", key: "signalRed", active: false }))
                 .rejects.toBeInstanceOf(PermissionError);
         });
+
+        it("colouring a term is curation — extend may not set a colour", async () => {
+            seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
+            const extender = userWith("Vocabulary", ["extend"]);
+
+            await expect(VocabularyResolver.getInstance().updateTerm({ user: extender, vocabulary: "colours", key: "signalRed", color: "red" }))
+                .rejects.toBeInstanceOf(PermissionError);
+            expect(storedTerms().signalRed.color).toBeUndefined();
+        });
     });
 
     describe("addTerm", () => {
@@ -356,6 +368,96 @@ describe("VocabularyResolver", () => {
 
             expect(updated).toEqual({ key: "signalRed", label: "Signal red", active: false });
             expect(storedTerms()).toMatchObject({ signalRed: { label: "Signal red", active: false } });
+        });
+
+        it("sets a colour and keeps it while relabelling or retiring", async () => {
+            seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
+            const user = userWith("Vocabulary", ["manage"]);
+            const resolver = VocabularyResolver.getInstance();
+
+            const coloured = await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: "#c0392b" });
+            expect(coloured).toEqual({ key: "signalRed", label: "Signal red", active: true, color: "#c0392b" });
+
+            await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", label: "Crimson", active: false });
+            expect(storedTerms().signalRed).toEqual({ label: "Crimson", active: false, color: "#c0392b" });
+        });
+
+        it("accepts theme roles and MUI colour names", async () => {
+            seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
+            const user = userWith("Vocabulary", ["manage"]);
+            const resolver = VocabularyResolver.getInstance();
+
+            await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: "primary" });
+            expect(storedTerms().signalRed.color).toBe("primary");
+            await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: "blueGrey" });
+            expect(storedTerms().signalRed.color).toBe("blueGrey");
+        });
+
+        it("removes the colour on null or an empty string, leaving no key behind", async () => {
+            seedVocabulary({ terms: {
+                signalRed: { label: "Signal red", active: true, color: "red" },
+                mossGreen: { label: "Moss green", active: true, color: "green" },
+            } });
+            const user = userWith("Vocabulary", ["manage"]);
+            const resolver = VocabularyResolver.getInstance();
+
+            const cleared = await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: null });
+            expect(cleared).toEqual({ key: "signalRed", label: "Signal red", active: true });
+            expect(storedTerms().signalRed).toEqual({ label: "Signal red", active: true });
+
+            await resolver.updateTerm({ user, vocabulary: "colours", key: "mossGreen", color: "" });
+            expect(storedTerms().mossGreen).toEqual({ label: "Moss green", active: true });
+        });
+
+        it("refuses a colour a chip cannot show and writes nothing", async () => {
+            seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
+            const user = userWith("Vocabulary", ["manage"]);
+
+            for (const color of ["#fff", "crimson", "rgb(255,0,0)", "error"]) {
+                await expect(VocabularyResolver.getInstance().updateTerm({ user, vocabulary: "colours", key: "signalRed", color }))
+                    .rejects.toBeInstanceOf(ValidationError);
+            }
+            expect(test.mocks.MongoAdapter.updateDocumentById).not.toHaveBeenCalled();
+        });
+
+        it("the content schema refuses a bad colour too, so the generic content routes cannot store one", async () => {
+            seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
+            const editor = userWith("Content__system__vocabularies", ["read", "update"]);
+
+            await expect(ContentResolver.getInstance().updateContent({
+                user: editor,
+                bundle: "system",
+                entity: "vocabularies",
+                id: VOCAB_HID,
+                content: { terms: { signalRed: { label: "Signal red", active: true, color: "#000;}body{display:none" } } },
+            })).rejects.toBeInstanceOf(ValidationError);
+            expect(test.mocks.MongoAdapter.updateDocumentById).not.toHaveBeenCalled();
+
+            // A valid colour still goes through the same route.
+            await ContentResolver.getInstance().updateContent({
+                user: editor,
+                bundle: "system",
+                entity: "vocabularies",
+                id: VOCAB_HID,
+                content: { terms: { signalRed: { label: "Signal red", active: true, color: "#c0392b" } } },
+            });
+            expect(storedTerms().signalRed.color).toBe("#c0392b");
+        });
+
+        it("hands the colour out on the term reads and keeps old terms without one valid", async () => {
+            seedVocabulary({ terms: {
+                signalRed: { label: "Signal red", active: true, color: "red" },
+                mossGreen: { label: "Moss green", active: true },
+            } });
+            const reader = userWith("Content__system__vocabularies", ["read"]);
+            const manager = userWith("Vocabulary", ["manage"]);
+
+            const read = await VocabularyResolver.getInstance().getTerms({ user: reader, vocabulary: "colours" });
+            expect(read.terms.signalRed).toMatchObject({ label: "Signal red", color: "red" });
+            expect(read.terms.mossGreen.color).toBeUndefined();
+
+            const listed = await VocabularyResolver.getInstance().getVocabularies(manager);
+            expect(listed.data[0].terms.signalRed).toMatchObject({ color: "red" });
         });
 
         it("rejects an empty label and an unknown key", async () => {

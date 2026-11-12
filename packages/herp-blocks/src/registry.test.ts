@@ -50,6 +50,6 @@ describe("block registry", () => {
     it("lists a target only where its renderer draws the block", () => {
         assert.deepEqual(blockTypes.text.targets, ["pdf", "mail"]);
         assert.deepEqual(blockTypes.button.targets, ["mail"]);
-        assert.deepEqual(blockTypes.markdown.targets, ["web"]);
+        assert.deepEqual(blockTypes.markdown.targets, ["mail", "web"]);
     });
 });

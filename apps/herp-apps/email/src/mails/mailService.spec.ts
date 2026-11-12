@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { MailComposerOptions, SMTPTransportOptions } from "nodemailer";
 import type { IMailTransport, ISentFolder } from "./mailService.js";
-import type { IMailbox } from "./herpSource.js";
+import type { IFieldValues, IMailbox } from "./herpSource.js";
 import type { IMailTemplate } from "../template/types.js";
 import { runInTenant } from "herp-connect";
 import { isHidOfType } from "herp-types";
@@ -15,7 +15,14 @@ import { FakeHerp } from "../testing/fakeHerp.js";
  * goes out (with its own text only — a reply's quote goes out, but is not
  * stored), threaded as a reply, sent once however often the node runs, failed
  * with the server's reason, copied into the Sent folder as the bytes that went
- * out — and the preview with its images inlined.
+ * out — and the preview with its images inlined. A mail is drawn in its
+ * tenant's frame, signed with the tenant's and the sending user's records.
+ * A reply to a removed mail, or into a removed conversation, starts a new
+ * conversation and keeps its reply headers. A sent mail links the record
+ * handed in as data and is then assigned; without one, with a mail of this app
+ * as data, or when the send fails it links nothing. A link the core refuses
+ * is a warning, a re-run keeps the links and the assignment that are stored,
+ * and a conversation started for a mail that could not be stored is removed.
  */
 
 const TENANT = "Content__system__tenants.6adbdd2b3c4f5a6b7c8d9e0f";
@@ -173,6 +180,32 @@ describe("MailService.send", () => {
         expect(stored.mailSubject).toBe("Re: Anfrage Flyer");
         // The html stays whole, as it went out.
         expect(String(stored.mailHtml)).toContain("ich brauche 500 Flyer.");
+    });
+
+    it.each([
+        ["the answered mail was removed", { mail: true, thread: false }],
+        ["the answered mail's conversation was removed", { mail: false, thread: true }],
+    ])("starts a new conversation for a reply when %s, and still threads it by its headers", async (_name, removed) => {
+        const { herp, sent, service } = setup();
+        const thread = herp.add("mailThread", { threadSubject: "Anfrage Flyer" }, TENANT);
+        const parent = herp.add("mail", {
+            mailMessageId: "<b@kunde.de>", mailReferences: ["<a@kunde.de>"], mailSubject: "Anfrage Flyer", mailThread: thread, mailDirection: "in",
+        }, TENANT);
+        // Removed the way the cleanup does it: a read by hid still finds the record.
+        if (removed.mail) herp.softDelete(parent);
+        if (removed.thread) herp.softDelete(thread);
+
+        const result = await inJob(() => service.send({ ...request, parent, attachments: [] }));
+
+        expect(result.thread).not.toBe(thread);
+        expect(herp.get(result.thread)).toMatchObject({ threadSubject: "Ihr Angebot A-1" });
+        expect(herp.get(result.thread)?.deleted).toBeUndefined();
+        expect(herp.get(result.mail)).toMatchObject({
+            mailThread: result.thread, mailParent: parent, mailInReplyTo: "<b@kunde.de>", mailReferences: ["<a@kunde.de>", "<b@kunde.de>"],
+        });
+        expect(sent[0]?.message).toMatchObject({ inReplyTo: "<b@kunde.de>", references: ["<a@kunde.de>", "<b@kunde.de>"] });
+        // Nothing was written into the removed conversation.
+        expect(herp.writes.some((write) => write.hid === thread)).toBe(false);
     });
 
     it("stores the text of a mail without a quote whole", async () => {
@@ -337,6 +370,153 @@ describe("MailService.send", () => {
     });
 });
 
+describe("MailService.send: the link to the data record", () => {
+
+    /** A record of another app, as a workflow's fetch node hands it in. */
+    function withCustomer() {
+        const context = setup();
+        const customer = context.herp.add("customers", { number: "A-1", customer: "Max Muster" }, TENANT, "crm");
+        return { ...context, customer };
+    }
+
+    it.each([
+        ["the populated record", (hid: string) => ({ _hid: hid, number: "A-1", customer: "Max Muster" })],
+        ["its hid", (hid: string) => hid],
+        ["a reference value { _hid }", (hid: string) => ({ _hid: hid })],
+    ])("links the new mail to the data record and marks it assigned, handed in as %s", async (_name, shape) => {
+        const { herp, customer, service } = withCustomer();
+
+        const result = await inJob(() => service.send({ ...request, data: shape(customer) }));
+
+        expect(herp.get(result.mail)).toMatchObject({ mailLinks: [customer], mailAssignment: "assigned", mailStatus: "sent" });
+        // Stored without the link; it is written once the mail went out.
+        const created = herp.writes.find((write) => write.hid === result.mail && write.op === "create")?.values;
+        expect(created).toMatchObject({ mailAssignment: "none" });
+        expect(created?.mailLinks).toBeUndefined();
+    });
+
+    it("links nothing when the send fails, and links the mail when a re-run sends it", async () => {
+        const { herp, service } = setup({ code: "EENVELOPE", responseCode: 550, response: "550 5.1.1 User unknown" });
+        const customer = herp.add("customers", { number: "A-1" }, TENANT, "crm");
+
+        await expect(inJob(() => service.send({ ...request, data: customer }))).rejects.toThrow("Sending failed");
+        const mail = herp.all("mail", TENANT)[0];
+        expect(mail).toMatchObject({ mailStatus: "failed", mailAssignment: "none" });
+        expect(mail?.mailLinks).toBeUndefined();
+
+        // The same node run again, now with a server that takes the mail.
+        const working = new MailService(new HerpMailSource(herp.content, herp.rest), transport().send, undefined, sentFolder().folder);
+        const again = await inJob(() => working.send({ ...request, data: customer }));
+        expect(again.mail).toBe(mail?._hid);
+        expect(herp.get(again.mail)).toMatchObject({ mailStatus: "sent", mailLinks: [customer], mailAssignment: "assigned" });
+    });
+
+    it("keeps the mail sent with a warning when the core refuses the link", async () => {
+        const { herp, customer } = withCustomer();
+        /** An installation that narrowed the link field to other entities. */
+        class NarrowedLinks extends HerpMailSource {
+            public override async updateMail(hid: string, values: IFieldValues, caller?: string): Promise<void> {
+                if (values.mailLinks !== undefined) throw new Error(`The reference to the type Content__crm__customers is not allowed.`);
+                await super.updateMail(hid, values, caller);
+            }
+        }
+        const service = new MailService(new NarrowedLinks(herp.content, herp.rest), transport().send, undefined, sentFolder().folder);
+
+        const result = await inJob(() => service.send({ ...request, data: customer }));
+
+        expect(result.warning).toContain(`it could not be linked to ${customer}: The reference to the type Content__crm__customers is not allowed.`);
+        expect(herp.get(result.mail)).toMatchObject({ mailStatus: "sent", mailAssignment: "none" });
+        expect(herp.get(result.mail)?.mailLinks).toBeUndefined();
+    });
+
+    it("removes the conversation it started when the mail cannot be stored", async () => {
+        const { herp } = withCustomer();
+        class RefusedMail extends HerpMailSource {
+            public override async createMail(): Promise<string> {
+                throw new Error("403 create on Content__email__mail");
+            }
+        }
+        const { sent, send } = transport();
+        const service = new MailService(new RefusedMail(herp.content, herp.rest), send, undefined, sentFolder().folder);
+
+        await expect(inJob(() => service.send(request))).rejects.toThrow("403 create on Content__email__mail");
+
+        expect(sent).toHaveLength(0);
+        expect(herp.all("mailThread", TENANT)).toHaveLength(0);
+        expect(herp.writes.filter((write) => write.op === "delete")).toHaveLength(1);
+    });
+
+    it("links nothing and leaves the mail at none without a data record", async () => {
+        const { herp, service } = withCustomer();
+
+        const plain = await inJob(() => service.send(request));
+        const noHid = await inJob(() => service.send({ ...request, data: "Some text", idempotencyKey: "job-2:send" }));
+        const notContent = await inJob(() => service.send({ ...request, data: { _hid: "Entity.6adbdc45649cce8592c296ca" }, idempotencyKey: "job-3:send" }));
+
+        for (const result of [plain, noHid, notContent]) {
+            expect(herp.get(result.mail)?.mailAssignment).toBe("none");
+            expect(herp.get(result.mail)?.mailLinks).toBeUndefined();
+        }
+    });
+
+    it("never links a scope", async () => {
+        const { herp, customer, service } = withCustomer();
+
+        const result = await inJob(() => service.send({ ...request, scopes: { customer: { _hid: customer } } }));
+
+        expect(herp.get(result.mail)).toMatchObject({ mailAssignment: "none" });
+        expect(herp.get(result.mail)?.mailLinks).toBeUndefined();
+    });
+
+    it("keeps the stored links and assignment when the node runs again", async () => {
+        const { herp, customer, sent, service } = withCustomer();
+        const other = herp.add("customers", { number: "B-2" }, TENANT, "crm");
+        const first = await inJob(() => service.send({ ...request, data: customer }));
+        // A person changed them since.
+        Object.assign(herp.get(first.mail)!, { mailLinks: [other], mailAssignment: "open" });
+
+        // Already sent: nothing is written.
+        await inJob(() => service.send({ ...request, data: customer }));
+        expect(herp.get(first.mail)).toMatchObject({ mailLinks: [other], mailAssignment: "open" });
+
+        // Left at sending by a crash: sent again, the links and the assignment stay.
+        herp.get(first.mail)!.mailStatus = "sending";
+        await inJob(() => service.send({ ...request, data: customer }));
+        expect(sent).toHaveLength(2);
+        expect(herp.get(first.mail)).toMatchObject({ mailLinks: [other], mailAssignment: "open", mailStatus: "sent" });
+    });
+
+    it("links the data record of a reply sent with a parent", async () => {
+        const { herp, customer, service } = withCustomer();
+        const thread = herp.add("mailThread", { threadSubject: "Anfrage Flyer" }, TENANT);
+        const parent = herp.add("mail", {
+            mailMessageId: "<b@kunde.de>", mailSubject: "Anfrage Flyer", mailThread: thread, mailDirection: "in",
+        }, TENANT);
+
+        const result = await inJob(() => service.send({ ...request, parent, data: customer, attachments: [] }));
+
+        expect(result.thread).toBe(thread);
+        expect(herp.get(result.mail)).toMatchObject({ mailParent: parent, mailLinks: [customer], mailAssignment: "assigned" });
+    });
+
+    it("links nothing when the data is a mail or a conversation of this app", async () => {
+        const { herp, service } = withCustomer();
+        const thread = herp.add("mailThread", { threadSubject: "Anfrage Flyer" }, TENANT);
+        const parent = herp.add("mail", {
+            mailMessageId: "<b@kunde.de>", mailSubject: "Anfrage Flyer", mailThread: thread, mailDirection: "in", mailFromName: "Max Muster",
+        }, TENANT);
+
+        // An auto reply that hands the mail it answers in as data too, so the template can read it.
+        const reply = await inJob(() => service.send({ ...request, parent, data: { ...herp.get(parent) }, attachments: [] }));
+        const aboutThread = await inJob(() => service.send({ ...request, data: thread, idempotencyKey: "job-2:send" }));
+
+        for (const result of [reply, aboutThread]) {
+            expect(herp.get(result.mail)?.mailAssignment).toBe("none");
+            expect(herp.get(result.mail)?.mailLinks).toBeUndefined();
+        }
+    });
+});
+
 describe("MailService.preview", () => {
 
     it("renders the subject and the html with the images inline and the slots editable", async () => {
@@ -355,15 +535,86 @@ describe("MailService.preview", () => {
         const { herp, service } = setup();
         herp.add("emailTemplate", {
             templateKey: "broken", templateActive: true,
-            templateDocument: JSON.stringify({ subject: "x", blocks: [{ type: "text", value: "x", className: "small" }, { type: "markdown", body: "# x" }] }),
+            templateDocument: JSON.stringify({ subject: "x", blocks: [{ type: "text", value: "x", className: "small" }, { type: "barcode" }] }),
         }, TENANT);
 
-        await expect(service.preview({ template: { key: "broken" }, tenant: TENANT })).rejects.toThrow(/"markdown" is not available for mail/);
+        await expect(service.preview({ template: { key: "broken" }, tenant: TENANT })).rejects.toThrow(/Unknown block type "barcode"/);
         herp.add("emailTemplate", {
             templateKey: "styled", templateActive: true,
             templateDocument: JSON.stringify({ subject: "x", blocks: [{ type: "text", value: "x", className: "small" }] }),
         }, TENANT);
         const preview = await service.preview({ template: { key: "styled" }, tenant: TENANT });
         expect(preview.issues).toEqual(["blocks[0].className is not read by mail"]);
+    });
+});
+
+describe("MailService: the frame and the signature", () => {
+
+    const frame = {
+        page: { background: "#f3fafe" },
+        footer: [{ type: "text", value: "Gruß, {{context(currentUser:/realName;)}}{{context(currentUser:/password;)}} — {{context(tenant:/title;)}}" }],
+    };
+
+    /** The setup with a frame (in the job's tenant, or the default tenant's), the tenant's record and the calling user. */
+    function framed(document: unknown = frame, tenant = TENANT) {
+        const context = setup();
+        const stored = typeof document === "string" ? document : JSON.stringify(document);
+        context.herp.add("emailTemplate", { templateKey: "frame", templateActive: true, templateDocument: stored }, tenant);
+        context.herp.records.set(TENANT, { tenant: "default", values: { _hid: TENANT, title: "HIS Print & Service" } });
+        const caller = context.herp.add("users", { realName: "Johannes Hoffmann", password: "$2b$hash" }, "default", "system");
+        return { ...context, caller };
+    }
+
+    it("draws a sent mail in the tenant's frame, signed by the calling user and the tenant, never with the password", async () => {
+        const { sent, caller, service } = framed();
+
+        await inJob(() => service.send({ ...request, caller }));
+
+        const text = String(sent[0]?.message.text);
+        expect(text).toContain("Guten Tag Max Muster,");
+        expect(text).toContain("Gruß, Johannes Hoffmann — HIS Print & Service");
+        expect(text.indexOf("Guten Tag")).toBeLessThan(text.indexOf("Gruß"));
+        expect(String(sent[0]?.message.html)).toContain(`bgcolor="#f3fafe"`);
+        expect(String(sent[0]?.message.html)).not.toContain("$2b$hash");
+    });
+
+    it("takes the default tenant's frame when the job's tenant has none, and none when the template asks for none", async () => {
+        const { herp, sent, caller, service } = framed(frame, "default");
+
+        await inJob(() => service.send({ ...request, caller }));
+        expect(String(sent[0]?.message.text)).toContain("Gruß, Johannes Hoffmann");
+
+        herp.add("emailTemplate", { templateKey: "bare", templateActive: true, templateDocument: JSON.stringify({ subject: "Ohne", frame: false, blocks: [{ type: "text", value: "Nur das" }] }) }, TENANT);
+        await inJob(() => service.send({ ...request, caller, template: { key: "bare" }, attachments: [], idempotencyKey: "job-2:send" }));
+        expect(String(sent[1]?.message.text)).not.toContain("Gruß");
+    });
+
+    it("signs the preview with the user the workflow hands in, else with the caller", async () => {
+        const { caller, service } = framed();
+
+        const byCaller = await service.preview({ template: { key: "offerMail" }, tenant: TENANT, data: request.data, caller });
+        expect(byCaller.html).toContain("Gruß, Johannes Hoffmann — HIS Print &amp; Service");
+        const handed = await service.preview({ template: { key: "offerMail" }, tenant: TENANT, data: request.data, caller, currentUser: { realName: "Jemand" } });
+        expect(handed.html).toContain("Gruß, Jemand — HIS Print &amp; Service");
+    });
+
+    it("signs nothing for an app's own user: a workflow an app's write started has no person", async () => {
+        const { herp, sent, service } = framed();
+        const appUser = herp.add("users", { realName: "email.herp.app", userType: ["app"] }, "default", "system");
+
+        await inJob(() => service.send({ ...request, caller: appUser }));
+
+        const text = String(sent[0]?.message.text);
+        expect(text).not.toContain("email.herp.app");
+        expect(text).toContain("— HIS Print & Service");
+    });
+
+    it("names what is wrong with the frame, and refuses a frame that does not read", async () => {
+        const { service } = framed({ footer: [{ type: "text", value: "x", className: "small" }] });
+        const preview = await service.preview({ template: { key: "offerMail" }, tenant: TENANT, data: request.data });
+        expect(preview.issues).toEqual(["frame.footer[0].className is not read by mail"]);
+
+        const broken = framed("{ not json");
+        await expect(broken.service.preview({ template: { key: "offerMail" }, tenant: TENANT, data: request.data })).rejects.toThrow(/E-mail frame "frame" carries no readable template document/);
     });
 });

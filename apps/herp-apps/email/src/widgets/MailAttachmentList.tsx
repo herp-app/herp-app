@@ -9,7 +9,8 @@ import { hostMail, type IHostMail } from "./hostMail.js";
  * costs nothing; a click asks the app for the mail's attachments on the mail
  * server and loads the one clicked into herp's file viewer — what the browser
  * can show is previewed, anything else downloaded. The fetched list belongs to
- * one mail: another mail in the same place starts the chips over.
+ * one mail: another mail in the same place starts the chips over. A mail
+ * gone from its mail server (the app answers 410) says so in the user's language.
  */
 
 /** One attachment as the app lists it. */
@@ -33,6 +34,11 @@ async function errorOf(e: unknown): Promise<string | undefined> {
         }
     }
     return body && typeof body === "object" && typeof (body as { error?: unknown }).error === "string" ? (body as { error: string }).error : undefined;
+}
+
+/** True when the request failed because the mail is gone from its mail server. */
+function goneError(e: unknown): boolean {
+    return (e as { response?: { status?: unknown } } | null)?.response?.status === 410;
 }
 
 /** The chips of the mail in the data context; their state starts over for another mail. */
@@ -73,7 +79,8 @@ function AttachmentChips({ value, mail }: { value: string | null | undefined; ma
             const response = await api.get<Blob>(`/mails/${mail.hid}/attachments/${attachment.index}`, { params, responseType: "blob" });
             openFile({ blob: response.data, filename: attachment.filename, contentType: attachment.contentType });
         } catch (e) {
-            setError((await errorOf(e)) ?? t("The attachment could not be loaded from the mail server"));
+            if (goneError(e)) setError(t("This mail is no longer on the mail server"));
+            else setError((await errorOf(e)) ?? t("The attachment could not be loaded from the mail server"));
         } finally {
             setBusy(null);
         }

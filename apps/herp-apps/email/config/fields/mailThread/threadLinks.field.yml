@@ -1,0 +1,27 @@
+# The records the conversation is about: the links of its mails (`mailLinks`), each once, in the order
+# they first show up, oldest mail first. The app works it out from the mails and saves it without a
+# version; a person or a workflow links records on the mails. Like `mailLinks` it names no entity, and
+# it must stay open: the app copies every link of the mails into it, so do not narrow it with
+# `references` in the field editor. A link of a type it does not allow would refuse the whole summary
+# write of the conversation.
+---
+_hid: Field__multiple.6af57612641ff2bbc3c4163b
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadLinks
+label: Linked records
+description: The records the mails of the conversation are linked to
+optional: true
+index: true
+items: Field__referenceMultiple.6af5761226f1c62763f6349e
+defaultValue: []
+
+---
+_hid: Field__referenceMultiple.6af5761226f1c62763f6349e
+type: field
+fieldType: referenceMultiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadLink
+label: Record
+optional: true

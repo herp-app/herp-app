@@ -1,5 +1,10 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file The system configurations of vocabularies: the content entity that holds one record per
+ * vocabulary and its fields, including the term document with label, active and colour.
+ */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
@@ -18,10 +23,12 @@ const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
  *   - `name`  — machine name; fields reference a vocabulary by it, so several
  *               fields can share one list.
  *   - `label` — what people see.
- *   - `terms` — key -> { label, active }. The KEY is what records store: a slug
- *               minted from the label at creation and immutable afterwards,
- *               while the label stays editable. Deactivating a term keeps
- *               existing values readable but stops offering it for new input.
+ *   - `terms` — key -> { label, active, color? }. The KEY is what records
+ *               store: a slug minted from the label at creation and immutable
+ *               afterwards, while the label stays editable. Deactivating a term
+ *               keeps existing values readable but stops offering it for new
+ *               input. The optional colour is what tag displays fill the chip
+ *               with; a term without one shows the default chip.
  */
 export default function vocabularySystemConfiguration() {
 
@@ -52,7 +59,8 @@ export default function vocabularySystemConfiguration() {
         protectedFields: [],
     });
 
-    // One term: the readable label plus whether it is still offered for input.
+    // One term: the readable label, whether it is still offered for input and
+    // an optional chip colour.
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__document.6a87d7cb5b26f4b6e4836f51",
@@ -79,6 +87,20 @@ export default function vocabularySystemConfiguration() {
                     label: "Active",
                     description: "Inactive terms stay readable on existing records but are no longer offered.",
                     defaultValue: true,
+                },
+                // Optional, so terms stored before colours existed stay valid:
+                // no colour simply means the default chip.
+                color: {
+                    _hid: "Field__string.6af5e72b7f529ea11ecc4ff8",
+                    type: "field",
+                    bundle: SYSTEM_BUNDLE,
+                    name: "vocabularyTermColor",
+                    fieldType: "string",
+                    label: "Color",
+                    description: "Chip color of the term: #rrggbb, primary, secondary or a MUI color name.",
+                    optional: true,
+                    // Checked on every write, also through the generic content routes.
+                    options: { format: "color" },
                 },
             },
         },

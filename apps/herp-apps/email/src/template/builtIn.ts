@@ -4,15 +4,19 @@ import type { IMailTemplate } from "./types.js";
  * @file The templates the app brings along, so answering a mail works on a
  * fresh installation: "reply" (the text typed in the reply form, then the
  * answered mail quoted below it) and "message" (a subject and a text, nothing
- * else). They are the last resort of a lookup by key — an active template of
- * the same key in the tenant, or in the default tenant, wins; that is how an
- * installation writes its own. A template pinned by hid never falls back.
+ * else). The reply's typed text is Markdown: bold, lists, links and so on
+ * become html in the mail. The message's text stays plain text, as before. They are the last resort of a lookup by key — an active
+ * template of the same key in the tenant, or in the default tenant, wins;
+ * that is how an installation writes its own. A template pinned by hid never
+ * falls back.
  *
  * The quote: there is no quote block, so the answered mail's own text is a
- * grey paragraph under a header line "On <date>, <sender> wrote:". In the
- * plain-text part that header sits below an empty line, where every mail
+ * grey paragraph (a text block, never markdown: it is the other side's plain
+ * text) under a header line "On <date>, <sender> wrote:". In the plain-text
+ * part that header sits below an empty line, where every mail
  * program (and ownText, when herp stores the sent mail) recognises the start
- * of the quoted history.
+ * of the quoted history. It is in `after`, so a frame's signature comes
+ * between the answer and the quote, as mail programs place it.
  */
 
 /** Grey, as mail programs set a quote apart from the answer. */
@@ -30,7 +34,9 @@ const reply: IMailTemplate = {
         quote: { color: QUOTE_COLOR },
     },
     blocks: [
-        { type: "text", value: "{{context(reply:/text;)}}" },
+        { type: "markdown", body: "{{context(reply:/text;)}}" },
+    ],
+    after: [
         {
             type: "text",
             style: "quoteHeader",
@@ -56,6 +62,8 @@ const message: IMailTemplate = {
         message: { label: "Message (subject and text)", required: true },
     },
     blocks: [
+        // Plain text, as since 0.4.0: a workflow hands record data in here, which must not turn into
+        // headings, code or links. Only the reply, typed by a person in the editor, is Markdown.
         { type: "text", value: "{{context(message:/text;)}}" },
     ],
 };

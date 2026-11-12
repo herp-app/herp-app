@@ -1,6 +1,7 @@
 import type { IAsset, IListResponse, IValues, RestApiQueryString } from "herp-types";
-import type { IMailTemplate } from "../template/types.js";
+import type { IMailFrame, IMailTemplate } from "../template/types.js";
 import type { IMailAsset } from "../template/images.js";
+import type { ITagTerm, ITagVocabularyRecord, ITagVocabularySource } from "../receive/tagVocabulary.js";
 import { contentTypeOf, getHid, hidHex, isHidOfType } from "herp-types";
 import { currentTenant } from "herp-connect";
 import { builtInTemplate } from "../template/builtIn.js";
@@ -23,6 +24,13 @@ import { builtInTemplate } from "../template/builtIn.js";
  *
  * The passwords of mailboxes and send accounts are secret fields. They are never in the records,
  * the app reads them from the core's secret store when it logs in.
+ *
+ * A removed record (soft delete) is still read by its hid. A mail read that way says so in
+ * `deleted`, and threadAlive tells whether a conversation can still take mails.
+ *
+ * The tags of mails are terms of a vocabulary. Vocabularies belong to no tenant: one list serves
+ * every tenant. The record is read as content, a term is added and a missing vocabulary created
+ * over the core's vocabulary routes (see receive/tagVocabulary.ts).
  */
 
 /** Read options of a tenant-scoped read; `null` reads the installation's default tenant on purpose. */
@@ -45,6 +53,7 @@ export interface IMailContentClient {
 export interface IMailRestClient {
     get<T>(path: string, params?: RestApiQueryString, options?: IReadOptions): Promise<{ data: T }>;
     getBinary(path: string, options?: IReadOptions): Promise<{ data: Buffer; contentType?: string }>;
+    post<T>(path: string, content: unknown, options?: IReadOptions): Promise<{ data: T }>;
 }
 
 /** Which template to render: by key (per tenant, the normal way) or pinned by hid. */
@@ -82,12 +91,33 @@ export interface IMailboxSync {
     sentFolder?: string;
     sentUidValidity?: string;
     sentLastUid?: number;
+    /** The inbox's highest MODSEQ when its tags were last read (CONDSTORE only); a 64-bit number, hence a string. */
+    inboxModseq?: string;
+    /** The Sent folder's highest MODSEQ when its tags were last read. */
+    sentModseq?: string;
+    /**
+     * The import rule (rule and tag) the inbox's tags were last read under. Another rule may let in
+     * mails the old one left out, so the next pass reads the whole import window once.
+     */
+    inboxRule?: string;
+    /**
+     * Inbox UIDs (of inboxUidValidity) the app downloaded once and that a keyword pass must not
+     * download again: spam, unreadable or refused mails, and under a rule other than "all" every
+     * mail read (it may be deleted in herp later). Written as an IMAP UID set (`1:3,7`).
+     */
+    inboxRead?: string;
     lastSyncAt?: string;
     lastError?: string;
 }
 
 /** The sync state as it is written: every entry named, a cleared one as `null` (left out, it would keep its value). */
 export type IMailboxSyncWrite = { [K in keyof IMailboxSync]-?: IMailboxSync[K] | null };
+
+/**
+ * Which inbox mails come into herp: all of them, only the ones with one tag (an IMAP keyword), or
+ * only the ones with any tag.
+ */
+export type ImportRule = "all" | "keyword" | "anyKeyword";
 
 /** A mailbox: the address mails go out from and come in at. */
 export interface IMailbox {
@@ -103,6 +133,10 @@ export interface IMailbox {
     /** The IMAP login; a mailbox without an IMAP host only sends. */
     imap?: IServerLogin;
     receive: boolean;
+    /** Which inbox mails come in (see ImportRule). */
+    importRule: ImportRule;
+    /** The tag the rule "keyword" asks for: the key of a term of the vocabulary "mailTags". */
+    importTag?: string;
     sync: IMailboxSync;
     /** The tenant the record belongs to. */
     tenant?: string;
@@ -128,6 +162,8 @@ export interface IMailRecord {
     date?: string;
     imapKey?: string;
     status?: "sending" | "sent" | "failed";
+    /** Removed in herp (soft delete). A read by hid still finds such a record, a list does not. */
+    deleted: boolean;
     /** The record's raw values — a reply's template reads them as scope `parent`. */
     values: IValues;
 }
@@ -156,10 +192,16 @@ const TEMPLATE_ACTIVE = "templateActive";
 /** The tenants entity; it belongs to no tenant, and its oldest record is the installation's default tenant. */
 const TENANTS = { bundle: "system", entity: "tenants" };
 
+/** The vocabularies entity; it belongs to no tenant. */
+const VOCABULARIES = { bundle: "system", entity: "vocabularies" };
+
 /** Fields of `mailbox`. */
 const MAILBOX_KEY = "mailboxKey";
 const MAILBOX_ACTIVE = "mailboxActive";
 const MAILBOX_RECEIVE = "mailboxReceive";
+const MAILBOX_IMPORT_RULE = "mailboxImportRule";
+/** A vocabulary field on the tags' vocabulary: it holds the term's key. */
+const MAILBOX_IMPORT_TAG = "mailboxImportKeyword";
 
 /** The secret fields of `mailbox` and `sendAccount`. A read shows only their status. */
 const MAILBOX_PASSWORD = "mailboxPassword";
@@ -171,7 +213,7 @@ const LIST_LIMIT = 1000;
 /** Records per page of a listing read to its end; the core caps a page at 500. */
 const PAGE = 500;
 
-/** Message-IDs per lookup: a GET carries its filter in the query string, which servers cap. */
+/** Message-IDs (or IMAP keys) per lookup: a GET carries its filter in the query string, which servers cap. */
 const IDS_PER_QUERY = 25;
 
 function text(value: unknown): string | undefined {
@@ -200,6 +242,23 @@ function securityOf(value: unknown, fallback: MailSecurity): MailSecurity {
     return value === "tls" || value === "starttls" || value === "none" ? value : fallback;
 }
 
+/** The import rule of a record; a missing or unknown one imports all mails, the field's default. */
+function importRuleOf(value: unknown): ImportRule {
+    return value === "keyword" || value === "anyKeyword" ? value : "all";
+}
+
+/** The terms of a vocabulary record: key -> label and active flag. */
+function termsOf(value: unknown): Record<string, ITagTerm> {
+    const terms: Record<string, ITagTerm> = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return terms;
+    for (const [key, term] of Object.entries(value as Record<string, unknown>)) {
+        if (!term || typeof term !== "object") continue;
+        const { label, active } = term as { label?: unknown; active?: unknown };
+        terms[key] = { ...(typeof label === "string" ? { label } : {}), ...(typeof active === "boolean" ? { active } : {}) };
+    }
+    return terms;
+}
+
 /** A password as the secret store gives it: kept as it is, spaces included. */
 function passwordOf(value: unknown): string | undefined {
     return typeof value === "string" && value.length > 0 ? value : undefined;
@@ -226,12 +285,18 @@ export function readMailbox(record: IValues): IMailbox {
             },
         } : {}),
         receive: record[MAILBOX_RECEIVE] === true,
+        importRule: importRuleOf(record[MAILBOX_IMPORT_RULE]),
+        importTag: text(record[MAILBOX_IMPORT_TAG]),
         sync: {
             inboxUidValidity: text(sync.inboxUidValidity),
             inboxLastUid: numberOf(sync.inboxLastUid),
             sentFolder: text(sync.sentFolder),
             sentUidValidity: text(sync.sentUidValidity),
             sentLastUid: numberOf(sync.sentLastUid),
+            inboxModseq: text(sync.inboxModseq),
+            sentModseq: text(sync.sentModseq),
+            inboxRule: text(sync.inboxRule),
+            inboxRead: text(sync.inboxRead),
             lastSyncAt: text(sync.lastSyncAt),
             lastError: text(sync.lastError),
         },
@@ -243,8 +308,16 @@ function assetId(hid: string): string {
     return isHidOfType(hid, ASSET_TYPE) ? hidHex(hid) : hid;
 }
 
+/** Fields of a user record no template may read. */
+const USER_HIDDEN = ["password"];
+
+/** A list of blocks as a document may hold it: an array, or nothing. */
+function blockList(value: unknown): boolean {
+    return value === undefined || Array.isArray(value);
+}
+
 /** A stored template document: parsed when it travelled as text (the textarea, hand-edited yml). */
-function readTemplate(value: unknown): IMailTemplate | undefined {
+function readDocument<T>(value: unknown): T | undefined {
     let parsed: unknown = value;
     if (typeof value === "string") {
         try {
@@ -254,7 +327,7 @@ function readTemplate(value: unknown): IMailTemplate | undefined {
         }
     }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
-    return parsed as IMailTemplate;
+    return parsed as T;
 }
 
 export function readMailRecord(values: IValues): IMailRecord {
@@ -277,6 +350,7 @@ export function readMailRecord(values: IValues): IMailRecord {
         date: text(values.mailDate),
         imapKey: text(values.mailImapKey),
         status: status === "sending" || status === "sent" || status === "failed" ? status : undefined,
+        deleted: values.deleted === true,
         values,
     };
 }
@@ -292,7 +366,7 @@ function where(fields: Record<string, Record<string, unknown>>, limit: number): 
     return { filter: JSON.stringify({ fields }), limit };
 }
 
-export class HerpMailSource {
+export class HerpMailSource implements ITagVocabularySource {
 
     /** IMAP passwords read from the secret store, by mailbox hid. Kept until a login with one fails. */
     private readonly _imapPasswords = new Map<string, Promise<string | undefined>>();
@@ -338,12 +412,49 @@ export class HerpMailSource {
             if (builtIn) return builtIn;
             throw new Error(`No active e-mail template ${name} in this tenant`);
         }
-        const template = readTemplate(record[TEMPLATE_DOCUMENT]);
+        const template = readDocument<IMailTemplate>(record[TEMPLATE_DOCUMENT]);
         if (!template) throw new Error(`E-mail template ${name} carries no readable template document`);
         // Told apart on purpose: broken JSON is a different mistake from a document that parses
         // but has nothing to send.
         if (!Array.isArray(template.blocks)) throw new Error(`E-mail template ${name} has no blocks`);
+        if (!blockList(template.after)) throw new Error(`E-mail template ${name} has an "after" that is no list of blocks`);
         return template;
+    }
+
+    /**
+     * The frame of a key in the tenant, else the default tenant's; nothing when neither has one.
+     * A frame that does not read is an error, not a missing frame: every mail of the tenant
+     * would go out without its signature.
+     */
+    public async frame(key: string, tenant?: string): Promise<IMailFrame | undefined> {
+        const record = await this._templateByKey(key, tenant);
+        if (!record) return undefined;
+        const frame = readDocument<IMailFrame>(record[TEMPLATE_DOCUMENT]);
+        if (!frame) throw new Error(`E-mail frame "${key}" carries no readable template document`);
+        if (!blockList(frame.header) || !blockList(frame.footer)) {
+            throw new Error(`E-mail frame "${key}" has a header or footer that is no list of blocks`);
+        }
+        return frame;
+    }
+
+    /**
+     * The record of a tenant for the templates' `tenant` scope (its name, its logo): the one named,
+     * else the job's, else the default tenant. Nothing when it cannot be read — a mail is not held
+     * back for its signature.
+     */
+    public async tenantRecord(tenant?: string): Promise<IValues | undefined> {
+        const hid = tenant ?? currentTenant() ?? await this.defaultTenant();
+        if (!hid) return undefined;
+        return this._content.getRaw<IValues>(hid, undefined, { tenant: null }).catch(() => undefined);
+    }
+
+    /** A user's record for the templates' `currentUser` scope (the name, the avatar), without the password. */
+    public async user(hid: string): Promise<IValues | undefined> {
+        const record = await this._content.getRaw<IValues>(hid, undefined, { tenant: null }).catch(() => undefined);
+        if (!record) return undefined;
+        const visible: IValues = { ...record };
+        for (const field of USER_HIDDEN) delete visible[field];
+        return visible;
     }
 
     /** The active mailbox of `key` in the job's tenant. Two of one key would make the sender a guess. */
@@ -506,6 +617,17 @@ export class HerpMailSource {
         return found.data[0] ? readMailRecord(found.data[0]) : undefined;
     }
 
+    /** The mails stored for these places on the server, asked in slices like the Message-IDs. */
+    public async mailsByImapKeys(imapKeys: string[]): Promise<IMailRecord[]> {
+        const found: IMailRecord[] = [];
+        for (let start = 0; start < imapKeys.length; start += IDS_PER_QUERY) {
+            const slice = imapKeys.slice(start, start + IDS_PER_QUERY);
+            const page = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailImapKey: { $in: slice } }, LIST_LIMIT));
+            found.push(...page.data.map(readMailRecord));
+        }
+        return found;
+    }
+
     /** Mails that answer `messageId` — the replies that arrived before it did, and the ones already linked. */
     public async repliesTo(messageId: string): Promise<IMailRecord[]> {
         const found = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailInReplyTo: { $eq: messageId } }, LIST_LIMIT));
@@ -528,6 +650,30 @@ export class HerpMailSource {
     public async threadDates(thread: string): Promise<{ first?: string; last?: string }> {
         const values = await this._content.getRaw<IValues>(thread).catch(() => undefined);
         return { first: text(values?.threadFirstDate), last: text(values?.threadLastDate) };
+    }
+
+    /**
+     * Whether a conversation can still take mails: it exists and was not removed. A removed
+     * conversation (soft delete, for example by the cleanup) is still read by its hid, so the flag
+     * decides. Errors other than a 404 are passed on.
+     */
+    public async threadAlive(thread: string): Promise<boolean> {
+        try {
+            const values = await this._content.getRaw<IValues>(thread);
+            return Boolean(values?._hid) && values.deleted !== true;
+        } catch (e) {
+            if (statusOf(e) === 404) return false;
+            throw e;
+        }
+    }
+
+    /** What people and workflows set on a conversation: its category and its assignees (user hids). */
+    public async threadPeople(thread: string): Promise<{ category?: string; assignees: string[] }> {
+        const values = await this._content.getRaw<IValues>(thread).catch(() => undefined);
+        const assignees = Array.isArray(values?.threadAssignees)
+            ? values.threadAssignees.map((entry) => getHid(entry)).filter((hid): hid is string => typeof hid === "string" && hid.length > 0)
+            : [];
+        return { category: text(values?.threadCategory), assignees };
     }
 
     /** A conversation whose mails all moved into another one. */
@@ -569,6 +715,30 @@ export class HerpMailSource {
         } catch (e) {
             throw new Error(`The attachment ${hid} could not be read: ${e instanceof Error ? e.message : String(e)}`);
         }
+    }
+
+    /** A vocabulary by its name, with its terms; undefined when there is none. */
+    public async vocabulary(name: string): Promise<ITagVocabularyRecord | undefined> {
+        const found = await this._content.listRaw<IValues>(VOCABULARIES.bundle, VOCABULARIES.entity, where({ name: { $eq: name } }, 1), { tenant: null });
+        const record = found.data[0];
+        return record ? { hid: String(record._hid), terms: termsOf(record.terms) } : undefined;
+    }
+
+    /** Creates an empty vocabulary. The core refuses a name that is taken. */
+    public async createVocabulary(name: string, label: string): Promise<ITagVocabularyRecord> {
+        const { data } = await this._rest.post<{ hid?: unknown; terms?: unknown }>("/vocabularies", { name, label });
+        return { hid: String(data.hid ?? ""), terms: termsOf(data.terms) };
+    }
+
+    /**
+     * Adds a term with this label and gives back its key. The core makes the key from the label and
+     * hands back the existing term when one has this label already (upper or lower case does not
+     * matter); it refuses a label whose term was retired.
+     */
+    public async addVocabularyTerm(vocabulary: string, label: string): Promise<{ key: string; label: string }> {
+        const { data } = await this._rest.post<{ key?: unknown; label?: unknown }>(`/vocabularies/${encodeURIComponent(vocabulary)}/terms`, { label });
+        if (typeof data.key !== "string" || data.key.length === 0) throw new Error(`The vocabulary "${vocabulary}" gave no key for the term "${label}"`);
+        return { key: data.key, label: typeof data.label === "string" ? data.label : label };
     }
 
     public async createThread(values: IFieldValues, caller?: string): Promise<string> {

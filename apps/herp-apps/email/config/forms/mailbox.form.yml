@@ -59,6 +59,14 @@ layouts:
       - slotId: right
         element:
           field:
+            fieldReference: Field__enumeration.6af57691f6c929e40bbfad11
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__vocabulary.6af5926011ed9fd787bc29f0
+      - slotId: right
+        element:
+          field:
             fieldReference: Field__boolean.6ae1b2420a63acf5a090f6aa
       - slotId: right
         element:

@@ -161,6 +161,8 @@ export interface IImageBlock extends IBlockBase {
     height?: number;
     /** Use the asset's preview rather than the original. */
     preview?: boolean;
+    /** Drawn as a circle, like an avatar next to a signature. */
+    round?: boolean;
 }
 
 export interface ISpacerBlock extends IBlockBase {
@@ -175,7 +177,8 @@ export interface IColumnsBlock extends IBlockBase {
     columns: Array<{ width?: number; blocks: IBlock[] }>;
 }
 
-/** A Markdown body — the website's content block (formerly herp-website-blocks' `contentBlock`). */
+/** A Markdown body — the website's content block (formerly herp-website-blocks' `contentBlock`), and
+ *  formatted text typed by a person in an e-mail (a reply). */
 export interface IMarkdownBlock extends IBlockBase {
     type: "markdown";
     body: Bound;

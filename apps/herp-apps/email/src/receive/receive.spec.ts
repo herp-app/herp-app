@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Readable } from "node:stream";
 import MailComposer from "nodemailer/lib/mail-composer";
-import type { IValues } from "herp-types";
+import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { IImapSession, ImapConnector } from "../imap/imapSession.js";
 import type { IMailbox, IMailboxSync, IMailContentClient, IServerLogin } from "../mails/herpSource.js";
 import type { IFolderReader } from "./folderSync.js";
@@ -24,7 +24,23 @@ import { herpSystemLog } from "./systemLog.js";
  * it, records a dropped connection and tells the system log once per cause
  * before it reconnects after a growing pause, reads the Sent folder it finds
  * as mail that went out over a short connection (the inbox's is the lasting
- * one), and ends everything on stop(). The receive service starts one watcher per
+ * one), and ends everything on stop(). The mailbox's import rule decides which
+ * mails come in — junk never, by its keyword (without a download) or by its
+ * spam header — a sent mail under a rule only when it matches or belongs to a
+ * conversation herp has; the server's tags are stored with a mail as terms of
+ * the vocabulary "mailTags" (a new one added, the vocabulary created when
+ * missing, a retired one left out, no tags while it fails, they come later —
+ * also for a mail read late or by the reply lookup), the vocabulary is created
+ * before any mail came in, a retired term a mail holds stays on it, the
+ * rule's tag is a term key, matched also by the term's label; a changed
+ * tag the server pushes reaches herp as a normal update, and a mail tagged
+ * later (or let in by a changed rule, at once and also after a restart) is
+ * read inside the import window. A mail deleted in herp or left out as spam
+ * is not downloaded again, also after a restart. A sent reply the Sent folder
+ * passed before its inbox mail came in under a rule is read afterwards. A
+ * CONDSTORE server is asked only for the changes since the saved MODSEQ, which
+ * a renumbered folder drops; a failing keyword pass is logged once and mail
+ * keeps coming in. The receive service starts one watcher per
  * receiving mailbox of every tenant, follows the mailbox records through their
  * content events (restart on a new connection, keep on anything else, stop on
  * Receive off or delete), reads the mailboxes again after a socket reconnect,
@@ -41,16 +57,30 @@ const IMAP = { mailboxImapHost: "imap.his", mailboxImapSecurity: "tls", mailboxU
 
 type ReadOptions = { tenant?: string | null };
 
+/** The Message-ID rawMail gives a mail of this subject. */
+function messageIdOf(subject: string): string {
+    return `<${subject.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@example.org>`;
+}
+
 /** A raw mail as the server hands it out; the Message-ID follows from the subject. */
-async function rawMail(subject: string, from = "Max Muster <kunde@example.org>", to = ADDRESS): Promise<Buffer> {
+async function rawMail(subject: string, from = "Max Muster <kunde@example.org>", to = ADDRESS, extra: { inReplyTo?: string; headers?: Record<string, string> } = {}): Promise<Buffer> {
     return new MailComposer({
         from,
         to,
         subject,
         date: new Date(),
-        messageId: `<${subject.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@example.org>`,
+        messageId: messageIdOf(subject),
         text: `Hallo, ${subject}`,
+        ...extra,
     }).compile().build();
+}
+
+/** Whether a raw mail answers a Message-ID: it names it in In-Reply-To or References. */
+function answers(raw: Buffer, messageId: string): boolean {
+    const head = raw.toString("utf8").split(/\r?\n\r?\n/)[0] ?? "";
+    // Folded lines joined, then the two headers looked at.
+    return head.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)
+        .some((line) => /^(in-reply-to|references):/i.test(line) && line.includes(messageId));
 }
 
 /** Waits (on the real event loop) until `check` holds; gives up with `what` after a while. */
@@ -105,11 +135,15 @@ interface IServerMail {
     raw: Buffer;
     /** The server refuses to hand this mail out (a corrupt item); the connection stays usable. */
     refusal?: Error;
+    flags: string[];
+    /** The MODSEQ of its last change. */
+    modseq: number;
 }
 
 interface IServerFolder {
     uidValidity: string;
     mails: IServerMail[];
+    highestModseq: number;
 }
 
 /** The IMAP server of every mailbox of a spec, by address, and every connection opened to it. */
@@ -121,17 +155,25 @@ class FakeImap {
     public readonly sentFolders = new Map<string, string>();
     /** Holds every connect while set. */
     public connectGate?: Gate;
+    /** Holds the connects of the lasting (inbox) connection while set. */
+    public lastingGate?: Gate;
     /** Holds every download while set. */
     public downloadGate?: Gate;
     /** The next download breaks off halfway: the connection drops under it. */
     public cutNextDownload = false;
     public attempts = 0;
     public downloads = 0;
+    /** The server has CONDSTORE: a folder tells its highest MODSEQ and answers CHANGEDSINCE. */
+    public condstore = false;
+    /** The MODSEQs CHANGEDSINCE was asked with, and the UIDs whose flags were read, in order. */
+    public readonly changedSinceCalls: string[] = [];
+    public readonly flagReads: number[][] = [];
     private readonly _folders = new Map<string, IServerFolder>();
 
     public readonly connect: ImapConnector = async (mailbox, lasting) => {
         this.attempts++;
         await this.connectGate?.promise;
+        if (lasting) await this.lastingGate?.promise;
         const refusal = this.refusals.shift();
         if (refusal) throw refusal;
         const session = new FakeSession(this, mailbox, lasting);
@@ -143,18 +185,27 @@ class FakeImap {
         const key = `${address}/${path}`;
         let folder = this._folders.get(key);
         if (!folder) {
-            folder = { uidValidity: UIDVALIDITY, mails: [] };
+            folder = { uidValidity: UIDVALIDITY, mails: [], highestModseq: 1 };
             this._folders.set(key, folder);
         }
         return folder;
     }
 
-    /** A mail arrives in a folder. */
-    public deliver(address: string, path: string, raw: Buffer): IServerMail {
+    /** A mail arrives in a folder, with flags, and received on a day of the past if the spec says so. */
+    public deliver(address: string, path: string, raw: Buffer, extra: { flags?: string[]; date?: Date } = {}): IServerMail {
         const folder = this.folder(address, path);
-        const mail: IServerMail = { uid: Math.max(0, ...folder.mails.map((entry) => entry.uid)) + 1, date: new Date(), raw };
+        const mail: IServerMail = { uid: Math.max(0, ...folder.mails.map((entry) => entry.uid)) + 1, date: extra.date ?? new Date(), raw, flags: extra.flags ?? [], modseq: ++folder.highestModseq };
         folder.mails.push(mail);
         return mail;
+    }
+
+    /** Someone sets the flags of a mail (a tag added or removed in a mail client). */
+    public flag(address: string, path: string, uid: number, ...flags: string[]): void {
+        const folder = this.folder(address, path);
+        const mail = folder.mails.find((entry) => entry.uid === uid);
+        if (!mail) throw new Error(`No mail ${uid} in ${path}`);
+        mail.flags = flags;
+        mail.modseq = ++folder.highestModseq;
     }
 
     /** The open inbox connection of a mailbox: the one listening for new mail. */
@@ -173,6 +224,7 @@ class FakeSession implements IImapSession {
     public readonly closed: Promise<Error | undefined>;
     public readonly reader: IFolderReader;
     private readonly _listeners: Array<() => void> = [];
+    private readonly _flagListeners: Array<() => void> = [];
     private _close: (reason: Error | undefined) => void = () => undefined;
 
     /** `lasting` as the watcher asked for it: its IDLE connection, not a short read (imapflow's default). */
@@ -189,7 +241,12 @@ class FakeSession implements IImapSession {
                 this._alive();
                 this.opened.push(path);
                 selected = _imap.folder(mailbox.address, path);
-                return { uidValidity: selected.uidValidity, uidNext: Math.max(0, ...selected.mails.map((mail) => mail.uid)) + 1, release: () => undefined };
+                return {
+                    uidValidity: selected.uidValidity,
+                    uidNext: Math.max(0, ...selected.mails.map((mail) => mail.uid)) + 1,
+                    ...(_imap.condstore ? { highestModseq: String(selected.highestModseq) } : {}),
+                    release: () => undefined,
+                };
             },
             uidsAfter: async (lastUid) => folder().mails.filter((mail) => mail.uid > lastUid).map((mail) => mail.uid),
             uidsSince: async (since) => folder().mails.filter((mail) => mail.date >= since).map((mail) => mail.uid),
@@ -206,6 +263,16 @@ class FakeSession implements IImapSession {
                 return Readable.from([mail.raw]);
             },
             uidOfMessageId: async () => undefined,
+            uidsAnswering: async (messageId) => folder().mails.filter((mail) => answers(mail.raw, messageId)).map((mail) => mail.uid),
+            flagsOf: async (uids) => {
+                _imap.flagReads.push(uids);
+                return folder().mails.filter((mail) => uids.includes(mail.uid)).map((mail) => ({ uid: mail.uid, flags: [...mail.flags], date: mail.date }));
+            },
+            changedSince: async (modseq) => {
+                if (!_imap.condstore) throw new Error("No CONDSTORE");
+                _imap.changedSinceCalls.push(modseq);
+                return folder().mails.filter((mail) => mail.modseq > Number(modseq)).map((mail) => ({ uid: mail.uid, flags: [...mail.flags], date: mail.date }));
+            },
         };
     }
 
@@ -221,6 +288,15 @@ class FakeSession implements IImapSession {
 
     public onNewMail(listener: () => void): void {
         this._listeners.push(listener);
+    }
+
+    public onFlagsChange(listener: () => void): void {
+        this._flagListeners.push(listener);
+    }
+
+    /** The server tells of changed flags (IDLE). */
+    public flagsChanged(): void {
+        for (const listener of this._flagListeners) listener();
     }
 
     /** The server tells of new mail (IDLE). */
@@ -343,9 +419,14 @@ class CountingSource extends HerpMailSource {
  * and answered with the error `refuse` names for a create (herp away, or refusing that one mail).
  */
 function slowCreates(herp: FakeHerp) {
-    const state: { hold?: Gate; held: number; refuse?: (entity: string, content: Record<string, unknown>) => Error | undefined } = { held: 0 };
+    const state: { hold?: Gate; held: number; refuse?: (entity: string, content: Record<string, unknown>) => Error | undefined; failTagLookups?: Error } = { held: 0 };
     const client: IMailContentClient = {
         ...herp.content,
+        // The keyword pass looks mails up by their IMAP keys ($in); the store asks for one key ($eq).
+        listRaw: async <T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString, options?: ReadOptions): Promise<IListResponse<T>> => {
+            if (state.failTagLookups && params?.filter?.includes('"mailImapKey":{"$in"')) throw state.failTagLookups;
+            return herp.content.listRaw<T>(bundle, entity, params, options);
+        },
         createRaw: async <T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: ReadOptions): Promise<T> => {
             if (state.hold) {
                 state.held++;
@@ -379,10 +460,10 @@ afterEach(async () => {
     jest.restoreAllMocks();
 });
 
-function watcherSetup(options: { sync?: IMailboxSync; sentIntervalMs?: number } = {}) {
+function watcherSetup(options: { sync?: IMailboxSync; sentIntervalMs?: number; values?: Record<string, unknown> } = {}) {
     const herp = new FakeHerp();
     const hid = herp.add("mailbox", {
-        mailboxKey: "sales", mailboxAddress: ADDRESS, mailboxActive: true, mailboxReceive: true, ...IMAP, mailboxSync: options.sync ?? {},
+        mailboxKey: "sales", mailboxAddress: ADDRESS, mailboxActive: true, mailboxReceive: true, ...IMAP, mailboxSync: options.sync ?? {}, ...options.values,
     }, TENANT);
     const imap = new FakeImap();
     const log = new RecordingLog();
@@ -392,18 +473,34 @@ function watcherSetup(options: { sync?: IMailboxSync; sentIntervalMs?: number } 
     const mailbox: IMailbox = { ...readMailbox(herp.get(hid) ?? { _hid: hid }), tenant: TENANT };
     // A clock the test moves: a connection counts as working once it held a minute.
     const clock = { now: Date.parse("2026-10-28T08:00:00.000Z") };
-    const watcher = new MailboxWatcher(mailbox, {
+    const deps = {
         source,
         ingest: new MailIngest(source),
         connect: imap.connect,
         log,
         options: { initialDays: 30, sentIntervalMs: options.sentIntervalMs ?? HOUR, sleep: sleeper.sleep, now: () => clock.now },
-    });
+    };
+    const watcher = new MailboxWatcher(mailbox, deps);
     running.push(watcher);
+    /** A new watcher of the record as herp holds it now — the app started again; `values` changed on the record first. */
+    const restart = async (old: MailboxWatcher, values: Record<string, unknown> = {}): Promise<MailboxWatcher> => {
+        await old.stop();
+        const record = herp.records.get(hid);
+        if (record) record.values = { ...record.values, ...values };
+        const next = new MailboxWatcher({ ...readMailbox(herp.get(hid) ?? { _hid: hid }), tenant: TENANT }, deps);
+        running.push(next);
+        return next;
+    };
     const sync = (): IMailboxSync => readMailbox(herp.get(hid) ?? { _hid: hid }).sync;
-    const subjects = (): unknown[] => herp.all("mail", TENANT).map((mail) => mail.mailSubject);
+    // Only the live mails: one deleted in herp is left out, as herp's lists leave it out.
+    const subjects = (): unknown[] => herp.all("mail", TENANT).filter((mail) => mail.deleted !== true).map((mail) => mail.mailSubject);
     const settled = () => until(() => settledIn(herp, imap, hid), "the watcher has settled in");
-    return { herp, hid, imap, log, sleeper, clock, creates: creates.state, watcher, sync, subjects, settled };
+    /** Resolves after the next write of the sync state: a read of a folder is done. */
+    const nextSave = () => {
+        const saves = herp.writes.filter((write) => write.hid === hid).length;
+        return until(() => herp.writes.filter((write) => write.hid === hid).length > saves, "the sync state is saved");
+    };
+    return { herp, hid, imap, log, sleeper, clock, creates: creates.state, watcher, sync, subjects, settled, restart, nextSave };
 }
 
 describe("connectionOf", () => {
@@ -411,7 +508,7 @@ describe("connectionOf", () => {
     const login: IServerLogin = { host: "imap.his", port: 993, security: "tls", user: "verkauf", password: "geheim" };
     const mailbox: IMailbox = {
         hid: "Content__email__mailbox.6adbdd2b3c4f5a6b7c8d9e11", key: "sales", address: ADDRESS, active: true, saveToSent: true,
-        imap: login, receive: true, sync: {}, tenant: TENANT,
+        imap: login, receive: true, importRule: "all", sync: {}, tenant: TENANT,
     };
 
     it("changes with what the connection reads: the address, every part of the IMAP login and the tenant", () => {
@@ -428,9 +525,10 @@ describe("connectionOf", () => {
         for (const other of changed) expect(connectionOf(other)).not.toBe(connectionOf(mailbox));
     });
 
-    it("stays the same for the rest of the record: key, sender, send account and the sync state", () => {
+    it("stays the same for the rest of the record: key, sender, send account, import rule and the sync state", () => {
         const renamed: IMailbox = {
             ...mailbox, key: "verkauf", senderName: "HIS Verkauf", sendAccount: "Content__email__sendAccount.6adbdd2b3c4f5a6b7c8d9e13", saveToSent: false,
+            importRule: "keyword", importTag: "herp",
             sync: { inboxUidValidity: UIDVALIDITY, inboxLastUid: 42, lastSyncAt: "2026-10-28T08:00:00.000Z" },
         };
 
@@ -459,7 +557,9 @@ describe("MailboxWatcher", () => {
         // Every entry named, the empty ones as null — the core empties them instead of keeping old values.
         expect(herp.get(hid)?.mailboxSync).toEqual({
             inboxUidValidity: UIDVALIDITY, inboxLastUid: 2, lastSyncAt: expect.any(String),
-            sentFolder: null, sentUidValidity: null, sentLastUid: null, lastError: null,
+            sentFolder: null, sentUidValidity: null, sentLastUid: null, inboxModseq: null, sentModseq: null, lastError: null,
+            // The rule the tags were read under; no mail read under "all" needs keeping.
+            inboxRule: "all:", inboxRead: null,
         });
         const lastSyncAt = sync().lastSyncAt ?? "";
         expect(new Date(lastSyncAt).toISOString()).toBe(lastSyncAt);
@@ -497,7 +597,8 @@ describe("MailboxWatcher", () => {
         await settle();
 
         expect(subjects()).toEqual(["Erste Mail", "Zweite Mail"]);
-        expect(session?.opened.filter((folder) => folder === "INBOX")).toHaveLength(2);
+        // Two reads, each followed by its keyword pass, which opens the folder too.
+        expect(session?.opened.filter((folder) => folder === "INBOX")).toHaveLength(4);
     });
 
     it("records a dropped connection as the last error, tells the system log once per cause and reconnects after a growing pause", async () => {
@@ -601,7 +702,8 @@ describe("MailboxWatcher", () => {
         expect(sync()).toMatchObject({ sentFolder, sentUidValidity: UIDVALIDITY, sentLastUid: 1 });
         const sentSessions = imap.sessions.filter((session) => session.opened.includes(sentFolder));
         expect(sentSessions).toHaveLength(1);
-        expect(sentSessions[0]?.opened).toEqual([sentFolder]);
+        // Read, then its keyword pass.
+        expect(sentSessions[0]?.opened).toEqual([sentFolder, sentFolder]);
         expect(sentSessions[0]?.listening).toBe(false);
         expect(sentSessions[0]?.loggedOut).toBe(true);
 
@@ -728,9 +830,10 @@ describe("MailboxWatcher", () => {
         // Three tries of the broken mail and one of the next, all over the one connection the refusals left standing.
         expect(imap.downloads).toBe(4);
         expect(imap.listening(hid)).toBe(session);
-        expect(session?.opened.filter((folder) => folder === "INBOX")).toHaveLength(3);
+        // Three reads; only the one that got through is followed by a keyword pass.
+        expect(session?.opened.filter((folder) => folder === "INBOX")).toHaveLength(4);
 
-        // Passed over for good: the next read does not fetch it again.
+        // Passed over for good: the next read does not fetch it again, nor does its keyword pass.
         session?.announce();
         await until(() => runs() === 4, "the fourth read ends");
         expect(imap.downloads).toBe(4);
@@ -810,6 +913,465 @@ function serviceSetup() {
     const settled = (...hids: string[]) => until(() => hids.every((hid) => settledIn(herp, imap, hid)), "the watchers have settled in");
     return { herp, tenantA, tenantB, imap, socket, source, service, mailbox, watched, settled };
 }
+
+describe("MailboxWatcher — tags and the import rule", () => {
+
+    /** The stored mail of a subject. */
+    const mailOf = (herp: FakeHerp, subject: string): IValues | undefined => herp.all("mail", TENANT).find((mail) => mail.mailSubject === subject);
+
+    it("stores the tags of a mail with it and never takes junk in, by its keyword or by its spam header", async () => {
+        const { herp, imap, watcher, sync, subjects } = watcherSetup();
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["\\Seen", "Rechnung", "$Forwarded"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Gewinnspiel"), { flags: ["$Junk"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Billige Uhren", undefined, undefined, { headers: { "X-Spam-Flag": "YES" } }));
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 3, "the inbox is read");
+
+        expect(subjects()).toEqual(["Anfrage Flyer"]);
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["rechnung"]);
+        // The junk mail was left out by its flags, before a download; the spam header needed one.
+        expect(imap.downloads).toBe(2);
+    });
+
+    it("adds a new tag to the vocabulary 'mailTags' before it writes it, and leaves a retired one out", async () => {
+        const { herp, imap, watcher, sync } = watcherSetup();
+        herp.addVocabulary("mailTags", { jh: { label: "Johannes Hoffmann", active: true }, alt: { label: "Alt", active: false } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["Rechnung", "jh", "alt"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Nachfrage"), { flags: ["rechnung"] });
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 2, "the inbox is read");
+
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["jh", "rechnung"]);
+        expect(mailOf(herp, "Nachfrage")?.mailTags).toEqual(["rechnung"]);
+        expect(herp.vocabularyCalls).toEqual(["POST /vocabularies/mailTags/terms Rechnung"]);
+        expect(herp.terms("mailTags")).toEqual({
+            jh: { label: "Johannes Hoffmann", active: true },
+            alt: { label: "Alt", active: false },
+            rechnung: { label: "Rechnung", active: true },
+        });
+    });
+
+    it("creates the vocabulary 'mailTags' when it is missing", async () => {
+        const { herp, imap, watcher, sync } = watcherSetup();
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["$label1"] });
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 1, "the inbox is read");
+
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["label1"]);
+        expect(herp.vocabularyCalls).toEqual(["POST /vocabularies mailTags", "POST /vocabularies/mailTags/terms $label1"]);
+    });
+
+    it("stores a mail without tags while the vocabulary fails, tells it once, and brings the tags in once it works again", async () => {
+        const { herp, log, imap, watcher, sync, subjects, settled } = watcherSetup();
+        herp.addVocabulary("mailTags");
+        herp.vocabularyDown = true;
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["Rechnung"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Nachfrage"), { flags: ["herp"] });
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 2, "the inbox is read");
+        await settled();
+
+        expect(subjects()).toEqual(["Anfrage Flyer", "Nachfrage"]);
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toBeUndefined();
+        expect(mailOf(herp, "Nachfrage")?.mailTags).toBeUndefined();
+        const told = log.calls.filter((call) => call.op === "error" && call.subject === "vocabulary:mailTags");
+        expect(told.length).toBeGreaterThan(0);
+        expect(new Set(log.posted).size).toBe(log.posted.length);
+        expect(log.posted.filter((message) => message.includes("vocabulary"))).toHaveLength(1);
+
+        herp.vocabularyDown = false;
+        await watcher.syncNow();
+
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["rechnung"]);
+        expect(mailOf(herp, "Nachfrage")?.mailTags).toEqual(["herp"]);
+    });
+
+    for (const condstore of [true, false]) {
+        it(`brings in the tag of a mail read late while the vocabulary failed, once it works again (${condstore ? "CONDSTORE" : "no CONDSTORE"})`, async () => {
+            const { herp, hid, imap, watcher, sync, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+            herp.addVocabulary("mailTags", { herp: { label: "herp", active: true } });
+            imap.condstore = condstore;
+            imap.deliver(ADDRESS, "INBOX", await rawMail("Später markiert"));
+            watcher.start();
+            await settled();
+            expect(subjects()).toEqual([]);
+
+            // Tagged on the server while herp's vocabulary is away: the mail comes in without its tag.
+            herp.vocabularyDown = true;
+            imap.flag(ADDRESS, "INBOX", 1, "herp");
+            imap.listening(hid)?.flagsChanged();
+            await until(() => subjects().length === 1, "the tagged mail is read");
+            await settle();
+            expect(mailOf(herp, "Später markiert")?.mailTags).toBeUndefined();
+            // The MODSEQ of the pass before stays: a restart would look at the mail again.
+            if (condstore) expect(sync().inboxModseq).not.toBe(String(imap.folder(ADDRESS, "INBOX").highestModseq));
+
+            herp.vocabularyDown = false;
+            await watcher.syncNow();
+
+            expect(mailOf(herp, "Später markiert")?.mailTags).toEqual(["herp"]);
+            if (condstore) expect(sync().inboxModseq).toBe(String(imap.folder(ADDRESS, "INBOX").highestModseq));
+        });
+    }
+
+    it("brings in the tag of a sent reply read by the reply lookup while the vocabulary failed (CONDSTORE)", async () => {
+        const { herp, hid, imap, watcher, sync, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        const us = `HIS Verkauf <${ADDRESS}>`;
+        herp.addVocabulary("mailTags", { herp: { label: "herp", active: true } });
+        imap.condstore = true;
+        imap.sentFolders.set(ADDRESS, "Sent");
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"));
+        imap.deliver(ADDRESS, "Sent", await rawMail("Re: Anfrage Flyer", us, "kunde@example.org", { inReplyTo: messageIdOf("Anfrage Flyer") }), { flags: ["Erledigt"] });
+        watcher.start();
+        await settled();
+        expect(sync().sentLastUid).toBe(1);
+
+        herp.vocabularyDown = true;
+        imap.flag(ADDRESS, "INBOX", 1, "herp");
+        imap.listening(hid)?.flagsChanged();
+        await until(() => subjects().length === 2, "the mail and its reply are in herp");
+        await settle();
+        expect(mailOf(herp, "Re: Anfrage Flyer")?.mailTags).toBeUndefined();
+
+        herp.vocabularyDown = false;
+        await watcher.syncNow();
+
+        expect(mailOf(herp, "Re: Anfrage Flyer")?.mailTags).toEqual(["erledigt"]);
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["herp"]);
+    });
+
+    it("creates the vocabulary 'mailTags' under the rule 'Only mails with this tag' before any mail came in", async () => {
+        const { herp, watcher, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword" } });
+
+        watcher.start();
+        await settled();
+
+        expect(subjects()).toEqual([]);
+        expect(herp.vocabularyCalls).toEqual(["POST /vocabularies mailTags"]);
+        expect(herp.terms("mailTags")).toEqual({});
+        // Found once, it is not asked for again.
+        await watcher.syncNow();
+        expect(herp.vocabularyCalls).toEqual(["POST /vocabularies mailTags"]);
+    });
+
+    it("keeps a retired term on a mail that holds it, at its place, while a new mail does not get it", async () => {
+        const { herp, imap, watcher, settled, restart } = watcherSetup();
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["Rechnung", "jh"] });
+        watcher.start();
+        await settled();
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["jh", "rechnung"]);
+
+        // An admin retires "jh"; on the server the mail loses "Rechnung" and keeps "jh".
+        const terms = herp.terms("mailTags") ?? {};
+        terms.jh = { ...terms.jh, active: false };
+        imap.flag(ADDRESS, "INBOX", 1, "jh");
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Nachfrage"), { flags: ["jh", "Rechnung"] });
+        const next = await restart(watcher);
+        next.start();
+        await until(() => mailOf(herp, "Nachfrage") !== undefined, "the new mail is in herp");
+        await next.syncNow();
+
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["jh"]);
+        expect(mailOf(herp, "Nachfrage")?.mailTags).toEqual(["rechnung"]);
+    });
+
+    it("takes the mails of the rule's term by its label, also when a retired term has the key the keyword makes", async () => {
+        const { herp, imap, watcher, sync, subjects } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "jh2" } });
+        herp.addVocabulary("mailTags", { jh: { label: "jh (old)", active: false }, jh2: { label: "jh", active: true }, term: { label: "123", active: true } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Für Johannes"), { flags: ["jh"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Für niemand"), { flags: ["123"] });
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 2, "the inbox is read");
+
+        expect(subjects()).toEqual(["Für Johannes"]);
+        expect(mailOf(herp, "Für Johannes")?.mailTags).toEqual(["jh2"]);
+        expect(herp.vocabularyCalls).toEqual([]);
+    });
+
+    it("takes the mails of the rule's term under 'Only mails with this tag', by the keyword the core made its key of", async () => {
+        const { herp, imap, watcher, sync, subjects } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "label1" } });
+        herp.addVocabulary("mailTags", { label1: { label: "Important", active: true } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Wichtig"), { flags: ["$label1"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Unwichtig"), { flags: ["$label2"] });
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 2, "the inbox is read");
+
+        expect(subjects()).toEqual(["Wichtig"]);
+        expect(mailOf(herp, "Wichtig")?.mailTags).toEqual(["label1"]);
+        expect(herp.vocabularyCalls).toEqual([]);
+    });
+
+    it("takes only the mails with its tag, in any case, under the rule 'Only mails with this tag' — the others not even downloaded", async () => {
+        const { imap, watcher, sync, subjects } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "Herp" } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Mit Tag"), { flags: ["herp"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Ohne Tag"), { flags: ["Rechnung"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Gross geschrieben"), { flags: ["HERP"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Mit Tag im Junk"), { flags: ["herp", "Junk"] });
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 4, "the inbox is read");
+
+        expect(subjects()).toEqual(["Mit Tag", "Gross geschrieben"]);
+        expect(imap.downloads).toBe(2);
+    });
+
+    it("takes only the mails with any tag under the rule 'Only mails with a tag'", async () => {
+        const { imap, watcher, sync, subjects } = watcherSetup({ values: { mailboxImportRule: "anyKeyword" } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Mit Tag"), { flags: ["Rechnung"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Nur weitergeleitet"), { flags: ["\\Seen", "$Forwarded"] });
+
+        watcher.start();
+        await until(() => sync().inboxLastUid === 2, "the inbox is read");
+
+        expect(subjects()).toEqual(["Mit Tag"]);
+    });
+
+    it("takes a sent mail under a rule only when it matches, or belongs to a conversation herp has", async () => {
+        const { imap, watcher, sync, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["herp"] });
+        watcher.start();
+        await until(() => sync().inboxLastUid === 1, "the inbox is read");
+        await settled();
+        const us = `HIS Verkauf <${ADDRESS}>`;
+        imap.sentFolders.set(ADDRESS, "Sent");
+        imap.deliver(ADDRESS, "Sent", await rawMail("Re: Anfrage Flyer", us, "kunde@example.org", { inReplyTo: messageIdOf("Anfrage Flyer") }));
+        imap.deliver(ADDRESS, "Sent", await rawMail("Privat", us, "freund@example.org"));
+        imap.deliver(ADDRESS, "Sent", await rawMail("Angebot A-1", us, "kunde@example.org"), { flags: ["herp"] });
+
+        await watcher.syncNow();
+
+        expect(sync().sentLastUid).toBe(3);
+        expect(subjects()).toEqual(["Anfrage Flyer", "Re: Anfrage Flyer", "Angebot A-1"]);
+    });
+
+    it("brings a changed tag of a stored mail into herp as a normal update when the server pushes the change (no CONDSTORE)", async () => {
+        const { herp, hid, imap, watcher, settled } = watcherSetup();
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["Neu"] });
+        watcher.start();
+        await settled();
+        const stored = String(mailOf(herp, "Anfrage Flyer")?._hid);
+        const writes = herp.writes.length;
+
+        imap.flag(ADDRESS, "INBOX", 1, "\\Seen", "Rechnung");
+        imap.listening(hid)?.flagsChanged();
+        await until(() => JSON.stringify(herp.get(stored)?.mailTags) === JSON.stringify(["rechnung"]), "the new tag is in herp");
+
+        expect(herp.writes.slice(writes).filter((write) => write.hid === stored)).toEqual([{ op: "update", hid: stored, tenant: TENANT, values: { mailTags: ["rechnung"] } }]);
+        // Without CONDSTORE every pass reads the flags of the window, and no MODSEQ is kept.
+        expect(imap.changedSinceCalls).toEqual([]);
+        expect(readMailbox(herp.get(hid) ?? { _hid: hid }).sync.inboxModseq).toBeUndefined();
+    });
+
+    it("reads an inbox mail the rule left out once it gets the tag inside the import window, but not an older one", async () => {
+        const { herp, hid, imap, watcher, sync, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Später markiert"));
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Alte Mail"), { date: new Date(Date.now() - 40 * 24 * HOUR) });
+        watcher.start();
+        await settled();
+        expect(sync().inboxLastUid).toBe(2);
+        expect(subjects()).toEqual([]);
+
+        imap.flag(ADDRESS, "INBOX", 1, "herp");
+        imap.flag(ADDRESS, "INBOX", 2, "herp");
+        imap.listening(hid)?.flagsChanged();
+        await until(() => subjects().length === 1, "the tagged mail is read");
+        await settle();
+
+        expect(subjects()).toEqual(["Später markiert"]);
+        expect(mailOf(herp, "Später markiert")).toMatchObject({ mailTags: ["herp"], mailImapUid: 1, mailDirection: "in", mailAssignment: "open" });
+    });
+
+    it("reads the mails a changed rule lets in, inside the import window, as soon as the rule changes", async () => {
+        const { herp, hid, imap, watcher, sync, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Ohne Tag"));
+        watcher.start();
+        await settled();
+        expect(subjects()).toEqual([]);
+
+        // No new mail and no changed flags: the new rule alone reads the inbox.
+        watcher.update({ ...readMailbox(herp.get(hid) ?? { _hid: hid }), importRule: "all", tenant: TENANT });
+        await until(() => subjects().length === 1, "the mail is read");
+
+        expect(subjects()).toEqual(["Ohne Tag"]);
+        await until(() => sync().inboxRule === "all:", "the new rule is saved");
+    });
+
+    it("reads the mails a new rule lets in after a restart, also from a CONDSTORE server with a saved MODSEQ", async () => {
+        const { imap, watcher, sync, subjects, settled, restart } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        imap.condstore = true;
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Angebot A-1"), { flags: ["Angebot"] });
+        watcher.start();
+        await settled();
+        expect(subjects()).toEqual([]);
+        expect(sync()).toMatchObject({ inboxRule: "keyword:herp", inboxModseq: String(imap.folder(ADDRESS, "INBOX").highestModseq) });
+
+        // The rule changed while the app was away: nothing in the folder changed since the MODSEQ.
+        const next = await restart(watcher, { mailboxImportKeyword: "Angebot" });
+        next.start();
+        await until(() => subjects().length === 1, "the mail the new rule lets in is read");
+
+        expect(subjects()).toEqual(["Angebot A-1"]);
+        await until(() => sync().inboxRule === "keyword:angebot", "the new rule is saved");
+    });
+
+    it("does not read a mail deleted in herp again under 'all' — not after a restart, not when its flags change", async () => {
+        const { herp, hid, imap, watcher, subjects, settled, restart, nextSave } = watcherSetup();
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"));
+        watcher.start();
+        await settled();
+        herp.softDelete(String(mailOf(herp, "Anfrage Flyer")?._hid));
+        const downloads = imap.downloads;
+        const writes = herp.writes.length;
+
+        const started = nextSave();
+        const next = await restart(watcher);
+        next.start();
+        await started;
+        imap.flag(ADDRESS, "INBOX", 1, "\\Seen", "Rechnung");
+        const changed = nextSave();
+        imap.listening(hid)?.flagsChanged();
+        await changed;
+
+        expect(subjects()).toEqual([]);
+        expect(imap.downloads).toBe(downloads);
+        // No conversation started for it and removed again.
+        expect(herp.writes.slice(writes).filter((write) => write.op !== "update" || write.hid !== hid)).toEqual([]);
+    });
+
+    it("keeps a mail read once out of the late import under a rule — deleted in herp, or spam by its header — also after a restart", async () => {
+        const { herp, hid, imap, watcher, sync, subjects, settled, restart, nextSave } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["herp"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Billige Uhren", undefined, undefined, { headers: { "X-Spam-Flag": "YES" } }), { flags: ["herp"] });
+        watcher.start();
+        await settled();
+        expect(subjects()).toEqual(["Anfrage Flyer"]);
+        expect(imap.downloads).toBe(2);
+        expect(sync().inboxRead).toBe("1:2");
+        herp.softDelete(String(mailOf(herp, "Anfrage Flyer")?._hid));
+        const writes = herp.writes.length;
+
+        const started = nextSave();
+        const next = await restart(watcher);
+        next.start();
+        await started;
+        imap.flag(ADDRESS, "INBOX", 1, "herp", "Rechnung");
+        imap.flag(ADDRESS, "INBOX", 2, "herp", "Rechnung");
+        const changed = nextSave();
+        imap.listening(hid)?.flagsChanged();
+        await changed;
+
+        expect(subjects()).toEqual([]);
+        expect(imap.downloads).toBe(2);
+        expect(herp.writes.slice(writes).filter((write) => write.op !== "update" || write.hid !== hid)).toEqual([]);
+    });
+
+    it("reads a sent reply the Sent folder passed before its inbox mail got the tag", async () => {
+        const { herp, hid, imap, watcher, sync, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        const us = `HIS Verkauf <${ADDRESS}>`;
+        imap.sentFolders.set(ADDRESS, "Sent");
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"));
+        imap.deliver(ADDRESS, "Sent", await rawMail("Re: Anfrage Flyer", us, "kunde@example.org", { inReplyTo: messageIdOf("Anfrage Flyer") }));
+        imap.deliver(ADDRESS, "Sent", await rawMail("Privat", us, "freund@example.org"));
+        watcher.start();
+        await settled();
+        expect(sync().sentLastUid).toBe(2);
+        expect(subjects()).toEqual([]);
+
+        // Answered first, tagged afterwards.
+        imap.flag(ADDRESS, "INBOX", 1, "herp");
+        imap.listening(hid)?.flagsChanged();
+        await until(() => subjects().length === 2, "the mail and its reply are in herp");
+        await settle();
+
+        const asked = mailOf(herp, "Anfrage Flyer");
+        expect(subjects()).toEqual(["Anfrage Flyer", "Re: Anfrage Flyer"]);
+        expect(mailOf(herp, "Re: Anfrage Flyer")).toMatchObject({ mailDirection: "out", mailImapFolder: "Sent", mailImapUid: 1, mailParent: asked?._hid, mailThread: asked?.mailThread });
+    });
+
+    it("reads a sent reply on the first sync also when the Sent folder is read before the inbox", async () => {
+        const { imap, watcher, sync, subjects } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        const us = `HIS Verkauf <${ADDRESS}>`;
+        imap.sentFolders.set(ADDRESS, "Sent");
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["herp"] });
+        imap.deliver(ADDRESS, "Sent", await rawMail("Re: Anfrage Flyer", us, "kunde@example.org", { inReplyTo: messageIdOf("Anfrage Flyer") }));
+        imap.lastingGate = new Gate();
+        watcher.start();
+        await until(() => sync().sentLastUid === 1, "the Sent folder is read");
+        expect(subjects()).toEqual([]);
+
+        imap.lastingGate.open();
+        await until(() => subjects().length === 2, "the mail and its reply are in herp");
+
+        expect(subjects()).toEqual(["Anfrage Flyer", "Re: Anfrage Flyer"]);
+    });
+
+    it("asks a CONDSTORE server only for the mails changed since the saved MODSEQ, and saves the new one", async () => {
+        const { herp, hid, imap, watcher, sync, subjects, settled } = watcherSetup({ values: { mailboxImportRule: "keyword", mailboxImportKeyword: "herp" } });
+        imap.condstore = true;
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"), { flags: ["herp"] });
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Später markiert"));
+        watcher.start();
+        await settled();
+        const inbox = imap.folder(ADDRESS, "INBOX");
+        // The first pass has no MODSEQ yet: it reads the window once and keeps the folder's.
+        expect(sync().inboxModseq).toBe(String(inbox.highestModseq));
+        expect(imap.changedSinceCalls).toEqual([]);
+        const saved = String(inbox.highestModseq);
+        const reads = imap.flagReads.length;
+
+        imap.flag(ADDRESS, "INBOX", 1, "herp", "Rechnung");
+        imap.flag(ADDRESS, "INBOX", 2, "herp");
+        imap.listening(hid)?.flagsChanged();
+        await until(() => subjects().length === 2 && sync().inboxModseq === String(inbox.highestModseq), "the changes are in herp");
+
+        expect(imap.changedSinceCalls).toEqual([saved]);
+        // No flags of the whole window: only the new mail's of the read before the pass (none here).
+        expect(imap.flagReads.slice(reads)).toEqual([]);
+        expect(mailOf(herp, "Anfrage Flyer")?.mailTags).toEqual(["herp", "rechnung"]);
+        expect(mailOf(herp, "Später markiert")?.mailTags).toEqual(["herp"]);
+        expect(herp.get(hid)?.mailboxSync).toMatchObject({ inboxModseq: String(inbox.highestModseq) });
+    });
+
+    it("drops the saved MODSEQ when the server renumbered the folder", async () => {
+        const { imap, watcher, sync, settled } = watcherSetup({ sync: { inboxUidValidity: "1600000000", inboxLastUid: 9, inboxModseq: "500" } });
+        imap.condstore = true;
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Anfrage Flyer"));
+        watcher.start();
+        await settled();
+
+        expect(imap.changedSinceCalls).toEqual([]);
+        expect(sync()).toMatchObject({ inboxUidValidity: UIDVALIDITY, inboxModseq: String(imap.folder(ADDRESS, "INBOX").highestModseq) });
+    });
+
+    it("logs a failing keyword pass once and keeps receiving mail", async () => {
+        const { hid, imap, log, creates, watcher, sync, subjects, settled } = watcherSetup();
+        creates.failTagLookups = new Error("Request failed with status code 503");
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Erste Mail"));
+        watcher.start();
+        await settled();
+
+        expect(subjects()).toEqual(["Erste Mail"]);
+        expect(sync().lastError).toBe("Reading the tags of \"INBOX\" failed: Request failed with status code 503");
+        expect(log.errors(`${hid}:keywords:INBOX`)).toEqual(["Mailbox \"sales\": Reading the tags of \"INBOX\" failed: Request failed with status code 503"]);
+
+        imap.deliver(ADDRESS, "INBOX", await rawMail("Zweite Mail"));
+        imap.listening(hid)?.announce();
+        await until(() => subjects().length === 2, "the next mail is read");
+        expect(log.errors(`${hid}:keywords:INBOX`)).toHaveLength(2);
+        expect(log.posted.filter((message) => message.includes("Reading the tags"))).toHaveLength(1);
+
+        creates.failTagLookups = undefined;
+        imap.listening(hid)?.announce();
+        await until(() => log.calls.some((call) => call.op === "resolved" && call.subject === `${hid}:keywords:INBOX`), "the pass works again");
+        await until(() => sync().lastError === undefined, "the error is cleared");
+    });
+});
 
 describe("ReceiveService", () => {
 

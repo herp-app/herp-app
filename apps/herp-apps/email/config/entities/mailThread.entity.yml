@@ -1,6 +1,7 @@
 # A conversation: the mails that answer each other. Subject and dates come with ingest and sending;
-# the summary fields (last sender, direction, text, count, mailboxes by reference and by name) are the
-# app's bookkeeping, recomputed from the mails and saved without a version.
+# the summary fields (last sender, direction, text, count, mailboxes by reference and by name, linked
+# records, assignment) are the app's bookkeeping, recomputed from the mails and saved without a
+# version. Category and assignees are set by people and workflows; the app never writes them.
 _hid: Entity.6adbdc45649cce8592c296ca
 type: entity
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -26,3 +27,7 @@ fields:
   threadMailCount: Field__number.6ae9e944473ddfca126f2101
   threadMailboxes: Field__multiple.6ae9e9440bca6a008913dfdb
   threadMailboxNames: Field__multiple.6aea532e2bb44c20948fbd95
+  threadLinks: Field__multiple.6af57612641ff2bbc3c4163b
+  threadAssignment: Field__enumeration.6af576124907c419454e5e3e
+  threadCategory: Field__vocabulary.6af5761216c8565655de40b6
+  threadAssignees: Field__multiple.6af576121140cdc81a12c310

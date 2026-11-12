@@ -7,9 +7,10 @@ import { contentTypeOf, getHid } from "herp-types";
 /**
  * @file The workflow node "Send e-mail": renders a template with the record
  * the workflow fetched, stores the mail as a Mail record and submits it over
- * the SMTP of the mailbox's send account. Field contracts, input normalization (recipients stay with
- * the service, overrides, scopes, attachments here) and the execute handler;
- * rendering and sending are the MailService's job.
+ * the SMTP of the mailbox's send account. Once it went out, the mail is
+ * linked to the record handed in as data. Field contracts, input normalization
+ * (recipients stay with the service, overrides, scopes, attachments here) and
+ * the execute handler; rendering and sending are the MailService's job.
  */
 
 const BUNDLE = "Bundle.6adbdc445f549b792fddbfa1";
@@ -149,7 +150,9 @@ export function registerSendMailNode(host: ISendMailHost, mails: MailService): H
                 description: "The mail this one answers: the reply joins its conversation, and the template reads it as scope `parent`",
             }),
             attachments: field("attachments", "unknown", "Attachments", true, { description: "Asset hids to attach" }),
-            data: field("data", "unknown", "Record", true),
+            data: field("data", "unknown", "Record", true, {
+                description: "The record the mail is about: the template reads it, and the sent mail is linked to it and marked assigned",
+            }),
             scopes: field("scopes", "unknown", "Further sources", true),
             overrides: field("overrides", "unknown", "Edited texts", true),
             currentUser: field("currentUser", "unknown", "Current user", true),

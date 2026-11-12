@@ -25,6 +25,7 @@ describe("isBlockOf", () => {
         assert.equal(isBlockOf({ type: "text", value: "x" }, "pdf"), true);
         assert.equal(isBlockOf({ type: "markdown", body: "x" }, "pdf"), false);
         assert.equal(isBlockOf({ type: "markdown", body: "x" }, "web"), true);
+        assert.equal(isBlockOf({ type: "markdown", body: "x" }, "mail"), true);
     });
 
     it("is false for a block type nobody knows, an object's built-in names included", () => {

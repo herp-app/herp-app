@@ -1,17 +1,22 @@
 import { describe, expect, it } from "@jest/globals";
 import { Readable } from "node:stream";
+import Fastify from "fastify";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { HerpMailSource } from "../mails/herpSource.js";
 import { FakeHerp } from "../testing/fakeHerp.js";
 import { parseMail } from "../receive/parseMail.js";
+import { MailGoneError } from "../attachments/mailGone.js";
+import { registerBodyRoutes } from "../routes/bodyRoutes.js";
 import { MailBodies, type MailReader } from "./mailBodies.js";
 
 /**
  * @file Specs of a mail's html read live from its server: the inline pictures written in as data
- * URIs (an unknown `cid:` left as it is, a picture that is no image left out), one server read per
+ * URIs (an unknown `cid:` left as it is, a picture that is no image left out, a background picture
+ * in css as well), one server read per
  * mail and place while the record is read on every request — in the tenant asked —, the html herp
- * sent for a mail without a copy on a server or one the server lost, nothing for a text mail, a
- * failed read not kept, and the cache dropping the bodies unused longest.
+ * sent for a mail without a copy on a server or one the server lost (marked gone), nothing for a
+ * text mail, a failed read not kept, and the cache dropping the bodies unused longest. Also the
+ * body route: 410 with `gone: true` for a gone mail herp has no html of, 404 for other failures.
  */
 
 const TENANT = "Content__system__tenants.6adbdd2b3c4f5a6b7c8d9e0f";
@@ -41,7 +46,7 @@ function setup(options: { mail?: Record<string, unknown>; raw?: Buffer | Error; 
     let raw = options.raw;
     const read: MailReader = async (hid, _tenant, onAttachment) => {
         reads.push(hid);
-        if (!raw) throw new Error("The mail is no longer on the server");
+        if (!raw) throw new MailGoneError("The mail is no longer on the server");
         if (raw instanceof Error) throw raw;
         return parseMail(Readable.from([raw]), onAttachment);
     };
@@ -61,6 +66,26 @@ describe("MailBodies", () => {
         expect(html).toContain('<a href="cid:daten@example.org">');
     });
 
+    it("writes a picture into a background in css too, quoted as an attribute writes it or not", async () => {
+        const raw = await new MailComposer({
+            from: "verkauf@his-print.de",
+            to: "kunde@example.org",
+            subject: "Angebot",
+            html: '<table style="background-image:url(&quot;cid:arc@herp&quot;);background-repeat:no-repeat"><tr><td background="cid:arc@herp">Hallo</td></tr></table>'
+                + '<div style="background:url(cid:arc@herp) no-repeat">x</div>',
+            attachments: [{ filename: "arc.png", content: LOGO, contentType: "image/png", cid: "arc@herp" }],
+        }).compile().build();
+        const { bodies, mail } = setup({ raw });
+
+        const { html } = await bodies.body(mail, TENANT);
+
+        const picture = `data:image/png;base64,${LOGO.toString("base64")}`;
+        expect(html).toContain(`url(&quot;${picture}&quot;);background-repeat:no-repeat`);
+        expect(html).toContain(`background="${picture}"`);
+        expect(html).toContain(`url(${picture}) no-repeat`);
+        expect(html).not.toContain("cid:arc@herp");
+    });
+
     it("reads the server once per mail and place, the record every time — a mail the tenant cannot read is refused, cached or not", async () => {
         const { bodies, mail, reads } = setup({ raw: await signedMail() });
 
@@ -72,21 +97,39 @@ describe("MailBodies", () => {
         await expect(bodies.body(mail, "Content__system__tenants.6adbdd2b3c4f5a6b7c8d9e12")).rejects.toThrow();
     });
 
-    it("shows the html herp sent for a mail without a copy on a server, and for one the server no longer has", async () => {
+    it("shows the html herp sent for a mail without a copy on a server, and for one the server no longer has — marked gone", async () => {
         const unplaced = setup({ mail: { mailImapKey: undefined, mailImapFolder: undefined, mailHtml: "<p>Sent by herp</p>" } });
         const lost = setup({ mail: { mailHtml: "<p>Sent by herp</p>" } });
 
         expect(await unplaced.bodies.body(unplaced.mail, TENANT)).toEqual({ html: "<p>Sent by herp</p>" });
         expect(unplaced.reads).toEqual([]);
-        expect(await lost.bodies.body(lost.mail, TENANT)).toEqual({ html: "<p>Sent by herp</p>" });
+        expect(await lost.bodies.body(lost.mail, TENANT)).toEqual({ html: "<p>Sent by herp</p>", gone: true });
     });
 
-    it("answers nothing for a text mail, and fails for a lost mail herp has no html of", async () => {
+    it("shows the stored html, not marked gone, when the server cannot be read for another reason", async () => {
+        const { bodies, mail } = setup({ mail: { mailHtml: "<p>Sent by herp</p>" }, raw: new Error("connection reset") });
+
+        expect(await bodies.body(mail, TENANT)).toEqual({ html: "<p>Sent by herp</p>" });
+    });
+
+    it("answers nothing for a text mail, and fails as gone for a lost mail herp has no html of", async () => {
         const text = setup({ raw: await new MailComposer({ from: "a@example.org", to: "b@example.org", text: "Nur Text." }).compile().build() });
         const lost = setup();
 
         expect(await text.bodies.body(text.mail, TENANT)).toEqual({});
-        await expect(lost.bodies.body(lost.mail, TENANT)).rejects.toThrow("no longer on the server");
+        const failure = lost.bodies.body(lost.mail, TENANT);
+        await expect(failure).rejects.toThrow(MailGoneError);
+        await expect(failure).rejects.toThrow("no longer on the server");
+    });
+
+    it("does not keep a read that found the mail gone: the next request reads again", async () => {
+        const { bodies, mail, reads, serve } = setup();
+
+        await expect(bodies.body(mail, TENANT)).rejects.toThrow(MailGoneError);
+        serve(await signedMail());
+
+        expect(await bodies.body(mail, TENANT)).not.toHaveProperty("gone");
+        expect(reads).toEqual([mail, mail]);
     });
 
     it("does not keep a failed read: the next request reads again", async () => {
@@ -120,5 +163,49 @@ describe("MailBodies", () => {
         await bodies.body(one, TENANT);
 
         expect(reads).toEqual([one, two, one]);
+    });
+});
+
+/** The header the core's authenticated proxy names its user in. */
+const CALLER = { "x-herp-caller": "Content__system__users.6adbdd2b3c4f5a6b7c8d9e12" };
+
+describe("body route", () => {
+
+    async function server(options: Parameters<typeof setup>[0] = {}) {
+        const context = setup(options);
+        const fastify = Fastify();
+        registerBodyRoutes(fastify, context.bodies);
+        await fastify.ready();
+        return { ...context, fastify };
+    }
+
+    it("answers 410 with gone: true for a mail gone from its server that herp has no html of", async () => {
+        const { fastify, mail } = await server();
+
+        const response = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/body?tenant=${TENANT}` });
+
+        expect(response.statusCode).toBe(410);
+        expect(response.json()).toEqual({ error: "The mail is no longer on the server", gone: true });
+        await fastify.close();
+    });
+
+    it("answers the stored html with gone: true for a gone mail herp sent", async () => {
+        const { fastify, mail } = await server({ mail: { mailHtml: "<p>Sent by herp</p>" } });
+
+        const response = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/body?tenant=${TENANT}` });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ html: "<p>Sent by herp</p>", gone: true });
+        await fastify.close();
+    });
+
+    it("answers 404 when the server cannot be read for another reason", async () => {
+        const { fastify, mail } = await server({ raw: new Error("connection reset") });
+
+        const response = await fastify.inject({ method: "GET", headers: CALLER, url: `/api/mails/${mail}/body?tenant=${TENANT}` });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.json()).toEqual({ error: "connection reset" });
+        await fastify.close();
     });
 });

@@ -9,10 +9,11 @@ import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+import { isColorValue } from "herp-types/utils";
 
 /**
  * @file The string field type. Its value is text, also with line breaks. An option can check it as
- * an email or a url when it is written.
+ * an email, a url or a color when it is written.
  */
 
 
@@ -45,8 +46,8 @@ export default class FieldString extends Field {
         fieldType: Joi.string().valid('string').required().label("Field Type"),
         defaultValue: Joi.string().optional().label("Default Value"),
         options: Field.schemaOptions.keys({
-            format: Joi.string().valid("email", "url").optional().label("Format")
-                .description("Normal-form validation: email (lowercased on write) or url"),
+            format: Joi.string().valid("email", "url", "color").optional().label("Format")
+                .description("Normal-form validation: email (lowercased on write), url or color (#rrggbb, primary, secondary or a MUI color name)"),
         }),
     }).id('FieldString');
 
@@ -173,6 +174,17 @@ export default class FieldString extends Field {
             });
         }
         output = output.value;
+
+        // A color is put into the style of chips and badges, so only the known
+        // values may be written. Empty stays allowed: it means "no color".
+        const written: unknown = output;
+        if (isAuthoring && format === "color" && typeof written === "string" && written !== "" && !isColorValue(written)) {
+            throw new ValidationError({
+                path: this._path,
+                message: `"${written}" is not a color. Use #rrggbb, primary, secondary or a MUI color name like red or blueGrey.`,
+                value,
+            });
+        }
 
         return output;
     }

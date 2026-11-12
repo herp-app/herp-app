@@ -1,6 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import VocabularyResolver from '../../../resolvers/VocabularyResolver.js';
 
+/**
+ * @file REST routes of vocabularies: list and create them for the manager, read the terms of one,
+ * add a term while entering data and relabel, colour or retire a term. Permissions live in the
+ * VocabularyResolver.
+ */
+
 export function routeVocabularies(fastify: FastifyInstance) {
 
     fastify.route({
@@ -104,11 +110,11 @@ export function routeVocabularies(fastify: FastifyInstance) {
         },
     });
 
-    fastify.route<{ Params: { vocabulary: string, key: string }, Body: { label?: string, active?: boolean } }>({
+    fastify.route<{ Params: { vocabulary: string, key: string }, Body: { label?: string, active?: boolean, color?: string | null } }>({
         method: 'PATCH',
         url: '/api/vocabularies/:vocabulary/terms/:key',
         schema: {
-            description: 'Relabel or (de)activate a term; the key itself never changes',
+            description: 'Relabel, colour or (de)activate a term; the key itself never changes. A null or empty color removes the colour',
             tags: ['vocabularies'],
             response: 200,
             security: [{ "Authorization": [] }],
@@ -125,6 +131,8 @@ export function routeVocabularies(fastify: FastifyInstance) {
                 properties: {
                     label: { type: "string" },
                     active: { type: "boolean" },
+                    // Checked by the resolver: #rrggbb, a theme role or a MUI colour name.
+                    color: { type: ["string", "null"] },
                 },
                 additionalProperties: false,
             },
@@ -136,6 +144,7 @@ export function routeVocabularies(fastify: FastifyInstance) {
                 key: request.params.key,
                 label: request.body.label,
                 active: request.body.active,
+                color: request.body.color,
             });
             reply.status(200).send(term);
         },
