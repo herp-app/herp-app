@@ -525,14 +525,18 @@ describe("renderMail: frame and page", () => {
         expect(mail.html).not.toContain("<style");
     });
 
-    it("carries the page's colour on a full-width table and its picture as a background, attached by cid", async () => {
+    it("carries the page's colour on a full-width table and its picture once on its cell, attached by cid", async () => {
         const mail = await renderMail(template([{ type: "text", value: "Hallo" }], {
             page: { background: "#f3fafe", backgroundImage: "Asset.arc", color: "#303841", link: "#429DDA" },
         }), { loadAsset: async () => png("arc") });
 
         expect(mail.html).toMatch(/<table[^>]*class="herp-page"[^>]*bgcolor="#f3fafe"/);
-        expect(mail.html).toMatch(/background-image:url\(cid:image1\.[^)"&]*@herp\)/);
-        expect(mail.html).toMatch(/<td style="padding:24px 16px" background="cid:image1\.[^"]*@herp">/);
+        // The picture is on the cell only, said not to repeat: the `background` attribute next to it always
+        // tiles, and a picture on the table as well would be drawn below the cell's.
+        const table = mail.html.match(/<table[^>]*class="herp-page"[^>]*>/)?.[0] ?? "";
+        expect(table).not.toContain("background-image");
+        expect(mail.html).toMatch(/<td class="herp-page-cell" style="padding:24px 16px;background-image:url\(cid:image1\.[^)"&]*@herp\);background-repeat:no-repeat;background-position:left top" background="cid:image1\.[^"]*@herp">/);
+        expect(mail.html.match(/background-image/g)).toHaveLength(1);
         expect(mail.attachments.map((file) => file.filename)).toEqual(["image1.png"]);
         expect(mail.html).toMatch(/<td[^>]*color:#303841[^>]*>[\s\S]*Hallo/);
         expect(mail.html).toContain(".herp-page a:not(.herp-button){color:#429DDA}");
@@ -544,7 +548,9 @@ describe("renderMail: frame and page", () => {
         }), { preview: true, loadAsset: async () => png("dark") });
 
         expect(mail.html).toContain("<meta name=\"color-scheme\" content=\"light dark\"");
-        expect(mail.html).toContain("@media (prefers-color-scheme: dark){.herp-page{background-color:#303841!important;background-image:url(\"data:image/png;base64,");
+        // The colour on the page, the picture on the cell that carries the light one.
+        expect(mail.html).toContain("@media (prefers-color-scheme: dark){.herp-page{background-color:#303841!important}");
+        expect(mail.html).toMatch(/\.herp-page-cell\{background-image:url\("data:image\/png;base64,[^"]+"\)!important;background-repeat:no-repeat!important;background-position:left top!important\}/);
         expect(mail.html).toContain("body{background-color:#303841!important}");
         expect(mail.html).toContain(".herp-page td,.herp-page th,.herp-page div{color:#fff!important}");
         expect(mail.html).toContain(".herp-page a:not(.herp-button){color:#9cf!important}");
