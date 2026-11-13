@@ -1,5 +1,11 @@
 # herp-app
 
+## 1.2.0
+
+### Minor Changes
+
+- 🌐 The manifest can ask for a public api through herp Cloud with `publicApi: { prefix: <name> }`: 1 to 32 lowercase letters, digits and inner hyphens, not a name herp keeps for itself. The operator grants it in the install or update review.
+
 ## 1.1.0
 
 ### Minor Changes

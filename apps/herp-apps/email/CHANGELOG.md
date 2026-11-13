@@ -1,5 +1,12 @@
 # herp-app-email
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies
+  - herp-app@1.2.0
+
 ## 0.4.1
 
 ### Patch Changes

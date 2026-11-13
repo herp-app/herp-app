@@ -1,5 +1,27 @@
 # api
 
+## 0.11.0
+
+### Minor Changes
+
+- 🧩 New field widgets for configurations: a field selector for one field and one for a list of fields of an entity. The list opens as autocomplete with checkboxes and chips and stays open while you pick.
+  🤖 New user type `technical` for machines, like the api key holder of a shop server. It gets user tokens like a person but is not counted as a billable user.
+  🔑 An administrator can issue an api key for another user: the form "Create an API Key" lets them pick the owner among people and technical users. The owner of other records stays locked.
+- 🌐 An app can offer a public api through herp Cloud under its own prefix: `https://<slug>.cloud.herp.app/<prefix>/...` reaches the app's api. The app asks for it in its manifest, the operator grants it in the install or update review, and it answers only while the instance's entitlement names the app. Each prefix belongs to one installed app.
+  🔧 The app management has a "Public API" dialog to move the prefix to another one or to take the public api away. Granting it again needs the next install or update review. An uninstall frees the prefix.
+  🔒 A request that comes in under an app prefix reaches only that app's api, with the caller's own api key and permissions.
+  🌐 The app proxy sets `x-forwarded-prefix` to `/<prefix>` for requests that came through the tunnel under the app prefix.
+- 5afc606: 🎨 A vocabulary term can have a color: set it next to the label under Administration › Vocabularies (a hex color, primary, secondary or a MUI color like red). Setting it needs the same right as renaming a term. Terms without a color stay as they are.
+  🏷️ New display widget "Tags" for a list of vocabulary values: the terms show as chips in one row, each in its term's color. The standard vocabulary display still shows plain text.
+  🎨 Vocabulary terms carry an optional `color` (`IVocabularyTerm` in herp-types); `PATCH /vocabularies/:vocabulary/terms/:key` takes `color` (null removes it). A string field can now set `options.format: color`, which refuses on every write anything `isColorValue` (herp-types/utils) does not accept; the term color uses it. The web resolves a color with `resolveColorToHex` and `contrastText` from `utils/colorValue`, now also used by layout badges, and both only let known color values into a style.
+
+### Patch Changes
+
+- 🧱 Required fields inside a block alternative or an optional document no longer fail the save when that part is not there.
+  🏷️ Permission labels and error messages show entity and bundle names again instead of a raw `{{t(...` tag.
+  🖼️ The filter chips widget has a field frame with label, description and error like the other widgets.
+  🧩 A widget configured on a list field is used now. Before, the list default replaced it.
+
 ## 0.10.0
 
 ### Minor Changes
