@@ -97,8 +97,9 @@ const PAGE_PADDING = "24px 16px";
 
 /** The text style every cell that holds text repeats. */
 const TEXT: CSSProperties = { color: TEXT_COLOR, fontFamily: FONT, fontSize: "14px", lineHeight: "1.4" };
-/** The classes the style sheet finds the page and the buttons by. */
+/** The classes the style sheet finds the page, the cell that carries its picture and the buttons by. */
 const PAGE_CLASS = "herp-page";
+const PAGE_CELL_CLASS = "herp-page-cell";
 const BUTTON_CLASS = "herp-button";
 /** A colour as css may take it from a template: a name, a hex value, rgb()/hsl(). Anything else is left out. */
 const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|rgba|hsl|hsla)\([0-9.,%\s]+\))$/i;
@@ -165,8 +166,10 @@ function styleSheet(page: IMailPage, darkImage: string | undefined): string {
     const background = safeColor(page.dark?.background);
     const color = safeColor(page.dark?.color);
     const darkLink = safeColor(page.dark?.link);
-    if (background || darkImage) {
-        dark.push(`.${PAGE_CLASS}{${background ? `background-color:${background}!important;` : ""}${darkImage ? `background-image:url("${darkImage}")!important;` : ""}}`);
+    if (background) dark.push(`.${PAGE_CLASS}{background-color:${background}!important}`);
+    // The picture sits on the page's cell, so the dark one has to replace it there.
+    if (darkImage) {
+        dark.push(`.${PAGE_CELL_CLASS}{background-image:url("${darkImage}")!important;background-repeat:no-repeat!important;background-position:left top!important}`);
     }
     // Below a short mail the body shows: it turns dark too.
     if (background) dark.push(`body{background-color:${background}!important}`);
@@ -389,17 +392,19 @@ class MailRenderer {
                 <Body lang={this._formatting.locale} style={{ ...this._base, backgroundColor: background, ...(look ? { margin: 0 } : {}) }}>
                     {preheader ? <Preview useTitleTag={false}>{preheader}</Preview> : null}
                     {look ? (
-                        <table width="100%" border={0} cellPadding="0" cellSpacing="0" role="presentation" className={PAGE_CLASS} bgcolor={background} style={{
-                            backgroundColor: background,
-                            // No quotes in url(): inside a style attribute they turn into &quot;, which a viewer that
-                            // swaps cid: links for pictures reads as part of the Content-ID. A cid or data URI has
-                            // no space or bracket, so it needs none.
-                            ...(image ? { backgroundImage: `url(${image})`, backgroundRepeat: "no-repeat", backgroundPosition: "left top" } : {}),
-                        }}>
+                        <table width="100%" border={0} cellPadding="0" cellSpacing="0" role="presentation" className={PAGE_CLASS} bgcolor={background} style={{ backgroundColor: background }}>
                             <tbody>
                                 <tr>
-                                    {/* The old `background` attribute too: mail programs that drop a css background keep it. */}
-                                    <td style={{ padding: PAGE_PADDING }} {...(image ? backgroundAttribute(image) : {})}>{column}</td>
+                                    {/* The picture only on the cell: an image there as well would be drawn over the table's
+                                        one. The old `background` attribute is for mail programs that drop a css background;
+                                        it always tiles, so the css next to it says no-repeat for everyone who reads css.
+                                        No quotes in url(): inside a style attribute they turn into &quot;, which a viewer
+                                        that swaps cid: links for pictures reads as part of the Content-ID. A cid or data URI
+                                        has no space or bracket, so it needs none. */}
+                                    <td className={PAGE_CELL_CLASS} style={{
+                                        padding: PAGE_PADDING,
+                                        ...(image ? { backgroundImage: `url(${image})`, backgroundRepeat: "no-repeat", backgroundPosition: "left top" } : {}),
+                                    }} {...(image ? backgroundAttribute(image) : {})}>{column}</td>
                                 </tr>
                             </tbody>
                         </table>
