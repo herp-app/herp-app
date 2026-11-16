@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Box, Chip, Typography } from "@mui/material";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
-import { APP_UPDATES_QUERY_KEY } from "../apps/appQueries";
+import { APP_UPDATES_QUERY_KEY } from "../apps/shared/appQueries";
 
 /**
  * @file The admin dashboard card of pending app updates. It reads the pending updates under the

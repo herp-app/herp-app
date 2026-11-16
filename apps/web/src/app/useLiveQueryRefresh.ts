@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import useSystemEvents from "../utils/socket/useSystemEvents";
 import { CONFIG_TYPES, parseContentHid } from "herp-types";
-import { refreshAppQueries } from "../sections/admin/apps/appQueries";
+import { refreshAppQueries } from "../sections/admin/apps/shared/appQueries";
 
 /**
  * @file `useLiveQueryRefresh`: refetches react-query data when the server announces content or
@@ -55,18 +55,11 @@ export default function useLiveQueryRefresh(): void {
         queryClient.refetchQueries({ queryKey, exact: false });
     });
 
-    // Configuration changes arrive under a source that starts with their type — [type, bundle, name],
-    // or [app, hid] for an app's registration — whatever wrote them: a designer or an app delivering
-    // its bundle. A configuration reload sends no config events, so an operator's yml edit reaches an
-    // open browser only with its next page load. The api rebuilds its registries before announcing,
-    // so an event means the new state is there to be fetched. Necessary because useConfiguration
-    // holds every config query with staleTime Infinity: without this nothing would ever refetch on
-    // its own.
-    // Matched on the key's string prefix, not with queryKey: react-query compares key *elements*, so
-    // ["/displays"] would never match a query keyed ["/displays/Display.123"] — and the per-object
-    // queries are exactly the ones a rendered display or form is built from. Refetching a type's
-    // whole family on one change of that type is deliberately blunt: config collections are small,
-    // and under-refetching is unrecoverable here because useConfiguration never goes stale on its own.
+    // Refetches every query of one config collection. useConfiguration keeps config queries
+    // fresh forever, so nothing refetches on its own.
+    // The match is on the string prefix of the key, not with queryKey. react-query compares key
+    // elements, so ["/displays"] does not match ["/displays/Display.123"].
+    // One change refetches the whole collection. Config collections are small.
     const refetchConfig = (collection: string) => {
         queryClient.refetchQueries({
             predicate: (query) => {
@@ -76,15 +69,13 @@ export default function useLiveQueryRefresh(): void {
         });
     };
 
-    // The table says how far a change reaches, and three rows reach beyond the type's own collection.
-    // A field or entity change: a form, display or view is delivered with the entity *embedded*
-    // (FormResolver populates `output.entity` in full), so its payload carries a copy of the field
-    // set. Refetching only /entities would leave a form validating against a field the entity no
-    // longer has — and a required field with no widget to fill makes the form unsavable with nothing
-    // to show for it.
-    // An app that was installed, updated or re-registered delivers its widget types anew — above
-    // all with a new bundle url (the url carries the installed version). Without the refetch a
-    // rendered app widget kept the old url, and so the old bundle, until the page was reloaded.
+    // A config change has a source that starts with its type: [type, bundle, name], or
+    // [app, hid] for the registration of an app. The api sends the event after it rebuilt its
+    // registries. A configuration reload sends no events.
+    // CONFIG_TYPES says which collections a change of a type refetches. Some types reach more
+    // than their own collection. A form, display or view carries a copy of its entity, so a
+    // field or entity change refetches them too. An app change refetches the widget types,
+    // because their bundle url carries the installed version.
     useSystemEvents([], CHANGED, (changeEvent) => {
         configFamiliesOf(changeEvent.source).forEach((family) => refetchConfig(family));
     });

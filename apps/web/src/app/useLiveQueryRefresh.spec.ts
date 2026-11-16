@@ -31,7 +31,7 @@ const refetchQueries = vi.hoisted(() => vi.fn<(filters: IRefetchFilters) => void
 vi.mock("../utils/socket/useSocketConnection", () => ({ default: () => [socket] }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ refetchQueries }) }));
 const refreshAppQueries = vi.hoisted(() => vi.fn<(appId: string) => Promise<void>>(async () => undefined));
-vi.mock("../sections/admin/apps/appQueries", () => ({ refreshAppQueries }));
+vi.mock("../sections/admin/apps/shared/appQueries", () => ({ refreshAppQueries }));
 
 const FIELD_CONSUMERS = ["/entities", "/fields", "/forms", "/displays", "/views"];
 
