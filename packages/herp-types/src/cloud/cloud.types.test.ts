@@ -87,7 +87,7 @@ describe('the protocol types', () => {
         const userForRelay: ICloudInstanceUserTokenClaims = { ...userClaims, aud: 'relay' };
         // @ts-expect-error the claim hash is no user-token claim
         const userWithCth: ICloudInstanceUserTokenClaims = { ...userClaims, cth: 'h' };
-        // @ts-expect-error the handshake announces no capabilities
+        // @ts-expect-error the handshake announces only the capabilities of the protocol
         const capabilities: ICloudSocketAuth = { ...auth, capabilities: ['x-tenant'] };
         // @ts-expect-error a notice asks for a backoff or for nothing, never to wait for an entitlement
         const afterEntitlement: ICloudSocketNotice = { ...notice, reconnect: 'after-entitlement' };

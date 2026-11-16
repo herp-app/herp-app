@@ -1,5 +1,11 @@
 import type { ICloudRequest, ICloudResponse } from './envelope.js';
 import type { CloudErrorCode } from './errors.js';
+import type { CloudCapability, CloudTransferOpenAnswer, ICloudTransferOpen } from './transfer.js';
+
+/**
+ * @file The tunnel's socket.io contract: event names, the handshake's `auth`, the relay's notices,
+ * the heartbeat, and the typed event maps of both ends.
+ */
 
 /**
  * socket.io event names on the relay namespace, kebab-case like the core's own socket events. A peer
@@ -10,6 +16,11 @@ import type { CloudErrorCode } from './errors.js';
 export const CLOUD_SOCKET_EVENTS = {
     /** relay to core: an envelope; the core answers through the ack. */
     request: 'request',
+    /**
+     * relay to core: a transfer to open (transfer.ts); the core acks whether it dials the transfer
+     * socket. Sent only to a core whose handshake names the capability `transfer`.
+     */
+    transfer: 'transfer',
     /** relay to core: the entitlement changed; fetch it now instead of at the next hourly refresh. */
     entitlementChanged: 'entitlement-changed',
     /** relay to core, right before the relay closes the socket: why, and whether to come back. */
@@ -27,6 +38,8 @@ export interface ICloudSocketAuth {
     token: string;
     /** `CLOUD_PROTOCOL_VERSION` of the core. */
     protocol: number;
+    /** What the core can do beyond the envelope (`CLOUD_CAPABILITIES`); an older core sends none. */
+    capabilities?: ReadonlyArray<CloudCapability>;
 }
 
 /** Why the relay refuses a handshake or closes a tunnel. */
@@ -94,6 +107,7 @@ export interface ICloudHeartbeatAck {
  */
 export interface ICloudRelayEvents {
     [CLOUD_SOCKET_EVENTS.request]: (request: ICloudRequest, ack: (response: ICloudResponse) => void) => void;
+    [CLOUD_SOCKET_EVENTS.transfer]: (open: ICloudTransferOpen, ack: (answer: CloudTransferOpenAnswer) => void) => void;
     [CLOUD_SOCKET_EVENTS.entitlementChanged]: () => void;
     /** No ack: engine.io flushes queued packets before it closes, so the notice arrives before the disconnect. */
     [CLOUD_SOCKET_EVENTS.closing]: (notice: ICloudSocketNotice) => void;

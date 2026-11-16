@@ -16,6 +16,12 @@ export interface ICloudFeatures {
     relay?: boolean;
     /** Requests per UTC day the relay passes on; absent means no daily cap, only the relay's abuse limits. */
     'relay.requestsPerDay'?: number;
+    /** Transfers open at once (transfer.ts); 0 switches the transfer channel off. */
+    'relay.transfersAtOnce'?: number;
+    /** The largest file one transfer moves, in MiB. */
+    'relay.transferMaxMiB'?: number;
+    /** The longest one transfer may take, in minutes. */
+    'relay.transferMaxMinutes'?: number;
     /** Remote UI. Reserved, not built yet. */
     remoteUi?: boolean;
     /** Billable users the subscription covers. For now the count is only compared and never blocks. */
