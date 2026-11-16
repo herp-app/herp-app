@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "@jest/globals";
 import * as Fs from "fs";
 import * as Os from "os";
 import * as Path from "path";
-import HerpApp from "./HerpApp.js";
+import HerpApp from "../index.js";
 import { sidecarAddress } from "./sidecars.js";
 
 /**

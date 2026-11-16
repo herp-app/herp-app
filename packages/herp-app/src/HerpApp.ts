@@ -1,82 +1,28 @@
 import type { IApp, IAppManifest, IAppNodeConfiguration, IAppTask } from "herp-types";
-import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
-import HerpAppConfiguration from "./HerpAppConfiguration.js";
-import HerpAppInstance, { DEFAULT_PUBLIC_PORT, type SettingsChangedHandler } from "./HerpAppInstance.js";
+import HerpAppConfiguration from "./runtime/HerpAppConfiguration.js";
+import HerpAppInstance, { DEFAULT_PUBLIC_PORT, type SettingsChangedHandler } from "./runtime/HerpAppInstance.js";
 import * as Path from 'path';
 import * as Fs from 'fs';
 import { IncomingMessage, ServerResponse } from "http";
-import HerpAppTask from "./HerpAppTask.js";
-import HerpAppNode from "./HerpAppNode.js";
-import HerpAppAddon from "./HerpAppAddon.js";
-import HerpAppUiAddon from "./HerpAppUiAddon.js";
-import { loadAppDocs, loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
+import type HerpAppTask from "./runtime/HerpAppTask.js";
+import type HerpAppNode from "./runtime/HerpAppNode.js";
+import type HerpAppAddon from "./addons/HerpAppAddon.js";
+import { loadAppDocs, loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./package/appManifest.js";
 import { configurationPathOf } from "herp-types/app";
-import { userConnectorOf, type UserTokenSource } from "./userConnector.js";
-import { AppSettingsError, type AppSettingsErrorReason } from "./appSettings.js";
-import { sidecarAddress, type ISidecarAddress } from "./sidecars.js";
+import { userConnectorOf, type UserTokenSource } from "./core/userConnector.js";
+import { sidecarAddress, type ISidecarAddress } from "./core/sidecars.js";
+import { registerBuiltinTasks } from "./builtinTasks.js";
+import type { IAppConfiguration, IHerpAppOptions } from "./HerpAppOptions.js";
 
 /**
- * @file The app SDK's entry: HerpApp starts an app from its manifest, with its configuration, the
- * connector to the core with the credentials handed over at install, the listeners for the core
- * (routes, tasks, workflow nodes, widget bundles, the readme and docs on `/install/docs`) and for
- * the outside (publicRoutes), parked files and addons. It gives a route or a node a connector
- * acting as the user the core forwarded a token for (`userConnector`, for an app granted
- * actAsUser), reads the app's own settings with their secrets (`settings`) and runs a handler when
- * an admin saved them (`onSettingsChanged`). It also says where a sidecar the core started for the
- * app is reached (`sidecar`).
+ * @file The HerpApp class, the object an app author works with.
+ * The constructor reads the manifest, loads the configuration, builds the connector to the
+ * core and creates the running app (runtime/HerpAppInstance.ts). The methods register routes,
+ * tasks, workflow nodes, files, addons and static folders, and give access to the settings,
+ * a user connector and the address of a sidecar. The package exports are in index.ts.
  */
-
-export { HerpAppConfiguration, HerpAppInstance, HerpAppUiAddon, HerpAppAddon, HerpAppNode };
-export { AppSettingsError, sidecarAddress };
-export type { UserTokenSource, AppSettingsErrorReason, SettingsChangedHandler, ISidecarAddress };
-
-export interface IAppConfiguration<C = {}> {
-    connection: ConnectionDetails;
-    server: {
-      port: number;
-      host: string;
-      routePrefix?: string;
-      ui_base_path?: string;
-      /**
-       * The port public routes are served on — the one an app's manifest declares as ingress.
-       *
-       * Only listened on when the app registers public routes; see {@link HerpApp.publicRoutes}.
-       * Defaults to {@link DEFAULT_PUBLIC_PORT}.
-       */
-      publicPort?: number;
-    }
-    /**
-     * The app's own settings (`app.app` in its config.json). Always an object: the SDK defaults
-     * it to `{}`, so an app can read its keys on a fresh installation whose file carries only
-     * the connection the core wrote.
-     */
-    app: C
-}
-
-/**
- * Runtime behaviour only — everything an app *ships* is declared in its manifest.
- *
- * There is no path here on purpose. A path in code is invisible to anyone who did not build the
- * image, and the same folders have to be found by the core, which never sees this file.
- */
-export interface IHerpAppOptions {
-    /**
-     * The directory the manifest and the shipped folders are read from. Defaults to the process's
-     * working directory — which in a container is the image's `WORKDIR`, the one place the core can
-     * see as well, so both sides agree on where an app keeps its things without being told.
-     *
-     * Set it when the process is started from somewhere else than the app folder.
-     */
-    workdir?: string;
-    cache?: {
-        /** Enable or disable the GET request cache. Default: true */
-        enabled?: boolean;
-        /** Time-to-live in seconds. Default: 1 */
-        ttl?: number;
-    };
-}
 
 /** The file inside the configuration folder that holds what an app was given at install. */
 export const CONFIGURATION_FILE = 'config.json';
@@ -233,33 +179,8 @@ export default class HerpApp<AppConfiguration = {}> {
             this._configuration.save();
         });
 
-        // Restart task
-        const restartTask = this.task({
-            name: "restart",
-            title: "Restart",
-            path: "/restart",
-            confirmDialogText: "Do you really want to restart the app?",
-            confirmDialogButtonText: "Restart",
-        });
-
-        restartTask.onStart(async () => {
-            process.exit(0);
-        });
-
-        // Clear Cache task (only when cache is enabled)
-        const cacheEnabled = options?.cache?.enabled ?? true;
-        if (cacheEnabled) {
-            const clearCacheTask = this.task({
-                name: "clear-cache",
-                title: "Clear Cache",
-                path: "/clear-cache",
-            });
-
-            clearCacheTask.onStart(async () => {
-                this._connector.clearCache();
-                return { data: null, done: true };
-            });
-        }
+        // The tasks every app has: restart, and clear cache when the cache is on.
+        registerBuiltinTasks(this._app, this._connector, options?.cache?.enabled ?? true);
     }
 
     /**

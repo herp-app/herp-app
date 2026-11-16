@@ -23,27 +23,4 @@ export { DEFAULT_LABEL_FIELDS, defaultLabelOf } from "./defaultLabel.js";
 export { COLOR_PALETTE_NAMES, COLOR_THEME_ROLES, isColorValue } from "./colorValue.js";
 export { relativeDirOf, resolveRelativeRef } from "./relativeRef.js";
 export { MOBILE_API_PATH, MOBILE_CONNECTION_MAX_BYTES, MOBILE_CONNECTION_MAX_NAME_LENGTH, MOBILE_CONNECTION_MAX_SSID_BYTES, MOBILE_CONNECTION_VERSION, MOBILE_PAGE_PATH, parseMobileConnection } from "./mobileConnection.js";
-
-export function stableStringify(value: unknown): string {
-  const seen = new WeakSet<object>();
-
-  const sort = (v: any): any => {
-    if (v === null || typeof v !== "object") return v;
-
-    if (seen.has(v)) {
-      // Avoid cycles; represent as string marker (or throw if you prefer).
-      return "[Circular]";
-    }
-    seen.add(v);
-
-    if (Array.isArray(v)) return v.map(sort);
-
-    const out: Record<string, any> = {};
-    for (const key of Object.keys(v).sort()) {
-      out[key] = sort(v[key]);
-    }
-    return out;
-  };
-
-  return JSON.stringify(sort(value));
-}
+export { stableStringify } from "./stableStringify.js";

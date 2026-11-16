@@ -1,9 +1,15 @@
-// import type { PageFetcher } from './types/ui-pages.js';
+// import type { PageFetcher } from '../types/ui-pages.js';
 import HerpAppAddon from './HerpAppAddon.js';
-import HerpApp from './HerpApp.js';
+import type HerpApp from '../HerpApp.js';
 import FastifyVite from '@fastify/vite';
 import { uneval } from 'devalue'
 import { renderToString } from 'react-dom/server'
+
+/**
+ * @file The UI addon.
+ * It serves a React frontend of the app through @fastify/vite,
+ * with server side rendering and the data for hydration.
+ */
 
 
 /**

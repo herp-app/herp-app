@@ -1,5 +1,11 @@
 import type { IAppTaskResponse, IAppTask } from "herp-types";
-import { HerpAppInstance } from "./HerpApp.js";
+import type HerpAppInstance from "./HerpAppInstance.js";
+
+/**
+ * @file One task of an app, like "restart".
+ * It registers the routes the core calls to start the task, ask its status,
+ * finish it or abort it. The app author sets a handler for each step.
+ */
 
 
 export default class HerpAppTask<Start, Status = Start, Done = Start, Abort = Start> {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import Fastify from "fastify";
 import HerpConnect from "herp-connect";
-import type { IAppNodeExecuteRequest } from "./HerpAppNode.js";
+import type { IAppNodeExecuteRequest } from "../runtime/HerpAppNode.js";
 import { userConnectorOf } from "./userConnector.js";
 
 /**

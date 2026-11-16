@@ -8,7 +8,7 @@ import type { IApp, IAppInstallationData, IAppOwnSettings, IAppSettingsChanged }
 import { APP_SETTINGS_CHANGED_PATH } from "herp-types";
 import { coreSignatureHeader, coreSigningString } from "herp-types/utils";
 import HerpConnect from "herp-connect";
-import HerpApp, { AppSettingsError, HerpAppInstance } from "./HerpApp.js";
+import HerpApp, { AppSettingsError, HerpAppInstance } from "../index.js";
 
 /**
  * @file Specs of `app.settings()`: the app reads its own settings from the core with its api key,

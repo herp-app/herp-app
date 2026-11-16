@@ -1,7 +1,8 @@
 import type { IAppManifest } from "../IAppManifest.js";
 import type { AppDocImageScope, IAppDocPage } from "../IAppDocs.js";
-import type { IAppFile } from "./manifestFiles.js";
-import { MANIFEST_FILE, releaseImageRefsOf } from "./manifestFiles.js";
+import type { IAppFile } from "./appFile.js";
+import { MANIFEST_FILE } from "./appFile.js";
+import { releaseImageRefsOf } from "./releaseImages.js";
 import { splitFrontmatter } from "./frontmatter.js";
 import { relativeDirOf, resolveRelativeRef } from "../utils/relativeRef.js";
 

@@ -1,21 +1,20 @@
 import type { IApp, IAppDocsDelivery, IAppInstallationData, IAppInstallationResponse, IAppNodeConfiguration, IAppNodeRequest, IAppSettingsChanged, IAppTask } from "herp-types";
-import { APP_SETTINGS_CHANGED_PATH } from "herp-types";
 import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./HerpAppConfiguration.js";
 import HerpAppTask from "./HerpAppTask.js";
 import HerpAppNode from "./HerpAppNode.js";
 import HerpAppFiles from "./HerpAppFiles.js";
-import { readOwnSettings } from "./appSettings.js";
-import { isSignedByCore } from "./coreSignature.js";
+import { readOwnSettings } from "../core/appSettings.js";
+import { registerInstallRoutes } from "./installRoutes.js";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyTypeProviderDefault } from "fastify";
 import type { IncomingMessage, Server, ServerResponse } from "http";
 
 /**
- * @file The running app: the core-facing server with the SDK routes (`/install`, `/install/docs`,
- * `/install/settings-changed`, `/health`, files, tasks and nodes), the optional public server for
- * everything that is not herp, the registration at the core, the read of the app's own settings
- * (see appSettings.ts) and the handlers for the core's signed call after an admin saved them
- * (see coreSignature.ts).
+ * @file The running app.
+ * It holds the core-facing server with `/health`, files, tasks and nodes, and the optional
+ * public server for everything that is not herp. It registers the app at the core, reads the
+ * app's own settings (see core/appSettings.ts) and runs the settings-changed handlers.
+ * The install routes are in installRoutes.ts.
  */
 
 /** What a handler of {@link HerpAppInstance.onSettingsChanged} gets: which app and when, no value. */
@@ -111,14 +110,14 @@ export default class HerpAppInstance {
         // when fastify freezes its routing (see HerpAppFiles).
         this._files = new HerpAppFiles(this);
 
-        this._fastify.get('/install', (req, res) => {
-            res.send(this._installationData);
-        });
-
-        // The readme and the documentation, for the page of the app in herp. Under /install and
-        // not /docs, so an app can still serve its own /docs (the gateway app does).
-        this._fastify.get('/install/docs', (req, res) => {
-            res.send(this._docs);
+        // What the core calls to install the app and to say that its settings were saved.
+        registerInstallRoutes(this._fastify, {
+            connector: this._connector,
+            config: this._config,
+            installationData: this._installationData,
+            docs: this._docs,
+            onInstalled: (data) => this._emit("installed", data),
+            onSettingsChanged: (event) => this._runSettingsChanged(event),
         });
 
         // Auto-registered health probe. Every app built on
@@ -133,32 +132,6 @@ export default class HerpAppInstance {
                 uptime: process.uptime(),
                 timestamp: new Date().toISOString(),
             });
-        });
-
-        this._fastify.post<{Body: IAppInstallationResponse}>('/install', (req, res) => {
-            const data = req.body;
-
-            this._connector.config.apiKey = data.apiKey;
-            this._connector.config.apiSecret = data.apiSecret;
-
-            this._emit("installed", data);
-            res.send({});
-        });
-
-        // The core says an admin saved the settings. The call is signed with the api key the app
-        // holds now. So the signature proves the caller knows that key, and a call signed with any
-        // other key is refused. It is not more than that. POST /install above takes new credentials
-        // without a check, so whoever can reach this port can hand over a key first and then sign
-        // with it. The answer goes out before the handlers run. The core does not wait for the
-        // app's work. A failing handler is the app's own business.
-        this._fastify.post<{Body: IAppSettingsChanged}>(APP_SETTINGS_CHANGED_PATH, (req, res) => {
-            if (!isSignedByCore({ method: req.method, url: req.url, headers: req.headers }, this._connector.config)) {
-                res.code(401).send({ reason: "unsigned" });
-                return;
-            }
-            const event: IAppSettingsChanged = { app: String(req.body?.app ?? this._config._hid), changedAt: String(req.body?.changedAt ?? new Date().toISOString()) };
-            res.code(204).send();
-            this._runSettingsChanged(event);
         });
     }
 
