@@ -79,7 +79,7 @@ vi.mock("./AppManageSettings", () => ({ default: () => <p>Settings form</p> }));
 vi.mock("../shared/AppHealthIndicator", () => ({ default: () => <span>Health</span> }));
 vi.mock("../shared/useAppHealthPoll", () => ({ default: () => undefined }));
 vi.mock("./docs/AppManageDocs", () => ({ default: () => <p>Docs pages</p> }));
-vi.mock("./logs/AppManageLogs", () => ({ default: () => <p>Log lines</p> }));
+vi.mock("./containerLog/AppManageLogs", () => ({ default: () => <p>Log lines</p> }));
 
 const tabNames = (): Array<string> => screen.queryAllByRole("tab").map((tab) => tab.textContent ?? "");
 

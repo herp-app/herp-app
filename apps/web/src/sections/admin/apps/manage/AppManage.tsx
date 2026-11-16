@@ -16,7 +16,7 @@ import AppManageSettings from "./AppManageSettings";
 import AppManageGeneral from "./AppManageGeneral";
 import AppManageInfo from "./AppManageInfo";
 import AppManageDocs from "./docs/AppManageDocs";
-import AppManageLogs from "./logs/AppManageLogs";
+import AppManageLogs from "./containerLog/AppManageLogs";
 import useAppHealthPoll from "../shared/useAppHealthPoll";
 import { type AppManageApp, type AppManageTabId, appManageDefaultTabOf, appManageTabsOf, buildAppManageLayout } from "./appManageLayout";
 import { APP_DOCS_STALE_TIME } from "../shared/appQueries";
