@@ -195,6 +195,9 @@ importers:
       tar-stream:
         specifier: ^3.1.7
         version: 3.1.7
+      ws:
+        specifier: ^8.18.3
+        version: 8.19.0
     devDependencies:
       '@faker-js/faker':
         specifier: ^10.1.0
@@ -244,6 +247,9 @@ importers:
       '@types/tar-stream':
         specifier: ^3.1.4
         version: 3.1.4
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.2
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.46.2
         version: 8.53.1(@typescript-eslint/parser@8.53.1(eslint@9.38.0(jiti@2.6.1))(typescript@5.9.3))(eslint@9.38.0(jiti@2.6.1))(typescript@5.9.3)
@@ -5193,6 +5199,9 @@ packages:
 
   '@types/whatwg-url@8.2.2':
     resolution: {integrity: sha512-FtQu10RWgn3D9U4aazdwIE2yzphmTJREDqNdODHrbrZmmMqI0vMheC/6NE/J1Yveaj8H+ela+YwWTjq5PGmuhA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@types/yargs-parser@21.0.3':
     resolution: {integrity: sha512-I4q9QU9MQv4oEOz4tAHJtNz1cwuLxn2F3xcc2iV5WdqLPpUnj30aUuxt1mAxYTG+oe8CZMV/+6rU4S4gRDzqtQ==}
@@ -15387,6 +15396,10 @@ snapshots:
     dependencies:
       '@types/node': 24.10.9
       '@types/webidl-conversions': 7.0.3
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 24.10.9
 
   '@types/yargs-parser@21.0.3': {}
 

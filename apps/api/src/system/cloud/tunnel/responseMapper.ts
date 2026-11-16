@@ -1,6 +1,6 @@
 import type { LightMyRequestResponse } from 'fastify';
-import { CLOUD_RESPONSE_HEADERS, CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
-import type { CloudResponseHeader, ICloudResponse } from 'herp-types/cloud';
+import { CLOUD_RESPONSE_HEADERS, CLOUD_TRANSFER_RESPONSE_HEADERS, CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
+import type { CloudResponseHeader, CloudTransferResponseHeader, ICloudResponse } from 'herp-types/cloud';
 import { CLOUD_HEADER_VALUE, utf8ByteLength } from './envelopeParser.js';
 import { CloudTunnelError } from './tunnelErrors.js';
 
@@ -8,7 +8,7 @@ import { CloudTunnelError } from './tunnelErrors.js';
  * @file The response mapper: turns what a route answered into the envelope that travels back — only
  * the response headers the protocol lets through, the body as UTF-8 or base64 within the 1 MiB
  * limit, and a protocol error in place of an answer that cannot travel (too large, encoded, a status
- * outside the protocol's range).
+ * outside the protocol's range). For a transfer it reads only the head; the body streams.
  */
 
 /** The headers a route set, as the injected response reports them. */
@@ -34,9 +34,14 @@ export interface ICloudMappedResponse {
  * too. The relay closes the whole tunnel on an answer it cannot read, so the core never sends one.
  */
 export function cloudResponseHeaders(headers: CloudRouteHeaders): Partial<Record<CloudResponseHeader, string>> {
-    const kept: Partial<Record<CloudResponseHeader, string>> = {};
+    return cloudRouteHeaders(headers, CLOUD_RESPONSE_HEADERS);
+}
+
+/** Like `cloudResponseHeaders`, over another allowlist (a transfer's, with length and ranges). */
+export function cloudRouteHeaders<T extends string>(headers: CloudRouteHeaders, allowlist: ReadonlyArray<T>): Partial<Record<T, string>> {
+    const kept: Partial<Record<T, string>> = {};
     let headerBytes = 0;
-    for (const name of CLOUD_RESPONSE_HEADERS) {
+    for (const name of allowlist) {
         const raw = headers[name];
         const value = typeof raw === 'number' ? String(raw) : raw;
         if (typeof value !== 'string' || !CLOUD_HEADER_VALUE.test(value)) {
@@ -68,6 +73,29 @@ function isEncoded(headers: CloudRouteHeaders): boolean {
         return false;
     }
     return String(encoding).trim().toLowerCase() !== 'identity';
+}
+
+/** The head of a route's answer as a transfer sends it; its body streams after it. */
+export interface ICloudTransferHead {
+    status: number;
+    headers: Partial<Record<CloudTransferResponseHeader, string>>;
+    /** 204 and 304: whatever the route wrote, no body travels. */
+    bodyless: boolean;
+}
+
+/**
+ * The head of a route's answer for a transfer, or the protocol error that travels in its place: a
+ * status outside 200..599, or an encoded body.
+ */
+export function cloudTransferHead(response: LightMyRequestResponse): ICloudTransferHead | CloudTunnelError {
+    const status = response.statusCode;
+    if (!Number.isInteger(status) || status < 200 || status > 599) {
+        return new CloudTunnelError('instance-error', `The route answered with status ${status}, which the tunnel does not carry.`);
+    }
+    if (isEncoded(response.headers)) {
+        return new CloudTunnelError('instance-error', 'The route answered with an encoded body, which the tunnel does not carry.');
+    }
+    return { status, headers: cloudRouteHeaders(response.headers, CLOUD_TRANSFER_RESPONSE_HEADERS), bodyless: isBodyless(status) };
 }
 
 /**

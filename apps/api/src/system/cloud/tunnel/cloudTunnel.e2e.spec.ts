@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import * as Fs from "node:fs";
 import * as Os from "node:os";
 import * as Path from "node:path";
@@ -8,12 +8,13 @@ import nconf from "nconf";
 import type { CloudConnectEntitlementState } from "herp-types";
 import { contentTypeOf, hidHex, toHid } from "herp-types";
 import { CLOUD_TUNNEL_HOST } from "herp-types/cloud";
-import type { ICloudErrorBody, ICloudResponse } from "herp-types/cloud";
+import type { CloudTransferOpenAnswer, ICloudErrorBody, ICloudResponse } from "herp-types/cloud";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IAccount, IApiKeyPair, RolePermission } from "../../../../test/restHarness.js";
 import TestSetup from "../../../../test/TestSetup.js";
 import { StubCloudApi } from "../../../../test/stubCloudApi.js";
 import { ManualScheduler } from "../../../../test/manualScheduler.js";
+import { StubTransferRelay } from "../../../../test/stubTransferRelay.js";
 import { apiKeyHid, buildRestApp, createAccount, installViaRest, signedInject, storedValues } from "../../../../test/restHarness.js";
 import SocketService from "../../../api/websocket/SocketService.js";
 import BundleService from "../../bundles/BundleService.js";
@@ -35,7 +36,8 @@ import CloudEnvelopeGuard, { CLOUD_ENVELOPE_HEADER, CLOUD_TUNNEL_REMOTE_ADDRESS 
 
 /**
  * @file End to end tests of herp Cloud envelopes through the real REST stack. They cover who gets
- * through, the envelope guard, the limits, the entitlement and cloud access on the api key.
+ * through, the envelope guard, the limits, the entitlement, cloud access on the api key, and
+ * transfers of large files streamed through the same guard and auth.
  */
 
 // Content writes announce themselves on the websocket bus; no socket server runs here.
@@ -187,6 +189,17 @@ describe("herp Cloud envelopes through the REST stack", () => {
                     }
                     if (lever === "large") {
                         return reply.type("application/octet-stream").send(Buffer.alloc(MIB + 1));
+                    }
+                    if (lever === "upload-echo") {
+                        // Reads the multipart file the way the asset upload does, and tells what arrived.
+                        const file = await request.file();
+                        const hash = createHash("sha256");
+                        let bytes = 0;
+                        for await (const chunk of file.file) {
+                            hash.update(chunk as Buffer);
+                            bytes += (chunk as Buffer).byteLength;
+                        }
+                        return reply.send({ bytes, sha256: hash.digest("hex"), filename: file.filename });
                     }
                 });
             },
@@ -489,6 +502,70 @@ describe("herp Cloud envelopes through the REST stack", () => {
             expect(response.status).toBe(413);
             expect(errorOf(response).code).toBe("payload-too-large");
             expect(reached).toHaveLength(0);
+        });
+    });
+
+    describe("transfers of large files", () => {
+        let relay: StubTransferRelay;
+
+        beforeAll(async () => {
+            relay = await StubTransferRelay.start();
+        });
+
+        afterAll(async () => {
+            await relay.close();
+        });
+
+        /** Hands a transfer to the handler with the stand-in relay's dial; resolves with its ack once it has ended. */
+        async function transfer(key: IApiKeyPair, method: string, path: string, headers: Record<string, string>, maxBytes: number = 64 * MIB): Promise<CloudTransferOpenAnswer> {
+            let ack!: (answer: CloudTransferOpenAnswer) => void;
+            const acked = new Promise<CloudTransferOpenAnswer>((resolve) => {
+                ack = resolve;
+            });
+            const open = { id: randomBytes(16).toString("base64url"), method, path, headers: { authorization: bearerOf(key), ...headers }, maxBytes, maxSeconds: 600 };
+            await handlerWith().handleTransfer(open, ack, relay.dial);
+            return acked;
+        }
+
+        it("streams a multipart upload far above 1 MiB through the guard, the auth and the multipart parser, as the key's user", async () => {
+            const file = randomBytes(3 * MIB + 11);
+            const boundary = "herp-transfer-boundary";
+            relay.nextBody = Buffer.concat([
+                Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="photo.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
+                file,
+                Buffer.from(`\r\n--${boundary}--\r\n`),
+            ]);
+            const answer = await transfer(paulaCloudKey, "POST", "/api/assets", {
+                "content-type": `multipart/form-data; boundary=${boundary}`,
+                "content-length": String(relay.nextBody.byteLength),
+                "x-tenant": "upload-echo",
+            });
+            expect(answer).toMatchObject({ accepted: true });
+            const sent = await relay.lastAnswer();
+            expect(sent.head).toMatchObject({ type: "head", status: 200 });
+            expect(JSON.parse(sent.body.toString("utf8"))).toEqual({ bytes: file.byteLength, sha256: createHash("sha256").update(file).digest("hex"), filename: "photo.jpg" });
+            expect(reached.map((entry) => [entry.url, entry.userHid])).toEqual([["/api/assets", paula.hid]]);
+            expect((await auditLines())[0]).toMatchObject({ method: "POST", path: "/api/assets", userHid: paula.hid, status: 200, outcome: "answered", bytesIn: relay.nextBody.byteLength });
+        });
+
+        it("streams an answer above 1 MiB back whole, where an envelope answers response-too-large", async () => {
+            relay.nextBody = Buffer.alloc(0);
+            await transfer(paulaCloudKey, "GET", "/api/assets/x/blob", { "x-tenant": "large" });
+            const sent = await relay.lastAnswer();
+            expect(sent.head).toMatchObject({ type: "head", status: 200, headers: { "content-type": "application/octet-stream" } });
+            expect(sent.body.byteLength).toBe(MIB + 1);
+            expect(sent.ended).toBe(true);
+            expect((await auditLines())[0]).toMatchObject({ status: 200, outcome: "answered", bytesOut: MIB + 1 });
+        });
+
+        it("still refuses an administrator's key, in the head of the answer", async () => {
+            relay.nextBody = Buffer.alloc(0);
+            await transfer(admin.key, "GET", "/api/assets/x/blob", {});
+            const sent = await relay.lastAnswer();
+            expect(sent.head).toMatchObject({ type: "head", status: 403 });
+            expect(JSON.parse(sent.body.toString("utf8")).code).toBe("forbidden");
+            expect(reached).toHaveLength(0);
+            expect((await auditLines())[0]).toMatchObject({ status: 403, outcome: "refused:forbidden" });
         });
     });
 

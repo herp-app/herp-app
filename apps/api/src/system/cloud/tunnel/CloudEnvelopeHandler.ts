@@ -1,7 +1,18 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type WebSocket from 'ws';
 import type { CloudConnectEntitlementState } from 'herp-types';
-import { CLOUD_TUNNEL_BYTE_BUDGETS, CLOUD_TUNNEL_HOST, CLOUD_TUNNEL_LIMITS, cloudAppPrefixOf, cloudRequestTarget, isCloudAppPrefix, parseCloudBearer } from 'herp-types/cloud';
-import type { CloudRequestHeader, ICloudRequest, ICloudResponse } from 'herp-types/cloud';
+import {
+    CLOUD_TRANSFER_TIMING,
+    CLOUD_TUNNEL_BYTE_BUDGETS,
+    CLOUD_TUNNEL_HOST,
+    CLOUD_TUNNEL_LIMITS,
+    cloudAppPrefixOf,
+    cloudRequestTarget,
+    isCloudAppPrefix,
+    isCloudTransferRoute,
+    parseCloudBearer,
+} from 'herp-types/cloud';
+import type { CloudRequestHeader, CloudTransferOpenAnswer, CloudTransferRequestHeader, ICloudRequest, ICloudResponse, ICloudTransferOpen } from 'herp-types/cloud';
 import CloudAuditLog from '../CloudAuditLog.js';
 import type { CloudAuditOutcome } from '../CloudAuditLog.js';
 import { systemCloudScheduler } from '../cloudScheduler.js';
@@ -11,8 +22,10 @@ import { CloudByteBudget } from './byteBudget.js';
 import { cloudEnvelopeIdOf, parseCloudRequest } from './envelopeParser.js';
 import CloudEnvelopeGuard, { CLOUD_ENVELOPE_HEADER, CLOUD_TUNNEL_REMOTE_ADDRESS } from './envelopeGuard.js';
 import type { ICloudEnvelopeContext } from './envelopeGuard.js';
-import { abandonInjectedResponse, readCloudResponse } from './responseMapper.js';
+import { abandonInjectedResponse, cloudTransferHead, readCloudResponse } from './responseMapper.js';
 import type { ICloudMappedResponse } from './responseMapper.js';
+import CloudTransferChannel from './transferChannel.js';
+import { cloudTransferIdOf, parseCloudTransferOpen } from './transferParser.js';
 import { isCloudTunnelAppPath, isCloudTunnelPath } from './tunnelRoutes.js';
 import { CloudTunnelError } from './tunnelErrors.js';
 
@@ -27,10 +40,20 @@ import { CloudTunnelError } from './tunnelErrors.js';
  * audit log. A request keeps its slot until its route has finished, also after its 30 s timeout was
  * answered. A path that starts with the public prefix of an app (`/<prefix>/...`) is routed to that
  * app's api proxy (`/apps/<app>/api/...`) and may reach nothing else.
+ *
+ * A transfer (the tunnel's `transfer` event, for a large file) takes the same checks, then the core
+ * dials the transfer socket (transferChannel) and the inject streams: the request body from the
+ * socket into the route, the route's answer from the route onto the socket.
  */
 
 /** Answers a `request` event: the socket's ack callback. */
 export type CloudEnvelopeAck = (response: ICloudResponse) => void;
+
+/** Answers a `transfer` event: the socket's ack callback. */
+export type CloudTransferAck = (answer: CloudTransferOpenAnswer) => void;
+
+/** Dials the transfer socket of an accepted transfer: the tunnel's, with a fresh instance token. */
+export type CloudTransferDial = (id: string) => Promise<WebSocket>;
 
 /**
  * The entitlement states in which consumers are refused with `subscription-required`: the grant's
@@ -76,6 +99,13 @@ export interface ICloudEnvelopeHandlerOptions {
     requestTimeoutMs?: number;
     maxBodyBytes?: number;
     byteBudget?: { capacityBytes: number; refillBytesPerSecond: number };
+    /**
+     * Transfers open at once. The relay holds each instance to its plan's number; this cap only
+     * keeps a relay that breaks the rules from opening without end.
+     */
+    maxTransfers?: number;
+    /** A transfer that moves no byte this long is aborted. */
+    transferIdleTimeoutMs?: number;
 }
 
 /** What the audit learns of an envelope as it goes. */
@@ -121,8 +151,11 @@ class CloudEnvelopeHandler {
     private readonly _requestTimeoutMs: number;
     private readonly _maxBodyBytes: number;
     private readonly _budget: CloudByteBudget;
+    private readonly _maxTransfers: number;
+    private readonly _transferIdleTimeoutMs: number;
 
     private _inFlight = 0;
+    private _transfers = 0;
     private _entitlementRead?: Promise<CloudConnectEntitlementState | undefined>;
     private _entitlementReadAt?: number;
     private _refusingConsumers = false;
@@ -139,6 +172,13 @@ class CloudEnvelopeHandler {
         this._requestTimeoutMs = options.requestTimeoutMs ?? CLOUD_TUNNEL_LIMITS.requestTimeoutMs;
         this._maxBodyBytes = options.maxBodyBytes ?? CLOUD_TUNNEL_LIMITS.maxBodyBytes;
         this._budget = new CloudByteBudget({ ...(options.byteBudget ?? CLOUD_TUNNEL_BYTE_BUDGETS.coreOutbound), now: this._now });
+        this._maxTransfers = options.maxTransfers ?? CLOUD_TUNNEL_LIMITS.maxInFlight;
+        this._transferIdleTimeoutMs = options.transferIdleTimeoutMs ?? CLOUD_TRANSFER_TIMING.idleTimeoutMs;
+    }
+
+    /** Transfers that have not ended yet. */
+    public get transfersOpen(): number {
+        return this._transfers;
     }
 
     /** Envelopes whose route has not finished yet, answered or not; the heartbeat reports it. */
@@ -264,6 +304,138 @@ class CloudEnvelopeHandler {
     }
 
     /**
+     * Handles one `transfer` event: acks it, dials its socket when accepted, and streams it through
+     * the route. Resolves once the transfer has ended. Audited once, at its end, with its bytes.
+     */
+    public async handleTransfer(raw: unknown, ack: CloudTransferAck, dial: CloudTransferDial): Promise<void> {
+        const trace: ITransferTrace = { id: cloudTransferIdOf(raw), arrived: this._now(), acked: false };
+        const refuse = (error: CloudTunnelError): void => {
+            this._ackTransfer(trace, ack, error.toResponse(trace.id));
+            this._auditTransfer(trace, error.status, `refused:${error.code}`);
+        };
+        if (this._transfers >= this._maxTransfers) {
+            refuse(new CloudTunnelError('instance-busy', `${this._maxTransfers} transfers are under way.`, 1));
+            return;
+        }
+        this._transfers++;
+        try {
+            await this._handleTransfer(raw, trace, ack, refuse, dial);
+        } finally {
+            this._transfers--;
+        }
+    }
+
+    private async _handleTransfer(raw: unknown, trace: ITransferTrace, ack: CloudTransferAck, refuse: (error: CloudTunnelError) => void, dial: CloudTransferDial): Promise<void> {
+        const open = parseCloudTransferOpen(raw);
+        if (open instanceof CloudTunnelError) {
+            refuse(open);
+            return;
+        }
+        trace.open = open;
+        trace.keyId = parseCloudBearer(open.headers.authorization)?.keyId;
+        // Only the core's own file routes stream; an app's public api stays an envelope.
+        if (!isCloudTransferRoute(open.method, open.path) || !isCloudTunnelPath(open.method, open.path)) {
+            refuse(new CloudTunnelError('path-not-allowed', 'This path is not reachable through herp Cloud.'));
+            return;
+        }
+        if (open.via === undefined && await this._consumersRefused()) {
+            refuse(new CloudTunnelError('subscription-required', "The instance's herp Cloud subscription has run out."));
+            return;
+        }
+        const target = cloudRequestTarget(open);
+        const bridged = bridgeCloudBearer(open.method, target, open.headers.authorization);
+        if (!bridged) {
+            refuse(new CloudTunnelError('bearer-invalid', 'The request carries no Bearer api key (Authorization: Bearer <keyId>.<secret>).'));
+            return;
+        }
+        this._ackTransfer(trace, ack, { id: open.id, accepted: true });
+
+        let socket: WebSocket;
+        try {
+            socket = await dial(open.id);
+        } catch {
+            this._auditTransfer(trace, 502, 'failed');
+            return;
+        }
+        const channel = new CloudTransferChannel(socket, { maxBytes: open.maxBytes, maxSeconds: open.maxSeconds, idleTimeoutMs: this._transferIdleTimeoutMs });
+        const ticket = this._guard.open({ id: open.id, keyId: bridged.keyId, ...(open.via !== undefined ? { via: open.via } : {}) });
+        trace.context = ticket.context;
+        let injected: LightMyRequestResponse | undefined;
+        let status = 0;
+        let outcome: CloudAuditOutcome = 'failed';
+        try {
+            injected = await this._server.inject({
+                method: open.method,
+                url: target,
+                headers: {
+                    ...forwardedTransferHeaders(open),
+                    authorization: bridged.authorization,
+                    date: bridged.date,
+                    host: CLOUD_TUNNEL_HOST,
+                    [CLOUD_ENVELOPE_HEADER]: ticket.header,
+                },
+                ...(open.method !== 'GET' ? { payload: channel.requestBody } : {}),
+                remoteAddress: CLOUD_TUNNEL_REMOTE_ADDRESS,
+                payloadAsStream: true,
+            });
+            const head = cloudTransferHead(injected);
+            if (head instanceof CloudTunnelError) {
+                abandonInjectedResponse(injected);
+                status = head.status;
+                outcome = 'refused:instance-error';
+                await channel.answer(head.status, { 'content-type': 'application/json' }, [Buffer.from(JSON.stringify(head.toBody()))]);
+            } else {
+                status = head.status;
+                await channel.answer(head.status, head.headers, head.bodyless ? undefined : injected.stream());
+                outcome = ticket.context.refusal !== undefined ? `refused:${ticket.context.refusal}` : 'answered';
+            }
+            await settled(injected);
+        } catch {
+            channel.abort();
+            if (injected) {
+                abandonInjectedResponse(injected);
+                await settled(injected);
+            }
+            outcome = 'failed';
+            status = status || 502;
+        } finally {
+            ticket.close();
+            trace.bytesIn = channel.bytesIn;
+            trace.bytesOut = channel.bytesOut;
+            this._auditTransfer(trace, status, outcome);
+        }
+    }
+
+    /** Acks a transfer once; an ack whose socket is gone is dropped. */
+    private _ackTransfer(trace: ITransferTrace, ack: CloudTransferAck, answer: CloudTransferOpenAnswer): void {
+        if (trace.acked) {
+            return;
+        }
+        trace.acked = true;
+        try {
+            ack(answer);
+        } catch {
+            // The socket closed meanwhile; the relay has answered the consumer itself.
+        }
+    }
+
+    private _auditTransfer(trace: ITransferTrace, status: number, outcome: CloudAuditOutcome): void {
+        const open = trace.open;
+        this._audit.record({
+            id: trace.id,
+            ...(open?.via !== undefined ? { via: open.via } : {}),
+            ...(open ? { method: open.method, path: open.path } : {}),
+            ...(trace.keyId !== undefined ? { keyId: trace.keyId } : {}),
+            ...(trace.context?.userHid !== undefined ? { userHid: trace.context.userHid } : {}),
+            status,
+            ms: this._now() - trace.arrived,
+            outcome,
+            ...(trace.bytesIn !== undefined ? { bytesIn: trace.bytesIn } : {}),
+            ...(trace.bytesOut !== undefined ? { bytesOut: trace.bytesOut } : {}),
+        });
+    }
+
+    /**
      * The app and its api path for a path that starts with a public prefix, or undefined. Reserved
      * names (`api`, `apps`, ...) are never a prefix, so the core's own routes and the direct proxy
      * path never reach the lookup. A lookup that fails routes nowhere.
@@ -325,6 +497,24 @@ class CloudEnvelopeHandler {
         }
         return refusing;
     }
+}
+
+/** What the audit learns of a transfer as it goes. */
+interface ITransferTrace {
+    readonly id: string;
+    readonly arrived: number;
+    acked: boolean;
+    open?: ICloudTransferOpen;
+    keyId?: string;
+    context?: ICloudEnvelopeContext;
+    bytesIn?: number;
+    bytesOut?: number;
+}
+
+/** A transfer's headers that reach the route: the allowlisted ones, minus those the bridge sets. */
+function forwardedTransferHeaders(open: ICloudTransferOpen): Partial<Record<CloudTransferRequestHeader, string>> {
+    const { authorization: _authorization, date: _date, ...rest } = open.headers;
+    return rest;
 }
 
 /** How an injected request ended, for the audit: the envelope guard's refusal is the tunnel's own. */

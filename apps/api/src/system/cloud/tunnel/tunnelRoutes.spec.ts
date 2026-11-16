@@ -1,12 +1,13 @@
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import nconf from 'nconf';
+import { CLOUD_TRANSFER_ROUTES } from 'herp-types/cloud';
 import { buildRestApp } from '../../../../test/restHarness.js';
 import { CLOUD_TUNNEL_ROUTES, isCloudTunnelAppPath, isCloudTunnelAppRoute, isCloudTunnelContentAccess, isCloudTunnelPath, isCloudTunnelRoute } from './tunnelRoutes.js';
 
 /**
  * @file Spec of the cloud tunnel's route allowlist: what passes, and what never does — the admin
  * plane, unauthenticated routes, app settings, local apps and every encoding trick. An app's public
- * prefix reaches only that app's api proxy route.
+ * prefix reaches only that app's api proxy route. Every transfer route is on the list.
  */
 
 /** A concrete path of a route pattern, every parameter filled with `value`. */
@@ -19,6 +20,12 @@ function concrete(url: string, value: string = 'x'): string {
  * encoding could turn into another route.
  */
 describe('tunnelRoutes', () => {
+
+    it('lists every transfer route, so a large file never reaches a route the envelope could not', () => {
+        for (const route of CLOUD_TRANSFER_ROUTES) {
+            expect(CLOUD_TUNNEL_ROUTES).toContainEqual({ method: route.method, url: route.url });
+        }
+    });
 
     describe('the listed routes', () => {
         let app: FastifyInstance;

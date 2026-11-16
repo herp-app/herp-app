@@ -6,7 +6,7 @@ import { getCloudConfig, getServerConfigs } from '../../serverconfig/index.js';
 import CronService from '../cron/CronService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 
-/** @file The herp Cloud audit log: one JSON line per tunnelled request in a daily file, pruned after the retention days. */
+/** @file The herp Cloud audit log: one JSON line per tunnelled request or transfer in a daily file, pruned after the retention days. */
 
 /**
  * How an envelope ended: its route answered, whatever the status; the tunnel refused it with a code,
@@ -34,9 +34,13 @@ export interface ICloudAuditEntry {
     userHid?: string;
     /** The status that travelled back. */
     status: number;
-    /** From the envelope's arrival to its ack. */
+    /** From the envelope's arrival to its ack; for a transfer, to its end. */
     ms: number;
     outcome: CloudAuditOutcome;
+    /** A transfer's request body bytes that reached the core. */
+    bytesIn?: number;
+    /** A transfer's answer body bytes that left the core. */
+    bytesOut?: number;
 }
 
 export interface ICloudAuditLogOptions {

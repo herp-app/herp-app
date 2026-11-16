@@ -1,5 +1,5 @@
 import { CLOUD_METHODS, CLOUD_REQUEST_HEADERS, CLOUD_TUNNEL_LIMITS, cloudRequestTarget } from 'herp-types/cloud';
-import type { CloudMethod, CloudRequestHeader, ICloudRequest } from 'herp-types/cloud';
+import type { CloudMethod, ICloudRequest } from 'herp-types/cloud';
 import { CloudTunnelError } from './tunnelErrors.js';
 
 /**
@@ -83,8 +83,58 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isCloudMethod(value: unknown): value is CloudMethod {
+export function isCloudMethod(value: unknown): value is CloudMethod {
     return typeof value === 'string' && (CLOUD_METHODS as ReadonlyArray<string>).includes(value);
+}
+
+/** Whether `value` names a central service the way the relay does. */
+export function isCloudVia(value: unknown): value is string {
+    return typeof value === 'string' && VIA.test(value);
+}
+
+/**
+ * Checks an envelope's or a transfer's target: strings within `maxTargetBytes`, in WHATWG form.
+ */
+export function readCloudTarget(path: unknown, query: unknown): { path: string; query?: string } | CloudTunnelError {
+    if (typeof path !== 'string' || (query !== undefined && typeof query !== 'string')) {
+        return new CloudTunnelError('envelope-invalid', 'path and query must be strings.');
+    }
+    // Narrowed by hand: apps/api compiles without strictNullChecks, which leaves `query` unknown here.
+    const queryText = query as string | undefined;
+    if (path.length + (queryText?.length ?? 0) > CLOUD_TUNNEL_LIMITS.maxTargetBytes
+        || utf8ByteLength(path) + utf8ByteLength(queryText ?? '') > CLOUD_TUNNEL_LIMITS.maxTargetBytes) {
+        return new CloudTunnelError('envelope-invalid', `The target exceeds ${CLOUD_TUNNEL_LIMITS.maxTargetBytes} bytes.`);
+    }
+    if (!isWhatwgTarget(path, queryText)) {
+        return new CloudTunnelError('envelope-invalid', 'The target is not in WHATWG form.');
+    }
+    return { path, ...(queryText !== undefined ? { query: queryText } : {}) };
+}
+
+/**
+ * Keeps the headers of `allowlist` and drops the others (a newer relay may know more). A value that
+ * breaks the header grammar, or headers above `maxHeaderBytes`, are `envelope-invalid`.
+ */
+export function readCloudHeaders<T extends string>(headers: unknown, allowlist: ReadonlyArray<T>): Partial<Record<T, string>> | CloudTunnelError {
+    if (!isRecord(headers)) {
+        return new CloudTunnelError('envelope-invalid', 'headers must be an object.');
+    }
+    const kept: Partial<Record<T, string>> = {};
+    let headerBytes = 0;
+    for (const [name, value] of Object.entries(headers)) {
+        if (!isAllowedHeader(name, allowlist)) {
+            continue;
+        }
+        if (typeof value !== 'string' || !CLOUD_HEADER_VALUE.test(value)) {
+            return new CloudTunnelError('envelope-invalid', 'A header value is not a string of tab, visible ASCII and Latin-1 characters.');
+        }
+        headerBytes += utf8ByteLength(name) + utf8ByteLength(value);
+        kept[name] = value;
+    }
+    if (headerBytes > CLOUD_TUNNEL_LIMITS.maxHeaderBytes) {
+        return new CloudTunnelError('envelope-invalid', `The headers exceed ${CLOUD_TUNNEL_LIMITS.maxHeaderBytes} bytes.`);
+    }
+    return kept;
 }
 
 /** The envelope's id if it carries a usable one, else `''`: even a refusal echoes what it can. */
@@ -112,35 +162,14 @@ export function parseCloudRequest(raw: unknown): ICloudRequest | CloudTunnelErro
     if (!isCloudMethod(method)) {
         return new CloudTunnelError('envelope-invalid', `The method is not one of ${CLOUD_METHODS.join(', ')}.`);
     }
-    if (typeof path !== 'string' || (query !== undefined && typeof query !== 'string')) {
-        return new CloudTunnelError('envelope-invalid', 'path and query must be strings.');
+    const target = readCloudTarget(path, query);
+    if (target instanceof CloudTunnelError) {
+        return target;
     }
-    // Narrowed by hand: apps/api compiles without strictNullChecks, which leaves `query` unknown here.
-    const queryText = query as string | undefined;
-    if (path.length + (queryText?.length ?? 0) > CLOUD_TUNNEL_LIMITS.maxTargetBytes
-        || utf8ByteLength(path) + utf8ByteLength(queryText ?? '') > CLOUD_TUNNEL_LIMITS.maxTargetBytes) {
-        return new CloudTunnelError('envelope-invalid', `The target exceeds ${CLOUD_TUNNEL_LIMITS.maxTargetBytes} bytes.`);
-    }
-    if (!isWhatwgTarget(path, queryText)) {
-        return new CloudTunnelError('envelope-invalid', 'The target is not in WHATWG form.');
-    }
-    if (!isRecord(headers)) {
-        return new CloudTunnelError('envelope-invalid', 'headers must be an object.');
-    }
-    const kept: Partial<Record<CloudRequestHeader, string>> = {};
-    let headerBytes = 0;
-    for (const [name, value] of Object.entries(headers)) {
-        if (!isAllowedHeader(name, CLOUD_REQUEST_HEADERS)) {
-            continue;
-        }
-        if (typeof value !== 'string' || !CLOUD_HEADER_VALUE.test(value)) {
-            return new CloudTunnelError('envelope-invalid', 'A header value is not a string of tab, visible ASCII and Latin-1 characters.');
-        }
-        headerBytes += utf8ByteLength(name) + utf8ByteLength(value);
-        kept[name] = value;
-    }
-    if (headerBytes > CLOUD_TUNNEL_LIMITS.maxHeaderBytes) {
-        return new CloudTunnelError('envelope-invalid', `The headers exceed ${CLOUD_TUNNEL_LIMITS.maxHeaderBytes} bytes.`);
+    const queryText = target.query;
+    const kept = readCloudHeaders(headers, CLOUD_REQUEST_HEADERS);
+    if (kept instanceof CloudTunnelError) {
+        return kept;
     }
     if (body !== undefined && !(body instanceof Uint8Array)) {
         return new CloudTunnelError('envelope-invalid', 'The body is not bytes.');
@@ -149,14 +178,14 @@ export function parseCloudRequest(raw: unknown): ICloudRequest | CloudTunnelErro
     if (bytes !== undefined && bytes.byteLength > CLOUD_TUNNEL_LIMITS.maxBodyBytes) {
         return new CloudTunnelError('payload-too-large', `The body exceeds ${CLOUD_TUNNEL_LIMITS.maxBodyBytes} bytes.`);
     }
-    if (via !== undefined && (typeof via !== 'string' || !VIA.test(via))) {
+    if (via !== undefined && !isCloudVia(via)) {
         return new CloudTunnelError('envelope-invalid', 'via is not 1 to 128 visible ASCII characters.');
     }
     const viaText = via as string | undefined;
     return {
         id,
         method,
-        path,
+        path: target.path,
         ...(queryText !== undefined ? { query: queryText } : {}),
         headers: kept,
         // A Buffer over the same memory: socket.io hands Node a Buffer already, and a body is never copied.

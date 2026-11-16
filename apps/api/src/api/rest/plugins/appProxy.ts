@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { IncomingHttpHeaders } from "node:http";
+import type { ClientOptions } from "ws";
 import type { RequestCredential } from "../../../system/user/UserService.js";
 import * as Configs from '../../../serverconfig/index.js';
 import User from "../../../system/user/User.js";
@@ -200,18 +201,23 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
     ];
 
     for (const { kind, rewritePrefix, websocket } of kinds) {
+        // The proxy's options are typed as websocket on or off, never as a plain boolean.
+        const websocketOptions = websocket ? { websocket: true as const } : { websocket: false as const };
+        // @fastify/http-proxy reads `rewriteRequestHeaders` from its ws client options at runtime,
+        // but its types leave it out, so the options are typed here and passed as a value.
+        const wsClientOptions: ClientOptions & { rewriteRequestHeaders: (headers: IncomingHttpHeaders, request: FastifyRequest) => IncomingHttpHeaders } = {
+            rewriteRequestHeaders: (headers, request) => withoutCoreCredentials({ ...headers, cookie: request.headers.cookie }),
+        };
         fastify.register(FastifyProxy, {
             // No fixed upstream: `getUpstream` names it per request.
             upstream: "",
             prefix: `/apps/:app/${kind}`,
             rewritePrefix,
-            websocket,
+            ...websocketOptions,
             http2: false,
             // The ui proxy upgrades websockets as well: the upgrade request goes without the
             // credentials too (the default rewrite would copy every cookie).
-            wsClientOptions: {
-                rewriteRequestHeaders: (headers, request) => withoutCoreCredentials({ ...headers, cookie: request.headers.cookie }),
-            },
+            wsClientOptions,
             preHandler: (request, reply, done) => {
                 const safeName = (request as AppRequest).params.app;
                 const app = lookup(safeName);
