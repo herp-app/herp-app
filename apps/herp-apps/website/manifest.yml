@@ -8,7 +8,7 @@ hid: App.6a100c00471722d3b912dd55
 bundle: Bundle.6a02d30f235e24205379b540
 
 # The version the core compares against what is installed: it decides whether an update is pending.
-version: 0.0.4
+version: 0.0.5
 
 # What the app asks to be allowed to do; the operator sees this before installing.
 permissions:

@@ -1,5 +1,12 @@
 # herp-app-integrator
 
+## 1.1.3
+
+### Patch Changes
+
+- Updated dependencies
+  - herp-app@1.2.0
+
 ## 1.1.2
 
 ### Patch Changes

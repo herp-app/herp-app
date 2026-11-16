@@ -1,5 +1,12 @@
 # herp-app-mcp
 
+## 1.2.2
+
+### Patch Changes
+
+- Updated dependencies
+  - herp-app@1.2.0
+
 ## 1.2.1
 
 ### Patch Changes

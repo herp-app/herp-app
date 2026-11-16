@@ -1,6 +1,6 @@
 {
     "name": "herp-app-pdf",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Renders documents from JSON templates to PDF (html via Chromium) and hands the file to the workflow.",
     "main": "build/index.js",
     "type": "module",

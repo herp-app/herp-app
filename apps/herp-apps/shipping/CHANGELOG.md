@@ -1,5 +1,12 @@
 # herp-app-shipping
 
+## 1.3.6
+
+### Patch Changes
+
+- Updated dependencies
+  - herp-app@1.2.0
+
 ## 1.3.5
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # herp-app-email
 
+## 0.5.2
+
+### Patch Changes
+
+- 8a92217: 🖼️ The background picture of a mail frame shows once in the top left corner again, instead of repeating over the whole mail. In dark mode the dark picture now replaces the light one, instead of lying below it.
+
 ## 0.5.1
 
 ### Patch Changes
