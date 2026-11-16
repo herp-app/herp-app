@@ -190,11 +190,15 @@ describe("useReadOnlyFields", () => {
 describe("the widgets of read-only fields", () => {
     type Mode = "edit" | "search";
 
-    /** The props a form hands an input widget for one field of the effective schema. */
-    function inputProps<Props>(input: IField, value: unknown, mode: Mode = "edit"): Props {
+    /**
+     * The props a form hands an input widget for one field of the effective schema. `configuration`
+     * adds to the form configuration — the markdown editor shows its pill button only when the form
+     * allows data input.
+     */
+    function inputProps<Props>(input: IField, value: unknown, mode: Mode = "edit", configuration: Record<string, unknown> = {}): Props {
         return {
             id: input._hid, field: input, value, initialValue: value, path: [input.name], schemaPath: [input.name],
-            onChange: vi.fn(), onBlur: vi.fn(), onFocus: vi.fn(), widget: {}, formConfiguration: { mode },
+            onChange: vi.fn(), onBlur: vi.fn(), onFocus: vi.fn(), widget: {}, formConfiguration: { mode, ...configuration },
         } as unknown as Props;
     }
 
@@ -228,12 +232,13 @@ describe("the widgets of read-only fields", () => {
     it("renders a read-only markdown field with no editable surface and its pill button disabled", async () => {
         const notes = field("notes");
         const editable = (container: HTMLElement) => container.querySelector("[contenteditable]")?.getAttribute("contenteditable");
-        const { container, unmount } = render(<FieldStringMarkdown {...inputProps<MarkdownProps>(readOnly(notes), "Hello")} />);
+        const pills = { allowDataInput: true };
+        const { container, unmount } = render(<FieldStringMarkdown {...inputProps<MarkdownProps>(readOnly(notes), "Hello", "edit", pills)} />);
         await waitFor(() => expect(editable(container)).toBe("false"));
         expect(screen.getByTestId("DataObjectIcon").closest("button")?.disabled).toBe(true);
         unmount();
 
-        const writable = render(<FieldStringMarkdown {...inputProps<MarkdownProps>(notes, "Hello")} />);
+        const writable = render(<FieldStringMarkdown {...inputProps<MarkdownProps>(notes, "Hello", "edit", pills)} />);
         await waitFor(() => expect(editable(writable.container)).toBe("true"));
         expect(screen.getByTestId("DataObjectIcon").closest("button")?.disabled).toBe(false);
     });
