@@ -3,11 +3,12 @@ import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
 import { configurationPathOf } from "herp-types/app";
-import { loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
+import { loadAppDocs, loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
 
 /**
  * @file Specs of reading an app's manifest and what it delivers at install (folders, migrations,
- * permissions, the actAsUser request, the public api request, icon and release images).
+ * permissions, the actAsUser request, the public api request, icon and release images), and of the
+ * readme and documentation it answers on `GET /install/docs` (loadAppDocs).
  *
  * The manifest is what an app *is*, so this is written against real files in a temp directory:
  * the whole point of the file is that it can be read without a build, and a mocked filesystem would
@@ -521,6 +522,97 @@ describe("appManifest", () => {
                 { version: '1.0.0', notes: 'from the manifest' },
                 { version: '1.1.0', notes: '# 1.1.0' },
             ]);
+        });
+    });
+
+
+    describe("loadAppDocs", () => {
+
+        const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]);
+
+        function docsOf(workdir: string) {
+            return loadAppDocs(readManifest(workdir), workdir);
+        }
+
+        it("reads the readme and the docs pages, index first, with subfolders", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'Readme.md': '# Shipping',
+                'docs/index.md': '# Start',
+                'docs/guide/setup.md': '# Setup',
+                'docs/notes.txt': 'not a page',
+            });
+
+            const docs = docsOf(workdir);
+
+            expect(docs.readme).toEqual({ name: 'Readme.md', content: '# Shipping' });
+            expect(docs.pages?.map((page) => page.name)).toEqual(['index.md', 'guide/setup.md']);
+            expect(docs.images).toEqual([]);
+        });
+
+        it("answers empty for an app without readme and docs", () => {
+            expect(docsOf(appFolder({ 'manifest.yml': MANIFEST }))).toEqual({ images: [] });
+        });
+
+        it("has no pages for a docs folder without index.md", () => {
+            const docs = docsOf(appFolder({ 'manifest.yml': MANIFEST, 'docs/setup.md': '# Setup' }));
+            expect(docs.pages).toBeUndefined();
+        });
+
+        it("loads the images readme and pages reference, scoped and resolved relative to the page", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'README.md': '![logo](assets/logo.png)',
+                'docs/index.md': '![a](images/a.png)',
+                'docs/guide/setup.md': '![a again](../images/a.png) ![ext](https://example.com/x.png)',
+            });
+            Fs.mkdirSync(Path.join(workdir, 'assets'));
+            Fs.writeFileSync(Path.join(workdir, 'assets/logo.png'), PNG);
+            Fs.mkdirSync(Path.join(workdir, 'docs/images'));
+            Fs.writeFileSync(Path.join(workdir, 'docs/images/a.png'), PNG);
+
+            const docs = docsOf(workdir);
+
+            expect(docs.images?.map((image) => [image.path, image.mimeType])).toEqual([
+                ['readme/assets/logo.png', 'image/png'],
+                ['docs/images/a.png', 'image/png'],
+            ]);
+            expect(Buffer.from(docs.images?.[0].content ?? '', 'base64').equals(PNG)).toBe(true);
+        });
+
+        it("drops refs that leave the docs folder instead of reading them", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'docs/index.md': '![x](../manifest.png) ![y](../../etc/passwd.png)',
+                'manifest.png': 'never read',
+            });
+
+            expect(docsOf(workdir).images).toEqual([]);
+        });
+
+        it("is strict for the author: a missing image, a declared but missing readme or docs folder, a declared docs folder without index.md", () => {
+            expect(() => docsOf(appFolder({ 'manifest.yml': MANIFEST, 'docs/index.md': '![gone](gone.png)' })))
+                .toThrow(/references the image "gone.png"/);
+            expect(() => docsOf(appFolder({ 'manifest.yml': `${MANIFEST}\nreadme: INFO.md\n` })))
+                .toThrow(/declares readme/);
+            expect(() => docsOf(appFolder({ 'manifest.yml': `${MANIFEST}\npaths:\n  docs: handbook\n` })))
+                .toThrow(/declares paths.docs/);
+            expect(() => docsOf(appFolder({ 'manifest.yml': `${MANIFEST}\npaths:\n  docs: handbook\n`, 'handbook/setup.md': '# Setup' })))
+                .toThrow(/index.md/);
+        });
+
+        it("refuses a declared readme outside the app folder", () => {
+            expect(() => docsOf(appFolder({ 'manifest.yml': `${MANIFEST}\nreadme: ../README.md\n` })))
+                .toThrow(/inside the app folder/);
+        });
+
+        it("refuses a documentation image that is not what it says", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'docs/index.md': '![x](x.png)',
+                'docs/x.png': 'just text',
+            });
+            expect(() => docsOf(workdir)).toThrow(/documentation image "x.png" is not actually a png/);
         });
     });
 });

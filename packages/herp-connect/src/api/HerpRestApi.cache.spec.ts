@@ -10,6 +10,11 @@ const connectionDetails = {
     routePrefix: "/api",
 };
 
+/**
+ * @file Specs of the short GET cache of HerpRestApi: what it keeps, when it forgets, and that a single
+ * read can skip it (`cache: false`) for answers that must be fresh and must not stay in memory.
+ */
+
 describe("HerpRestApi Cache", () => {
 
     let getSpy: jest.SpiedFunction<typeof axios.get>;
@@ -107,6 +112,29 @@ describe("HerpRestApi Cache", () => {
             await api.get("/path");
             api.clearCache();
             await api.get("/path");
+
+            expect(getSpy).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe("a single read with cache: false", () => {
+
+        // An answer like the app's own settings must be fresh and must not stay in the cache.
+        it("goes to the server every time and keeps nothing for the next read", async () => {
+            const api = new HerpRestApi(connectionDetails);
+
+            await api.get("/apps/self/settings", undefined, { cache: false });
+            await api.get("/apps/self/settings", undefined, { cache: false });
+            await api.get("/apps/self/settings");
+
+            expect(getSpy).toHaveBeenCalledTimes(3);
+        });
+
+        it("does not answer from an entry other reads left in the cache", async () => {
+            const api = new HerpRestApi(connectionDetails);
+
+            await api.get("/path");
+            await api.get("/path", undefined, { cache: false });
 
             expect(getSpy).toHaveBeenCalledTimes(2);
         });

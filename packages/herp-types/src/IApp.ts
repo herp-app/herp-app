@@ -1,7 +1,7 @@
 import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 import type { IAppMigration } from "./IMigration.js";
 import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
-import type { IAppManifest } from "./IAppManifest.js";
+import type { IAppManifest, IAppManifestIngress, IAppManifestSidecar, IAppManifestVolume } from "./IAppManifest.js";
 import type { IAppSettingsSchema } from "./IAppSettings.js";
 import type { IConfigChange } from "./IConfigChange.js";
 
@@ -9,7 +9,9 @@ import type { IConfigChange } from "./IConfigChange.js";
  * @file The app contracts shared by the core and the app SDK. It holds the app record and what
  * travels with an app: its registration, endpoints (tasks and workflow nodes with their
  * request/response wire shape), published ports, icon, installation data, the review the core
- * answers with, and health.
+ * answers with, health, what the viewer may do with one app (`_can`), and one line of the
+ * container log of an app (`IAppLogLine`). It also holds the sidecars: the consented spec on the
+ * record, and the containers and choices of this installation.
  */
 
 /** The `node` declaration of an app endpoint (AppSchema):
@@ -101,6 +103,49 @@ export interface IAppPublishedPort {
     bindAddress?: string;
     /** `tcp` unless stated — follows the ingress declaration. */
     protocol?: 'tcp' | 'udp';
+    /** The sidecar this port belongs to. Absent means the app container itself. */
+    sidecar?: string;
+}
+
+/**
+ * One port that must be reachable from outside, as the ports of an app list it: the ingress of the
+ * app, and the ingress of its sidecars with the name of the sidecar.
+ */
+export interface IAppIngressPort extends IAppManifestIngress {
+    /** The sidecar that asks for it. Absent means the app container itself. */
+    sidecar?: string;
+}
+
+/** One sidecar container this installation runs for an app. */
+export interface IAppSidecarContainer {
+    /** The name of the sidecar in the manifest. */
+    name: string;
+    /** The id docker gave the container. */
+    containerId: string;
+    /** The last state seen. */
+    containerStatus: string;
+}
+
+/**
+ * What the viewer may do with one app, as the single read of an app reports it (`_can`). Each
+ * flag is a registered App right: `settings` opens the app settings, `logs` reads the container
+ * log. An administrator holds both. A page uses it to show only the tabs the viewer can use.
+ */
+export interface IAppCapabilities {
+    settings: boolean;
+    logs: boolean;
+}
+
+/**
+ * One line of the container log of an app, as `GET /api/apps/:id/logs` answers it inside an
+ * `IListResponse`. `time` is the time docker wrote the line, in UTC with nine digits after the
+ * second (`2026-11-15T10:00:00.123456789Z`), so two times compare as strings. It is empty when
+ * docker gave no time. `line` is the text without the time and without the line break.
+ */
+export interface IAppLogLine {
+    stream: 'stdout' | 'stderr';
+    time: string;
+    line: string;
 }
 
 export interface IApp extends IValues {
@@ -182,6 +227,21 @@ export interface IApp extends IValues {
      * on the next redeploy.
      */
     publishedPorts?: Array<IAppPublishedPort>;
+    /**
+     * The sidecars the operator agreed to, from the consented package. Written only by install and
+     * update, never by a registration. Redeploy, reconcile and the swap of an update start the
+     * sidecars from here, never from the image.
+     */
+    sidecars?: Array<IAppManifestSidecar>;
+    /** The volumes the operator agreed to, from the consented package, like `sidecars`. */
+    volumes?: Array<IAppManifestVolume>;
+    /**
+     * Which optional sidecars this installation runs, by name. A sidecar without an entry follows
+     * its `enabledByDefault`. A required sidecar always runs. Installation-local.
+     */
+    sidecarsEnabled?: Record<string, boolean>;
+    /** The sidecar containers this installation runs (managed only). Installation-local. */
+    sidecarContainers?: Array<IAppSidecarContainer>;
     /** Runtime-assigned container id the core steers for start/stop/restart (managed only). */
     containerId?: string;
     /** Last observed container lifecycle state (managed only). */
@@ -257,6 +317,10 @@ export interface IAppInstallationData {
     actAsUser?: boolean;
     /** The manifest's public api request, inside the consented payload; present only when asked for. */
     publicApi?: IAppPublicApi;
+    /** The manifest's sidecars, inside the consented payload; present only when it has some. */
+    sidecars?: Array<IAppManifestSidecar>;
+    /** The manifest's volumes, inside the consented payload; present only when it has some. */
+    volumes?: Array<IAppManifestVolume>;
     /**
      * What the app says it is, as its manifest states it.
      *

@@ -4,6 +4,8 @@ import type { FieldDesignMode } from "./IFields.js";
 /**
  * @file The layout contracts. A reusable layout is a tree of regions and element blocks. The place
  * that uses a layout maps its slots to fields or standalone elements, and adds visibility rules.
+ * A tab of a tabs element can carry an icon. A tabs element made in code can mount only its open
+ * tab.
  */
 
 // ── Conditional visibility ────────────────────────────────────────────
@@ -84,10 +86,20 @@ export interface ILayoutRegionData extends ILayoutRegion {}
 export interface ILayoutTabsData {
     id: string;
     props: {
+        /** Id of the tab that is open first. Without it (or with an unknown id) the first tab opens. */
         defaultTab?: string;
+        /**
+         * Mount only the open tab, so a closed tab does not keep working (polling, for example).
+         * Off by default: then all tabs stay mounted, and fields in a closed tab still count for
+         * the form (error badges, for example). Only for layouts made in code. The layout schema
+         * has no field for it, so a stored layout never sets it.
+         */
+        onlyActivePanel?: boolean;
         tabs: Array<{
             id: string;
             label: string;
+            /** Icon name (an icon ligature) shown in front of the label. */
+            icon?: string;
             region: ILayoutRegion;
         }>;
     };

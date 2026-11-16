@@ -1,14 +1,29 @@
-import type { IApp, IAppInstallationData, IAppInstallationResponse, IAppNodeConfiguration, IAppNodeRequest, IAppTask } from "herp-types";
+import type { IApp, IAppDocsDelivery, IAppInstallationData, IAppInstallationResponse, IAppNodeConfiguration, IAppNodeRequest, IAppSettingsChanged, IAppTask } from "herp-types";
+import { APP_SETTINGS_CHANGED_PATH } from "herp-types";
 import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./HerpAppConfiguration.js";
 import HerpAppTask from "./HerpAppTask.js";
 import HerpAppNode from "./HerpAppNode.js";
 import HerpAppFiles from "./HerpAppFiles.js";
+import { readOwnSettings } from "./appSettings.js";
+import { isSignedByCore } from "./coreSignature.js";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyTypeProviderDefault } from "fastify";
 import type { IncomingMessage, Server, ServerResponse } from "http";
 
+/**
+ * @file The running app: the core-facing server with the SDK routes (`/install`, `/install/docs`,
+ * `/install/settings-changed`, `/health`, files, tasks and nodes), the optional public server for
+ * everything that is not herp, the registration at the core, the read of the app's own settings
+ * (see appSettings.ts) and the handlers for the core's signed call after an admin saved them
+ * (see coreSignature.ts).
+ */
+
+/** What a handler of {@link HerpAppInstance.onSettingsChanged} gets: which app and when, no value. */
+export type SettingsChangedHandler = (event: IAppSettingsChanged) => void | Promise<void>;
+
 type EventListener = {
     installed: (data: IAppInstallationResponse) => void,
+    settingsChanged: SettingsChangedHandler,
 }
 
 export { HerpAppConfiguration };
@@ -60,6 +75,7 @@ export default class HerpAppInstance {
         [K in keyof EventListener]?: Array<EventListener[K]>;
      } = {
         installed: [],
+        settingsChanged: [],
     }
 
     private _tasks: HerpAppTask<unknown>[] = [];
@@ -84,6 +100,7 @@ export default class HerpAppInstance {
         private _config: IApp,
         private _installationData: IAppInstallationData,
         private _publicPort?: number,
+        private _docs: IAppDocsDelivery = { images: [] },
     ) {
         this._fastify = Fastify({
             logger: false,
@@ -96,6 +113,12 @@ export default class HerpAppInstance {
 
         this._fastify.get('/install', (req, res) => {
             res.send(this._installationData);
+        });
+
+        // The readme and the documentation, for the page of the app in herp. Under /install and
+        // not /docs, so an app can still serve its own /docs (the gateway app does).
+        this._fastify.get('/install/docs', (req, res) => {
+            res.send(this._docs);
         });
 
         // Auto-registered health probe. Every app built on
@@ -121,6 +144,41 @@ export default class HerpAppInstance {
             this._emit("installed", data);
             res.send({});
         });
+
+        // The core says an admin saved the settings. The call is signed with the api key the app
+        // holds now. So the signature proves the caller knows that key, and a call signed with any
+        // other key is refused. It is not more than that. POST /install above takes new credentials
+        // without a check, so whoever can reach this port can hand over a key first and then sign
+        // with it. The answer goes out before the handlers run. The core does not wait for the
+        // app's work. A failing handler is the app's own business.
+        this._fastify.post<{Body: IAppSettingsChanged}>(APP_SETTINGS_CHANGED_PATH, (req, res) => {
+            if (!isSignedByCore({ method: req.method, url: req.url, headers: req.headers }, this._connector.config)) {
+                res.code(401).send({ reason: "unsigned" });
+                return;
+            }
+            const event: IAppSettingsChanged = { app: String(req.body?.app ?? this._config._hid), changedAt: String(req.body?.changedAt ?? new Date().toISOString()) };
+            res.code(204).send();
+            this._runSettingsChanged(event);
+        });
+    }
+
+    /**
+     * Run `handler` each time the core says an admin saved the settings of this app, for example to
+     * write a new config for a sidecar. The event carries no value. Read the values with
+     * {@link settings}. The core only tells a running app and does not try again, so read the
+     * settings at start as well. A handler that throws is logged. It never reaches the core.
+     */
+    public onSettingsChanged(handler: SettingsChangedHandler): void {
+        this.on("settingsChanged", handler);
+    }
+
+    /** Run every settings handler on its own. One that fails does not stop the next. */
+    private _runSettingsChanged(event: IAppSettingsChanged): void {
+        for (const handler of [...this._eventListeners.settingsChanged ?? []]) {
+            Promise.resolve()
+                .then(() => handler(event))
+                .catch((error: unknown) => console.error("A settings changed handler failed:", error));
+        }
     }
 
 
@@ -148,8 +206,8 @@ export default class HerpAppInstance {
 
         try {
             const result = await this._connector.rest.post("/apps/register", registration, {authentication: false});
-        } catch (e: any) {
-            if (e.response?.status === 409) {
+        } catch (e) {
+            if ((e as { response?: { status?: number } } | undefined)?.response?.status === 409) {
                 console.log(`Registration already done for ${registration.name}`);
                 return;
             }
@@ -228,6 +286,18 @@ export default class HerpAppInstance {
      */
     public file(data: Parameters<HerpAppFiles["park"]>[0], options: Parameters<HerpAppFiles["park"]>[1]) {
         return this.files.park(data, options);
+    }
+
+    /**
+     * The settings an admin set for this app in herp, with the plain value of each secret setting.
+     * Read from the core on every call (past the GET cache) and never kept here, so call it when you
+     * need the values. Keep them in memory only and never put them into the configuration: its
+     * `save()` writes them to config.json.
+     *
+     * @throws AppSettingsError when they cannot be read, `notInstalled` before the credentials arrived.
+     */
+    public settings<T extends object = Record<string, unknown>>(): Promise<T> {
+        return readOwnSettings<T>(this._connector);
     }
 
     /** Signed resume POST completing an async node execution (see

@@ -4,7 +4,7 @@ import HerpWebsocketApi from "./api/HerpWebsocketApi.js";
 import HerpFormCollaboration from "./HerpFormCollaboration.js";
 import { appSafeName } from "herp-types/utils";
 
-export type { RestCacheOptions, RestCallScope, RestReadOptions } from "./api/HerpRestApi.js";
+export type { RestCacheOptions, RestCallScope, RestGetOptions, RestReadOptions } from "./api/HerpRestApi.js";
 export type { ContentUpdateOptions } from "./HerpContent.js";
 import type { RestCacheOptions, RestCallScope } from "./api/HerpRestApi.js";
 export { currentTenant, runInTenant } from "./tenantScope.js";

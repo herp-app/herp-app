@@ -3,7 +3,7 @@ import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./HerpAppConfiguration.js";
-import HerpAppInstance, { DEFAULT_PUBLIC_PORT } from "./HerpAppInstance.js";
+import HerpAppInstance, { DEFAULT_PUBLIC_PORT, type SettingsChangedHandler } from "./HerpAppInstance.js";
 import * as Path from 'path';
 import * as Fs from 'fs';
 import { IncomingMessage, ServerResponse } from "http";
@@ -11,20 +11,26 @@ import HerpAppTask from "./HerpAppTask.js";
 import HerpAppNode from "./HerpAppNode.js";
 import HerpAppAddon from "./HerpAppAddon.js";
 import HerpAppUiAddon from "./HerpAppUiAddon.js";
-import { loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
+import { loadAppDocs, loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
 import { configurationPathOf } from "herp-types/app";
 import { userConnectorOf, type UserTokenSource } from "./userConnector.js";
+import { AppSettingsError, type AppSettingsErrorReason } from "./appSettings.js";
+import { sidecarAddress, type ISidecarAddress } from "./sidecars.js";
 
 /**
  * @file The app SDK's entry: HerpApp starts an app from its manifest, with its configuration, the
  * connector to the core with the credentials handed over at install, the listeners for the core
- * (routes, tasks, workflow nodes, widget bundles) and for the outside (publicRoutes), parked files
- * and addons. It gives a route or a node a connector acting as the user the core forwarded a token
- * for (`userConnector`, for an app granted actAsUser).
+ * (routes, tasks, workflow nodes, widget bundles, the readme and docs on `/install/docs`) and for
+ * the outside (publicRoutes), parked files and addons. It gives a route or a node a connector
+ * acting as the user the core forwarded a token for (`userConnector`, for an app granted
+ * actAsUser), reads the app's own settings with their secrets (`settings`) and runs a handler when
+ * an admin saved them (`onSettingsChanged`). It also says where a sidecar the core started for the
+ * app is reached (`sidecar`).
  */
 
 export { HerpAppConfiguration, HerpAppInstance, HerpAppUiAddon, HerpAppAddon, HerpAppNode };
-export type { UserTokenSource };
+export { AppSettingsError, sidecarAddress };
+export type { UserTokenSource, AppSettingsErrorReason, SettingsChangedHandler, ISidecarAddress };
 
 export interface IAppConfiguration<C = {}> {
     connection: ConnectionDetails;
@@ -214,7 +220,9 @@ export default class HerpApp<AppConfiguration = {}> {
                 ...appInformation,
             },
         installationData,
-        this._configuration.get().server.publicPort);
+        this._configuration.get().server.publicPort,
+        // Read at startup like the release images, so a broken readme or docs folder fails here.
+        loadAppDocs(this._manifest, workdir));
 
         // Handle after installation logic like saving api key and secret to config
         this._app.on("installed", (data) => {
@@ -286,6 +294,47 @@ export default class HerpApp<AppConfiguration = {}> {
         this._app.on("installed", () => run());
     }
 
+    /**
+     * The settings an admin set for this app in herp, with the plain value of each secret setting.
+     * Read them when you need them: every call asks the core. To act when an admin saves them, use
+     * {@link onSettingsChanged}. Keep the values in memory only, never in {@link configuration},
+     * because its `save()` writes config.json.
+     *
+     * @throws AppSettingsError when they cannot be read. `notInstalled` comes before the credentials
+     * arrived. The core marks the app installed before it starts the container, so a read in
+     * {@link onReady} works already at the first boot.
+     */
+    public settings<T extends object = Record<string, unknown>>(): Promise<T> {
+        return this._app.settings<T>();
+    }
+
+    /**
+     * Run `handler` each time an admin saves the settings of this app in herp, for example to write a
+     * new config for a sidecar into a shared volume. The core sends a signed call that the SDK checks
+     * with the app's own api key. It carries no value, so read them in the handler with
+     * {@link settings}. The core tells only a running app and does not try again, so read the
+     * settings at start as well. A handler that throws is logged and does not reach the core.
+     */
+    public onSettingsChanged(handler: SettingsChangedHandler): void {
+        this._app.onSettingsChanged(handler);
+    }
+
+    /**
+     * Where the sidecar `name` of this app is reached: its host, its port and a ready url. The core
+     * tells the app when it starts the container. Read it when you need it, it does not change while
+     * the app runs.
+     *
+     * @returns undefined when the core did not start the sidecar: an admin switched it off, the
+     * core does not run this app, or it runs as a local dev process. Fall back to a setting then.
+     * @throws Error when the manifest declares no sidecar with this name
+     */
+    public sidecar(name: string, env: Readonly<Record<string, string | undefined>> = process.env): ISidecarAddress | undefined {
+        if (!this._manifest.sidecars?.some((sidecar) => sidecar.name === name)) {
+            throw new Error(`The manifest declares no sidecar "${name}".`);
+        }
+        return sidecarAddress(name, env);
+    }
+
     public routes(register: (instance: FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger, FastifyTypeProvider>) => void) {
         this._app.fastify.register(function (instance, opts, done) {
 
@@ -345,7 +394,7 @@ export default class HerpApp<AppConfiguration = {}> {
         return this._app.file(data, options);
     }
 
-    public async addon(addon: HerpAppAddon, options?: any) {
+    public async addon(addon: HerpAppAddon, options?: Record<string, unknown>) {
         this._addons.set(addon.constructor.name, addon);
         await addon.register(this, options);
     }
