@@ -19,4 +19,21 @@ server, which holds the key.
 `GET /<prefix>/openapi.json` answers the OpenAPI document of the endpoints the caller may call.
 In herp, **API Gateway → API Docs** shows them in Swagger UI.
 
+## Files
+
+Files do not go through the prefix. They use the asset routes of herp on the same host, with the
+same api key:
+
+| Call | What it does |
+| --- | --- |
+| `POST https://<slug>.cloud.herp.app/api/assets` | Uploads a file. Multipart with `file`, `assetType` (the hid of the asset type) and an optional `meta` (JSON). Answers the new asset with its `_hid`. |
+| `GET https://<slug>.cloud.herp.app/api/assets/<hid>/blob` | Downloads the file. `Range` works. |
+
+To link a file to a record, upload it first and send its `_hid` in the asset field of the `POST`
+or `PATCH`. The user of the key needs the rights on the asset type.
+
+A large file streams through a connection of its own, by default up to 1 GiB, 4 at once and 30
+minutes per file. The herp Cloud plan can set other limits. A core without this channel carries at
+most 1 MiB per request.
+
 Back to the [start](../index.md).
