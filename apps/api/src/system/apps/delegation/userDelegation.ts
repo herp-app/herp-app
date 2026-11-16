@@ -7,6 +7,7 @@ import * as Configs from "../../../serverconfig/index.js";
 import AppService from "../AppService.js";
 import UserService from "../../user/UserService.js";
 import NotFoundError from "../../systemLogMessages/NotFoundError.js";
+import { appUserEmail } from '../model/appUser.js';
 
 /**
  * @file Delegated user tokens: an app whose manifest asks for actAsUser, granted by the operator at
@@ -18,8 +19,8 @@ import NotFoundError from "../../systemLogMessages/NotFoundError.js";
  * Not bound: the tenant (x-tenant stays the caller's choice — tenants are no security boundary).
  * Known limit: workflows a delegated request starts (manual trigger, content events) run as the
  * full user (Engine._resolveUser), without the acting-app cap, and their app nodes get fresh node
- * tokens (timeout + 60 s, at most an hour); workflows are configured by administrators, not apps —
- * parked in notes/ENHANCEMENT.md.
+ * tokens (timeout + 60 s, at most an hour). This is accepted, because workflows are configured by
+ * administrators, not by apps.
  */
 
 /** Seconds a token the app proxy forwards with a request lives. */
@@ -43,11 +44,6 @@ export type DelegationRefusal = "unsigned" | "invalid" | "not-an-app" | "other-a
 export type DelegationResult =
     | { user: User; /** signer record hid */ app: string; /** token exp, epoch seconds */ expiresAt: number }
     | { refusal: DelegationRefusal; status: 401 | 403 };
-
-/** The address of an app's service user, as the install creates it (performInstall). */
-export function appUserEmail(appName: string): string {
-    return `${appName}@herp.app`;
-}
 
 /** Whether a user is an app's service user (userType `app`) rather than a person. */
 export function isAppServiceUser(user: User): boolean {

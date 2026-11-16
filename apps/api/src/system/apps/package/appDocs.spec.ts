@@ -4,7 +4,7 @@ import type { IAppDocs } from 'herp-types';
 import type { IAppFile } from 'herp-types/app';
 import { APP_HID, IMAGE, WORKDIR, packageImage } from '../../../../test/appsHarness.js';
 import type App from '../model/App.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppError from '../AppError.js';
 import { getAppDocs } from './appDocs.js';
 

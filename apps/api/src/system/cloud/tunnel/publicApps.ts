@@ -1,8 +1,8 @@
 import type { ICloudFeatures } from 'herp-types/cloud';
 import { cloudAppFeature } from 'herp-types/cloud';
 import { appSafeName } from 'herp-types/utils';
-import { findPublicApiApp } from '../../apps/model/publicApiPrefix.js';
-import type { IPublicApiCandidate } from '../../apps/model/publicApiPrefix.js';
+import { findPublicApiApp } from '../../apps/ingress/publicApiPrefix.js';
+import type { IPublicApiCandidate } from '../../apps/ingress/publicApiPrefix.js';
 import type { ICloudPublicApp } from './CloudEnvelopeHandler.js';
 
 /**

@@ -9,6 +9,7 @@ import ValidationError from '../../schemas/ValidationError.js';
 import { getFieldInstance } from '../../fields/fields/index.js';
 import { getSecretsConfig } from '../../../serverconfig/index.js';
 import AppError from '../AppError.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file The intake of an app's settings schema: the manifest's `settings` block turned into complete
@@ -113,7 +114,7 @@ function normalise(key: string, definition: unknown, path: string, app: Settings
     try {
         getFieldInstance(result as unknown as IFields);
     } catch (e) {
-        throw refused(path, e instanceof ValidationError ? e.errorText : e instanceof Error ? e.message : String(e));
+        throw refused(path, e instanceof ValidationError ? e.errorText : errorMessage(e));
     }
     return result;
 }

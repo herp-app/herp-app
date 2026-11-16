@@ -12,6 +12,7 @@ import AppError from '../AppError.js';
 import { readFromEndpoint, readManifestFromImage } from './installationSource.js';
 import { selectReleases } from './appReleases.js';
 import { consoleWarn } from '../../utils/helper.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file The readme, the documentation and the release note of the running version, for the page of
@@ -301,7 +302,7 @@ function releaseImages(
         try {
             images.push({ ...validateReleaseImage(ref, base64Of(file), `${source}:${ref}`), path: scopedImagePath('release', ref) });
         } catch (e) {
-            consoleWarn(`${source}: release-note image "${ref}" was dropped. ${e instanceof Error ? e.message : String(e)}`);
+            consoleWarn(`${source}: release-note image "${ref}" was dropped. ${errorMessage(e)}`);
         }
     }
     return images;
@@ -317,7 +318,7 @@ function docImage(scoped: string, ref: string, file: IAppFile | undefined, sourc
         const image = validateReleaseImage(ref, base64Of(file), `${source}:${scoped}`, 'documentation image', MAX_DOC_IMAGE_BYTES);
         return { ...image, path: scoped };
     } catch (e) {
-        consoleWarn(`${source}: documentation image "${scoped}" was dropped. ${e instanceof Error ? e.message : String(e)}`);
+        consoleWarn(`${source}: documentation image "${scoped}" was dropped. ${errorMessage(e)}`);
         return undefined;
     }
 }
@@ -346,7 +347,7 @@ function packageError<T>(read: () => T): T {
     try {
         return read();
     } catch (e) {
-        throw new AppError('badData', e instanceof Error ? e.message : String(e));
+        throw new AppError('badData', errorMessage(e));
     }
 }
 

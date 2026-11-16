@@ -9,7 +9,7 @@ import CoreIdentityService from './CoreIdentityService.js';
 import MigrationService from '../migrations/MigrationService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../apps/runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../test/FakeContainerRuntime.js';
 
 // Each test works on a fresh, un-inited instance — identity is boot-state, and the tests are the boots.
 // @ts-ignore

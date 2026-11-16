@@ -17,10 +17,11 @@ import FilterService from '../system/filters/FilterService.js';
 import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
 import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
-import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
-import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
+import type { AppInstallDocument } from '../system/apps/live/AppInstallDocument.js';
+import AppInstallDocumentService from '../system/apps/live/AppInstallDocument.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import UserService from '../system/user/UserService.js';
+import { appUserEmail } from '../system/apps/model/appUser.js';
 
 /**
  * @file Resolver of apps: lists and reads installed apps and their readme and documentation,
@@ -163,7 +164,7 @@ class AppResolver {
      * @return {*}  {Promise<App>}
      * @memberof AppResolver
      */
-    public async getServiceById(id: string, user: User): Promise<(Partial<IApp> & { _can: IAppCapabilities }) | undefined> {
+    public async getAppById(id: string, user: User): Promise<(Partial<IApp> & { _can: IAppCapabilities }) | undefined> {
         const roles = await user.getRoles();
         const permissionService = PermissionService.getInstance();
 
@@ -392,11 +393,11 @@ class AppResolver {
      * @param {User} user
      * @memberof AppResolver
      */
-    public async startService(id: string, user: User) {
+    public async startApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionTasks, roles);
 
-        return (await AppService.getInstance().startService(id)).cloneValues();
+        return (await AppService.getInstance().startApp(id)).cloneValues();
     }
 
     /**
@@ -406,11 +407,11 @@ class AppResolver {
      * @param {User} user
      * @memberof AppResolver
      */
-    public async stopService(id: string, user: User) {
+    public async stopApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionTasks, roles);
 
-        return (await AppService.getInstance().stopService(id)).cloneValues();
+        return (await AppService.getInstance().stopApp(id)).cloneValues();
     }
 
     /**
@@ -420,11 +421,11 @@ class AppResolver {
      * @param {User} user
      * @memberof AppResolver
      */
-    public async restartService(id: string, user: User) {
+    public async restartApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionTasks, roles);
 
-        return (await AppService.getInstance().restartService(id)).cloneValues();
+        return (await AppService.getInstance().restartApp(id)).cloneValues();
     }
 
     /**
@@ -433,11 +434,11 @@ class AppResolver {
      * Install-level, not task-level: unlike a restart this brings whatever the tag holds *now* to
      * execution, which is the same trust decision installing is.
      */
-    public async redeployService(id: string, user: User) {
+    public async redeployApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().redeployService(id);
+        return await AppService.getInstance().redeployApp(id);
     }
 
     /**
@@ -510,21 +511,21 @@ class AppResolver {
      *
      * Same gate as installing: granting and revoking an app's access are the same decision.
      */
-    public async uninstallService(id: string, user: User) {
+    public async uninstallApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().uninstallService(id);
+        return await AppService.getInstance().uninstallApp(id);
     }
 
     /**
      * Remove a not-installed app's record from the list.
      */
-    public async removeService(id: string, user: User) {
+    public async removeApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        await AppService.getInstance().removeService(id);
+        await AppService.getInstance().removeApp(id);
         return { removed: true };
     }
 
@@ -672,7 +673,7 @@ class AppResolver {
         }
         // The app's user is the one the installation's exact lookup finds — none when the address
         // is held twice, which the installation refuses too.
-        const appUser = await UserService.getInstance().getUserByEmail(`${app.name}@herp.app`).catch(() => undefined);
+        const appUser = await UserService.getInstance().getUserByEmail(appUserEmail(app.name)).catch(() => undefined);
         if (!appUser || appUser._hid.toString() !== user._hid.toString()) {
             return { refused: 'identity' };
         }

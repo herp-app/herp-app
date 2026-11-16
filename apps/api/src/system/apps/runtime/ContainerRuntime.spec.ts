@@ -1,4 +1,4 @@
-import FakeContainerRuntime from "./FakeContainerRuntime.js";
+import FakeContainerRuntime from "../../../../test/FakeContainerRuntime.js";
 import NoneContainerRuntime from "./NoneContainerRuntime.js";
 import DockerContainerRuntime from "./DockerContainerRuntime.js";
 import ContainerRuntimeService, { createContainerRuntime } from "./ContainerRuntimeService.js";

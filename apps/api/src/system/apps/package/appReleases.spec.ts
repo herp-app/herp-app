@@ -1,6 +1,11 @@
 import type { IAppRelease } from 'herp-types';
 import { parseAppRelease, selectReleases } from './appReleases.js';
 
+/**
+ * @file Tests the release notes of an app: how one release file is read, and which releases are
+ * picked for a range of versions.
+ */
+
 
 describe('parseAppRelease', () => {
 

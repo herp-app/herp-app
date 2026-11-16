@@ -3,9 +3,10 @@ import type { IAppManifest, IAppSidecarContainer } from 'herp-types';
 import AppError from '../AppError.js';
 import { sidecarBlockOf } from 'herp-types/app';
 import { readManifestFromImage } from '../package/installationSource.js';
-import { deployApp, deploymentOnHost, sameSidecarBlock, sidecarBlockOfRecord } from './sidecars.js';
+import { deployApp, deploymentOnHost, sameSidecarBlock, sidecarBlockOfRecord } from '../sidecars/sidecars.js';
 import { declaredSettingsSchema, putSettingsSchemaInForce } from '../settings/settingsSchema.js';
-import { announceAppState } from '../model/appState.js';
+import { announceAppState } from '../live/appState.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Rebuild the image under the same tag, redeploy, watch it run — the developer's loop.
@@ -61,7 +62,7 @@ export async function redeployApp(service: AppService, id: string): Promise<{ co
         throw new AppError(
             'badData',
             `The manifest of ${String(app.values.image ?? 'the image')} cannot be read, so its version cannot be checked — `
-            + `nothing was redeployed. ${error instanceof Error ? error.message : String(error)}`,
+            + `nothing was redeployed. ${errorMessage(error)}`,
         );
     }
     const packaged = manifest.version ?? '';

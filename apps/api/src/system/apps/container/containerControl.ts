@@ -2,10 +2,10 @@ import type { IAppLogLine, IAppManifestSidecar, IAppSidecarContainer } from 'her
 import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import AppError from '../AppError.js';
-import { announceAppState } from '../model/appState.js';
+import { announceAppState } from '../live/appState.js';
 import { logTimeToSeconds } from '../runtime/demuxLogs.js';
 import { ContainerState } from '../runtime/ContainerRuntime.js';
-import { SIDECAR_FAILED_STATUS, isOptionalSidecar, reportOptionalSidecar, reportSidecarRunsAgain, waitForRegistration } from './sidecars.js';
+import { SIDECAR_FAILED_STATUS, isOptionalSidecar, reportOptionalSidecar, reportSidecarRunsAgain, waitForRegistration } from '../sidecars/sidecars.js';
 
 /**
  * @file Steering the container of an app the core runs: start, stop, restart, what state it is
@@ -227,8 +227,8 @@ async function steerAppAndSidecars(service: AppService, app: App, containerId: s
 }
 
 /**
- * Run a lifecycle op on the app and its sidecars, then persist the freshly inspected states onto
- * the ledger. The states are written also when the op failed, so the record says what really runs.
+ * Run a lifecycle op on the app and its sidecars, then write the freshly inspected states onto
+ * the app record. The states are written also when the op failed, so the record says what really runs.
  */
 async function controlContainer(service: AppService, id: string, op: LifecycleOp): Promise<App> {
     const { app, containerId } = requireManagedContainer(service, id);

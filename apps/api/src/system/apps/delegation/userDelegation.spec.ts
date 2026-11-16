@@ -9,11 +9,11 @@ import TestSetup from "../../../../test/TestSetup.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import * as Configs from "../../../serverconfig/index.js";
 import AppService from "../AppService.js";
+import { appUserEmail } from "../model/appUser.js";
 import UserService from "../../user/UserService.js";
 import NotFoundError from "../../systemLogMessages/NotFoundError.js";
 import {
     appOfServiceUser,
-    appUserEmail,
     delegatedUser,
     isGranted,
     mintUserToken,

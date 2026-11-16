@@ -13,7 +13,7 @@ import {
 } from '../../../../test/appsHarness.js';
 import type { IApp, IAppNodeEndpoint } from '../model/App.js';
 import { AppNode } from '../../workflows/engine/nodes/AppNode.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';

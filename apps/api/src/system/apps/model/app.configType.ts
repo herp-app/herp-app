@@ -1,16 +1,16 @@
 import { configTypeInfo, defineConfigType } from "../../configTypes/defineConfigType.js";
 
 /**
- * @file App as a registered configuration type: the app record, the half of an app that travels with
- * the configuration tree, filed as `system/apps/<name>.app.yml` and written by persistApp through
- * ConfigurationDAO (`dao`, read through ConfigurationService by AppService.init). Linkable,
- * capture and folder come from its herp-types CONFIG_TYPES row: linkable true — `resolve` hands a
- * record out, merged with this installation's instance as AppService holds it; `"never"` — a capture
- * skips it and an app may not ship one (validateAppConfigurations). The one `dao` type the Resolver
- * caches, so `cache` has to say so: without it a resolved app would be looked up anew on every call
- * and a primed one refused. Never reloaded (its lifecycle slot): AppService keeps its registry current
- * at every write and owns appInstance and appSettings (LIFECYCLE_OWNERS). Pure: the schema class and
- * AppService are reached lazily.
+ * @file Registers the app record as a configuration type. The record is the half of an app that
+ * travels with the configuration tree. Its file is `system/apps/<name>.app.yml`.
+ *
+ * - Written by `persistApp` through ConfigurationDAO, read by `AppService.init`.
+ * - Linkable: `resolve` returns the record, merged with the instance of this installation.
+ * - Never captured, and an app may not ship one (validateAppConfigurations).
+ * - Cached by the Resolver. It is the only `dao` type that is, so `cache` must be set here.
+ * - Never reloaded: AppService keeps its list current at every write. It also owns appInstance
+ *   and appSettings (LIFECYCLE_OWNERS).
+ * - The schema class and AppService are imported only when they are needed.
  */
 
 export const appConfigType = defineConfigType({

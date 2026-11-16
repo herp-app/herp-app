@@ -6,6 +6,7 @@ import AppError from '../AppError.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import _ from 'lodash';
+import { appUserEmail } from '../model/appUser.js';
 
 /** What an app is allowed to change about itself by registering again. Everything outside this
  *  list belongs to the operator or to the core's own bookkeeping. */
@@ -133,7 +134,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
     // signature anybody who reaches this endpoint could move the app to another host, so the
     // core would send node calls, its users' requests and acting tokens there, or change the
     // node paths the core calls.
-    if (existing.values.installed && signedBy !== `${existing.values.name}@herp.app`) {
+    if (existing.values.installed && signedBy !== appUserEmail(existing.values.name)) {
         throw new AppError('unauthorized', `"${existing.values.name}" is installed: it can only register again signed with its own api key.`);
     }
 

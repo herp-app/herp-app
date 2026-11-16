@@ -8,7 +8,7 @@ import MigrationTracker from '../../migrations/MigrationTracker.js';
 import { appConfigurationChanges } from './appConfigurationChanges.js';
 
 /**
- * The question an operator asks of an update: not "what does this package contain" but "what does
+ * @file Tests what an update changes on this instance. The question an operator asks of an update: not "what does this package contain" but "what does
  * it do to my instance". An app ships its bundle as state, so on the second install almost
  * nothing in it is a change — and a review that cannot say which is no review at all.
  *

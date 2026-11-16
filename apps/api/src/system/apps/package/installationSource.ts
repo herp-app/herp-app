@@ -8,6 +8,7 @@ import type { IContainerRuntime } from '../runtime/ContainerRuntime.js';
 import { AppInstallSchema } from '../model/AppInstallSchema.js';
 import AppError from '../AppError.js';
 import { consoleWarn } from '../../utils/helper.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Where the core gets an app's installation data from.
@@ -131,7 +132,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
         try {
             icon = validateAppIcon(Path.posix.basename(candidate), base64, `${image}:${candidate}`);
         } catch (e) {
-            throw new AppError('badData', e instanceof Error ? e.message : String(e));
+            throw new AppError('badData', errorMessage(e));
         }
         break;
     }
@@ -166,7 +167,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
         try {
             releaseImages.push(validateReleaseImage(ref, base64, `${image}:${ref}`));
         } catch (e) {
-            consoleWarn(`${image}: release-note image "${ref}" was dropped — ${e instanceof Error ? e.message : String(e)}`);
+            consoleWarn(`${image}: release-note image "${ref}" was dropped — ${errorMessage(e)}`);
         }
     }
 
@@ -207,7 +208,7 @@ function validate(data: unknown): IInstallationRead {
     try {
         assertSidecarBlock(valid.value as { sidecars?: unknown; volumes?: unknown }, 'the install answer of the app');
     } catch (e) {
-        throw new AppError('badData', e instanceof Error ? e.message : String(e));
+        throw new AppError('badData', errorMessage(e));
     }
 
     // Manifest, icon and note images travel alongside the installation, never inside it: identity
@@ -224,7 +225,7 @@ function validate(data: unknown): IInstallationRead {
         try {
             icon = validateAppIcon(rawIcon.filename, rawIcon.content, 'the app\'s install answer');
         } catch (e) {
-            throw new AppError('badData', e instanceof Error ? e.message : String(e));
+            throw new AppError('badData', errorMessage(e));
         }
     }
 
@@ -240,7 +241,7 @@ function validate(data: unknown): IInstallationRead {
             try {
                 releaseImages.push(validateReleaseImage(raw.path, raw.content, 'the app\'s install answer'));
             } catch (e) {
-                consoleWarn(`Release-note image "${raw.path}" was dropped — ${e instanceof Error ? e.message : String(e)}`);
+                consoleWarn(`Release-note image "${raw.path}" was dropped — ${errorMessage(e)}`);
             }
         }
     }

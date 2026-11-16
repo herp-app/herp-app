@@ -26,7 +26,8 @@ import {
 import ContentResolver from "../../resolvers/ContentResolver.js";
 import CoreUpdateResolver from "../../resolvers/CoreUpdateResolver.js";
 import AppService from "../apps/AppService.js";
-import { appUserEmail, mintUserToken } from "../apps/delegation/userDelegation.js";
+import { mintUserToken } from "../apps/delegation/userDelegation.js";
+import { appUserEmail } from "../apps/model/appUser.js";
 import UserService from "../user/UserService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { getHid } from "../utils/helper.js";

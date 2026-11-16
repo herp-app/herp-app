@@ -6,7 +6,8 @@ import { APP_SETTINGS_CHANGED_PATH } from 'herp-types';
 import { coreSignatureHeader, coreSigningString } from 'herp-types/utils';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import UserService from '../../user/UserService.js';
-import { appUserEmail } from '../delegation/userDelegation.js';
+import { appUserEmail } from '../model/appUser.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Tell a running app that an admin saved its settings, so it can act at once (for example
@@ -66,7 +67,7 @@ function reasonOf(error: unknown): string {
         }
         return error.response ? `it answered with HTTP ${error.response.status}` : `it did not answer (${error.code ?? error.message})`;
     }
-    return error instanceof Error ? error.message : String(error);
+    return errorMessage(error);
 }
 
 /**

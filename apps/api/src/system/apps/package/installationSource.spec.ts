@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import Axios from 'axios';
 import { IMAGE, packageImage } from '../../../../test/appsHarness.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppError from '../AppError.js';
 import { readFromEndpoint, readFromImage } from './installationSource.js';
 

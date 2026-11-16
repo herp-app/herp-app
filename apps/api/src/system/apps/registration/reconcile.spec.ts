@@ -11,7 +11,7 @@ import {
     stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, watchAppStates, writeCredentialsFile as writeCredentials,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import type App from '../model/App.js';
 import AppSchema from '../model/AppSchema.js';
@@ -69,7 +69,7 @@ describe('boot reconcile', () => {
         const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 0);
         const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
 
-        await app.reconcileServices();
+        await app.reconcileApps();
 
         expect(createUser).toHaveBeenCalledTimes(1);
         const values = app.getAppById(id).values;
@@ -166,7 +166,7 @@ describe('boot reconcile', () => {
 
         // No candidate registration — the broken-image case. The loop swallows the
         // failure; the marker must NOT advance, so the next sweep tries again.
-        await app.reconcileServices();
+        await app.reconcileApps();
 
         expect(versions.get('shipping-svc')).toBe('1.0.0');
         expect(String(app.getAppById(id).values.containerId ?? '')).toBe('');
@@ -187,7 +187,7 @@ describe('boot reconcile', () => {
         const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 0);
         const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
 
-        await app.reconcileServices();
+        await app.reconcileApps();
 
         expect(createUser).toHaveBeenCalledTimes(1);
         expect(String(app.getAppById(id).values.installedVersion)).toBe('1.0.0');
@@ -259,7 +259,7 @@ describe('boot reconcile', () => {
         const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
 
         // In sync, container gone, image still the installed version — brought back.
-        await app.reconcileServices();
+        await app.reconcileApps();
         const started = app.getAppById(id).values;
         expect(runtime.getContainer(String(started.containerId))?.spec.name).toBe('shipping-svc');
 
@@ -267,7 +267,7 @@ describe('boot reconcile', () => {
         await runtime.remove(String(started.containerId));
         started.containerId = '';
         packaged({ version: '1.4.0' });
-        await app.reconcileServices();
+        await app.reconcileApps();
         expect(String(app.getAppById(id).values.containerId ?? '')).toBe('');
 
         countUsers.mockRestore();
@@ -281,11 +281,11 @@ describe('boot reconcile', () => {
         writeCredentialsFile();
         const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
 
-        await app.reconcileServices();
+        await app.reconcileApps();
         expect(appStates()).toEqual([id]);
 
         // The container runs now: a second reconcile has nothing to change.
-        await app.reconcileServices();
+        await app.reconcileApps();
         expect(appStates()).toEqual([id]);
 
         countUsers.mockRestore();
@@ -296,7 +296,7 @@ describe('boot reconcile', () => {
         const { versions, restore } = trackerStub();
         const { app, id } = await deployedRecord();
 
-        await app.reconcileServices();
+        await app.reconcileApps();
 
         expect(app.getAppById(id).values.containerId).toBeTruthy();
         expect(appStates()).toEqual([id]);
@@ -317,7 +317,7 @@ describe('boot reconcile', () => {
         const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
         const systemLog = test.spy(SystemLogMessageService.getInstance(), 'log').mockImplementation(() => ({} as never));
 
-        await app.reconcileServices();
+        await app.reconcileApps();
 
         expect(createUser).not.toHaveBeenCalled();
         expect(String(app.getAppById(id).values.containerId ?? '')).toBe('');
@@ -336,7 +336,7 @@ describe('boot reconcile', () => {
         nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, reconcileOnBoot: false });
         const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
 
-        await app.reconcileServices();
+        await app.reconcileApps();
 
         expect(createUser).not.toHaveBeenCalled();
         createUser.mockRestore();

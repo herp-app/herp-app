@@ -13,7 +13,8 @@ import { counterConfigType } from '../../counters/counter.configType.js';
 import FieldSerial from '../../fields/fields/FieldSerial.js';
 import MigrationService from '../../migrations/MigrationService.js';
 import type AppService from '../AppService.js';
-import { reapplyConfiguration } from '../install/reapplyConfiguration.js';
+import { installationChecksum, type IAppInstallation } from '../package/consent.js';
+import { reapplyConfiguration } from './reapplyConfiguration.js';
 import { validateAppConfigurations } from './validateAppConfigurations.js';
 
 /**
@@ -61,11 +62,11 @@ describe('validateAppConfigurations — a counter that holds numbers without a d
 
     /** The drift repair of an installed app delivering `configurations`, its package matching the consent. */
     const reapply = (configurations: Array<Delivered>) => {
-        const app = { name: 'pricing.herp.app', values: { installed: true, installationChecksum: 'a'.repeat(64), version: '1.0.0' } };
+        const data = { configurations } as unknown as IAppInstallation;
+        const app = { name: 'pricing.herp.app', values: { installed: true, installationChecksum: installationChecksum(data, '1.0.0'), version: '1.0.0' } };
         const service = {
             requireAppById: () => app,
-            readInstallation: async () => ({ data: { configurations } }),
-            matchesInstallationChecksum: () => true,
+            readInstallation: async () => ({ data }),
         } as unknown as AppService;
         return reapplyConfiguration(service, 'App.6ae270338c259e6c2df1b7ff');
     };

@@ -275,9 +275,9 @@ describe('Test AppResolver', () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("App", ["task"]),
             ]));
-            const startMock = jest.spyOn(AppService.getInstance(), 'startService');
-            const stopMock = jest.spyOn(AppService.getInstance(), 'stopService');
-            const restartMock = jest.spyOn(AppService.getInstance(), 'restartService');
+            const startMock = jest.spyOn(AppService.getInstance(), 'startApp');
+            const stopMock = jest.spyOn(AppService.getInstance(), 'stopApp');
+            const restartMock = jest.spyOn(AppService.getInstance(), 'restartApp');
             //@ts-ignore
             startMock.mockReturnValue(Promise.resolve({ cloneValues: jest.fn() }));
             //@ts-ignore
@@ -285,9 +285,9 @@ describe('Test AppResolver', () => {
             //@ts-ignore
             restartMock.mockReturnValue(Promise.resolve({ cloneValues: jest.fn() }));
 
-            await AppResolver.getInstance().startService('id.1', user);
-            await AppResolver.getInstance().stopService('id.1', user);
-            await AppResolver.getInstance().restartService('id.1', user);
+            await AppResolver.getInstance().startApp('id.1', user);
+            await AppResolver.getInstance().stopApp('id.1', user);
+            await AppResolver.getInstance().restartApp('id.1', user);
 
             expect(startMock).toHaveBeenCalledTimes(1);
             expect(stopMock).toHaveBeenCalledTimes(1);
@@ -301,7 +301,7 @@ describe('Test AppResolver', () => {
 
             expect.assertions(1);
             try {
-                await AppResolver.getInstance().startService('id.1', user);
+                await AppResolver.getInstance().startApp('id.1', user);
             } catch (e) {
                 expect(e).toBeInstanceOf(PermissionError);
             }
@@ -357,9 +357,9 @@ describe('Test AppResolver', () => {
                 jest.spyOn(service, 'installApp'),
                 jest.spyOn(service, 'updateApp'),
                 jest.spyOn(service, 'getInstallInfo'),
-                jest.spyOn(service, 'uninstallService'),
+                jest.spyOn(service, 'uninstallApp'),
                 jest.spyOn(service, 'addManagedApp'),
-                jest.spyOn(service, 'startService'),
+                jest.spyOn(service, 'startApp'),
                 jest.spyOn(service, 'getApps'),
                 jest.spyOn(service, 'getSettings'),
                 jest.spyOn(service, 'setSettings'),
@@ -369,9 +369,9 @@ describe('Test AppResolver', () => {
             await expect(resolver.installApp('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
             await expect(resolver.updateApp('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
             await expect(resolver.getInstallInfos('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
-            await expect(resolver.uninstallService('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.uninstallApp('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
             await expect(resolver.addManagedApp({ image: 'img', name: 'svc' }, acting)).rejects.toBeInstanceOf(PermissionError);
-            await expect(resolver.startService('id.1', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.startApp('id.1', acting)).rejects.toBeInstanceOf(PermissionError);
             await expect(resolver.getApps({ user: acting })).rejects.toBeInstanceOf(PermissionError);
             // An acting app holds no App settings right, even when the administrator acts through it.
             await expect(resolver.getSettings('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
@@ -405,24 +405,24 @@ describe('Test AppResolver', () => {
         });
 
         it('tells an administrator both', async () => {
-            const app = await AppResolver.getInstance().getServiceById(appId(), test.createUser(ContentGenerator.users.user()));
+            const app = await AppResolver.getInstance().getAppById(appId(), test.createUser(ContentGenerator.users.user()));
             expect(app?._can).toEqual({ settings: true, logs: true });
         });
 
         it('tells a reader with neither right neither', async () => {
-            const app = await AppResolver.getInstance().getServiceById(appId(), reader(['read']));
+            const app = await AppResolver.getInstance().getAppById(appId(), reader(['read']));
             expect(app?._can).toEqual({ settings: false, logs: false });
         });
 
         it('tells each right on its own', async () => {
-            const withSettings = await AppResolver.getInstance().getServiceById(appId(), reader(['read', 'settings']));
-            const withLogs = await AppResolver.getInstance().getServiceById(appId(), reader(['read', 'logs']));
+            const withSettings = await AppResolver.getInstance().getAppById(appId(), reader(['read', 'settings']));
+            const withLogs = await AppResolver.getInstance().getAppById(appId(), reader(['read', 'logs']));
             expect(withSettings?._can).toEqual({ settings: true, logs: false });
             expect(withLogs?._can).toEqual({ settings: false, logs: true });
         });
 
         it('carries nothing for an app that does not exist', async () => {
-            expect(await AppResolver.getInstance().getServiceById('App.000000000000000000000000', reader(['read']))).toBeUndefined();
+            expect(await AppResolver.getInstance().getAppById('App.000000000000000000000000', reader(['read']))).toBeUndefined();
         });
     });
 

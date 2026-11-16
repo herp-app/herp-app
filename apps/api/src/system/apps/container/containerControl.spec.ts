@@ -12,7 +12,7 @@ import {
     stubInstallUsers, watchAppStates, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
@@ -69,18 +69,18 @@ describe('container control', () => {
     it('starts, stops and restarts the container and persists the status', async () => {
         const { app, id } = await install();
 
-        expect((await app.stopService(id)).containerStatus).toBe('exited');
-        expect((await app.startService(id)).containerStatus).toBe('running');
-        expect((await app.restartService(id)).containerStatus).toBe('running');
+        expect((await app.stopApp(id)).containerStatus).toBe('exited');
+        expect((await app.startApp(id)).containerStatus).toBe('running');
+        expect((await app.restartApp(id)).containerStatus).toBe('running');
     });
 
     it('announces each start, stop and restart with app:state', async () => {
         const { app, id } = await install();
         const before = appStates().length;
 
-        await app.stopService(id);
-        await app.startService(id);
-        await app.restartService(id);
+        await app.stopApp(id);
+        await app.startApp(id);
+        await app.restartApp(id);
 
         expect(appStates().slice(before)).toEqual([id, id, id]);
     });
@@ -125,6 +125,6 @@ describe('container control', () => {
     it('refuses lifecycle control on a non-managed app', async () => {
         const app = AppService.getInstance();
         const registered = await app.registerApp(registration('127.0.0.1:6100'));
-        await expect(app.startService(registered._hid.toString())).rejects.toBeInstanceOf(AppError);
+        await expect(app.startApp(registered._hid.toString())).rejects.toBeInstanceOf(AppError);
     });
 });

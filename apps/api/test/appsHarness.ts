@@ -8,7 +8,7 @@ import type { IAppFile } from 'herp-types/app';
 import type { IApp } from '../src/system/apps/model/App.js';
 import AppService from '../src/system/apps/AppService.js';
 import ContainerRuntimeService from '../src/system/apps/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../src/system/apps/runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from './FakeContainerRuntime.js';
 import MigrationService from '../src/system/migrations/MigrationService.js';
 import UserService from '../src/system/user/UserService.js';
 import EventLogService from '../src/system/eventLogs/EventLogService.js';

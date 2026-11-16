@@ -4,14 +4,15 @@ import type { IAppLogLine } from "herp-types";
 import type { ContainerInfo, ContainerSpec, IContainerLogsOptions, IContainerRuntime, IReadFilesOptions, RemoteDigest } from "./ContainerRuntime.js";
 import { ContainerState } from "./ContainerRuntime.js";
 import AppError from "../AppError.js";
-import { readImageArchive } from "./readImageArchive.js";
+import { readImageArchive } from "./image/readImageArchive.js";
 import type { IContainerCloneOverrides } from "./containerClone.js";
 import { deriveCreateOptions } from "./containerClone.js";
 import { connectExtraNetworks, connectSpecNetworks, ensureDockerNetwork, removeDockerNetwork } from "./containerNetworks.js";
-import type { IImageReference } from "./imageReference.js";
-import { parseImageReference } from "./imageReference.js";
-import { headManifestDigest } from "./registryClient.js";
+import type { IImageReference } from "./image/imageReference.js";
+import { parseImageReference } from "./image/imageReference.js";
+import { headManifestDigest } from "./image/registryClient.js";
 import { demuxLogs } from "./demuxLogs.js";
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file The container runtime over a real docker daemon: pull, read files out of an image without
@@ -156,7 +157,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         try {
             reference = parseImageReference(image);
         } catch (error) {
-            return { kind: "unknown", reason: error instanceof Error ? error.message : String(error) };
+            return { kind: "unknown", reason: errorMessage(error) };
         }
         return headManifestDigest(reference);
     }
@@ -187,7 +188,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             if (error instanceof AppError) {
                 throw error;
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not read ${image}: ${message}`);
         } finally {
             await container?.remove({ force: true }).catch(() => undefined);
@@ -252,7 +253,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 // Don't leave a created-but-unstarted container behind on a start failure.
                 await container.remove({ force: true }).catch(() => undefined);
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not run ${spec.image}: ${message}`);
         }
     }
@@ -262,7 +263,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         try {
             source = await this._docker.getContainer(sourceContainerId).inspect();
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not inspect ${sourceContainerId} to derive a container from it: ${message}`);
         }
 
@@ -278,7 +279,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             if (container) {
                 await container.remove({ force: true }).catch(() => undefined);
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not run ${overrides.image} derived from ${sourceContainerId}: ${message}`);
         }
     }
@@ -317,7 +318,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 labels: info.Config?.Labels ?? undefined,
             };
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not inspect ${containerId}: ${message}`);
         }
     }
@@ -339,7 +340,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             });
             return demuxLogs(raw);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not read logs of ${containerId}: ${message}`);
         }
     }
@@ -348,7 +349,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         try {
             await ensureDockerNetwork(this._docker, name);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not create the network ${name}: ${message}`);
         }
     }
@@ -357,7 +358,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         try {
             await removeDockerNetwork(this._docker, name);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not remove the network ${name}: ${message}`);
         }
     }
@@ -370,7 +371,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             if (statusCode(error) === 304) {
                 return;
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Container operation on ${containerId} failed: ${message}`);
         }
     }

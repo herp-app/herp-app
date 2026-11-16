@@ -12,7 +12,7 @@ import {
     stubInstallUsers, watchAppStates, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
@@ -79,7 +79,7 @@ describe('redeploying an app', () => {
         const { app, id } = await install();
         const before = String(app.getAppById(id).values.containerId);
 
-        const { containerId } = await app.redeployService(id);
+        const { containerId } = await app.redeployApp(id);
 
         expect(containerId).not.toBe(before);
         expect(runtime.getContainer(before)).toBeUndefined();
@@ -95,12 +95,12 @@ describe('redeploying an app', () => {
         const { app, id } = await install();
         const before = appStates().length;
 
-        await app.redeployService(id);
+        await app.redeployApp(id);
         expect(appStates().slice(before)).toEqual([id]);
 
         const originalRun = runtime.run.bind(runtime);
         runtime.run = async () => { throw new AppError('runtimeError', 'no disk left'); };
-        await expect(app.redeployService(id)).rejects.toThrow('no disk left');
+        await expect(app.redeployApp(id)).rejects.toThrow('no disk left');
         runtime.run = originalRun;
 
         // The old container is gone after a failed run, which is a changed state too.
@@ -115,7 +115,7 @@ describe('redeploying an app', () => {
         }]]]));
         const before = appStates().length;
 
-        await expect(app.redeployService(id)).rejects.toThrow(/that is an update/);
+        await expect(app.redeployApp(id)).rejects.toThrow(/that is an update/);
 
         expect(appStates().slice(before)).toEqual([]);
     });
@@ -136,7 +136,7 @@ describe('redeploying an app', () => {
             }),
         }]]]));
 
-        await expect(app.redeployService(id)).rejects.toThrow(/that is an update/);
+        await expect(app.redeployApp(id)).rejects.toThrow(/that is an update/);
     });
 
     // The same failure protocol as the update's swap: the old container is gone once the
@@ -146,7 +146,7 @@ describe('redeploying an app', () => {
         const originalRun = runtime.run.bind(runtime);
         runtime.run = async () => { throw new AppError('runtimeError', 'no disk left'); };
 
-        await expect(app.redeployService(id)).rejects.toThrow('no disk left');
+        await expect(app.redeployApp(id)).rejects.toThrow('no disk left');
 
         expect(app.getAppById(id).values).toMatchObject({
             containerId: '',
@@ -169,9 +169,9 @@ describe('redeploying an app', () => {
         packaged({ settings: { fields: { url: { fieldType: 'string', label: 'Gotenberg URL' } } } });
 
         try {
-            await app.redeployService(id);
+            await app.redeployApp(id);
             packaged();
-            await app.redeployService(id);
+            await app.redeployApp(id);
         } finally {
             runtime.run = run;
         }
@@ -189,7 +189,7 @@ describe('redeploying an app', () => {
         const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
         packaged({ settings: { fields: { url: { fieldType: 'string' }, token: { fieldType: 'password' } } } });
 
-        await expect(app.redeployService(id)).rejects.toThrow(/settings: token:/);
+        await expect(app.redeployApp(id)).rejects.toThrow(/settings: token:/);
 
         expect(test.mocks.ConfigurationDAO.set.mock.calls.length).toBe(writes);
         expect(runtime.getContainer(before)).toBeDefined();
@@ -203,7 +203,7 @@ describe('redeploying an app', () => {
         const before = String(app.getAppById(id).values.containerId);
         runtime.imageFiles.set(IMAGE, new Map());
 
-        await expect(app.redeployService(id)).rejects.toThrow(/manifest/);
+        await expect(app.redeployApp(id)).rejects.toThrow(/manifest/);
 
         expect(runtime.getContainer(before)).toBeDefined();
         expect(app.getAppById(id).values.containerId).toBe(before);
@@ -215,6 +215,6 @@ describe('redeploying an app', () => {
         await app.awaitProvisioning(provisioningId);
         const added = app.getApps().data.find((entry) => entry.name === 'shipping-svc')!;
 
-        await expect(app.redeployService(added._hid.toString())).rejects.toThrow(/not installed/);
+        await expect(app.redeployApp(added._hid.toString())).rejects.toThrow(/not installed/);
     });
 });
