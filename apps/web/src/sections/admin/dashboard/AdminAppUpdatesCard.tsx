@@ -3,6 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Box, Chip, Typography } from "@mui/material";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
+import { APP_UPDATES_QUERY_KEY } from "../apps/appQueries";
+
+/**
+ * @file The admin dashboard card of pending app updates. It reads the pending updates under the
+ * shared key APP_UPDATES_QUERY_KEY, so the global `app:state` refresh reaches it too.
+ */
 
 interface IAppUpdates { updates: Array<{ appHid: string; version: string }>; checkedAt: number }
 interface IAppList { data: IApp[] }
@@ -15,7 +21,7 @@ const APPS_MENU = "Menu.61361807e9326b85feae18e2";
  */
 export default function AdminAppUpdatesCard() {
     const t = useT();
-    const { data, isLoading } = useQuery<IAppUpdates>(["/apps/updates"], { staleTime: 120_000, retry: false, refetchOnWindowFocus: false });
+    const { data, isLoading } = useQuery<IAppUpdates>(APP_UPDATES_QUERY_KEY, { staleTime: 120_000, retry: false, refetchOnWindowFocus: false });
     const { data: apps } = useQuery<IAppList>(["/apps"], { staleTime: 60_000, retry: false, refetchOnWindowFocus: false });
     const labelOf = (hid: string) => apps?.data.find((a) => String(a._hid) === hid)?.label ?? hid;
 

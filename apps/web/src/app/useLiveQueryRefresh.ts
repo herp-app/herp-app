@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import useSystemEvents from "../utils/socket/useSystemEvents";
 import { CONFIG_TYPES, parseContentHid } from "herp-types";
+import { refreshAppQueries } from "../sections/admin/apps/appQueries";
 
 /**
  * @file `useLiveQueryRefresh`: refetches react-query data when the server announces content or
  * configuration changes (a record's queries by the hid the content event names, a config type's
- * query families by the `liveRefresh` of its CONFIG_TYPES row). Shared by the desktop app and the
- * mobile entry.
+ * query families by the `liveRefresh` of its CONFIG_TYPES row, the queries of an app whose state
+ * changed by `app:state`). Shared by the desktop app and the mobile entry.
  */
 
 const CHANGED = ["create", "update", "delete"];
@@ -86,5 +87,16 @@ export default function useLiveQueryRefresh(): void {
     // rendered app widget kept the old url, and so the old bundle, until the page was reloaded.
     useSystemEvents([], CHANGED, (changeEvent) => {
         configFamiliesOf(changeEvent.source).forEach((family) => refetchConfig(family));
+    });
+
+    // An install, update, uninstall, redeploy, start or stop changed an app: its page, health,
+    // container state, ports and the pending updates are loaded again, wherever they are shown.
+    // Only on `app:state`, never on `app:update`: the review GETs write the record and send
+    // `app:update`, so a refresh on it would load the review again and again.
+    useSystemEvents(["app"], ["state"], (stateEvent) => {
+        const appId = stateEvent.payload?.content;
+        if (typeof appId === "string" && appId.length > 0) {
+            void refreshAppQueries(appId);
+        }
     });
 }

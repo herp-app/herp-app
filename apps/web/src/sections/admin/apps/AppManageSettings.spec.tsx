@@ -14,7 +14,9 @@ import AppManageSettings from "./AppManageSettings";
  * values reach the form, a save sends `{ values }` as the form submits them (its bookkeeping `_hid`
  * at the top only, none in a document of a list), a refusal and a misfit each show one line, and
  * the card stays away for a viewer who is no administrator, whose 403 stays out of the system-log
- * bar.
+ * bar. A secret setting renders with the secret widget: it shows only the status the server read,
+ * a save of the form as read sends that status back (which keeps the value), and a typed value goes
+ * out as a set operation.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -125,6 +127,45 @@ describe("AppManageSettings", () => {
 
         expect(await screen.findByText(/endpoints: must be an array/)).toBeTruthy();
         await waitFor(() => expect(input("url")?.value).toBe("http://old:3000"));
+    });
+
+    describe("a secret setting", () => {
+        const SECRET_VIEW: IAppSettingsView = {
+            schema: {
+                url: setting("Url", "6ad000000000000000000011", {}),
+                password: setting("Password", "6af9ae13420f2b79709bad5e", { fieldType: "secret", optional: true }),
+            },
+            values: { url: "http://gotenberg:3000", password: { $secretStatus: "set" } },
+        };
+
+        it("shows only the status the server read, and a save of the form as read keeps the value", async () => {
+            loaded = SECRET_VIEW;
+            renderCard();
+
+            expect(await screen.findByText("A value is stored")).toBeTruthy();
+            expect(document.body.textContent).not.toContain("hunter2");
+            fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+            await waitFor(() => expect(puts).toHaveLength(1));
+            expect(puts[0].body.values.password).toEqual({ $secretStatus: "set" });
+        });
+
+        it("sends a typed value as a set operation", async () => {
+            loaded = SECRET_VIEW;
+            renderCard();
+
+            fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+            const field = await waitFor(() => {
+                const found = input("password");
+                expect(found).toBeTruthy();
+                return found as HTMLInputElement;
+            });
+            fireEvent.change(field, { target: { value: "hunter2" } });
+            fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+            await waitFor(() => expect(puts).toHaveLength(1));
+            expect(puts[0].body.values.password).toEqual({ $secret: "set", value: "hunter2" });
+        });
     });
 
     it("renders nothing for a viewer who is no administrator, and nothing in the system-log bar", async () => {

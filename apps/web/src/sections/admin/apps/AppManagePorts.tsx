@@ -1,4 +1,4 @@
-import type { IApp, IAppManifestIngress, IAppPublishedPort, ISchema, IValues } from "herp-types";
+import type { IApp, IAppIngressPort, IAppPublishedPort, ISchema, IValues } from "herp-types";
 import type { FormActionRef } from "../../../components/forms/FormAction";
 import { useMemo, useRef, useState } from "react";
 import Axios from "axios";
@@ -10,15 +10,21 @@ import Form from "../../../components/forms/Form";
 import { Modal } from "../../../app/modal/Modal";
 import { useT } from "../../../components/translation/Translation";
 import generateTemporaryHid from "../../../utils/generateTemporaryHid";
+import { portsQueryKey } from "./appQueries";
+import { getHid } from "../../../utils/helper";
+import { portFormKey, portsFromForm, publishedFor } from "./appPorts";
+
+/**
+ * @file The ports editor of a managed app: maps the ports the app asks for onto host ports, with a
+ * save and a save that also redeploys. It reads the ports under `portsQueryKey`, the same cache
+ * entry as the summary line in the lifecycle card. A port of a sidecar is its own entry, labelled
+ * with the sidecar, and its mapping names the sidecar (see appPorts.ts).
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 const PORTS_FORM_HID = generateTemporaryHid("Form");
 
-export type PortsResponse = { ingress: Array<IAppManifestIngress>; published: Array<IAppPublishedPort> };
-
-/** The react-query key both the lifecycle card's summary and this editor read — one cache entry,
- *  so a save here updates the line that shows the mapping there. */
-export const portsQueryKey = (appId: string): [string] => [`/apps/${appId}/ports`];
+export type PortsResponse = { ingress: Array<IAppIngressPort>; published: Array<IAppPublishedPort> };
 
 /** How one mapping reads in a list: what the host offers → what the container listens on. */
 export const formatPort = (port: IAppPublishedPort): string =>
@@ -31,25 +37,21 @@ const messageOf = (e: unknown, fallback: string): string => {
     return e instanceof Error ? e.message : fallback;
 };
 
-/** The form key for one declared port — the pair that identifies a listener. */
-const keyOf = (entry: { port?: number; container?: number; protocol?: string }): string =>
-    `p${entry.port ?? entry.container}_${entry.protocol ?? "tcp"}`;
-
 /**
  * One asked-for port as two questions: which host port, and on which interface.
  *
  * Leaving the host port empty is the answer "not published" — the state every app starts in, and
  * the one an operator returns to by clearing the field.
  */
-function portFields(entry: IAppManifestIngress): ISchema[string] {
+function portFields(entry: IAppIngressPort, sidecarLabel: string): ISchema[string] {
     const protocol = entry.protocol ?? "tcp";
     return {
         _hid: generateTemporaryHid("Field__document"),
         type: "field",
         fieldType: "document",
         bundle: BUNDLE,
-        name: keyOf(entry),
-        label: `${entry.label} — ${entry.port}/${protocol}`,
+        name: portFormKey(entry),
+        label: `${entry.label} — ${entry.port}/${protocol}${entry.sidecar ? ` · ${sidecarLabel}` : ""}`,
         description: entry.description,
         optional: true,
         fields: {
@@ -100,7 +102,7 @@ export default function AppManagePorts({
     onRedeploy: () => Promise<void>;
 }) {
     const t = useT();
-    const appId = app._hid.toString();
+    const appId = getHid(app._hid);
     const [error, setError] = useState<string>();
     const [saved, setSaved] = useState(false);
     const [busy, setBusy] = useState<"save" | "saveRedeploy">();
@@ -120,17 +122,18 @@ export default function AppManagePorts({
     // Built once per answer from the server, not per render: the schema carries freshly generated
     // field hids, so rebuilding it while the operator types would remount the inputs under them.
     const schema = useMemo(
-        () => Object.fromEntries(ingress.map((entry) => [keyOf(entry), portFields(entry)])) as unknown as ISchema,
-        [ingress],
+        () => Object.fromEntries(ingress.map((entry) => [
+            portFormKey(entry),
+            portFields(entry, t("Sidecar $name", { "$name": entry.sidecar ?? "" })),
+        ])) as unknown as ISchema,
+        [ingress, t],
     );
 
     const values = useMemo(() => ({
         _hid: "",
         ...Object.fromEntries(ingress.map((entry) => {
-            const current = published.find(
-                (port) => Number(port.container) === entry.port && (port.protocol ?? "tcp") === (entry.protocol ?? "tcp"),
-            );
-            return [keyOf(entry), { host: current?.host, bindAddress: current?.bindAddress ?? "" }];
+            const current = publishedFor(entry, published);
+            return [portFormKey(entry), { host: current?.host, bindAddress: current?.bindAddress ?? "" }];
         })),
     } as unknown as IValues), [ingress, published]);
 
@@ -142,21 +145,7 @@ export default function AppManagePorts({
         setError(undefined);
         setSaved(false);
 
-        const ports: Array<IAppPublishedPort> = [];
-        for (const entry of ingress) {
-            const value = (submitted as Record<string, unknown>)[keyOf(entry)] as { host?: unknown; bindAddress?: unknown } | undefined;
-            const host = Number(value?.host);
-            if (!host) {
-                continue;
-            }
-            const bindAddress = String(value?.bindAddress ?? "").trim();
-            ports.push({
-                container: entry.port,
-                host,
-                protocol: entry.protocol ?? "tcp",
-                ...(bindAddress ? { bindAddress } : {}),
-            });
-        }
+        const ports = portsFromForm(ingress, submitted as Record<string, unknown>);
 
         try {
             await Axios.put(`${Config.backend_uri}/apps/${appId}/ports`, { ports });

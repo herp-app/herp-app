@@ -11,6 +11,7 @@ import { getCardListViewConfigFromSchema, getTableViewConfigFromSchema } from '.
 import useConfiguration from "../../../utils/useConfiguration";
 import { getAdminMenu } from "../adminMenuItems";
 import AppHealthIndicator from "./AppHealthIndicator";
+import { APP_UPDATES_QUERY_KEY } from "./appQueries";
 import { Avatar, Box, Chip, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import ExtensionIcon from "@mui/icons-material/Extension";
 import { useQuery } from "@tanstack/react-query";
@@ -134,7 +135,7 @@ const AppsTableView = (props: Props) => {
     // The badge feed: one aggregate answer for the whole list, read-only and server-cached — the
     // actual discovery is the core's hourly sweep (or the manual check in the update wizard).
     const { data: pendingUpdates } = useQuery<{ updates: Array<{ appHid: string; version: string }> }>(
-        [`/apps/updates`],
+        APP_UPDATES_QUERY_KEY,
         { refetchInterval: 120_000, refetchOnWindowFocus: false, retry: false },
     );
     const updateByHid = useMemo(

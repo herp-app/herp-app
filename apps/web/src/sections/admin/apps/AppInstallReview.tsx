@@ -6,11 +6,14 @@ import { useT } from "../../../components/translation/Translation";
 import { getLabel, isHidOrTempId } from "../../../utils/helper";
 import useConfiguration from "../../../utils/useConfiguration";
 import AppReleaseNotes from "./AppReleaseNotes";
+import { sidecarRuns } from "./appSidecars";
 
 /**
  * @file Review of what an app install or update applies, shown by both wizards before the operator
- * consents. It shows the versions, notes, permissions, the ask to act as the user, ports, workflow
- * nodes, configuration and migrations of the app.
+ * consents. It shows the versions, notes, permissions, the ask to act as the user, ports, sidecars,
+ * workflow nodes, configuration and migrations of the app. The wizards pass the choice of optional
+ * sidecars (the install its new choice, the update the stored one it keeps), so the review also
+ * says which sidecars run. For an app herp does not run, it only says that no sidecar is started.
  */
 
 /** Compact identifier for a migration operation — the entity/field/key it touches. */
@@ -256,12 +259,20 @@ function SchemaChips({ schema }: { schema?: string }) {
  *
  * A section the app delivers nothing for is omitted rather than shown as empty.
  */
-export default function AppInstallReview({ data, nodes = [] }: { data: IAppReviewData; nodes?: Array<IAppNodeEndpoint> }) {
+export default function AppInstallReview({ data, nodes = [], sidecarChoice, managed = true }: {
+    data: IAppReviewData;
+    nodes?: Array<IAppNodeEndpoint>;
+    /** The choice of optional sidecars the install or update applies. Without it an optional sidecar shows its default. */
+    sidecarChoice?: Record<string, boolean>;
+    /** Whether herp runs the app. Only then are its sidecars started. */
+    managed?: boolean;
+}) {
     const t = useT();
     const releases = data.releaseNotes ?? [];
     const permissions = data.permissions ?? [];
     const migrations = data.migrations ?? [];
     const ingress = data.manifest?.ingress ?? [];
+    const sidecars = data.sidecars ?? [];
     const configurationBundles = groupByBundle(data.configurations ?? []);
     const changes: ChangeMap = new Map((data.changes ?? []).map((change) => [change.hid, change.kind]));
 
@@ -271,6 +282,7 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
     const deliversNothing = releases.length === 0
         && permissions.length === 0
         && ingress.length === 0
+        && sidecars.length === 0
         && nodes.length === 0
         && configurationBundles.length === 0
         && migrations.length === 0
@@ -387,6 +399,77 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
                         </Table>
                     </TableContainer>
                 </Box>
+            )}
+
+            {sidecars.length > 0 && !managed && (
+                <Box>
+                    <Typography variant="subtitle2" gutterBottom>{t("Following sidecars")}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        {t("herp does not run this app, so it starts none of its sidecars.")}
+                    </Typography>
+                </Box>
+            )}
+
+            {sidecars.length > 0 && managed && (
+                <Stack spacing={1}>
+                    <Typography variant="subtitle2">{t("Following sidecars")}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                        {t("Helper containers herp runs next to the app, in a network only the app reaches. You can switch an optional one on or off later on the app page.")}
+                    </Typography>
+                    <TableContainer>
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>{t("Sidecar")}</TableCell>
+                                    <TableCell>{t("Image")}</TableCell>
+                                    <TableCell>{t("Needed")}</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {sidecars.map((sidecar) => {
+                                    const optional = sidecar.required === false;
+                                    return (
+                                        <TableRow key={sidecar.name} hover>
+                                            <TableCell>
+                                                <Typography variant="body2">{sidecar.label}</Typography>
+                                                {sidecar.description && (
+                                                    <Typography variant="caption" color="text.secondary">{sidecar.description}</Typography>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Typography variant="caption">{sidecar.image}</Typography>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                                                    <Chip
+                                                        size="small"
+                                                        color={optional ? "default" : "warning"}
+                                                        label={optional ? t("Optional") : t("Required")}
+                                                    />
+                                                    {sidecarChoice !== undefined && (
+                                                        <Chip
+                                                            size="small"
+                                                            variant="outlined"
+                                                            color={sidecarRuns(sidecar, sidecarChoice) ? "success" : "default"}
+                                                            label={sidecarRuns(sidecar, sidecarChoice) ? t("Runs") : t("Does not run")}
+                                                        />
+                                                    )}
+                                                    {sidecarChoice === undefined && optional && (
+                                                        <Chip
+                                                            size="small"
+                                                            variant="outlined"
+                                                            label={sidecar.enabledByDefault === true ? t("On by default") : t("Off by default")}
+                                                        />
+                                                    )}
+                                                </Stack>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </Stack>
             )}
 
             {nodes.length > 0 && (

@@ -13,6 +13,12 @@ import { useT } from "../../../components/translation/Translation";
 import AppInstallReview from "./AppInstallReview";
 import AppInstallProgress from "./AppInstallProgress";
 
+/**
+ * @file The update wizard of an app: find the waiting version, review what it brings and run the
+ * update. The review gets the stored choice of optional sidecars for an app herp runs, because the
+ * update keeps that choice.
+ */
+
 const STEPS = ["Version", "Review", "Update"];
 
 /** What the read-only update endpoint answers: a waiting version, or nothing. */
@@ -206,7 +212,15 @@ export default function AppUpdateWizard({ appId, app, onUpdated }: { appId: stri
                                     {t("The new version could not be read.")} {messageOf(reviewError, "")}
                                 </Alert>
                             )}
-                            {!isFetching && updateData && <AppInstallReview data={updateData} nodes={nodes} />}
+                            {!isFetching && updateData && (
+                                <AppInstallReview
+                                    data={updateData}
+                                    nodes={nodes}
+                                    // The update keeps the stored choice (a sidecar without an entry follows its default).
+                                    sidecarChoice={app.managed ? (app.sidecarsEnabled ?? {}) : undefined}
+                                    managed={Boolean(app.managed)}
+                                />
+                            )}
                             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                                 <Button onClick={() => setStep(0)}>{t("Back")}</Button>
                                 <LoadingButton variant="contained" disabled={!updateData || isFetching} onClick={execute}>

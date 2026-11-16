@@ -1,12 +1,12 @@
 import type { IApp } from "herp-types";
 import type { PortsResponse } from "./AppManagePorts";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import {
     Alert, Box, Button, Card, CardContent, CardHeader, Chip,
     Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    Divider, List, ListItem, Tooltip, Typography,
+    Divider, List, ListItem, Stack, Tooltip, Typography,
 } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
@@ -21,13 +21,21 @@ import Config from "../../../Config";
 import T, { useT } from "../../../components/translation/Translation";
 import { Modal } from "../../../app/modal/Modal";
 import AppInstallProgress from "./AppInstallProgress";
-import AppManagePorts, { formatPort, portsQueryKey } from "./AppManagePorts";
+import AppManagePorts, { formatPort } from "./AppManagePorts";
+import { appContainerQueryKey, portsQueryKey } from "./appQueries";
 import AppManagePublicApi from "./AppManagePublicApi";
+import AppManageSidecars from "./AppManageSidecars";
+import { failedSidecarLabels, optionalSidecars, runningSidecarLabels, sidecarChoicePending } from "./appSidecars";
+import { getHid } from "../../../utils/helper";
+import Icon from "../../../ui/Icon";
 
 /**
  * @file The lifecycle card of an app's manage page: the container the core runs (state, ports,
- * start, stop, restart, redeploy), the public api herp Cloud reaches the app under, drift repair,
- * and uninstall or removal.
+ * sidecars, start, stop, restart, redeploy), the public api herp Cloud reaches the app under, drift
+ * repair, and uninstall or removal. The sidecars line names the sidecar containers that run on this
+ * host (the record). Start, stop and restart act on them too. An optional sidecar that did not start
+ * is named apart, the reason is in the system log. When the stored choice differs from them, it says
+ * that the next redeploy applies it. A button opens the dialog to change the choice of optional ones.
  */
 
 type LifecycleAction = "start" | "stop" | "restart" | "redeploy";
@@ -61,13 +69,13 @@ const statusColor = (status?: string): "success" | "warning" | "error" | "defaul
  */
 export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onChanged: () => void }) {
     const t = useT();
-    const appId = app._hid.toString();
+    const appId = getHid(app._hid);
 
     // Container half — polled only for managed apps, so a crashed container is reflected,
     // not the last persisted status.
     const [pendingAction, setPendingAction] = useState<LifecycleAction>();
     const { data: live, refetch } = useQuery<{ state: string }>(
-        [`/apps/${appId}/container`],
+        appContainerQueryKey(appId),
         {
             enabled: Boolean(app.managed),
             // A background tab has nobody watching the state — stop polling until it is visible again.
@@ -87,6 +95,24 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
         { enabled: Boolean(app.managed), refetchOnWindowFocus: false, retry: false },
     );
     const published = ports?.published ?? [];
+
+    // The sidecar containers that run on this host, from the record. The stored choice changes in
+    // its own dialog and, like a port, is applied by the next redeploy. Until then the card says so.
+    const [sidecarsOpen, setSidecarsOpen] = useState(false);
+    const runningSidecars = useMemo(
+        () => runningSidecarLabels(app.sidecars, app.sidecarContainers),
+        [app.sidecars, app.sidecarContainers],
+    );
+    const failedSidecars = useMemo(
+        () => failedSidecarLabels(app.sidecars, app.sidecarContainers),
+        [app.sidecars, app.sidecarContainers],
+    );
+    const choicePending = useMemo(
+        // An app that is not installed runs nothing, so there is no choice waiting for it.
+        () => Boolean(app.installed) && sidecarChoicePending(app.sidecars, app.sidecarsEnabled, app.sidecarContainers),
+        [app.installed, app.sidecars, app.sidecarsEnabled, app.sidecarContainers],
+    );
+    const canChooseSidecars = Boolean(app.installed) && optionalSidecars(app.sidecars).length > 0;
 
     // The public api the install review granted; any app may have one, managed or not.
     const [publicApiOpen, setPublicApiOpen] = useState(false);
@@ -225,6 +251,29 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
                                     <Divider />
                                 </>
                             )}
+                            {Boolean(app.sidecars?.length) && (
+                                <>
+                                    <ListItem sx={{ display: "flex", justifyContent: "space-between", py: 0.5, gap: 2 }}>
+                                        <Typography variant="body2" color="text.secondary"><T>Sidecars</T></Typography>
+                                        <Stack alignItems="flex-end">
+                                            <Typography variant="body2">
+                                                {runningSidecars.length ? runningSidecars.join(", ") : t("None runs")}
+                                            </Typography>
+                                            {failedSidecars.length > 0 && (
+                                                <Typography variant="caption" color="warning.main">
+                                                    {t("Did not start: $sidecars. See the system log.", { $sidecars: failedSidecars.join(", ") })}
+                                                </Typography>
+                                            )}
+                                            {choicePending && (
+                                                <Typography variant="caption" color="text.secondary">
+                                                    {t("A changed choice takes effect at the next redeploy.")}
+                                                </Typography>
+                                            )}
+                                        </Stack>
+                                    </ListItem>
+                                    <Divider />
+                                </>
+                            )}
                         </List>
 
                         <Box sx={{ display: "flex", gap: 1, mt: 2, flexWrap: "wrap" }}>
@@ -293,12 +342,35 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
                                     </span>
                                 </Tooltip>
                             )}
+                            {canChooseSidecars && (
+                                <Tooltip title={<T>Choose which optional sidecars run. A new choice takes effect when the container is next created.</T>}>
+                                    <span>
+                                        <Button
+                                            variant="outlined"
+                                            size="small"
+                                            startIcon={<Icon>hub</Icon>}
+                                            disabled={containerBusy}
+                                            onClick={() => setSidecarsOpen(true)}
+                                        >
+                                            {t("Choose sidecars")}
+                                        </Button>
+                                    </span>
+                                </Tooltip>
+                            )}
                         </Box>
 
                         <AppManagePorts
                             app={app}
                             open={portsOpen}
                             onClose={() => setPortsOpen(false)}
+                            onRedeploy={() => runContainerAction("redeploy")}
+                        />
+
+                        <AppManageSidecars
+                            app={app}
+                            open={sidecarsOpen}
+                            onClose={() => setSidecarsOpen(false)}
+                            onChanged={onChanged}
                             onRedeploy={() => runContainerAction("redeploy")}
                         />
 

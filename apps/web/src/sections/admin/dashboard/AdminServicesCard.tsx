@@ -5,6 +5,14 @@ import { Box, Tooltip, Typography } from "@mui/material";
 import Config from "../../../Config";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
+import { APP_HEALTH_STALE_TIME, appHealthQueryKey } from "../apps/appQueries";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file The apps card of the admin dashboard: how many apps are healthy, with a dot per app. The
+ * health probes share their query key with the app page and the apps table, so the global
+ * `app:state` refresh updates this card too.
+ */
 
 interface IAppList { data: IApp[]; length: number }
 
@@ -25,9 +33,9 @@ export default function AdminServicesCard() {
     // list is empty (loading).
     const probes = useQueries({
         queries: list.map((app) => ({
-            queryKey: [`/apps/${String(app._hid)}/health`],
-            queryFn: async () => (await Axios.get<IAppHealthStatus>(`${Config.backend_uri}/apps/${String(app._hid)}/health`, { withCredentials: true })).data,
-            staleTime: 60_000,
+            queryKey: appHealthQueryKey(getHid(app._hid)),
+            queryFn: async () => (await Axios.get<IAppHealthStatus>(`${Config.backend_uri}${appHealthQueryKey(getHid(app._hid))[0]}`, { withCredentials: true })).data,
+            staleTime: APP_HEALTH_STALE_TIME,
             retry: false,
             refetchOnWindowFocus: false,
         })),

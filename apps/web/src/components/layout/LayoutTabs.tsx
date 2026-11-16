@@ -5,6 +5,14 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from './LayoutFormInfoContext';
 import LayoutRegion from './LayoutRegion';
 
+/**
+ * @file The tabs element of a layout. Each tab renders its region in its own form-info scope, and
+ * passes its id, label and icon and the tabs' `defaultTab` on to the plain tabs. All tabs stay
+ * mounted, so a field in a closed tab still tells the container around the tabs its path, and an
+ * outer error badge counts it. A layout made in code can set `onlyActivePanel`, then only the open
+ * tab is mounted.
+ */
+
 type Props = {
     data: ILayoutTabsData;
     slotMap: Map<string, React.ReactNode>;
@@ -17,9 +25,12 @@ export default function LayoutTabs({ data, slotMap }: Props) {
     return (
         <LayoutTabsRaw
             label={data.id}
-            tabButtons={tabs.map(tab => ({ label: tab.label }))}
-            tabPanels={tabs.map(tab => ({
+            defaultTab={data.props.defaultTab}
+            onlyActivePanel={data.props.onlyActivePanel}
+            tabs={tabs.map(tab => ({
+                id: tab.id,
                 label: tab.label,
+                icon: tab.icon,
                 children: (
                     <FormLayoutFormInfoProvider onDispatch={(action) => {
                         if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);

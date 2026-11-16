@@ -14,9 +14,9 @@ import { serverErrorMessage } from "../../../utils/serverErrorMessage";
  * @file The settings card of an app's page, mounted for an app that declares settings: the settings
  * schema is the form schema, the stored values are the form values, and a save sends the whole
  * document as the form submits it. When the stored values do not fit the schema, the form shows
- * them as stored with the reason above it. Settings are administrators' only: for anyone else the
- * read answers 403, an expected answer that stays out of the system-log bar (QUIET_FORBIDDEN), and
- * the card stays away.
+ * them as stored with the reason above it. Settings need the right App settings. The page shows
+ * this card only to a viewer who holds it (`_can.settings`). Should the read still answer 403, that
+ * answer stays out of the system-log bar (QUIET_FORBIDDEN), and the card stays away.
  */
 
 export default function AppManageSettings({ app }: { app: IApp }) {

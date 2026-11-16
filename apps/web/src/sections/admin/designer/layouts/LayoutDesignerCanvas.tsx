@@ -1,9 +1,9 @@
-import type { ILayoutRegion, ILayoutElement, LayoutGridSpan } from 'herp-types';
+import type { ILayoutRegion, ILayoutElement, ILayoutTabsData, LayoutGridSpan } from 'herp-types';
 import React, { createContext, useCallback, useContext, useRef } from 'react';
 import { Box, Tooltip, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import { getGap } from '../../../../components/layout/LayoutUtils';
+import { getGap, gridTemplateColumnsOf } from '../../../../components/layout/LayoutUtils';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';
@@ -29,6 +29,12 @@ import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
 import _ from 'lodash';
+
+/**
+ * @file The canvas of the layout designer: renders the layout tree with drop zones, drag handles
+ * and selection. Grid regions use the same column shares as the live layout, and tabs show their
+ * icons and open the default tab like the live layout does.
+ */
 
 // ── Slot Render Context (pluggable by consumers) ─────────────────────
 
@@ -264,7 +270,7 @@ function DroppableRegion({ region, path }: {
                 <Box sx={{ position: 'relative' }}>
                     <Box sx={{
                         display: 'grid',
-                        gridTemplateColumns: region.columns.map(c => `${c.span}fr`).join(' '),
+                        gridTemplateColumns: gridTemplateColumnsOf(region.columns),
                         gap,
                         alignItems: 'start',
                     }}>
@@ -370,10 +376,12 @@ function CanvasElement({ element, path, index }: {
                 return (
                     <Box sx={{ mt: 0.5 }}>
                         <LayoutTabsRaw
-                            label="designer-tabs"
-                            tabButtons={data.props.tabs.map((tab: any) => ({ label: tab.label }))}
-                            tabPanels={data.props.tabs.map((tab: any, tabIdx: number) => ({
+                            label={`designer-tabs-${data.id}`}
+                            defaultTab={data.props.defaultTab}
+                            tabs={(data.props as ILayoutTabsData["props"]).tabs.map((tab, tabIdx) => ({
+                                id: tab.id,
                                 label: tab.label,
+                                icon: tab.icon,
                                 children: (
                                     <DroppableRegion
                                         region={tab.region}
