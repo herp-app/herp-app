@@ -17,10 +17,13 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
+import type Role from "../system/user/Role.js";
 
 /**
  * @file Resolver of personas: lists, reads, creates, updates and deletes personas and serves their
- * schema, behind the Persona permissions. The admin-only personas are hidden from everyone else.
+ * schema, behind the Persona permissions. It owns the admin area switch (the `Special` flag
+ * `ui, adminArea`, registered in the role editor's shape and the flat shape): the admin-only personas show only for an administrator or a holder of this
+ * flag, in the list and by id. The MenuResolver gates the admin root menu with the same switch.
  * What a user reads, its `_label` included, goes through the user's read mask. The primary menu is
  * populated, and a populated menu keeps its workflow arm's target as a bare hid
  * (MENU_POPULATE_EXCLUSIONS). An update hands a description the designer cleared on to
@@ -47,6 +50,44 @@ const permissionCreate = PermissionService.getInstance().createPermission({
     schema: `Persona`,
     actions: ["create"],
 });
+
+/**
+ * The admin area switch in the role editor's shape. The first field is never "admin", because an
+ * entry with "admin" as its first field is read as the administrator grant. It is seeded on no
+ * role: an administrator hands it out by hand.
+ */
+const permissionAdminArea = PermissionService.getInstance().createPermission({
+    label: "Open the admin area",
+    type: "allow",
+    schema: "Special",
+    fields: ["ui", "adminArea"],
+    actions: ["read"],
+});
+
+/**
+ * The same switch in the flat shape the checker reads, and the shape app manifests declare. It is
+ * registered too, the same as for content.createdFields. The flag is covered by the `Special`
+ * entry with the fields `ui, adminArea`, by the flat literal `Special__ui__adminArea`, by a broader
+ * plain entry such as `Special__ui` or a pattern entry such as `.*`, and by an allowed
+ * administrator grant. A `disallow` on the flag denies it.
+ */
+const ADMIN_AREA_FLAG = "Special__ui__adminArea";
+const permissionAdminAreaCheck = PermissionService.getInstance().createPermission({
+    label: "Open the admin area",
+    type: "allow",
+    schema: ADMIN_AREA_FLAG,
+    actions: ["read"],
+});
+
+/**
+ * Whether the roles may open the admin area: the user is an administrator or holds the admin
+ * area flag. It never throws. The PersonaResolver uses it for the admin-only personas and the
+ * MenuResolver for the admin root menu.
+ */
+export function mayOpenAdminArea(roles: Array<Role>): boolean {
+    const permissionService = PermissionService.getInstance();
+    return permissionService.isAdministrator(roles) || permissionService.permission(permissionAdminAreaCheck, roles).hasAccess() === true;
+}
 
 
 /**
@@ -76,6 +117,8 @@ class PersonaResolver {
         permissionService.register(permissionCreate);
         permissionService.register(permissionUpdate);
         permissionService.register(permissionRead);
+        permissionService.register(permissionAdminArea);
+        permissionService.register(permissionAdminAreaCheck);
     }
 
     public static getInstance(): PersonaResolver {
@@ -127,13 +170,12 @@ class PersonaResolver {
         const personas = PersonaService.getInstance().getPersonas({skip, limit, sort, filter});
 
         // Populate
-        // The admin-only personas are for holders of the administrator grant alone
-        // (PermissionService.isAdministrator): no other Special entry stands in for it.
-        const isAdministrator = PermissionService.getInstance().isAdministrator(roles);
+        // The admin-only personas are for administrators and holders of the admin area flag.
+        const adminArea = mayOpenAdminArea(roles);
         const data: Array<IPersona> = [];
         for (const item of personas.data) {
-            // Strip off admin persona when no permissions are set
-            if (isAdminOnlyPersona(item._hid.toString()) && !isAdministrator) {
+            // Strip off admin persona when the user may not open the admin area
+            if (isAdminOnlyPersona(item._hid.toString()) && !adminArea) {
                 continue;
             }
             
@@ -163,6 +205,12 @@ class PersonaResolver {
 
         const persona = PersonaService.getInstance().getPersonaById(id);
         if (!persona) {
+            return undefined;
+        }
+
+        // An admin-only persona is not there for a user who may not open the admin area,
+        // the same as in the list.
+        if (isAdminOnlyPersona(persona._hid.toString()) && !mayOpenAdminArea(roles)) {
             return undefined;
         }
 

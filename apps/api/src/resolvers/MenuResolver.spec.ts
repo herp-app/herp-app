@@ -15,6 +15,16 @@ import type { IForm } from "../system/forms/Form.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import { allReferenceValuesToString } from "../system/utils/helper.js";
 import PermissionError from "../system/permissions/PermissionError.js";
+import systemDashboardConfiguration from "../system/coreUpdate/systemDashboardConfiguration.js";
+import { SYSTEM_MENU_HID } from "herp-types";
+import type User from "../system/user/User.js";
+
+/**
+ * @file Tests of the MenuResolver: listing and reading menus behind the Menu permission, hiding
+ * menus whose link or form the user may not use, and creating, updating and deleting menus. The
+ * admin root menu follows the admin area switch (administrator or the `Special` flag
+ * `ui, adminArea`), while the System manager menu keeps the `System` read permission.
+ */
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -56,6 +66,10 @@ describe("Test MenuResolver", () => {
         test.spy(SocketService.getInstance(), "getNamespace").mockImplementation(() => ({
             sendEvent: jest.fn(),
         }));
+
+        // The System manager menu must be registered before SystemConfigurationService.init(),
+        // the same rule bootstrap follows.
+        systemDashboardConfiguration();
         
         await test.beforeAll();
         await MenuService.getInstance().init();
@@ -150,24 +164,49 @@ describe("Test MenuResolver", () => {
     describe("system dashboard menus", () => {
         const adminMenuHid = "Menu.611b822edddd2e37591acf25";
 
-        it("offers the Admin menu only with the System read permission", async () => {
-            const denied = test.createUser(ContentGenerator.users.user([
-                ContentGenerator.users.permission("Menu", ["read"]),
-                ContentGenerator.users.permission("Dashboard", ["read"]),
-            ]));
-            const allowed = test.createUser(ContentGenerator.users.user([
-                ContentGenerator.users.permission("Menu", ["read"]),
-                ContentGenerator.users.permission("Dashboard", ["read"]),
-                ContentGenerator.users.permission("System", ["read"]),
-            ]));
+        const menuReaders = () => [
+            ContentGenerator.users.permission("Menu", ["read"]),
+            ContentGenerator.users.permission("Dashboard", ["read"]),
+        ];
+        const createAdmin = (): User => test.createUser(ContentGenerator.users.user());
+        const createFlagHolder = (): User => test.createUser(ContentGenerator.users.user([
+            ...menuReaders(),
+            ContentGenerator.users.permission("Special", ["read"], {fields: ["ui", "adminArea"]}),
+        ]));
+        const createSystemReader = (): User => test.createUser(ContentGenerator.users.user([
+            ...menuReaders(),
+            ContentGenerator.users.permission("System", ["read"]),
+        ]));
+        const createNeither = (): User => test.createUser(ContentGenerator.users.user(menuReaders()));
 
-            const deniedMenus = await MenuResolver.getInstance().getMenus({user: denied});
-            const allowedMenus = await MenuResolver.getInstance().getMenus({user: allowed});
+        const offers = async (user: User, hid: string): Promise<boolean> => {
+            const list = await MenuResolver.getInstance().getMenus({user});
+            return list.data.some((m) => m._hid?.toString() === hid);
+        };
 
-            expect(deniedMenus.data.find(m => m._hid?.toString() === adminMenuHid)).toBeUndefined();
-            expect(allowedMenus.data.find(m => m._hid?.toString() === adminMenuHid)).toBeDefined();
-            expect(await MenuResolver.getInstance().getMenuById(adminMenuHid, denied)).toBeUndefined();
-            expect(await MenuResolver.getInstance().getMenuById(adminMenuHid, allowed)).toBeDefined();
+        it("offers the Admin menu to an administrator and a holder of the admin area flag", async () => {
+            for (const user of [createAdmin(), createFlagHolder()]) {
+                expect(await offers(user, adminMenuHid)).toBe(true);
+                expect(await MenuResolver.getInstance().getMenuById(adminMenuHid, user)).toBeDefined();
+            }
+        });
+
+        it("hides the Admin menu from a user who is neither, even with System read", async () => {
+            for (const user of [createNeither(), createSystemReader()]) {
+                expect(await offers(user, adminMenuHid)).toBe(false);
+                expect(await MenuResolver.getInstance().getMenuById(adminMenuHid, user)).toBeUndefined();
+            }
+        });
+
+        it("keeps the System manager menu on the System read permission", async () => {
+            for (const user of [createAdmin(), createSystemReader()]) {
+                expect(await offers(user, SYSTEM_MENU_HID)).toBe(true);
+                expect(await MenuResolver.getInstance().getMenuById(SYSTEM_MENU_HID, user)).toBeDefined();
+            }
+            for (const user of [createNeither(), createFlagHolder()]) {
+                expect(await offers(user, SYSTEM_MENU_HID)).toBe(false);
+                expect(await MenuResolver.getInstance().getMenuById(SYSTEM_MENU_HID, user)).toBeUndefined();
+            }
         });
     });
 
