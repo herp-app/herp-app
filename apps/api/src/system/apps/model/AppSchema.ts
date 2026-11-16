@@ -16,8 +16,9 @@ import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations
 /**
  * @file The schema of an app record: identity and version, where this installation runs it
  * (host, port, container), the operator's decisions (installation, published ports, the grant to
- * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts)
- * and the settings schema it declares.
+ * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts),
+ * the settings schema it declares, and its sidecars (the consented spec, the choice and the
+ * containers of this installation).
  */
 
 /**
@@ -314,6 +315,15 @@ export default class AppSchema extends Schema {
                             description: 'tcp or udp — follows the app\'s ingress declaration',
                             optional: true,
                         },
+                        sidecar: {
+                            type: 'field',
+                            fieldType: 'string',
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            name: 'sidecar',
+                            label: 'Sidecar',
+                            description: 'The sidecar this port belongs to — empty means the app container',
+                            optional: true,
+                        },
                     },
                 },
             }),
@@ -341,6 +351,60 @@ export default class AppSchema extends Schema {
                 name: 'containerStatus',
                 label: 'Container Status',
                 description: 'Last observed container lifecycle state',
+                optional: true,
+            }),
+        );
+
+        // The sidecars and volumes the operator agreed to, from the consented package. Opaque like
+        // the settings schema below: install and update replace them as a whole. A registration
+        // can never claim them (registerApp forbids it).
+        this.setField(
+            'sidecars',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'sidecars',
+                label: 'Sidecars',
+                description: 'The helper containers of the app the operator agreed to at install or update',
+                optional: true,
+            }),
+        );
+        this.setField(
+            'volumes',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'volumes',
+                label: 'Volumes',
+                description: 'The named volumes of the app the operator agreed to at install or update',
+                optional: true,
+            }),
+        );
+        // Installation-local (see appInstance.ts): which optional sidecars run here, and the
+        // sidecar containers that run.
+        this.setField(
+            'sidecarsEnabled',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'sidecarsEnabled',
+                label: 'Sidecars Enabled',
+                description: 'The choice for the optional sidecars, by name — a sidecar without an entry follows its default',
+                optional: true,
+            }),
+        );
+        this.setField(
+            'sidecarContainers',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'sidecarContainers',
+                label: 'Sidecar Containers',
+                description: 'The sidecar containers this installation runs: name, container id and status. An optional sidecar that did not start has no container id and the status failed',
                 optional: true,
             }),
         );

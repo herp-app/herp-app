@@ -9,6 +9,8 @@ import { readManifestFromImage } from '../package/installationSource.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import { consoleLog, consoleWarn } from '../../utils/helper.js';
 import { decidePull } from './pullDecision.js';
+import { announceAppState } from '../model/appState.js';
+import { reconcileApps } from '../registration/reconcile.js';
 
 /**
  * @file Is there a newer version? — asked of one app, of all of them, and of the list badge.
@@ -16,10 +18,10 @@ import { decidePull } from './pullDecision.js';
  * Three questions that look alike and are not. Reading the manifest of the image as it lies on this
  * host is cheap and commits to nothing; pulling first is discovery and changes what the host holds;
  * arming a consent is the operator's review. Only the first two live here — and discovery asks the
- * registry whether a tag moved before it pulls.
+ * registry whether a tag moved before it pulls. The sweep announces an app with `app:state` only
+ * when a pulled image changed its pending update. A registry that cannot be asked means a pull every
+ * hour, and a pull that brought nothing new must not reload every open browser.
  */
-
-import { reconcileApps } from '../registration/reconcile.js';
 
 /**
  * Which installed apps have a newer version waiting — one answer for the whole list.
@@ -71,6 +73,8 @@ export async function getPendingUpdates(service: AppService): Promise<{ updates:
  */
 export async function checkAllForUpdates(service: AppService): Promise<void> {
     const heard: ISweepHearing = { raised: new Map(), answered: new Set() };
+    const pulled: Array<string> = [];
+    const pendingBefore = pendingVersions((await getPendingUpdates(service)).updates);
     for (const app of [...service.allApps]) {
         if (!app.values.managed || !app.values.installed || !app.values.image) {
             continue;
@@ -91,6 +95,7 @@ export async function checkAllForUpdates(service: AppService): Promise<void> {
         }
         try {
             await service.containerRuntime.pull(image);
+            pulled.push(appHid);
         } catch (e) {
             consoleWarn(`Update check: pulling ${image} failed — ${e instanceof Error ? e.message : String(e)}`);
         }
@@ -98,12 +103,23 @@ export async function checkAllForUpdates(service: AppService): Promise<void> {
     settleNotes(service, heard);
 
     service.forgetPendingUpdates();
-    await getPendingUpdates(service);
+    const pendingAfter = pendingVersions((await getPendingUpdates(service)).updates);
+    for (const appHid of pulled) {
+        if (pendingBefore.get(appHid) !== pendingAfter.get(appHid)) {
+            announceAppState(appHid);
+        }
+    }
 
     // The reconcile's retry ride: whatever boot could not converge (registry down, daemon
     // still starting) gets another chance every sweep. In-sync apps cost three local
     // reads and no pull.
     await reconcileApps(service).catch(() => undefined);
+}
+
+
+/** The pending version per app hid, to see which apps a sweep changed. */
+function pendingVersions(updates: Array<{ appHid: string; version: string }>): Map<string, string> {
+    return new Map(updates.map((update) => [update.appHid, update.version]));
 }
 
 

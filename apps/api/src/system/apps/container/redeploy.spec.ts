@@ -9,7 +9,7 @@ import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord, installedApp, isolateAppService, packageImage,
     registerOnCandidate, registration, setupApps, trackerStub, useAppDataPath, useFakeRuntime,
-    stubInstallUsers, writeCredentialsFile,
+    stubInstallUsers, watchAppStates, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
 import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
@@ -30,7 +30,8 @@ import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
 /**
  * @file Spec of the redeploy: same-version container recreation, its failure protocol, its refusal
  * when the image's manifest cannot be read, and the settings schema that follows the image — in
- * force before the container starts, and refusing the redeploy when this core cannot use it.
+ * force before the container starts, and refusing the redeploy when this core cannot use it. A
+ * redeploy that ran tells the browser with `app:state`, a refused one does not.
  */
 
 /**
@@ -52,6 +53,7 @@ describe('redeploying an app', () => {
     });
 
     stubInstallUsers(test);
+    const appStates = watchAppStates();
 
     const packaged = (manifest: Record<string, unknown> = {}, folders: Record<string, Array<IAppFile>> = {}, image = IMAGE) =>
         packageImage(runtime, manifest, folders, image);
@@ -87,6 +89,35 @@ describe('redeploying an app', () => {
             containerStatus: 'running',
             installedVersion: '1.0.0',
         });
+    });
+
+    it('announces a redeploy with app:state, also when the new container fails to start', async () => {
+        const { app, id } = await install();
+        const before = appStates().length;
+
+        await app.redeployService(id);
+        expect(appStates().slice(before)).toEqual([id]);
+
+        const originalRun = runtime.run.bind(runtime);
+        runtime.run = async () => { throw new AppError('runtimeError', 'no disk left'); };
+        await expect(app.redeployService(id)).rejects.toThrow('no disk left');
+        runtime.run = originalRun;
+
+        // The old container is gone after a failed run, which is a changed state too.
+        expect(appStates().slice(before)).toEqual([id, id]);
+    });
+
+    it('announces nothing when a redeploy is refused before it starts', async () => {
+        const { app, id } = await install();
+        runtime.imageFiles.set(IMAGE, new Map([[`${WORKDIR}/manifest.yml`, [{
+            name: 'manifest.yml',
+            content: yaml.dump({ name: 'shipping-svc', label: 'Shipping', hid: APP_HID, bundle: 'Bundle.60225c7f7b6d3248e45a5f00', version: '1.4.0' }),
+        }]]]));
+        const before = appStates().length;
+
+        await expect(app.redeployService(id)).rejects.toThrow(/that is an update/);
+
+        expect(appStates().slice(before)).toEqual([]);
     });
 
     // Redeploy is strictly the same-version loop: an image carrying another version is an
@@ -156,7 +187,7 @@ describe('redeploying an app', () => {
         const { app, id } = await install();
         const before = String(app.getAppById(id).values.containerId);
         const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
-        packaged({ settings: { fields: { url: { fieldType: 'string' }, token: { fieldType: 'secret' } } } });
+        packaged({ settings: { fields: { url: { fieldType: 'string' }, token: { fieldType: 'password' } } } });
 
         await expect(app.redeployService(id)).rejects.toThrow(/settings: token:/);
 

@@ -3,9 +3,10 @@ import * as tar from "tar-stream";
 import { readImageArchive } from "./readImageArchive.js";
 
 /**
- * The one place where content from an untrusted image enters the core. Written against real tar
- * streams rather than a stubbed parser: what is being tested is what a hostile archive can make the
- * reader do, and a stub would only reproduce what I already assumed it does.
+ * @file Spec of the one place where content from an untrusted image enters the core. Written
+ * against real tar streams rather than a stubbed parser: what is being tested is what a hostile
+ * archive can make the reader do, and a stub would only reproduce what I already assumed it does.
+ * A filter skips files the caller does not want, and they do not count against the limits.
  */
 describe("readImageArchive", () => {
 
@@ -116,6 +117,20 @@ describe("readImageArchive", () => {
         }));
 
         await expect(readImageArchive(archive(entries), '/srv/config')).rejects.toThrow(/not an app configuration/);
+    });
+
+
+    // The docs folder of an app may hold many big screenshots. Only its pages are read as a
+    // folder, so the images must not count against the limit there.
+    it("skips the files the filter does not want, without counting their bytes", async () => {
+        const entries = [
+            ...Array.from({ length: 10 }, (_, index) => ({ name: `docs/shot-${index}.png`, content: 'x'.repeat(1024 * 1024) })),
+            { name: 'docs/index.md', content: '# Start' },
+        ];
+
+        const files = await readImageArchive(archive(entries), '/srv/docs', (name) => name.endsWith('.md'));
+
+        expect(files).toEqual([{ name: 'index.md', content: '# Start' }]);
     });
 
 

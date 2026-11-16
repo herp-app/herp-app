@@ -18,7 +18,8 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 /**
  * @file The schema of a layout configuration. Its build passes the validation options on (e.g. a build
  * without defaults for a configuration's save-back). An update takes the sent elements and tabs as
- * they are, so a deleted or moved slot never leaves its settings on its neighbour.
+ * they are, so a deleted or moved slot never leaves its settings on its neighbour. A tab can carry
+ * an icon name, picked with the icon widget.
  */
 
 const B = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -154,6 +155,7 @@ function tabsBlockSchema(): IFieldDocument {
                             fields: {
                                 id: idField,
                                 label: { type: "field", fieldType: "string", bundle: B, name: "label", label: "Label" } as IFieldString,
+                                icon: { _hid: "Field__string.6af986f1329dcd067188a7bf", type: "field", fieldType: "string", bundle: B, name: "icon", label: "Icon", optional: true, defaultInputWidget: ICON_INPUT_WIDGET } as IFieldString,
                                 region: _.cloneDeep(rootRegionField()),
                             },
                         } as IFieldDocument,

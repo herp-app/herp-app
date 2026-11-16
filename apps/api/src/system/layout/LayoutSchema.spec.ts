@@ -4,7 +4,8 @@ import LayoutSchema from "./LayoutSchema.js";
 
 /**
  * @file Unit tests for the layout schema: valid and invalid layouts, nested blocks, updates of an
- * existing layout, and that an update takes the sent elements and tabs as they are.
+ * existing layout, that an update takes the sent elements and tabs as they are, and that a tab
+ * keeps its icon.
  */
 
 describe("LayoutSchema Tests", () => {
@@ -190,6 +191,37 @@ describe("LayoutSchema Tests", () => {
         });
     });
 
+
+    it("keeps the icon of a tab through build and update", async () => {
+        const withIcons = (icons: [string, string]): ILayout => ({
+            ...smallLayout,
+            root: {
+                id: "root-region", layout: "stack", gap: "md",
+                elements: [{
+                    tabs: {
+                        id: "tabs-main",
+                        props: {
+                            defaultTab: "tab-b",
+                            tabs: [
+                                { id: "tab-a", label: "A", icon: icons[0], region: { id: "region-a", layout: "stack", elements: [{ slot: { id: "slot-a" } }] } },
+                                { id: "tab-b", label: "B", icon: icons[1], region: { id: "region-b", layout: "stack", elements: [{ slot: { id: "slot-b" } }] } },
+                            ],
+                        },
+                    },
+                }],
+            },
+        });
+        const iconsOf = (layout: ILayout): Array<string | undefined> => {
+            const first = layout.root.elements[0];
+            return "tabs" in first ? first.tabs.props.tabs.map((tab) => tab.icon) : [];
+        };
+
+        const built = schema.build(withIcons(["info", "tune"]));
+        expect(iconsOf(built.cloneValues() as ILayout)).toEqual(["info", "tune"]);
+
+        const updated = schema.build(withIcons(["terminal", "menu_book"]), built.cloneValues() as ILayout);
+        expect(iconsOf(updated.cloneValues() as ILayout)).toEqual(["terminal", "menu_book"]);
+    });
 
     it("does not move the settings of a deleted slot to the next one", async () => {
         const stored: ILayout = {

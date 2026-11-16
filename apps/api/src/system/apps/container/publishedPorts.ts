@@ -1,4 +1,4 @@
-import type { IAppManifestIngress, IAppPublishedPort } from 'herp-types';
+import type { IAppIngressPort, IAppPublishedPort } from 'herp-types';
 import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
@@ -12,6 +12,9 @@ import { readManifestFromImage } from '../package/installationSource.js';
  * them are published, under which host port and on which interface. Everything the app may not
  * decide lives in this file, which is why the checks read as refusals — a port nothing serves, a
  * number that is not a port, one another app already holds.
+ *
+ * A sidecar asks for ports the same way. Its ingress comes from the consented record, never from
+ * the image, and a mapping names the sidecar it belongs to. Every container gets only its own ports.
  */
 
 
@@ -23,13 +26,21 @@ import { readManifestFromImage } from '../package/installationSource.js';
  * that asks for nothing answers with nothing, and an unreadable image is an error the operator
  * has to see — not silently "asks for nothing", which would look like consent.
  */
-export async function getIngress(service: AppService, id: string): Promise<Array<IAppManifestIngress>> {
+export async function getIngress(service: AppService, id: string): Promise<Array<IAppIngressPort>> {
     const app = service.requireAppById(id);
     if (!app.values.managed) {
         return [];
     }
     const manifest = await readManifestFromImage(service.containerRuntime, String(app.values.image ?? ''));
-    return manifest.ingress ?? [];
+    // The sidecars from the record: they run from what was agreed to, so they ask from there too.
+    const sidecarIngress = (service.requireAppById(id).values.sidecars ?? []).flatMap((sidecar) =>
+        (sidecar.ingress ?? []).map((ingress) => ({ ...ingress, sidecar: sidecar.name })));
+    return [...(manifest.ingress ?? []), ...sidecarIngress];
+}
+
+/** Where a port lives, for the messages: the app, or one of its sidecars. */
+function portName(port: number, protocol: string, sidecar?: string): string {
+    return `${port}/${protocol}${sidecar ? ` of the sidecar "${sidecar}"` : ''}`;
 }
 
 
@@ -45,8 +56,7 @@ export async function getIngress(service: AppService, id: string): Promise<Array
  * was saved is not something an operator asked for. The redeploy is theirs to trigger.
  */
 export async function setPublishedPorts(service: AppService, id: string, ports: Array<IAppPublishedPort>): Promise<App> {
-    const app = service.requireAppById(id);
-    if (!app.values.managed) {
+    if (!service.requireAppById(id).values.managed) {
         throw new AppError('badData', 'Only an app whose container the core runs can publish ports — an external app listens where its own host lets it.');
     }
 
@@ -57,20 +67,21 @@ export async function setPublishedPorts(service: AppService, id: string, ports: 
         const container = Number(entry.container);
         const host = Number(entry.host);
         const protocol = entry.protocol ?? 'tcp';
+        const sidecar = entry.sidecar?.trim() || undefined;
 
-        const match = declared.find((ingress) => ingress.port === container && (ingress.protocol ?? 'tcp') === protocol);
+        const match = declared.find((ingress) => ingress.port === container && (ingress.protocol ?? 'tcp') === protocol && ingress.sidecar === sidecar);
         if (!match) {
             throw new AppError(
                 'badData',
-                `This app does not serve ${container}/${protocol} — it declares ${declared.length ? declared.map((ingress) => `${ingress.port}/${ingress.protocol ?? 'tcp'}`).join(', ') : 'no ingress at all'}.`
+                `This app does not serve ${portName(container, protocol, sidecar)} — it declares ${declared.length ? declared.map((ingress) => portName(ingress.port, ingress.protocol ?? 'tcp', ingress.sidecar)).join(', ') : 'no ingress at all'}.`
                 + ` Publishing a port nothing listens on would only open the host.`,
             );
         }
         if (!Number.isInteger(host) || host < 1 || host > 65535) {
             throw new AppError('badData', `"${entry.host}" is not a host port (1-65535).`);
         }
-        if (cleaned.some((other) => other.container === container && (other.protocol ?? 'tcp') === protocol)) {
-            throw new AppError('badData', `${container}/${protocol} is mapped twice — a container port appears on the host once.`);
+        if (cleaned.some((other) => other.container === container && (other.protocol ?? 'tcp') === protocol && other.sidecar === sidecar)) {
+            throw new AppError('badData', `${portName(container, protocol, sidecar)} is mapped twice — a container port appears on the host once.`);
         }
 
         cleaned.push({
@@ -78,9 +89,13 @@ export async function setPublishedPorts(service: AppService, id: string, ports: 
             host,
             protocol,
             ...(entry.bindAddress?.trim() ? { bindAddress: entry.bindAddress.trim() } : {}),
+            ...(sidecar ? { sidecar } : {}),
         });
     }
 
+    // Read again after the await above: a registration or another write may have replaced the
+    // record meanwhile, and writing the old one back would undo that change.
+    const app = service.requireAppById(id);
     assertNoPortConflict(service, app, cleaned);
 
     return await service.writeApp(app, { publishedPorts: cleaned });
@@ -98,6 +113,18 @@ export async function setPublishedPorts(service: AppService, id: string, ports: 
  */
 function assertNoPortConflict(service: AppService, app: App, ports: Array<IAppPublishedPort>): void {
     const overlaps = (a?: string, b?: string): boolean => !a || !b || a === b;
+
+    // The app and its sidecars are containers of their own, so one host port could be asked for
+    // twice within one app.
+    ports.forEach((port, index) => {
+        const twice = ports.slice(0, index).find((other) =>
+            other.host === port.host
+            && (other.protocol ?? 'tcp') === (port.protocol ?? 'tcp')
+            && overlaps(other.bindAddress, port.bindAddress));
+        if (twice) {
+            throw new AppError('badData', `Host port ${port.host}/${port.protocol ?? 'tcp'} is published twice for this app. Pick another port, or bind the two to different interfaces.`);
+        }
+    });
 
     for (const port of ports) {
         for (const other of service.allApps) {
@@ -131,15 +158,18 @@ function assertNoPortConflict(service: AppService, app: App, ports: Array<IAppPu
  * mapping wins if it happens to name the same container port, because it carries a bind address
  * and the dev fallback does not.
  */
-export function portsToPublish(app: App, hostReachable: boolean, apiPort: number): ContainerSpec['ports'] {
-    const published = (app.values.publishedPorts ?? []).map((entry) => ({
-        container: Number(entry.container),
-        host: Number(entry.host),
-        ...(entry.bindAddress ? { bindAddress: String(entry.bindAddress) } : {}),
-        ...(entry.protocol ? { protocol: entry.protocol } : {}),
-    }));
+export function portsToPublish(app: App, hostReachable: boolean, apiPort: number, sidecar?: string): ContainerSpec['ports'] {
+    const published = (app.values.publishedPorts ?? [])
+        .filter((entry) => (entry.sidecar || undefined) === sidecar)
+        .map((entry) => ({
+            container: Number(entry.container),
+            host: Number(entry.host),
+            ...(entry.bindAddress ? { bindAddress: String(entry.bindAddress) } : {}),
+            ...(entry.protocol ? { protocol: entry.protocol } : {}),
+        }));
 
-    if (hostReachable && !published.some((entry) => entry.container === apiPort)) {
+    // The dev port is the app's own. A sidecar is reached only through the app.
+    if (!sidecar && hostReachable && !published.some((entry) => entry.container === apiPort)) {
         published.push({ container: apiPort, host: apiPort });
     }
 

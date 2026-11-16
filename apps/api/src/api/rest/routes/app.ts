@@ -10,13 +10,18 @@ import DeviceSessionResolver from '../../../resolvers/DeviceSessionResolver.js';
 import { appSafeName } from 'herp-types/utils';
 
 /**
- * @file REST routes of installable apps: listing, registration, install, update and uninstall,
- * managed containers, ports and tasks, and the short-lived app-bound embedded token
+ * @file REST routes of installable apps: listing, registration, install (with an optional body that
+ * chooses the optional sidecars), update and uninstall,
+ * readme and documentation (`GET /api/apps/:id/docs`), managed containers, ports, the choice of
+ * optional sidecars after the install (`PUT /api/apps/:id/sidecars`) and tasks, and the short-lived app-bound embedded token
  * (`POST /api/apps/:appName/embedded-token`). That token is minted from a core Bearer access token
  * or, only without an Authorization header, from the refresh cookie; revoked devices and deleted
  * users get 401.
  *
- * App settings: administrators read and save them under `/api/apps/:id/settings`; an app reads its
+ * The container log of an app (`GET /api/apps/:id/logs`) needs the right App logs. It is never
+ * cached, and the tail is kept between 1 and 5000 lines ({@link clampLogTail}).
+ *
+ * App settings: holders of the right App settings read and save them under `/api/apps/:id/settings`; an app reads its
  * own under `/api/apps/self/settings` with its api key. That route is authenticated like every
  * other — deliberately not under the public `/api/apps/register` prefix — and not on the cloud
  * tunnel's allowlist.
@@ -39,6 +44,18 @@ export function replyServiceError(reply: FastifyReply, error: AppError): void {
     const unreachable = ['noConnection', 'runtimeUnavailable', 'runtimeError'].includes(error.status);
     const status = error.status === 'unauthorized' ? 401 : unreachable ? 503 : 400;
     reply.status(status).send({ message: error.message, readableOnUi: false });
+}
+
+/** The most lines one read of a container log answers, and how many when the client says nothing. */
+export const MAX_LOG_TAIL = 5000;
+export const DEFAULT_LOG_TAIL = 200;
+
+/** A tail the server answers: a whole number between 1 and {@link MAX_LOG_TAIL}. */
+export function clampLogTail(tail: number | undefined): number {
+    if (tail === undefined) {
+        return DEFAULT_LOG_TAIL;
+    }
+    return Math.min(MAX_LOG_TAIL, Math.max(1, Math.trunc(tail)));
 }
 
 /**
@@ -112,7 +129,7 @@ export function routeApps(fastify: FastifyInstance) {
         method: 'GET',
         url: '/api/apps/self/settings',
         schema: {
-            description: 'The calling app\'s own settings: the stored values with schema defaults. Only for an installed app, authenticated by its own api key.',
+            description: 'The calling app\'s own settings: the stored values with schema defaults, and its secret settings in plain text. Only for an installed app, authenticated by its own api key.',
             tags: ['apps'],
             response: 200,
             security: [
@@ -146,7 +163,7 @@ export function routeApps(fastify: FastifyInstance) {
         method: 'GET',
         url: '/api/apps/:id/settings',
         schema: {
-            description: 'The app\'s settings for the admin form: the schema with populated widgets and the values, plus the path and rule the stored values break when they do not fit. Administrators only.',
+            description: 'The app\'s settings for the admin form: the schema with populated widgets and the values, plus the path and rule the stored values break when they do not fit. A secret setting shows only its status. Needs the right App settings.',
             tags: ['apps'],
             response: 200,
             security: [
@@ -173,7 +190,7 @@ export function routeApps(fastify: FastifyInstance) {
         method: 'PUT',
         url: '/api/apps/:id/settings',
         schema: {
-            description: 'Save the app\'s settings — the whole document; the last write wins. Administrators only.',
+            description: 'Save the app\'s settings — the whole document; the last write wins. A secret setting takes { $secret: "set", value } or { $secret: "clear" }; its status or nothing keeps it. Needs the right App settings.',
             tags: ['apps'],
             response: 200,
             security: [
@@ -217,7 +234,7 @@ export function routeApps(fastify: FastifyInstance) {
         method: 'GET',
         url: '/api/apps/:id',
         schema: {
-            description: 'Get a list of all apps',
+            description: 'Get one app. It carries `_can` with what the viewer may do with it (settings, logs).',
             tags: ['apps'],
             response: 200,
             security: [
@@ -332,7 +349,7 @@ export function routeApps(fastify: FastifyInstance) {
                     return reply.status(401).send({ error: "no valid credential" });
                 }
 
-                const serviceNameRaw = (request.params as any)?.appName as string;
+                const serviceNameRaw = (request.params as { appName?: string } | undefined)?.appName;
                 const safeName = serviceNameRaw ? appSafeName(serviceNameRaw) : undefined;
 
                 // Ensure app exists (registry)
@@ -363,11 +380,11 @@ export function routeApps(fastify: FastifyInstance) {
         },
     });
 
-    fastify.route<{ Params: { id: string } }>({
+    fastify.route<{ Params: { id: string }; Body: { sidecars?: Record<string, boolean> } | undefined }>({
         method: 'POST',
         url: '/api/apps/install/:id',
         schema: {
-            description: 'Install an app',
+            description: 'Install an app. The optional body chooses which optional sidecars run: { sidecars: { <name>: true | false } }. A sidecar without an entry follows its default.',
             tags: ['apps'],
             response: 200,
             security: [
@@ -382,10 +399,21 @@ export function routeApps(fastify: FastifyInstance) {
                 },
                 additionalProperties: false
             },
+            body: {
+                type: ['object', 'null'],
+                properties: {
+                    sidecars: {
+                        type: 'object',
+                        additionalProperties: { type: 'boolean' },
+                    },
+                },
+                additionalProperties: false,
+            },
         },
         handler: async function (request, reply) {
             try {
-                const apps = await AppResolver.getInstance().installApp(request.params.id, request.User);
+                const options = request.body?.sidecars ? { sidecars: request.body.sidecars } : undefined;
+                const apps = await AppResolver.getInstance().installApp(request.params.id, request.User, options);
                 reply.status(200).send(apps);
             } catch (e) {
                 // An app's refusal (not reviewed yet, a checksum that no longer matches, the app
@@ -636,6 +664,8 @@ export function routeApps(fastify: FastifyInstance) {
                                 host: { type: 'number' },
                                 bindAddress: { type: 'string' },
                                 protocol: { type: 'string', enum: ['tcp', 'udp'] },
+                                // The sidecar the port belongs to; absent means the app container.
+                                sidecar: { type: 'string' },
                             },
                             required: ['container', 'host'],
                             additionalProperties: false,
@@ -649,6 +679,51 @@ export function routeApps(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             try {
                 const result = await AppResolver.getInstance().setPorts(request.params.id, request.body.ports, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string }; Body: { sidecars: Record<string, boolean> } }>({
+        method: 'PUT',
+        url: '/api/apps/:id/sidecars',
+        schema: {
+            description: 'Choose which optional sidecars run on this installation. Takes effect when the container is next created — redeploy to apply.',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+            body: {
+                type: 'object',
+                properties: {
+                    sidecars: {
+                        type: 'object',
+                        additionalProperties: { type: 'boolean' },
+                    },
+                },
+                required: ['sidecars'],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await AppResolver.getInstance().setSidecarChoices(request.params.id, request.body.sidecars, request.User);
                 reply.status(200).send(result);
             } catch (e) {
                 if (e instanceof AppError) {
@@ -928,6 +1003,91 @@ export function routeApps(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const state = await AppResolver.getInstance().getContainerState(request.params.id, request.User);
             reply.status(200).send(state);
+        },
+    });
+
+    fastify.route<{ Params: { id: string }; Querystring: { tail?: number; since?: string; container?: 'app' } }>({
+        method: 'GET',
+        url: '/api/apps/:id/logs',
+        schema: {
+            description: 'The container log of a managed app, oldest line first, as `{ data, length }` of `IAppLogLine`. `tail` is kept between 1 and 5000 (200 when not sent). `since` is the time of the last line the client has. That line comes again and the client drops it. Only the app container can be read for now. Needs the right App logs.',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+            querystring: {
+                type: 'object',
+                properties: {
+                    tail: { type: 'integer' },
+                    since: { type: 'string' },
+                    container: { type: 'string', enum: ['app'] },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const { tail, since } = request.query;
+            try {
+                const logs = await AppResolver.getInstance().getLogs(
+                    request.params.id,
+                    since === undefined ? { tail: clampLogTail(tail) } : { tail: clampLogTail(tail), since },
+                    request.User,
+                );
+                reply.header('cache-control', 'no-store');
+                reply.status(200).send(logs);
+            } catch (e) {
+                // An app without a container, a since that is no time, a log that cannot be read.
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/apps/:id/docs',
+        schema: {
+            description: 'The readme, the documentation and the release note of the running version of an app',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const docs = await AppResolver.getInstance().getDocs(request.params.id, request.User);
+                reply.status(200).send(docs);
+            } catch (e) {
+                // A declared readme or docs folder that is missing: the page shows the reason.
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
         },
     });
 

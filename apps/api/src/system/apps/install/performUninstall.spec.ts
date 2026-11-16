@@ -9,7 +9,7 @@ import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord, installedApp, isolateAppService, packageImage,
     registerOnCandidate, registration, setupApps, trackerStub, useAppDataPath, useFakeRuntime,
-    stubInstallUsers, writeCredentialsFile,
+    stubInstallUsers, watchAppStates, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
 import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
@@ -32,7 +32,8 @@ import { appOwnedHid } from '../model/appOwnedHid.js';
  * @file The installation backwards: the access goes — the grant to act as the user with it —
  * everything describing or holding data stays. And removing, which is the separate second decision
  * that the app is not wanted at all. Through all of an app's life its instance document is looked
- * up as the last step left it.
+ * up as the last step left it. A finished uninstall tells the browser with `app:state`, and so does
+ * one that failed after its container was removed.
  */
 describe('uninstalling an app', () => {
 
@@ -49,6 +50,7 @@ describe('uninstalling an app', () => {
     });
 
     stubInstallUsers(test);
+    const appStates = watchAppStates();
 
     const packaged = (manifest: Record<string, unknown> = {}, folders: Record<string, Array<IAppFile>> = {}, image = IMAGE) =>
         packageImage(runtime, manifest, folders, image);
@@ -97,6 +99,29 @@ describe('uninstalling an app', () => {
         // Image and alias stay — a reinstall is one review away.
         expect(values.image).toBe(IMAGE);
         expect(values.alias).toBe('shipping-svc');
+    });
+
+    it('announces the finished uninstall with app:state', async () => {
+        const { app, id } = await install();
+        test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
+        const before = appStates().length;
+
+        await app.uninstallService(id);
+
+        expect(appStates().slice(before)).toEqual([id]);
+    });
+
+    // The container is already gone when a later step fails, so open pages must hear of it.
+    it('announces an uninstall that failed after the container step', async () => {
+        const { app, id } = await install();
+        test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => {
+            throw new Error('the user store is down');
+        });
+        const before = appStates().length;
+
+        await expect(app.uninstallService(id)).rejects.toThrow('the user store is down');
+
+        expect(appStates().slice(before)).toEqual([id]);
     });
 
     // The grant to act as the user is access like the api keys: it goes with the installation,

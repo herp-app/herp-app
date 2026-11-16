@@ -4,9 +4,11 @@ import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../../serverconfig/index.js';
 import { appConfigDirectory } from '../package/appCredentials.js';
 import { portsToPublish } from './publishedPorts.js';
+import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
 import { DEFAULT_CONFIGURATION_PATH } from 'herp-types/app';
 import { mkdir } from 'fs/promises';
 import * as Path from 'path';
+import { candidateName } from './containerNames.js';
 
 /**
  * @file Creating the container a managed app runs in — and the one an update runs as a candidate.
@@ -18,7 +20,28 @@ import * as Path from 'path';
  * The one place a real container is created, so install, update, redeploy and the boot reconcile
  * reach it by the same road. The candidate is the deliberate exception — same image, temporary
  * name, no published port, because the container it may replace still holds it.
+ *
+ * What the sidecars add comes in as extras (see sidecars.ts): the env with their addresses, the
+ * network the app shares with them, and the named volumes of the app.
  */
+
+/** What the sidecars of an app add to its container. */
+export interface IAppContainerExtras {
+    /** More env, on top of what every managed container is told. */
+    env?: Record<string, string>;
+    /** The network of the app and its sidecars. */
+    extraNetworks?: ContainerSpec['extraNetworks'];
+    /** The named volumes the app mounts. */
+    volumes?: ContainerSpec['volumes'];
+}
+
+/** The extras as spec keys, without the empty ones. */
+function extrasOf(extras: IAppContainerExtras | undefined): Pick<ContainerSpec, 'extraNetworks' | 'volumes'> {
+    return {
+        ...(extras?.extraNetworks?.length ? { extraNetworks: extras.extraNetworks } : {}),
+        ...(extras?.volumes?.length ? { volumes: extras.volumes } : {}),
+    };
+}
 
 /**
  * The port a managed container serves on.
@@ -41,7 +64,7 @@ export const MANAGED_APP_PORT = 6100;
  *
  * @returns the container id the app runs under afterwards
  */
-export async function runContainer(service: AppService, app: App): Promise<string> {
+export async function runContainer(service: AppService, app: App, extras?: IAppContainerExtras): Promise<string> {
     const runtimeConfig = getContainerRuntimeConfig();
     const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
     const image = String(app.values.image ?? '');
@@ -63,9 +86,10 @@ export async function runContainer(service: AppService, app: App): Promise<strin
         image,
         name: alias,
         network: runtimeConfig.network,
-        env: containerEnvironment(alias, hostReachable),
+        env: { ...containerEnvironment(alias, hostReachable), ...extras?.env },
         ports: portsToPublish(app, hostReachable, port),
         configMount: { hostPath: configDir, containerPath: await configMountPath(service, app) },
+        ...extrasOf(extras),
     });
 
     return info.containerId;
@@ -81,24 +105,25 @@ export async function runContainer(service: AppService, app: App): Promise<strin
  * container still holds it — and its temporary name keeps it out of the alias; the api it has
  * to reach, it reaches outbound, which is the same road the real container takes.
  */
-export async function runCandidate(service: AppService, app: App): Promise<string> {
+export async function runCandidate(service: AppService, app: App, extras?: IAppContainerExtras): Promise<string> {
     const runtimeConfig = getContainerRuntimeConfig();
     const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
     const alias = appAlias(app);
-    const candidateName = `${alias}-next`;
+    const name = candidateName(alias);
 
     // A candidate a previous failed attempt left behind still holds the name.
-    await service.containerRuntime.remove(candidateName).catch(() => undefined);
+    await service.containerRuntime.remove(name).catch(() => undefined);
 
     const configDir = appConfigDirectory(alias);
     await mkdir(configDir, { recursive: true });
 
     const info = await service.containerRuntime.run({
         image: String(app.values.image ?? ''),
-        name: candidateName,
+        name,
         network: runtimeConfig.network,
-        env: containerEnvironment(alias, hostReachable),
+        env: { ...containerEnvironment(alias, hostReachable), ...extras?.env },
         configMount: { hostPath: configDir, containerPath: await configMountPath(service, app) },
+        ...extrasOf(extras),
     });
     return info.containerId;
 }

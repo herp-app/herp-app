@@ -8,7 +8,7 @@ import type { IAppFile } from 'herp-types/app';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord as makeDeployedRecord, installedApp,
     isolateAppService, packageImage, registerOnCandidate as candidateReports, registration, setupApps,
-    stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, writeCredentialsFile as writeCredentials,
+    stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, watchAppStates, writeCredentialsFile as writeCredentials,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
 import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
@@ -34,7 +34,8 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
  * settings schema carried with the new version — the schema in force only once the candidate has
  * proven itself, taken from an external app's endpoint manifest, and refusing the update before
  * any write when this core cannot use it — and the grant to act as the user, which follows the
- * reviewed version.
+ * reviewed version. A finished update, a swap that lost the old container and a failure after the
+ * swap tell the browser with `app:state`. A candidate that fails changes nothing and sends nothing.
  */
 
 /**
@@ -62,6 +63,7 @@ describe('applying an update', () => {
     const installed = () => installedApp(runtime);
 
     stubInstallUsers(test);
+    const appStates = watchAppStates();
 
     /** The nested helpers the tests below were written against, bound to this block's runtime. */
     const deployedRecord = () => makeDeployedRecord(runtime);
@@ -168,6 +170,53 @@ describe('applying an update', () => {
         });
         expect(values.updateChecksum).toBeUndefined();
         expect(runtime.getContainer(String(values.containerId))?.spec.name).toBe('shipping-svc');
+    });
+
+    it('announces the finished update with app:state, after the swap', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+
+        await app.updateApp(id);
+
+        expect(appStates()).toEqual([id]);
+    });
+
+    it('announces a swap that lost the old container, but not a failed candidate', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+
+        nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, updateConfirmTimeoutMs: 400 });
+        await expect(app.updateApp(id)).rejects.toThrow(/never reported itself/);
+        expect(appStates()).toEqual([]);
+
+        nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, updateConfirmTimeoutMs: 3000 });
+        registerOnCandidate(app, '1.4.0');
+        const candidateRun = runtime.run.bind(runtime);
+        runtime.run = async (spec) => {
+            if (!spec.name.endsWith('-next')) {
+                throw new AppError('runtimeError', 'no disk left');
+            }
+            return candidateRun(spec);
+        };
+        await expect(app.updateApp(id)).rejects.toThrow('no disk left');
+
+        expect(appStates()).toEqual([id]);
+    });
+
+    // The new container already runs when the record fails, so open pages must hear of it.
+    it('announces an update that failed after the swap', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        test.spy(app, 'recordVersion').mockImplementation(async () => { throw new Error('the disk is full'); });
+
+        await expect(app.updateApp(id)).rejects.toThrow('the disk is full');
+
+        expect(appStates()).toEqual([id]);
     });
 
     // The ask to act as the user is part of what the operator reviews for the new version, and
@@ -325,7 +374,7 @@ describe('applying an update', () => {
 
     it('refuses an update whose settings block this core cannot use, before anything is written', async () => {
         const { app, id } = await installed();
-        packaged({ version: '1.4.0', settings: { fields: { token: { fieldType: 'secret' } } } });
+        packaged({ version: '1.4.0', settings: { fields: { token: { fieldType: 'password' } } } });
         await app.getUpdateInfo(id);
         const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
         const runs = runtime.calls.filter((call) => call.op === 'run').length;

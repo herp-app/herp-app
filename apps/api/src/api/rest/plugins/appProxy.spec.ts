@@ -10,7 +10,8 @@ import type User from '../../../system/user/User.js';
  * installed or moved after boot), the core credentials it never forwards (login cookies, bearer
  * tokens, an app's signature, client-sent caller and user-token headers), the caller header, and the
  * user token minted for exactly the routed record — on the api kind only, capped by the token a
- * delegated request came with — and the ui kind refusing writes and the app's core routes. A
+ * delegated request came with — and the ui kind refusing writes and the app's core routes (the
+ * SDK's `/install/docs` too, while an app's own `/docs` passes). A
  * request herp Cloud routed by an app's public prefix tells the app that prefix as its own.
  */
 
@@ -203,6 +204,19 @@ describe('app proxy', () => {
         }
         const page = await fastify.inject({ method: 'GET', url: '/apps/pdf-herp-app/ui/installer.html' });
         expect(page.statusCode).toBe(200);
+    });
+
+    // The SDK answers the core its readme and docs under /install/docs, so the ui never reaches
+    // them. An app's own /docs page (the gateway app has one) stays reachable.
+    it('keeps the docs the SDK answers the core off the ui, and lets the app\'s own /docs through', async () => {
+        apps.set('pdf-herp-app', { hid: PDF_HID, name: 'pdf.herp.app', host: '127.0.0.1', port: app.port });
+
+        const sdkDocs = await fastify.inject({ method: 'GET', url: '/apps/pdf-herp-app/ui/install/docs' });
+        expect(sdkDocs.statusCode).toBe(404);
+
+        const ownDocs = await fastify.inject({ method: 'GET', url: '/apps/pdf-herp-app/ui/docs' });
+        expect(ownDocs.statusCode).toBe(200);
+        expect(ownDocs.json().path).toBe('/docs');
     });
 
     it('keeps the api kind under the app\'s /api', async () => {

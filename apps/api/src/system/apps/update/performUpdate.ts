@@ -18,11 +18,17 @@ import { validateAppConfigurations } from '../configuration/validateAppConfigura
 import { appConfigurationChanges } from '../configuration/appConfigurationChanges.js';
 import { selectReleases } from '../package/appReleases.js';
 import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from '../package/appIcon.js';
-import { appAlias, runCandidate, runContainer } from '../container/runContainer.js';
+import type { ISidecarBlock } from '../container/sidecars.js';
+import {
+    assertSidecarNamesFree, deployApp, deployCandidate, deploymentOnHost, ensureSidecarImages, pruneSidecarChoices,
+    removeCandidateSidecars, removeFailedCandidate, sidecarBlockOfInstallation,
+} from '../container/sidecars.js';
+import type { IAppSidecarContainer } from 'herp-types';
 import { releaseImagesFor } from '../package/releaseImages.js';
 import { consoleWarn } from '../../utils/helper.js';
 import { declaredSettingsSchema, putSettingsSchemaInForce } from '../settings/settingsSchema.js';
 import { assertPublicApiPrefixFree } from '../model/publicApiPrefix.js';
+import { announceAppState } from '../model/appState.js';
 
 /**
  * @file Applying a reviewed update: the candidate proves the new version comes up, then it takes
@@ -38,6 +44,20 @@ import { assertPublicApiPrefixFree } from '../model/publicApiPrefix.js';
  * The settings schema the new version declares goes in force right before its container takes
  * over, once the candidate has proven itself under the old one — or, for an app the core does not
  * run, with the swap step. It is never put back: a failed candidate never touched it.
+ *
+ * A finished update is announced with `app:state`, and so is a swap that lost the old container
+ * and a failure while the record is written after the swap. A failure before the swap left the
+ * running app as it was and sends nothing.
+ *
+ * The sidecars follow the new version: the candidate runs with its own `-next` sidecars, without
+ * published ports and without named volumes, and the swap starts the sidecars of the new block and
+ * drops the ones it no longer has. The new block goes on the record only at the end, with the
+ * version, and the choice of optional sidecars keeps only what still fits it. The images of the new
+ * sidecars are pulled in the validation, so a missing image of a required sidecar fails before the
+ * migrations. A failed candidate takes its `-next` sidecars with it, and the network when only the
+ * candidate used it. A failed swap writes down what really runs, not simply "removed", and keeps the
+ * entry of an optional sidecar that did not start in it. An external app gets no sidecars on its
+ * record.
  */
 
 /**
@@ -163,6 +183,8 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
     };
 
     const serviceUserEmail = `${String(app.name)}@herp.app`;
+    // The sidecars of the new version, as the consent covers them. Only an app the core runs has any.
+    const sidecarBlock: ISidecarBlock = app.values.managed ? sidecarBlockOfInstallation(response) : {};
 
     updateRun.setStep(appHid, 'validation', 'running');
     try {
@@ -174,6 +196,14 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         // A prefix the app already holds stays (see below); only a new ask has to be free.
         if (response.publicApi !== undefined && app.values.publicApiPrefix === undefined) {
             assertPublicApiPrefixFree(service.allApps, appHid, response.publicApi.prefix);
+        }
+
+        // A new sidecar must not take the name of a container of another app, and the image of a
+        // required one must be here before the first write. run() never pulls. An optional one that
+        // cannot be pulled does not fail the update, the swap runs the app without it.
+        if (app.values.managed) {
+            assertSidecarNamesFree(service.allApps, app, sidecarBlock);
+            await ensureSidecarImages(service, sidecarBlock, app.values.sidecarsEnabled);
         }
 
         // Everything that has to be true before the first write belongs here. The app's own
@@ -242,15 +272,21 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
     // version fields unwritten, and the update still pending and retryable. This is the gate
     // "no rollback" leans on: the only way forward must be proven before the way back is gone.
     let containerId = String(app.values.containerId ?? '');
+    let sidecarContainers: Array<IAppSidecarContainer> | undefined = app.values.sidecarContainers;
     if (app.values.managed) {
         updateRun.setStep(appHid, 'candidate', 'running');
         let candidateId = '';
         try {
             const gateSince = Date.now();
-            candidateId = await runCandidate(service, service.requireAppById(id));
+            candidateId = await deployCandidate(service, service.requireAppById(id), {
+                block: sidecarBlock,
+                choices: app.values.sidecarsEnabled,
+                log: (message) => updateRun.log(appHid, message),
+            });
             updateRun.log(appHid, `Candidate container started — waiting for version ${pending.version} to report itself.`);
             const reported = await awaitVersionReport(service, appHid, pending.version, gateSince);
             await service.containerRuntime.remove(candidateId).catch(() => undefined);
+            await removeCandidateSidecars(service, service.requireAppById(id), sidecarBlock);
             if (!reported) {
                 throw new AppError(
                     'badData',
@@ -263,6 +299,7 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
             if (candidateId) {
                 await service.containerRuntime.remove(candidateId).catch(() => undefined);
             }
+            await removeFailedCandidate(service, service.requireAppById(id), sidecarBlock).catch(() => undefined);
             fail('candidate', error);
         }
 
@@ -270,17 +307,31 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         // In force before the new container starts, which may read its settings as it boots. A
         // failed write leaves the old container serving.
         await putSettingsSchemaInForce(service, id, declaredSettings).catch((error: unknown) => fail('swap', error));
+        const failedSidecars: Array<IAppSidecarContainer> = [];
         try {
             // Re-resolved: the candidate's registration replaced the in-memory record, and the
-            // instance this method started with no longer is the one in the list.
-            containerId = await runContainer(service, service.requireAppById(id));
+            // instance this method started with no longer is the one in the list. The sidecars
+            // come from the new block, the record still holds the old one until the end.
+            const current = service.requireAppById(id);
+            const deployment = await deployApp(service, current, {
+                block: sidecarBlock,
+                choices: current.values.sidecarsEnabled,
+                log: (message) => updateRun.log(appHid, message),
+                onFailedSidecar: (entry) => failedSidecars.push(entry),
+            });
+            containerId = deployment.containerId;
+            sidecarContainers = deployment.sidecarContainers;
             updateRun.setStep(appHid, 'swap', 'done');
         } catch (error) {
-            // The old container is already gone here. A dead id on the record would make every
-            // later start/stop/state call fail over a container that does not exist — record
-            // the loss honestly instead. The proven candidate makes this window narrow.
-            await service.writeApp(service.requireAppById(id), { containerId: '', containerStatus: 'removed' })
+            // The old container may be gone here, or it still runs when the swap failed before it
+            // removed anything (a sidecar that could not start). A dead id on the record would make
+            // every later start/stop/state call fail, and "removed" for a running app would lie the
+            // other way. So the record takes what really runs under the names of the app.
+            const failed = service.requireAppById(id);
+            await deploymentOnHost(service, failed, sidecarBlock, failedSidecars)
+                .then((onHost) => service.writeApp(service.requireAppById(id), onHost))
                 .catch(() => undefined);
+            announceAppState(appHid);
             fail('swap', error);
         }
     } else {
@@ -341,6 +392,13 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         updated.updateChecksum = undefined;
     }
     updated.containerId = containerId;
+    // The sidecars the operator agreed to with this version, and the ones that run now.
+    updated.sidecars = sidecarBlock.sidecars;
+    updated.volumes = sidecarBlock.volumes;
+    updated.sidecarContainers = sidecarContainers;
+    // A choice for a sidecar the new version no longer has, or now requires, would only wedge the
+    // strict check of a later reinstall.
+    updated.sidecarsEnabled = pruneSidecarChoices(sidecarBlock, updated.sidecarsEnabled);
     if (updatedIconHid) {
         updated.icon = updatedIconHid;
     } else if (clearIcon) {
@@ -352,15 +410,22 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
     if (index >= 0) {
         service.allApps[index] = changedApp;
     }
-    await persistApp(changedApp.values);
-    service.forgetPendingUpdates();
-    await service.recordVersion(current.values.name, pending.version);
+    try {
+        await persistApp(changedApp.values);
+        service.forgetPendingUpdates();
+        await service.recordVersion(current.values.name, pending.version);
+    } catch (error) {
+        // The new container runs already, so open pages must hear of it.
+        announceAppState(appHid);
+        throw error;
+    }
 
     updateRun.setStep(appHid, 'nodeTypes', 'running');
     NodeTypeService.getInstance().registerAppNodeTypes();
     updateRun.setStep(appHid, 'nodeTypes', 'done');
 
     updateRun.finish(appHid, 'done');
+    announceAppState(appHid);
 
     return { updated: true, version: pending.version };
 }

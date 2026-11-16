@@ -20,11 +20,17 @@ import { applyAppMigrations, selectMigrations, validateAppMigrations } from '../
 import { validateAppConfigurations } from '../configuration/validateAppConfigurations.js';
 import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from '../package/appIcon.js';
 import { internalApiAddress, writeAppCredentials } from '../package/appCredentials.js';
-import { appAlias, runContainer } from '../container/runContainer.js';
+import { appAlias } from '../container/runContainer.js';
+import { appNetworkName } from '../container/containerNames.js';
+import type { IAppDeployment, ISidecarBlock } from '../container/sidecars.js';
+import { assertSidecarNamesFree, checkSidecarChoices, deployApp, ensureSidecarImages, pruneSidecarChoices, sidecarBlockOfInstallation } from '../container/sidecars.js';
+import type { IAppInstallOptions } from '../AppService.js';
 import { consoleWarn } from '../../utils/helper.js';
 import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 import { sealApiKeySecret } from '../../secrets/apiKeySecrets.js';
 import { assertPublicApiPrefixFree } from '../model/publicApiPrefix.js';
+import { announceAppState } from '../model/appState.js';
+import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 
 /**
  * @file Installing an app: the one moment the operator's consent turns into everything the app is
@@ -37,12 +43,39 @@ import { assertPublicApiPrefixFree } from '../model/publicApiPrefix.js';
  * never executed. Every step reports into the shared install document, which is what the operator
  * watches while this runs.
  *
+ * The record says installed before the app gets its credentials and before its container starts.
+ * So an app can read its own settings at its first boot, and does not get a 401. This mark is
+ * `installed`, `installedVersion`, the grant to act as the user, the public api prefix and the
+ * settings schema. It is only in memory until the final record (see `AppService.holdInstallMark`):
+ * a core that dies during the install boots with the record as it was, and the install can run
+ * again. When the credentials or the container step fail, the mark is taken back: the record gets
+ * the values it had before. A failed first install also removes the app container and revokes the
+ * api key of this attempt, so no process keeps running with live credentials while the record says
+ * not installed. A reconcile, whose record already said installed, keeps saying it and keeps its
+ * access. Because the record says installed while the app boots, the first registration of the app
+ * has to be signed with its own key, like every later one. The SDK does that with the key the
+ * install wrote.
+ *
  * The settings schema the package declares is checked with the delivery, so a block this core
- * cannot use refuses the install before anything is written, and goes on the record together with
- * `installed`.
+ * cannot use refuses the install before anything is written.
+ *
+ * A finished install is announced with `app:state` as its very last step. A failed one is not,
+ * because the record says not installed again. The exception is a failure while the final record
+ * is written: the container runs then already, so open pages hear of it.
+ *
+ * The sidecars of the consented package start in the container step, with the network of the app
+ * (see container/sidecars.ts). The operator may choose the optional ones at the install. The
+ * consented block goes on the record, the choice and the sidecar containers on the instance. Their
+ * images are pulled in the validation, before anything is written. A reconcile keeps the choice
+ * this host made before, but only the part that still fits the block. An external app gets no
+ * sidecars on its record, because the core runs nothing for it.
+ *
+ * A startAfterApp sidecar makes the container step wait for the registration of the app, and the
+ * registration writes the endpoints into the record. So the final record is built from the record
+ * as it is after the container step, not from the copy read at the start.
  */
 
-export async function performInstall(service: AppService, id: string, reconcile?: boolean) {
+export async function performInstall(service: AppService, id: string, reconcile?: boolean, options?: IAppInstallOptions) {
     const app = service.requireAppById(id);
     const { data: response, icon, manifest } = await service.readInstallation(app);
 
@@ -82,7 +115,20 @@ export async function performInstall(service: AppService, id: string, reconcile?
     // that would only configure half a bundle never gets to start.
     installRun.setStep(appHid, 'validation', 'running');
     let declaredSettings: IAppSettingsSchema | undefined;
+    // The consented sidecars, and which optional ones run. Only for an app the core runs. A choice
+    // in the request is checked strictly. A reconcile keeps the choice this host made before, but
+    // only what still fits the block: a strict check of an old choice would fail on every boot.
+    const sidecarBlock: ISidecarBlock = app.values.managed ? sidecarBlockOfInstallation(response) : {};
+    let sidecarChoices: Record<string, boolean> | undefined;
     try {
+        if (app.values.managed) {
+            sidecarChoices = options?.sidecars !== undefined && options.sidecars !== null
+                ? checkSidecarChoices(sidecarBlock, options.sidecars)
+                : reconcile ? pruneSidecarChoices(sidecarBlock, app.values.sidecarsEnabled) : undefined;
+            assertSidecarNamesFree(service.allApps, app, sidecarBlock);
+        } else if (sidecarBlockOfInstallation(response).sidecars?.length) {
+            installRun.log(appHid, 'The app asks for sidecars, but the core runs nothing for an app it does not manage. They are not started.');
+        }
         declaredSettings = declaredSettingsSchema(manifest?.settings, app);
         await validateAppConfigurations(response.configurations);
         // Even though a fresh install selects no migrations: the files travel with the package,
@@ -92,6 +138,9 @@ export async function performInstall(service: AppService, id: string, reconcile?
         if (response.publicApi !== undefined) {
             assertPublicApiPrefixFree(service.allApps, appHid, response.publicApi.prefix);
         }
+        // run() never pulls. The image of a required sidecar that cannot be pulled fails here, before
+        // anything is written. An optional one is tried again by the deploy, which runs the app without it.
+        await ensureSidecarImages(service, sidecarBlock, sidecarChoices);
         installRun.setStep(appHid, 'validation', 'done');
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -270,6 +319,29 @@ export async function performInstall(service: AppService, id: string, reconcile?
         throw error;
     }
 
+    // The record says installed before the app gets its credentials and before it runs, so the
+    // app can read its own settings as soon as it boots. The mark is only in memory until the
+    // final record: a core that dies before it boots with the record as it was. A later step that
+    // fails takes it back.
+    const wasInstalled = app.values.installed === true;
+    try {
+        service.holdInstallMark(service.requireAppById(id), {
+            installed: true,
+            installedVersion: targetVersion,
+            // The grant to act as the user is the consented package's: `response` passed the
+            // checksum, so the operator saw this ask in the review they approved.
+            actAsUser: response.actAsUser === true ? true : null,
+            // The public api, like the grant above, is the consented package's; its prefix is where it starts.
+            publicApiPrefix: response.publicApi?.prefix ?? null,
+            settingsSchema: declaredSettings ?? null,
+        });
+    } catch (error) {
+        takeBackInstallMark(service, id);
+        const message = error instanceof Error ? error.message : String(error);
+        installRun.finish(appHid, 'failed', message);
+        throw error;
+    }
+
     // Hand the app its credentials. A managed one is not running yet — on purpose — so they
     // are written into the folder its container will mount and it reads them on first boot. Any
     // other app is asked to take them, and is allowed not to.
@@ -302,6 +374,10 @@ export async function performInstall(service: AppService, id: string, reconcile?
             // start would come up with no way to authenticate.
             const message = error instanceof Error ? error.message : String(error);
             installRun.setStep(appHid, 'credentials', 'failed', message);
+            takeBackInstallMark(service, id);
+            if (!wasInstalled) {
+                await undoFailedFirstInstall(service, app, appUserEmail, (line) => installRun.log(appHid, line));
+            }
             installRun.finish(appHid, 'failed', message);
             throw error;
         }
@@ -312,27 +388,46 @@ export async function performInstall(service: AppService, id: string, reconcile?
 
     // The first time this app's code runs, and only now: its configuration is applied and
     // its credentials are in place.
+    let deployment: IAppDeployment | undefined;
     if (app.values.managed) {
         installRun.setStep(appHid, 'container', 'running');
         try {
-            app.values.containerId = await runContainer(service, app);
-            app.values.containerStatus = 'running';
+            deployment = await deployApp(service, app, {
+                block: sidecarBlock,
+                choices: sidecarChoices,
+                log: (message) => installRun.log(appHid, message),
+            });
             installRun.setStep(appHid, 'container', 'done');
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             installRun.setStep(appHid, 'container', 'failed', message);
+            // Also when the app container ran and a required sidecar after it failed: the install
+            // failed, so the record must not say installed.
+            takeBackInstallMark(service, id);
+            if (!wasInstalled) {
+                await undoFailedFirstInstall(service, app, appUserEmail, (line) => installRun.log(appHid, line));
+            }
             installRun.finish(appHid, 'failed', message);
             throw error;
         }
     }
 
-    // Only now is the app installed. Everything that can fail has run, so a failed
-    // installation leaves it unmarked and can simply be retried — marking it up front made a
-    // app that configured nothing look installed and required editing the yml by hand.
+    // The final record, and the first time the mark reaches the disk. The rest is what the
+    // container step left: the container, the sidecars and the icon. A failed install took the
+    // mark back above and can simply be retried.
     //
     // Still ahead of the node types on purpose: registerAppNodeTypes skips apps that
     // are not marked installed, so the flag has to be set before it, not after.
-    const newApp = app.values;
+    //
+    // Built from the *current* record, like the update does: the app may have registered while the
+    // container step waited, and that registration wrote its version and endpoints.
+    const current = service.requireAppById(id);
+    const newApp = current.values;
+    if (deployment) {
+        newApp.containerId = deployment.containerId;
+        newApp.containerStatus = 'running';
+        newApp.sidecarContainers = deployment.sidecarContainers;
+    }
     newApp.installed = true;
     // The configuration now matches what this container reports. From here the two only drift
     // apart again when a newer image registers, and that difference is the pending update.
@@ -342,6 +437,10 @@ export async function performInstall(service: AppService, id: string, reconcile?
     newApp.actAsUser = response.actAsUser === true ? true : undefined;
     // The public api, like the grant above, is the consented package's; its prefix is where it starts.
     newApp.publicApiPrefix = response.publicApi?.prefix;
+    // The sidecars are the consented package's too. The choice is this host's.
+    newApp.sidecars = sidecarBlock.sidecars;
+    newApp.volumes = sidecarBlock.volumes;
+    newApp.sidecarsEnabled = sidecarChoices;
     newApp.settingsSchema = declaredSettings;
     if (iconAssetHid) {
         newApp.icon = iconAssetHid;
@@ -358,7 +457,14 @@ export async function performInstall(service: AppService, id: string, reconcile?
         }
     }
 
-    const changedApp = app.schema.build(newApp, app.values);
+    // The hold ends here in any case. A hold that stayed would keep every later write of this
+    // record on the values from before the install.
+    let changedApp: App;
+    try {
+        changedApp = current.schema.build(newApp, current.values);
+    } finally {
+        service.releaseInstallMark(id, false);
+    }
 
     // save in memory
     const appIndex = service.allApps.findIndex((appOfList) => appOfList._hid.toString() === id.toString());
@@ -366,9 +472,15 @@ export async function performInstall(service: AppService, id: string, reconcile?
         service.allApps[appIndex] = changedApp;
     }
 
-    // save to configuration
-    await persistApp(changedApp.values);
-    await service.recordVersion(app.name, newApp.installedVersion);
+    // save to configuration. This is the first write that carries the mark. A registration that is
+    // still being written lands before it, because persistApp keeps the order of the writes.
+    try {
+        await persistApp(changedApp.values);
+        await service.recordVersion(app.name, newApp.installedVersion);
+    } catch (error) {
+        announceAppState(appHid);
+        throw error;
+    }
 
     // Make the app's workflow node types available immediately —
     // registration is idempotent and refreshes already known app
@@ -378,6 +490,58 @@ export async function performInstall(service: AppService, id: string, reconcile?
     installRun.setStep(appHid, 'nodeTypes', 'done');
 
     installRun.finish(appHid, 'done');
+    announceAppState(appHid);
 
     return responseToService;
+}
+
+
+/**
+ * Give the record in memory the install mark it had before, after a step of the install failed.
+ * The disk never had the mark, so nothing is written. The app may have registered in the meantime,
+ * so the node types follow too. When that fails, the system log says so.
+ */
+function takeBackInstallMark(service: AppService, id: string): void {
+    service.releaseInstallMark(id, true);
+    try {
+        NodeTypeService.getInstance().registerAppNodeTypes();
+    } catch (error) {
+        const app = service.getAppById(id);
+        logInstallProblem(`The install of "${app?.name ?? id}" failed, and its workflow nodes could not be updated: `
+            + `${error instanceof Error ? error.message : String(error)}. They are updated with the next registration of an app.`);
+    }
+}
+
+/**
+ * After a failed first install, the app must not keep running with live credentials while its
+ * record says not installed. So its container and the network of its sidecars are removed, and
+ * the access of its user is revoked, like an uninstall does it. The user itself stays, and the
+ * next install takes it over. A reconcile does not come here: its record still says installed.
+ */
+async function undoFailedFirstInstall(service: AppService, app: App, appUserEmail: string, log: (line: string) => void): Promise<void> {
+    if (app.values.managed) {
+        const alias = appAlias(app);
+        // Not there is fine: the container step may have failed before the app container ran.
+        await service.containerRuntime.remove(alias).catch(() => undefined);
+        // deployApp could not remove the network while the app container was still in it.
+        await service.containerRuntime.removeNetwork(appNetworkName(alias)).catch(() => undefined);
+        log('The app container of this attempt was removed.');
+    }
+    try {
+        await UserService.getInstance().revokeAppUserAccess(appUserEmail);
+        log('The api key of this attempt was revoked.');
+    } catch (error) {
+        logInstallProblem(`The install of "${app.name}" failed, and the api key of its app user could not be revoked: `
+            + `${error instanceof Error ? error.message : String(error)}. Uninstall the app to revoke it.`);
+    }
+}
+
+/** A problem of a failed install the operator has to know about, in the system log. */
+function logInstallProblem(message: string): void {
+    consoleWarn(message);
+    try {
+        SystemLogMessageService.getInstance().log({ message, variant: 'error', source: 'server', details: 'app install' });
+    } catch {
+        // The log is bookkeeping.
+    }
 }

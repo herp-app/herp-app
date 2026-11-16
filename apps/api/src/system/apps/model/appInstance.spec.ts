@@ -12,7 +12,9 @@ import { hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord, untru
  * localhost process to the live host, and pull it there without losing the managed container. The
  * instance is a BC: its hid, derived from the app's, is its first key, it names its app, a
  * stored hid or app that differs is reported and never trusted, and record and instance are written
- * through their config types' stores.
+ * through their config types' stores. The consented sidecars travel with the record, the sidecar
+ * containers and the choice of optional sidecars stay with the instance. Two writes of one app land
+ * in the order they were started, and a failed one does not stop the next.
  */
 describe('appInstance', () => {
 
@@ -46,6 +48,19 @@ describe('appInstance', () => {
         expect(instance).toStrictEqual({ ...identifiers, ...live });
         // The order the yml is written in: the derived hid first, the app after the identifiers.
         expect(Object.keys(instance)).toEqual(['_hid', 'type', 'bundle', 'name', 'app', ...Object.keys(live)]);
+    });
+
+
+    it('keeps the consented sidecars in the record and the sidecar containers and choices in the instance', () => {
+        const sidecars = [{ name: 'gotenberg', label: 'Gotenberg', image: 'gotenberg/gotenberg:8.12.0' }];
+        const local = {
+            sidecarsEnabled: { samba: true },
+            sidecarContainers: [{ name: 'gotenberg', containerId: 'c2', containerStatus: 'running' }],
+        };
+        const { record: committed, instance } = splitAppRecord({ ...record, ...live, sidecars, volumes: [{ name: 'share' }], ...local } as IApp);
+
+        expect(committed).toStrictEqual({ ...record, sidecars, volumes: [{ name: 'share' }] });
+        expect(instance).toStrictEqual({ ...identifiers, ...live, ...local });
     });
 
 
@@ -127,6 +142,62 @@ describe('appInstance', () => {
         expect(records).toEqual([record]);
         expect(instances).toEqual([{ ...identifiers, ...live }]);
         expect(directories).toEqual([['app', 'system/apps'], ['appInstance', 'system/apps']]);
+    });
+
+
+    // A registration and the end of an install can write the same app at the same time. The writes
+    // land in the order they were started, so the older one never overwrites the newer one.
+    it('writes the records of one app in the order they were persisted, also when the first is slow', async () => {
+        const versions: Array<string> = [];
+        let releaseFirst: () => void = () => undefined;
+        const firstHeld = new Promise<void>((resolve) => { releaseFirst = resolve; });
+        const dao = ConfigurationDAO.getInstance();
+        const set = jest.spyOn(dao, 'set').mockImplementation(async (data) => {
+            if (data.type === 'app' && data.version === 'older') {
+                await firstHeld;
+            }
+            if (data.type === 'app') {
+                versions.push(String(data.version));
+            }
+        });
+        const emit = jest.spyOn(EventLogService.getInstance(), 'emit').mockImplementation(() => undefined);
+        try {
+            const first = persistApp({ ...record, version: 'older' } as IApp);
+            const second = persistApp({ ...record, version: 'newer' } as IApp);
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            releaseFirst();
+            await Promise.all([first, second]);
+        } finally {
+            set.mockRestore();
+            emit.mockRestore();
+        }
+
+        expect(versions).toEqual(['older', 'newer']);
+    });
+
+
+    // A failed write is the caller's to handle. The next write of the app still runs.
+    it('runs the next write of an app after one that failed', async () => {
+        const versions: Array<string> = [];
+        const dao = ConfigurationDAO.getInstance();
+        const set = jest.spyOn(dao, 'set').mockImplementation(async (data) => {
+            if (data.type === 'app' && data.version === 'broken') {
+                throw new Error('the disk is full');
+            }
+            if (data.type === 'app') {
+                versions.push(String(data.version));
+            }
+        });
+        const emit = jest.spyOn(EventLogService.getInstance(), 'emit').mockImplementation(() => undefined);
+        try {
+            await expect(persistApp({ ...record, version: 'broken' } as IApp)).rejects.toThrow('the disk is full');
+            await persistApp({ ...record, version: 'next' } as IApp);
+        } finally {
+            set.mockRestore();
+            emit.mockRestore();
+        }
+
+        expect(versions).toEqual(['next']);
     });
 
 

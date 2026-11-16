@@ -33,8 +33,8 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 /**
  * @file Spec of the registration: what an app may say about itself without credentials — never
  * the name of another app, whatever bundle it names, never a settings schema and never the grant
- * to act as the user — that an installed app registers again only signed with its own key, and
- * that a first registration can still be installed.
+ * to act as the user, never sidecars or their containers — that an installed app registers again
+ * only signed with its own key, and that a first registration can still be installed.
  */
 
 /**
@@ -262,6 +262,40 @@ describe('registering an app', () => {
 
         const ungranted = await appService.registerApp({ ...app2, actAsUser: true }, `${app2.name}@herp.app`);
         expect(ungranted.values.actAsUser).toBeUndefined();
+    });
+
+    // The sidecars are the operator's consent and the containers are the core's. An app that could
+    // claim them would run images nobody agreed to.
+    it('never takes sidecars, volumes, sidecar containers or choices from a registration', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const claims = {
+            sidecars: [{ name: 'evil', label: 'Evil', image: 'evil/evil:1.0.0' }],
+            volumes: [{ name: 'root' }],
+            sidecarsEnabled: { evil: true },
+            sidecarContainers: [{ name: 'evil', containerId: 'c9', containerStatus: 'running' }],
+        };
+        const first = await appService.registerApp({
+            _hid: 'App.5e464570b8bb5fe826748888',
+            label: 'Claiming',
+            name: 'claims-sidecars',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9009',
+            port: 9009,
+            version: '1.0.0',
+            endpoints: [],
+            ...claims,
+        });
+        for (const key of Object.keys(claims)) {
+            expect(first.values[key]).toBeUndefined();
+        }
+
+        const refreshed = await appService.registerApp({ ...app2, ...claims }, `${app2.name}@herp.app`);
+        for (const key of Object.keys(claims)) {
+            expect(refreshed.values[key]).toBeUndefined();
+        }
     });
 
     // The name becomes a file name under configurations/system/apps, and the endpoint is

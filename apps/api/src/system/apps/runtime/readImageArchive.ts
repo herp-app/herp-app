@@ -10,7 +10,8 @@ import AppError from "../AppError.js";
  * act. A tar that is unpacked carelessly acts anyway — it writes where it likes through `../`, it
  * plants symlinks, or it is simply enormous and takes the process down with it. So this never
  * touches the filesystem, ignores everything that is not a plain file, and stops at a size that no
- * honest bundle of configuration reaches.
+ * honest bundle of configuration reaches. A caller can ask for only some files of a folder, then
+ * the rest is skipped and does not count.
  */
 
 /** Total decompressed bytes accepted from one archive. A bundle of config ymls is a few hundred KB. */
@@ -35,8 +36,15 @@ const isBinaryFile = (name: string): boolean =>
  * `/srv/app/config` yields `config/entities/x.yml`), so that first segment is stripped: the caller
  * asked for a directory and gets names relative to it. Asking for a single file yields one entry
  * whose name is the file — nothing is stripped there, because there is nothing below it.
+ *
+ * `only` keeps the files it accepts, by that relative name. The others are skipped, and their
+ * bytes do not count against the size limit.
  */
-export async function readImageArchive(stream: NodeJS.ReadableStream, requested: string): Promise<Array<IAppFile>> {
+export async function readImageArchive(
+    stream: NodeJS.ReadableStream,
+    requested: string,
+    only?: (name: string) => boolean,
+): Promise<Array<IAppFile>> {
     const files: Array<IAppFile> = [];
     const extract = tar.extract();
     let totalBytes = 0;
@@ -64,7 +72,8 @@ export async function readImageArchive(stream: NodeJS.ReadableStream, requested:
             }
 
             const name = relativeName(header.name, prefix);
-            if (name === undefined || files.length >= MAX_ENTRIES) {
+            // A file the caller does not want is skipped before it counts against any limit.
+            if (name === undefined || (only && !only(name)) || files.length >= MAX_ENTRIES) {
                 entryStream.resume();
                 entryStream.on('end', next);
                 return;

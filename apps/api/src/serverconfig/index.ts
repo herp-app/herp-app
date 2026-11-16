@@ -256,13 +256,26 @@ export interface ISecretsConfiguration {
    * database backup, and not in `keys/`, which is never backed up.
    */
   keyPath?: string;
+  /**
+   * Whether an app the core does not run (an external app) may have secret settings (default off).
+   * Off, only a managed app can have them, because anyone with the right to register an app can
+   * register one the core does not run and point it to another host. Turn it on only on purpose,
+   * when you build your own app that cannot be managed. The app then reads its secret settings in
+   * plain text from herp, so the connection from the app to herp (the herp URL the app calls) must
+   * use https or stay inside a trusted network. Turned off again later, the stored secrets of
+   * external apps stay, but the apps no longer get them. Read like `cloud.enabled`: `true`, `1`, `on` and `yes` mean on, anything else off.
+   * Env: `secrets__externalApps=true`.
+   */
+  externalApps?: boolean | number | string;
 }
 
 /** The secret store settings with the path resolved against the working directory. */
 export interface ISecretsSettings {
   /** Undefined when not configured: then no secret can be written. */
   keyPath: string | undefined;
-  /** As `ICloudSettings.warnings`; the boot reports them once (`reportSecretsConfigWarnings`). */
+  /** Whether external apps may have secret settings, see `ISecretsConfiguration.externalApps`. */
+  externalApps: boolean;
+  /** As `ICloudSettings.warnings`; the boot reports them once (`SecretService.reportAtBoot`). */
   warnings: Array<string>;
 }
 
@@ -374,19 +387,21 @@ export function getCloudConfig(): ICloudSettings {
 /**
  * The secret store settings, read anew on every call like `getCloudConfig`. A missing or blank
  * `keyPath` means not configured; a path in a folder with the wrong backup rule is used, but warned.
+ * `externalApps` is on only when set on purpose, and warned while it is on.
  */
 export function getSecretsConfig(): ISecretsSettings {
   const raw: unknown = nconf.get("secrets");
   const configured: ISecretsConfiguration = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
   const warnings: Array<string> = [];
+  const externalApps = readExternalApps(configured.externalApps, warnings);
 
   const value: unknown = configured.keyPath;
   if (value === undefined || value === null || value === "") {
-    return { keyPath: undefined, warnings };
+    return { keyPath: undefined, externalApps, warnings };
   }
   if (typeof value !== "string" || !value.trim()) {
     warnings.push(`secrets.keyPath is ${JSON.stringify(value)}, which is no path; no secret can be written.`);
-    return { keyPath: undefined, warnings };
+    return { keyPath: undefined, externalApps, warnings };
   }
   const keyPath = path.resolve(value.trim());
 
@@ -396,7 +411,23 @@ export function getSecretsConfig(): ISecretsSettings {
   } else if (isPathWithin(path.resolve("keys"), keyPath) || isPathWithin(cloudKeys, keyPath)) {
     warnings.push(`secrets.keyPath ${keyPath} lies in the keys folder, which is never backed up; a lost keyring makes every secret unreadable. Move it to its own volume.`);
   }
-  return { keyPath, warnings };
+  return { keyPath, externalApps, warnings };
+}
+
+/** The `secrets.externalApps` switch, read strictly: a typo must not turn it on. Adds its warnings. */
+function readExternalApps(configured: unknown, warnings: Array<string>): boolean {
+  if (configured === undefined || configured === null) {
+    return false;
+  }
+  const value = String(configured).trim().toLowerCase();
+  if (SWITCH_ON.includes(value)) {
+    warnings.push("secrets.externalApps is on, so apps the core does not run can have secret settings. These apps read the values in plain text from herp. Make sure the connection from each of these apps to herp (the herp URL the app calls) uses https or stays inside a trusted network.");
+    return true;
+  }
+  if (!SWITCH_OFF.includes(value)) {
+    warnings.push(`secrets.externalApps is ${JSON.stringify(configured)}, which is neither on (true, 1, on, yes) nor off (false, 0, off, no); external apps cannot have secret settings.`);
+  }
+  return false;
 }
 
 export function getAppConfigs(): IAppConfigurations {

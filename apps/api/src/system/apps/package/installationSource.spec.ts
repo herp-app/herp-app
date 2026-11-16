@@ -9,6 +9,8 @@ import { readFromEndpoint, readFromImage } from './installationSource.js';
  * @file Where the core gets an app's installation data from, as far as the ask to act as the user
  * goes: both sources keep `actAsUser: true` inside the consented payload, drop an explicit `false`
  * (so it hashes like a package that never mentions it), and refuse anything that is not a boolean.
+ * The sidecars and volumes ride inside the payload too, only when there are some, and an endpoint
+ * answer is held to the same sidecar rules as a manifest.
  */
 describe('reading what an app would install', () => {
 
@@ -55,6 +57,17 @@ describe('reading what an app would install', () => {
             expect((refused as AppError).status).toBe('badData');
         });
 
+        it('keeps the sidecars inside the payload, and refuses a sidecar with privileges', async () => {
+            const gotenberg = { name: 'gotenberg', label: 'Gotenberg', image: 'gotenberg/gotenberg:8.12.0', port: 3000 };
+            answering({ sidecars: [gotenberg] });
+            expect((await readFromEndpoint('127.0.0.1', 6100)).data.sidecars).toEqual([gotenberg]);
+
+            answering({ sidecars: [{ ...gotenberg, privileged: true }] });
+            const refused = await readFromEndpoint('127.0.0.1', 6100).then(() => undefined, (error: unknown) => error);
+            expect((refused as AppError).status).toBe('badData');
+            expect((refused as AppError).message).toContain('privileged');
+        });
+
         it('refuses an ask that is not a boolean', async () => {
             answering({ actAsUser: 'true' });
 
@@ -86,6 +99,21 @@ describe('reading what an app would install', () => {
 
             packageImage(runtime);
             expect((await readFromImage(runtime, IMAGE)).data).not.toHaveProperty('actAsUser');
+        });
+
+        it('carries the sidecars and volumes only when the manifest has some', async () => {
+            const runtime = new FakeContainerRuntime();
+            const gotenberg = { name: 'gotenberg', label: 'Gotenberg', image: 'gotenberg/gotenberg:8.12.0' };
+
+            packageImage(runtime, { volumes: [{ name: 'cache' }], sidecars: [gotenberg] });
+            const { data } = await readFromImage(runtime, IMAGE);
+            expect(data.sidecars).toEqual([gotenberg]);
+            expect(data.volumes).toEqual([{ name: 'cache' }]);
+
+            packageImage(runtime);
+            const plain = (await readFromImage(runtime, IMAGE)).data;
+            expect(plain).not.toHaveProperty('sidecars');
+            expect(plain).not.toHaveProperty('volumes');
         });
     });
 });

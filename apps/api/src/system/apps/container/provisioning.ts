@@ -7,10 +7,11 @@ import AppError from '../AppError.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import { persistApp } from '../model/appInstance.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
+import type { IContainerRuntime } from '../runtime/ContainerRuntime.js';
 import { readFromImage } from '../package/installationSource.js';
 import { APP_NAME_PATTERN, MANIFEST_FILE } from 'herp-types/app';
-import { MANAGED_APP_PORT, appAlias } from './runContainer.js';
-import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../../coreUpdate/coreBoot.js';
+import { MANAGED_APP_PORT } from './runContainer.js';
+import { assertNoSidecarNamedLikeAlias, assertSidecarNamesFreeOf, containerNamesInUse, sidecarShortNamesInUse } from './sidecars.js';
 
 /**
  * @file Adding an app the core will manage: pull the image, read what it says it is, write it down.
@@ -25,7 +26,38 @@ import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../../coreUpda
  * An image whose manifest claims the id or the name (compared without case) of an app the core
  * already knows is refused when the record would be written: the name names the app's files and
  * its user, exactly as for a registration.
+ *
+ * The images of the sidecars are pulled too, so the review finds them here. Only the image of a
+ * required sidecar must be pulled, an optional one that fails is only named in the log. Their container names
+ * (`<alias>-<sidecar>`) are names like an alias: a new alias must not be the sidecar container of
+ * another app, and a sidecar of the new app must not take the alias of another one. A new alias
+ * must not be the short name a sidecar of another app answers to in its app network either. And a
+ * sidecar must not be named like the alias of its own app, chosen or derived: in the app network
+ * both would answer to it. That is checked as soon as the manifest is read, before the sidecar
+ * images are pulled.
+ *
+ * When a pull fails but the image is already on this host, that image is used and the log says so.
+ * An image built here, or a registry that is down, should not stop the add. Without a local image the
+ * failed pull stays an error.
  */
+
+/**
+ * Pull an image, or keep the one that is already on this host when the pull fails.
+ *
+ * @returns `local: true` with the reason of the failed pull when the local image is used
+ * @throws the error of the pull when the image is not on this host either
+ */
+async function pullOrUseLocal(runtime: IContainerRuntime, image: string): Promise<{ local: false } | { local: true; reason: string }> {
+    try {
+        await runtime.pull(image);
+        return { local: false };
+    } catch (error) {
+        if (!await runtime.imageId(image)) {
+            throw error;
+        }
+        return { local: true, reason: error instanceof Error ? error.message : String(error) };
+    }
+}
 
 /** Status of a single provisioning step, rendered as a coloured icon in the add dialog. */
 export type ProvisionStepStatus = 'pending' | 'running' | 'done' | 'error';
@@ -129,7 +161,7 @@ export default class AppProvisioning {
             if (input.name.endsWith('-next')) {
                 throw new AppError('badData', `"${input.name}" cannot be an app alias — "-next" is reserved for update candidates.`);
             }
-            if (this._usedAliases().has(input.name)) {
+            if (this._takenAliases().has(input.name)) {
                 throw new AppError('badData', `The alias "${input.name}" is already in use by another app.`);
             }
         }
@@ -164,15 +196,42 @@ export default class AppProvisioning {
         };
 
         try {
-            await step('pull', `Pulling ${record.image}…`, () => this._service.containerRuntime.pull(record.image));
-            record.logs.push('Image pulled.');
+            const pulled = await step('pull', `Pulling ${record.image}…`, () => pullOrUseLocal(this._service.containerRuntime, record.image));
+            record.logs.push(pulled.local
+                ? `The pull failed: ${pulled.reason}. Using the image that is already on this host.`
+                : 'Image pulled.');
 
-            const read = await step('read', 'Reading the package…', () => readFromImage(this._service.containerRuntime, record.image));
+            const read = await step('read', 'Reading the package…', async () => {
+                const readPackage = await readFromImage(this._service.containerRuntime, record.image);
+                // The alias was chosen or derived before the manifest was known. A sidecar named
+                // like it fails the read, before any sidecar image is pulled. Checked again when the
+                // record is written, with the names of the other apps.
+                assertNoSidecarNamedLikeAlias(record.alias, readPackage.manifest?.sidecars);
+                return readPackage;
+            });
             if (!read.manifest) {
                 throw new AppError('badData', `${record.image} says nothing about what it is — an app needs a ${MANIFEST_FILE}.`);
             }
             const manifest = read.manifest;
             record.logs.push(`${manifest.label} ${manifest.version} (${manifest.name}).`);
+
+            // The sidecar images too, so the review finds them here. Nothing of them runs. An
+            // optional sidecar may fail without failing the app, so its image is tried again at the deploy.
+            for (const sidecar of manifest.sidecars ?? []) {
+                record.logs.push(`Pulling the sidecar image ${sidecar.image}…`);
+                try {
+                    const pulledSidecar = await pullOrUseLocal(this._service.containerRuntime, sidecar.image);
+                    if (pulledSidecar.local) {
+                        record.logs.push(`The image of the sidecar ${sidecar.label} could not be pulled: ${pulledSidecar.reason}. Using the image that is already on this host.`);
+                    }
+                } catch (error) {
+                    if (sidecar.required !== false) {
+                        throw error;
+                    }
+                    const reason = error instanceof Error ? error.message : String(error);
+                    record.logs.push(`The image of the optional sidecar ${sidecar.label} could not be pulled: ${reason}. The deploy tries it again.`);
+                }
+            }
 
             const app = await step('record', 'Writing the app record…', () =>
                 this._record(manifest, record, { pullSource: opts.pullSource, configurationPath: read.configurationPath }));
@@ -218,6 +277,7 @@ export default class AppProvisioning {
         if (taken) {
             throw new AppError('badData', `An app named "${taken.name}" already exists.`);
         }
+        assertSidecarNamesFreeOf(this._usedAliases(), record.alias, manifest.sidecars);
 
         const values: IApp = {
             _hid: manifest.hid,
@@ -264,7 +324,7 @@ export default class AppProvisioning {
             .replace(/-next$/, '')
             || 'app';
 
-        const used = this._usedAliases();
+        const used = this._takenAliases();
 
         if (!used.has(base)) {
             return base;
@@ -279,32 +339,30 @@ export default class AppProvisioning {
     /**
      * Every name an app container may already live under.
      *
-     * Three sources: the recorded host (the address the core calls), the *effective* container name
+     * Four sources: the recorded host (the address the core calls), the *effective* container name
      * — for a managed app the alias, falling back to the name for records from before the field
-     * existed, whose host is 'localhost' in dev mode and therefore says nothing — and the aliases of
-     * adds still in flight.
+     * existed, whose host is 'localhost' in dev mode and therefore says nothing — the sidecar
+     * containers of the apps (see containerNamesInUse), and the aliases of adds still in flight.
      */
     private _usedAliases(): Set<string> {
-        const used = new Set<string>();
-        // The core's own update runs under fixed container names — an app claiming one of
-        // them (or the name whose "-next" is the core's candidate) would be removed mid-update.
-        used.add(CORE_UPDATER_CONTAINER);
-        used.add(CORE_CANDIDATE_CONTAINER.replace(/-next$/, ''));
-        for (const app of this._service.allApps) {
-            used.add(app.host);
-            if (app.values.managed) {
-                used.add(appAlias(app));
-            } else {
-                const alias = String(app.values.alias ?? '');
-                if (alias) {
-                    used.add(alias);
-                }
-            }
-        }
+        const used = containerNamesInUse(this._service.allApps);
         for (const record of this._records.values()) {
             used.add(record.alias);
         }
         return used;
+    }
+
+    /**
+     * The names a new alias must not take: the used names above, and the short names the sidecars
+     * of the apps answer to in their app networks. Two apps may give their sidecars the same short
+     * name, so these are not in {@link _usedAliases}, which also checks sidecars.
+     */
+    private _takenAliases(): Set<string> {
+        const taken = this._usedAliases();
+        for (const name of sidecarShortNamesInUse(this._service.allApps)) {
+            taken.add(name);
+        }
+        return taken;
     }
 
 

@@ -1,7 +1,8 @@
 import type { IApp } from '../system/apps/model/App.js';
 import type App from '../system/apps/model/App.js';
 import LabelService from "../system/labels/LabelService.js";
-import type { IAppOwnSettings, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
+import type { IAppCapabilities, IAppDocs, IAppLogLine, IAppOwnSettings, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
+import type { IAppLogsQuery } from '../system/apps/container/containerControl.js';
 import type { IAppSettingsViewData } from '../system/apps/settings/AppSettingsService.js';
 import type { RequestCredential } from '../system/user/UserService.js';
 import type { ISchema } from '../system/schemas/ISchema.js';
@@ -11,23 +12,26 @@ import PermissionService from '../system/permissions/PermissionService.js';
 import User from '../system/user/User.js';
 import _ from 'lodash';
 import AppSchema from '../system/apps/model/AppSchema.js';
-import AppService from '../system/apps/AppService.js';
+import AppService, { type IAppInstallOptions } from '../system/apps/AppService.js';
 import FilterService from '../system/filters/FilterService.js';
 import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
 import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
 import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
 import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
-import PermissionError from '../system/permissions/PermissionError.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import UserService from '../system/user/UserService.js';
 
 /**
- * @file Resolver of apps: lists and reads installed apps, registers, installs, updates and removes
- * them, and steers their managed containers, ports and tasks, behind the app permissions. What a
- * user reads, its `_label` included, goes through the user's read mask. Administrators read and
- * save the app settings (`getSettings`/`setSettings`, a hard administrator check), and an app reads
- * its own settings (`getOwnSettings`, an identity check on its own api key). Routes only call these.
+ * @file Resolver of apps: lists and reads installed apps and their readme and documentation,
+ * registers, installs (with the choice of optional sidecars), updates and removes them, and steers
+ * their managed containers, ports, sidecar choices and tasks, behind the app permissions. What a
+ * user reads, its `_label` included, goes through the user's read mask. The app settings
+ * (`getSettings`/`setSettings`) sit behind the registered right App settings, and an app reads its
+ * own settings (`getOwnSettings`, an identity check on its own api key), its secret settings in
+ * plain text. People only ever see the status of a secret setting. The single read carries
+ * `_can`, which tells the viewer whether they hold App settings and App logs. The container log of
+ * an app (`getLogs`) sits behind App logs. Routes only call these.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -52,15 +56,25 @@ const permissionTasks = PermissionService.getInstance().createPermission({
 });
 
 /**
- * What a refusal to touch app settings names. Deliberately never registered: settings are for
- * administrators only — a hard check of the administrator grant, not a permission a role editor
- * could hand out.
+ * Read and save the settings of an app. A registered right, seeded on no role: an administrator
+ * holds it through the administrator grant and hands it out by hand.
  */
 const permissionSettings = PermissionService.getInstance().createPermission({
-    label: 'Manage the settings of an app (administrators only)',
+    label: 'Manage the settings of an app',
     type: "allow",
     schema: `App`,
     actions: ['settings'],
+});
+
+/**
+ * Read the container log of an app (`getLogs`). A registered right, seeded on no role. The single
+ * read also tells the viewer whether they hold it (`_can.logs`).
+ */
+const permissionLogs = PermissionService.getInstance().createPermission({
+    label: 'Read the container log of an app',
+    type: "allow",
+    schema: `App`,
+    actions: ['logs'],
 });
 
 /** Why a request was refused as not coming from an installed app itself — the route maps each to a status. */
@@ -89,6 +103,8 @@ class AppResolver {
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionRead);
         permissionService.register(permissionInstall);
+        permissionService.register(permissionSettings);
+        permissionService.register(permissionLogs);
     }
 
     public static getInstance(): AppResolver {
@@ -140,21 +156,32 @@ class AppResolver {
 
     /**
      * Returns a specific App by id for api endpoints
-     * This considers the Permission and later filter selection.
+     * This considers the Permission and later filter selection. The app carries `_can`: whether the
+     * viewer may open its settings and read its container log.
      *
      * @param {User} user
      * @return {*}  {Promise<App>}
      * @memberof AppResolver
      */
-    public async getServiceById(id: string, user: User): Promise<Partial<IApp>> {
+    public async getServiceById(id: string, user: User): Promise<(Partial<IApp> & { _can: IAppCapabilities }) | undefined> {
         const roles = await user.getRoles();
+        const permissionService = PermissionService.getInstance();
 
         // check general read permission
-        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+        const permissionReadChecker = permissionService.checkPermission(permissionRead, roles);
 
         const app = AppService.getInstance().getAppById(id);
+        if (!app) {
+            return undefined;
+        }
 
-        return app ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
+        const read = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app, (values) => permissionReadChecker.applyPermissionOnContent(values));
+        // hasAccess() leaves a denied check undefined, so compare with true for a plain boolean.
+        const capabilities: IAppCapabilities = {
+            settings: permissionService.permission(permissionSettings, roles).hasAccess() === true,
+            logs: permissionService.permission(permissionLogs, roles).hasAccess() === true,
+        };
+        return { ...read, _can: capabilities };
     }
 
     /**
@@ -297,18 +324,19 @@ class AppResolver {
 
 
     /**
-     * installs a registered app with permission check
+     * installs a registered app with permission check. `options` carries the choice of optional
+     * sidecars; the same install right covers it.
      *
      * @param {string} id
      * @param {User} user
      * @return {*} 
      * @memberof AppResolver
      */
-    public async installApp(id: string, user: User) {
+    public async installApp(id: string, user: User, options?: IAppInstallOptions) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().installApp(id);
+        return await AppService.getInstance().installApp(id, options);
     }
 
 
@@ -455,6 +483,19 @@ class AppResolver {
     }
 
     /**
+     * Change which optional sidecars run on this installation. Applied at the next redeploy.
+     *
+     * Install-level like the ports: which helper containers run next to an app, maybe with a
+     * published port, is the operator's decision.
+     */
+    public async setSidecarChoices(id: string, choices: Record<string, boolean>, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return (await AppService.getInstance().setSidecarChoices(id, choices)).cloneValues();
+    }
+
+    /**
      * Re-apply the delivered configuration under the consent on record — drift repair.
      */
     public async reapplyConfiguration(id: string, user: User) {
@@ -499,6 +540,18 @@ class AppResolver {
         PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         return await AppService.getInstance().getContainerState(id);
+    }
+
+    /**
+     * The readme, the documentation and the release note of the running version of an app, for
+     * its page. A read like the app itself, so it needs App read. An unknown app is a 404.
+     */
+    public async getDocs(id: string, user: User): Promise<IAppDocs> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+        this._requireApp(id);
+
+        return await AppService.getInstance().getAppDocs(id);
     }
 
     /**
@@ -552,24 +605,38 @@ class AppResolver {
     /**
      * An app's settings as the admin form reads them: the schema to render (widgets populated) and
      * the values to start from — the stored ones as stored, with the path and rule they break, when
-     * they do not fit the schema. Administrators only.
+     * they do not fit the schema. Needs App settings.
      */
     public async getSettings(id: string, user: User): Promise<IAppSettingsViewData> {
-        await this._assertAdministrator(user);
+        await this._assertSettings(user);
         this._requireApp(id);
         return AppService.getInstance().getSettings(id);
     }
 
-    /** Save an app's settings — the whole document; the last write wins. Administrators only. */
+    /**
+     * Save an app's settings — the whole document; the last write wins. Needs App settings. The
+     * user is named in the audit of the secret settings the save sets or clears.
+     */
     public async setSettings(id: string, update: IAppSettingsUpdate, user: User): Promise<IAppSettingsViewData> {
-        await this._assertAdministrator(user);
+        await this._assertSettings(user);
         this._requireApp(id);
-        return AppService.getInstance().setSettings(id, update);
+        return AppService.getInstance().setSettings(id, update, user._hid.toString());
     }
 
     /**
-     * What an app reads about its own settings — and only its own. The caller is checked by
-     * {@link appOfCaller}.
+     * The container log of an app the core runs, oldest line first, as a list answer. Needs App
+     * logs. An unknown app is a 404, an app without a container is refused by the app service.
+     */
+    public async getLogs(id: string, query: IAppLogsQuery, user: User): Promise<IListResponse<IAppLogLine>> {
+        PermissionService.getInstance().checkPermission(permissionLogs, await user.getRoles());
+        this._requireApp(id);
+        const data = await AppService.getInstance().getLogs(id, query);
+        return { data, length: data.length };
+    }
+
+    /**
+     * What an app reads about its own settings — and only its own, its secret settings in plain
+     * text. The caller is checked by {@link appOfCaller}.
      */
     public async getOwnSettings(user: User | undefined, credential: RequestCredential | undefined): Promise<IAppOwnSettings | { refused: OwnSettingsRefusal }> {
         const caller = await this.appOfCaller(user, credential);
@@ -615,12 +682,9 @@ class AppResolver {
         return { app };
     }
 
-    /** Administrators only — the administrator grant itself, not a permission any role could carry. */
-    private async _assertAdministrator(user: User): Promise<void> {
-        const roles = await user.getRoles();
-        if (!PermissionService.getInstance().isAdministrator(roles)) {
-            throw new PermissionError(permissionSettings);
-        }
+    /** The right App settings. An administrator holds it, an app acting for a user never does. */
+    private async _assertSettings(user: User): Promise<void> {
+        PermissionService.getInstance().checkPermission(permissionSettings, await user.getRoles());
     }
 
     /** An unknown app is a 404, not a failed operation. */

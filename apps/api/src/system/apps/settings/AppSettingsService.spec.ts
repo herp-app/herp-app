@@ -3,11 +3,15 @@ import type { IAppManifestSettings } from 'herp-types';
 import type { IValues } from '../../fields/BaseCollection.js';
 import type App from '../model/App.js';
 import _ from 'lodash';
+import nconf from 'nconf';
 import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import { setupApps } from '../../../../test/appsHarness.js';
+import { useMemorySecrets } from '../../../../test/memorySecretStore.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ValidationError from '../../schemas/ValidationError.js';
+import { SecretStoreError } from '../../secrets/ISecretStore.js';
+import SecretService from '../../secrets/SecretService.js';
 import AppError from '../AppError.js';
 import AppService from '../AppService.js';
 import AppSchema from '../model/AppSchema.js';
@@ -26,6 +30,21 @@ import { declaredSettingsSchema } from './settingsSchema.js';
  * refused, a removed list item grafting nothing onto the next, the form's top-level `_hid` dropped)
  * and writes it once under the hid derived from the app, first; an app without settings has no
  * values to save; the soft delete; and the document resolved by its derived hid through AppService.
+ * Secret settings: a save puts the value into the secret store (owner: the settings hid, path:
+ * `values` and the setting's path) and never into the file, keeps it when the form sends its status
+ * or nothing, clears it on a clear, and refuses a missing required one and a set the store cannot
+ * take. A document the save leaves out or empties takes its secrets with it. The admin view and the
+ * server read show only the status or nothing; only the app's own read gets the plain value, and the
+ * soft delete of the app removes the secrets, also when the settings document cannot be written.
+ * After a save (also one that changes only a secret) the app is told, without waiting for it and
+ * with nothing of the values. A save refused before the file is written tells nothing. A save whose
+ * secrets fail after the file was written still tells the app. A failed call never fails the save.
+ * An app the core does not run (an external app) has secret settings only while the server config
+ * sets `secrets.externalApps`. Then they work as for a managed app. Switched off later, the stored
+ * secrets stay, but the app's own read leaves them out with one warning per app (again only after
+ * the switch was on in between), the admin view
+ * shows the field as not available, and a save cannot set one. The app record takes its secrets
+ * with it in any case.
  */
 
 const SETTINGS: IAppManifestSettings = {
@@ -228,11 +247,15 @@ describe('AppSettingsService', () => {
     it('soft-deletes the document with its app, under the derived hid, keeping the values', async () => {
         const app = appWith();
         stored.push(documentOf(app, { url: 'http://pdf:3000' }, { _hid: 'AppSettings.6ad000000000000000000001' }));
+        // Every app record takes its secrets with it; there is no store in this spec.
+        const clearOwner = jest.spyOn(SecretService.getInstance(), 'clearOwner').mockResolvedValue(undefined);
 
         await service.removeApp(app);
         await service.removeApp(appWith());
 
         expect(stored).toEqual([{ ...documentOf(app, { url: 'http://pdf:3000' }), _hid: appOwnedHid('AppSettings', app._hid.toString()), deleted: true }]);
+        expect(clearOwner).toHaveBeenCalledWith(appOwnedHid('AppSettings', app._hid.toString()), 'system');
+        clearOwner.mockRestore();
     });
 
     it('is resolved by its derived hid through AppService, read like the app reads it', async () => {
@@ -247,5 +270,319 @@ describe('AppSettingsService', () => {
         expect(resolved).toBeInstanceOf(AppSettings);
         expect(resolved?.values).toEqual({ ...documentOf(app, { url: 'http://pdf:3000', mode: 'safe' }), _hid: appOwnedHid('AppSettings', app._hid.toString()) });
         expect(await apps.getAppSettingsByHid(appOwnedHid('AppInstance', app._hid.toString()))).toBeUndefined();
+    });
+
+    describe('secret settings', () => {
+        const SECRET_SETTINGS: IAppManifestSettings = {
+            fields: {
+                share: { fieldType: 'string', optional: true },
+                password: { fieldType: 'secret', optional: true },
+                smb: { fieldType: 'document', optional: true, fields: { user: { fieldType: 'string' }, password: { fieldType: 'secret' } } },
+            },
+        };
+        const ADMIN = 'Content__system__users.6af9ae13e2be2cb4f94852ee';
+
+        const secrets = useMemorySecrets();
+        let store: ReturnType<typeof secrets>['store'];
+        let logged: ReturnType<typeof secrets>['logged'];
+
+        beforeEach(() => {
+            ({ store, logged } = secrets());
+        });
+
+        /** An app the core runs, which declares secret settings. */
+        function managedApp(settings: IAppManifestSettings = SECRET_SETTINGS): App {
+            const record = { ...ConfigurationGenerator.apps.app(), managed: true };
+            const bare = new AppSchema().build(record);
+            return new AppSchema().build({ ...record, settingsSchema: declaredSettingsSchema(settings, bare) });
+        }
+        const ownerOf = (app: App) => appOwnedHid('AppSettings', app._hid.toString());
+        const secretOf = (app: App, path: string) => store.values.get(`${ownerOf(app)}|${path}`);
+
+        it('puts a set secret into the secret store and never into the file, and the admin view shows only its status', async () => {
+            const app = managedApp();
+
+            const view = await service.save(app, { values: { share: 'files', password: { $secret: 'set', value: 'hunter2' }, smb: { user: 'scan', password: { $secret: 'set', value: 'smb-pass' } } } }, ADMIN);
+
+            expect(storedOf(app)?.values).toEqual({ share: 'files', smb: { user: 'scan' } });
+            expect(secretOf(app, 'values/password')).toBe('hunter2');
+            expect(secretOf(app, 'values/smb/password')).toBe('smb-pass');
+            expect(view.values).toEqual({ share: 'files', password: { $secretStatus: 'set' }, smb: { user: 'scan', password: { $secretStatus: 'set' } } });
+            expect((await service.view(app)).values).toEqual(view.values);
+            expect(logged.map((entry) => entry.message)).toContain(`Secret values/password of ${ownerOf(app)} was set by ${ADMIN}.`);
+            expect(JSON.stringify([stored, view, logged])).not.toMatch(/hunter2|smb-pass/);
+        });
+
+        it('keeps a secret when the form sends its status or leaves it out, and removes it on a clear', async () => {
+            const app = managedApp();
+            await service.save(app, { values: { password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+
+            await service.save(app, { values: { share: 'a', password: { $secretStatus: 'set' } } }, ADMIN);
+            expect(secretOf(app, 'values/password')).toBe('hunter2');
+            await service.save(app, { values: { share: 'b' } }, ADMIN);
+            expect(secretOf(app, 'values/password')).toBe('hunter2');
+
+            const view = await service.save(app, { values: { share: 'c', password: { $secret: 'clear' } } }, ADMIN);
+            expect(secretOf(app, 'values/password')).toBeUndefined();
+            expect(view.values).toEqual({ share: 'c' });
+        });
+
+        it('refuses a missing required secret, and takes the save once one is stored', async () => {
+            const app = managedApp({ fields: { password: { fieldType: 'secret' } } });
+            const write = jest.spyOn(ConfigurationDAO.getInstance(), 'set');
+
+            expect(await refusal(() => service.save(app, { values: {} }, ADMIN))).toMatchObject({ path: ['values', 'password'] });
+            expect(await refusal(() => service.save(app, { values: { password: { $secret: 'clear' } } }, ADMIN))).toBeInstanceOf(ValidationError);
+            expect(write).not.toHaveBeenCalled();
+
+            await service.save(app, { values: { password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+            expect(await refusal(() => service.save(app, { values: {} }, ADMIN))).toBeUndefined();
+            expect(await refusal(() => service.save(app, { values: { password: { $secret: 'clear' } } }, ADMIN))).toBeInstanceOf(ValidationError);
+            expect(secretOf(app, 'values/password')).toBe('hunter2');
+        });
+
+        it('refuses a set while the store cannot take a secret, and writes nothing', async () => {
+            const app = managedApp();
+            store.keyringState = 'unconfigured';
+            const write = jest.spyOn(ConfigurationDAO.getInstance(), 'set');
+
+            expect(await refusal(() => service.save(app, { values: { share: 'a', password: { $secret: 'set', value: 'hunter2' } } }, ADMIN))).toBeInstanceOf(SecretStoreError);
+            expect(write).not.toHaveBeenCalled();
+            expect(store.values.size).toBe(0);
+        });
+
+        it('refuses a secret operation on a setting that is no secret', async () => {
+            const app = managedApp();
+
+            expect(await refusal(() => service.save(app, { values: { share: { $secret: 'set', value: 'hunter2' } } }, ADMIN))).toMatchObject({ path: ['values', 'share'] });
+            expect(store.values.size).toBe(0);
+        });
+
+        it('gives the plain value to the app\'s own read only, logged with the app, and skips one that cannot be read', async () => {
+            const app = managedApp();
+            await service.save(app, { values: { share: 'files', password: { $secret: 'set', value: 'hunter2' }, smb: { user: 'scan', password: { $secret: 'set', value: 'smb-pass' } } } }, ADMIN);
+            logged.length = 0;
+
+            expect(await service.ownSettings(app)).toEqual({ values: { share: 'files', password: 'hunter2', smb: { user: 'scan', password: 'smb-pass' } } });
+            expect(logged.map((entry) => entry.message)).toContain(`Secret values/password of ${ownerOf(app)} was revealed to ${app._hid.toString()}.`);
+
+            store.unreadable.add(`${ownerOf(app)}|values/password`);
+            const log = jest.spyOn(SystemLogMessageService.getInstance(), 'log');
+            expect(await service.ownSettings(app)).toEqual({ values: { share: 'files', smb: { user: 'scan', password: 'smb-pass' } } });
+            expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning', category: 'secret' }));
+            expect((await service.view(app)).values.password).toEqual({ $secretStatus: 'unreadable' });
+            log.mockRestore();
+        });
+
+        it('never carries the value in the server read by hid, nor in a misfit the admin sees as stored', async () => {
+            const app = managedApp();
+            await service.save(app, { values: { share: 'files', password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+            const apps = new AppService();
+            apps.allApps.push(app);
+
+            const resolved = await apps.getAppSettingsByHid(ownerOf(app));
+            expect(JSON.stringify(resolved?.values)).not.toContain('hunter2');
+
+            // A value typed into the file by hand at a secret's key is never shown.
+            stored = [documentOf(app, { share: 42, password: 'typed-into-the-file' })];
+            const view = await service.view(app);
+            expect(view.error).toBeDefined();
+            expect(view.values).toEqual({ share: 42, password: { $secretStatus: 'set' } });
+        });
+
+        it('clears the secrets of a document the save leaves out or empties, so the form read next saves again', async () => {
+            const app = managedApp();
+            const withSmb = { share: 'files', smb: { user: 'scan', password: { $secret: 'set', value: 'smb-pass' } } };
+
+            await service.save(app, { values: withSmb }, ADMIN);
+            const left = await service.save(app, { values: { share: 'files' } }, ADMIN);
+            expect(secretOf(app, 'values/smb/password')).toBeUndefined();
+            expect(left.values).toEqual({ share: 'files' });
+            expect(await refusal(() => service.save(app, { values: left.values }, ADMIN))).toBeUndefined();
+
+            await service.save(app, { values: withSmb }, ADMIN);
+            const emptied = await service.save(app, { values: { share: 'files', smb: null } }, ADMIN);
+            expect(secretOf(app, 'values/smb/password')).toBeUndefined();
+            expect(emptied.values).toEqual({ share: 'files' });
+            expect(await refusal(() => service.save(app, { values: { ...emptied.values, share: 'other' } }, ADMIN))).toBeUndefined();
+        });
+
+        // C1: the app can act at once, for example write a new sidecar config. The save does not
+        // wait for the app, and nothing the app does can fail it.
+        describe('telling the app', () => {
+            let notify: jest.Mock<(app: App) => Promise<unknown>>;
+            let telling: AppSettingsService;
+
+            beforeEach(() => {
+                // An app that never answers: the save must not wait for it.
+                notify = jest.fn<(app: App) => Promise<unknown>>(() => new Promise<never>(() => undefined));
+                telling = new AppSettingsService(notify);
+            });
+
+            it('tells the app after a save, also when only a secret changed, and does not wait for it', async () => {
+                const app = managedApp();
+
+                await telling.save(app, { values: { share: 'files' } }, ADMIN);
+                await telling.save(app, { values: { share: 'files', password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+
+                expect(notify).toHaveBeenCalledTimes(2);
+                expect(notify.mock.calls.map(([called]) => called)).toEqual([app, app]);
+                // Only the app goes along, never what was saved.
+                expect(JSON.stringify(notify.mock.calls)).not.toContain('hunter2');
+            });
+
+            it('tells nothing when the save is refused', async () => {
+                const app = managedApp();
+                store.keyringState = 'unconfigured';
+
+                expect(await refusal(() => telling.save(app, { values: { unknown: 'x' } }, ADMIN))).toBeInstanceOf(ValidationError);
+                expect(await refusal(() => telling.save(app, { values: { password: { $secret: 'set', value: 'hunter2' } } }, ADMIN))).toBeInstanceOf(SecretStoreError);
+
+                expect(notify).not.toHaveBeenCalled();
+            });
+
+            // The file is written before the secrets. When a secret cannot be stored, the save
+            // fails, but the other values in the file did change. The app must hear about them.
+            it('tells the app when a secret fails after the file was written', async () => {
+                const app = managedApp();
+                const set = jest.spyOn(SecretService.getInstance(), 'set').mockRejectedValueOnce(new Error('store down'));
+
+                expect(await refusal(() => telling.save(app, { values: { share: 'files', password: { $secret: 'set', value: 'hunter2' } } }, ADMIN))).toBeInstanceOf(Error);
+
+                expect(storedOf(app)?.values).toEqual({ share: 'files' });
+                expect(notify).toHaveBeenCalledTimes(1);
+                set.mockRestore();
+            });
+
+            it('saves also when telling the app fails', async () => {
+                const app = managedApp();
+                notify.mockRejectedValue(new Error('app offline'));
+
+                expect(await refusal(() => telling.save(app, { values: { share: 'files' } }, ADMIN))).toBeUndefined();
+                expect(storedOf(app)?.values).toEqual({ share: 'files' });
+            });
+        });
+
+        describe('of an app the core does not run', () => {
+            const NOT_AVAILABLE = /secrets\.externalApps/;
+            const switchExternalApps = (on: boolean) => nconf.set('secrets', on ? { externalApps: true } : undefined);
+
+            beforeEach(() => switchExternalApps(true));
+            afterEach(() => switchExternalApps(false));
+
+            /** An external app with secret settings, taken in while the switch is on. */
+            function externalApp(settings: IAppManifestSettings = SECRET_SETTINGS): App {
+                const record = ConfigurationGenerator.apps.app();
+                const bare = new AppSchema().build(record);
+                return new AppSchema().build({ ...record, settingsSchema: declaredSettingsSchema(settings, bare) });
+            }
+            type ViewField = { options?: Record<string, unknown>; optional?: boolean; description?: string; fields?: Record<string, ViewField> };
+            const viewFields = async (app: App) => (await service.view(app)).schema as unknown as Record<string, ViewField>;
+
+            it('works as for a managed app while the switch is on', async () => {
+                const app = externalApp();
+
+                const view = await service.save(app, { values: { share: 'files', password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+
+                expect(secretOf(app, 'values/password')).toBe('hunter2');
+                expect(view.values).toEqual({ share: 'files', password: { $secretStatus: 'set' } });
+                expect((await viewFields(app)).password.options?.disabled).toBeUndefined();
+                expect(await service.ownSettings(app)).toEqual({ values: { share: 'files', password: 'hunter2' } });
+            });
+
+            it('keeps the stored secrets when the switch goes off, but the app\'s own read leaves them out with one warning per app until the switch is on again', async () => {
+                const app = externalApp();
+                await service.save(app, { values: { share: 'files', password: { $secret: 'set', value: 'hunter2' }, smb: { user: 'scan', password: { $secret: 'set', value: 'smb-pass' } } } }, ADMIN);
+                switchExternalApps(false);
+                logged.length = 0;
+                const log = jest.spyOn(SystemLogMessageService.getInstance(), 'log');
+
+                const own = await service.ownSettings(app);
+
+                expect(own).toEqual({ values: { share: 'files', smb: { user: 'scan' } } });
+                expect(JSON.stringify(own)).not.toMatch(/hunter2|smb-pass/);
+                expect(log).toHaveBeenCalledTimes(1);
+                expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning', category: 'secret', message: expect.stringMatching(NOT_AVAILABLE) }));
+                expect(logged.map((entry) => entry.message).join()).not.toContain('revealed');
+                expect(secretOf(app, 'values/password')).toBe('hunter2');
+                expect(secretOf(app, 'values/smb/password')).toBe('smb-pass');
+
+                // A second read leaves them out again, but writes no new warning.
+                expect(await service.ownSettings(app)).toEqual({ values: { share: 'files', smb: { user: 'scan' } } });
+                expect(log).toHaveBeenCalledTimes(1);
+
+                // Switched on, the app gets them again. Switched off once more, the next read warns again.
+                switchExternalApps(true);
+                expect((await service.ownSettings(app)).values.password).toBe('hunter2');
+                switchExternalApps(false);
+                log.mockClear();
+                await service.ownSettings(app);
+                await service.ownSettings(app);
+                expect(log).toHaveBeenCalledTimes(1);
+                expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning', category: 'secret', message: expect.stringMatching(NOT_AVAILABLE) }));
+                log.mockRestore();
+            });
+
+            it('shows a secret field as not available in the admin view while the switch is off, and a save keeps the stored value', async () => {
+                const app = externalApp();
+                await service.save(app, { values: { share: 'files', smb: { user: 'scan', password: { $secret: 'set', value: 'smb-pass' } } } }, ADMIN);
+                switchExternalApps(false);
+
+                const view = await service.view(app);
+                const fields = view.schema as unknown as Record<string, ViewField>;
+                expect(fields.password).toMatchObject({ options: { disabled: true }, optional: true, description: expect.stringMatching(NOT_AVAILABLE) });
+                expect(fields.smb.fields?.password).toMatchObject({ options: { disabled: true }, optional: true, description: expect.stringMatching(/A value is stored and kept/) });
+                expect(view.values).toEqual({ share: 'files', smb: { user: 'scan' } });
+                // The schema on the app record stays as it is.
+                expect((app.values.settingsSchema?.fields as unknown as Record<string, ViewField>).password.options?.disabled).toBeUndefined();
+
+                // The form sends back what it read: the stored secret stays.
+                expect(await refusal(() => service.save(app, { values: { ...view.values, share: 'other' } }, ADMIN))).toBeUndefined();
+                expect(secretOf(app, 'values/smb/password')).toBe('smb-pass');
+            });
+
+            it('refuses a save that sets a secret while the switch is off, naming the switch, and writes nothing', async () => {
+                const app = externalApp({ fields: { share: { fieldType: 'string', optional: true }, password: { fieldType: 'secret' } } });
+                switchExternalApps(false);
+                const write = jest.spyOn(ConfigurationDAO.getInstance(), 'set');
+
+                const error = await refusal(() => service.save(app, { values: { password: { $secret: 'set', value: 'hunter2' } } }, ADMIN));
+
+                expect(error).toBeInstanceOf(AppError);
+                expect(error?.message).toMatch(NOT_AVAILABLE);
+                expect(write).not.toHaveBeenCalled();
+                expect(store.values.size).toBe(0);
+                // A required secret that is not available does not block the other settings.
+                expect(await refusal(() => service.save(app, { values: { share: 'files' } }, ADMIN))).toBeUndefined();
+            });
+
+            it('removes the secrets with the app record, also while the switch is off', async () => {
+                const app = externalApp();
+                await service.save(app, { values: { password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+                switchExternalApps(false);
+
+                await service.removeApp(app);
+
+                expect(store.values.size).toBe(0);
+            });
+        });
+
+        it('removes the secrets with the app record', async () => {
+            const app = managedApp();
+            await service.save(app, { values: { password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+
+            await service.removeApp(app);
+
+            expect(store.values.size).toBe(0);
+        });
+
+        it('removes the secrets with the app record also when the settings document cannot be written', async () => {
+            const app = managedApp();
+            await service.save(app, { values: { password: { $secret: 'set', value: 'hunter2' } } }, ADMIN);
+            jest.spyOn(ConfigurationDAO.getInstance(), 'set').mockRejectedValue(new Error('disk full'));
+
+            expect(await refusal(() => service.removeApp(app))).toMatchObject({ message: 'disk full' });
+            expect(store.values.size).toBe(0);
+        });
     });
 });

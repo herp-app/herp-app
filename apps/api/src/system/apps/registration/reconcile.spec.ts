@@ -8,7 +8,7 @@ import type { IAppFile } from 'herp-types/app';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord as makeDeployedRecord, installedApp,
     isolateAppService, packageImage, registerOnCandidate as candidateReports, registration, setupApps,
-    stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, writeCredentialsFile as writeCredentials,
+    stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, watchAppStates, writeCredentialsFile as writeCredentials,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
 import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
@@ -30,11 +30,12 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import { reconcileApp } from './reconcile.js';
 
 /**
- * Converging what a deployed yml claims with what this environment actually has.
+ * @file Spec of converging what a deployed yml claims with what this environment actually has.
  *
  * The records travel; the credentials, the container and the applied migrations do not. These hold
  * what the reconcile is allowed to do about that — always under the consent that travelled with the
- * record, never beyond it.
+ * record, never beyond it. Each convergence that changed an app tells the browser with `app:state`;
+ * an app that is already in sync sends nothing.
  */
 describe('boot reconcile', () => {
 
@@ -55,6 +56,7 @@ describe('boot reconcile', () => {
     const installed = () => installedApp(runtime);
 
     stubInstallUsers(test);
+    const appStates = watchAppStates();
 
     /** The nested helpers the tests below were written against, bound to this block's runtime. */
     const deployedRecord = () => makeDeployedRecord(runtime);
@@ -269,6 +271,36 @@ describe('boot reconcile', () => {
         expect(String(app.getAppById(id).values.containerId ?? '')).toBe('');
 
         countUsers.mockRestore();
+        restore();
+    });
+
+    it('announces a container it brought back, and nothing for an app in sync', async () => {
+        const { versions, restore } = trackerStub();
+        const { app, id } = await deployedRecord();
+        versions.set('shipping-svc', '1.0.0');
+        writeCredentialsFile();
+        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+
+        await app.reconcileServices();
+        expect(appStates()).toEqual([id]);
+
+        // The container runs now: a second reconcile has nothing to change.
+        await app.reconcileServices();
+        expect(appStates()).toEqual([id]);
+
+        countUsers.mockRestore();
+        restore();
+    });
+
+    it('announces an install into a fresh environment', async () => {
+        const { versions, restore } = trackerStub();
+        const { app, id } = await deployedRecord();
+
+        await app.reconcileServices();
+
+        expect(app.getAppById(id).values.containerId).toBeTruthy();
+        expect(appStates()).toEqual([id]);
+        expect(versions.get('shipping-svc')).toBe('1.0.0');
         restore();
     });
 

@@ -27,8 +27,11 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
- * Ingress is the app asking; publishing is the operator answering. These hold the line between the
- * two: the app names the listener, never the host port, and nothing it says opens anything.
+ * @file Ingress is the app asking; publishing is the operator answering. These hold the line between
+ * the two: the app names the listener, never the host port, and nothing it says opens anything. A
+ * sidecar asks for ports the same way, from the consented record and not from the image, and its
+ * ports are published on the sidecar container only. A change that arrives while the ports are
+ * checked is kept, because the record is read again before it is written.
  */
 describe('published ports', () => {
 
@@ -97,6 +100,82 @@ describe('published ports', () => {
 
         await expect(app.setPublishedPorts(id, [{ container: 6100, host: 70000 }]))
             .rejects.toThrow(/is not a host port/);
+    });
+
+    describe('of sidecars', () => {
+        const SAMBA = {
+            name: 'samba',
+            label: 'File share',
+            image: 'ghcr.io/servercontainers/samba:a3.20.2-s4.20.6-r0',
+            ingress: [{ port: 445, label: 'SMB' }],
+        };
+
+        it('lists the ingress of the app and of its sidecars, the sidecar part from the record', async () => {
+            packaged({ ingress: [{ port: 6100, label: 'WebDAV endpoint' }], sidecars: [SAMBA] });
+            const { app, id } = await install();
+
+            // The image may say anything now: what counts is what was agreed to.
+            packaged({ ingress: [{ port: 6100, label: 'WebDAV endpoint' }], sidecars: [{ ...SAMBA, ingress: [{ port: 139, label: 'NetBIOS' }] }] });
+
+            expect(await app.getIngress(id)).toEqual([
+                { port: 6100, label: 'WebDAV endpoint' },
+                { port: 445, label: 'SMB', sidecar: 'samba' },
+            ]);
+        });
+
+        it('publishes a port of a sidecar on the sidecar container only', async () => {
+            packaged({ sidecars: [SAMBA] });
+            const { app, id } = await install();
+
+            await app.setPublishedPorts(id, [{ container: 445, host: 445, bindAddress: '192.168.0.20', sidecar: 'samba' }]);
+            await app.redeployService(id);
+
+            const values = app.getAppById(id).values;
+            expect(values.publishedPorts).toEqual([{ container: 445, host: 445, protocol: 'tcp', bindAddress: '192.168.0.20', sidecar: 'samba' }]);
+            const samba = runtime.getContainer(String(values.sidecarContainers?.[0].containerId));
+            expect(samba?.spec.ports).toEqual([{ container: 445, host: 445, protocol: 'tcp', bindAddress: '192.168.0.20' }]);
+            expect(runtime.getContainer(String(values.containerId))?.spec.ports).toBeUndefined();
+        });
+
+        it('refuses a sidecar port the sidecar does not serve, and a sidecar the app does not have', async () => {
+            packaged({ ingress: [{ port: 445, label: 'Own' }], sidecars: [SAMBA] });
+            const { app, id } = await install();
+
+            await expect(app.setPublishedPorts(id, [{ container: 139, host: 139, sidecar: 'samba' }])).rejects.toThrow(/does not serve 139\/tcp/);
+            await expect(app.setPublishedPorts(id, [{ container: 445, host: 445, sidecar: 'other' }])).rejects.toThrow(/does not serve 445\/tcp/);
+        });
+
+        it('takes the same container port on the app and on a sidecar, but not the same host port twice', async () => {
+            packaged({ ingress: [{ port: 445, label: 'Own' }], sidecars: [SAMBA] });
+            const { app, id } = await install();
+
+            await expect(app.setPublishedPorts(id, [
+                { container: 445, host: 1445 },
+                { container: 445, host: 445, sidecar: 'samba' },
+            ])).resolves.toBeDefined();
+            await expect(app.setPublishedPorts(id, [
+                { container: 445, host: 445 },
+                { container: 445, host: 445, sidecar: 'samba' },
+            ])).rejects.toThrow(/445\/tcp .*twice/);
+        });
+    });
+
+    // The record is read before the ingress is read out of the image, which takes a while. A change
+    // in that time, like a registration, must not be lost by writing the old record back.
+    it('keeps a change to the record that arrives while the ingress is read', async () => {
+        withIngress([{ port: 6100, label: 'WebDAV endpoint' }]);
+        const { app, id } = await install();
+
+        const originalRead = runtime.readFiles.bind(runtime);
+        runtime.readFiles = async (...args: Parameters<FakeContainerRuntime['readFiles']>) => {
+            const files = await originalRead(...args);
+            await app.writeApp(app.getAppById(id), { containerStatus: 'exited' });
+            return files;
+        };
+
+        await app.setPublishedPorts(id, [{ container: 6100, host: 8443 }]);
+
+        expect(app.getAppById(id).values).toMatchObject({ containerStatus: 'exited', publishedPorts: [{ container: 6100, host: 8443, protocol: 'tcp' }] });
     });
 
     // Docker would refuse this too — when the container is created, with the old one

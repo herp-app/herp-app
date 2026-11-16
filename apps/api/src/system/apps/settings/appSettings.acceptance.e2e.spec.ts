@@ -1,15 +1,18 @@
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import type { AddressInfo } from "net";
-import type { IAppOwnSettings, IAppSettingsDocument, IAppSettingsView } from "herp-types";
+import type { IAppOwnSettings, IAppSettingsChanged, IAppSettingsDocument, IAppSettingsView } from "herp-types";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IAccount, IApiKeyPair, Method, RolePermission } from "../../../../test/restHarness.js";
 import { jest } from "@jest/globals";
+import * as Crypto from "crypto";
 import * as Fs from "fs";
 import * as Http from "http";
 import * as Os from "os";
 import * as Path from "path";
 import * as yaml from "js-yaml";
 import nconf from "nconf";
+import { APP_SETTINGS_CHANGED_PATH } from "herp-types";
+import { CORE_SIGNATURE_ALGORITHM, CORE_SIGNED_HEADERS, coreSigningString, parseSignatureHeader } from "herp-types/utils";
 import TestSetup from "../../../../test/TestSetup.js";
 import { packageImage, useAppDataPath, useFakeRuntime } from "../../../../test/appsHarness.js";
 import {
@@ -21,6 +24,8 @@ import {
     useSameRealmStructuredClone,
 } from "../../../../test/restHarness.js";
 import ConfigurationDAO from "../../configurations/ConfigurationDAO.js";
+import MongoAdapter from "../../../adapters/MongoAdapter.js";
+import { SECRET_COLLECTION } from "../../secrets/LocalSecretStore.js";
 import ConfigurationService from "../../configurations/ConfigurationService.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getHid } from "../../utils/helper.js";
@@ -35,6 +40,13 @@ import { getHid } from "../../utils/helper.js";
  * records and settings documents into a temporary directory, so "lands in
  * system/apps/<name>.appSettings.yml" is read from disk, and the settings type reads through the
  * real `{{config()}}` substitution, so a read path that would commit environment values is caught.
+ * Reading and saving the settings needs the right App settings, which an administrator holds and
+ * which can be handed to a role by hand. A secret setting of a managed app lands in the secret store:
+ * people only ever see its status, the app reads the value with its own key. An app the core does
+ * not run can declare one only while the server config sets `secrets.externalApps`; switched off
+ * later, its read leaves the secret out and the secret stays stored. After a save over REST the app gets one call on
+ * `/install/settings-changed`, signed with the key it was handed at install, and its body holds only
+ * the app and the time.
  */
 
 const SETTINGS_TYPE = "appSettings";
@@ -97,6 +109,8 @@ interface IFakeApp extends IAppRef {
     /** The settings block of its manifest. */
     settings: unknown;
     handedOver?: IHandedOver;
+    /** The settings-changed calls the core sent. */
+    settingsChanged: Array<{ url: string; headers: Http.IncomingHttpHeaders; body: string }>;
 }
 
 type SettingsItem = Record<string, unknown>;
@@ -126,6 +140,7 @@ describe("App settings — acceptance (black box over REST)", () => {
             server: Http.createServer(),
             version: "1.0.0",
             settings: SETTINGS_V1,
+            settingsChanged: [],
         };
         fake.server.on("request", (request: Http.IncomingMessage, response: Http.ServerResponse) => {
             let body = "";
@@ -139,6 +154,12 @@ describe("App settings — acceptance (black box over REST)", () => {
                 }
                 if (request.method === "POST" && request.url === "/install") {
                     fake.handedOver = JSON.parse(body) as IHandedOver;
+                }
+                if (request.method === "POST" && request.url === APP_SETTINGS_CHANGED_PATH) {
+                    fake.settingsChanged.push({ url: request.url, headers: request.headers, body });
+                    response.statusCode = 204;
+                    response.end();
+                    return;
                 }
                 response.end("{}");
             });
@@ -208,7 +229,7 @@ describe("App settings — acceptance (black box over REST)", () => {
     }
 
     /** Every app-record file of the app in the tree — everything under system/apps but its settings document. */
-    function recordTexts(fake: IFakeApp): Array<string> {
+    function recordTexts(fake: IAppRef): Array<string> {
         const directory = Path.join(configDir, "system", "apps");
         return Fs.readdirSync(directory)
             .filter((file) => file.startsWith(`${fake.name}.`) && !file.endsWith(`.${SETTINGS_TYPE}.yml`))
@@ -283,7 +304,7 @@ describe("App settings — acceptance (black box over REST)", () => {
         Fs.rmSync(configDir, { recursive: true, force: true });
     });
 
-    describe("administrators only", () => {
+    describe("behind the App settings right", () => {
         it("an administrator reads and saves the settings", async () => {
             const fake = await startFakeApp();
             await registerAndInstall(fake);
@@ -298,25 +319,74 @@ describe("App settings — acceptance (black box over REST)", () => {
             expect((await view(fake)).values.title).toBe("Saved by admin");
         });
 
-        it("a person holding App read+install, or App all, and the app's own key get 403 on read and save", async () => {
+        it("a person holding App read+install+task+logs but not App settings, and the app's own key get 403 on read and save", async () => {
             const fake = await startFakeApp();
             const appKey = await registerAndInstall(fake);
             expect((await save(fake, { title: "Admin value" })).statusCode).toBe(200);
             const before = storedText(fake);
             const loaded = await view(fake);
 
-            const readInstall = await createRole("Apps read+install", [{ label: "Apps", type: "allow", schema: "App", actions: ["read", "install"] }]);
-            const allApps = await createRole("Apps all", [{ label: "Apps", type: "allow", schema: "App", actions: ["all"] }]);
-            const operator = await createAccount("operator", [readInstall], admin.hid);
-            const appAdmin = await createAccount("appadmin", [allApps], admin.hid);
+            const operatorRole = await createRole("Apps without settings", [{ label: "Apps", type: "allow", schema: "App", actions: ["read", "install", "task", "logs"] }]);
+            const operator = await createAccount("operator", [operatorRole], admin.hid);
 
-            for (const [who, key] of [["operator", operator.key], ["App all", appAdmin.key], ["the app itself", appKey]] as Array<[string, IApiKeyPair]>) {
+            for (const [who, key] of [["operator", operator.key], ["the app itself", appKey]] as Array<[string, IApiKeyPair]>) {
                 const read = await signed(key, "GET", settingsUrl(fake));
                 const write = await signed(key, "PUT", settingsUrl(fake), { values: { ...loaded.values, title: `hacked by ${who}` } });
                 expect({ who, read: read.statusCode, write: write.statusCode }).toEqual({ who, read: 403, write: 403 });
                 expect(read.body).not.toContain("Admin value");
             }
             expect(storedText(fake)).toBe(before);
+        });
+
+        it("a person holding App settings, who is no administrator, reads and saves the settings", async () => {
+            const fake = await startFakeApp();
+            await registerAndInstall(fake);
+            const loaded = await view(fake);
+
+            const settingsRole = await createRole("App settings", [{ label: "Apps", type: "allow", schema: "App", actions: ["settings"] }]);
+            const settingsHolder = await createAccount("settingsholder", [settingsRole], admin.hid);
+
+            const read = await signed(settingsHolder.key, "GET", settingsUrl(fake));
+            const write = await signed(settingsHolder.key, "PUT", settingsUrl(fake), { values: { ...loaded.values, title: "Saved by the settings holder" } });
+            expect({ read: read.statusCode, write: write.statusCode }).toEqual({ read: 200, write: 200 });
+            expect((await view(fake)).values.title).toBe("Saved by the settings holder");
+        });
+    });
+
+    describe("telling the app", () => {
+        /** Wait until the core sent the call. The save does not wait for it. */
+        async function settingsChangedOf(fake: IFakeApp, count: number): Promise<IFakeApp["settingsChanged"]> {
+            const until = Date.now() + 5000;
+            while (fake.settingsChanged.length < count && Date.now() < until) {
+                await new Promise<void>((resolve) => setTimeout(resolve, 20));
+            }
+            return fake.settingsChanged;
+        }
+
+        it("a save sends the app one call signed with the key it was handed, with only the app and the time", async () => {
+            const fake = await startFakeApp();
+            const appKey = await registerAndInstall(fake);
+            const before = Date.now();
+
+            expect((await save(fake, { title: "Told the app" })).statusCode).toBe(200);
+
+            const calls = await settingsChangedOf(fake, 1);
+            expect(calls).toHaveLength(1);
+            const [call] = calls;
+            const body = JSON.parse(call.body) as IAppSettingsChanged;
+            expect(Object.keys(body).sort()).toEqual(["app", "changedAt"]);
+            expect(body.app).toBe(fake.hid);
+            expect(Date.parse(body.changedAt)).toBeGreaterThanOrEqual(before - 1000);
+            expect(call.body).not.toContain("Told the app");
+
+            // The check the SDK runs (packages/herp-app coreSignature): the app's own key id, the
+            // HMAC with its own secret over method, path, host and date, and a fresh date.
+            const signature = parseSignatureHeader(call.headers.authorization);
+            expect(signature).toMatchObject({ keyId: appKey.keyId, algorithm: CORE_SIGNATURE_ALGORITHM, headers: CORE_SIGNED_HEADERS });
+            const date = String(call.headers.date);
+            expect(Math.abs(Date.now() - Date.parse(date))).toBeLessThan(60_000);
+            const text = coreSigningString({ method: "POST", path: call.url, host: String(call.headers.host), date });
+            expect(signature?.signature).toBe(Crypto.createHmac("sha256", appKey.secret).update(text).digest("base64"));
         });
     });
 
@@ -568,6 +638,91 @@ describe("App settings — acceptance (black box over REST)", () => {
             const registered = await signed(mountedKey(), "POST", "/api/apps/register", claim);
             expect(registered.statusCode).toBe(200);
             expect((await view(managed)).schema).toEqual(installed.schema);
+        });
+
+        describe("secret settings", () => {
+            const SECRET_SETTINGS = {
+                fields: {
+                    share: { fieldType: "string", optional: true },
+                    password: { fieldType: "secret", optional: true },
+                },
+            };
+            let keyring: string;
+
+            beforeEach(() => {
+                keyring = Fs.mkdtempSync(Path.join(Os.tmpdir(), "herp-app-settings-secrets-"));
+                nconf.set("secrets", { keyPath: Path.join(keyring, "keyring.json") });
+            });
+
+            afterEach(async () => {
+                nconf.set("secrets", undefined);
+                Fs.rmSync(keyring, { recursive: true, force: true });
+                await MongoAdapter.getInstance().getNativeDb().collection(SECRET_COLLECTION).deleteMany({});
+            });
+
+            it("a managed app's secret setting goes to the secret store: people see its status, only the app reads the value", async () => {
+                counter += 1;
+                const managed: IAppRef = { name: `secret-app-${counter}`, hid: new HerpId("App").toString() };
+                const image = `ghcr.io/acme/${managed.name}:1.0.0`;
+                packageImage(runtime(), { name: managed.name, label: `Managed ${managed.name}`, hid: managed.hid, bundle: SYSTEM_BUNDLE, version: "1.0.0", settings: SECRET_SETTINGS }, {}, image);
+                expect((await signed(admin.key, "POST", "/api/apps/managed", { image, name: managed.name })).statusCode).toBe(200);
+                const deadline = Date.now() + 10_000;
+                while ((await signed(admin.key, "GET", `/api/apps/${managed.hid}`)).statusCode !== 200 && Date.now() < deadline) {
+                    await new Promise((resolve) => setTimeout(resolve, 25));
+                }
+                await install(managed);
+
+                const saved = await signed(admin.key, "PUT", settingsUrl(managed), { values: { share: "files", password: { $secret: "set", value: "hunter2" } } });
+                expect(saved.statusCode).toBe(200);
+                expect(saved.body).not.toContain("hunter2");
+                expect(saved.json<IAppSettingsView>().values).toEqual({ share: "files", password: { $secretStatus: "set" } });
+                expect(storedText(managed)).not.toContain("hunter2");
+                expect(recordTexts(managed).join("\n")).not.toContain("hunter2");
+                const read = await signed(admin.key, "GET", settingsUrl(managed));
+                expect(read.body).not.toContain("hunter2");
+                expect(read.json<IAppSettingsView>().values.password).toEqual({ $secretStatus: "set" });
+
+                expect((await ownSettings(mountedKey())).values).toEqual({ share: "files", password: "hunter2" });
+                // The admin's own key on the self route is no app.
+                expect((await signed(admin.key, "GET", "/api/apps/self/settings")).statusCode).toBe(403);
+
+                // A save of the form as it was read keeps the secret.
+                expect((await save(managed, { share: "other" })).statusCode).toBe(200);
+                expect((await ownSettings(mountedKey())).values).toEqual({ share: "other", password: "hunter2" });
+            });
+
+            it("an app the core does not run cannot declare a secret setting: its install is refused, naming the switch", async () => {
+                const fake = await startFakeApp();
+                fake.settings = SECRET_SETTINGS;
+                expect((await register(fake)).statusCode).toBe(200);
+                expect((await signed(admin.key, "GET", `/api/apps/install/${fake.hid}`)).statusCode).toBe(200);
+
+                const installed = await signed(admin.key, "POST", `/api/apps/install/${fake.hid}`);
+                expect(installed.statusCode).toBe(400);
+                expect(installed.body).toContain("only an app the core runs (a managed app) can have secret settings, unless the server config sets secrets.externalApps to true");
+            });
+
+            it("an app the core does not run has secret settings while secrets.externalApps is on; switched off, its read leaves them out", async () => {
+                nconf.set("secrets", { keyPath: Path.join(keyring, "keyring.json"), externalApps: true });
+                const fake = await startFakeApp();
+                fake.settings = SECRET_SETTINGS;
+                const key = await registerAndInstall(fake);
+
+                const saved = await signed(admin.key, "PUT", settingsUrl(fake), { values: { share: "files", password: { $secret: "set", value: "hunter2" } } });
+                expect(saved.statusCode).toBe(200);
+                expect(saved.body).not.toContain("hunter2");
+                expect(storedText(fake)).not.toContain("hunter2");
+                expect((await ownSettings(key)).values).toEqual({ share: "files", password: "hunter2" });
+
+                nconf.set("secrets", { keyPath: Path.join(keyring, "keyring.json") });
+                expect((await ownSettings(key)).values).toEqual({ share: "files" });
+                const refused = await signed(admin.key, "PUT", settingsUrl(fake), { values: { share: "files", password: { $secret: "set", value: "other" } } });
+                expect(refused.statusCode).toBe(400);
+                expect(refused.body).toContain("secrets.externalApps");
+
+                nconf.set("secrets", { keyPath: Path.join(keyring, "keyring.json"), externalApps: true });
+                expect((await ownSettings(key)).values).toEqual({ share: "files", password: "hunter2" });
+            });
         });
 
         it("an external app's update takes the schema its endpoint's manifest declares; the new version's registration alone changes nothing", async () => {

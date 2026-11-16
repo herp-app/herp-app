@@ -1,7 +1,7 @@
 import type { IApp } from './model/App.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppManifestIngress, IAppMigration, IAppPublishedPort, IAppRelease, IAppReleaseImage, IAppManifest, IAppOwnSettings, IAppPublicApi, IAppSettingsUpdate } from 'herp-types';
+import type { IAppDocs, IAppLogLine, IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppIngressPort, IAppMigration, IAppPublishedPort, IAppRelease, IAppReleaseImage, IAppManifest, IAppManifestSidecar, IAppManifestVolume, IAppOwnSettings, IAppPublicApi, IAppSettingsUpdate } from 'herp-types';
 import { Readable } from 'node:stream';
 import AssetService from '../assets/AssetService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
@@ -45,8 +45,10 @@ import { readFromEndpoint, readFromImage, readManifestFromImage } from './packag
 import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from './package/appIcon.js';
 import { getIngress, setPublishedPorts } from './container/publishedPorts.js';
 import { setPublicApiPrefix } from './model/publicApiPrefix.js';
+import { setSidecarChoices } from './container/sidecars.js';
 import { MANAGED_APP_PORT, appAlias, configMountPath, containerEnvironment, runCandidate, runContainer } from './container/runContainer.js';
-import { getContainerState, restartApp, startApp, stopApp } from './container/containerControl.js';
+import type { IAppLogsQuery } from './container/containerControl.js';
+import { getAppLogs, getContainerState, restartApp, startApp, stopApp } from './container/containerControl.js';
 import AppProvisioning, { type IProvisionView } from './container/provisioning.js';
 import { performInstall } from './install/performInstall.js';
 import { performUninstall, removeApp } from './install/performUninstall.js';
@@ -55,6 +57,7 @@ import { releaseImagesFor } from './package/releaseImages.js';
 import { reconcileApps, seedLocalVersions } from './registration/reconcile.js';
 import { registerApp } from './registration/registerApp.js';
 import { getInstallInfo } from './install/installInfo.js';
+import { getAppDocs } from './package/appDocs.js';
 import AppSettingsService, { type IAppSettingsViewData } from './settings/AppSettingsService.js';
 import type { AppSettings } from './settings/AppSettingsSchema.js';
 import { reapplyConfiguration } from './install/reapplyConfiguration.js';
@@ -81,9 +84,12 @@ import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../coreUpdate/
 /**
  * @file The registry of apps: the one list of app records the core knows, loaded at boot and kept
  * correct at every write, and the consent digest over what an app would install (its permissions,
- * configuration, migrations, notes and its ask to act as the user). The flows that act on an app —
- * registration, install, update, provisioning, containers, settings — live in their own folders
- * and reach the list through the seams this service offers.
+ * configuration, migrations, notes, its sidecars and its ask to act as the user). The flows that act on an app —
+ * registration, install, update, provisioning, containers and their logs, settings, readme and documentation —
+ * live in their own folders and reach the list through the seams this service offers. The docs of
+ * a running app are cached here by image id. The choice of optional sidecars can change here after
+ * the install. A running install can hold its mark in memory only, and every write of that record
+ * to disk then keeps the values from before (see `holdInstallMark`).
  */
 
 /**
@@ -106,6 +112,16 @@ export interface IAppInstallation {
     actAsUser?: boolean;
     /** The manifest's public api ask, present only when asked for; hashed like actAsUser. */
     publicApi?: IAppPublicApi;
+    /** The manifest's sidecars, present only when it has some; hashed like actAsUser. */
+    sidecars?: Array<IAppManifestSidecar>;
+    /** The manifest's volumes, present only when it has some; hashed like actAsUser. */
+    volumes?: Array<IAppManifestVolume>;
+}
+
+/** What the operator decides at an install, next to the consent. */
+export interface IAppInstallOptions {
+    /** The choice for the optional sidecars, by name. A sidecar without an entry follows its default. */
+    sidecars?: Record<string, boolean>;
 }
 
 /**
@@ -130,6 +146,15 @@ class AppService {
     /** When each app last registered itself — the freshness the candidate gate requires. */
     private _registrationTimes: Map<string, number> = new Map();
 
+    /**
+     * The install marks that are only in memory, by app hid, with the values the record had before.
+     * A running install holds its mark from before the first boot of the app until its final
+     * record. While it is held, every write of that record to disk keeps the values from before.
+     * So a core that dies during the install boots with the record as it was before, and the
+     * install can simply run again.
+     */
+    private _heldInstallMarks: Map<string, AppRecordPatch> = new Map();
+
     /** The aggregate pending-updates answer, cached briefly: the managed half reads an image
      *  manifest from the docker host per app, and the list polls. */
     /** @internal The list badge's briefly cached answer — see `update/pendingUpdates.ts`. */
@@ -142,6 +167,13 @@ class AppService {
      *  (`image:<ref>`) — a lasting condition is logged when it starts, not every hour; see
      *  `update/pendingUpdates.ts`. */
     public sweepNotes: Map<string, PullNoteKey> = new Map();
+
+    /**
+     * The readme, documentation and release note of an app, by the id of the image they are read
+     * from. An image id never changes its content, so an entry never goes stale. It holds the
+     * promise, so requests at the same time share one read, and a broken package is read once.
+     */
+    public readonly docsCache: Map<string, Promise<IAppDocs>> = new Map();
 
     /** Drop the aggregate answer AND outdate every recompute already in flight. */
     private _invalidatePendingUpdates(): void {
@@ -342,6 +374,47 @@ class AppService {
         return this._writeService(app, patch);
     }
 
+    /**
+     * @internal Put the install mark on the record in memory only. The disk keeps the values from
+     * before until {@link releaseInstallMark}, see {@link _heldInstallMarks}.
+     */
+    public holdInstallMark(app: App, mark: AppRecordPatch): App {
+        const before: AppRecordPatch = {};
+        for (const field of Object.keys(mark)) {
+            // The field union has differing value types, which narrows the assignment target to
+            // `never`. The key comes from the patch, so writing through an index is safe.
+            (before as Record<string, unknown>)[field] = (app.values as Record<string, unknown>)[field] ?? null;
+        }
+        this._heldInstallMarks.set(app._hid.toString(), before);
+        return this._setInMemory(app, mark);
+    }
+
+    /**
+     * @internal End the hold of an install mark. With `takeBack` the record in memory gets the
+     * values it had before the mark again. Without it the caller writes the final record next.
+     */
+    public releaseInstallMark(id: string, takeBack: boolean): void {
+        const app = this._getAppById(id);
+        const hid = app._hid.toString();
+        const before = this._heldInstallMarks.get(hid);
+        this._heldInstallMarks.delete(hid);
+        if (takeBack && before) {
+            this._setInMemory(app, before);
+        }
+    }
+
+    /**
+     * @internal Write a record to disk. A held install mark stays off the disk: the record is
+     * written with the values it had before the mark. The values are taken when this is called.
+     */
+    public persistRecord(values: IApp): Promise<void> {
+        const before = this._heldInstallMarks.get(String(values._hid ?? ''));
+        if (!before) {
+            return persistApp(values);
+        }
+        return persistApp(new AppSchema().build({ ...values, ...before } as IApp, values).values as IApp);
+    }
+
     /** @internal Every app the core knows, as the service holds them. */
     public get allApps(): Array<App> {
         return this._apps;
@@ -473,13 +546,19 @@ class AppService {
 
     /** Change an app's record and persist it, in memory and on disk. */
     private async _writeService(app: App, patch: AppRecordPatch): Promise<App> {
+        const updated = this._setInMemory(app, patch);
+        await this.persistRecord(updated.values);
+        return updated;
+    }
+
+    /** Change an app's record in memory only. */
+    private _setInMemory(app: App, patch: AppRecordPatch): App {
         const updated = app.schema.build({ ...app.values, ...patch } as IApp, app.values);
 
         const index = this._apps.findIndex((entry) => entry._hid.toString() === app._hid.toString());
         if (index >= 0) {
             this._apps[index] = updated;
         }
-        await persistApp(updated.values);
         return updated;
     }
 
@@ -546,8 +625,8 @@ class AppService {
      * @return {*}  {App}
      * @memberof AppService
      */
-    public async installApp(id: string) {
-        return this._exclusively(id, () => performInstall(this, id));
+    public async installApp(id: string, options?: IAppInstallOptions) {
+        return this._exclusively(id, () => performInstall(this, id, false, options));
     }
 
     /** @internal Whether an install/update/uninstall of THIS app is in flight. */
@@ -635,7 +714,7 @@ class AppService {
      * Both live in `container/publishedPorts.ts`, where the rules about who decides what are
      * written down; the service only owns the record they read and write.
      */
-    public getIngress(id: string): Promise<Array<IAppManifestIngress>> {
+    public getIngress(id: string): Promise<Array<IAppIngressPort>> {
         return getIngress(this, id);
     }
 
@@ -649,6 +728,14 @@ class AppService {
         return setPublicApiPrefix(this, id, prefix);
     }
 
+    /**
+     * Changes which optional sidecars run on this installation. Applied at the next redeploy — see
+     * `container/sidecars.ts`.
+     */
+    public setSidecarChoices(id: string, choices: Record<string, boolean>): Promise<App> {
+        return this._exclusively(id, () => setSidecarChoices(this, id, choices));
+    }
+
 
     /**
      * An app's settings as the admin form reads them — the values live in their own document, see
@@ -658,12 +745,12 @@ class AppService {
         return AppSettingsService.getInstance().view(this._getAppById(id));
     }
 
-    /** Save an app's settings: the whole document, checked against the schema on the record. */
-    public setSettings(id: string, update: IAppSettingsUpdate): Promise<IAppSettingsViewData> {
-        return AppSettingsService.getInstance().save(this._getAppById(id), update);
+    /** Save an app's settings: the whole document, checked against the schema on the record. `actor` names who saved. */
+    public setSettings(id: string, update: IAppSettingsUpdate, actor: string): Promise<IAppSettingsViewData> {
+        return AppSettingsService.getInstance().save(this._getAppById(id), update, actor);
     }
 
-    /** The settings an app runs with, as the app itself reads them — refused while they do not fit. */
+    /** The settings an app runs with, as the app itself reads them, secrets in plain text — refused while they do not fit. */
     public getOwnSettings(app: App): Promise<IAppOwnSettings> {
         return AppSettingsService.getInstance().ownSettings(app);
     }
@@ -684,24 +771,41 @@ class AppService {
     }
 
 
-    /** Start a managed app's container — the container calls live in `container/containerControl.ts`. */
+    /**
+     * Start a managed app's container and its sidecars — the container calls live in
+     * `container/containerControl.ts`. Like a deploy it runs under the lock of the app, because it
+     * writes the sidecar containers of the record and may wait for the app to register.
+     */
     public startService(id: string): Promise<App> {
-        return startApp(this, id);
+        return this._exclusively(id, () => startApp(this, id));
     }
 
-    /** Stop a managed app's container. */
+    /** Stop a managed app's container and its sidecars. */
     public stopService(id: string): Promise<App> {
-        return stopApp(this, id);
+        return this._exclusively(id, () => stopApp(this, id));
     }
 
-    /** Restart a managed app's container. */
+    /** Restart a managed app's container and its sidecars. */
     public restartService(id: string): Promise<App> {
-        return restartApp(this, id);
+        return this._exclusively(id, () => restartApp(this, id));
+    }
+
+    /**
+     * The readme, the documentation and the release note of the running version, for the page of
+     * the app. Read on demand, never stored (see `package/appDocs.ts`).
+     */
+    public getAppDocs(id: string): Promise<IAppDocs> {
+        return getAppDocs(this, id);
     }
 
     /** Live docker state of a managed app's container, for the manage page to poll. */
     public getContainerState(id: string): Promise<{ state: string }> {
         return getContainerState(this, id);
+    }
+
+    /** The log of a managed app's container, oldest line first (see `container/containerControl.ts`). */
+    public getLogs(id: string, query: IAppLogsQuery): Promise<Array<IAppLogLine>> {
+        return getAppLogs(this, id, query);
     }
 
 
@@ -772,12 +876,12 @@ class AppService {
      * The app's own endpoints: its tasks and its liveness. Both live in `process/`, because they
      * are the only things here that talk to the running process rather than to its record.
      */
-    public getTaskStatus(id: string, taskName: string): Promise<IAppTaskResponse<any>> {
+    public getTaskStatus(id: string, taskName: string): Promise<IAppTaskResponse<unknown>> {
         return getTaskStatus(this, id, taskName);
     }
 
     /** Start one of the app's tasks — see {@link getTaskStatus}. */
-    public startTask(id: string, taskName: string): Promise<IAppTaskResponse<any>> {
+    public startTask(id: string, taskName: string): Promise<IAppTaskResponse<unknown>> {
         return startTask(this, id, taskName);
     }
 
