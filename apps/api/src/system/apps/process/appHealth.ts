@@ -9,6 +9,9 @@ import type AppService from '../AppService.js';
  * than an error. Bounded like every other call into an app — silence for five seconds is offline.
  */
 
+/** How long the core waits for the health answer of an app. */
+const HEALTH_TIMEOUT_MS = 5000;
+
 /**
  * On-demand liveness probe. Pings the app's auto-registered
  * GET /health and reports whether it answered. Never throws on a
@@ -25,7 +28,7 @@ export async function checkHealth(service: AppService, id: string): Promise<IApp
     try {
         const response = await Axios.get<IAppHealth>(
             `http://${app.host}:${app.port}/health`,
-            { timeout: 5000 },
+            { timeout: HEALTH_TIMEOUT_MS },
         );
         return { online: true, health: response.data, checkedAt };
     } catch (e) {

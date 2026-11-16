@@ -11,6 +11,7 @@ import { globalNameClashes, stateOnlyNameClashes } from '../../configTypes/globa
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: types an app may
@@ -217,7 +218,7 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
             buildThroughSchema(configuration);
             deliveredWidgetTypes.push(configuration as unknown as IFieldWidgetType);
         } catch (e) {
-            problems.push(`${describe(configuration)}: ${e instanceof Error ? e.message : String(e)}`);
+            problems.push(`${describe(configuration)}: ${errorMessage(e)}`);
         }
     }
 
@@ -229,7 +230,7 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
             try {
                 buildThroughSchema(configuration);
             } catch (e) {
-                problems.push(`${describe(configuration)}: ${e instanceof Error ? e.message : String(e)}`);
+                problems.push(`${describe(configuration)}: ${errorMessage(e)}`);
             }
         }
     });

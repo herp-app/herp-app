@@ -1,17 +1,20 @@
 import { configTypeInfo, defineConfigType } from "../../configTypes/defineConfigType.js";
 
 /**
- * @file AppSettings as a registered configuration type: the admin's values for an app's settings,
- * filed beside the app record as `system/apps/<name>.appSettings.yml` and written by
- * AppSettingsService alone through ConfigurationDAO (`dao`, read raw: a `{{config()}}` substitution
- * would carry this environment's values into the next save). Its hid is derived from the app's
- * (appOwnedHid). Linkable, capture and folder come from its herp-types CONFIG_TYPES row: `"server"`
- * — server code resolves a settings hid through `Resolver.resolveServer` to the document read
- * through the app's settings schema, `resolve` refuses it, so no output ever carries the values;
- * `"never"` — a capture skips it and an app may not ship one (validateAppConfigurations). Never
- * cached by the Resolver (`dao`): the lookup is computed from AppService's loaded apps on every
- * call. Loaded with the app records (LIFECYCLE_OWNERS: app); no lifecycle slot. Pure: the schema
- * class and AppService are reached lazily.
+ * @file Registers the app settings as a configuration type. The document holds the values an
+ * admin entered for the settings of an app. Its file is `system/apps/<name>.appSettings.yml`,
+ * next to the app record.
+ *
+ * - Written only by AppSettingsService through ConfigurationDAO. Its hid is derived from the hid
+ *   of the app (appOwnedHid).
+ * - Read raw: a `{{config()}}` substitution would put the values of this environment into the
+ *   next save.
+ * - Only server code can resolve it (`Resolver.resolveServer`), to the document as the settings
+ *   schema of the app reads it. `resolve` refuses it, so no output carries the values.
+ * - Never captured, and an app may not ship one (validateAppConfigurations).
+ * - Not cached by the Resolver: every lookup is computed from the apps AppService holds now.
+ * - Loaded together with the app records (LIFECYCLE_OWNERS: app).
+ * - The schema class and AppService are imported only when they are needed.
  */
 
 export const appSettingsConfigType = defineConfigType({

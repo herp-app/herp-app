@@ -4,7 +4,8 @@ import { isCloudAppPrefix } from "herp-types/cloud";
 /**
  * @file The gate an app's installation answer passes, from its endpoint or read out of its image:
  * manifest, icon and note images (identity and illustration) next to what the consent covers —
- * configuration, permissions, migrations, release notes and the ask to act as the user.
+ * configuration, permissions, migrations, release notes, the sidecars and volumes, and the ask to
+ * act as the user.
  */
 
 // @todo remove joi and create an own Schema for it instead
@@ -100,4 +101,9 @@ export const AppInstallSchema = Joi.object().keys({
     publicApi: Joi.object({
         prefix: Joi.string().required().custom((value: string, helpers) => (isCloudAppPrefix(value) ? value : helpers.error('any.invalid'))),
     }).optional(),
+    // The manifest's sidecars and volumes. Only the outer shape here: the strict rules (no
+    // privileges, only named volumes, a pinned image) are checked by assertSidecarBlock of
+    // herp-types, the same code that reads a manifest.
+    sidecars: Joi.array().items(Joi.object().unknown()).optional(),
+    volumes: Joi.array().items(Joi.object().unknown()).optional(),
 });

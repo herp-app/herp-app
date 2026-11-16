@@ -1,7 +1,8 @@
 import type { IContainerRuntime, RemoteDigest } from '../runtime/ContainerRuntime.js';
-import type { IImageReference } from '../runtime/imageReference.js';
+import type { IImageReference } from '../runtime/image/imageReference.js';
 import type { SystemLogVariant } from '../../systemLogMessages/SystemLogMessageError.js';
-import { parseImageReference, sameRepository } from '../runtime/imageReference.js';
+import { parseImageReference, sameRepository } from '../runtime/image/imageReference.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Whether the discovery sweep pulls an image — and what an operator should hear about it.
@@ -55,7 +56,7 @@ export async function decidePull(runtime: IContainerRuntime, image: string): Pro
     const { registry } = reference;
     const remote = await runtime.remoteDigest(image).catch((error: unknown): RemoteDigest => ({
         kind: 'unknown',
-        reason: error instanceof Error ? error.message : String(error),
+        reason: errorMessage(error),
     }));
 
     switch (remote.kind) {

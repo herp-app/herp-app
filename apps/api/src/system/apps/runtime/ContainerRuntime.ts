@@ -1,3 +1,7 @@
+import type { IAppFile } from "herp-types/app";
+import type { IAppLogLine } from "herp-types";
+import type { IContainerCloneOverrides } from "./containerClone.js";
+
 /**
  * @file Container runtime abstraction for core-managed app containers.
  *
@@ -5,11 +9,12 @@
  * ever touching a compose file. This interface is the seam: {@link DockerContainerRuntime} drives a
  * real daemon over the socket, {@link NoneContainerRuntime} is the default off-switch (apps then
  * work only via self-registration, exactly as before this feature), and {@link FakeContainerRuntime}
- * backs the tests. Everything above this layer (AppService, routes, UI) is runtime-agnostic.
+ * backs the tests. Everything above this layer (AppService, routes, UI) is runtime-agnostic. A
+ * runtime also reads the log of a container ({@link IContainerRuntime.logs}), and it creates and
+ * removes the network an app shares with its sidecars. A container can carry labels: they tell the
+ * sidecars of an app from containers others started under the same name. A container can answer to
+ * more aliases in its main network, like the short name of a sidecar in the network of its app.
  */
-
-import type { IAppFile } from "herp-types/app";
-import type { IContainerCloneOverrides } from "./containerClone.js";
 
 /** Lifecycle state of a container, normalized across runtimes. Values are the plain strings a
  *  container reports (and that persist as `containerStatus`); a string enum keeps this consistent
@@ -33,6 +38,9 @@ export interface ContainerSpec {
     name: string;
     /** User-defined docker network to attach to (shared with the api container). */
     network?: string;
+    /** More names the container answers to in its main network, next to its name. A sidecar gets
+     *  its short name this way, only in the network of its app. */
+    aliases?: Array<string>;
     /** Environment injected into the container — identity + the reachable address the app
      *  self-registers with, so no manual host entry is needed. */
     env?: Record<string, string>;
@@ -45,6 +53,19 @@ export interface ContainerSpec {
     /** Bind-mount a host directory holding the app's persistent config (credentials) into the
      *  container, so it survives container recreation and stays editable / backup-able as files. */
     configMount?: { hostPath: string; containerPath: string };
+    /** Named docker volumes to mount. Docker creates a volume the first time it is used. Never a
+     *  host folder: a sidecar may only ask for named volumes. */
+    volumes?: Array<{ name: string; path: string; readOnly?: boolean }>;
+    /** Command override, as a list of arguments. Absent means the image's own command. */
+    command?: Array<string>;
+    /** The user the container runs as. Absent means the image's own user. */
+    user?: string;
+    /** More networks to join, after the container is created and before it starts. The app joins
+     *  the network of its sidecars this way, next to the network it shares with the api. */
+    extraNetworks?: Array<{ network: string; aliases?: Array<string> }>;
+    /** Docker labels. A sidecar carries the hid of its app, so the core can tell its own containers
+     *  from a container someone else started under the same name. */
+    labels?: Record<string, string>;
 }
 
 /** Observed runtime facts about a container. */
@@ -58,6 +79,12 @@ export interface ContainerInfo {
     /** The image reference the container was created from (tag preserved, not the digest) —
      *  what the core's self-detection follows for its own updates; undefined until known. */
     image?: string;
+    /** The id of the image the container runs (docker's `Image`, a content digest). Unlike the tag
+     *  it does not move when a newer version is pulled, so it names what really runs. The
+     *  documentation of a running app is read and cached by it. Undefined until known. */
+    imageId?: string;
+    /** The labels the container was created with. Undefined when it has none. */
+    labels?: Record<string, string>;
 }
 
 /** What a registry says a reference points at right now — see {@link IContainerRuntime.remoteDigest}. */
@@ -73,6 +100,27 @@ export type RemoteDigest =
     | { kind: "rateLimited" }
     /** No answer — unreachable, untrusted certificate, timeout, unexpected status, no digest header. */
     | { kind: "unknown"; reason: string };
+
+/** How {@link IContainerRuntime.readFiles} reads. */
+export interface IReadFilesOptions {
+    /**
+     * Keep only the files this accepts, by their name relative to the requested path. The other
+     * files are skipped and do not count against the read limits. So a folder of pages can be read
+     * while big images sit next to them.
+     */
+    only?: (name: string) => boolean;
+}
+
+/** Which part of a container log {@link IContainerRuntime.logs} reads. */
+export interface IContainerLogsOptions {
+    /** Only the last this many lines. Absent means the whole log. */
+    tail?: number;
+    /**
+     * Only the lines from this time on, as unix seconds with a fraction. Like docker, a line written
+     * at exactly this time is included, so the caller drops the lines it already has.
+     */
+    since?: number;
+}
 
 /**
  * The lifecycle operations the core needs to manage an app container. Implementations must be
@@ -117,7 +165,12 @@ export interface IContainerRuntime {
      * Implementations must not start the image, and must treat its contents as hostile — an image is
      * whatever someone put in a registry.
      */
-    readFiles(image: string, paths: Array<string>): Promise<Map<string, Array<IAppFile>>>;
+    readFiles(image: string, paths: Array<string>, options?: IReadFilesOptions): Promise<Map<string, Array<IAppFile>>>;
+    /**
+     * The id of the local image a reference points at, or undefined when the image is not here.
+     * Local only, it never pulls.
+     */
+    imageId(image: string): Promise<string | undefined>;
     /** Create and start a container from a spec, returning its id + observed state. */
     run(spec: ContainerSpec): Promise<ContainerInfo>;
     /**
@@ -140,4 +193,18 @@ export interface IContainerRuntime {
     remove(containerId: string): Promise<void>;
     /** Inspect a container's current state + address. */
     inspect(containerId: string): Promise<ContainerInfo>;
+    /**
+     * Create a user-defined bridge network when it is not there yet. Safe to call again and again:
+     * the flows that need the network of an app call it every time they run.
+     */
+    ensureNetwork(name: string): Promise<void>;
+    /** Remove a network. A network that is already gone is no failure. Fails while a container is
+     *  still in it. */
+    removeNetwork(name: string): Promise<void>;
+    /**
+     * The log of a container (stdout and stderr), oldest line first, each with the time it was
+     * written. Reads what is there and returns, it never follows. Fails with `runtimeError` when the
+     * log cannot be read, for example under a log driver that keeps nothing to read.
+     */
+    logs(containerId: string, options?: IContainerLogsOptions): Promise<Array<IAppLogLine>>;
 }

@@ -8,7 +8,7 @@ import { currentTenant } from "../tenantScope.js";
 
 /**
  * @file The signed REST client of herp-connect: every call carries the app's
- * HMAC signature, GETs are cached briefly, and every call — read or write —
+ * HMAC signature, GETs are cached briefly (a single GET can skip it), and every call — read or write —
  * goes to a tenant: the one it names, else the tenant of the work in progress
  * (a workflow node's job, see tenantScope), else the installation's default.
  * A call scope (HerpConnect.asUser / appApi) adds the delegated user token the
@@ -37,6 +37,15 @@ function tenantHeader(options?: RestReadOptions): Record<string, string> {
     const tenant = tenantOfCall(options);
     return tenant ? { [TENANT_HEADER]: tenant } : {};
 }
+
+/** Options of a GET. */
+export type RestGetOptions = RestReadOptions & {
+    /**
+     * `false` reads past the cache and does not put the answer in it: for an answer that has to be
+     * fresh or must not stay in memory, like the app's own settings with its secrets.
+     */
+    cache?: boolean;
+};
 
 type RestOptions = RestReadOptions & {
     authentication?: boolean;
@@ -159,14 +168,15 @@ export default class HerpRestApi {
      * app needs whenever it acts for a job: the templates, settings or records it looks up are
      * the tenant's, not the first one that was created.
      */
-    public async get<T>(path: string, params?: RestApiQueryString, options?: RestReadOptions) {
+    public async get<T>(path: string, params?: RestApiQueryString, options?: RestGetOptions) {
         const queryString = this._toQueryString(params ?? {});
         // The tenant belongs in the cache key: the same path answers differently per tenant, and a
         // shared entry would hand one tenant's records to another.
         const tenant = tenantOfCall(options);
         const cacheKey = (tenant ? `${tenant}|` : "") + path + queryString;
+        const useCache = this._cacheEnabled && options?.cache !== false;
 
-        if (this._cacheEnabled) {
+        if (useCache) {
             const cached = this._cache.get<AxiosResponse<T>>(cacheKey);
             if (cached !== undefined) {
                 return cached;
@@ -177,7 +187,7 @@ export default class HerpRestApi {
             headers: this._headers("get", this._signedPath(path + queryString), options),
         });
 
-        if (this._cacheEnabled) {
+        if (useCache) {
             this._cache.set(cacheKey, result);
         }
 

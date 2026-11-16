@@ -3,6 +3,7 @@ import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
 import AdministrationError from '../../systemLogMessages/AdministrationError.js';
 import { consoleError } from '../../utils/helper.js';
 import { appConfigurationGroups, type ServiceConfiguration } from './appConfigurationGroups.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Applies the bundle configurations an app ships in its install manifest. Each bundle group
@@ -56,7 +57,7 @@ export async function applyAppConfigurations(
             // only compete with them for being the truth.
             await MigrationService.getInstance().applyConfigurationOperations(group.operations, onOperation);
         } catch (e) {
-            const message = e instanceof Error ? e.message : String(e);
+            const message = errorMessage(e);
             consoleError('App configuration failed', message);
             failures.push(`${group.bundleName}: ${message}`);
         }

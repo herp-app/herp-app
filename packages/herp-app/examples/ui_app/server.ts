@@ -1,7 +1,11 @@
 import { ConnectionDetails } from "herp-connect";
-import HerpApp, { HerpAppUiAddon } from "../../src/HerpApp";
-import HerpAppConfiguration from "../../src/HerpAppConfiguration";
+import HerpApp, { HerpAppUiAddon } from "../../src/index";
+import HerpAppConfiguration from "../../src/runtime/HerpAppConfiguration";
 import * as Path from 'path';
+
+/**
+ * @file Example of an app with a React UI through the UI addon.
+ */
 
 
 

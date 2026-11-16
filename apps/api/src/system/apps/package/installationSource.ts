@@ -1,6 +1,6 @@
 import type { IAppIcon, IAppManifest, IAppReleaseImage } from 'herp-types';
 import type { IAppFile } from 'herp-types/app';
-import { configurationPathOf, iconCandidatesOf, installationDataFromManifest, DEFAULT_PATHS, MANIFEST_FILE, MAX_RELEASE_IMAGES, parseManifest, releaseImageRefsOf, validateReleaseImage, validateAppIcon } from 'herp-types/app';
+import { assertSidecarBlock, configurationPathOf, iconCandidatesOf, installationDataFromManifest, DEFAULT_PATHS, MANIFEST_FILE, MAX_RELEASE_IMAGES, parseManifest, releaseImageRefsOf, validateReleaseImage, validateAppIcon } from 'herp-types/app';
 import Axios from 'axios';
 import * as Path from 'path';
 import type { IAppInstallation } from '../AppService.js';
@@ -8,6 +8,7 @@ import type { IContainerRuntime } from '../runtime/ContainerRuntime.js';
 import { AppInstallSchema } from '../model/AppInstallSchema.js';
 import AppError from '../AppError.js';
 import { consoleWarn } from '../../utils/helper.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Where the core gets an app's installation data from.
@@ -21,6 +22,8 @@ import { consoleWarn } from '../../utils/helper.js';
  *
  * Both answers carry the manifest, so the caller can identify an app it has never spoken to, and
  * both carry the manifest's `actAsUser` inside the consented payload — and only when it is true.
+ * The sidecars and volumes ride inside the payload too, only when there are some, so the consent
+ * checksum covers them without any change to the checksum itself.
  */
 
 /** What a source answers: what the app says it is, and what it would install. */
@@ -51,10 +54,11 @@ export interface IInstallationRead {
  * Ask a running app what it would install.
  *
  * The only way to ask an app the core does not run, and the reason `/install` stays: an app
- * started by hand or hosted elsewhere has no image to read.
+ * started by hand or hosted elsewhere has no image to read. `timeout` bounds a read that only
+ * shows something (the docs of the app page); an install waits as long as it takes.
  */
-export async function readFromEndpoint(host: string, port: number): Promise<IInstallationRead> {
-    const response = await Axios.get<IAppInstallation>(`http://${host}:${port}/install`).catch(() => {
+export async function readFromEndpoint(host: string, port: number, options?: { timeout?: number }): Promise<IInstallationRead> {
+    const response = await Axios.get<IAppInstallation>(`http://${host}:${port}/install`, options?.timeout ? { timeout: options.timeout } : undefined).catch(() => {
         throw new AppError('noConnection', 'no connection to app');
     });
 
@@ -128,7 +132,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
         try {
             icon = validateAppIcon(Path.posix.basename(candidate), base64, `${image}:${candidate}`);
         } catch (e) {
-            throw new AppError('badData', e instanceof Error ? e.message : String(e));
+            throw new AppError('badData', errorMessage(e));
         }
         break;
     }
@@ -163,7 +167,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
         try {
             releaseImages.push(validateReleaseImage(ref, base64, `${image}:${ref}`));
         } catch (e) {
-            consoleWarn(`${image}: release-note image "${ref}" was dropped — ${e instanceof Error ? e.message : String(e)}`);
+            consoleWarn(`${image}: release-note image "${ref}" was dropped — ${errorMessage(e)}`);
         }
     }
 
@@ -176,6 +180,8 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
             releases: data.releases,
             actAsUser: data.actAsUser,
             ...(data.publicApi !== undefined ? { publicApi: data.publicApi } : {}),
+            ...(data.sidecars !== undefined ? { sidecars: data.sidecars } : {}),
+            ...(data.volumes !== undefined ? { volumes: data.volumes } : {}),
         }),
         // Outside the validated payload on purpose: it is not something the app delivers, it is
         // something the core worked out about the image so it can mount where the app reads.
@@ -198,6 +204,12 @@ function validate(data: unknown): IInstallationRead {
     if (valid.error) {
         throw new AppError('badData', valid.error.annotate());
     }
+    // The sidecar rules of herp-types, for an endpoint answer as much as for an image.
+    try {
+        assertSidecarBlock(valid.value as { sidecars?: unknown; volumes?: unknown }, 'the install answer of the app');
+    } catch (e) {
+        throw new AppError('badData', errorMessage(e));
+    }
 
     // Manifest, icon and note images travel alongside the installation, never inside it: identity
     // and illustration, and the consent checksum must cover what an app DOES, not what it looks
@@ -213,7 +225,7 @@ function validate(data: unknown): IInstallationRead {
         try {
             icon = validateAppIcon(rawIcon.filename, rawIcon.content, 'the app\'s install answer');
         } catch (e) {
-            throw new AppError('badData', e instanceof Error ? e.message : String(e));
+            throw new AppError('badData', errorMessage(e));
         }
     }
 
@@ -229,7 +241,7 @@ function validate(data: unknown): IInstallationRead {
             try {
                 releaseImages.push(validateReleaseImage(raw.path, raw.content, 'the app\'s install answer'));
             } catch (e) {
-                consoleWarn(`Release-note image "${raw.path}" was dropped — ${e instanceof Error ? e.message : String(e)}`);
+                consoleWarn(`Release-note image "${raw.path}" was dropped — ${errorMessage(e)}`);
             }
         }
     }

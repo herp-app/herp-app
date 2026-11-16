@@ -1,9 +1,12 @@
 import type AppService from '../AppService.js';
-import type { IAppManifest } from 'herp-types';
+import type { IAppManifest, IAppSidecarContainer } from 'herp-types';
 import AppError from '../AppError.js';
-import { runContainer } from './runContainer.js';
+import { sidecarBlockOf } from 'herp-types/app';
 import { readManifestFromImage } from '../package/installationSource.js';
+import { deployApp, deploymentOnHost, sameSidecarBlock, sidecarBlockOfRecord } from '../sidecars/sidecars.js';
 import { declaredSettingsSchema, putSettingsSchemaInForce } from '../settings/settingsSchema.js';
+import { announceAppState } from '../live/appState.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Rebuild the image under the same tag, redeploy, watch it run — the developer's loop.
@@ -18,6 +21,15 @@ import { declaredSettingsSchema, putSettingsSchemaInForce } from '../settings/se
  * starts, so the new process reads its settings under it; a block this core cannot use refuses the
  * redeploy before anything is written. An image whose manifest cannot be read is refused: its
  * version is unknown, and the version gate is the whole promise of a redeploy.
+ *
+ * A redeploy that ran is announced with `app:state`, also when the new container failed to start,
+ * because the old one is gone then too. A refused redeploy changed nothing and sends nothing.
+ *
+ * The sidecars start from the record, never from the image: they are the operator's consent. An
+ * image whose sidecar block differs from the record is refused like a new version. A changed
+ * block is an update and needs the operator's review. A redeploy that fails writes down what really
+ * runs afterwards: the old app still runs when the failure came before anything was removed. An
+ * optional sidecar that did not start in it keeps its failed entry.
  */
 
 /**
@@ -50,7 +62,7 @@ export async function redeployApp(service: AppService, id: string): Promise<{ co
         throw new AppError(
             'badData',
             `The manifest of ${String(app.values.image ?? 'the image')} cannot be read, so its version cannot be checked — `
-            + `nothing was redeployed. ${error instanceof Error ? error.message : String(error)}`,
+            + `nothing was redeployed. ${errorMessage(error)}`,
         );
     }
     const packaged = manifest.version ?? '';
@@ -63,19 +75,42 @@ export async function redeployApp(service: AppService, id: string): Promise<{ co
         );
     }
 
+    // The sidecars are the operator's consent. A rebuild that changes them is an update, even
+    // under the same version, so it is refused before anything is written.
+    if (!sameSidecarBlock(sidecarBlockOf(manifest), sidecarBlockOfRecord(app))) {
+        throw new AppError(
+            'badData',
+            'The image asks for other sidecars or volumes than the ones that were agreed to — that is an update. '
+            + 'Raise the version of the app, then review and apply the update.',
+        );
+    }
+
     // In force before the container starts: the new process may read its settings as it boots.
     const declared = declaredSettingsSchema(manifest.settings, app);
     const inForce = await putSettingsSchemaInForce(service, id, declared);
 
+    const failedSidecars: Array<IAppSidecarContainer> = [];
     try {
-        const containerId = await runContainer(service, inForce);
-        await service.writeApp(service.requireAppById(id), { containerId, containerStatus: 'running' });
-        return { containerId };
+        const deployment = await deployApp(service, inForce, {
+            block: sidecarBlockOfRecord(inForce),
+            choices: inForce.values.sidecarsEnabled,
+            onFailedSidecar: (entry) => failedSidecars.push(entry),
+        });
+        await service.writeApp(service.requireAppById(id), {
+            containerId: deployment.containerId,
+            containerStatus: 'running',
+            sidecarContainers: deployment.sidecarContainers ?? null,
+        });
+        return { containerId: deployment.containerId };
     } catch (error) {
-        // Same protocol as the update's swap: the old container is already gone here, and a
-        // dead id on the record would make every later start/stop/state call lie.
-        await service.writeApp(service.requireAppById(id), { containerId: '', containerStatus: 'removed' })
+        // Same protocol as the update's swap: the record takes what really runs now. That is the
+        // old container when nothing was removed yet, or nothing, and never a dead id.
+        const failed = service.requireAppById(id);
+        await deploymentOnHost(service, failed, sidecarBlockOfRecord(failed), failedSidecars)
+            .then((onHost) => service.writeApp(service.requireAppById(id), onHost))
             .catch(() => undefined);
         throw error;
+    } finally {
+        announceAppState(app._hid.toString());
     }
 }

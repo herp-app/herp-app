@@ -21,6 +21,7 @@ export * from './IAppManifest.js';
 export * from './IAppSettings.js';
 export * from './IAppInstallRun.js';
 export * from './IAppRelease.js';
+export * from './IAppDocs.js';
 export * from './IConfigChange.js';
 export * from './namespaceEvents.js';
 export * from './ISchema.js';

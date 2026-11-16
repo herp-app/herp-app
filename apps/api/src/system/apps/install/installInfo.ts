@@ -9,6 +9,7 @@ import { selectMigrations } from '../configuration/applyAppMigrations.js';
 import { selectReleases } from '../package/appReleases.js';
 import { appConfigurationChanges } from '../configuration/appConfigurationChanges.js';
 import { releaseImagesFor } from '../package/releaseImages.js';
+import { installationChecksum } from '../package/consent.js';
 
 /**
  * @file What installing this app would apply — and the consent that arms the install.
@@ -35,7 +36,7 @@ export async function getInstallInfo(service: AppService, id: string) {
     // says today.
     if (!app.values.installed) {
         const newApp = app.values;
-        newApp.installationChecksum = service.installationChecksum(result, String(app.values.version ?? ''));
+        newApp.installationChecksum = installationChecksum(result, String(app.values.version ?? ''));
 
         await setConfiguration<IApp, AppSchema, App>(
             newApp,

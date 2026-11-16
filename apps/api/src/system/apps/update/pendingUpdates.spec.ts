@@ -8,11 +8,11 @@ import type { IAppFile } from 'herp-types/app';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord, installedApp, isolateAppService, packageImage,
     registerOnCandidate, registration, setupApps, stubInstallUsers, trackerStub, useAppDataPath,
-    useFakeRuntime, writeCredentialsFile,
+    useFakeRuntime, watchAppStates, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
 import type { RemoteDigest } from '../runtime/ContainerRuntime.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
@@ -27,7 +27,9 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
- * Is there a newer version? — asked of one app, of all of them, and of the list badge.
+ * @file Spec of the question "is there a newer version?", asked of one app, of all of them, and of
+ * the list badge. The hourly sweep tells the browser with `app:state` about each app whose pulled
+ * image changed the pending update, and stays quiet for a pull that brought nothing new.
  *
  * Reading a version commits to nothing, which is what separates these from the review and from the
  * update itself: nothing here arms a consent, and nothing starts.
@@ -49,6 +51,7 @@ describe('pending updates', () => {
     const packaged = (manifest: Record<string, unknown> = {}, folders: Record<string, Array<IAppFile>> = {}, image = IMAGE) =>
         packageImage(runtime, manifest, folders, image);
     const installed = () => installedApp(runtime);
+    const appStates = watchAppStates();
 
     it('says nothing is pending while the image is the installed version', async () => {
         const { app, id } = await installed();
@@ -195,6 +198,37 @@ describe('pending updates', () => {
 
             expect(runtime.pulled).toEqual([IMAGE]);
             expect((await app.getPendingUpdates()).updates).toEqual([{ appHid: id, version: '1.4.0' }]);
+        });
+
+        it('announces an app whose pulled image changed the pending update, and nothing for an unchanged tag', async () => {
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_A });
+            const { app, id } = await installed();
+            runtime.pulled.length = 0;
+            const before = appStates().length;
+
+            await app.checkAllForUpdates();
+            expect(appStates().slice(before)).toEqual([]);
+
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_B });
+            packaged({ version: '1.4.0' });
+            await app.checkAllForUpdates();
+
+            expect(appStates().slice(before)).toEqual([id]);
+        });
+
+        // A registry that cannot be asked means a pull every hour. Most of these pulls bring
+        // nothing new, and an open browser should not reload the app every hour for them.
+        it('announces nothing for a pull that leaves the pending update as it was', async () => {
+            runtime.registry.set(IMAGE, UNREACHABLE);
+            const { app } = await installed();
+            runtime.pulled.length = 0;
+            const before = appStates().length;
+
+            await app.checkAllForUpdates();
+            await app.checkAllForUpdates();
+
+            expect(runtime.pulled).toEqual([IMAGE, IMAGE]);
+            expect(appStates().slice(before)).toEqual([]);
         });
 
         // The daemon may reach what the api cannot — not knowing is never worse than before.

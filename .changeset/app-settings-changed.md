@@ -1,0 +1,8 @@
+---
+"api": minor
+"herp-types": minor
+---
+
+admin: 🔔 When you save the settings of an app, herp now tells the running app at once, so it can act on them, for example write a new config for a sidecar. The save does not wait for the app and never fails because of it. When the app is offline or answers with an error, you find a warning in the system log, and the app gets the new settings the next time it reads them.
+dev: 🔔 After a save of app settings the core sends `POST /install/settings-changed` to the app, on its core-facing port. The body is only `{ app, changedAt }`. No value and no secret is sent. The call is signed with the newest api key of the app user, in the scheme the app signs its calls to the core with. The signature covers method, path, host and date. Only an installed app that runs is called (a managed one only with a running container). The call is also sent when a secret fails after the settings file was written. The core waits at most five seconds and does not try again. An app that answers 404 or 405 has no such route (an older SDK) and is skipped without a warning. A new settings schema sends no call, because it comes only with an update or a redeploy, which starts the app again.
+dev: 🧰 herp-types: `APP_SETTINGS_CHANGED_PATH` and `IAppSettingsChanged`. In `herp-types/utils` there are the helpers for the signature the core puts on a call to an app (`coreSigningString`, `coreSignatureHeader`, `parseSignatureHeader`), the constants that go with them (`CORE_SIGNATURE_ALGORITHM`, `CORE_SIGNED_HEADERS`, `CORE_SIGNATURE_MAX_AGE_MS`) and the types `ICoreSignature` and `ICoreSignedRequest`.

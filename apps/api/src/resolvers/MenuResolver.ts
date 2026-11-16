@@ -24,6 +24,7 @@ import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID, contentTypeOf, isHidOfType, typeOfHidOrType } from "herp-types";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
+import { mayOpenAdminArea } from "./PersonaResolver.js";
 
 /**
  * @file The menu resolver. It lists, reads, creates, updates and deletes menus for a user and serves
@@ -31,15 +32,19 @@ import { mapWithConcurrency } from "../system/utils/concurrency.js";
  * entity. What a user reads, its `_label` included, goes through the user's read mask. The menu's
  * workflow arm keeps its target as a bare hid (MENU_POPULATE_EXCLUSIONS, shared with every resolver
  * that populates menus), so a role with Workflow execute but no read keeps its trigger button.
+ * The admin root menu follows the admin area switch (see mayOpenAdminArea in PersonaResolver),
+ * and the System manager menu follows the `System` read permission.
  */
 
 /**
- * The dashboards that are the core's own administration surface. Their menus
- * are gated by the `System` read permission (the one the core-state card
- * checks) — a user without it would only get a page of denied requests.
+ * Gates the menu of the System Manager dashboard (the one the core-state card
+ * checks), because a user without it would only get a page of denied requests.
+ * The Admin Overview menu is the admin area's root and follows the admin area
+ * switch instead (see _mayUseSystemDashboardLink). The switch only opens the
+ * area. The tiles on the Admin Overview still need their own rights (for example System
+ * read for the core card and the latest logs, App read for the services and
+ * app updates), so a flag holder without them sees those tiles fail.
  */
-const SYSTEM_DASHBOARD_HIDS = new Set<string>([ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID]);
-
 const permissionSystemRead = PermissionService.getInstance().createPermission({
     label: "Read the core version and update state",
     type: "allow",
@@ -129,13 +134,17 @@ class MenuResolver {
      */
     /**
      * Whether the user may open a menu that links to one of the core's own
-     * dashboards (Admin Overview, System Manager): those need the `System`
-     * read permission. Any other link is not this method's concern.
+     * dashboards. The Admin Overview needs the admin area switch (administrator
+     * or the admin area flag), the System Manager needs the `System` read
+     * permission. The switch only opens the area, the tiles on it still check
+     * their own rights. Any other link is not this method's concern.
      */
     private _mayUseSystemDashboardLink(action: IMenu["action"] | undefined, roles: Array<Role>): boolean {
         if (!action?.link) return true;
-        if (!SYSTEM_DASHBOARD_HIDS.has(getHid(action.link))) return true;
-        return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess();
+        const linkHid = getHid(action.link);
+        if (linkHid === ADMIN_DASHBOARD_HID) return mayOpenAdminArea(roles);
+        if (linkHid === SYSTEM_DASHBOARD_HID) return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess();
+        return true;
     }
 
     /**
@@ -274,7 +283,7 @@ class MenuResolver {
         if (populated.action?.link && !result.action?.link) return undefined;
 
         // Hide a create/edit-form menu the user has no content permission for,
-        // and the core's own dashboards from anyone without the System permission.
+        // and the core's own dashboards from anyone who may not open them.
         if (!this._mayUseSystemDashboardLink(populated.action, roles)) return undefined;
         if (!(await this._mayUseActionForm(populated.action, roles, subjectOf(user)))) return undefined;
 

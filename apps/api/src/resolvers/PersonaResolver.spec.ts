@@ -16,8 +16,18 @@ import type { IEntity } from "../system/entities/Entity.js";
 import type { IMenu } from "../system/menu/Menu.js";
 import { allReferenceValuesToString } from "../system/utils/helper.js";
 import PermissionError from "../system/permissions/PermissionError.js";
+import personaSystemConfiguration, { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.js";
+import type User from "../system/user/User.js";
+import PermissionService from "../system/permissions/PermissionService.js";
 import _ from "lodash";
 const { omit } = _;
+
+/**
+ * @file Tests of the PersonaResolver: listing, reading, creating and updating personas behind the
+ * Persona permissions, and the admin area switch. The Administration and Setup personas show only
+ * for an administrator or for a holder of the `Special` flag `ui, adminArea`, in the role editor's
+ * shape or the flat shape `Special__ui__adminArea`. Both shapes are registered.
+ */
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -47,6 +57,10 @@ describe("Test PersonaResolver", () => {
         test.spy(SocketService.getInstance(), "getNamespace").mockImplementation(() => ({
             sendEvent: jest.fn(),
         }));
+
+        // The built-in personas (Administration, Setup) must be registered before
+        // SystemConfigurationService.init(), the same rule bootstrap follows.
+        personaSystemConfiguration();
         
         await test.beforeAll();
         await PersonaService.getInstance().init();
@@ -104,6 +118,89 @@ describe("Test PersonaResolver", () => {
             } catch (e) {
                 expect(e).toBeInstanceOf(Error);
             }
+        });
+    });
+
+
+    describe("admin area switch", () => {
+        const adminOnlyHids = [SystemMenusHid.Admin.toString(), SETUP_PERSONA_HID];
+
+        const adminAreaFlag = () => ContentGenerator.users.permission("Special", ["read"], {fields: ["ui", "adminArea"]});
+
+        const createAdmin = (): User => test.createUser(ContentGenerator.users.user());
+        const createFlagHolder = (): User => test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Persona", ["read"]),
+            adminAreaFlag(),
+        ]));
+        const createNeither = (): User => test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Persona", ["read"]),
+        ]));
+
+        const listedHids = async (user: User): Promise<Array<string>> => {
+            const list = await PersonaResolver.getInstance().getPersonas({user});
+            return list.data.map((item) => String(item._hid));
+        };
+
+        it("registers the switch in both shapes, like content.createdFields", () => {
+            PersonaResolver.getInstance();
+            const registered = PermissionService.getInstance().getPermissions();
+            const special = registered.filter((p) => p.schemaName === "Special" && _.isEqual(p.fields, ["ui", "adminArea"]));
+            const flat = registered.filter((p) => p.schemaName === "Special__ui__adminArea");
+            expect(special.map((p) => p.actions)).toEqual([["read"]]);
+            expect(flat.map((p) => p.actions)).toEqual([["read"]]);
+        });
+
+        it("lists Administration and Setup for a holder of the flat flag an app manifest declares", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Persona", ["read"]),
+                ContentGenerator.users.permission("Special__ui__adminArea", ["read"]),
+            ]));
+            const hids = await listedHids(user);
+            expect(hids).toEqual(expect.arrayContaining(adminOnlyHids));
+        });
+
+        it("lists Administration and Setup for an administrator", async () => {
+            const hids = await listedHids(createAdmin());
+            expect(hids).toEqual(expect.arrayContaining(adminOnlyHids));
+        });
+
+        it("lists Administration and Setup for a holder of the admin area flag", async () => {
+            const hids = await listedHids(createFlagHolder());
+            expect(hids).toEqual(expect.arrayContaining(adminOnlyHids));
+        });
+
+        it("hides Administration and Setup from a user who is neither", async () => {
+            const hids = await listedHids(createNeither());
+            expect(hids).not.toContain(SystemMenusHid.Admin.toString());
+            expect(hids).not.toContain(SETUP_PERSONA_HID);
+            expect(hids).toContain(persona._hid.toString());
+        });
+
+        it("does not count a disallowed admin area flag", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Persona", ["read"]),
+                ContentGenerator.users.permission("Special", ["read"], {type: "disallow", fields: ["ui", "adminArea"]}),
+            ]));
+            const hids = await listedHids(user);
+            expect(hids).not.toContain(SystemMenusHid.Admin.toString());
+        });
+
+        it("reads Administration and Setup by id for an administrator and a flag holder", async () => {
+            for (const user of [createAdmin(), createFlagHolder()]) {
+                for (const hid of adminOnlyHids) {
+                    const fetched = await PersonaResolver.getInstance().getPersonaById(hid, user);
+                    expect(String(fetched?._hid)).toBe(hid);
+                }
+            }
+        });
+
+        it("reads no Administration and Setup by id for a user who is neither", async () => {
+            const user = createNeither();
+            for (const hid of adminOnlyHids) {
+                expect(await PersonaResolver.getInstance().getPersonaById(hid, user)).toBeUndefined();
+            }
+            const own = await PersonaResolver.getInstance().getPersonaById(persona._hid.toString(), user);
+            expect(own?.name).toBe(persona.name);
         });
     });
 

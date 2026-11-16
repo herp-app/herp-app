@@ -2,7 +2,7 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type { IRole } from './Role.js';
 import type { IUser } from './User.js';
 import type { IPairingStatus } from 'herp-types';
-import { isHidHex, toHid, typeMemberOf } from 'herp-types';
+import { hidHex, isHidHex, toHid, typeMemberOf } from 'herp-types';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ContentSchema from '../content/ContentSchema.js';
 import ContentService from '../content/ContentService.js';
@@ -24,7 +24,8 @@ import { apiKeySecretOf } from "../secrets/apiKeySecrets.js";
 
 /**
  * @file User and session service: user and role creation, the user cache, api-key lookup (including
- * whether a key may be used through the herp Cloud tunnel), and the device sessions behind every
+ * whether a key may be used through the herp Cloud tunnel, and the key an app holds, which the core
+ * signs its calls to the app with), and the device sessions behind every
  * login — access and refresh tokens, the device whitelist (`userDevicesLoggedIn`), refresh-token
  * verification (revoked devices and deleted users refused, transient errors rethrown) and the
  * in-memory one-time pairing tokens for phones (sha256 digest, 120 s, one live token per user,
@@ -274,6 +275,30 @@ class UserService {
         }
 
         return revoked;
+    }
+
+    /**
+     * The api key an app holds, for the core to sign its calls to the app with. It is the newest
+     * live key of the one app-typed user under the address, with the hex id the install handed over
+     * and its secret. Other users under the address (a person) do not count. Nothing comes back when
+     * there is no app user, when two app users hold the address, or when it has no key.
+     */
+    async getAppApiKey(email: string): Promise<{ keyId: string, secret: string } | undefined> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const users: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+        const appUsers = users.filter((user) => Array.isArray(user.userType) && user.userType.includes('app'));
+        if (appUsers.length !== 1) {
+            return undefined;
+        }
+        const userHid = String(appUsers[0]._hid);
+        const keyFilter = FilterService.getInstance().getFilterSchema(this._userApiKeysSchema).build({fields: {createdBy: {$eq: userHid}}});
+        const keys: Array<IValues> = await MongoAdapter.getInstance().findDocuments(collectionOf(this._userApiKeysSchema), this._userApiKeysSchema, { filter: keyFilter });
+        const newest = _.maxBy(keys.filter((key) => key.deleted !== true), (key) => new Date(String(key.createdAt ?? 0)).getTime() || 0);
+        if (!newest) {
+            return undefined;
+        }
+        const secret = await apiKeySecretOf(newest);
+        return secret ? { keyId: hidHex(String(newest._hid)), secret } : undefined;
     }
 
     /**

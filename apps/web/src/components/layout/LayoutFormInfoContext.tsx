@@ -2,6 +2,13 @@ import React from 'react';
 import { atom, useSetAtom } from 'jotai';
 import { ScopeProvider } from 'jotai-scope';
 
+/**
+ * @file The form info of a layout container. Each container (tabs, fieldset, collapse) has its own
+ * scope with the paths of the fields inside it, and can pass each new path on to the container
+ * around it. An error badge of a container reads these paths. The pass-on callback is set before
+ * the fields inside register their paths, so the first paths are passed on too.
+ */
+
 export interface ILayoutFormInfos {
     childrenFieldPath: Array<string>;
 }
@@ -89,8 +96,9 @@ export const LayoutElementProvider = FormLayoutFormInfoProvider;
 function FormLayoutFormInfoProviderInner({ onDispatch, children }: FormLayoutFormInfoProviderProps) {
     const setOnDispatch = useSetAtom(onDispatchAtom);
 
-    // Keep onDispatch callback in sync
-    React.useEffect(() => {
+    // Keep onDispatch callback in sync. A layout effect runs before the normal effects of the
+    // children, so it is set before a field registers its path on mount.
+    React.useLayoutEffect(() => {
         setOnDispatch({ fn: onDispatch });
     }, [onDispatch, setOnDispatch]);
 

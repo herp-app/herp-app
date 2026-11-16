@@ -20,6 +20,8 @@ my-app/
 ├── migrations/         # versioned history for updates — NNNN__name.migration.yml
 ├── releases/           # release notes per version — <version>.md
 │   └── assets/         # images the notes reference, relative paths — shipped, never fetched
+├── Readme.md           # shown on the Info tab of the app page (README.md / readme.md work too)
+├── docs/               # documentation, shown on the Documentation tab — needs docs/index.md
 ├── src/index.ts        # what it DOES — the process
 └── Dockerfile          # how it runs — WORKDIR is the contract, see below
 ```
@@ -168,6 +170,25 @@ an external URL is never fetched (a changelog must not learn when an operator re
 as its alt text instead. A referenced file that is missing fails at startup, like a declared icon;
 the core reading an already-published image is tolerant and renders such a note's alt text.
 
+### Readme.md and docs/ — what the app page shows
+
+The app page in herp shows the readme on its Info tab and the docs folder on a Documentation tab.
+Both are optional and are read only when someone opens the page, never at install, so they do
+not count against the 8 MB an install reads.
+
+- The readme is `README.md`, `Readme.md` or `readme.md` next to the manifest, or the file
+  `readme:` names in the manifest.
+- The docs folder is `docs/`, or the folder `paths.docs` names. Its entry page is `index.md`.
+  Without `index.md` there is no Documentation tab. Subfolders are fine, every `*.md` is a page.
+- A page gets its title from the frontmatter `title`, or from its first `#` heading.
+- Links to other pages (`[setup](guide/setup.md)`) and images resolve relative to the page.
+  Nothing may leave the docs folder (readme images stay in the working directory).
+- Images ship with the package like release-note images: svg/png/jpeg/gif/webp, ≤1 MB each, at
+  most 50 for readme and docs together. An external image URL is never fetched.
+- The SDK answers both on `GET /install/docs` for the core. A declared readme or docs folder that
+  is missing, a declared docs folder without `index.md` or a missing image fails at startup.
+  `GET /docs` stays free for the app's own page.
+
 ## The process
 
 ```ts
@@ -196,6 +217,106 @@ await app.app.start();
 underlying fastify instance for your own routes, `app.configuration` the config manager backed
 by the mounted `configuration/config.json` — which is also where the core writes your credentials
 at install. Never commit that file with real values.
+
+## Reading your settings
+
+The settings an admin sets for the app in herp (the `settings` block of the manifest) are read with
+`app.settings()`. A `secret` setting comes with its plain value. Only the app itself gets it, with
+its own api key on `GET /api/apps/self/settings`, and the core writes each read to its system log.
+
+```ts
+import { AppSettingsError } from "herp-app";
+
+interface SmbSettings { share: string; user: string; password: string }
+
+app.onReady(async () => {
+    try {
+        // The core marks the app installed before it starts the container, so this works
+        // already at the first boot.
+        const settings = await app.settings<SmbSettings>();
+        await connectShare(settings.share, settings.user, settings.password);
+    } catch (error) {
+        if (error instanceof AppSettingsError) {
+            // The message names the problem, never a value.
+            console.error(`No settings (${error.reason}): ${error.message}`);
+            return;
+        }
+        throw error;
+    }
+});
+```
+
+- **Read on demand.** Every call asks the core, past the connector's GET cache, and the SDK keeps
+  nothing. Read them again when you need them (for example before each job) instead of once at
+  startup.
+- **Act when an admin saves them.** `app.onSettingsChanged(handler)` runs the handler each time an
+  admin saves the settings in herp, also when only a secret changed. Use it for work that cannot wait
+  for the next read, for example a config file a sidecar reads from a shared volume:
+
+  ```ts
+  async function writeSambaConfig() {
+      const settings = await app.settings<SmbSettings>();
+      await writeFile("/shared/smb.conf", sambaConfigOf(settings));
+  }
+
+  app.onReady(writeSambaConfig);              // at start, the core does not try again
+  app.onSettingsChanged(writeSambaConfig);    // and each time an admin saves
+  ```
+
+  The core sends a `POST /install/settings-changed` on the core-facing port, signed with the api
+  key the app holds now (the same scheme the app signs its calls to the core with). The SDK checks
+  the signature and the date and answers 401 to anything else. So only a caller that holds the
+  app's current key can trigger the handler. `POST /install` still takes new credentials without a
+  check, so keep the core-facing port inside the core's network. The call carries no value and no
+  secret. It holds only the app's hid and the time (`{ app, changedAt }`). Read the values in the
+  handler with `app.settings()`. The SDK answers 204
+  at once and runs the handlers after that. A handler that throws is logged and does not reach the
+  core. Without a handler the call is answered and nothing else happens.
+
+  It is best effort. The core tells only an app that runs, waits at most five seconds and does not
+  try again. An app on an older SDK has no such route. The core skips it without a warning. A save
+  never fails because of it, and an app that did not take the call is a warning in
+  the core's system log. So read the settings at start as well, as above.
+- **Keep the values in memory only.** Never put them into `app.configuration`: its `save()` writes
+  config.json. Never log them.
+- **No waiting at the first boot.** The core marks the app installed before it hands over the
+  credentials and before it starts the container. So a read in `onReady` works at the first boot,
+  and a read asks the core only once.
+- **A read can fail** with an `AppSettingsError` (exported by `herp-app`) whose `reason` says why:
+
+| reason | when | what to do |
+|---|---|---|
+| `notInstalled` | no credentials yet, or the core answers 401, for example after an uninstall | without credentials, read in `onReady` or later. After a 401 the app is not installed, and reading again does not help |
+| `refused` | 403, the key is not the app's own | nothing the app can fix |
+| `invalid` | 400, the stored values do not fit the schema. The message is the core's own. It names the setting and the rule, never a value | an admin fixes them on the app page |
+| `failed` | anything else, for example the core is not reachable | retry |
+
+## Finding your sidecars
+
+A sidecar is a container the core starts next to the app, declared under `sidecars` in
+manifest.yml. The core tells the app where each one is reached when it starts the container.
+`app.sidecar(name)` reads that:
+
+```ts
+interface PdfSettings { gotenbergUrl?: string }
+
+const settings = await app.settings<PdfSettings>();
+// An own Gotenberg in the settings wins, else the sidecar the core started.
+const url = settings.gotenbergUrl || app.sidecar("gotenberg")?.url;
+```
+
+- **What you get.** `{ host, port, url }`. `host` is the container name of the sidecar in the
+  network of the app. `port` and `url` (`http://<host>:<port>`) are only there when the manifest
+  gives the sidecar a port.
+- **No address** (`undefined`) when the core did not start the sidecar: an admin switched an
+  optional one off, the core does not run the app, or it runs as a local dev process. Fall back to
+  a setting then, like above.
+- **Don't put the address into a setting.** It is fresh at every start and follows the alias of
+  the app and the admin's choice. A stored address would win over the sidecar even after it moved.
+- **A typo throws.** A name the manifest does not declare is a mistake in the code, so
+  `app.sidecar()` throws instead of returning nothing.
+- Under the hood it reads `HERP_SIDECAR_<NAME>_HOST` and `HERP_SIDECAR_<NAME>_PORT`. Code without a
+  `HerpApp` (a pure function, a spec) can use `sidecarAddress(name, env)` with its own env.
 
 ## Handing a produced file to the core
 

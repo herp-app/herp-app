@@ -13,10 +13,10 @@ import ContentGenerator from '../../../../test/ContentGenerator.js';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord, installedApp, isolateAppService, packageImage,
     registerOnCandidate, registration, setupApps, trackerStub, useAppDataPath, useFakeRuntime,
-    stubInstallUsers, writeCredentialsFile,
+    stubInstallUsers, watchAppStates, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppService, { type IAppInstallation } from '../AppService.js';
 import AppError from '../AppError.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
@@ -30,14 +30,28 @@ import MigrationService from '../../migrations/MigrationService.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import AppResolver from '../../../resolvers/AppResolver.js';
+import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
+import AppInstallDocumentService from '../live/AppInstallDocument.js';
+import { useMemorySecrets } from '../../../../test/memorySecretStore.js';
+import { performInstall } from './performInstall.js';
 
 /**
  * @file Installing an app: the operator's consent turning into everything the app is given — the
  * settings schema its package declares among it — and the order that makes it safe. The container
  * is the last step, so an install that fails halfway has never let the app's own code run; a
  * delivery the validation refuses, such as one naming a bundle or a document by something that is
- * no config name, writes nothing at all. The grant to act as the user is recorded only from the
- * package the operator reviewed.
+ * no config name, writes nothing at all. The record says installed, with its settings schema,
+ * before the app gets its credentials and before its container starts, so the app can read its
+ * settings at its first boot. This mark stays in memory, the disk gets it only with the finished
+ * install. A failed credentials or container step takes it back, removes the app container and
+ * revokes the access of the app user. A reconcile keeps the record as it was, with its access. The
+ * grant to act as the user is recorded only from the
+ * package the operator reviewed. A finished install tells the browser with `app:state`. A failed
+ * one does not, unless it failed after its container started. An external app gets no sidecars on
+ * its record, because the core runs nothing for it. A failed step is named in the live run document
+ * with its message, the secret of the new api key goes to the secret store, and the icon asset
+ * follows the app user and the record.
  */
 describe('installing an app', () => {
 
@@ -64,6 +78,7 @@ describe('installing an app', () => {
     });
 
     stubInstallUsers(test);
+    const appStates = watchAppStates();
 
     const packaged = (manifest: Record<string, unknown> = {}, folders: Record<string, Array<IAppFile>> = {}, image = IMAGE) =>
         packageImage(runtime, manifest, folders, image);
@@ -114,6 +129,33 @@ describe('installing an app', () => {
             installedVersion: '1.0.0',
             containerStatus: 'running',
         });
+    });
+
+    it('announces the finished install with app:state, once', async () => {
+        const { id } = await install();
+
+        expect(appStates()).toEqual([id]);
+    });
+
+    it('announces nothing when the container of an install fails to start', async () => {
+        const { app, id } = await addApp(runtime, { package: false });
+        await app.getInstallInfo(id);
+        runtime.run = async () => { throw new AppError('runtimeError', 'no disk left'); };
+
+        await expect(app.installApp(id)).rejects.toThrow('no disk left');
+
+        expect(appStates()).toEqual([]);
+    });
+
+    // The container already runs when the record fails, so open pages must hear of it.
+    it('announces an install that failed after its container started', async () => {
+        const { app, id } = await addApp(runtime, { package: false });
+        await app.getInstallInfo(id);
+        test.spy(app, 'recordVersion').mockImplementation(async () => { throw new Error('the disk is full'); });
+
+        await expect(app.installApp(id)).rejects.toThrow('the disk is full');
+
+        expect(appStates()).toEqual([id]);
     });
 
     // The ask to act as the user is shown in the review and consented to with the rest of the
@@ -188,6 +230,355 @@ describe('installing an app', () => {
         expect(app.getAppById(id).values).toMatchObject({
             installed: true,
             settingsSchema: { fields: { url: { name: 'url', label: 'Gotenberg URL', fieldType: 'string' } } },
+        });
+    });
+
+    /**
+     * The record says installed before the app runs. An app that reads its settings in its first
+     * boot must not get a 401, so `installed` and the settings schema are on the record before the
+     * container starts. A failed start takes them back, so a failed install is never marked
+     * installed.
+     */
+    describe('the record before the first boot', () => {
+        const SETTINGS = { fields: { share: { fieldType: 'string', defaultValue: 'files' } } };
+
+        // Each getInstance of this spec makes a new service. The self settings route has to reach
+        // the one service that runs the install, so a test that reads through it shares it.
+        const isolatedGetInstance = AppService.getInstance;
+        const shareService = (service: AppService): void => {
+            AppService.getInstance = () => service;
+        };
+        afterEach(() => {
+            AppService.getInstance = isolatedGetInstance;
+        });
+        // No settings saved yet: a read gives the defaults of the schema.
+        beforeEach(() => {
+            test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+        });
+
+        /** The user of an app as the self settings route meets it: the app address and the user type app. */
+        const appUserOf = (name: string): User => ({
+            _hid: new HerpId('Content__system__users'),
+            email: `${name}@herp.app`,
+            values: { userType: ['app'] },
+        } as unknown as User);
+
+        /** The app record as it was written to disk the last time, or undefined when it never was. */
+        const recordOnDisk = (): Record<string, unknown> | undefined => test.mocks.ConfigurationDAO.set.mock.calls
+            .map(([data]) => data as Record<string, unknown>)
+            .filter((data) => data.type === 'app' && data.name === 'shipping-svc')
+            .pop();
+
+        /** The access of the app user is taken away, as the uninstall does it. */
+        const watchRevoke = () => test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
+
+        /** The record as it is when the container of the app starts, read in the fake run. */
+        const recordAtRun = (app: AppService, id: string): { values?: IApp } => {
+            const seen: { values?: IApp } = {};
+            const originalRun = runtime.run.bind(runtime);
+            runtime.run = async (spec) => {
+                if (spec.name === 'shipping-svc') {
+                    seen.values = { ...app.getAppById(id).values };
+                }
+                return originalRun(spec);
+            };
+            return seen;
+        };
+
+        it('marks the app installed, with its settings schema, before its container runs', async () => {
+            packaged({ settings: SETTINGS });
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            const atRun = recordAtRun(app, id);
+
+            await app.installApp(id);
+
+            expect(atRun.values).toMatchObject({
+                installed: true,
+                installedVersion: '1.0.0',
+                settingsSchema: { fields: { share: { name: 'share', fieldType: 'string' } } },
+            });
+            // The container itself is written only after it runs.
+            expect(atRun.values?.containerId).toBeUndefined();
+        });
+
+        // A core that dies while the app boots must not come back with a record that says installed
+        // but has no container, no sidecars and no completed version. So the mark is only in memory
+        // until the install has finished, also when the app registers in between.
+        it('writes the mark to disk only when the install has finished', async () => {
+            packaged({ settings: SETTINGS });
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            let onDiskWhileBooting: Record<string, unknown> | undefined;
+            const originalRun = runtime.run.bind(runtime);
+            runtime.run = async (spec) => {
+                const info = await originalRun(spec);
+                if (spec.name === 'shipping-svc') {
+                    await app.registerApp({ ...registration('ignored'), version: '1.0.0' }, 'shipping-svc@herp.app');
+                    onDiskWhileBooting = recordOnDisk();
+                }
+                return info;
+            };
+
+            await app.installApp(id);
+
+            expect(onDiskWhileBooting).toBeDefined();
+            expect(onDiskWhileBooting?.installed).toBeFalsy();
+            expect(onDiskWhileBooting?.installedVersion).toBeUndefined();
+            expect(onDiskWhileBooting?.settingsSchema).toBeUndefined();
+            expect(recordOnDisk()).toMatchObject({ installed: true, installedVersion: '1.0.0' });
+        });
+
+        it('lets the app read its own settings while it boots the first time', async () => {
+            packaged({ settings: SETTINGS });
+            const appUser = appUserOf('shipping-svc');
+            test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(async () => appUser);
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            shareService(app);
+            let atBoot: unknown;
+            const originalRun = runtime.run.bind(runtime);
+            runtime.run = async (spec) => {
+                if (spec.name === 'shipping-svc') {
+                    atBoot = await AppResolver.getInstance().getOwnSettings(appUser, { kind: 'apiKey' });
+                }
+                return originalRun(spec);
+            };
+
+            await app.installApp(id);
+
+            expect(atBoot).toEqual({ values: { share: 'files' } });
+        });
+
+        it('takes the mark back when the container does not start', async () => {
+            packaged({ settings: SETTINGS, actAsUser: true });
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            runtime.run = async () => { throw new AppError('runtimeError', 'no disk left'); };
+
+            await expect(app.installApp(id)).rejects.toThrow('no disk left');
+
+            const values = app.getAppById(id).values;
+            expect(values.installed).toBeFalsy();
+            expect(values.installedVersion).toBeUndefined();
+            expect(values.settingsSchema).toBeUndefined();
+            expect(values.actAsUser).toBeUndefined();
+        });
+
+        it('takes the mark back when the credentials cannot be written', async () => {
+            packaged({ settings: SETTINGS, actAsUser: true, publicApi: { prefix: 'shop' } });
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            const revoke = watchRevoke();
+            // A file where the folder of the app has to go, so the credentials cannot be written.
+            Fs.writeFileSync(Path.join(dataPath, 'shipping-svc'), 'in the way');
+
+            await expect(app.installApp(id)).rejects.toThrow();
+
+            const values = app.getAppById(id).values;
+            expect(values.installed).toBeFalsy();
+            expect(values.installedVersion).toBeUndefined();
+            expect(values.settingsSchema).toBeUndefined();
+            expect(values.actAsUser).toBeUndefined();
+            expect(values.publicApiPrefix).toBeUndefined();
+            expect(runtime.calls.map((call) => call.op)).not.toContain('run');
+            // The api key of this attempt is nobody's now.
+            expect(revoke).toHaveBeenCalledWith('shipping-svc@herp.app');
+        });
+
+        // Setting the node types back is a step of its own. When it fails, the log says that, and
+        // not that the record still says installed.
+        it('logs node types it could not set back, and still takes the mark back', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            runtime.run = async () => { throw new AppError('runtimeError', 'no disk left'); };
+            const nodeTypes = jest.spyOn(NodeTypeService.getInstance(), 'registerAppNodeTypes').mockImplementation(() => {
+                throw new Error('the palette is broken');
+            });
+            const log = jest.spyOn(SystemLogMessageService.getInstance(), 'log');
+            let messages: Array<string> = [];
+            try {
+                await expect(app.installApp(id)).rejects.toThrow('no disk left');
+                messages = log.mock.calls.map(([entry]) => entry.message);
+            } finally {
+                nodeTypes.mockRestore();
+                log.mockRestore();
+            }
+
+            expect(app.getAppById(id).values.installed).toBeFalsy();
+            expect(messages.some((message) => message.includes('the palette is broken'))).toBe(true);
+            expect(messages.some((message) => message.includes('could not be set back'))).toBe(false);
+        });
+
+        // A sidecar that starts after the app waits for the registration of the app. When it then
+        // fails, the app container already ran, but the install still failed.
+        it('takes the mark back when a required sidecar fails after the app registered', async () => {
+            packaged({
+                settings: SETTINGS,
+                sidecars: [{ name: 'share', label: 'Share', image: 'registry.example/share:1.0.0', required: true, startAfterApp: true }],
+            });
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            const originalRun = runtime.run.bind(runtime);
+            runtime.run = async (spec) => {
+                if (spec.name === 'shipping-svc-share') {
+                    throw new AppError('runtimeError', 'the share does not start');
+                }
+                const info = await originalRun(spec);
+                // The app signs its first registration with the key it was handed, like the SDK does.
+                void app.registerApp({ ...registration('ignored'), version: '1.0.0' }, 'shipping-svc@herp.app');
+                return info;
+            };
+
+            const revoke = watchRevoke();
+
+            await expect(app.installApp(id)).rejects.toThrow('the share does not start');
+
+            const values = app.getAppById(id).values;
+            expect(values.installed).toBeFalsy();
+            expect(values.installedVersion).toBeUndefined();
+            expect(values.settingsSchema).toBeUndefined();
+            // The app container ran and booted as installed. It must not keep running with live
+            // credentials while the record says not installed.
+            await expect(runtime.inspect('shipping-svc')).rejects.toThrow('No such container');
+            expect(revoke).toHaveBeenCalledWith('shipping-svc@herp.app');
+            expect(recordOnDisk()?.installed).toBeFalsy();
+        });
+
+        // The record says installed while the app boots, so its first registration has to be signed
+        // with its own key. The SDK signs it with the key the install wrote. Unsigned, it is refused.
+        it('asks the first registration of the app for its own key', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            let unsigned: unknown;
+            const originalRun = runtime.run.bind(runtime);
+            runtime.run = async (spec) => {
+                unsigned = await app.registerApp({ ...registration('ignored'), version: '1.0.0' }).catch((error: unknown) => error);
+                return originalRun(spec);
+            };
+
+            await app.installApp(id);
+
+            expect(unsigned instanceof AppError ? unsigned.status : 'registered').toBe('unauthorized');
+        });
+
+        // A reconcile installs a record that already says installed. A failed run leaves it as it
+        // was, it does not mark it as not installed.
+        it('leaves a reconciled record as it was when its container does not start', async () => {
+            const { app, id } = await deployedRecord(runtime);
+            // Values the mark of this package would change: it asks for neither of them. So a lost
+            // rollback shows up here.
+            const record = app.getAppById(id);
+            record.values.actAsUser = true;
+            record.values.publicApiPrefix = 'old-prefix';
+            const before = { ...record.values };
+            let markAtRun: { actAsUser?: unknown; publicApiPrefix?: unknown } = {};
+            runtime.run = async () => {
+                const atRun = app.getAppById(id).values;
+                markAtRun = { actAsUser: atRun.actAsUser, publicApiPrefix: atRun.publicApiPrefix };
+                throw new AppError('runtimeError', 'no disk left');
+            };
+            const revoke = watchRevoke();
+
+            await expect(performInstall(app, id, true)).rejects.toThrow('no disk left');
+
+            // The mark was on the record while the container started.
+            expect(markAtRun).toEqual({ actAsUser: undefined, publicApiPrefix: undefined });
+            const values = app.getAppById(id).values;
+            expect(values.installed).toBe(true);
+            expect(values.installedVersion).toBe(before.installedVersion);
+            expect(values.settingsSchema).toEqual(before.settingsSchema);
+            expect(values.actAsUser).toBe(true);
+            expect(values.publicApiPrefix).toBe('old-prefix');
+            // The record still says installed, so the access of the app stays.
+            expect(revoke).not.toHaveBeenCalled();
+        });
+
+        // An app the core does not run gets its credentials over http and may read its settings
+        // as soon as it has them.
+        it('marks an external app installed before it hands over the credentials', async () => {
+            const appUser = appUserOf(app1.name);
+            test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(async () => appUser);
+            let atHandOver: unknown;
+            test.spy(Axios, 'get').mockImplementation(async () => ({ data: { configurations: [], permissions: [] } }));
+            test.spy(Axios, 'post').mockImplementation(async () => {
+                atHandOver = await AppResolver.getInstance().getOwnSettings(appUser, { kind: 'apiKey' });
+                return null;
+            });
+            const service = AppService.getInstance();
+            await service.init();
+            shareService(service);
+            const id = app1._hid.toString();
+            await service.getInstallInfo(id);
+
+            await service.installApp(id);
+
+            expect(atHandOver).toEqual({ values: {} });
+        });
+
+        // The grant is part of the mark, so the app may act as the user from its first boot on.
+        it('carries the grant to act as the user on the record before its container runs', async () => {
+            packaged({ actAsUser: true });
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            const atRun = recordAtRun(app, id);
+
+            await app.installApp(id);
+
+            expect(atRun.values?.actAsUser).toBe(true);
+        });
+
+        // A hold that stayed would keep every later write of the record on the old values.
+        it('holds nothing back after a finished install, a later write reaches the disk', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            await app.installApp(id);
+
+            await app.writeApp(app.getAppById(id), { label: 'Shipping two' });
+
+            expect(recordOnDisk()).toMatchObject({ label: 'Shipping two', installed: true, installedVersion: '1.0.0' });
+        });
+
+        // The mark may already be on the record when setting it fails.
+        it('takes the mark back and holds nothing when the mark cannot be set', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            const setMark = app.holdInstallMark.bind(app);
+            jest.spyOn(app, 'holdInstallMark').mockImplementation((record, mark) => {
+                setMark(record, mark);
+                throw new Error('the record cannot be built');
+            });
+
+            await expect(app.installApp(id)).rejects.toThrow('the record cannot be built');
+
+            const values = app.getAppById(id).values;
+            expect(values.installed).toBeFalsy();
+            expect(values.installedVersion).toBeUndefined();
+            expect(runtime.calls.map((call) => call.op)).not.toContain('run');
+            // No hold stays: a later write reaches the disk with its new values.
+            await app.writeApp(app.getAppById(id), { installedVersion: '9.9.9' });
+            expect(recordOnDisk()).toMatchObject({ installedVersion: '9.9.9' });
+        });
+
+        // The node types read the apps from the shared service, and skip an app that is not installed.
+        it('offers the workflow nodes of the app as soon as the install has finished', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            await app.writeApp(app.getAppById(id), { endpoints: [{ node: { path: '/label' } }] });
+            shareService(app);
+            const nodeId = 'workflow/app/shipping-svc/label';
+            NodeTypeService.getInstance().registerAppNodeTypes();
+            expect(NodeTypeService.getInstance().has(nodeId)).toBe(false);
+
+            try {
+                await app.installApp(id);
+
+                expect(NodeTypeService.getInstance().has(nodeId)).toBe(true);
+            } finally {
+                // The node type must not stay for the next test.
+                AppService.getInstance = isolatedGetInstance;
+                NodeTypeService.getInstance().registerAppNodeTypes();
+            }
         });
     });
 
@@ -526,6 +917,280 @@ describe('installing an app', () => {
 
 
     /**
+     * The live run document is what the operator watches. A step that fails is named there with
+     * its message, and the run ends as failed.
+     */
+    describe('the run document of a failed install', () => {
+        const runOf = (id: string) => AppInstallDocumentService.getInstance().getRun(id);
+        const stepOf = (id: string, key: string) => runOf(id)?.steps.find((step) => step.key === key);
+
+        /** The message of the error a failed install threw. */
+        const failureOf = async (run: Promise<unknown>): Promise<string> => {
+            const error = await run.then(() => undefined, (thrown: unknown) => thrown);
+            return String((error as { message?: unknown } | undefined)?.message ?? '');
+        };
+
+        it('names the failed user step and its message', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            test.mocks.UserService.countUsersWithEmail.mockImplementation(async () => { throw new Error('the database is gone'); });
+
+            await expect(app.installApp(id)).rejects.toThrow('the database is gone');
+
+            expect(stepOf(id, 'user')).toMatchObject({ status: 'failed', error: 'the database is gone' });
+        });
+
+        it('ends the run as failed with the message when the user step fails', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            test.mocks.UserService.createUser.mockImplementation(async () => { throw new Error('the database is gone'); });
+
+            const message = await failureOf(app.installApp(id));
+
+            expect(message).toContain('the database is gone');
+            expect(runOf(id)).toMatchObject({ status: 'failed', error: message });
+        });
+
+        it('ends the run as failed with the message when the configuration cannot be applied', async () => {
+            const tracker = trackerStub();
+            const applied = jest.spyOn(MigrationService.getInstance(), 'applyConfigurationOperations')
+                .mockImplementation(async () => { throw new Error('the config folder is read only'); });
+            const onDisk = jest.spyOn(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+            try {
+                packaged({}, {
+                    config: [{
+                        name: 'shipping.bundle.yml',
+                        content: yaml.dump({ type: 'bundle', _hid: 'Bundle.60225c7f7b6d3248e45a5f00', name: 'shipping', label: 'Shipping' }),
+                    }],
+                });
+                const { app, id } = await addApp(runtime, { package: false });
+                await app.getInstallInfo(id);
+
+                const message = await failureOf(app.installApp(id));
+
+                expect(message).toContain('the config folder is read only');
+                expect(runOf(id)).toMatchObject({ status: 'failed', error: message });
+                expect(app.getAppById(id).values.installed).toBeFalsy();
+            } finally {
+                applied.mockRestore();
+                onDisk.mockRestore();
+                tracker.restore();
+            }
+        });
+
+        it('names the failed credentials step and its message', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
+            // A file where the folder of the app has to go, so the credentials cannot be written.
+            Fs.writeFileSync(Path.join(dataPath, 'shipping-svc'), 'in the way');
+
+            await expect(app.installApp(id)).rejects.toThrow('ENOTDIR');
+
+            expect(stepOf(id, 'credentials')).toMatchObject({ status: 'failed', error: expect.stringContaining('ENOTDIR') });
+        });
+
+        it('names the failed container step and its message', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
+            runtime.run = async () => { throw new AppError('runtimeError', 'no disk left'); };
+
+            await expect(app.installApp(id)).rejects.toThrow('no disk left');
+
+            expect(stepOf(id, 'container')).toMatchObject({ status: 'failed', error: 'no disk left' });
+        });
+
+        // run() never pulls, so the image of a required sidecar is pulled before the first write.
+        it('fails in the validation, before the first write, when the image of a required sidecar cannot be pulled', async () => {
+            const sidecarImage = 'gotenberg/gotenberg:8.12.0';
+            packaged({ sidecars: [{ name: 'gotenberg', label: 'Gotenberg', image: sidecarImage, port: 3000 }] });
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            const applied = jest.spyOn(MigrationService.getInstance(), 'applyConfigurationOperations');
+            runtime.pull = async (image: string) => { throw new AppError('runtimeError', `Could not pull ${image}`); };
+
+            try {
+                await expect(app.installApp(id)).rejects.toThrow(`Could not pull ${sidecarImage}`);
+
+                expect(stepOf(id, 'validation')).toMatchObject({ status: 'failed', error: `Could not pull ${sidecarImage}` });
+                expect(stepOf(id, 'user')?.status).toBe('pending');
+                expect(test.mocks.UserService.createUser).not.toHaveBeenCalled();
+                expect(applied).not.toHaveBeenCalled();
+                expect(runtime.calls.map((call) => call.op)).not.toContain('run');
+                expect(app.getAppById(id).values.installed).toBeFalsy();
+            } finally {
+                applied.mockRestore();
+            }
+        });
+    });
+
+    // Only a reconcile may install over a record that says installed.
+    it('refuses to install an app that is already installed', async () => {
+        const { app, id } = await install();
+        // The consent on the record still fits the package, so only the installed mark stands in the way.
+        expect(app.getAppById(id).values.installationChecksum).toBeTruthy();
+        const runsBefore = runtime.calls.filter((call) => call.op === 'run').length;
+
+        await expect(app.installApp(id)).rejects.toMatchObject({ status: 'alreadyInstalled' });
+
+        expect(test.mocks.UserService.createUser).toHaveBeenCalledTimes(1);
+        expect(runtime.calls.filter((call) => call.op === 'run')).toHaveLength(runsBefore);
+    });
+
+    /** The core keeps the secret of the api key it hands to the app in the secret store. */
+    describe('the secret of the new api key', () => {
+        const secrets = useMemorySecrets();
+
+        it('seals the secret of the api key it hands to the app', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+
+            const handedOver = await app.installApp(id);
+
+            const sealed = [...secrets().store.values.entries()].filter(([key]) => key.endsWith('|secret'));
+            expect(sealed).toHaveLength(1);
+            const [[key, secret]] = sealed;
+            expect(key).toContain(String(handedOver.apiKey));
+            expect(secret).toBe(handedOver.apiSecret);
+        });
+    });
+
+    /**
+     * The icon asset has one owner, the app. The avatar of the app user follows it, and an asset
+     * nothing points at any more is removed, because nothing else would ever collect it.
+     */
+    describe('the icon asset of the app', () => {
+        const USER_HID = 'Content__system__users.5e46457051e6aab371ec0077';
+        const RECORDED_ICON = 'Content__system__assets.5e46457051e6aab371ec0088';
+        const restores: Array<{ mockRestore: () => void }> = [];
+
+        afterEach(() => {
+            restores.splice(0).forEach((spy) => spy.mockRestore());
+        });
+
+        /** Put an icon into the package, and make the asset store work without a disk. */
+        const shipIcon = (): void => {
+            runtime.imageFiles.get(IMAGE)?.set(`${WORKDIR}/icon.svg`, [{
+                name: 'icon.svg',
+                content: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>',
+            }]);
+            restores.push(jest.spyOn(AssetService.getInstance(), 'storeBlob').mockImplementation(
+                async () => ({ key: 'blob-key', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key' }),
+            ));
+            test.mocks.MongoAdapter.findDocuments.mockImplementation(
+                async (collection: string) => collection === 'system__tenants'
+                    ? [{ _hid: 'Content__system__tenants.5e46457051e6aab371ec9999' }]
+                    : [],
+            );
+        };
+
+        /** The app user as it is in the database, with this avatar. */
+        const appUser = (avatar?: string): void => {
+            restores.push(jest.spyOn(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+                async () => ({ _hid: new HerpId(USER_HID), values: { userType: ['app'], avatar } } as unknown as User),
+            ));
+        };
+
+        /** The avatars written to the app user, in order. `null` clears it. */
+        const watchAvatarWrites = (): Array<unknown> => {
+            const avatars: Array<unknown> = [];
+            restores.push(jest.spyOn(ContentService.getInstance(), 'update').mockImplementation(async (hid, content) => {
+                if (hid === USER_HID) {
+                    avatars.push(content.values.avatar ?? null);
+                }
+                return content;
+            }));
+            return avatars;
+        };
+
+        /** The hids of the assets that were deleted, in order. */
+        const watchDiscards = (): Array<string> => {
+            const discarded: Array<string> = [];
+            restores.push(jest.spyOn(ContentService.getInstance(), 'deleteByNameAndId').mockImplementation(async (bundle, entity, hid) => {
+                if (bundle === 'system' && entity === 'assets') {
+                    discarded.push(hid);
+                }
+                return undefined as unknown as Awaited<ReturnType<ContentService['deleteByNameAndId']>>;
+            }));
+            return discarded;
+        };
+
+        /** The asset the record already points at holds the same bytes as the shipped icon. */
+        const recordedAssetIsTheIcon = (): void => {
+            restores.push(jest.spyOn(ContentService.getInstance(), 'getByHerpId').mockImplementation(
+                async () => ({ values: { blob: { key: 'blob-key' }, filename: 'icon.svg' } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>),
+            ));
+        };
+
+        it('gives a kept app user the stored icon as its avatar', async () => {
+            shipIcon();
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            test.mocks.UserService.countUsersWithEmail.mockImplementation(async () => 1);
+            appUser();
+            const avatars = watchAvatarWrites();
+
+            await app.installApp(id);
+
+            const iconHid = String(app.getAppById(id).values.icon);
+            expect(isHidOfType(iconHid, contentTypeOf('system', 'assets'))).toBe(true);
+            expect(avatars).toEqual([iconHid]);
+        });
+
+        it('removes the fresh icon asset when the app user cannot be created', async () => {
+            shipIcon();
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            test.mocks.UserService.createUser.mockImplementation(async () => { throw new Error('the database is gone'); });
+            const discarded = watchDiscards();
+
+            await expect(app.installApp(id)).rejects.toThrow('User could not be created');
+
+            expect(discarded).toHaveLength(1);
+            expect(isHidOfType(discarded[0], contentTypeOf('system', 'assets'))).toBe(true);
+            expect(app.getAppById(id).values.icon).toBeUndefined();
+        });
+
+        // A reinstall reuses the asset the record still points at. That one is not of this attempt.
+        it('keeps the icon asset the record already points at when the app user cannot be created', async () => {
+            shipIcon();
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            await app.writeApp(app.getAppById(id), { icon: RECORDED_ICON });
+            recordedAssetIsTheIcon();
+            test.mocks.UserService.createUser.mockImplementation(async () => { throw new Error('the database is gone'); });
+            const discarded = watchDiscards();
+
+            await expect(app.installApp(id)).rejects.toThrow('User could not be created');
+
+            // The user was built with the asset of the record, so the reuse really happened.
+            expect(test.mocks.UserService.createUser.mock.calls[0][0]).toMatchObject({ avatar: RECORDED_ICON });
+            expect(discarded).toEqual([]);
+            expect(String(app.getAppById(id).values.icon)).toBe(RECORDED_ICON);
+        });
+
+        // The icon from before the uninstall is not the face of a version that ships none.
+        it('drops the recorded icon when the reinstalled package ships none', async () => {
+            const { app, id } = await addApp(runtime, { package: false });
+            await app.getInstallInfo(id);
+            await app.writeApp(app.getAppById(id), { icon: RECORDED_ICON });
+            appUser(RECORDED_ICON);
+            const avatars = watchAvatarWrites();
+            const discarded = watchDiscards();
+
+            await app.installApp(id);
+
+            expect(avatars).toEqual([null]);
+            expect(discarded).toEqual([RECORDED_ICON]);
+            const values = app.getAppById(id).values;
+            expect(values.installed).toBe(true);
+            expect(values.icon ?? undefined).toBeUndefined();
+        });
+    });
+
+
+    /**
      * An app the core does NOT run: the package comes from the app itself over http, and the
      * install covers the same ground otherwise — consent, configuration, credentials.
      */
@@ -601,6 +1266,31 @@ describe('installing an app', () => {
             await appService.installApp(app1._hid.toString());
 
             expect(appService.getAppById(app1._hid.toString()).values).toMatchObject({ installed: true, actAsUser: true });
+        });
+
+        // herp runs nothing for an app it does not manage, so a sidecar block in its answer is no
+        // consent for anything and stays off the record.
+        it('does not record sidecars or volumes for an app the core does not run', async () => {
+            const withSidecars = async () => ({
+                data: {
+                    ...mockResponse,
+                    sidecars: [{ name: 'gotenberg', label: 'Gotenberg', image: 'gotenberg/gotenberg:8.12.0' }],
+                    volumes: [{ name: 'share', path: '/data/share' }],
+                },
+            });
+            // Once per read: the review arms the checksum, the install re-reads to verify it.
+            axiosGetMock.mockImplementationOnce(withSidecars).mockImplementationOnce(withSidecars);
+            const appService = AppService.getInstance();
+            await appService.init();
+
+            await appService.getInstallInfo(app1._hid.toString());
+            await appService.installApp(app1._hid.toString());
+
+            const values = appService.getAppById(app1._hid.toString()).values;
+            expect(values.installed).toBe(true);
+            expect(values.sidecars).toBeUndefined();
+            expect(values.volumes).toBeUndefined();
+            expect(values.sidecarsEnabled).toBeUndefined();
         });
 
         it('should fail install an app because of missing registration', async () => {

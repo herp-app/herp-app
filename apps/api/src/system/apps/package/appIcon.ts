@@ -108,8 +108,8 @@ export async function discardIconAsset(iconAssetHid: string): Promise<void> {
  * The user is the app's face wherever people meet it (comments, createdBy chips, audit
  * trails), and it has to show what the apps list shows. Only a real change is written.
  */
-export async function syncAppUserAvatar(serviceUserEmail: string, iconAssetHid: string | undefined): Promise<void> {
-    const user = await UserService.getInstance().getUserByEmail(serviceUserEmail);
+export async function syncAppUserAvatar(appUserEmail: string, iconAssetHid: string | undefined): Promise<void> {
+    const user = await UserService.getInstance().getUserByEmail(appUserEmail);
     if ((String(user.values.avatar ?? '') || undefined) === iconAssetHid) {
         return;
     }
@@ -121,4 +121,14 @@ export async function syncAppUserAvatar(serviceUserEmail: string, iconAssetHid: 
         updatedAt: new Date(),
     }, user.values));
     Resolver.invalidate(user._hid.toString());
+}
+
+/**
+ * Removes the icon an app no longer has: the avatar of the app user is cleared first, then the
+ * asset is discarded. It throws when one of the two fails, so the caller can keep the reference on
+ * the record and try again later.
+ */
+export async function removeRecordedIcon(appUserEmail: string, iconAssetHid: string): Promise<void> {
+    await syncAppUserAvatar(appUserEmail, undefined);
+    await discardIconAsset(iconAssetHid);
 }

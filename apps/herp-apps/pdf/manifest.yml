@@ -30,4 +30,51 @@ permissions:
     schema: Content__system__assets
     actions: [read]
 
-# The default folders are used as they are, so `paths` is left out.
+# Gotenberg prints the html to pdf with Chromium. The core runs it next to the app as a sidecar, in
+# the network of the app only. Nothing else reaches it, and no port is published. The app finds it by
+# the env HERP_SIDECAR_GOTENBERG_HOST and _PORT that the core sets (the container name, for example
+# pdf-herp-app-gotenberg). Its short name in the app network is gotenberg, and http://gotenberg:3000
+# is only the last fallback of the app. The sidecar is optional and on by default. An operator who runs an own Gotenberg (with
+# corporate fonts, or on a bigger machine) unticks it at the install or later on the app page and
+# sets the setting gotenbergUrl. The image is pinned, so a new Chromium only comes with an app update.
+# Gotenberg stops a request after 30 seconds by itself. The command raises this to 120 seconds, so
+# the timeoutMs setting of the app decides and not the sidecar.
+sidecars:
+  - name: gotenberg
+    label: Gotenberg (PDF renderer)
+    description: Prints the documents to PDF with Chromium. Only the app reaches it. Turn it off when you use an own Gotenberg, then set its url in the settings.
+    image: gotenberg/gotenberg:8.37.0
+    port: 3000
+    command: ["gotenberg", "--api-timeout=120s"]
+    required: false
+    enabledByDefault: true
+
+# What an administrator can set on the app page. All of them are optional: with the sidecar on,
+# the app needs none of them. The values are kept by the core, the password in its secret store.
+settings:
+  fields:
+    gotenbergUrl:
+      fieldType: string
+      label: Own Gotenberg URL
+      description: Only for an own Gotenberg instead of the sidecar, for example https://gotenberg.example.com. Leave it empty to use the sidecar.
+      optional: true
+    timeoutMs:
+      fieldType: number
+      label: Timeout per document (ms)
+      description: How long the app waits for one PDF, in milliseconds. Empty means 60000 (one minute). The sidecar stops a document after 120 seconds by itself.
+      optional: true
+      options:
+        min: 1000
+        max: 600000
+    basicAuthUser:
+      fieldType: string
+      label: Basic auth user
+      description: Only for an own Gotenberg behind basic auth. Used together with the password.
+      optional: true
+    basicAuthPassword:
+      fieldType: secret
+      label: Basic auth password
+      description: Only for an own Gotenberg behind basic auth. It is kept in the secret store and only the app can read it.
+      optional: true
+
+# The default folders are used as they are, so `paths` is left out. The documentation is in docs/.

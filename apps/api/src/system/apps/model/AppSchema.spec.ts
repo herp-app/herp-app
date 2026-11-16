@@ -161,6 +161,19 @@ describe("AppSchema Tests", () => {
         expect(schema.build(values).cloneValues().publicApiPrefix).toBe("shop");
     });
 
+    // The order of the fields is the order of the keys in the written record. A refactor of the
+    // schema must not change it.
+    it("keeps its fields in a fixed order", () => {
+        expect(Object.keys(schema.fields)).toEqual([
+            "_hid", "type", "bundle", "name", "label", "description",
+            "host", "port", "frontendURI",
+            "installationChecksum", "installed", "actAsUser", "publicApiPrefix", "version", "updateChecksum", "installedVersion",
+            "managed", "alias", "image", "pullSource", "configurationPath", "icon", "publishedPorts", "containerId", "containerStatus",
+            "sidecars", "volumes", "sidecarsEnabled", "sidecarContainers",
+            "settingsSchema", "endpoints",
+        ]);
+    });
+
     it("should not build invalid data", async () => {
         // @ts-expect-error
         const values: IApp = {text2: "Test Text"};

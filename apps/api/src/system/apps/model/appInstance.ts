@@ -12,7 +12,9 @@ import { appOwnedHid } from './appOwnedHid.js';
  * configuration: committed with the configuration tree and deployed from one environment to the
  * next, which is what the boot reconcile converges on. Where the app actually runs is not: a
  * developer's checkout registers a process on localhost, the live host runs a managed container
- * under an alias with an image and a container id. Committing one overwrites the other.
+ * under an alias with an image and a container id. Committing one overwrites the other. The same
+ * rule splits the sidecars: the ones the operator agreed to travel, the containers and the choice
+ * of optional sidecars stay on this host.
  *
  * So the record is persisted as two configurations. `app` carries what travels, `appInstance`
  * carries the fields listed here — filed beside the record as `system/apps/<name>.appInstance.yml`,
@@ -28,6 +30,9 @@ import { appOwnedHid } from './appOwnedHid.js';
  * (`Resolver.resolveServer`). Both keys are written by the next persistApp of the app; an older
  * core ignores them, since the configuration layer files and finds the document by bundle, name
  * and type.
+ *
+ * Two writes of one app never overlap: {@link persistApp} runs them in the order they were started,
+ * so an older record can not land on disk after a newer one.
  */
 
 /** The configuration type this installation's state of an app is stored as. */
@@ -47,6 +52,10 @@ export const APP_INSTANCE_FIELDS = [
     'containerId',
     'containerStatus',
     'updateChecksum',
+    // Which optional sidecars run here, and the sidecar containers that run. The consented
+    // sidecars themselves travel with the record.
+    'sidecarsEnabled',
+    'sidecarContainers',
 ] as const;
 
 export type AppInstanceField = typeof APP_INSTANCE_FIELDS[number];
@@ -137,27 +146,49 @@ export function untrustedInstanceKeys(instance: IValues | undefined, appHid: str
         .map((key) => `The ${APP_INSTANCE_TYPE} configuration of app "${String(instance.name)}" holds ${key} ${String(instance[key])}, not ${String(expected[key])} — ignored, the next write of the app corrects it`);
 }
 
+/** The last write of each app that is still running, by app hid (or name, for a record without one). */
+const writesInFlight = new Map<string, Promise<void>>();
+
 /**
  * Persist an app record as its two configurations — the one write path for app records. Each is
  * written through its config type's store (`ConfigTypeRegistry.store`), the same ConfigurationDAO
  * call into the same folder.
+ *
+ * The writes of one app run one after the other, in the order they were started. Each write
+ * takes the values it was called with.
  *
  * Every write is announced as `app:update` under `["app", <hid>]` once both documents are on
  * disk: an install, an update or a registration changes what the app delivers (its version,
  * so the url of its widget bundles, and its endpoints), and a browser holding those with an
  * infinite stale time needs the signal to fetch them anew.
  */
-export async function persistApp(values: IApp): Promise<void> {
+export function persistApp(values: IApp): Promise<void> {
+    // Split now, not when the turn of this write comes: the caller's values are what gets written.
     const { record, instance } = splitAppRecord(values);
-    const registry = ConfigTypeRegistry.getInstance();
-    await registry.store('app').write(record);
-    await registry.store(APP_INSTANCE_TYPE).write(instance);
     const hid = String(values._hid ?? "");
-    if (!hid) return;
-    EventLogService.getInstance().emit({
-        source: ["app", hid],
-        action: "update",
-        name: "app:update",
-        payload: { content: hid },
+    const key = hid || String(values.name ?? "");
+    const write = async (): Promise<void> => {
+        const registry = ConfigTypeRegistry.getInstance();
+        await registry.store('app').write(record);
+        await registry.store(APP_INSTANCE_TYPE).write(instance);
+        if (!hid) return;
+        EventLogService.getInstance().emit({
+            source: ["app", hid],
+            action: "update",
+            name: "app:update",
+            payload: { content: hid },
+        });
+    };
+    // Writes of one app run one after the other, in the order they were started. A registration
+    // and the end of an install can write at the same time, and the older write must not land last.
+    const previous = writesInFlight.get(key) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(write);
+    const settled = next.catch(() => undefined);
+    writesInFlight.set(key, settled);
+    void settled.then(() => {
+        if (writesInFlight.get(key) === settled) {
+            writesInFlight.delete(key);
+        }
     });
+    return next;
 }

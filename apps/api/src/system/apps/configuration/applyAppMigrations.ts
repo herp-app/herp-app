@@ -7,6 +7,7 @@ import AdministrationError from '../../systemLogMessages/AdministrationError.js'
 import AppError from '../AppError.js';
 import { configNameParamsOf, configNameProblems } from '../../configTypes/configNames.js';
 import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file The migrations an app ships: which of them an install or update runs (selectMigrations),
@@ -330,7 +331,7 @@ export async function applyAppMigrations(
                 operations: migration.operations,
             });
         } catch (e) {
-            const message = e instanceof Error ? e.message : String(e);
+            const message = errorMessage(e);
             consoleError('App migration failed', message);
             failures.push(`${migration.label} (${migration.version}): ${message}`);
             // Migrations are an ordered history: a successor builds on this one and must stay

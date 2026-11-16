@@ -1,7 +1,11 @@
 import type { RemoteDigest } from '../runtime/ContainerRuntime.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import NoneContainerRuntime from '../runtime/NoneContainerRuntime.js';
 import { decidePull } from './pullDecision.js';
+
+/**
+ * @file Tests the decision of the update sweep whether it pulls one image.
+ */
 
 const DIGEST_A = `sha256:${'a'.repeat(64)}`;
 const DIGEST_B = `sha256:${'b'.repeat(64)}`;

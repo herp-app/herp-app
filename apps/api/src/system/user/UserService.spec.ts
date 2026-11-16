@@ -19,7 +19,8 @@ import userDevicesLoggedInSystemConfiguration from "./UserDevicesLoggedInSystemC
 
 /**
  * @file Unit tests of UserService: user and role handling (an app role's new permissions reach the
- * Resolver cache the roles are read through), revoking an app user's access, the pairing-token
+ * Resolver cache the roles are read through), revoking an app user's access, the api key an app
+ * holds (which the core signs its calls to the app with), the pairing-token
  * lifecycle, refresh-token verification (revocation, deleted users, transient errors) and paired
  * phone sessions with their configurable `sessionDays`.
  */
@@ -291,6 +292,65 @@ describe("User App Tests", () => {
 
             expect(await UserService.getInstance().revokeAppUserAccess('shipping@herp.app')).toBe(1);
             expect(test.mocks.MongoAdapter.updateDocumentById).toHaveBeenCalledTimes(1);
+        });
+    });
+
+
+    // The core signs its calls to an app with the key the app holds: the newest live key of the
+    // app's own user. The key id is the hex the install handed over.
+    describe('getAppApiKey', () => {
+        const USER_HID = 'Content__system__users.5e46457051e6aab371ec1111';
+        const OLD_KEY = 'Content__system__userApiKeys.5e46457051e6aab371ec4444';
+        const NEW_KEY = 'Content__system__userApiKeys.5e46457051e6aab371ec5555';
+        const GONE_KEY = 'Content__system__userApiKeys.5e46457051e6aab371ec7777';
+
+        const appUser = (userType: Array<string> = ['app']) => ({
+            _hid: USER_HID,
+            email: 'shipping@herp.app',
+            username: 'shipping',
+            realName: 'shipping',
+            language: 'en',
+            userType,
+            roles: [],
+            ...systemFieldsValues,
+        });
+
+        const mockCollections = (users: Array<Record<string, unknown>>, keys: Array<Record<string, unknown>>) => {
+            test.mocks.MongoAdapter.findDocuments.mockImplementation(
+                async (collection: string) => collection === 'system__users' ? users : keys,
+            );
+        };
+
+        it('answers the newest live key of the app user, with its hex id and its secret', async () => {
+            mockCollections([appUser()], [
+                { _hid: OLD_KEY, secret: 'old', createdBy: USER_HID, createdAt: new Date('2026-01-01') },
+                { _hid: GONE_KEY, secret: 'gone', createdBy: USER_HID, createdAt: new Date('2026-12-01'), deleted: true },
+                { _hid: NEW_KEY, secret: 'new', createdBy: USER_HID, createdAt: new Date('2026-06-01') },
+            ]);
+
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app'))
+                .toEqual({ keyId: '5e46457051e6aab371ec5555', secret: 'new' });
+        });
+
+        it('answers nothing for a user that is not an app, or an app user without a key', async () => {
+            mockCollections([appUser(['person'])], [{ _hid: NEW_KEY, secret: 'new', createdBy: USER_HID }]);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app')).toBeUndefined();
+
+            mockCollections([appUser()], []);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app')).toBeUndefined();
+        });
+
+        it('answers nothing when two app users hold the address', async () => {
+            mockCollections([appUser(), { ...appUser(), _hid: 'Content__system__users.5e46457051e6aab371ec6666' }], [{ _hid: NEW_KEY, secret: 'new', createdBy: USER_HID }]);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app')).toBeUndefined();
+        });
+
+        // A person may share the address with the app. Only the app user counts.
+        it('answers the key of the one app user when a person holds the address as well', async () => {
+            const person = { ...appUser(['person']), _hid: 'Content__system__users.5e46457051e6aab371ec6666' };
+            mockCollections([person, appUser()], [{ _hid: NEW_KEY, secret: 'new', createdBy: USER_HID, createdAt: new Date('2026-06-01') }]);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app'))
+                .toEqual({ keyId: '5e46457051e6aab371ec5555', secret: 'new' });
         });
     });
 

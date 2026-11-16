@@ -7,7 +7,7 @@ import CoreUpdateJournal from './CoreUpdateJournal.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../apps/runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../test/FakeContainerRuntime.js';
 import { ContainerState } from '../apps/runtime/ContainerRuntime.js';
 import AppError from '../apps/AppError.js';
 

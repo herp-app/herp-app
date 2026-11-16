@@ -1,10 +1,12 @@
 import type { SecretKeyringState } from 'herp-types';
+import nconf from 'nconf';
 import SecretService from './SecretService.js';
 import type { ISecretAddress, ISecretStore, SecretStatuses } from './ISecretStore.js';
 
 /**
  * @file Tests for SecretService: it passes every operation to its store and writes the audit
- * lines, which name owner, path and actor but never the value.
+ * lines, which name owner, path and actor but never the value. At boot it reports the config
+ * warnings, also the one while external apps may have secret settings.
  */
 
 class MemoryStore implements ISecretStore {
@@ -89,6 +91,20 @@ describe('SecretService', () => {
             'The secret recovery kit was confirmed as kept safe by admin.',
         ]);
         expect((await service.status())).toMatchObject({ state: 'ready', recoveryKit: true, recoveryConfirmedAt: expect.any(String) });
+    });
+
+    it('warns once at boot while external apps may have secret settings', async () => {
+        store.confirmedAt = new Date();
+        try {
+            nconf.set('secrets', { externalApps: true });
+            await service.reportAtBoot();
+        } finally {
+            nconf.set('secrets', undefined);
+        }
+        expect(logged).toEqual([expect.objectContaining({ variant: 'warning', message: expect.stringMatching(/secrets\.externalApps is on.*connection from each of these apps to herp.*https or stays inside a trusted network/) })]);
+        logged = [];
+        await service.reportAtBoot();
+        expect(logged).toEqual([]);
     });
 
     it('reminds at boot of a kit that is not confirmed', async () => {

@@ -1,6 +1,11 @@
 import type Docker from 'dockerode';
 import { deriveCreateOptions, deriveNetworkAttachments } from './containerClone.js';
 
+/**
+ * @file Tests how the options of a new container are taken from an inspected one: what is copied,
+ * what is left out, and how its networks are attached again.
+ */
+
 /** A multi-network inspect answer: the core's real shape — DB net + app-proxy net (herp-api). */
 const multiNetworkInspect = (): Docker.ContainerInspectInfo => ({
     Id: 'abcdef123456abcdef123456',

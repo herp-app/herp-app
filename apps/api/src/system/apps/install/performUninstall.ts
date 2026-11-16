@@ -1,16 +1,21 @@
 import type AppService from '../AppService.js';
 import AppError from '../AppError.js';
-import AppInstallDocumentService, { UNINSTALL_STEPS } from '../model/AppInstallDocument.js';
+import AppInstallDocumentService, { UNINSTALL_STEPS } from '../live/AppInstallDocument.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import { persistApp } from '../model/appInstance.js';
 import ContentService from '../../content/ContentService.js';
 import UserService from '../../user/UserService.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import { discardIconAsset, syncAppUserAvatar } from '../package/appIcon.js';
-import { removeAppCredentials } from '../package/appCredentials.js';
+import { removeAppCredentials } from '../container/appCredentials.js';
 import { appAlias } from '../container/runContainer.js';
+import { removeSidecars } from '../sidecars/sidecars.js';
 import { consoleWarn } from '../../utils/helper.js';
 import AppSettingsService from '../settings/AppSettingsService.js';
+import { announceAppState } from '../live/appState.js';
+import { appUserEmail } from '../model/appUser.js';
+import { candidateName } from '../container/containerNames.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file The installation backwards, and the record's own removal.
@@ -24,6 +29,13 @@ import AppSettingsService from '../settings/AppSettingsService.js';
  *
  * Removing is the separate second decision that the app is not wanted at all — and only ever for a
  * record that carries no installation. Its settings document goes with the record.
+ *
+ * A finished uninstall is announced with `app:state`. So is one that failed after the container
+ * step, because the container is gone then and open pages would keep a stale state.
+ *
+ * The sidecars and the network of the app go with the container. The named volumes stay: they hold
+ * data, and a reinstall finds it again. The consented sidecars and the choice of this host are
+ * forgotten with the consent.
  */
 
 export async function performUninstall(service: AppService, id: string): Promise<{ uninstalled: boolean }> {
@@ -36,10 +48,15 @@ export async function performUninstall(service: AppService, id: string): Promise
     const run = AppInstallDocumentService.getInstance();
     run.start(appHid, app.name, UNINSTALL_STEPS);
 
+    // Set once the container step ran: from then on a failure changed the app too.
+    let containerGone = false;
     const fail = (step: string, error: unknown): never => {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorMessage(error);
         run.setStep(appHid, step, 'failed', message);
         run.finish(appHid, 'failed', message);
+        if (containerGone) {
+            announceAppState(appHid);
+        }
         throw error;
     };
 
@@ -52,12 +69,15 @@ export async function performUninstall(service: AppService, id: string): Promise
             }
             // By name too, and the candidate leftover with it — whatever holds the alias goes.
             await service.containerRuntime.remove(alias).catch(() => undefined);
-            await service.containerRuntime.remove(`${alias}-next`).catch(() => undefined);
+            await service.containerRuntime.remove(candidateName(alias)).catch(() => undefined);
+            // After the app container: the network can only go once nothing is in it.
+            await removeSidecars(service, app, (message) => run.log(appHid, message));
             run.log(appHid, 'The image stays on the docker host — remove it there if nothing else uses it.');
         } else {
             run.log(appHid, 'External app — its process is not the core\'s to stop; its credentials are revoked below.');
         }
         run.setStep(appHid, 'container', 'done');
+        containerGone = true;
     } catch (error) {
         fail('container', error);
     }
@@ -75,7 +95,7 @@ export async function performUninstall(service: AppService, id: string): Promise
 
     run.setStep(appHid, 'access', 'running');
     try {
-        const revoked = await UserService.getInstance().revokeAppUserAccess(`${String(app.name)}@herp.app`);
+        const revoked = await UserService.getInstance().revokeAppUserAccess(appUserEmail(String(app.name)));
         run.log(appHid, revoked > 0
             ? `Revoked the access of ${revoked} app user(s): every api key they issued is gone and the `
                 + 'password is scrambled — user and role stay, so a reinstall keeps the same identity.'
@@ -101,6 +121,11 @@ export async function performUninstall(service: AppService, id: string): Promise
         updated.actAsUser = undefined;
         // So is the public api: a reinstall asks for it again.
         updated.publicApiPrefix = undefined;
+        // The sidecars were part of the consent, and their containers are gone.
+        updated.sidecars = undefined;
+        updated.volumes = undefined;
+        updated.sidecarsEnabled = undefined;
+        updated.sidecarContainers = undefined;
 
         const changed = current.schema.build(updated, current.values);
 
@@ -123,6 +148,7 @@ export async function performUninstall(service: AppService, id: string): Promise
     run.setStep(appHid, 'nodeTypes', 'done');
 
     run.finish(appHid, 'done');
+    announceAppState(appHid);
     return { uninstalled: true };
 }
 
@@ -130,7 +156,7 @@ export async function performUninstall(service: AppService, id: string): Promise
 /**
  * Take an app out of the list — only ever a record without an installation.
  *
- * The complement of {@link uninstallService}: uninstalling leaves the record so a reinstall is
+ * The complement of {@link uninstallApp}: uninstalling leaves the record so a reinstall is
  * cheap, and removing is the explicit second decision that it is not wanted at all. The config
  * record is soft-deleted the way every configuration is.
  */
@@ -150,7 +176,7 @@ export async function removeApp(service: AppService, id: string): Promise<void> 
     // them. Best-effort like the icon below: the record is already gone, and a document left
     // behind only waits to be deleted.
     await AppSettingsService.getInstance().removeApp(app).catch((e) =>
-        consoleWarn(`Removing the settings of "${app.name}" failed — its settings document stays: ${e instanceof Error ? e.message : String(e)}`));
+        consoleWarn(`Removing the settings of "${app.name}" failed — its settings document stays: ${errorMessage(e)}`));
 
     // The icon asset was the install's creation; with the record gone nothing references
     // it, and asset records have no garbage collection that would pick it up.

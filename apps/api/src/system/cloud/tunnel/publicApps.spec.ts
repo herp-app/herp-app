@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import type { ICloudFeatures } from 'herp-types/cloud';
 import { resolveCloudPublicApp } from './publicApps.js';
-import type { IPublicApiCandidate } from '../../apps/model/publicApiPrefix.js';
+import type { IPublicApiCandidate } from '../../apps/ingress/publicApiPrefix.js';
 
 /**
  * @file The tunnel's view of a public prefix: the installed app that holds it, by its safe name,

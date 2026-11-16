@@ -8,7 +8,7 @@ import SystemCountersCard from "../../sections/admin/system/SystemCountersCard";
 import SystemSecretsCard from "../../sections/admin/system/SystemSecretsCard";
 import AdminOnboardingCard from "../../sections/admin/dashboard/AdminOnboardingCard";
 import AdminInstallationCard from "../../sections/admin/dashboard/AdminInstallationCard";
-import AdminServicesCard from "../../sections/admin/dashboard/AdminServicesCard";
+import AdminAppsCard from "../../sections/admin/dashboard/AdminAppsCard";
 import AdminAppUpdatesCard from "../../sections/admin/dashboard/AdminAppUpdatesCard";
 import AdminWorkflowJobsCard from "../../sections/admin/dashboard/AdminWorkflowJobsCard";
 import AdminOpenTasksCard from "../../sections/admin/dashboard/AdminOpenTasksCard";
@@ -47,7 +47,7 @@ const DASHBOARD_SLOT_OVERRIDES: Record<string, Record<string, ReactNode>> = {
         onboarding: <AdminOnboardingCard />,
         installKpi: <AdminInstallationCard />,
         systemVersion: <SystemCoreCard />,
-        servicesHealth: <AdminServicesCard />,
+        servicesHealth: <AdminAppsCard />,
         appUpdates: <AdminAppUpdatesCard />,
         openTasks: <AdminOpenTasksCard />,
         workflowJobs: <AdminWorkflowJobsCard />,

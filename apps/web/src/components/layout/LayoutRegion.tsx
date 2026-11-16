@@ -1,8 +1,13 @@
 import type { ILayoutRegion } from 'herp-types';
 import { Box } from '@mui/material';
 import LayoutElement from './LayoutElement';
-import { getGap } from './LayoutUtils';
+import { getGap, gridTemplateColumnsOf } from './LayoutUtils';
 import HtmlComment from '../../utils/HtmlComment';
+
+/**
+ * @file A region of a layout: its elements as a stack, or as a grid with column shares. A grid
+ * column never grows past its share, so long content scrolls or wraps inside it.
+ */
 
 type Props = {
     region: ILayoutRegion;
@@ -17,7 +22,7 @@ export default function LayoutRegion({ region, slotMap }: Props) {
         return (
             <Box sx={{
                 display: 'grid',
-                gridTemplateColumns: region.columns.map(c => `${c.span}fr`).join(' '),
+                gridTemplateColumns: gridTemplateColumnsOf(region.columns),
                 gap,
             }}>
                 <HtmlComment text={`REGION: grid ${region.columns.length} col(s)`} />

@@ -4,7 +4,7 @@ import CoreUpdateService from './CoreUpdateService.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import CoreUpdateJournal from './CoreUpdateJournal.js';
 import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../apps/runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../test/FakeContainerRuntime.js';
 import { ContainerState } from '../apps/runtime/ContainerRuntime.js';
 import AppService from '../apps/AppService.js';
 import AppError from '../apps/AppError.js';

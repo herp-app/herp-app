@@ -3,13 +3,13 @@
   "version": "1.2.0",
   "type": "module",
   "description": "",
-  "main": "./lib/HerpApp.js",
-  "types": "./lib/HerpApp.d.ts",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
   "exports": {
     ".": {
-      "types": "./lib/HerpApp.d.ts",
-      "import": "./lib/HerpApp.js",
-      "require": "./lib/HerpApp.js"
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "require": "./lib/index.js"
     },
     "./ui": {
       "types": "./lib/ui/index.d.ts",

@@ -7,7 +7,8 @@ import useLiveQueryRefresh, { configFamiliesOf, contentQueryKeyOf } from "./useL
  * @file Unit tests of the live refresh: a content event's hid maps to the key prefix
  * `useContentById` caches the record under, anything else maps to nothing; a config event refetches
  * the query families of exactly its type's CONFIG_TYPES row, pinned here against the lists the hook
- * once spelled out by hand, in that order, and only for a create, update or delete.
+ * once spelled out by hand, in that order, and only for a create, update or delete. An `app:state`
+ * event refreshes the queries of the app it names through `refreshAppQueries`.
  */
 
 type LogListener = (event: IEventLog) => void;
@@ -29,6 +30,8 @@ const socket = vi.hoisted(() => {
 const refetchQueries = vi.hoisted(() => vi.fn<(filters: IRefetchFilters) => void>());
 vi.mock("../utils/socket/useSocketConnection", () => ({ default: () => [socket] }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ refetchQueries }) }));
+const refreshAppQueries = vi.hoisted(() => vi.fn<(appId: string) => Promise<void>>(async () => undefined));
+vi.mock("../sections/admin/apps/shared/appQueries", () => ({ refreshAppQueries }));
 
 const FIELD_CONSUMERS = ["/entities", "/fields", "/forms", "/displays", "/views"];
 
@@ -128,6 +131,15 @@ describe("useLiveQueryRefresh", () => {
     it("ignores any other action", () => {
         expect(refetchedBy(["timeline", "masterdata", "a"], "refresh")).toEqual([]);
         expect(refetchedBy(["display", "masterdata", "a"], "refresh")).toEqual([]);
+    });
+
+    it("refreshes the app queries of the app an app:state event names, and nothing on app:update", () => {
+        refreshAppQueries.mockClear();
+        deliver(["app", "App.6ad1f91a263e2425334ab833"], "state", { content: "App.6ad1f91a263e2425334ab833" });
+        deliver(["app", "App.6ad1f91a263e2425334ab833"], "update", { content: "App.6ad1f91a263e2425334ab833" });
+        deliver(["app", "App.6ad1f91a263e2425334ab834"], "state");
+
+        expect(refreshAppQueries.mock.calls).toEqual([["App.6ad1f91a263e2425334ab833"]]);
     });
 
     it("refetches only a record's queries on its content update", () => {

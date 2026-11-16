@@ -8,10 +8,10 @@ import type { IAppFile } from 'herp-types/app';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord as makeDeployedRecord, installedApp,
     isolateAppService, packageImage, registerOnCandidate as candidateReports, registration, setupApps,
-    stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, writeCredentialsFile as writeCredentials,
+    stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, watchAppStates, writeCredentialsFile as writeCredentials,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
-import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../../test/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
@@ -28,13 +28,22 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
 import type { IValues } from '../../fields/BaseCollection.js';
 import { declaredSettingsSchema } from '../settings/settingsSchema.js';
+import AppInstallDocumentService from '../live/AppInstallDocument.js';
+import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
+import ContentGenerator from '../../../../test/ContentGenerator.js';
+import type { IPermission } from '../../permissions/Permission.js';
 
 /**
  * @file Spec of applying an update: review selection, candidate gate and swap, the icon and
  * settings schema carried with the new version — the schema in force only once the candidate has
  * proven itself, taken from an external app's endpoint manifest, and refusing the update before
  * any write when this core cannot use it — and the grant to act as the user, which follows the
- * reviewed version.
+ * reviewed version. A finished update, a swap that lost the old container and a failure after the
+ * swap tell the browser with `app:state`. A candidate that fails changes nothing and sends nothing.
+ * The last tests hold the steps of the run document: a failing step is marked with its message, a
+ * missing app user and a failing migration stop the update before the configuration, the role and
+ * the avatar of the app user follow the new version, a broken gate or swap leaves the record with
+ * what really runs, and a finished update drops the cached pending answer and registers node types.
  */
 
 /**
@@ -62,6 +71,7 @@ describe('applying an update', () => {
     const installed = () => installedApp(runtime);
 
     stubInstallUsers(test);
+    const appStates = watchAppStates();
 
     /** The nested helpers the tests below were written against, bound to this block's runtime. */
     const deployedRecord = () => makeDeployedRecord(runtime);
@@ -168,6 +178,53 @@ describe('applying an update', () => {
         });
         expect(values.updateChecksum).toBeUndefined();
         expect(runtime.getContainer(String(values.containerId))?.spec.name).toBe('shipping-svc');
+    });
+
+    it('announces the finished update with app:state, after the swap', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+
+        await app.updateApp(id);
+
+        expect(appStates()).toEqual([id]);
+    });
+
+    it('announces a swap that lost the old container, but not a failed candidate', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+
+        nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, updateConfirmTimeoutMs: 400 });
+        await expect(app.updateApp(id)).rejects.toThrow(/never reported itself/);
+        expect(appStates()).toEqual([]);
+
+        nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, updateConfirmTimeoutMs: 3000 });
+        registerOnCandidate(app, '1.4.0');
+        const candidateRun = runtime.run.bind(runtime);
+        runtime.run = async (spec) => {
+            if (!spec.name.endsWith('-next')) {
+                throw new AppError('runtimeError', 'no disk left');
+            }
+            return candidateRun(spec);
+        };
+        await expect(app.updateApp(id)).rejects.toThrow('no disk left');
+
+        expect(appStates()).toEqual([id]);
+    });
+
+    // The new container already runs when the record fails, so open pages must hear of it.
+    it('announces an update that failed after the swap', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        test.spy(app, 'recordVersion').mockImplementation(async () => { throw new Error('the disk is full'); });
+
+        await expect(app.updateApp(id)).rejects.toThrow('the disk is full');
+
+        expect(appStates()).toEqual([id]);
     });
 
     // The ask to act as the user is part of what the operator reviews for the new version, and
@@ -325,7 +382,7 @@ describe('applying an update', () => {
 
     it('refuses an update whose settings block this core cannot use, before anything is written', async () => {
         const { app, id } = await installed();
-        packaged({ version: '1.4.0', settings: { fields: { token: { fieldType: 'secret' } } } });
+        packaged({ version: '1.4.0', settings: { fields: { token: { fieldType: 'password' } } } });
         await app.getUpdateInfo(id);
         const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
         const runs = runtime.calls.filter((call) => call.op === 'run').length;
@@ -447,5 +504,346 @@ describe('applying an update', () => {
         readUser.mockRestore();
         writeUser.mockRestore();
         removeAsset.mockRestore();
+    });
+
+    /** The live run document of the last update of this app. */
+    const runOf = (id: string) => AppInstallDocumentService.getInstance().getRun(id);
+    const stepOf = (id: string, key: string) => runOf(id)?.steps.find((step) => step.key === key);
+
+    /** One migration for 1.4.0 that names no entity, so the validation has nothing to look up. */
+    const MIGRATION_1_4_0: IAppFile = {
+        name: '0001__weight.migration.yml',
+        content: 'bundle: shipping\nversion: 1.4.0\nlabel: Add the weight\noperations:\n  - action: ensureField\n    params: { name: weight, bundle: shipping }\n',
+    };
+
+    /** A bundle and one menu the new version delivers, so the configuration step has something to apply. */
+    const DELIVERED_BUNDLE = { type: 'bundle', _hid: 'Bundle.60225c7f7b6d3248e45a5f00', name: 'shipping', label: 'Shipping' };
+    const DELIVERED_MENU = {
+        type: 'menu', _hid: 'Menu.5e46457051e6aab371ec0a01', bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+        name: 'parcels', label: 'Parcels', action: { custom: 'parcels' },
+    };
+
+    // A version may move the folder it keeps its configuration in. The record follows it before
+    // the containers start, because the mount of the credentials is taken from the record.
+    it('takes the new configuration folder on the record and mounts it into the new containers', async () => {
+        const { app, id } = await installed();
+        expect(app.getAppById(id).values.configurationPath).toBe(`${WORKDIR}/configuration`);
+        packaged({ version: '1.4.0', paths: { configuration: 'etc' } });
+        await app.getUpdateInfo(id);
+        const mounts: Array<{ name: string; path?: string }> = [];
+        const run = runtime.run.bind(runtime);
+        runtime.run = async (spec: ContainerSpec) => {
+            mounts.push({ name: spec.name, path: spec.configMount?.containerPath });
+            return run(spec);
+        };
+        registerOnCandidate(app, '1.4.0');
+
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        const values = app.getAppById(id).values;
+        expect(values.configurationPath).toBe(`${WORKDIR}/etc`);
+        expect(mounts).toEqual([
+            { name: 'shipping-svc-next', path: `${WORKDIR}/etc` },
+            { name: 'shipping-svc', path: `${WORKDIR}/etc` },
+        ]);
+        expect(runtime.getContainer(String(values.containerId))?.spec.configMount?.containerPath).toBe(`${WORKDIR}/etc`);
+    });
+
+    // The run document is what the operator sees. A step that broke must say so, with the reason.
+    it('marks the step that broke as failed in the run document, with the message', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        test.mocks.UserService.setAppRolePermissions.mockImplementation(async () => { throw new Error('the role is locked'); });
+
+        await expect(app.updateApp(id)).rejects.toThrow('the role is locked');
+
+        expect(runOf(id)).toMatchObject({ status: 'failed', error: 'the role is locked' });
+        expect(stepOf(id, 'permissions')).toMatchObject({ status: 'failed', error: 'the role is locked' });
+        expect(stepOf(id, 'configuration')?.status).toBe('done');
+        expect(stepOf(id, 'candidate')?.status).toBe('pending');
+    });
+
+    // The permissions step needs the app user and runs after the migrations and the configuration.
+    // So an app whose user is gone is refused in the validation, before anything is applied.
+    it('refuses the update of an app whose user is gone, before a migration or the configuration is applied', async () => {
+        const tracker = trackerStub();
+        try {
+            const { app, id } = await installed();
+            packaged({ version: '1.4.0', configurations: [DELIVERED_BUNDLE, DELIVERED_MENU] }, { migrations: [MIGRATION_1_4_0] });
+            test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+            const applied = test.spy(MigrationService.getInstance(), 'applyConfigurationOperations').mockImplementation(async () => undefined);
+            await app.getUpdateInfo(id);
+            test.mocks.UserService.hasUserWithEmail.mockImplementation(async () => false);
+            const names: Array<string> = [];
+            const run = runtime.run.bind(runtime);
+            runtime.run = async (spec: ContainerSpec) => {
+                names.push(spec.name);
+                return run(spec);
+            };
+            registerOnCandidate(app, '1.4.0');
+
+            await expect(app.updateApp(id)).rejects.toThrow('The app user shipping-svc@herp.app does not exist');
+
+            expect(test.mocks.UserService.hasUserWithEmail).toHaveBeenCalledWith('shipping-svc@herp.app');
+            expect(stepOf(id, 'validation')?.status).toBe('failed');
+            expect(stepOf(id, 'validation')?.error).toContain('has to be reinstalled before it can be updated');
+            expect(stepOf(id, 'migrations')?.status).toBe('pending');
+            expect(stepOf(id, 'configuration')?.status).toBe('pending');
+            expect(test.mocks.MigrationService.createAndApplyMigration).not.toHaveBeenCalled();
+            expect(applied).not.toHaveBeenCalled();
+            expect(test.mocks.UserService.setAppRolePermissions).not.toHaveBeenCalled();
+            expect(names).toEqual([]);
+            expect(app.getAppById(id).values.installedVersion).toBe('1.0.0');
+        } finally {
+            tracker.restore();
+        }
+    });
+
+    // The role of the app user follows the reviewed package. The real role write runs here, only
+    // the user and the role record behind it are played.
+    it('gives the role of the app user the permissions of the new version, and says so in the run log', async () => {
+        const roleHid = 'Content__system__roles.5e46457051e6aab371ec0b01';
+        const parcels: IPermission = { label: 'Parcels', type: 'allow', schema: 'Content__shipping__parcel', actions: ['read'] };
+        const menu: IPermission = { label: 'Menu', schema: 'Menu', actions: ['read'], type: 'allow' };
+        const messagesOf = (id: string): Array<string> => (runOf(id)?.log ?? []).map((entry) => entry.message);
+
+        test.mocks.UserService.setAppRolePermissions.mockRestore();
+        test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId('Content__system__users.5e46457051e6aab371ec0044'), roles: [roleHid], values: { userType: ['app'] } } as unknown as User),
+        );
+        let recorded: Array<IPermission> = [menu];
+        const readRole = test.spy(ContentService.getInstance(), 'getByNameAndId').mockImplementation(
+            async () => ({ values: { ...ContentGenerator.users.role(recorded), _hid: roleHid, type: 'app' } } as unknown as Awaited<ReturnType<ContentService['getByNameAndId']>>),
+        );
+        const writeRole = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+            async (contentId, content) => content,
+        );
+
+        // The new version asks for one more permission: the role is written.
+        const first = await installed();
+        packaged({ version: '1.4.0', permissions: [parcels] });
+        await first.app.getUpdateInfo(first.id);
+        registerOnCandidate(first.app, '1.4.0');
+        await expect(first.app.updateApp(first.id)).resolves.toMatchObject({ updated: true });
+
+        expect(readRole).toHaveBeenCalledWith({ bundle: 'system', entity: 'roles', id: roleHid });
+        expect(writeRole).toHaveBeenCalledTimes(1);
+        expect(writeRole.mock.calls[0][0]).toBe(roleHid);
+        const written = writeRole.mock.calls[0][1] as { values: { permissions: Array<IPermission> } };
+        expect(written.values.permissions).toMatchObject([menu, parcels]);
+        expect(messagesOf(first.id)).toContain('App permissions updated.');
+        expect(messagesOf(first.id)).not.toContain('App permissions unchanged.');
+        expect(stepOf(first.id, 'permissions')?.status).toBe('done');
+
+        // The role already holds what the new version asks for: nothing is written.
+        recorded = [menu, parcels];
+        writeRole.mockClear();
+        const second = await installed();
+        packaged({ version: '1.4.0', permissions: [parcels] });
+        await second.app.getUpdateInfo(second.id);
+        registerOnCandidate(second.app, '1.4.0');
+        await expect(second.app.updateApp(second.id)).resolves.toMatchObject({ updated: true });
+
+        expect(writeRole).not.toHaveBeenCalled();
+        expect(messagesOf(second.id)).toContain('App permissions unchanged.');
+        expect(messagesOf(second.id)).not.toContain('App permissions updated.');
+    });
+
+    // The "never reported" path removes the candidate itself. A gate that breaks with an error
+    // while it waits must not leave the candidate running next to the old container.
+    it('removes the candidate container when the gate breaks with an error after the candidate started', async () => {
+        const { app, id } = await installed();
+        const old = await runtime.run({ image: IMAGE, name: 'shipping-svc' });
+        app.getAppById(id).values.containerId = old.containerId;
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        // The gate asks for the time of the report once the record shows the new version.
+        test.spy(app, 'lastRegistrationAt').mockImplementation(() => { throw new Error('the record cannot be read'); });
+
+        await expect(app.updateApp(id)).rejects.toThrow('the record cannot be read');
+
+        expect(runtime.calls.filter((call) => call.op === 'run')).toHaveLength(2);
+        await expect(runtime.inspect('shipping-svc-next')).rejects.toThrow(/No such container/);
+        expect(stepOf(id, 'candidate')).toMatchObject({ status: 'failed', error: 'the record cannot be read' });
+        expect(stepOf(id, 'swap')?.status).toBe('pending');
+        // The old container was not touched.
+        expect(runtime.getContainer(old.containerId)?.state).toBe('running');
+        expect(app.getAppById(id).values.containerId).toBe(old.containerId);
+        expect(app.getAppById(id).values.installedVersion).toBe('1.0.0');
+    });
+
+    // The swap removed the old container and the new one did not start. A dead id on the record
+    // would make every later start, stop and state call fail.
+    it('records that no container is left when the swap removed the old one and the new one did not start', async () => {
+        const { app, id } = await installed();
+        const old = await runtime.run({ image: IMAGE, name: 'shipping-svc' });
+        await app.writeApp(app.requireAppById(id), { containerId: old.containerId, containerStatus: 'running' });
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        const candidateRun = runtime.run.bind(runtime);
+        runtime.run = async (spec: ContainerSpec) => {
+            if (!spec.name.endsWith('-next')) {
+                throw new AppError('runtimeError', 'no disk left');
+            }
+            return candidateRun(spec);
+        };
+
+        await expect(app.updateApp(id)).rejects.toThrow('no disk left');
+
+        expect(runtime.getContainer(old.containerId)).toBeUndefined();
+        const values = app.getAppById(id).values;
+        expect(String(values.containerId ?? '')).toBe('');
+        expect(values.containerStatus).toBe('removed');
+        expect(stepOf(id, 'swap')).toMatchObject({ status: 'failed', error: 'no disk left' });
+        // The version fields are written last, so the update can be tried again.
+        expect(values.installedVersion).toBe('1.0.0');
+    });
+
+    // The swap failed before it removed anything, so the old container still serves. The record
+    // takes the container that really runs under the name of the app, not the id it held.
+    it('records the container that still runs when the swap could not remove the old one', async () => {
+        const { app, id } = await installed();
+        const old = await runtime.run({ image: IMAGE, name: 'shipping-svc' });
+        await app.writeApp(app.requireAppById(id), { containerId: 'container-of-another-day', containerStatus: 'exited' });
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        const candidateRun = runtime.run.bind(runtime);
+        runtime.run = async (spec: ContainerSpec) => {
+            if (!spec.name.endsWith('-next')) {
+                throw new AppError('runtimeError', 'the name shipping-svc is already in use');
+            }
+            return candidateRun(spec);
+        };
+        const remove = runtime.remove.bind(runtime);
+        runtime.remove = async (handle: string) => {
+            if (handle === old.containerId || handle === 'shipping-svc') {
+                throw new AppError('runtimeError', 'the container is busy');
+            }
+            return remove(handle);
+        };
+
+        await expect(app.updateApp(id)).rejects.toThrow('the name shipping-svc is already in use');
+
+        const values = app.getAppById(id).values;
+        expect(values.containerId).toBe(old.containerId);
+        expect(values.containerStatus).toBe('running');
+        expect(values.installedVersion).toBe('1.0.0');
+    });
+
+    // The app user is the face of the app in comments and audit trails. It shows the icon the
+    // new version ships.
+    it('points the avatar of the app user at the icon the new version ships', async () => {
+        const { app, id } = await installed();
+        const iconHid = 'Content__system__assets.5e46457051e6aab371ec0003';
+        const userHid = 'Content__system__users.5e46457051e6aab371ec0045';
+        app.getAppById(id).values.icon = iconHid;
+        packaged({ version: '1.4.0' }, {
+            'icon.svg': [{ name: 'icon.svg', content: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="2"/></svg>' }],
+        });
+
+        test.spy(AssetService.getInstance(), 'storeBlob').mockImplementation(
+            async () => ({ key: 'blob-key-b', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key-b' }),
+        );
+        // The user has no avatar yet.
+        test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId(userHid), values: {
+                email: 'shipping-svc@herp.app',
+                username: 'shipping-svc',
+                realName: 'Shipping',
+                language: 'en',
+                roles: [],
+                userType: ['app'],
+            } } as unknown as User),
+        );
+        test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(
+            async () => ({ values: { blob: { key: 'blob-key-a' } } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>),
+        );
+        const write = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+            async (contentId, content) => content,
+        );
+
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        const userWrites = write.mock.calls.filter(([contentId]) => contentId === userHid);
+        expect(userWrites).toHaveLength(1);
+        const rewritten = userWrites[0][1] as { values: { avatar?: unknown } };
+        expect(String(rewritten.values.avatar)).toBe(iconHid);
+        expect(String(app.getAppById(id).values.icon)).toBe(iconHid);
+    });
+
+    // The list of the apps asks for the pending updates and keeps the answer for a while. A
+    // finished update drops that answer, or the badge would still offer the update just applied.
+    it('no longer lists the app as pending after the update, even when the answer was cached before', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        expect((await app.getPendingUpdates()).updates).toEqual([{ appHid: id, version: '1.4.0' }]);
+
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect((await app.getPendingUpdates()).updates).toEqual([]);
+    });
+
+    // The node types are read from the installed apps. The last step registers them when the new
+    // version is on the record, not only when the candidate reported its endpoints.
+    it('registers the node types in its last step, once the new version is on the record', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        const seen: Array<{ installedVersion: string; step?: string }> = [];
+        const nodeTypes = jest.spyOn(NodeTypeService.getInstance(), 'registerAppNodeTypes').mockImplementation(() => {
+            seen.push({ installedVersion: String(app.getAppById(id).values.installedVersion), step: stepOf(id, 'nodeTypes')?.status });
+        });
+
+        try {
+            await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+        } finally {
+            nodeTypes.mockRestore();
+        }
+
+        expect(seen[seen.length - 1]).toEqual({ installedVersion: '1.4.0', step: 'running' });
+        expect(stepOf(id, 'nodeTypes')?.status).toBe('done');
+        expect(runOf(id)?.status).toBe('done');
+    });
+
+    // Migrations first, configuration second. A migration that fails stops the update there: the
+    // configuration of the new version is not laid over a half moved installation.
+    it('stops at a failing migration and never applies the configuration', async () => {
+        const tracker = trackerStub();
+        try {
+            const { app, id } = await installed();
+            packaged({ version: '1.4.0', configurations: [DELIVERED_BUNDLE, DELIVERED_MENU] }, { migrations: [MIGRATION_1_4_0] });
+            test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+            const applied = test.spy(MigrationService.getInstance(), 'applyConfigurationOperations').mockImplementation(async () => undefined);
+            await app.getUpdateInfo(id);
+            test.mocks.MigrationService.createAndApplyMigration.mockImplementation(async () => { throw new Error('the collection is locked'); });
+            registerOnCandidate(app, '1.4.0');
+
+            await expect(app.updateApp(id)).rejects.toThrow(/Add the weight \(1\.4\.0\): the collection is locked/);
+
+            expect(test.mocks.MigrationService.createAndApplyMigration).toHaveBeenCalledTimes(1);
+            expect(runOf(id)?.status).toBe('failed');
+            expect(runOf(id)?.error).toContain('the collection is locked');
+            expect(stepOf(id, 'validation')?.status).toBe('done');
+            expect(stepOf(id, 'migrations')?.status).toBe('failed');
+            expect(stepOf(id, 'migrations')?.error).toContain('the collection is locked');
+            expect(stepOf(id, 'configuration')?.status).toBe('pending');
+            expect(applied).not.toHaveBeenCalled();
+            expect(test.mocks.UserService.setAppRolePermissions).not.toHaveBeenCalled();
+            expect(runtime.calls.filter((call) => call.op === 'run')).toHaveLength(0);
+            // The installed version did not move, so the update stays pending and can be tried again.
+            expect(app.getAppById(id).values.installedVersion).toBe('1.0.0');
+            expect(await app.getPendingUpdate(id)).toEqual({ version: '1.4.0' });
+        } finally {
+            tracker.restore();
+        }
     });
 });

@@ -4,9 +4,9 @@ import type App from '../model/App.js';
 import AppSchema from '../model/AppSchema.js';
 import AppError from '../AppError.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
-import { persistApp } from '../model/appInstance.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import _ from 'lodash';
+import { appUserEmail } from '../model/appUser.js';
 
 /** What an app is allowed to change about itself by registering again. Everything outside this
  *  list belongs to the operator or to the core's own bookkeeping. */
@@ -31,9 +31,13 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  * core already knows, whatever bundle it names.
  *
  * Settings are never a registration's: the core takes an app's settings schema from its package
- * when the app is installed, updated or redeployed.
+ * when the app is installed, updated or redeployed. Sidecars and their containers are never a
+ * registration's either.
  *
  * An installed app has an api key, so from then on it has to sign its registration with it.
+ *
+ * The record is written through `service.persistRecord`, so the install mark of an install that
+ * is still running does not reach the disk with a registration.
  */
 
 /**
@@ -84,6 +88,12 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
     schema.forbidField("publicApiPrefix");
     // The core reads it from the app's package, never from what a process says about itself.
     schema.forbidField("settingsSchema");
+    // The sidecars are the operator's consent and their containers are the core's. An app that
+    // could claim them would run images nobody agreed to.
+    schema.forbidField("sidecars");
+    schema.forbidField("volumes");
+    schema.forbidField("sidecarsEnabled");
+    schema.forbidField("sidecarContainers");
 
     const newApp = schema.build(appConfiguration);
 
@@ -114,7 +124,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
         // review arms — and the app could not be installed before it registered a second time.
         const stored = new AppSchema().build(newApp.values);
         service.allApps.push(stored);
-        await persistApp(stored.values);
+        await service.persistRecord(stored.values);
         return stored;
     }
 
@@ -124,7 +134,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
     // signature anybody who reaches this endpoint could move the app to another host, so the
     // core would send node calls, its users' requests and acting tokens there, or change the
     // node paths the core calls.
-    if (existing.values.installed && signedBy !== `${existing.values.name}@herp.app`) {
+    if (existing.values.installed && signedBy !== appUserEmail(existing.values.name)) {
         throw new AppError('unauthorized', `"${existing.values.name}" is installed: it can only register again signed with its own api key.`);
     }
 
@@ -155,7 +165,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
 
     const updatedApp = new AppSchema().build(refreshed, existing.values);
     service.allApps[existingAppArrayIndex] = updatedApp;
-    await persistApp(updatedApp.values);
+    await service.persistRecord(updatedApp.values);
     // When this registration ARRIVED — the candidate gate only trusts reports newer than the
     // candidate's start, not a version a deployed record already carried.
     service.noteRegistration(updatedApp._hid.toString(), Date.now());

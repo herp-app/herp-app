@@ -1,17 +1,18 @@
 import { configTypeInfo, defineConfigType } from "../../configTypes/defineConfigType.js";
 
 /**
- * @file AppInstance as a registered configuration type: where this installation runs an
- * app, filed beside the app record as `system/apps/<name>.appInstance.yml` (gitignored) and written
- * by AppService alone through ConfigurationDAO (`dao`, read through ConfigurationService like the
- * record). Its hid is derived from the app's (appOwnedHid). Linkable, capture and folder come from
- * its herp-types CONFIG_TYPES row: `"server"` — server code resolves an instance hid through
- * `Resolver.resolveServer`, `resolve` refuses it, so no output ever carries one; `"never"` — a
- * capture skips it and an app may not ship one (validateAppConfigurations). Never
- * cached by the Resolver (`dao`): the lookup is computed from AppService's loaded apps
- * on every call, so it follows every registration, install, update and removal. Loaded with the app
- * records (LIFECYCLE_OWNERS: app); no lifecycle slot. Pure: the schema class and AppService are
- * reached lazily.
+ * @file Registers the app instance as a configuration type. The instance says where this
+ * installation runs an app (host, container, ports). Its file is
+ * `system/apps/<name>.appInstance.yml`, next to the app record, and it is gitignored.
+ *
+ * - Written only by AppService through ConfigurationDAO. Its hid is derived from the hid of the
+ *   app (appOwnedHid).
+ * - Only server code can resolve it (`Resolver.resolveServer`). `resolve` refuses it, so no output
+ *   carries an instance.
+ * - Never captured, and an app may not ship one (validateAppConfigurations).
+ * - Not cached by the Resolver: every lookup is computed from the apps AppService holds now.
+ * - Loaded together with the app records (LIFECYCLE_OWNERS: app).
+ * - The schema class and AppService are imported only when they are needed.
  */
 
 export const appInstanceConfigType = defineConfigType({

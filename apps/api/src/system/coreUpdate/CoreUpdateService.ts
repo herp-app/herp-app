@@ -9,8 +9,8 @@ import type { IAppInstallation } from '../apps/AppService.js';
 import { readFromImage, readManifestFromImage } from '../apps/package/installationSource.js';
 import { selectMigrations } from '../apps/configuration/applyAppMigrations.js';
 import { selectReleases } from '../apps/package/appReleases.js';
-import { internalApiAddress } from '../apps/package/appCredentials.js';
-import AppInstallDocumentService, { CORE_UPDATE_STEPS } from '../apps/model/AppInstallDocument.js';
+import { internalApiAddress } from '../apps/container/appCredentials.js';
+import AppInstallDocumentService, { CORE_UPDATE_STEPS } from '../apps/live/AppInstallDocument.js';
 import AppError from '../apps/AppError.js';
 // Deferred use only (called inside methods) — the import cycle
 // AppService → CoreUpdateService is safe at module evaluation time.
