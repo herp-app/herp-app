@@ -61,9 +61,9 @@ header buttons, the scan help) shows on iOS 26 and later only, when the glass AP
 runtime and Reduce Transparency is off; the app waits for that answer before its first screen.
 Android and older iOS keep the solid dark surfaces.
 
-`APP_VARIANT=development` builds "herp dev" (`app.herp.mobile.dev`), which allows cleartext http
+`APP_VARIANT=development` builds "herp dev" (`app.herp.mobileapp.dev`), which allows cleartext http
 and local networking so the phone can reach a dev herp (`http://<LAN-IP>:5050/api`) and Metro.
-Without it the build is "herp" (`app.herp.mobile`) and is https-only. Both ids are placeholders.
+Without it the build is "herp" (`app.herp.mobileapp`) and is https-only.
 
 ### iOS: free personal team
 
@@ -98,7 +98,7 @@ works once that CA is installed on the phone.
 
 ## Release builds (TestFlight)
 
-The release variant ("herp", `app.herp.mobile`, https only) is built with EAS (`eas.json`, profile
+The release variant ("herp", `app.herp.mobileapp`, https only) is built with EAS (`eas.json`, profile
 `production`) and uploaded to App Store Connect. Build numbers are kept by EAS (`appVersionSource:
 remote`, `autoIncrement`); the marketing version is `version` in `app.config.ts`.
 

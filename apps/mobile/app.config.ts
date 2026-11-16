@@ -8,12 +8,12 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 
 /**
  * Build variants:
- * - `APP_VARIANT=development`: "herp dev", id app.herp.mobile.dev, local networking / cleartext allowed.
- * - anything else: "herp", id app.herp.mobile, https only (the release build, eas.json `production`).
+ * - `APP_VARIANT=development`: "herp dev", id app.herp.mobileapp.dev, local networking / cleartext allowed.
+ * - anything else: "herp", id app.herp.mobileapp, https only (the release build, eas.json `production`).
  */
 const IS_DEV_VARIANT = process.env.APP_VARIANT === "development";
 
-const APP_ID = IS_DEV_VARIANT ? "app.herp.mobile.dev" : "app.herp.mobile";
+const APP_ID = IS_DEV_VARIANT ? "app.herp.mobileapp.dev" : "app.herp.mobileapp";
 const APP_NAME = IS_DEV_VARIANT ? "herp dev" : "herp";
 const BACKGROUND = "#000000";
 

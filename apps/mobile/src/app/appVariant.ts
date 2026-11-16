@@ -7,7 +7,7 @@ import * as Application from "expo-application";
 
 /**
  * Build variant at runtime. `APP_VARIANT=development` builds use the `.dev` application
- * id (`app.herp.mobile.dev`, or a locally changed id that keeps the suffix); only they may talk to
+ * id (`app.herp.mobileapp.dev`, or a locally changed id that keeps the suffix); only they may talk to
  * an http server. Release builds are https-only, which ATS and the network security config also
  * enforce natively.
  */
