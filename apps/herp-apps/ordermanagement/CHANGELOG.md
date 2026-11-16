@@ -1,5 +1,24 @@
 # herp-app-ordermanagement
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [61e0081]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [66a8734]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [5cee604]
+- Updated dependencies [3cbb3ea]
+- Updated dependencies [3cbb3ea]
+  - herp-types@0.1.0
+  - herp-app@1.3.0
+  - herp-connect@1.2.0
+  - herp-widget@1.0.2
+
 ## 0.2.3
 
 ### Patch Changes

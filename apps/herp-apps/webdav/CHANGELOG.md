@@ -1,5 +1,14 @@
 # herp-app-webdav
 
+## 1.0.5
+
+### Patch Changes
+
+- Updated dependencies [a5885f0]
+- Updated dependencies [3cbb3ea]
+- Updated dependencies [3cbb3ea]
+  - herp-app@1.3.0
+
 ## 1.0.4
 
 ### Patch Changes
