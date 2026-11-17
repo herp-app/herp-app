@@ -32,11 +32,14 @@ import { getEntityFormOverrides } from "./entityFormOverrides";
 import { useRevealOnce } from "../../components/forms/SensitiveValueRevealDialog";
 import { recordCapabilities, useReadOnlyFields } from "../../components/forms/readOnlyFields";
 import { useEmbeddedSection } from "../../ui/section/EmbeddedSection";
+import { refetchSettled } from "../../utils/refetchSettled";
 
 /**
  * @file The form page of a menu: create or edit a record with the form's layout, save, "Save &
  * Back", the form's own actions, prefill, out-of-sync reload and read-only states. Embedded in
  * another page (a list + detail pane) it leaves "Save & Back" out — back would leave that page.
+ * The reload after a save waits for a fetch that really finished, also when a live refresh
+ * cancels it, so the form re-seeds from the saved values.
  */
 
 type Props = {
@@ -117,8 +120,17 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     let [searchParams] = useSearchParams();
 
     // Refetch server values and re-seed the form atoms (discards local edits).
+    // refetchSettled waits for a fetch that really finished. The live refresh of the
+    // content:update event of a save can cancel our fetch, and then a plain refetch
+    // comes back with the old values.
     const triggerReload = async () => {
-        await reloadValues();
+        const reloaded = await refetchSettled(reloadValues);
+        // Still fetching means every fetch we joined was cancelled again, so the data is still
+        // the old one. Then the form keeps the values it has now. After a save these are the
+        // values that were just sent.
+        if (reloaded.isFetching) {
+            return;
+        }
         setResetSignal(s => s + 1);
         setIsOutOfSync(false);
     };
