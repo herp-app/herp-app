@@ -1,0 +1,324 @@
+{
+  "src/adapters/FileAdapter.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/adapters/MongoAdapter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/adapters/StorageAdapter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/api/rest/general/errorHandling.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/api/rest/plugins/devUiProxy.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/api/rest/plugins/tenant.ts": {
+    "herp/no-module-state": {
+      "count": 2
+    }
+  },
+  "src/api/websocket/NamespaceSocket.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/api/websocket/namespaces/EventsNamespace.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/api/websocket/namespaces/FormCollaborationNamespace.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 12
+    }
+  },
+  "src/api/websocket/namespaces/NotificationsNamespace.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/api/websocket/namespaces/SystemLogMessagesNamespace.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/database.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "herp/no-module-state": {
+      "count": 1
+    }
+  },
+  "src/index.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/resolvers/CommentResolver.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 10
+    }
+  },
+  "src/resolvers/CommentResolver.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/resolvers/ContentResolver.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/resolvers/ContentResolver.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/resolvers/ContextResolver.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/resolvers/DisplayResolver.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/resolvers/FormResolver.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/resolvers/NotificationResolver.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 13
+    }
+  },
+  "src/resolvers/VersionResolver.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/system/apps/AppService.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/system/apps/model/appInstance.ts": {
+    "herp/no-module-state": {
+      "count": 1
+    }
+  },
+  "src/system/configTypes/ConfigStore.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/configurations/ConfigurationDAO.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/configurations/ConfigurationDAO.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/contexts/ContextService.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/coreUpdate/CoreUpdateService.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/system/fields/fieldServiceAccessor.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "herp/no-module-state": {
+      "count": 1
+    }
+  },
+  "src/system/filters/FilterSchema.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/forms/FormService.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/formsCollaboration/FormCollaborationDataSchema.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/system/formsCollaboration/FormCollaborationUser.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/layout/Layout.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/layout/LayoutSchema.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/system/layout/LayoutService.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/lists/listServiceAccessor.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "herp/no-module-state": {
+      "count": 1
+    }
+  },
+  "src/system/migrations/ConfigMigrationAdapter.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/migrations/MigrationLoader.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/migrations/MigrationService.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/migrations/configOperations/helpers.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/migrations/configOperations/types.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/notifications/MentionNotificationService.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 10
+    }
+  },
+  "src/system/resolver/Resolver.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 10
+    }
+  },
+  "src/system/schemas/SchemaStarter.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/system/schemas/SchemaUtils.cycleGuard.spec.ts": {
+    "no-bitwise": {
+      "count": 12
+    }
+  },
+  "src/system/schemas/SchemaUtils.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/schemas/SchemaUtils.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/system/search/SearchEngineFactory.ts": {
+    "herp/no-module-state": {
+      "count": 1
+    }
+  },
+  "src/system/secrets/contentSecrets.ts": {
+    "herp/no-module-state": {
+      "count": 1
+    }
+  },
+  "src/system/sharedDocument/SharedDocumentInstance.battleproof.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/system/sharedDocument/SharedDocumentInstance.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/system/systemLogMessages/SystemLogMessageService.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/system/timelines/TimelineService.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/system/translations/TranslationService.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/system/user/UserSystemConfigurations.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/utils/TypescriptHelpers.d.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/system/utils/helper.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/system/utils/sensitiveValues.ts": {
+    "herp/no-module-state": {
+      "count": 1
+    }
+  },
+  "src/system/versions/VersionService.spec.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 12
+    }
+  },
+  "src/system/workflows/engine/RunnerHost.ts": {
+    "no-restricted-globals": {
+      "count": 2
+    }
+  }
+}

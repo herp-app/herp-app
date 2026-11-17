@@ -9,7 +9,8 @@
     "test:coverage": "turbo run test:coverage",
     "dev": "turbo dev",
     "build": "turbo run build",
-    "type-check": "turbo run type-check"
+    "type-check": "turbo run type-check",
+    "lint": "turbo run lint"
   },
   "repository": {
     "type": "git",

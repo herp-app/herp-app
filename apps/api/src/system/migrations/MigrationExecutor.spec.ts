@@ -77,9 +77,8 @@ describe('MigrationExecutor', () => {
     });
 
     afterEach(async () => {
-        const collections = Mongoose.connection.collections;
-        for (const key in collections) {
-            await collections[key].deleteMany({});
+        for (const collection of Object.values(Mongoose.connection.collections)) {
+            await collection.deleteMany({});
         }
     });
 

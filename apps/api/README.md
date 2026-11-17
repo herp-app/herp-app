@@ -41,13 +41,27 @@ The Account to login is:
 
 ### Linting
 
-To keep the code almost the same between developers a linter take care of strict writing. VSCode automatically takes the compliance in the *tslint.json* file and give notice if you are not in line with the defined ruleset.
-
-The following command will check your code against the defined compliance. A PullRequest without correct syntax is not possible.
+The api is checked with eslint. The rules are in *eslint.config.js*, and the eslint extension of VSCode shows a problem while you type. A pull request with a lint error does not pass.
 
 ````bash
-gulp tslint
+pnpm run lint            # check
+pnpm run lint:fix        # check, and fix what eslint can fix itself (braces, semicolons, spacing)
+pnpm run lint:prune      # after you fixed an old spot: take it off the list of known spots
+pnpm run test:lint-rules # the tests of our own rules in eslint/
 ````
+
+Three kinds of rules are on:
+
+- **Style and safety**, as tslint checked them before: braces around every block, `===`, semicolons, spacing, no bitwise operators, `for in` with a guard.
+- **No `any`.**
+- **Rules for new code**, so that one process can later serve more than one herp instance:
+  - No mutable state at the top level of a module (`let`, or a `Map`, `Set`, array or object that starts empty). State lives in a service.
+  - No `X.getInstance()` at the top level of a module. Call it inside the function that needs it. Definition registries are the exception, they are listed in *eslint.config.js*.
+  - `nconf` is only imported in `src/serverconfig`.
+  - The `FileAdapter` is only imported by adapters. Configuration is found by type, bundle and name.
+  - No `setInterval`. Repeating work will start through one scheduler helper.
+
+**The list of known spots.** The spots that broke a rule on the day it was switched on are listed in *eslint-suppressions.json*. They stay allowed, so old code is not blocked. A new spot fails. When you fix a listed spot, eslint tells you that the list is out of date, and `pnpm run lint:prune` shortens it. The list may only get shorter. Do not add to it to get new code through.
 
 ### Test the server
 

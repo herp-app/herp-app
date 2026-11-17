@@ -77,6 +77,7 @@ describe("userHasEntityContentAccess", () => {
         const outsider = userWith([]);
         const reader = userWith(["read"]);
         const unreadable: Array<[string, unknown]> = [
+            // eslint-disable-next-line no-new-wrappers -- a String object is the case under test
             ["String object", new String(entityHid())],
             ["array", [entityHid()]],
             ["record without _hid", { name: "gated" }],

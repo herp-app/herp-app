@@ -87,8 +87,8 @@ describe('applyAppMigrations', () => {
 
     afterEach(async () => {
         await Fs.promises.rm(tmpDir, { recursive: true, force: true });
-        for (const key in Mongoose.connection.collections) {
-            await Mongoose.connection.collections[key].deleteMany({});
+        for (const collection of Object.values(Mongoose.connection.collections)) {
+            await collection.deleteMany({});
         }
     });
 
