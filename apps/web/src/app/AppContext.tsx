@@ -24,7 +24,8 @@ const defaults: IUiState = {
         menuMode: "normal",
         menuWidth: 300,
         sidebarRightWidth: {},
-        timelineOrder: "oldest-first",
+        // Newest first, the comment box on top, as on the boards (designer, 2026-11-17).
+        timelineReadingOrder: "newest-first",
         showEmptyFields: false,
     },
     widgets: {},
@@ -62,7 +63,7 @@ widgetsAtom.debugLabel = 'App:widgets';
 
 /** Reading order of every timeline (one setting for all of them, set through a
  *  timeline's own settings popover). */
-export const timelineOrderAtom = atom<TimelineOrder>(initial.ui.timelineOrder);
+export const timelineOrderAtom = atom<TimelineOrder>(initial.ui.timelineReadingOrder);
 timelineOrderAtom.debugLabel = 'App:timelineOrder';
 
 /** Show the fields a display hides because they are empty (S7): one per-person switch for every
@@ -101,7 +102,7 @@ const persistAtom = atom(null, (get) => {
             menuMode: get(menuUiAtom).menuMode,
             menuWidth: get(menuUiAtom).menuWidth,
             sidebarRightWidth: get(sidebarRightWidthAtom),
-            timelineOrder: get(timelineOrderAtom),
+            timelineReadingOrder: get(timelineOrderAtom),
             showEmptyFields: get(showEmptyFieldsAtom),
         },
         widgets: get(widgetsAtom),
@@ -168,7 +169,7 @@ export const resetUiStateAtom = atom(null, (_get, set) => {
     set(appMenusAtom, [...defaults.menus]);
     set(menuUiAtom, { menuMode: defaults.ui.menuMode, menuWidth: defaults.ui.menuWidth });
     set(sidebarRightWidthAtom, { ...defaults.ui.sidebarRightWidth });
-    set(timelineOrderAtom, defaults.ui.timelineOrder);
+    set(timelineOrderAtom, defaults.ui.timelineReadingOrder);
     set(showEmptyFieldsAtom, defaults.ui.showEmptyFields);
     set(widgetsAtom, { ...defaults.widgets });
     set(selectedTenantAtom, undefined);
