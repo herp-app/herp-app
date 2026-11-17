@@ -141,7 +141,7 @@ packages/herp-ui/
 │       ├── Tooltip/       Tooltip.tsx, Tooltip.module.css, Tooltip.spec.tsx
 │       ├── Link/          Link.tsx, Link.module.css
 │       ├── Avatar/, Badge/, Breadcrumbs/, Collapse/, Divider/, List/, Menu/, PageHeader/, Popover/, Skeleton/, Switch/
-│       ├── Chip/, SectionCard/, FieldRow/, FactStrip/, ActivityRail/   the detail page parts
+│       ├── Chip/, SectionCard/, FieldRow/, FactStrip/, SidebarRail/, Activity/   the detail page parts
 │       ├── FieldFrame/    internal: label, control box, helper / error shared by the field components
 │       ├── Select/, Autocomplete/
 │       └── Icon/          Icon.tsx, Icon.module.css
@@ -382,6 +382,7 @@ the sweep starts once all of them are covered.
 | SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible, custom toggle icons, title as toggle; hides the divider under its header | |
 | FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned and without dividers in edit mode | |
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |
-| ActivityRail | none | **done**: header, scrolling body, footer, collapsed strip; ActivityGroup, ActivityItem | |
+| SidebarRail | Base UI Accordion | **done (kit)**: sections as an accordion (one open), each with icon, title, count, actions; fixed footer; collapsed 48px strip with one icon + count badge per section | |
+| ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
 | DatePicker / DateField | React Aria Components | open | |
 | Tree | React Aria Components | open | |
