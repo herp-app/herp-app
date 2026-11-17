@@ -1,6 +1,6 @@
 import type { IFilter, IFilterFields, IValuesFilter, ISavedViewFilter } from "herp-types";
 import { CONTENT_TYPE_ROOT, hidType, typeFamilyOf } from "herp-types";
-import { Button, Chip, Collapse, Icon, IconButton, TextField, Tooltip } from "herp-ui";
+import { Button, Chip, Collapse, Icon, IconButton, TextField } from "herp-ui";
 import { omit } from "lodash";
 import { useEffect, useMemo, useRef, useState } from "react";
 import FilterWidgetComponent from "../../filter/FilterWidget";
@@ -17,10 +17,10 @@ import { useT } from "../../translation/Translation";
 import styles from "./ViewFilter.module.css";
 
 /**
- * @file The filter bar of a view on herp-ui (board Main): the active filter as a chip that clears it
- * on the left; on the right the full text search, the "Filter" text button that opens the filter
- * form, a menu of saved and predefined filters, and the host's controls (sort, selection,
- * pagination). In a narrow column the bar wraps.
+ * @file The filter bar of a view on herp-ui (board Main): the full text search first, growing into the
+ * free room (the focus, designer 2026-11-17), then the active filter as a chip that clears it, the
+ * one "Filter" button opening a menu (set the conditions, saved and predefined filters), and
+ * the host's controls (sort, view, selection, pagination). In a narrow column the bar wraps.
  */
 
 type Props = {
@@ -188,17 +188,6 @@ export default function ViewFilter(props: Props) {
 
         {/* Wraps in a narrow column (a list beside its detail pane) instead of overflowing it. */}
         <div className={styles.bar}>
-            {!disableFilter && hasActiveFilter && <Chip
-                size="medium"
-                color="primary"
-                label={activeLabel ?? t("$count$ filter conditions", { "$count$": count })}
-                onDelete={clearAllFilters}
-                deleteLabel={t("Clear filter")}
-                className={styles.activeFilter}
-            />}
-
-            <div className={styles.spacer} />
-
             {!disableFilter && <TextField
                 id="fulltextSearch"
                 type="search"
@@ -213,27 +202,26 @@ export default function ViewFilter(props: Props) {
                 endAdornment={search ? <IconButton size="small" aria-label={t("Clear search")} onClick={resetSearch}><Icon name="close" size="sm" /></IconButton> : null}
             />}
 
-            {!disableFilter && <div className={styles.filterButtons}>
-                <Button
-                    startIcon={<Icon name="filter_list" size="md" />}
-                    aria-expanded={filtersOpen}
-                    data-open={filtersOpen ? "" : undefined}
-                    className={styles.filterButton}
-                    onClick={toggleFilter}
-                >
-                    {t("Filter")}
-                </Button>
-                <Tooltip title={t("Saved filters")}>
-                    <IconButton
-                        size="small"
-                        aria-label={t("Saved filters")}
-                        aria-haspopup="menu"
-                        onClick={(e) => setMenuAnchor(e.currentTarget)}
-                    >
-                        <Icon name="arrow_drop_down" size="md" />
-                    </IconButton>
-                </Tooltip>
-            </div>}
+            {!disableFilter && hasActiveFilter && <Chip
+                size="medium"
+                color="primary"
+                label={activeLabel ?? t("$count$ filter conditions", { "$count$": count })}
+                onDelete={clearAllFilters}
+                deleteLabel={t("Clear filter")}
+                className={styles.activeFilter}
+            />}
+
+            {!disableFilter && <Button
+                startIcon={<Icon name="filter_list" size="md" />}
+                endIcon={<Icon name="arrow_drop_down" size="md" />}
+                aria-haspopup="menu"
+                aria-expanded={!!menuAnchor}
+                data-open={filtersOpen ? "" : undefined}
+                className={styles.filterButton}
+                onClick={(e) => setMenuAnchor(e.currentTarget)}
+            >
+                {t("Filter")}
+            </Button>}
 
             {filterAddons}
         </div>
@@ -249,6 +237,8 @@ export default function ViewFilter(props: Props) {
             onDelete={removeUserFilter}
             canSave={count > 0}
             onSave={saveCurrentFilter}
+            onEditConditions={toggleFilter}
+            conditionsOpen={filtersOpen}
         />
 
         <Collapse in={filtersOpen && !disableFilter}>
