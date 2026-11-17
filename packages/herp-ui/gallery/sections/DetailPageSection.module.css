@@ -47,3 +47,19 @@
 .filters {
     padding: var(--herp-space-1-5) var(--herp-space-2) var(--herp-space-0-5);
 }
+
+.related {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--herp-space-2);
+    align-items: start;
+}
+
+.entry {
+    padding-top: var(--herp-space-0-5);
+}
+
+/* The reading order button at the end of the filter chips. */
+.sortButton {
+    margin-left: auto;
+}

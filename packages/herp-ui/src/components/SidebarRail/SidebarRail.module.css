@@ -1,7 +1,8 @@
 /**
  * @file Styles of the herp-ui SidebarRail: a full-height paper column with a 1px divider on its left;
  * a slim top bar with the collapse button; the sections as an accordion — each a 40px header (16px
- * muted icon, title in bodyStrong, count in caption, actions, a chevron turning while open) with a
+ * muted icon, title in bodyStrong, count in caption, a chevron turning while open, all chevrons in one
+ * column) with a
  * divider below, the open section filling the rail and scrolling on its own; a footer in caption
  * with a divider above. Collapsed (`data-collapsed`) it is a 48px strip, centred: the expand button,
  * then one 32px icon box per section with its count badge on the box's corner.
@@ -134,12 +135,6 @@
         .chevron {
             transition: none;
         }
-    }
-
-    .actions {
-        display: inline-flex;
-        flex-shrink: 0;
-        align-items: center;
     }
 
     .panel {

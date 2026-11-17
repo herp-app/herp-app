@@ -11,7 +11,8 @@ import styles from "./SidebarRail.module.css";
  * @file herp-ui SidebarRail: the configurable right rail of a page (Johannes and the designer,
  * 2026-11-12/17), the successor of the ActivityRail. Open, it is a paper column with a slim top bar
  * holding the collapse button, its sections as an accordion on Base UI Accordion — only one section
- * open at a time, each with a header (icon, title, count, its own actions, chevron) and a body that
+ * open at a time, each with a header (icon, title, count, chevron — the chevrons of all sections in
+ * one column; a section's own buttons, e.g. the reading order, belong in its content) and a body that
  * fills the rail and scrolls — and a fixed footer (e.g. created / updated). Collapsed, it is a 48px
  * strip: the expand button and one button per section, its icon carrying the count as a badge; a
  * click opens the rail on that section. The width comes from the app's resizable sidebar.
@@ -29,8 +30,6 @@ export interface SidebarRailSection {
     count?: number;
     /** Text for the count in the header, already translated (e.g. "3 events"); default the number. */
     countLabel?: string;
-    /** Buttons in the header after the title (e.g. the reading order); not part of the toggle. */
-    actions?: React.ReactNode;
     /** The section's content. */
     children?: React.ReactNode;
 }
@@ -142,7 +141,6 @@ export const SidebarRail = React.forwardRef<HTMLElement, SidebarRailProps>(funct
                                     {countText !== undefined && <span className={styles.count}>{countText}</span>}
                                     <Icon name="expand_more" size="md" className={styles.chevron} />
                                 </Accordion.Trigger>
-                                {hasContent(section.actions) && <span className={styles.actions}>{section.actions}</span>}
                             </Accordion.Header>
                             <Accordion.Panel className={styles.panel}>{section.children}</Accordion.Panel>
                         </Accordion.Item>

@@ -180,6 +180,8 @@ function RailSample() {
                 {filters.map(([id, label]) => (
                     <Chip key={id} label={label} variant="outlined" selected={filter === id} onClick={() => setFilter(id)} />
                 ))}
+                {/* The reading order belongs to the activity content, not to the section header. */}
+                <Tooltip title="Newest first"><IconButton size="small" className={styles.sortButton}><Icon name="swap_vert" size="sm" /></IconButton></Tooltip>
             </Stack>
             <ActivityGroup label="October 2026">
                 <ActivityItem icon="sync" meta="19.10.2026, 12:54 · integrator.herp.app">Updated by the AvERP sync</ActivityItem>
@@ -204,7 +206,6 @@ function RailSample() {
                         icon: "history",
                         count: 3,
                         countLabel: "3 events",
-                        actions: <Tooltip title="Newest first"><IconButton size="small"><Icon name="swap_vert" size="sm" /></IconButton></Tooltip>,
                         children: activity,
                     },
                     {
