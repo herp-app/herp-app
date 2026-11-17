@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isCompleteInput, maskForFormat, withSeconds } from "./dateFormats";
+import { datePickerLocale, dateOrderOfFormat, isCompleteInput, maskForFormat, withSeconds } from "./dateFormats";
 
 describe("dateFormats", () => {
     it("derives the picker mask from the input format", () => {
@@ -20,5 +20,19 @@ describe("dateFormats", () => {
     it("adds seconds to a minute-precise date-time format only", () => {
         expect(withSeconds("dd.MM.yyyy HH:mm")).toBe("dd.MM.yyyy HH:mm:ss");
         expect(withSeconds("MM/dd/yyyy hh:mm a")).toBe("MM/dd/yyyy hh:mm a");
+    });
+
+    it("reads the day, month and year order of an input format", () => {
+        expect(dateOrderOfFormat("dd.MM.yyyy")).toBe("dmy");
+        expect(dateOrderOfFormat("MM/dd/yyyy")).toBe("mdy");
+        expect(dateOrderOfFormat("yyyy-MM-dd")).toBe("ymd");
+    });
+
+    it("picks a DatePicker locale of the input format's order, the language's own where it fits", () => {
+        expect(datePickerLocale("de", "dd.MM.yyyy")).toBe("de");
+        expect(datePickerLocale("en", "dd.MM.yyyy")).toBe("en-GB");
+        expect(datePickerLocale("en", "MM/dd/yyyy")).toBe("en");
+        expect(datePickerLocale("de", "MM/dd/yyyy")).toBe("en-US");
+        expect(datePickerLocale("en", "yyyy-MM-dd")).toBe("en-CA");
     });
 });
