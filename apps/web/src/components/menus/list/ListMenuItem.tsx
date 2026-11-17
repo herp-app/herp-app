@@ -14,7 +14,7 @@ import styles from './ListMenu.module.css';
 
 /**
  * @file One entry of the left menu, on herp-ui List parts: a group heading (second level, a
- * ListSubheader that folds the group) or a ListItemButton with icon and label, selected for the
+ * ListSubheader that folds the group, kept in icon mode: centred, the full title on hover) or a ListItemButton with icon and label, selected for the
  * current route and the routes below it (a record opened from its list), indented by its depth below the group. In icon mode only the icon shows, with the
  * label as a tooltip. A link entry offers "open in new tab" / "open in split" on hover or focus, overlaid on the
  * end of the entry so they take no room otherwise; an entry with children folds them in a Collapse,
@@ -76,7 +76,7 @@ const MenuItemList = (props: ItemsProps) => {
     if (path.length === 1) {
         return <>
             <ListSubheader className={styles.subheader} data-icon-mode={iconMode ? "" : undefined}>
-                <button type="button" className={styles.subheaderButton} onClick={toggleCollapse} aria-expanded={collapseOpen}>
+                <button type="button" className={styles.subheaderButton} onClick={toggleCollapse} aria-expanded={collapseOpen} title={iconMode ? label : undefined}>
                     <T>{menuItem.label}</T>
                 </button>
             </ListSubheader>
