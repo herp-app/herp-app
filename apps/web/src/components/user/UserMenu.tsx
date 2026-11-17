@@ -1,5 +1,5 @@
 import React from "react";
-import { Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Text, Tooltip } from "herp-ui";
+import { Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSwitchItem, Tooltip } from "herp-ui";
 import Logout from "./Logout";
 import T, { useT } from "../../components/translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -13,11 +13,12 @@ import {
     markBrowserNotificationsPrompted,
     requestBrowserNotificationPermission,
 } from "../notifications/browserNotifications";
+import { setColorModePreference, useThemeDetector } from "../../utils/useThemeDetector";
 
 /**
  * @file The user menu in the app bar on herp-ui (IconButton, Tooltip, Menu): account, connect phone,
- * logs, the browser notifications switch (its state as a word, the entry keeps the menu open) and
- * sign out. The inbox (tasks and notifications) sits before it, in the app bar.
+ * logs, the dark mode and browser notifications switches (MenuSwitchItem: the row toggles, the menu
+ * stays open) and sign out. Dark mode is the person's own choice, kept per browser (useThemeDetector). The inbox (tasks and notifications) sits before it, in the app bar.
  */
 
 const UserMenu = () => {
@@ -29,6 +30,7 @@ const UserMenu = () => {
     const { goCustom } = useTabNavigate();
     const browserEnabled = useAtomValue(browserNotificationsEnabledAtom);
     const setBrowserEnabled = useSetAtom(browserNotificationsEnabledAtom);
+    const darkMode = useThemeDetector();
 
     // Toggle native OS notifications. Enabling requests permission (this click is
     // the required user gesture); also marks the one-time prompt as answered.
@@ -80,12 +82,15 @@ const UserMenu = () => {
             <ListItemIcon><Icon name="receipt_long" size="md" /></ListItemIcon>
             <ListItemText><T>Logs</T></ListItemText>
           </MenuItem>
+          <MenuSwitchItem checked={darkMode} onCheckedChange={(on) => setColorModePreference(on ? "dark" : "light")}>
+            <ListItemIcon><Icon name="dark_mode" size="md" /></ListItemIcon>
+            <ListItemText><T>Dark mode</T></ListItemText>
+          </MenuSwitchItem>
           {browserNotificationsSupported() && (
-            <MenuItem keepOpen onClick={toggleBrowserNotifications}>
+            <MenuSwitchItem checked={browserEnabled} onCheckedChange={() => { void toggleBrowserNotifications(); }}>
               <ListItemIcon><Icon name="notifications_active" size="md" /></ListItemIcon>
               <ListItemText><T>Browser notifications</T></ListItemText>
-              <Text variant="caption" color="muted" component="span">{browserEnabled ? t("On") : t("Off")}</Text>
-            </MenuItem>
+            </MenuSwitchItem>
           )}
           <Divider />
           <Logout />
