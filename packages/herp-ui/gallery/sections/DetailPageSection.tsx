@@ -361,7 +361,7 @@ function CustomerRailSample() {
                                 <CompactEntry
                                     number="24078362"
                                     status="Done"
-                                    statusColor="green"
+                                    statusColor="grey"
                                     facts={[["Customer order no.", "4500123987"], ["Shipping date", "16.08.2023"]]}
                                 />
                             </ActivityItem>
@@ -417,7 +417,7 @@ function CustomerPageSample() {
                             <FieldRow label={<Link href="#detail" underline="hover">A-26-0388</Link>}>Door signs, 3 sizes</FieldRow>
                         </SectionCard>
                         <SectionCard icon="receipt_long" title="Latest orders" collapsible collapseLabel="Collapse Latest orders" expandLabel="Expand Latest orders">
-                            <FieldRow label={<Link href="#detail" underline="hover">24078362</Link>} disableDivider><StatusChip label="Done" color="green" /></FieldRow>
+                            <FieldRow label={<Link href="#detail" underline="hover">24078362</Link>} disableDivider><StatusChip label="Done" color="grey" /></FieldRow>
                             <FieldRow label={<Link href="#detail" underline="hover">24078301</Link>}><StatusChip label="On hold" color="red" /></FieldRow>
                         </SectionCard>
                     </div>
