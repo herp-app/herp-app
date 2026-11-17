@@ -344,7 +344,7 @@ export interface IAppInstallationData {
  * asked about one step of it.
  */
 export interface IAppReviewData extends Omit<IAppInstallationData, "releases"> {
-    /** Notes for the versions this step covers, newest first. Empty when the app ships none. */
+    /** Notes for the versions an update covers, newest first. Empty on an install, and when the app ships none. */
     releaseNotes?: Array<IParsedAppRelease>;
     /** The package-shipped images those notes reference — only the ones this step's notes use. */
     releaseImages?: Array<IAppReleaseImage>;
