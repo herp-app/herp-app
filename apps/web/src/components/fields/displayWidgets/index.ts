@@ -52,6 +52,8 @@ import FieldSecretDefault from "./secret/FieldSecretDefault";
 const Widgets: {[key: string]: any} = {
     FieldDefaultDefault: FieldStringDefault,
     FieldDateDefault: FieldDateDefault,
+    // A date-only field without its own display widget shows its day in the locale, not the raw ISO.
+    FieldDateOnlyDefault: FieldDateOnlyDefault,
     FieldReferenceDefault: FieldReferenceDefault,
     FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
     FieldReferenceMultipleDefault,
