@@ -165,7 +165,7 @@ export default class SchemaStarter extends SchemaBase {
                     };
                     if (joiField.keys) {
                         for (const [subFieldName, fieldDescription] of Object.entries(joiField.keys)) {
-                           field.fields[subFieldName] = runner(fieldDescription, subFieldName); 
+                            field.fields[subFieldName] = runner(fieldDescription, subFieldName); 
                         }
                     }
 
@@ -255,9 +255,9 @@ export default class SchemaStarter extends SchemaBase {
 
         // Start the value with the root layer
         for (const [fieldName, fieldDescription] of Object.entries(joiDescription.keys)) {
-            if ((fieldDescription as any).flags?.presence === 'forbidden') continue;
+            if ((fieldDescription as any).flags?.presence === 'forbidden') { continue; }
             schema[fieldName] = runner(fieldDescription, fieldName);
-         }
+        }
         
         return schema;
     }

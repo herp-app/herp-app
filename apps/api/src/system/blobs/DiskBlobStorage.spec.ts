@@ -13,7 +13,7 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 
 async function readAll(stream: Readable): Promise<string> {
     const chunks: Buffer[] = [];
-    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    for await (const chunk of stream) { chunks.push(chunk as Buffer); }
     return Buffer.concat(chunks).toString();
 }
 
@@ -79,7 +79,7 @@ describe("DiskBlobStorage", () => {
         const a = await store.put(streamOf("aaa"));
         const b = await store.put(streamOf("bbb"));
         const keys: string[] = [];
-        for await (const key of store.listKeys()) keys.push(key);
+        for await (const key of store.listKeys()) { keys.push(key); }
         expect(keys.sort()).toEqual([a.key, b.key].sort());
     });
 });

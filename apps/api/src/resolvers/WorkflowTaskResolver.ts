@@ -101,7 +101,7 @@ class WorkflowTaskResolver {
     /** The caller's task inbox (any of their roles). Defaults to open tasks. */
     public async getMyTasks(args: { user: User; status?: WorkflowTaskStatus }): Promise<IListResponse<IWorkflowTaskInboxRecord>> {
         const roleHids = args.user.roles.map((role) => String(role));
-        if (roleHids.length === 0) return { data: [], length: 0 };
+        if (roleHids.length === 0) { return { data: [], length: 0 }; }
         const tasks = await WorkflowTaskService.getInstance().listForRoles(roleHids, args.status ?? "open");
         const data = tasks.map((task) => this._toInbox(task));
         return { data, length: data.length };
@@ -111,7 +111,7 @@ class WorkflowTaskResolver {
      *  undefined (the route answers 404 without leaking existence). */
     public async getTaskById(args: { user: User; id: string }): Promise<IWorkflowTaskInboxRecord | undefined> {
         const task = await WorkflowTaskService.getInstance().getById(args.id);
-        if (!task || !this._isAssignee(args.user, task)) return undefined;
+        if (!task || !this._isAssignee(args.user, task)) { return undefined; }
         return this._toInbox(task);
     }
 
@@ -130,7 +130,7 @@ class WorkflowTaskResolver {
     public async submitTask(args: { user: User; id: string; values: Record<string, unknown>; button?: string }): Promise<{ resumed: boolean }> {
         const service = WorkflowTaskService.getInstance();
         const task = await service.getById(args.id);
-        if (!task) throw new Error(`Workflow task ${args.id} not found`);
+        if (!task) { throw new Error(`Workflow task ${args.id} not found`); }
         if (!this._isAssignee(args.user, task)) {
             throw new PermissionError(PermissionService.getInstance().createPermission({
                 label: "Not an assignee of this workflow task", type: "allow", schema: "WorkflowTask", actions: ["update"],
@@ -180,7 +180,7 @@ class WorkflowTaskResolver {
         // the job. Guarded: without an observer even the re-read is wasted.
         if (JobDocumentService.getInstance().isObserved(task.jobId)) {
             const updated = await JobStore.getInstance().getById(task.jobId);
-            if (updated) JobDocumentService.getInstance().publish(updated);
+            if (updated) { JobDocumentService.getInstance().publish(updated); }
         }
         return { resumed: true };
     }
@@ -197,7 +197,7 @@ class WorkflowTaskResolver {
             throw new DataError({ message: `The task is no longer open (status: ${task.status})`, readableOnUi: true, variant: "warning" });
         }
         const intake = workflowTaskFileIntake(task.fileIntake);
-        if (!intake) throw new DataError({ message: "This task takes no files", readableOnUi: true, variant: "warning" });
+        if (!intake) { throw new DataError({ message: "This task takes no files", readableOnUi: true, variant: "warning" }); }
         if (!workflowTaskFileIntakeAccepts(intake, args.contentType)) {
             throw new DataError({
                 message: `"${args.filename}" (${args.contentType ?? "unknown type"}) is not accepted — allowed: ${intake.contentTypes.join(", ")}`,
@@ -218,7 +218,7 @@ class WorkflowTaskResolver {
             uploadedBy: args.user._hid.toString(),
         });
         const file = service.filesOf(updated).find((entry) => entry.file === fileId);
-        if (!file) throw new Error(`Workflow task ${args.taskId}: the uploaded file is missing after its write`);
+        if (!file) { throw new Error(`Workflow task ${args.taskId}: the uploaded file is missing after its write`); }
         return file;
     }
 
@@ -226,7 +226,7 @@ class WorkflowTaskResolver {
     public async removeTaskFile(args: { user: User; taskId: string; fileId: string }): Promise<{ removed: true }> {
         await this._ownTask(args.user, args.taskId);
         const removed = await WorkflowTaskService.getInstance().removeFile(args.taskId, args.fileId);
-        if (!removed) throw new NotFoundError({ message: `File ${args.fileId} of workflow task ${args.taskId} not found` });
+        if (!removed) { throw new NotFoundError({ message: `File ${args.fileId} of workflow task ${args.taskId} not found` }); }
         return { removed: true };
     }
 
@@ -237,12 +237,12 @@ class WorkflowTaskResolver {
         const task = await this._ownTask(args.user, args.taskId);
         const entry = service.parkedFile(task, args.fileId);
         const notFound = () => new NotFoundError({ message: `File ${args.fileId} of workflow task ${args.taskId} not found` });
-        if (!entry) throw notFound();
+        if (!entry) { throw notFound(); }
         try {
             const stream = await BlobService.getInstance().getStream(entry.key);
             return { stream, filename: entry.filename, contentType: entry.contentType, size: entry.size };
         } catch (error) {
-            if (error instanceof BlobNotFoundError) throw notFound();
+            if (error instanceof BlobNotFoundError) { throw notFound(); }
             throw error;
         }
     }

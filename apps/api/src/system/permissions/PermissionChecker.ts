@@ -892,11 +892,11 @@ export default class PermissionChecker {
             return {} as T;
         }
 
-       const shown = this._collapseUnreadableReferences(c);
-       const pathsToOmit = this.getNotPermittedFieldPaths(shown, args);
-       // A fresh top level whatever is omitted: callers write `_label` and `_can` onto the result,
-       // which must not reach a values object the caller passed in.
-       return withoutPaths({ ...shown }, pathsToOmit) as Partial<T>;
+        const shown = this._collapseUnreadableReferences(c);
+        const pathsToOmit = this.getNotPermittedFieldPaths(shown, args);
+        // A fresh top level whatever is omitted: callers write `_label` and `_can` onto the result,
+        // which must not reach a values object the caller passed in.
+        return withoutPaths({ ...shown }, pathsToOmit) as Partial<T>;
     }
 
     /**

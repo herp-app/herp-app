@@ -79,7 +79,7 @@ class ContentService {
         });
 
         for (const entry of built) {
-            if (!entry) continue;
+            if (!entry) { continue; }
             this._contentSchemas.push(entry.schema);
             SchemaService.getInstance().setSchemaGeneric(entry.schema); // send custom schemas over to SchemaService cause other parts of this software using this api.
 
@@ -324,7 +324,7 @@ class ContentService {
                 contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate,
                     options?.expect ? { expect: options.expect } : undefined);
             } catch (error) {
-                if (ownPass) await releaseCounterDraws(prepared);
+                if (ownPass) { await releaseCounterDraws(prepared); }
                 throw error;
             }
             return schema.build(contentUpdated, undefined, { prepared, schemaCache, applyDefaults: false }); // No SaveLoad here because the freshly updated content has to be valid strict!
@@ -400,7 +400,7 @@ class ContentService {
             filter?: Filter,
             validationOptions?: ISchemaValidationOptions,
             populate?: Populate,
-    }): Promise<IListResponse<Content>> {
+        }): Promise<IListResponse<Content>> {
         const schema = this._getSchema(bundle, entity);
 
         // Apply default limit. Use limit: 0 to explicitly bypass.

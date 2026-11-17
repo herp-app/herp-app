@@ -390,7 +390,7 @@ class ViewResolver {
                 if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string") {
                     const expressions = parse(weightField.defaultValue);
                     const indexExpr = expressions.find(e => e.type === 'index');
-                    if (!indexExpr || indexExpr.type !== 'index') continue;
+                    if (!indexExpr || indexExpr.type !== 'index') { continue; }
                     const newIndex = await CounterService.getInstance().next(indexExpr.indexName);
                     const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.cloneValues());
                     await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent, writeAsMover);
@@ -416,9 +416,9 @@ class ViewResolver {
             const oldIndex = Number.isFinite(rawOldIndex) ? rawOldIndex : (update.toIndex ?? 0);
             const direction = oldIndex > update.toIndex ? 1 : -1;
             const indexToSet = direction > 0 && update.place === "below" ? update.toIndex + 1
-                                            : direction < 0 && update.place === "above" ? update.toIndex - 1
-                                            : update.toIndex ? update.toIndex
-                                            : oldIndex;
+                : direction < 0 && update.place === "above" ? update.toIndex - 1
+                    : update.toIndex ? update.toIndex
+                        : oldIndex;
             const upperIndex = Math.max(indexToSet, oldIndex);
             const lowerIndex = Math.min(indexToSet, oldIndex);
 

@@ -18,7 +18,7 @@ describe("FieldHid Tests", () => {
 
     const fieldConfiguration: IFieldHid = {
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         fieldType: "hid",
         label: "ID Field",

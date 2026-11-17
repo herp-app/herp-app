@@ -593,22 +593,22 @@ describe("populateByLevel expands a record at every place that names it", () => 
                     const values: IValues = { _hid: self, title: "t" };
                     for (const key of ["left", "right", "next"]) {
                         const target = maybe(0.6);
-                        if (target) values[key] = target;
+                        if (target) { values[key] = target; }
                     }
-                    if (random() < 0.5) values.links = Array.from({ length: Math.floor(random() * 5) }, () => pick(nodes));
-                    if (random() < 0.3) values.many = Array.from({ length: Math.floor(random() * 4) }, () => pick(nodes));
+                    if (random() < 0.5) { values.links = Array.from({ length: Math.floor(random() * 5) }, () => pick(nodes)); }
+                    if (random() < 0.3) { values.many = Array.from({ length: Math.floor(random() * 4) }, () => pick(nodes)); }
                     if (random() < 0.4) {
                         const doc: IValues = {};
                         const a = maybe(0.7);
-                        if (a) doc.a = a;
+                        if (a) { doc.a = a; }
                         const b = maybe(0.7);
-                        if (b) doc.b = b;
-                        if (random() < 0.5) doc.rows = Array.from({ length: Math.floor(random() * 4) }, () => ({ item: pick(nodes) }));
+                        if (b) { doc.b = b; }
+                        if (random() < 0.5) { doc.rows = Array.from({ length: Math.floor(random() * 4) }, () => ({ item: pick(nodes) })); }
                         values.doc = doc;
                     }
-                    if (random() < 0.3) values.map = Object.fromEntries(Array.from({ length: Math.floor(random() * 4) }, (_, index) => [`k${index}`, pick(nodes)]));
-                    if (!isRoot && hubLeaves.length > 0 && random() < 0.2) values.links = [...(Array.isArray(values.links) ? values.links as Array<string> : []), ...hubLeaves];
-                    if (random() < 0.15) values.next = self;
+                    if (random() < 0.3) { values.map = Object.fromEntries(Array.from({ length: Math.floor(random() * 4) }, (_, index) => [`k${index}`, pick(nodes)])); }
+                    if (!isRoot && hubLeaves.length > 0 && random() < 0.2) { values.links = [...(Array.isArray(values.links) ? values.links as Array<string> : []), ...hubLeaves]; }
+                    if (random() < 0.15) { values.next = self; }
                     return values;
                 };
                 const records = [...hubLeaves.map((leaf) => ({ _hid: leaf, title: "leaf" })), ...nodes.map((node) => valuesFor(node, false))];
@@ -620,14 +620,14 @@ describe("populateByLevel expands a record at every place that names it", () => 
                     outs.push(await populateByLevel({ maxLevel: level, data: new BaseCollection(structuredClone(root), richSchema) }));
                 }
                 for (let index = 0; index + 1 < outs.length; index += 1) {
-                    if (missingIn(outs[index + 1], outs[index]).length > 0) notMonotonic.push(`graph ${graph}, level ${index + 1}`);
+                    if (missingIn(outs[index + 1], outs[index]).length > 0) { notMonotonic.push(`graph ${graph}, level ${index + 1}`); }
                 }
                 served?.mockRestore();
 
                 serve(records.map((values) => shuffledKeys(values, random) as IValues), richSchema);
                 for (const level of [2, 3, 4]) {
                     const out = await populateByLevel({ maxLevel: level, data: new BaseCollection(shuffledKeys(structuredClone(root), random) as IValues, richSchema) });
-                    if (JSON.stringify(canonical(out)) !== JSON.stringify(canonical(outs[level - 1]))) orderDiffs.push(`graph ${graph}, level ${level}`);
+                    if (JSON.stringify(canonical(out)) !== JSON.stringify(canonical(outs[level - 1]))) { orderDiffs.push(`graph ${graph}, level ${level}`); }
                 }
                 served?.mockRestore();
                 served = undefined;
@@ -1290,9 +1290,9 @@ describe("populateByLevel expands a record at every place that names it", () => 
                 const valuesFor = (self: string): IValues => {
                     const values: IValues = { _hid: self, title: "t" };
                     for (const key of ["left", "right", "next"]) {
-                        if (random() < 0.6) values[key] = anything();
+                        if (random() < 0.6) { values[key] = anything(); }
                     }
-                    if (random() < 0.6) values.links = Array.from({ length: Math.floor(random() * 80) }, anything);
+                    if (random() < 0.6) { values.links = Array.from({ length: Math.floor(random() * 80) }, anything); }
                     return values;
                 };
                 nodes.forEach((hid) => records.set(hid, new BaseCollection(valuesFor(hid), nodeSchema)));
@@ -1320,7 +1320,7 @@ describe("populateByLevel expands a record at every place that names it", () => 
     });
 
     describe("a field's own shape", () => {
-        const direction =expect.objectContaining({ _hid: KIND_DIRECTION, fieldType: "string", name: "direction" });
+        const direction = expect.objectContaining({ _hid: KIND_DIRECTION, fieldType: "string", name: "direction" });
         const sortOf = (kind: IValues): IValues => ((((kind.fields as IValues).list as IValues).fields as IValues).sort as IValues);
 
         it("is walked to its end beyond maxLevel (the aiTasks column: kind.list.sort.direction)", async () => {

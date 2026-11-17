@@ -18,7 +18,7 @@ jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'Document.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -43,9 +43,9 @@ describe("BundleSchema Tests", () => {
 
     it("should build valid data", async () => {
         const values: IBundle = {
-           name: "test",
-           label: "Test bundle",
-           type: "bundle",
+            name: "test",
+            label: "Test bundle",
+            type: "bundle",
         };
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Bundle);

@@ -41,8 +41,8 @@ class ThumbnailGenerator {
 
     /** Whether the core generator covers this mime type. */
     public canGenerate(mimeType: string | undefined, sourceBytes?: number): boolean {
-        if (!mimeType) return false;
-        if (sourceBytes !== undefined && sourceBytes > MAX_SOURCE_BYTES) return false;
+        if (!mimeType) { return false; }
+        if (sourceBytes !== undefined && sourceBytes > MAX_SOURCE_BYTES) { return false; }
         return mimeType.startsWith("image/") || mimeType === "application/pdf";
     }
 
@@ -57,7 +57,7 @@ class ThumbnailGenerator {
         try {
             if (mimeType === "application/pdf") {
                 const page = await this._renderPdfFirstPage(data);
-                if (!page) return undefined;
+                if (!page) { return undefined; }
                 return await this._toWebpThumbnail(page);
             }
             if (mimeType.startsWith("image/")) {

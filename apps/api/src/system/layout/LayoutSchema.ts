@@ -302,9 +302,9 @@ const BLOCK_FACTORIES: Record<string, () => IFieldDocument> = {
 };
 
 function getChildRegions(key: string, value: any): ILayoutRegion[] {
-    if (key === "region") return [value as ILayoutRegion];
-    if (key === "tabs" && value?.props?.tabs) return value.props.tabs.map((t: any) => t.region).filter(Boolean);
-    if ((key === "collapse" || key === "fieldset" || key === "wrapper" || key === "fixToTop") && value?.props?.region) return [value.props.region];
+    if (key === "region") { return [value as ILayoutRegion]; }
+    if (key === "tabs" && value?.props?.tabs) { return value.props.tabs.map((t: any) => t.region).filter(Boolean); }
+    if ((key === "collapse" || key === "fieldset" || key === "wrapper" || key === "fixToTop") && value?.props?.region) { return [value.props.region]; }
     return [];
 }
 
@@ -317,15 +317,15 @@ function extendSchemaByData(
     schemaPath: string[],
     region: ILayoutRegion | undefined,
 ): boolean {
-    if (!region?.elements) return false;
+    if (!region?.elements) { return false; }
 
     let expanded = false;
 
     for (const element of region.elements) {
         const key = getElementKey(element);
-        if (!key || !BLOCK_FACTORIES[key]) continue;
+        if (!key || !BLOCK_FACTORIES[key]) { continue; }
         const value = getElementValue(element);
-        if (!value) continue;
+        if (!value) { continue; }
 
         const blockPath = [...schemaPath, "fields", "elements", "items", "fields"];
 

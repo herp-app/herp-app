@@ -76,14 +76,14 @@ describe('app proxy', () => {
         // and, for a delegated request, the credential with its token's expiry.
         fastify.addHook('onRequest', (request, _reply, done) => {
             const hid = request.headers['x-test-user'];
-            if (typeof hid === 'string') request.User = { _hid: hid } as unknown as User;
+            if (typeof hid === 'string') { request.User = { _hid: hid } as unknown as User; }
             const delegatedExpiry = request.headers['x-test-delegated-exp'];
             if (typeof delegatedExpiry === 'string') {
                 request.credential = { kind: 'delegated', app: CALLING_APP_HID, expiresAt: Number(delegatedExpiry) };
             }
             // Stands in for the cloud envelope guard, which marks a request a public prefix routed.
             const envelopeApp = request.headers['x-test-envelope-app'];
-            if (typeof envelopeApp === 'string') request.cloudEnvelope = { id: 'envelope', keyId: 'key', app: envelopeApp };
+            if (typeof envelopeApp === 'string') { request.cloudEnvelope = { id: 'envelope', keyId: 'key', app: envelopeApp }; }
             done();
         });
         // Like mintUserToken: nothing without a user or for a record without the grant.

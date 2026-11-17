@@ -132,7 +132,7 @@ class MigrationExecutor {
 
             let claimed: ConfigChangeKind | undefined;
             for (const adapter of handlers) {
-                if (typeof adapter.changeKind !== 'function') continue;
+                if (typeof adapter.changeKind !== 'function') { continue; }
 
                 const adapterKind = await adapter.changeKind(action, params);
                 // Several adapters may claim one action — a config write and a data migration for
@@ -205,7 +205,7 @@ class MigrationExecutor {
             try {
                 const registered = ConfigTypeRegistry.getInstance().operationFor(action) !== undefined;
                 for (const adapter of this._adapters) {
-                    if (!adapter.supports(action)) continue;
+                    if (!adapter.supports(action)) { continue; }
 
                     const handler = handlerOf(adapter, action, registered);
                     if (!handler) {

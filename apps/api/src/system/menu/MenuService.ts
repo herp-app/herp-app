@@ -80,7 +80,7 @@ class MenuService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
@@ -207,7 +207,7 @@ class MenuService {
             const count = query.find(docs).count();
 
             const byHid = new Map<string, Menu>();
-            for (const m of this.menus) byHid.set(m._hid.toString(), m);
+            for (const m of this.menus) { byHid.set(m._hid.toString(), m); }
 
             const sorted = query.find<IMenu>(docs)
                 .sort(queryParams.sort)
@@ -217,9 +217,9 @@ class MenuService {
 
             const data: Menu[] = [];
             for (const raw of sorted) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const m = byHid.get(String(raw._hid));
-                if (m) data.push(m);
+                if (m) { data.push(m); }
             }
 
             return { data, length: count };

@@ -28,8 +28,8 @@ const NODE_LABEL = "Ask user input node";
  * surfaces its own error).
  */
 function resolveReferenceFilters(value: unknown, context: JobContext): unknown {
-    if (Array.isArray(value)) return value.map((entry) => resolveReferenceFilters(entry, context));
-    if (!value || typeof value !== "object") return value;
+    if (Array.isArray(value)) { return value.map((entry) => resolveReferenceFilters(entry, context)); }
+    if (!value || typeof value !== "object") { return value; }
     const out: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
         out[key] = resolveReferenceFilters(entry, context);
@@ -49,7 +49,7 @@ function resolveReferenceFilters(value: unknown, context: JobContext): unknown {
 /** The non-nil entries of a prefill object — undefined when nothing (or no
  *  object) remains. */
 function pruneNilEntries(raw: unknown): Record<string, unknown> | undefined {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) { return undefined; }
     const entries = Object.entries(raw as Record<string, unknown>)
         .filter(([, value]) => value !== undefined && value !== null);
     return entries.length > 0 ? Object.fromEntries(entries) : undefined;
@@ -135,7 +135,7 @@ export class AskUserInputNode extends WorkflowNodeType {
     public async execute({ config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         // The submission woke the job: publish what the assignee entered;
         // the pressed button picks the branch.
-        if (resuming) return taskResumeOutcome(resumePayload);
+        if (resuming) { return taskResumeOutcome(resumePayload); }
 
         // `formSchema` is either a legacy plain field-definition map or the
         // inline designer's `IWorkflowUserForm` blob. The blob travels WHOLE
@@ -182,7 +182,7 @@ export class AskUserInputNode extends WorkflowNodeType {
 
         // Delivery only for a freshly created task: an idempotent re-run
         // must not notify or pop the dialog twice.
-        if (created) await deliverTask({ task, openOn, user, log });
+        if (created) { await deliverTask({ task, openOn, user, log }); }
         return suspendForTask(task);
     }
 }

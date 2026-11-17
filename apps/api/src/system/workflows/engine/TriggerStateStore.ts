@@ -94,7 +94,7 @@ class TriggerStateStore {
         } catch (e) {
             // 11000: a doc exists that fails the updatedAt condition, or a
             // concurrent claim won the insert — lost the race, do not fire.
-            if ((e as { code?: number })?.code === 11000) return false;
+            if ((e as { code?: number })?.code === 11000) { return false; }
             throw e;
         }
     }

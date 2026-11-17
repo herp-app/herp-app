@@ -45,7 +45,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -121,7 +121,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -162,7 +162,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -208,7 +208,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -237,10 +237,10 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
-              params: {
+            ],
+            params: {
                 type: 'object',
                 properties: {
                     bundleName: { type: "string"},
@@ -280,7 +280,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -308,7 +308,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -348,7 +348,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -398,7 +398,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -429,7 +429,7 @@ export function routeContent(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {

@@ -56,7 +56,7 @@ describe('ConfigurationReloadService', () => {
     });
     afterEach(async () => {
         // Only this spec's spies: the test setup's own mocks serve the configurations a reload reads.
-        for (const spy of spies.splice(0)) spy.mockRestore();
+        for (const spy of spies.splice(0)) { spy.mockRestore(); }
         await test.afterEach();
     });
 
@@ -89,7 +89,7 @@ describe('ConfigurationReloadService', () => {
 
         // An operator edits the field's yml.
         const stored = test.configurations.find((item) => item._hid === fieldHid);
-        if (!stored) throw new Error('The field fixture is missing');
+        if (!stored) { throw new Error('The field fixture is missing'); }
         stored.label = 'New label';
 
         await ConfigurationReloadService.getInstance().reload();
@@ -127,7 +127,7 @@ describe('ConfigurationReloadService', () => {
 
         it('keeps the schema an entity had, and the log says so', async () => {
             const stored = test.configurations.find((item) => item._hid === entity._hid);
-            if (!stored) throw new Error('The entity fixture is missing');
+            if (!stored) { throw new Error('The entity fixture is missing'); }
             const fields = stored.fields as Record<string, unknown>;
             fields.ghost = new HerpId('Field__string').toString();
             try {

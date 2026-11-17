@@ -84,7 +84,7 @@ describe("Engine (headless graph execution)", () => {
             triggeredByHid: USER_HID,
         });
         const claimed = await JobStore.getInstance().claimNext("spec-runner");
-        if (!claimed) throw new Error("claim failed");
+        if (!claimed) { throw new Error("claim failed"); }
         return claimed;
     }
 

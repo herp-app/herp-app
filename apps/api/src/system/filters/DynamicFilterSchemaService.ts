@@ -97,11 +97,11 @@ class DynamicFilterSchemaService {
         const definition = ContentService.getInstance().getContentSchemaByName(bundle, entity).getDefinition() as unknown as Record<string, Record<string, unknown>>;
         const output: Array<IDynamicValuesField> = [];
         for (const [key, field] of Object.entries(definition)) {
-            if (!field || field.fieldType !== "dynamicDocumentValues") continue;
+            if (!field || field.fieldType !== "dynamicDocumentValues") { continue; }
             const source = asRecord(field.schemaSource);
-            if (!source || typeof source.referenceField !== "string" || typeof source.schemaField !== "string") continue;
+            if (!source || typeof source.referenceField !== "string" || typeof source.schemaField !== "string") { continue; }
             const reference = asRecord(definition[source.referenceField]?.reference);
-            if (!reference || typeof reference.type !== "string") continue;
+            if (!reference || typeof reference.type !== "string") { continue; }
             output.push({
                 key,
                 label: String(field.label ?? key),
@@ -121,7 +121,7 @@ class DynamicFilterSchemaService {
 
         const entries: ISchema = {};
         for (const valuesField of this.getDynamicValuesFields(bundle, entity)) {
-            if (!sourceHid.startsWith(`${valuesField.sourceType}.`)) continue;
+            if (!sourceHid.startsWith(`${valuesField.sourceType}.`)) { continue; }
             try {
                 const resolved = await ContentResolver.getInstance().getEffectiveSchema({
                     user, hid: sourceHid, fieldName: valuesField.schemaField,
@@ -138,7 +138,7 @@ class DynamicFilterSchemaService {
     public async getAggregateEntries(bundle: string, entity: string): Promise<ISchema> {
         const cacheKey = `${bundle}/${entity}`;
         const cached = this._aggregateCache.get(cacheKey);
-        if (cached) return cached;
+        if (cached) { return cached; }
 
         const entries: ISchema = {};
         const conflicted = new Set<string>();
@@ -146,7 +146,7 @@ class DynamicFilterSchemaService {
 
         for (const valuesField of this.getDynamicValuesFields(bundle, entity)) {
             const source = parseContentType(valuesField.sourceType);
-            if (!source?.bundle || !source.entity) continue;
+            if (!source?.bundle || !source.entity) { continue; }
             const { bundle: sourceBundle, entity: sourceEntity } = source;
 
             // The schema field may inherit — then the PARENT level carries the
@@ -180,7 +180,7 @@ class DynamicFilterSchemaService {
                 }
                 for (const record of records.data) {
                     const schema = asRecord(record.values?.[aggregateField]);
-                    if (!schema) continue;
+                    if (!schema) { continue; }
                     this._addEntries(entries, valuesField, schema, { identities, conflicted });
                 }
             } catch {
@@ -198,7 +198,7 @@ class DynamicFilterSchemaService {
      *  `filters.items.fields` map) — before widget population. */
     public mergeIntoFilterFormDefinition(definition: ISchema, entries: ISchema): void {
         const filters = (definition as Record<string, { items?: { fields?: ISchema } }>)["filters"];
-        if (!filters?.items?.fields) return;
+        if (!filters?.items?.fields) { return; }
         Object.assign(filters.items.fields, entries);
     }
 
@@ -210,7 +210,7 @@ class DynamicFilterSchemaService {
     ): void {
         for (const [attributeKey, rawDefinition] of Object.entries(schema)) {
             const definition = asRecord(rawDefinition);
-            if (!definition || typeof definition.fieldType !== "string") continue;
+            if (!definition || typeof definition.fieldType !== "string") { continue; }
 
             // A repeatable group offers its MEMBERS (mongo matches inside the
             // array transparently); everything else is offered as itself.
@@ -220,7 +220,7 @@ class DynamicFilterSchemaService {
                 if (memberFields) {
                     for (const [memberKey, rawMember] of Object.entries(memberFields)) {
                         const member = asRecord(rawMember);
-                        if (!member || typeof member.fieldType !== "string") continue;
+                        if (!member || typeof member.fieldType !== "string") { continue; }
                         this._addEntry(target, valuesField, `${attributeKey}.${memberKey}`, member, aggregate);
                     }
                     continue;
@@ -243,7 +243,7 @@ class DynamicFilterSchemaService {
         if (aggregate) {
             const identity = attributeIdentity(definition);
             const known = aggregate.identities.get(path);
-            if (known === identity && !aggregate.conflicted.has(path)) return; // same shape, already offered
+            if (known === identity && !aggregate.conflicted.has(path)) { return; } // same shape, already offered
             if (known !== undefined && known !== identity && !aggregate.conflicted.has(path)) {
                 // Same key, different shape across types: fall back to the
                 // generic entry — the query path stays valid, only the value
@@ -255,7 +255,7 @@ class DynamicFilterSchemaService {
                 });
                 return;
             }
-            if (aggregate.conflicted.has(path)) return;
+            if (aggregate.conflicted.has(path)) { return; }
             aggregate.identities.set(path, identity);
         }
 
@@ -284,7 +284,7 @@ class DynamicFilterSchemaService {
         }
         dependents.add(cacheKey);
 
-        if (this._subscribed.has(aggregatedEntityKey)) return;
+        if (this._subscribed.has(aggregatedEntityKey)) { return; }
         this._subscribed.add(aggregatedEntityKey);
         const [bundle, entity] = aggregatedEntityKey.split("/");
         // A definition edit on ANY aggregated record re-derives the offer on

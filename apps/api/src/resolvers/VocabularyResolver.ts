@@ -80,10 +80,10 @@ export function toTermKey(label: string, taken: Array<string>): string {
         .replace(/^[0-9]+/, "");
 
     const candidate = base ? base[0].toLowerCase() + base.slice(1) : "term";
-    if (!taken.includes(candidate)) return candidate;
+    if (!taken.includes(candidate)) { return candidate; }
 
     let index = 2;
-    while (taken.includes(`${candidate}${index}`)) index++;
+    while (taken.includes(`${candidate}${index}`)) { index++; }
     return `${candidate}${index}`;
 }
 
@@ -173,7 +173,7 @@ class VocabularyResolver {
             });
 
             const outcome = change((loaded.values.terms ?? {}) as Record<string, IVocabularyTerm>);
-            if (!outcome.terms) return outcome.result;
+            if (!outcome.terms) { return outcome.result; }
 
             // Snapshot BEFORE anything of the write pipeline runs — `before`
             // must be the persisted state, not a view onto mutated values.

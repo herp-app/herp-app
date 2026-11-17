@@ -92,8 +92,8 @@ function isKind(value: unknown): value is MatcherKind {
 }
 
 function text(value: unknown): string | undefined {
-    if (typeof value === "number") return String(value);
-    if (typeof value !== "string") return undefined;
+    if (typeof value === "number") { return String(value); }
+    if (typeof value !== "string") { return undefined; }
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : undefined;
 }
@@ -104,7 +104,7 @@ export function stringList(raw: unknown): string[] {
     const values: string[] = [];
     for (const entry of entries) {
         const value = text(entry);
-        if (value !== undefined && !values.includes(value)) values.push(value);
+        if (value !== undefined && !values.includes(value)) { values.push(value); }
     }
     return values;
 }
@@ -126,7 +126,7 @@ export function readMatchers(raw: unknown): IMatcher[] {
         let pattern: RegExp | undefined;
         if (kind === "pattern") {
             const source = typeof values.pattern === "string" ? values.pattern : "";
-            if (source.length === 0) throw new Error(`rule ${row} (${KINDS[kind]}) has no pattern`);
+            if (source.length === 0) { throw new Error(`rule ${row} (${KINDS[kind]}) has no pattern`); }
             try {
                 // Ignoring case: the format of the rule writes the value as the record stores it.
                 pattern = new RegExp(source, "gi");
@@ -144,7 +144,7 @@ export function readMatchers(raw: unknown): IMatcher[] {
 
 /** The threshold of the configuration, checked. */
 export function readThreshold(raw: unknown): number {
-    if (raw === undefined || raw === null || raw === "") return DEFAULT_THRESHOLD;
+    if (raw === undefined || raw === null || raw === "") { return DEFAULT_THRESHOLD; }
     const threshold = Number(raw);
     if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1) {
         throw new Error(`has the threshold ${String(raw)} — a threshold lies above 0 and at most 1`);
@@ -165,7 +165,7 @@ function fieldsByPath(schema: SchemaBase): Map<string, IField> {
 
 /** The field type a value is compared as: a multiple compares its items. */
 function comparedType(entry: IField): string {
-    if (entry.fieldType !== "multiple") return entry.fieldType;
+    if (entry.fieldType !== "multiple") { return entry.fieldType; }
     const items = (entry as IField & { items?: unknown }).items;
     return items && typeof items === "object" ? String((items as { fieldType?: unknown }).fieldType) : "multiple";
 }
@@ -196,7 +196,7 @@ export function checkMatchers(bundle: string, entity: string, matchers: IMatcher
                 throw new Error(`${where}: ${bundle}/${entity} is not in the full-text search — turn its search on, or match by value or pattern`);
             }
         }
-        if (!matcher.field) continue;
+        if (!matcher.field) { continue; }
         const path = matcher.field;
         if (SYSTEM_KEYS.has(path.split(".")[0]) || path.startsWith("_")) {
             throw new Error(`${where}: "${path}" is no field a rule can match`);
@@ -220,7 +220,7 @@ export function checkMatchers(bundle: string, entity: string, matchers: IMatcher
         if (!filterable.isKnownPath(path)) {
             throw new Error(`${where}: ${bundle}/${entity} has no field "${path}". It has ${listOf(topKeys)}`);
         }
-        if (!entry) continue;
+        if (!entry) { continue; }
         const type = comparedType(entry);
         if (!EXACT_TYPES.has(type)) {
             throw new Error(`${where}: "${path}" is a ${type} field — a rule compares values of a field such as text, number, serial or reference`);
@@ -236,15 +236,15 @@ export interface IFoundValue {
 
 /** The values a pattern finds in a text, written by the rule's format. */
 export function extractValues(source: string, matcher: IMatcher): IFoundValue[] {
-    if (!matcher.pattern) return [];
+    if (!matcher.pattern) { return []; }
     const found: IFoundValue[] = [];
     for (const match of source.matchAll(matcher.pattern)) {
         const written = matcher.format
             ? matcher.format.replace(/\$(\d)/g, (_, group: string) => match[Number(group)] ?? "")
             : (match[1] ?? match[0]);
         const value = written.trim();
-        if (value.length > 0 && !found.some((entry) => entry.value === value)) found.push({ value, match: match[0] });
-        if (found.length >= MAX_VALUES) break;
+        if (value.length > 0 && !found.some((entry) => entry.value === value)) { found.push({ value, match: match[0] }); }
+        if (found.length >= MAX_VALUES) { break; }
     }
     return found;
 }
@@ -268,14 +268,14 @@ export function rankCandidates(hitsPerMatcher: Array<Map<string, IHit>>): ICandi
 /** The decision over ranked candidates: found = exactly one reaches the threshold. */
 export function decide(ranked: ICandidate[], threshold: number): Status {
     const reaching = ranked.filter((candidate) => candidate.score >= threshold).length;
-    if (reaching === 1) return "found";
+    if (reaching === 1) { return "found"; }
     return reaching > 1 ? "ambiguous" : "none";
 }
 
 /** Keeps the better hit of a record within one rule — several values or terms of one rule do not add up. */
 function keepBest(hits: Map<string, IHit>, hid: string, hit: IHit): void {
     const before = hits.get(hid);
-    if (!before || before.score < hit.score) hits.set(hid, hit);
+    if (!before || before.score < hit.score) { hits.set(hid, hit); }
 }
 
 export class FindReferencesNode extends WorkflowNodeType {
@@ -395,7 +395,7 @@ export class FindReferencesNode extends WorkflowNodeType {
         try {
             threshold = readThreshold(config.threshold);
             matchers = readMatchers(config.matchers);
-            if (matchers.length === 0) throw new Error("has no rules");
+            if (matchers.length === 0) { throw new Error("has no rules"); }
             // Again at runtime: the entity may have changed since the workflow was saved.
             checkMatchers(bundle, entity, matchers);
         } catch (error) {
@@ -423,14 +423,14 @@ export class FindReferencesNode extends WorkflowNodeType {
                 return Number.isFinite(asNumber) ? { $eq: asNumber } : undefined;
             }
             // Below a dynamic document values field the entry's type is unknown: a number may be stored as one.
-            if (!entry && value.trim() !== "" && Number.isFinite(asNumber)) return { $in: [value, asNumber] };
+            if (!entry && value.trim() !== "" && Number.isFinite(asNumber)) { return { $in: [value, asNumber] }; }
             return { $eq: value };
         };
 
         const lookup = async (matcher: IMatcher, value: string, found: string | undefined, hits: Map<string, IHit>) => {
             const path = matcher.field ?? "";
             const condition = conditionFor(path, value);
-            if (!condition) return;
+            if (!condition) { return; }
             const reason = found && found !== value ? `${path} = "${value}" (found "${found}")` : `${path} = "${value}"`;
             const run = async (only?: string[]): Promise<{ data: string[]; length: number } | undefined> => {
                 try {
@@ -452,13 +452,13 @@ export class FindReferencesNode extends WorkflowNodeType {
                 }
             };
             const result = await run();
-            if (!result) return;
-            for (const hid of result.data) keepBest(hits, hid, { score: matcher.weight, reason });
+            if (!result) { return; }
+            for (const hid of result.data) { keepBest(hits, hid, { score: matcher.weight, reason }); }
             if (result.length > result.data.length) {
                 log("warning", `Rule ${matcher.row}: ${path} = "${value}" hits ${result.length} records, ${result.data.length} are candidates`);
                 cut.push({ hits, ask: async (only) => {
                     const more = await run(only);
-                    for (const hid of more?.data ?? []) keepBest(hits, hid, { score: matcher.weight, reason });
+                    for (const hid of more?.data ?? []) { keepBest(hits, hid, { score: matcher.weight, reason }); }
                 } });
             }
         };
@@ -489,18 +489,18 @@ export class FindReferencesNode extends WorkflowNodeType {
                 return result;
             };
             const result = await run();
-            if (result.total > result.hits.length) cut.push({ hits, ask: async (only) => { await run(only); } });
+            if (result.total > result.hits.length) { cut.push({ hits, ask: async (only) => { await run(only); } }); }
         };
 
         const hitsPerMatcher: Array<Map<string, IHit>> = [];
         for (const matcher of matchers) {
             const hits = new Map<string, IHit>();
             if (matcher.kind === "value") {
-                for (const value of values) await lookup(matcher, value, undefined, hits);
+                for (const value of values) { await lookup(matcher, value, undefined, hits); }
             } else if (matcher.kind === "pattern") {
-                for (const { value, match } of extractValues(source, matcher)) await lookup(matcher, value, match, hits);
+                for (const { value, match } of extractValues(source, matcher)) { await lookup(matcher, value, match, hits); }
             } else {
-                for (const term of terms) await search(matcher, term, hits);
+                for (const term of terms) { await search(matcher, term, hits); }
             }
             hitsPerMatcher.push(hits);
         }
@@ -512,7 +512,7 @@ export class FindReferencesNode extends WorkflowNodeType {
             const candidateHids = [...new Set(hitsPerMatcher.flatMap((hits) => [...hits.keys()]))];
             for (const { hits, ask } of cut) {
                 const missing = candidateHids.filter((hid) => !hits.has(hid));
-                if (missing.length > 0) await ask(missing);
+                if (missing.length > 0) { await ask(missing); }
             }
         }
 
@@ -529,7 +529,7 @@ export class FindReferencesNode extends WorkflowNodeType {
                 score: best?.score ?? 0,
                 ...(status === "found" ? { reason: best.reason }
                     : status === "ambiguous" ? { reason: `${reaching} records reach the threshold ${threshold}` }
-                    : best ? { reason: `best ${best.score} stays below the threshold ${threshold}: ${best.reason}` } : {}),
+                        : best ? { reason: `best ${best.score} stays below the threshold ${threshold}: ${best.reason}` } : {}),
                 candidates,
                 hids: candidates.map((candidate) => candidate.hid),
             },

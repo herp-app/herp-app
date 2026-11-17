@@ -11,7 +11,7 @@ export function routeCollaboration(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -39,7 +39,7 @@ export function routeCollaboration(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {

@@ -15,7 +15,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -49,9 +49,9 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
+            ],
             params: {
                 type: 'object',
                 properties: {
@@ -106,7 +106,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
                 // A REST caller holds no socket: leave again, or the room keeps
                 // a user forever and can never be swept. A user who also sits
                 // in the room over a socket keeps that seat.
-                if (!joinedBefore) userDoc.leave();
+                if (!joinedBefore) { userDoc.leave(); }
             }
         }
     });
@@ -120,9 +120,9 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
+            ],
             params: {
                 type: 'object',
                 properties: {
@@ -138,7 +138,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
             try {
                 await userDoc.setValues(request.body as IValues);
             } finally {
-                if (!joinedBefore) userDoc.leave();
+                if (!joinedBefore) { userDoc.leave(); }
             }
 
             reply.status(200).send({ok: true});

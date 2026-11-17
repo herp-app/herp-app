@@ -27,7 +27,7 @@ export default class NotificationsNamespace extends NamespaceSocket<{}, Notifica
 
     protected _socket(socket: Socket<EventListenerMap<{} & ISocketEventsClient>, EventListenerMap<NotificationEventsServer & ISocketEventsServer>, DefaultEventsMap, any>): void {
         const user = (socket as unknown as { User?: User }).User;
-        if (!user) return;
+        if (!user) { return; }
         const roleHids = (user.roles ?? []).map((r) => String(r));
 
         const refresh = async () => {
@@ -45,7 +45,7 @@ export default class NotificationsNamespace extends NamespaceSocket<{}, Notifica
         // Re-push when a notification for one of this user's roles is created.
         const callback = (event: EventLog) => {
             const recipientRole = String(event.cloneValues().payload?.data ?? "");
-            if (roleHids.includes(recipientRole)) refresh();
+            if (roleHids.includes(recipientRole)) { refresh(); }
         };
         EventLogService.getInstance().on(["notification"], callback);
 

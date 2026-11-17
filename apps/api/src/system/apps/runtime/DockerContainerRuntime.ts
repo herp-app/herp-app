@@ -220,11 +220,11 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 NetworkMode: network,
                 PortBindings: spec.ports?.length
                     ? Object.fromEntries(
-                          spec.ports.map((p) => [
-                              portKey(p),
-                              [{ HostIp: p.bindAddress ?? '', HostPort: String(p.host) }],
-                          ]),
-                      )
+                        spec.ports.map((p) => [
+                            portKey(p),
+                            [{ HostIp: p.bindAddress ?? '', HostPort: String(p.host) }],
+                        ]),
+                    )
                     : undefined,
                 // Bind-mount the app's persistent config folder (credentials survive recreation).
                 Binds: spec.configMount ? [`${spec.configMount.hostPath}:${spec.configMount.containerPath}`] : undefined,

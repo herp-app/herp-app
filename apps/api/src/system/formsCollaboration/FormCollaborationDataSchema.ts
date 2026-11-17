@@ -212,7 +212,7 @@ export default class FormCollaborationDataSchema extends Schema {
             initialContent: {},
             collaborators: [],
             renderedFields: {},
-        }
+        };
 
         if (data.renderedFields && typeof data.renderedFields !== "object") {
             throw new ValidationError({

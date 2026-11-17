@@ -16,7 +16,7 @@ export function routeViews(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -62,7 +62,7 @@ export function routeViews(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
         },
@@ -82,7 +82,7 @@ export function routeViews(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -108,9 +108,9 @@ export function routeViews(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const view = await ViewResolver.getInstance().createView({...request.body as IView, type: "view"}, request.User, 'rest-api');
@@ -128,7 +128,7 @@ export function routeViews(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -160,7 +160,7 @@ export function routeViews(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {

@@ -52,8 +52,8 @@ interface ITarget {
 
 /** An entry of an asset field as a read returns it — a hid, or a record carrying one. */
 function assetHidOf(entry: unknown): string | undefined {
-    if (typeof entry === "string") return entry || undefined;
-    if (entry && typeof entry === "object" && "_hid" in entry) return String((entry as { _hid: unknown })._hid);
+    if (typeof entry === "string") { return entry || undefined; }
+    if (entry && typeof entry === "object" && "_hid" in entry) { return String((entry as { _hid: unknown })._hid); }
     const text = entry ? String(entry) : "";
     return text.startsWith(`${ASSET_CONTENT_TYPE}.`) ? text : undefined;
 }
@@ -337,12 +337,12 @@ export class AddAssetNode extends WorkflowNodeType {
         const entries = Array.isArray(held) ? held : (held ? [held] : []);
         for (const entry of entries) {
             const hid = assetHidOf(entry);
-            if (!hid) continue;
+            if (!hid) { continue; }
             const known = entry && typeof entry === "object" ? (entry as { filename?: unknown }).filename : undefined;
             const record = known === undefined
                 ? await AssetResolver.getInstance().getById({ user, id: hid, tenant }).catch(() => undefined)
                 : { filename: known };
-            if (record?.filename === filename) return hid;
+            if (record?.filename === filename) { return hid; }
         }
         return undefined;
     }
@@ -484,7 +484,7 @@ export class AddAssetNode extends WorkflowNodeType {
         let content: IValues = { [top]: value } as unknown as IValues;
         if (inner.length > 0) {
             const record = await target.record();
-            if (!record) return undefined;
+            if (!record) { return undefined; }
             const block = (current: unknown): Record<string, unknown> =>
                 current !== null && typeof current === "object" && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
             const written = block(record[top]);

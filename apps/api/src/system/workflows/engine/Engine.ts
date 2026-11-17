@@ -191,8 +191,7 @@ class Engine {
                 // the shared terminal path also closes open user tasks.
                 // Cancelled terminations never compensate (same rule as
                 // external cancellation) and keep their leftovers like it.
-                if (terminate === "cancelled") await this._finishCancelled({ job, instanceId, context, nodeRuns });
-                else await this._finishTerminal({ job, instanceId, status: terminate, context, nodeRuns });
+                if (terminate === "cancelled") { await this._finishCancelled({ job, instanceId, context, nodeRuns }); } else { await this._finishTerminal({ job, instanceId, status: terminate, context, nodeRuns }); }
                 return;
             }
 
@@ -220,7 +219,7 @@ class Engine {
      */
     private _publishLive(job: IWorkflowJobRecord, changes: Partial<IWorkflowJobRecord>): void {
         // Guard first: without an observer even cloning the runs is wasted work.
-        if (!JobDocumentService.getInstance().isObserved(job._id)) return;
+        if (!JobDocumentService.getInstance().isObserved(job._id)) { return; }
         try {
             JobDocumentService.getInstance().publish({ ...job, ...changes, nodeRuns: [...(changes.nodeRuns ?? job.nodeRuns)], updatedAt: new Date() });
         } catch (e) {
@@ -246,7 +245,7 @@ class Engine {
         leftovers?: IWorkflowJobLeftovers;
     }): Promise<boolean> {
         const stored = await this._storeTerminal(args);
-        if (!stored.finished) return false;
+        if (!stored.finished) { return false; }
         await this._cancelOpenUserTasks(args.job._id);
         this._publishLive(args.job, {
             status: args.status,
@@ -279,7 +278,7 @@ class Engine {
             ...args, status: "cancelled",
             ...(leftovers ? { compensationIncomplete: true, leftovers } : {}),
         });
-        if (finished && leftovers) logLeftovers({ _id: args.job._id, workflowName: args.job.workflowName, context: args.context.data }, leftovers);
+        if (finished && leftovers) { logLeftovers({ _id: args.job._id, workflowName: args.job.workflowName, context: args.context.data }, leftovers); }
     }
 
     /**
@@ -317,7 +316,7 @@ class Engine {
         // runner that owns the job now reports its end.
         try {
             const finished = await store.finish(job._id, instanceId, status, { context: compacted.context, nodeRuns: compacted.nodeRuns, error, compensationIncomplete, leftovers });
-            if (finished) this._logSystem(job, "warning", `ended ${status} with a trimmed trace — its full state could not be stored`, reason);
+            if (finished) { this._logSystem(job, "warning", `ended ${status} with a trimmed trace — its full state could not be stored`, reason); }
             return { finished, ...compacted };
         } catch (e) {
             const finished = await store.finishPreservingProgress(job._id, instanceId, status, error, compensationIncomplete === true, leftovers);
@@ -439,9 +438,9 @@ class Engine {
             const run = args.nodeRuns[index];
             // Same selection as the leftovers of a job ending without an undo (jobLeftovers.ts).
             const nodeType = NodeTypeService.getInstance().getNodeType(run.nodeType);
-            if (!awaitsUndo(run, nodeType)) continue;
+            if (!awaitsUndo(run, nodeType)) { continue; }
             const node = nodesById.get(run.nodeId);
-            if (!node) continue;
+            if (!node) { continue; }
             const log = (level: JobLogLevel, message: string) => {
                 run.logs.push({ level, message, at: new Date() });
             };
@@ -543,7 +542,7 @@ class Engine {
      *  triggering user. Loaded fresh so role changes apply. */
     private async _resolveUser(job: IWorkflowJobRecord): Promise<User> {
         const hid = job.runAsHid ?? job.triggeredByHid;
-        if (!hid) throw new Error("Job has neither runAs nor a triggering user");
+        if (!hid) { throw new Error("Job has neither runAs nor a triggering user"); }
         return UserService.getInstance().getUserById(hid);
     }
 }

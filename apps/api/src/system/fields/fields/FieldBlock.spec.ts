@@ -98,7 +98,7 @@ describe('FieldBlock Tests', () => {
         const defaultValue = {
             _hid: "",
             field1: "ok",
-        }
+        };
 
         const field = new FieldBlock({
             ...fieldConfiguration,

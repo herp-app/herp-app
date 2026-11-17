@@ -95,7 +95,7 @@ class SchemaService {
      * @param type 
      * @returns 
      */
-    public getSchemaGeneric(type: string) : SchemaBase | undefined {
+    public getSchemaGeneric(type: string): SchemaBase | undefined {
         if (this._generics[type]) {
             return this._generics[type];
         }

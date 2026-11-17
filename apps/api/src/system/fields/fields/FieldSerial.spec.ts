@@ -64,7 +64,7 @@ describe('FieldSerial Tests', () => {
     async function generateFor(field: InstanceType<typeof FieldSerial>, values: IValues = {}, options: Partial<Parameters<InstanceType<typeof FieldSerial>['validate']>[0]> = {}) {
         const result = await field.prepare({ values, path: field.path, allocateCounters: true });
         const prepared: PreparedFieldValues = new Map();
-        if (result !== undefined) prepared.set(field.path.join('/'), result);
+        if (result !== undefined) { prepared.set(field.path.join('/'), result); }
         return field.validate({ validationMode: ValidationMode.create, ...options, prepared });
     }
 
@@ -257,7 +257,7 @@ describe('FieldSerial Tests', () => {
         async function generate(field: InstanceType<typeof FieldSerial>, values: IValues, readRecord?: RecordReader) {
             const result = await field.prepare({ values, allocateCounters: true, fieldOf: recordFieldOf, readRecord }) as IPreparedSerialContext | undefined;
             const prepared: PreparedFieldValues = new Map();
-            if (result !== undefined) prepared.set(field.path.join('/'), result);
+            if (result !== undefined) { prepared.set(field.path.join('/'), result); }
             return field.validate({ validationMode: ValidationMode.create, prepared });
         }
 
@@ -281,8 +281,8 @@ describe('FieldSerial Tests', () => {
         it('resolves context through references by loading the referenced records', async () => {
             getByHerpId.mockImplementation(async (id: unknown) => {
                 const hid = String(id);
-                if (hid === PRODUCT_HID) return loadedProduct({ productType: PRODUCT_TYPE_HID });
-                if (hid === PRODUCT_TYPE_HID) return { values: { code: 'TSH' } };
+                if (hid === PRODUCT_HID) { return loadedProduct({ productType: PRODUCT_TYPE_HID }); }
+                if (hid === PRODUCT_TYPE_HID) { return { values: { code: 'TSH' } }; }
                 return undefined;
             });
             const field = makeField('{{context(record:/product.productType.code)}}-{{index(productSku)}}');
@@ -429,8 +429,8 @@ describe('FieldSerial Tests', () => {
         it('follows a reference at the hid it stores: a hid of another type reads the declared type', async () => {
             getByHerpId.mockImplementation(async (id: unknown) => {
                 const hid = String(id);
-                if (hid === PRODUCT_HID) return { values: { code: 'TSH' } };
-                if (hid === SECRET_HID) return { values: { code: 'SECRET' } };
+                if (hid === PRODUCT_HID) { return { values: { code: 'TSH' } }; }
+                if (hid === SECRET_HID) { return { values: { code: 'SECRET' } }; }
                 return undefined;
             });
             const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
@@ -495,8 +495,8 @@ describe('FieldSerial Tests', () => {
         it('judges every hop: a readable product does not open a type the writer may not read', async () => {
             getByHerpId.mockImplementation(async (id: unknown) => {
                 const hid = String(id);
-                if (hid === PRODUCT_HID) return loadedProduct({ productType: PRODUCT_TYPE_HID, name: 'Shirt' });
-                if (hid === PRODUCT_TYPE_HID) return { values: { code: 'HIDDEN' } };
+                if (hid === PRODUCT_HID) { return loadedProduct({ productType: PRODUCT_TYPE_HID, name: 'Shirt' }); }
+                if (hid === PRODUCT_TYPE_HID) { return { values: { code: 'HIDDEN' } }; }
                 return undefined;
             });
             const readRecord: RecordReader = (hid, values) => hid === PRODUCT_TYPE_HID ? undefined : values;
@@ -512,7 +512,7 @@ describe('FieldSerial Tests', () => {
             async function writeExisting(field: InstanceType<typeof FieldSerial>, values: IValues, readRecord?: RecordReader) {
                 const result = await field.prepare({ values, allocateCounters: true, fieldOf: recordFieldOf, readRecord, existingRecord: true }) as IPreparedSerialContext | undefined;
                 const prepared: PreparedFieldValues = new Map();
-                if (result !== undefined) prepared.set(field.path.join('/'), result);
+                if (result !== undefined) { prepared.set(field.path.join('/'), result); }
                 return { result, value: field.validate({ validationMode: ValidationMode.create, prepared }) };
             }
             const formats = [
@@ -550,8 +550,8 @@ describe('FieldSerial Tests', () => {
             it('judges every hop: a readable product whose type the writer may not read leaves the serial missing', async () => {
                 getByHerpId.mockImplementation(async (id: unknown) => {
                     const hid = String(id);
-                    if (hid === PRODUCT_HID) return loadedProduct({ productType: PRODUCT_TYPE_HID, name: 'Shirt' });
-                    if (hid === PRODUCT_TYPE_HID) return { values: { code: 'HIDDEN' } };
+                    if (hid === PRODUCT_HID) { return loadedProduct({ productType: PRODUCT_TYPE_HID, name: 'Shirt' }); }
+                    if (hid === PRODUCT_TYPE_HID) { return { values: { code: 'HIDDEN' } }; }
                     return undefined;
                 });
                 const readRecord: RecordReader = (hid, values) => hid === PRODUCT_TYPE_HID ? undefined : values;
@@ -583,9 +583,9 @@ describe('FieldSerial Tests', () => {
             getByHerpId.mockImplementation(async (id: unknown) => {
                 const hid = String(id);
                 // The product names its type by a hid of another type (stored before any check).
-                if (hid === PRODUCT_HID) return loadedProduct({ productType: SECRET_HID });
-                if (hid === 'Content__masterdata__productType.6124a5058788c5b5028d3391') return { values: { code: 'TYPE' } };
-                if (hid === SECRET_HID) return { values: { code: 'SECRET' } };
+                if (hid === PRODUCT_HID) { return loadedProduct({ productType: SECRET_HID }); }
+                if (hid === 'Content__masterdata__productType.6124a5058788c5b5028d3391') { return { values: { code: 'TYPE' } }; }
+                if (hid === SECRET_HID) { return { values: { code: 'SECRET' } }; }
                 return undefined;
             });
             const field = makeField('{{context(record:/product.productType.code)}}-{{index(productSku)}}');
@@ -633,8 +633,8 @@ describe('FieldSerial Tests', () => {
         it('resolves a record: context path per entry inside a multiple of documents', async () => {
             getByHerpId.mockImplementation(async (id: unknown) => {
                 const hid = String(id);
-                if (hid === PRODUCT_HID) return { values: { code: 'TSH' } };
-                if (hid === SECOND_PRODUCT_HID) return { values: { code: 'MUG' } };
+                if (hid === PRODUCT_HID) { return { values: { code: 'TSH' } }; }
+                if (hid === SECOND_PRODUCT_HID) { return { values: { code: 'MUG' } }; }
                 throw new Error(`unexpected load: ${hid}`);
             });
 

@@ -33,11 +33,10 @@ const MAX_REASON_LENGTH = 300;
  */
 export function appErrorReason(body: unknown): string | undefined {
     let reason: unknown;
-    if (isPlainObject(body)) reason = body.message ?? body.error;
-    else if (typeof body === "string") reason = body;
-    if (typeof reason !== "string") return undefined;
+    if (isPlainObject(body)) { reason = body.message ?? body.error; } else if (typeof body === "string") { reason = body; }
+    if (typeof reason !== "string") { return undefined; }
     const trimmed = reason.trim();
-    if (trimmed.length === 0) return undefined;
+    if (trimmed.length === 0) { return undefined; }
     return trimmed.length > MAX_REASON_LENGTH ? `${trimmed.slice(0, MAX_REASON_LENGTH)}…` : trimmed;
 }
 

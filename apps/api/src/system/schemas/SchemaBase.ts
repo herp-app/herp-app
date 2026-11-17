@@ -54,7 +54,7 @@ export default abstract class SchemaBase {
 
     /** The declared template, else the `label` field when the schema has one. */
     public getReferenceLabel(): string | undefined {
-        if (this._referenceLabel) return this._referenceLabel;
+        if (this._referenceLabel) { return this._referenceLabel; }
         return this._fields.label ? LABEL_FIELD_TEMPLATE : undefined;
     }
 
@@ -100,8 +100,8 @@ export default abstract class SchemaBase {
     build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): BaseCollection {
         const validationMode: ValidationMode = 
             options?.validationMode ? options.validationMode : 
-            data && dataBeforeUpdate ? ValidationMode.update : 
-            ValidationMode.create;
+                data && dataBeforeUpdate ? ValidationMode.update : 
+                    ValidationMode.create;
 
         // check for non existing fields
         if (options?.strict) {
@@ -110,7 +110,7 @@ export default abstract class SchemaBase {
                 throw new ValidationError({
                     path: [notIncludedFields[0]],
                     message: "This field is not valid",
-                })
+                });
             }
         }
         

@@ -16,7 +16,7 @@ export function routeContexts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -62,7 +62,7 @@ export function routeContexts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -70,8 +70,8 @@ export function routeContexts(fastify: FastifyInstance) {
                 properties: {
                     id: { type: "string"}
                 },
-            additionalProperties: false
-        },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {

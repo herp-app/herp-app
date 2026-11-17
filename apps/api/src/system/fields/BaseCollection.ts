@@ -46,7 +46,7 @@ export default class BaseCollection {
      * @type {string}
      * @memberof BaseCollection
      */
-    public get id() : HerpId {
+    public get id(): HerpId {
         return this._hid;
     }
 
@@ -73,12 +73,12 @@ export default class BaseCollection {
     public clone(): this {
         var copied = Object.assign(
             Object.create(
-              Object.getPrototypeOf(this)
+                Object.getPrototypeOf(this)
             ),
             this
-          );
+        );
         
-          return copied;
+        return copied;
     }
 
 

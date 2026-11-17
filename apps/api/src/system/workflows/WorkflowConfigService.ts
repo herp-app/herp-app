@@ -81,7 +81,7 @@ class WorkflowConfigService {
 
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
@@ -186,7 +186,7 @@ class WorkflowConfigService {
         const nodes = workflow.nodes;
         const byId = new Map(nodes.map(n => [n.id, n]));
         for (const node of nodes) {
-            if (!node.parent) continue;
+            if (!node.parent) { continue; }
             const container = byId.get(node.parent);
             if (!container) {
                 throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown container "${node.parent}"`);
@@ -250,13 +250,13 @@ class WorkflowConfigService {
             const query = new Query(filter?.fields ?? {});
             const docs = this._workflows.map(w => w.values).filter(w => matchesFreeText(w, args.q));
             const byHid = new Map<string, Workflow>();
-            for (const w of this._workflows) byHid.set(w._hid.toString(), w);
+            for (const w of this._workflows) { byHid.set(w._hid.toString(), w); }
             const matched = query.find<IWorkflow>(docs).all() as IWorkflow[];
             const data: Workflow[] = [];
             for (const raw of matched) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const w = byHid.get(String(raw._hid));
-                if (w) data.push(w);
+                if (w) { data.push(w); }
             }
             return { data, length: data.length };
         }

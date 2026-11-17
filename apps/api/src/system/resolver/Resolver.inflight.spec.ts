@@ -45,7 +45,7 @@ describe('Resolver: reads in flight', () => {
     beforeEach(async () => { await test.beforeEach(); });
     afterEach(async () => {
         // Only this spec's spies: the test setup's own mocks (configurations, Mongo) stay in place.
-        for (const spy of spies.splice(0)) spy.mockRestore();
+        for (const spy of spies.splice(0)) { spy.mockRestore(); }
         await test.afterEach();
     });
 

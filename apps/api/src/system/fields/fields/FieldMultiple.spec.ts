@@ -9,7 +9,7 @@ jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'Document.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -295,23 +295,23 @@ describe("FieldMultiple Tests", () => {
                 }
             }
         })
-        .protect("0")
-        .protect("1.highlighted")
-        .protect("*.featured") // wildcard to protect a sub field of all entries.
-        .protect("2.label")
-        .protect("2.highlighted");
+            .protect("0")
+            .protect("1.highlighted")
+            .protect("*.featured") // wildcard to protect a sub field of all entries.
+            .protect("2.label")
+            .protect("2.highlighted");
 
         const value = field.validate({validationMode: ValidationMode.update},
-        [
-            {label: "homie", highlighted: true, featured: false},
-            {label: "garden", highlighted: true, featured: true},
-            {label: "yard", highlighted: false, featured: true},
-            {label: "boat", highlighted: true, featured: true},
-        ], [
-            {label: "home", highlighted: false, featured: false},
-            {label: "gardens", highlighted: false, featured: false},
-            {label: "garage", highlighted: true, featured: false},
-        ]);
+            [
+                {label: "homie", highlighted: true, featured: false},
+                {label: "garden", highlighted: true, featured: true},
+                {label: "yard", highlighted: false, featured: true},
+                {label: "boat", highlighted: true, featured: true},
+            ], [
+                {label: "home", highlighted: false, featured: false},
+                {label: "gardens", highlighted: false, featured: false},
+                {label: "garage", highlighted: true, featured: false},
+            ]);
 
         expect(value).toEqual([
             {label: "home", highlighted: false, featured: false},

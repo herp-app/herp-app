@@ -351,7 +351,7 @@ describe("Pairing a phone", () => {
                 expect(expires).toBeGreaterThanOrEqual(before + 7 * DAY_SECONDS * 1000 - 1000);
                 expect(expires).toBeLessThanOrEqual(after + 7 * DAY_SECONDS * 1000 + 1000);
                 // The stored date keeps whole seconds.
-            expect(Math.abs(new Date(response.refreshExpiresAt).getTime() - expires)).toBeLessThan(1000);
+                expect(Math.abs(new Date(response.refreshExpiresAt).getTime() - expires)).toBeLessThan(1000);
             } finally {
                 nconf.set("app:mobile", previous);
             }

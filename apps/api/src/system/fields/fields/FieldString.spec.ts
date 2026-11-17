@@ -11,7 +11,7 @@ describe("FieldString Tests", () => {
 
     const fieldConfiguration: IFieldString = {
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         label: "Test Field",
         fieldType: "string",

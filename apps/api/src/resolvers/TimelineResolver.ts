@@ -114,7 +114,7 @@ class TimelineResolver {
     public async updateTimeline(id: string, timeline: Partial<ITimeline>, user: User, source = "rest-api"): Promise<ITimeline> {
         await this._checkConfig(user, "update");
         const existing = TimelineConfigService.getInstance().getTimelineById(id);
-        if (!existing) throw new Error(`Timeline ${id} not found`);
+        if (!existing) { throw new Error(`Timeline ${id} not found`); }
         const schema = SchemaService.getInstance().getSchema("timeline");
         const toUpdate = schema.build({ ...existing.values, ...timeline } as ITimeline, existing.values);
         // The build drops a value the designer cleared, and the service's build would take the stored
@@ -149,9 +149,9 @@ class TimelineResolver {
      */
     public async getTimeline(args: { user: User; timelineId: string; parentHid: string; before?: string }): Promise<ITimelinePage> {
         const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
-        if (!config || !args.parentHid) return { entries: [], hasMore: false };
+        if (!config || !args.parentHid) { return { entries: [], hasMore: false }; }
         const fetch = await this._buildFetch(args.user, config.values.target, config.values.sources as ITimelineSources | undefined, args.parentHid);
-        if (!fetch) return { entries: [], hasMore: false };
+        if (!fetch) { return { entries: [], hasMore: false }; }
         const pageSize = typeof config.values.pageSize === "number" ? config.values.pageSize : undefined;
         return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, before: args.before, pageSize });
     }
@@ -163,7 +163,7 @@ class TimelineResolver {
      * per-source permission filtering as the live feed.
      */
     public async previewTimeline(args: { user: User; config: ITimeline; parentHid: string; limitPerSource?: number }): Promise<ITimelineEntry[]> {
-        if (!args.parentHid) return [];
+        if (!args.parentHid) { return []; }
         const sources = args.config?.sources as ITimelineSources | undefined;
 
         // Validate the in-flight config through the timeline schema itself —
@@ -185,7 +185,7 @@ class TimelineResolver {
         }
 
         const fetch = await this._buildFetch(args.user, args.config?.target, sources, args.parentHid);
-        if (!fetch) return [];
+        if (!fetch) { return []; }
         const page = await TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, limitPerSource: args.limitPerSource ?? 2 });
         return page.entries;
     }
@@ -206,10 +206,10 @@ class TimelineResolver {
      */
     private async _buildFetch(user: User, target: unknown, sources: ITimelineSources | undefined, parentHid: string): Promise<ITimelineFetch | undefined> {
         const roles = await user.getRoles();
-        if (!userHasEntityContentAccess(target, roles, ["read"], subjectOf(user))) return undefined;
+        if (!userHasEntityContentAccess(target, roles, ["read"], subjectOf(user))) { return undefined; }
         const viewer = viewerOf(user, roles);
         const history = await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid });
-        if (!history?.visible) return undefined;
+        if (!history?.visible) { return undefined; }
         // Permission schemas derive from the parent content's type.
         const [, bundleName, entityName] = new HerpId(parentHid).getType().split("__");
 
@@ -224,10 +224,10 @@ class TimelineResolver {
         const pluginAccess: Record<string, ITimelinePluginAccess> = {};
         for (const p of sources?.plugins ?? []) {
             const e = EntityService.getInstance().getEntityById(String(p.entity));
-            if (!e) continue;
+            if (!e) { continue; }
             const bundle = BundleService.getInstance().getBundleById(String(e.bundle));
             const reader = ContentResolver.getInstance().readerFor({ roles, viewer, bundleName: bundle.name, entity: e.name });
-            if (!reader.checker.hasAccess()) continue;
+            if (!reader.checker.hasAccess()) { continue; }
             allowedPlugins.push(p);
             pluginAccess[String(p.entity)] = {
                 scope: reader.scope(),

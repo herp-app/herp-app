@@ -78,9 +78,9 @@ class AssetService {
         // else (undefined) the entity setting / system default applies. An
         // asset whose type is unknown falls back the same way.
         VersionService.getInstance().registerSquashWindowResolver(async (parentHid) => {
-            if (!isHidOfType(parentHid, contentTypeOf(ASSET_BUNDLE, ASSET_ENTITY))) return undefined;
+            if (!isHidOfType(parentHid, contentTypeOf(ASSET_BUNDLE, ASSET_ENTITY))) { return undefined; }
             const assetType = await this._assetTypeOf(parentHid);
-            if (!assetType) return undefined;
+            if (!assetType) { return undefined; }
             return assetType.versioningPolicy().squashWindowMinutes * 60 * 1000;
         });
     }
@@ -95,9 +95,9 @@ class AssetService {
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             try {
                 const assetType = AssetTypeService.getInstance().getAssetTypeById(String(asset.assetType ?? ""));
-                if (!assetType) continue;
+                if (!assetType) { continue; }
                 const policy = assetType.versioningPolicy();
-                if (policy.mode === "full") continue;
+                if (policy.mode === "full") { continue; }
                 pruned += await VersionService.getInstance().pruneForParent({
                     parent: String(asset._hid),
                     ...(policy.mode === "none"
@@ -181,9 +181,9 @@ class AssetService {
         // Live asset records.
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             const blob = asset.blob as IAssetBlob | undefined;
-            if (blob?.key) referenced.add(blob.key);
+            if (blob?.key) { referenced.add(blob.key); }
             const preview = asset.preview as { key?: string } | undefined | null;
-            if (preview?.key) referenced.add(preview.key);
+            if (preview?.key) { referenced.add(preview.key); }
         }
 
         // Version history of assets (light records carry the field diffs;
@@ -191,7 +191,7 @@ class AssetService {
         const parents = new Set<string>();
         const versionFilter = { parent: { $regex: `^${contentTypeOf(ASSET_BUNDLE, ASSET_ENTITY)}\\.` } };
         for await (const version of this._iterateContent(VERSION_BUNDLE, VERSION_ENTITY, versionFilter)) {
-            if (typeof version.parent === "string") parents.add(version.parent);
+            if (typeof version.parent === "string") { parents.add(version.parent); }
             this._collectKeysFromText(JSON.stringify(version), referenced);
         }
         for (const parent of parents) {
@@ -231,7 +231,7 @@ class AssetService {
         const entries: Record<string, IValues> = {};
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             const blob = asset.blob as IAssetBlob | undefined;
-            if (!blob?.key) continue;
+            if (!blob?.key) { continue; }
             const assetType = AssetTypeService.getInstance().getAssetTypeById(String(asset.assetType ?? ""));
             entries[blob.key] = {
                 _hid: String(asset._hid),
@@ -264,7 +264,7 @@ class AssetService {
 
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             const blob = asset.blob as IAssetBlob | undefined;
-            if (!blob?.key) continue;
+            if (!blob?.key) { continue; }
 
             const assetType = AssetTypeService.getInstance().getAssetTypeById(String(asset.assetType ?? ""));
             const dir = path.join(targetDir, assetType?.name ?? "unknown");
@@ -317,7 +317,7 @@ class AssetService {
             for (const content of page.data) {
                 yield content.cloneValues();
             }
-            if (page.data.length < PAGE_SIZE) return;
+            if (page.data.length < PAGE_SIZE) { return; }
             skip += PAGE_SIZE;
         }
     }

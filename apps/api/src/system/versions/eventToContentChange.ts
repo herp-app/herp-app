@@ -52,12 +52,12 @@ export interface IContentEventTarget {
  */
 export function eventToContentTarget(event: IContentEventLike): IContentEventTarget | null {
     const action = event.action;
-    if (!action || !VERSION_ACTIONS.has(action)) return null;
+    if (!action || !VERSION_ACTIONS.has(action)) { return null; }
 
     // EventLog source for content is ["content", bundle, entity, hid].
     const source = event.source ?? [];
     const parentHid = event.payload?.content ?? source[3];
-    if (!parentHid) return null;
+    if (!parentHid) { return null; }
 
     return { action: action as VersionAction, parentHid };
 }
@@ -72,11 +72,11 @@ export function eventToContentTarget(event: IContentEventLike): IContentEventTar
  */
 export function eventToContentChange(event: IContentEventLike): IContentChangeInput | null {
     const target = eventToContentTarget(event);
-    if (!target) return null;
+    if (!target) { return null; }
 
     const data = (event.payload?.data ?? {}) as IContentChangeData;
     // A write that asked for no version leaves no trace in the history.
-    if (data.skipVersion === true) return null;
+    if (data.skipVersion === true) { return null; }
 
     return {
         action: target.action,

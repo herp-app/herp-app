@@ -12,7 +12,7 @@ const HEX = "0123456789abcdef01234567";
 
 /** The copy in VersionService before the helper. */
 function versionServiceCopy(value: unknown): string {
-    if (value === null || value === undefined) return "";
+    if (value === null || value === undefined) { return ""; }
     const raw = typeof value === "object" && "_hid" in (value as Record<string, unknown>)
         ? String((value as Record<string, unknown>)._hid)
         : String(value);

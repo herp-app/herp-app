@@ -77,4 +77,4 @@ export default class ValidationError extends SystemLogMessageError {
         this._value = value;
         this._setMessage();
     }
-  }
+}

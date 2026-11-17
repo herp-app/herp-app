@@ -52,8 +52,7 @@ class EntityService {
     /** Lookup an entity by its bundle name (e.g. "system") and entity name. */
     public getEntityByName(bundle: string, name: string): Entity | undefined {
         const bundleHid = (() => {
-            try { return BundleService.getInstance().getBundleByName(bundle)?._hid?.toString(); }
-            catch { return undefined; }
+            try { return BundleService.getInstance().getBundleByName(bundle)?._hid?.toString(); } catch { return undefined; }
         })();
         return this.entities.find(e =>
             e.name === name
@@ -200,8 +199,8 @@ class EntityService {
         // Normalise a fields-map value to its hid string (hid string |
         // embedded field object | hid object).
         const fieldHidOf = (v: unknown): string => {
-            if (typeof v === 'string') return v;
-            if (v && typeof v === 'object' && '_hid' in v) return String((v as { _hid: unknown })._hid);
+            if (typeof v === 'string') { return v; }
+            if (v && typeof v === 'object' && '_hid' in v) { return String((v as { _hid: unknown })._hid); }
             return String(v);
         };
         const oldHids = new Set(Object.values(oldFields).map(fieldHidOf));
@@ -353,7 +352,7 @@ class EntityService {
         sort?: IListSort; 
         filter?: Filter; 
         q?: string;
-     }): IListResponse<Entity> {
+    }): IListResponse<Entity> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -370,8 +369,8 @@ class EntityService {
             const count = query.find(entitiesRaw).count();
             
             cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
             
             const list = cursor.all();
             

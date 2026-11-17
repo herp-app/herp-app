@@ -49,7 +49,7 @@ export interface IPreparedDynamicSchema {
 }
 
 function isEmptyValue(value: unknown): boolean {
-    if (value === undefined || value === null) return true;
+    if (value === undefined || value === null) { return true; }
     return typeof value === "object" && !Array.isArray(value) && Object.keys(value as object).length === 0;
 }
 
@@ -126,7 +126,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
     public async prepare({ values, valuesBefore, allocateCounters, fieldOf, readRecord, existingRecord }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
         const referenceField = this.schemaSource.referenceField;
         const sourceHid = followedReference(fieldOf?.(referenceField), values?.[referenceField] ?? valuesBefore?.[referenceField]);
-        if (!sourceHid) return undefined;
+        if (!sourceHid) { return undefined; }
 
         let content: IPreparationRecord | undefined;
         try {
@@ -135,7 +135,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         } catch {
             return undefined; // unreachable source — validate decides how to react
         }
-        if (!content) return undefined;
+        if (!content) { return undefined; }
 
         // A source that defines NOTHING of its own is not the same as no source:
         // a product may inherit every attribute from its product type, and the
@@ -209,7 +209,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
      * serial missing that the read cannot fill (`existingRecord`).
      */
     private async _prepareRuntimeFields(schema: ISchemaBase, values: IValues | undefined, valuesBefore: IValues | undefined, options: IPrepareOptions): Promise<PreparedFieldValues | undefined> {
-        if (Object.keys(schema).length === 0) return undefined;
+        if (Object.keys(schema).length === 0) { return undefined; }
 
         const ownKey = this._path[this._path.length - 1] ?? "";
         const ownValue = values?.[ownKey];
@@ -218,7 +218,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             candidate !== null && typeof candidate === "object" && !Array.isArray(candidate) ? candidate as IValues : undefined;
         const valueMap = asMap(ownValue);
         const beforeMap = asMap(ownBefore);
-        if (!valueMap && !beforeMap) return undefined; // nothing to check — writes without a value skip the cost
+        if (!valueMap && !beforeMap) { return undefined; } // nothing to check — writes without a value skip the cost
 
         try {
             // Embedded widgets are a rendering concern — the Field
@@ -238,7 +238,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
      * required-enforcement is dropped so a subset validates.
      */
     private _loadableSchema(schema: ISchemaBase): ISchemaBase {
-        if (!this._partial) return schema;
+        if (!this._partial) { return schema; }
 
         const output: Record<string, unknown> = {};
         for (const [fieldName, definition] of Object.entries(schema)) {

@@ -55,7 +55,7 @@ interface IFieldValuesLike {
  * listing so both match dynamic sites the same way.
  */
 export function valuesAtPath(container: unknown, segments: string[]): unknown[] {
-    if (segments.length === 0) return [container];
+    if (segments.length === 0) { return [container]; }
     if (Array.isArray(container)) {
         return container.flatMap(item => valuesAtPath(item, segments));
     }
@@ -74,9 +74,9 @@ export function valuesAtPath(container: unknown, segments: string[]): unknown[] 
  * shape still matches instead of silently escaping the delete guard.
  */
 export function containsHid(value: unknown, hid: string): boolean {
-    if (typeof value === "string") return value === hid;
-    if (Array.isArray(value)) return value.some(item => containsHid(item, hid));
-    if (value && typeof value === "object") return Object.values(value).some(item => containsHid(item, hid));
+    if (typeof value === "string") { return value === hid; }
+    if (Array.isArray(value)) { return value.some(item => containsHid(item, hid)); }
+    if (value && typeof value === "object") { return Object.values(value).some(item => containsHid(item, hid)); }
     return false;
 }
 
@@ -135,7 +135,7 @@ class UsageService {
             const values = entity.values as { bundle?: unknown; name?: string; label?: string };
             const bundleHid = String(values.bundle ?? "");
             const bundle = BundleService.getInstance().getBundleById(bundleHid);
-            if (!bundle || !values.name) continue;
+            if (!bundle || !values.name) { continue; }
             try {
                 const schema = ContentService.getInstance().getContentSchemaByName(bundle.name, values.name);
                 this._collectFromSchema(schema, [], targetType, options?.includeDynamic === true, (path, field, dynamic) => {
@@ -170,7 +170,7 @@ class UsageService {
      */
     public async countUsages(hid: string): Promise<number> {
         const targetType = typeOfHidOrType(String(hid));
-        if (typeFamilyOf(targetType) !== CONTENT_TYPE_ROOT) return 0;
+        if (typeFamilyOf(targetType) !== CONTENT_TYPE_ROOT) { return 0; }
 
         let total = 0;
         for (const site of this.collectReferenceSites(targetType, { includeDynamic: true })) {
@@ -242,7 +242,7 @@ class UsageService {
                     count++;
                 }
             }
-            if (page.data.length < DYNAMIC_SCAN_LIMIT) break;
+            if (page.data.length < DYNAMIC_SCAN_LIMIT) { break; }
             skip += page.data.length;
         }
         return count;
@@ -279,31 +279,31 @@ class UsageService {
         // Runtime-schema values: a potential site for any target (see
         // collectReferenceSites), matched by value instead of by path query.
         if (fieldType === "dynamicDocumentValues") {
-            if (includeDynamic) add(path, field, true);
+            if (includeDynamic) { add(path, field, true); }
             return;
         }
 
         if (fieldType === "multiple") {
             // The items schema holds the resolved item field under `items`.
             const items = this._subSchemaOf(field)?.fields.items;
-            if (!items) return;
+            if (!items) { return; }
             const itemsType = this._fieldTypeOf(items);
             // Array level is transparent for mongo dot paths — keep the path.
             if (this._canTarget(items, targetType)) {
                 // Array of references — report the multiple field itself.
                 add(path, field);
             } else if (itemsType === "dynamicDocumentValues") {
-                if (includeDynamic) add(path, field, true);
+                if (includeDynamic) { add(path, field, true); }
             } else if (itemsType === "document" || itemsType === "block") {
                 const subSchema = this._subSchemaOf(items);
-                if (subSchema) this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add);
+                if (subSchema) { this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add); }
             }
             return;
         }
 
         if (fieldType === "document" || fieldType === "block") {
             const subSchema = this._subSchemaOf(field);
-            if (subSchema) this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add);
+            if (subSchema) { this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add); }
         }
     }
 

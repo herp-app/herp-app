@@ -68,8 +68,8 @@ export async function renameEntityChangeKind(ctx: ConfigOperationContext, params
 function entityValues(params: IMigrationOperationParams): Record<string, unknown> {
     const values: Record<string, unknown> = {};
     for (const key of ENTITY_KEYS) {
-        if (key === 'label' || key === 'description' || params[key] === undefined) continue;
-        if (!isCleared(key, params[key])) values[key] = params[key];
+        if (key === 'label' || key === 'description' || params[key] === undefined) { continue; }
+        if (!isCleared(key, params[key])) { values[key] = params[key]; }
     }
     return values;
 }
@@ -82,8 +82,8 @@ function entityValues(params: IMigrationOperationParams): Record<string, unknown
  * just asked for and make every following save report a change again.
  */
 function isCleared(key: string, value: unknown): boolean {
-    if (value === null || value === undefined) return true;
-    if (ENTITY_FLAG_KEYS.has(key)) return false;
+    if (value === null || value === undefined) { return true; }
+    if (ENTITY_FLAG_KEYS.has(key)) { return false; }
     return value === ''
         || (Array.isArray(value) && value.length === 0)
         || (typeof value === 'object' && Object.keys(value as object).length === 0);
@@ -109,11 +109,10 @@ export async function ensureEntity(ctx: ConfigOperationContext, params: IMigrati
         // A label is the one key that is never dropped — an entity without one has nothing to be
         // called. Everything else: an empty value means the field was cleared, so the yml key goes
         // away rather than being stored empty, which is what the change detection expects to find.
-        if (label !== undefined && !isCleared('label', label)) data.label = label;
+        if (label !== undefined && !isCleared('label', label)) { data.label = label; }
         for (const key of ENTITY_KEYS) {
-            if (key === 'label' || params[key] === undefined) continue;
-            if (isCleared(key, params[key])) delete data[key];
-            else data[key] = params[key];
+            if (key === 'label' || params[key] === undefined) { continue; }
+            if (isCleared(key, params[key])) { delete data[key]; } else { data[key] = params[key]; }
         }
         await writeEntityBack(ctx, existing);
         consoleLog(`Updated entity "${name}" in bundle "${bundle}"`);
@@ -170,7 +169,7 @@ export async function renameEntity(ctx: ConfigOperationContext, params: IMigrati
 
     const entity = entityFile.data as EntityConfig;
     entity.name = to;
-    if (label) entity.label = label;
+    if (label) { entity.label = label; }
 
     await ctx.fileAdapter.writeFile(
         entity,

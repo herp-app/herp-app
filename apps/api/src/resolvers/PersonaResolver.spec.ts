@@ -103,7 +103,7 @@ describe("Test PersonaResolver", () => {
         it("should get all Personas with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const personasList = await PersonaResolver.getInstance().getPersonas({user});
-           expect(personasList.length).toBeGreaterThan(0);
+            expect(personasList.length).toBeGreaterThan(0);
         });
     
     
@@ -255,7 +255,7 @@ describe("Test PersonaResolver", () => {
     
             const createdPersona = await PersonaResolver.getInstance().createPersona(newPersona, user);
     
-           expect(
+            expect(
                 omit(allReferenceValuesToString(createdPersona), ["_hid"])
             ).toMatchObject(
                 omit({...newPersona, primaryMenu: MenuService.getInstance().getMenuById("Menu.6058c25d2b7824c9382005c7").cloneValues()}, ["_hid"])
@@ -284,9 +284,9 @@ describe("Test PersonaResolver", () => {
     
             const createdPersona = await PersonaResolver.getInstance().createPersona(newPersona, user);
     
-           expect(createdPersona.name).toBe("my2");
-           expect(createdPersona.label).toBe("My Persona");
-           expect(createdPersona.description).toBeUndefined();
+            expect(createdPersona.name).toBe("my2");
+            expect(createdPersona.label).toBe("My Persona");
+            expect(createdPersona.description).toBeUndefined();
         });
       
       
@@ -336,13 +336,13 @@ describe("Test PersonaResolver", () => {
 
             const updatedPersona = await PersonaResolver.getInstance().updatePersona(persona._hid.toString(), newPersona, user);
     
-           expect(allReferenceValuesToString(updatedPersona)).toMatchObject({
-               _hid: persona._hid,
-               ...newPersona,
-               primaryMenu: MenuService.getInstance().getMenuById("Menu.6058c25d2b7824c9382005c7").cloneValues(),
-               name: persona.name,
-               bundle: "Bundle.60225c7f7b6d3248e45a5f00", // no bundle switch allowed
-           });
+            expect(allReferenceValuesToString(updatedPersona)).toMatchObject({
+                _hid: persona._hid,
+                ...newPersona,
+                primaryMenu: MenuService.getInstance().getMenuById("Menu.6058c25d2b7824c9382005c7").cloneValues(),
+                name: persona.name,
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00", // no bundle switch allowed
+            });
         });
 
 

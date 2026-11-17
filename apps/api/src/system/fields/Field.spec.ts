@@ -18,10 +18,10 @@ describe("Field Tests", () => {
     const fieldConfiguration: IField = {
         label: "Test Field",
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         fieldType: "string",
-       description: "My custom description of this field",
+        description: "My custom description of this field",
     };
 
     const fieldConfigurationSchema = Field.schemaRaw;

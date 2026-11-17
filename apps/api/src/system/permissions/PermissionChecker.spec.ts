@@ -777,7 +777,7 @@ describe("PermissionChecker tests", () => {
         it("should not use filters when other role has more permission rights", async () => {
             const role1 = test.createRole(ContentGenerator.users.role([
                 ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
-           ]));
+            ]));
 
             const role2 = test.createRole(ContentGenerator.users.role([
                 ContentGenerator.users.permission("Persona", ["all"]),
@@ -795,7 +795,7 @@ describe("PermissionChecker tests", () => {
         it("should not use filters when other role has more permission rights with other role order", async () => {
             const role1 = test.createRole(ContentGenerator.users.role([
                 ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
-           ]));
+            ]));
 
             const role2 = test.createRole(ContentGenerator.users.role([
                 ContentGenerator.users.permission("Persona", ["all"]),

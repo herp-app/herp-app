@@ -80,7 +80,7 @@ export default class FieldFilter extends Field {
      * @return {*}  {unknown}
      * @memberof Field
      */
-    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
         // its a non changing update - no value should be updated

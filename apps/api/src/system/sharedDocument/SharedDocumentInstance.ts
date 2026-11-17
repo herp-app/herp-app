@@ -391,9 +391,9 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
         
         if (alreadyPresentIndex < 0) {
             this._presence.push({
-               // Presence goes to every participant: the directory view only, no roles, no password hash.
-               user: presentUserValues(user),
-               lastSeen: new Date(),
+                // Presence goes to every participant: the directory view only, no roles, no password hash.
+                user: presentUserValues(user),
+                lastSeen: new Date(),
             });
 
             for (const [, users] of this._users) {

@@ -77,12 +77,12 @@ export class ContentEventTrigger extends WorkflowTriggerNodeType {
     }
 
     public matches(config: IContentEventTriggerConfig, occurrence: IContentEventOccurrence): boolean {
-        if (config.entity && config.entity !== occurrence.entity) return false;
-        if (config.bundle && config.bundle !== occurrence.bundle) return false;
+        if (config.entity && config.entity !== occurrence.entity) { return false; }
+        if (config.bundle && config.bundle !== occurrence.bundle) { return false; }
         if (config.actions && config.actions.length > 0
-            && !config.actions.includes(occurrence.action as "create" | "update" | "delete")) return false;
+            && !config.actions.includes(occurrence.action as "create" | "update" | "delete")) { return false; }
         if (config.excludeActors && occurrence.actor
-            && config.excludeActors.includes(occurrence.actor)) return false;
+            && config.excludeActors.includes(occurrence.actor)) { return false; }
         return true;
     }
 }

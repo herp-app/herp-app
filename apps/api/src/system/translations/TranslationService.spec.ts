@@ -17,7 +17,7 @@ describe("Translation App Tests", () => {
         {
             _hid: "Translation.5e464570b8bb5fe826741c97",
             type: "translation",
-           language: "de",
+            language: "de",
             strings: {
                 "hello": "hallo",
                 "world": "Welt"
@@ -26,7 +26,7 @@ describe("Translation App Tests", () => {
         {
             _hid: "Translation.5e464570b8bb5fe826741c97",
             type: "translation",
-           language: "de",
+            language: "de",
             strings: {
                 "world": "Erde",
                 "my house": "Mein Haus",

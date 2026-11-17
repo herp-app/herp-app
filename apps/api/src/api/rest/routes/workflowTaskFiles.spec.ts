@@ -59,7 +59,7 @@ describe("workflow task file routes", () => {
     it("hands the uploaded stream with its name and type to the resolver", async () => {
         let received = "";
         const upload = jest.spyOn(WorkflowTaskResolver.getInstance(), "uploadTaskFile").mockImplementation(async (args) => {
-            for await (const chunk of args.data) received += Buffer.from(chunk as Buffer).toString();
+            for await (const chunk of args.data) { received += Buffer.from(chunk as Buffer).toString(); }
             return FILE;
         });
 

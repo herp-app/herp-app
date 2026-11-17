@@ -49,7 +49,7 @@ function findYaml(dir: string, filename: string): string | null {
         const full = Path.join(dir, entry.name);
         if (entry.isDirectory()) {
             const found = findYaml(full, filename);
-            if (found) return found;
+            if (found) { return found; }
         } else if (entry.name === filename) {
             return full;
         }
@@ -59,7 +59,7 @@ function findYaml(dir: string, filename: string): string | null {
 
 function readConfig(dir: string, filename: string): ConfigYaml {
     const path = findYaml(dir, filename);
-    if (!path) throw new Error(`config file not found: ${filename}`);
+    if (!path) { throw new Error(`config file not found: ${filename}`); }
     return yaml.load(Fs.readFileSync(path, 'utf-8')) as ConfigYaml;
 }
 

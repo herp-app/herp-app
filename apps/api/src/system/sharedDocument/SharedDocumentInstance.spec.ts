@@ -21,11 +21,11 @@ const initialValues = {
 
 describe("check", () => {
 
-     const test = new TestSetup();
+    const test = new TestSetup();
 
-     const ps = PermissionService.getInstance();
-     const permissionUpdate = ps.schema.build(ContentGenerator.users.permission("Test", ["update"]));
-     const permissionRead = ps.schema.build(ContentGenerator.users.permission("Test", ["read"]));
+    const ps = PermissionService.getInstance();
+    const permissionUpdate = ps.schema.build(ContentGenerator.users.permission("Test", ["update"]));
+    const permissionRead = ps.schema.build(ContentGenerator.users.permission("Test", ["read"]));
 
     beforeAll(async () => {
         await test.beforeAll();

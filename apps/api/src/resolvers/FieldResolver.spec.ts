@@ -91,7 +91,7 @@ describe("Test FieldResolver", () => {
 
             const fieldsList = await fieldResolver.getFields({user});
     
-           expect(fieldsList.length).toBeGreaterThan(0);
+            expect(fieldsList.length).toBeGreaterThan(0);
         });
     
     
@@ -120,7 +120,7 @@ describe("Test FieldResolver", () => {
             ]));
 
             const field = await fieldResolver.getFieldById("Field__string.5e464570b8bb5fe826741c97", user);
-           expect(field.name).toBe("test");
+            expect(field.name).toBe("test");
         });
     
         it("should get no Fields without permission", async () => {
@@ -158,7 +158,7 @@ describe("Test FieldResolver", () => {
     
             const field = await fieldResolver.createField(newField, user);
     
-           expect(field).toStrictEqual(newField);
+            expect(field).toStrictEqual(newField);
         });
 
 
@@ -180,9 +180,9 @@ describe("Test FieldResolver", () => {
     
             const field = await fieldResolver.createField(newField, user);
     
-           expect(field.name).toBe("my2");
-           expect(field.label).toBe("My Field");
-           expect(field.description).toBeUndefined();
+            expect(field.name).toBe("my2");
+            expect(field.label).toBe("My Field");
+            expect(field.description).toBeUndefined();
         });
       
       
@@ -280,10 +280,10 @@ describe("Test FieldResolver", () => {
 
             const field = await fieldResolver.updateField("Field__string.5e464570b8bb5fe826741c97", newField, user);
     
-           expect(field).toStrictEqual({
-               _hid: "Field__string.5e464570b8bb5fe826741c97",
-               ...newField
-           });
+            expect(field).toStrictEqual({
+                _hid: "Field__string.5e464570b8bb5fe826741c97",
+                ...newField
+            });
         });
 
 
@@ -300,9 +300,9 @@ describe("Test FieldResolver", () => {
             };
     
             const field = await fieldResolver.updateField("Field__string.5e464570b8bb5fe826741c97", newField, user);
-           expect(field.name).toBe("test");
-           expect(field.label).toBe("My Field");
-           expect(field.description).toBe("my description");
+            expect(field.name).toBe("test");
+            expect(field.label).toBe("My Field");
+            expect(field.description).toBe("my description");
         });
       
       

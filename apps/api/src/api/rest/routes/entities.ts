@@ -22,7 +22,7 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -73,7 +73,7 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -100,7 +100,7 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -127,9 +127,9 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const entity = await EntityResolver.getInstance().createEntity({...request.body as IEntity, type: "entity"}, request.User);
@@ -147,10 +147,10 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
-              params: {
+            ],
+            params: {
                 type: 'object',
                 properties: {
                     id: { type: "string"}
@@ -178,9 +178,9 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const entitySchema = await EntityResolver.getInstance().getEntitySchema(request.User);

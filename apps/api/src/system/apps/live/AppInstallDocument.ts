@@ -197,11 +197,11 @@ class AppInstallDocumentService {
     public setStep(appHid: string, key: string, status: AppInstallStepStatus, error?: string): void {
         this._update(appHid, (run) => {
             const step: IAppInstallStep | undefined = run.steps.find((entry) => entry.key === key);
-            if (!step) return;
+            if (!step) { return; }
             step.status = status;
-            if (status === "running") step.startedAt = Date.now();
-            if (status === "done" || status === "failed") step.endedAt = Date.now();
-            if (error) step.error = error;
+            if (status === "running") { step.startedAt = Date.now(); }
+            if (status === "done" || status === "failed") { step.endedAt = Date.now(); }
+            if (error) { step.error = error; }
         });
     }
 
@@ -238,7 +238,7 @@ class AppInstallDocumentService {
         this._update(appHid, (run) => {
             run.status = status;
             run.endedAt = Date.now();
-            if (error) run.error = error;
+            if (error) { run.error = error; }
             // Steps still marked running would otherwise spin forever in the UI after a failure
             // somewhere else in the installation.
             for (const step of run.steps) {

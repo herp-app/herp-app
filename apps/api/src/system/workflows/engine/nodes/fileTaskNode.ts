@@ -175,6 +175,6 @@ export async function suspendForFileTask(args: Pick<INodeExecuteArgs, "config" |
 
     // Delivery only for a freshly created task: an idempotent re-run
     // must not notify or pop the dialog twice.
-    if (created) await deliverTask({ task, openOn, user, log, icon: args.icon });
+    if (created) { await deliverTask({ task, openOn, user, log, icon: args.icon }); }
     return suspendForTask(task);
 }

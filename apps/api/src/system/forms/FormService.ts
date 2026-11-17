@@ -81,7 +81,7 @@ class FormService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
@@ -181,7 +181,7 @@ class FormService {
             const count = query.find(docs).count();
 
             const byHid = new Map<string, Form>();
-            for (const f of this.forms) byHid.set(f._hid.toString(), f);
+            for (const f of this.forms) { byHid.set(f._hid.toString(), f); }
 
             const sorted = query.find<IForm>(docs)
                 .sort(queryParams.sort)
@@ -191,9 +191,9 @@ class FormService {
 
             const data: Form[] = [];
             for (const raw of sorted) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const f = byHid.get(String(raw._hid));
-                if (f) data.push(f);
+                if (f) { data.push(f); }
             }
 
             return { data, length: count };

@@ -69,7 +69,7 @@ export class ScanDocumentNode extends WorkflowNodeType {
     }
 
     public async execute(args: INodeExecuteArgs): Promise<INodeOutcome> {
-        if (args.resuming) return fileTaskResumeOutcome(args.resumePayload);
+        if (args.resuming) { return fileTaskResumeOutcome(args.resumePayload); }
         let intake: IWorkflowTaskFileIntake;
         try {
             intake = scanIntake(args.config);

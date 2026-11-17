@@ -84,7 +84,7 @@ function scanFormSchema(): ISchema {
  */
 function scannerOptions(config: Record<string, unknown>): Pick<IWorkflowTaskScannerOptions, "formats" | "pattern"> {
     const rawFormats = config.formats ?? [];
-    if (!Array.isArray(rawFormats)) throw new Error("formats must be a list of code formats");
+    if (!Array.isArray(rawFormats)) { throw new Error("formats must be a list of code formats"); }
     const unknown = rawFormats.filter((format) => !isWorkflowCodeFormat(format));
     if (unknown.length > 0) {
         throw new Error(`unknown code format(s) ${unknown.map((format) => `"${String(format)}"`).join(", ")} — `
@@ -92,10 +92,10 @@ function scannerOptions(config: Record<string, unknown>): Pick<IWorkflowTaskScan
     }
     const formats = [...new Set(rawFormats as WorkflowCodeFormat[])];
     const rawPattern = config.pattern ?? "";
-    if (typeof rawPattern !== "string") throw new Error("pattern must be a text");
+    if (typeof rawPattern !== "string") { throw new Error("pattern must be a text"); }
     if (rawPattern.length > 0) {
         const problem = workflowScanPatternProblem(rawPattern);
-        if (problem) throw new Error(`the scan pattern ${problem}`);
+        if (problem) { throw new Error(`the scan pattern ${problem}`); }
     }
     return {
         ...(formats.length > 0 ? { formats } : {}),
@@ -251,7 +251,7 @@ export class ScanCodeNode extends WorkflowNodeType {
 
         // Delivery only for a freshly created task: an idempotent re-run
         // must not notify or pop the dialog twice.
-        if (created) await deliverTask({ task, openOn, user, log, icon: "qr_code_scanner" });
+        if (created) { await deliverTask({ task, openOn, user, log, icon: "qr_code_scanner" }); }
         return suspendForTask(task);
     }
 }

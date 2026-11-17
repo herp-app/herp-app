@@ -91,7 +91,7 @@ class LayoutService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 

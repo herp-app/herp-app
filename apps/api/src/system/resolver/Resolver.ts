@@ -160,7 +160,7 @@ function unknownTypePrefix(prefix: string, id: string): Error {
 export function hidsOfEventPayload(payload: Record<string, unknown> | undefined): Array<string> {
     const hids: Array<string> = [];
     for (const candidate of [payload?.content, payload?.data]) {
-        if (typeof candidate === "string" && candidate !== "" && !hids.includes(candidate)) hids.push(candidate);
+        if (typeof candidate === "string" && candidate !== "" && !hids.includes(candidate)) { hids.push(candidate); }
     }
     return hids;
 }
@@ -209,7 +209,7 @@ class ResolverImpl {
 
 
     private async _ensureListener() {
-        if (this._listenerRegistered) return;
+        if (this._listenerRegistered) { return; }
         // Mark registered eagerly. Even if the listener registration below
         // throws (circular import in isolated test contexts), we do NOT
         // reset the flag — the old ReferenceValue._ensureListener had the
@@ -285,9 +285,9 @@ class ResolverImpl {
      */
     public primeRaw(hid: string, raw: IValues, schemaName?: string): void {
         const id = String(hid);
-        if (this._cache.has(id)) return;
-        if (isAuthoritativeSystemType(id, schemaName)) return;
-        if (!this._isCacheable(id)) return;
+        if (this._cache.has(id)) { return; }
+        if (isAuthoritativeSystemType(id, schemaName)) { return; }
+        if (!this._isCacheable(id)) { return; }
         this._pendingRaw.set(id, { raw, schemaName });
     }
 
@@ -306,20 +306,20 @@ class ResolverImpl {
             const [, bundle, entity] = t.split("__");
             const ContentService = await import("../content/ContentService.js");
             const schema = ContentService.default.getInstance().getContentSchemaByName(bundle, entity);
-            if (!schema) throw new Error(`Resolver: no content schema for ${t}`);
+            if (!schema) { throw new Error(`Resolver: no content schema for ${t}`); }
             return schema;
         }
         if (typeFamilyOf(t) === FIELD_TYPE_ROOT) {
             const FieldService = await import("../fields/FieldService.js");
             // Not typeMemberOf on purpose. The field type ends at the next "__" here.
             const schema = FieldService.default.getInstance().getFieldSchemaByName(t.split("__")[1]);
-            if (!schema) throw new Error(`Resolver: no field schema for ${t}`);
+            if (!schema) { throw new Error(`Resolver: no field schema for ${t}`); }
             return schema;
         }
         const SchemaService = await import("../schemas/SchemaService.js");
         const lowered = _.lowerFirst(t);
         const schema = SchemaService.default.getInstance().getSchema(lowered as never) as SchemaBase | undefined;
-        if (!schema) throw new Error(`Resolver: unknown type "${t}"`);
+        if (!schema) { throw new Error(`Resolver: unknown type "${t}"`); }
         return schema;
     }
 
@@ -334,7 +334,7 @@ class ResolverImpl {
     public async resolve<T extends keyof ResolverOutputs>(type: T, hid: Hid<T> | string): Promise<ResolverOutputs[T]["value"]> {
         const id = String(hid);
         const typePrefix = typeOfHidOrType(id);
-        if (isServerOnlyType(typePrefix)) throw unknownTypePrefix(typePrefix, id);
+        if (isServerOnlyType(typePrefix)) { throw unknownTypePrefix(typePrefix, id); }
         return this._resolve(type, id);
     }
 
@@ -354,7 +354,7 @@ class ResolverImpl {
         // A registered type with `cache: false` is read from its owner every time.
         const cacheable = this._isCacheable(id);
         const cached = cacheable ? this._cache.get(id) : undefined;
-        if (cached) return cached as ResolverOutputs[T]["value"];
+        if (cached) { return cached as ResolverOutputs[T]["value"]; }
         // Every path below awaits before it caches; see `_versions`.
         const snapshot = this._snapshot(id);
 
@@ -371,7 +371,7 @@ class ResolverImpl {
             const schema = await this.getSchema((pending.schemaName ?? typeOfHidOrType(id)) as keyof ResolverOutputs);
             try {
                 const built = schema.build(pending.raw, undefined, { validationMode: ValidationMode.read });
-                if (this._isCurrent(id, snapshot)) this._cache.set(id, built);
+                if (this._isCurrent(id, snapshot)) { this._cache.set(id, built); }
                 return built as ResolverOutputs[T]["value"];
             } catch {
                 // Incomplete prime — ignore it and fetch the authoritative record below.
@@ -399,7 +399,7 @@ class ResolverImpl {
             loaded = new UserModule.default(loaded.values as IUser, schema);
         }
 
-        if (cacheable && this._isCurrent(id, snapshot)) this._cache.set(id, loaded);
+        if (cacheable && this._isCurrent(id, snapshot)) { this._cache.set(id, loaded); }
         return loaded as ResolverOutputs[T]["value"];
     }
 
@@ -440,21 +440,21 @@ class ResolverImpl {
      */
     public async primeCache(hid: string, raw: BaseCollection | IValues, schemaName?: string): Promise<void> {
         const id = String(hid);
-        if (this._cache.has(id)) return;
-        if (!this._isCacheable(id)) return;
+        if (this._cache.has(id)) { return; }
+        if (!this._isCacheable(id)) { return; }
 
         if (raw && typeof (raw as BaseCollection).cloneValues === "function") {
             this._cache.set(id, raw as BaseCollection);
             return;
         }
 
-        if (isAuthoritativeSystemType(id, schemaName)) return;
+        if (isAuthoritativeSystemType(id, schemaName)) { return; }
 
         const snapshot = this._snapshot(id);
         const typePrefix = schemaName ?? typeOfHidOrType(id);
         const schema = await this.getSchema(typePrefix as keyof ResolverOutputs);
         // While the schema loaded, a write may have outdated `raw`, or a resolve cached the record.
-        if (!this._isCurrent(id, snapshot) || this._cache.has(id)) return;
+        if (!this._isCurrent(id, snapshot) || this._cache.has(id)) { return; }
         try {
             // Only cache complete values — `read` enforces required and strips
             // sensitive fields, so a partial raw is rejected and a later resolve()
@@ -476,13 +476,13 @@ class ResolverImpl {
         const registered = registeredTypeOf(prefix);
         if (registered && registered.linkable !== false) {
             const loaded = await (await ConfigTypeRegistry.getInstance().runtimeOf(registered.type)).getById(id);
-            if (!loaded) throw new Error(`Resolver: ${registered.resolverNoun} ${id} could not be resolved`);
+            if (!loaded) { throw new Error(`Resolver: ${registered.resolverNoun} ${id} could not be resolved`); }
             return loaded;
         }
         if (prefix.toLowerCase() === "user") {
             const UserService = await import("../user/UserService.js");
             const u = await UserService.default.getInstance().getUserById(id);
-            if (!u) throw new Error(`Resolver: user ${id} could not be resolved`);
+            if (!u) { throw new Error(`Resolver: user ${id} could not be resolved`); }
             return u as unknown as BaseCollection;
         }
         throw unknownTypePrefix(prefix, id);

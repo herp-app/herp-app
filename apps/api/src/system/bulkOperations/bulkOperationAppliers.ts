@@ -20,17 +20,17 @@ import { BULK_PATH_DELIMITER } from "./BulkOperationFormSchema.js";
  *  everything else by structure. */
 function itemKey(item: unknown): string {
     const hid = getHid(item);
-    if (hid) return hid;
+    if (hid) { return hid; }
     return typeof item === "string" ? item : JSON.stringify(item);
 }
 
 function asText(value: unknown): string {
-    if (value === undefined || value === null) return "";
+    if (value === undefined || value === null) { return ""; }
     return typeof value === "string" ? value : String(value);
 }
 
 function asArray(value: unknown): unknown[] {
-    if (value === undefined || value === null) return [];
+    if (value === undefined || value === null) { return []; }
     return Array.isArray(value) ? value : [value];
 }
 
@@ -77,7 +77,7 @@ export function resolveFieldAtPath(definition: ISchema, path: string[]): IField 
     let field: IField | undefined;
     for (const segment of path) {
         field = fields && Object.prototype.hasOwnProperty.call(fields, segment) ? fields[segment] : undefined;
-        if (!field) return undefined;
+        if (!field) { return undefined; }
         fields = (field as IField & { fields?: ISchema }).fields;
     }
     return field;

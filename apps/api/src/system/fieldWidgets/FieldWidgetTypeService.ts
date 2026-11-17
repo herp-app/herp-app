@@ -126,12 +126,12 @@ class FieldWidgetTypeService {
      * @return {*}  {Array<FieldWidgetType>}
      * @memberof FieldWidgetService
      */
-     getFieldWidgetTypes(args?: {
+    getFieldWidgetTypes(args?: {
         limit?: number;
         skip?: number;
         sort?: IListSort;
         filter?: IListFilter;
-     }): IListResponse<FieldWidgetType> {
+    }): IListResponse<FieldWidgetType> {
         const all = this._all();
         if (args) {
             const queryParams = buildQueryParameters({
@@ -147,8 +147,8 @@ class FieldWidgetTypeService {
             const count = query.find(all).count();
 
             cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
 
             const list = cursor.all();
 

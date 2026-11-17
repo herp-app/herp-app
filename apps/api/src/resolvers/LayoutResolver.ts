@@ -164,7 +164,7 @@ class LayoutResolver {
 
         const populatedItems: Array<ILayoutEmbedded> = [];
         for (const item of embedded.data) {
-            const populated = await populateByLevel({ maxLevel: 1, data: item , exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS }) as ILayoutEmbedded;
+            const populated = await populateByLevel({ maxLevel: 1, data: item, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS }) as ILayoutEmbedded;
             populatedItems.push(populated);
         }
 
@@ -183,7 +183,7 @@ class LayoutResolver {
             return undefined;
         }
 
-        const output = await populateByLevel({ maxLevel: 1, data: embedded , exclude: [["parent"], ["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS }) as ILayoutEmbedded;
+        const output = await populateByLevel({ maxLevel: 1, data: embedded, exclude: [["parent"], ["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS }) as ILayoutEmbedded;
         return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), embedded, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 

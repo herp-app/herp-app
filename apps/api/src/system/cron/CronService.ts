@@ -83,7 +83,7 @@ class CronService {
         this._jobs.get(job.name)?.cron?.stop();
         const registered: IRegisteredJob = { ...job, running: false };
         this._jobs.set(job.name, registered);
-        if (this._started) this._arm(registered);
+        if (this._started) { this._arm(registered); }
     }
 
     /** Remove a job and disarm its cron (e.g. its owning config was
@@ -97,7 +97,7 @@ class CronService {
      *  is logged and disabled — it must not prevent the remaining jobs from
      *  arming or crash the boot. */
     public start(): void {
-        if (this._started) return;
+        if (this._started) { return; }
         this._started = true;
         for (const job of this._jobs.values()) {
             try {
@@ -111,7 +111,7 @@ class CronService {
 
     /** Stop all jobs (graceful shutdown). */
     public stop(): void {
-        for (const job of this._jobs.values()) job.cron?.stop();
+        for (const job of this._jobs.values()) { job.cron?.stop(); }
         this._started = false;
     }
 
@@ -129,8 +129,8 @@ class CronService {
     }
 
     private async _tick(job: IRegisteredJob, tick: Date): Promise<void> {
-        if (job.running) return; // same-instance overlap guard
-        if (!(await this._claim(job.name, tick))) return; // another instance has it
+        if (job.running) { return; } // same-instance overlap guard
+        if (!(await this._claim(job.name, tick))) { return; } // another instance has it
         job.running = true;
         job.lastRun = new Date();
         try {
@@ -157,7 +157,7 @@ class CronService {
             return true;
         } catch (e: unknown) {
             // Duplicate key → another instance already claimed this tick.
-            if ((e as { code?: number })?.code === 11000) return false;
+            if ((e as { code?: number })?.code === 11000) { return false; }
             // On any other lock error, skip running (avoid double-run risk).
             this._logError(`cron:${name}:lock`, e);
             return false;

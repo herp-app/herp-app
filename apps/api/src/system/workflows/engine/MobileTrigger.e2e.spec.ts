@@ -280,7 +280,7 @@ describe("Mobile trigger e2e", () => {
         // save-time key validation — simulated by overriding the nodes.
         const { hid } = await createWorkflow([{ id: "start", nodeType: MOBILE, config: { key: "seed" } }]);
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(hid);
-        if (!workflow) throw new Error("workflow missing");
+        if (!workflow) { throw new Error("workflow missing"); }
         const override = (nodes: IWorkflowNode[]): void => {
             Object.defineProperty(workflow, "nodes", { get: () => nodes, configurable: true });
         };

@@ -11,10 +11,10 @@ import _ from "lodash";
  *  carrying a string `_hid`, e.g. a populated reference) is identified by its hid. Undefined for
  *  every other value. */
 function identityOf(value: unknown): string | undefined {
-    if (typeof value === "string") return value;
+    if (typeof value === "string") { return value; }
     if (_.isPlainObject(value)) {
         const hid = (value as { _hid?: unknown })._hid;
-        if (typeof hid === "string") return hid;
+        if (typeof hid === "string") { return hid; }
     }
     return undefined;
 }
@@ -29,7 +29,7 @@ function identityOf(value: unknown): string | undefined {
 export function sameListItem(a: unknown, b: unknown): boolean {
     const identityA = identityOf(a);
     const identityB = identityOf(b);
-    if (identityA !== undefined || identityB !== undefined) return identityA === identityB;
+    if (identityA !== undefined || identityB !== undefined) { return identityA === identityB; }
     return _.isEqual(a, b);
 }
 
@@ -46,14 +46,14 @@ export function isEmptyListItem(value: unknown): boolean {
 /** A `list` input as a fresh array: absent or empty = empty list, an array is copied, any other
  *  value is a one-item list. */
 export function listInput(raw: unknown): unknown[] {
-    if (Array.isArray(raw)) return [...raw];
+    if (Array.isArray(raw)) { return [...raw]; }
     return isEmptyListItem(raw) ? [] : [raw];
 }
 
 /** An `items` input as a fresh array: absent = no items, a list gives its items one by one (an
  *  item that is itself a list stays one item), any other value — null included — is one item. */
 export function itemsInput(raw: unknown): unknown[] {
-    if (raw === undefined) return [];
+    if (raw === undefined) { return []; }
     return Array.isArray(raw) ? [...raw] : [raw];
 }
 
@@ -69,7 +69,7 @@ export function spreadItemsInput(raw: unknown): unknown[] {
 export function newListItems(list: readonly unknown[], items: readonly unknown[]): unknown[] {
     const accepted: unknown[] = [];
     for (const item of items) {
-        if (listIncludes(list, item) || listIncludes(accepted, item)) continue;
+        if (listIncludes(list, item) || listIncludes(accepted, item)) { continue; }
         accepted.push(item);
     }
     return accepted;
@@ -78,7 +78,7 @@ export function newListItems(list: readonly unknown[], items: readonly unknown[]
 /** The required whole-number `index` input (a number or numeric text); throws a node-specific
  *  message when it is absent or not a whole number. */
 export function requiredListIndex(nodeLabel: string, raw: unknown, purpose: string): number {
-    if (isEmptyListItem(raw)) throw new Error(`${nodeLabel} requires an \`index\` input ${purpose}`);
+    if (isEmptyListItem(raw)) { throw new Error(`${nodeLabel} requires an \`index\` input ${purpose}`); }
     const index = typeof raw === "string" && /^\s*-?\d+\s*$/.test(raw) ? Number(raw) : raw;
     if (typeof index !== "number" || !Number.isInteger(index)) {
         throw new Error(`${nodeLabel} input \`index\` must be a whole number (got ${JSON.stringify(raw)})`);
@@ -89,16 +89,16 @@ export function requiredListIndex(nodeLabel: string, raw: unknown, purpose: stri
 /** A boolean setting of the node config: absent = `fallback`, anything but true/false throws. */
 export function booleanSetting(nodeLabel: string, config: Record<string, unknown>, key: string, fallback: boolean): boolean {
     const value = config[key];
-    if (value === undefined || value === null) return fallback;
-    if (typeof value !== "boolean") throw new Error(`${nodeLabel} setting \`${key}\` must be true or false`);
+    if (value === undefined || value === null) { return fallback; }
+    if (typeof value !== "boolean") { throw new Error(`${nodeLabel} setting \`${key}\` must be true or false`); }
     return value;
 }
 
 /** A choice setting of the node config: absent = `fallback`, a value outside `choices` throws. */
 export function choiceSetting<T extends string>(nodeLabel: string, config: Record<string, unknown>, key: string, choices: readonly T[], fallback: T): T {
     const value = config[key];
-    if (value === undefined || value === null || value === "") return fallback;
-    if (typeof value === "string" && (choices as readonly string[]).includes(value)) return value as T;
+    if (value === undefined || value === null || value === "") { return fallback; }
+    if (typeof value === "string" && (choices as readonly string[]).includes(value)) { return value as T; }
     throw new Error(`${nodeLabel} setting \`${key}\` must be one of ${choices.join(", ")} (got ${JSON.stringify(value)})`);
 }
 

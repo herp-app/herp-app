@@ -81,7 +81,7 @@ export default class EventLogSchema extends Schema {
                     optional: true,
                 }
             },
-        },))
+        },));
     }
 
     /**

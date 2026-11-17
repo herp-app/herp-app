@@ -58,10 +58,10 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         this._ws = ws.of(namespace) as Namespace<
             EventListenerMap<ListenerEventMap & ISocketEventsClient>, 
             EventListenerMap<EmitEventMap & ISocketEventsServer>>,
-            {},
-            {
-                user: User,
-            };
+        {},
+        {
+            user: User,
+        };
 
         
         this._ws.on("connection", async (socket) => {
@@ -480,16 +480,16 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         const scheme = 'signature';
         const prefix = authorization.substring(0, scheme.length).toLowerCase();
         if (prefix !== scheme) {
-          throw new Error('Authorization Signature [params]');
+            throw new Error('Authorization Signature [params]');
         }
     
         authorization = authorization.substring(scheme.length).trim();
         const parts = authorization.split(',');
         let signatureParams: {algorithm?: string; headers?: string; keyid?: string, signature?: string; } = {};
         for (const part of parts) {
-          const index = part.indexOf('="');
-          const key = part.substring(0, index).toLowerCase();
-          signatureParams[key] = part.substring(index + 2, part.length - 1);
+            const index = part.indexOf('="');
+            const key = part.substring(0, index).toLowerCase();
+            signatureParams[key] = part.substring(index + 2, part.length - 1);
         }
 
         const signingString = `(request-target): ${socket.nsp.name}\n`;

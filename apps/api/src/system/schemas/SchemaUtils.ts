@@ -186,23 +186,23 @@ export function eachFieldDeep (schema: SchemaBase, adjuster: (path: FieldPath, f
 
     const schemaDefinition = schema.getDefinition();
 
-        const runner = (schemaInRun: ISchema, chain: FieldPath, schemaChain: FieldPath, addField: boolean = true) => {
-            for (const [fieldName, field] of Object.entries(schemaInRun)) {
-                if (addField) {
-                    adjuster([...chain, fieldName], fieldName, field, [...schemaChain, fieldName]);
-                }
-                
-                if (field.hasOwnProperty("fields")) {
-                    runner(field.fields as ISchema, addField ? [...chain, fieldName] : chain, addField ? [...schemaChain, fieldName, "fields"] : [...schemaChain, "fields"]);
-                }
-
-                if (field.hasOwnProperty("items")) {
-                        runner({items: field.items} as ISchema, addField ? [...chain, fieldName] : chain, addField ? [...schemaChain, fieldName, "items"] : schemaChain, false);
-                }
+    const runner = (schemaInRun: ISchema, chain: FieldPath, schemaChain: FieldPath, addField: boolean = true) => {
+        for (const [fieldName, field] of Object.entries(schemaInRun)) {
+            if (addField) {
+                adjuster([...chain, fieldName], fieldName, field, [...schemaChain, fieldName]);
             }
-        };
+                
+            if (field.hasOwnProperty("fields")) {
+                runner(field.fields as ISchema, addField ? [...chain, fieldName] : chain, addField ? [...schemaChain, fieldName, "fields"] : [...schemaChain, "fields"]);
+            }
+
+            if (field.hasOwnProperty("items")) {
+                runner({items: field.items} as ISchema, addField ? [...chain, fieldName] : chain, addField ? [...schemaChain, fieldName, "items"] : schemaChain, false);
+            }
+        }
+    };
     
-        runner(schemaDefinition, [], []);
+    runner(schemaDefinition, [], []);
 }
 
 /**
@@ -225,8 +225,8 @@ export function eachFieldValueDeep (baseCollection: BaseCollection, adjuster: (p
         // Stored nulls are legal (keepEmptyValues) and `typeof null ===
         // "object"` — guard both the entry and the object branches below,
         // otherwise a null document/keyValue value crashes the whole walk.
-        if (!values) return;
-        for (const[fieldName, value] of Object.entries(values)) {
+        if (!values) { return; }
+        for (const [fieldName, value] of Object.entries(values)) {
             const ownField = Object.prototype.hasOwnProperty.call(schema.fields, fieldName) ? schema.fields[fieldName] : undefined;
             const subDocument = ITEMS_SCHEMAS.has(String(schema.name)) ? schema.fields.items : ownField;
             if (Array.isArray(value) && subDocument && isOfType<IFieldWithSubFields>(subDocument, "getSubSchema")) {
@@ -338,11 +338,11 @@ function isHidString(value: unknown): value is string {
  * dynamically-typed field configurations.
  */
 function getFieldType(field: Field | undefined): string | undefined {
-    if (!field) return undefined;
+    if (!field) { return undefined; }
     const ctor = (field as unknown as { constructor?: { fieldType?: string } }).constructor;
-    if (ctor && typeof ctor.fieldType === "string") return ctor.fieldType;
+    if (ctor && typeof ctor.fieldType === "string") { return ctor.fieldType; }
     const values = (field as unknown as { values?: { fieldType?: string } }).values;
-    if (values && typeof values.fieldType === "string") return values.fieldType;
+    if (values && typeof values.fieldType === "string") { return values.fieldType; }
     return undefined;
 }
 
@@ -381,12 +381,12 @@ function subFieldsOf(field: Field | undefined): Record<string, Field> | undefine
  * schema here" — the walk continues as opaque object/array).
  */
 function getChildField(parent: Field | undefined, key: string | number): Field | undefined {
-    if (!parent) return undefined;
+    if (!parent) { return undefined; }
 
     // FieldDocument / FieldBlock expose `fields` as a Schema with its
     // own `_fields`. The child Field for `key` lives there.
     const sub = subFieldsOf(parent)?.[String(key)];
-    if (sub) return sub;
+    if (sub) { return sub; }
 
     // FieldMultiple / FieldKeyValue expose `_itemsSchema` (private but
     // accessible). Every child shares the same `items` Field.
@@ -436,12 +436,12 @@ function populatedValuesOf(populated: BaseCollection, hid: string): IValues {
     // title/label/name heuristic labels it, as LabelService does.
     const template = populated.schema.getReferenceLabel();
     const label = (template ? resolveLabelTemplate(template, values) : "") || defaultLabelOf(values);
-    if (label) values._label = label;
+    if (label) { values._label = label; }
     return values;
 }
 
 async function resolveReference(hid: string): Promise<BaseCollection | undefined> {
-    if (!isHidString(hid)) return undefined;
+    if (!isHidString(hid)) { return undefined; }
     const refType = hidType(hid);
     try {
         return await Resolver.resolve(refType as "BaseCollection", hid);
@@ -831,7 +831,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
         const placed: Array<{ place: IPathPlace; found: IResolvedRecord }> = [];
         for (const place of places) {
             const found = await resolveOnce(place.hid);
-            if (!found) continue;
+            if (!found) { continue; }
             _.set(output, place.path, _.cloneDeep(found.values));
             placed.push({ place, found });
         }
@@ -877,7 +877,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
 
         const next: Array<IPathPlace> = [];
         for (const [index, { place, found }] of placed.entries()) {
-            if (!expand[index]) continue;
+            if (!expand[index]) { continue; }
             for (const child of askedOnce(place, found)) {
                 next.push({ hid: child.hid, path: [...place.path, ...child.path], below: child.below });
             }
@@ -1202,7 +1202,7 @@ export async function populateByLevel(props: {maxLevel?: number, data: BaseColle
         const found: Array<{ kind: "defaultInputWidget" | "defaultDisplayWidget"; values: IValues }> = [];
         for (const kind of ["defaultInputWidget", "defaultDisplayWidget"] as const) {
             const widgetHid = isOfType<IField>(values, kind) ? values[kind] : undefined;
-            if (!widgetHid) continue;
+            if (!widgetHid) { continue; }
             const widget = await widgetOnce(String(widgetHid), kind, String(values.name ?? fieldHid));
             if (widget && (!widget.values.forField && fieldHid.startsWith(widget.forFieldsOf) || widget.values.forField === fieldHid)) {
                 found.push({ kind, values: widget.values });
@@ -1273,7 +1273,7 @@ export async function populateByLevel(props: {maxLevel?: number, data: BaseColle
                 ? !expanded.has(place.hid) && !firstHere.has(place.hid)
                 : !walked.has(place.hid) && !walkedHere.has(place.hid);
             if (first) {
-                if (kind === "full") firstHere.add(place.hid);
+                if (kind === "full") { firstHere.add(place.hid); }
                 walkedHere.add(place.hid);
                 expansions[index] = kind;
                 return;
@@ -1366,9 +1366,9 @@ export async function populateByLevel(props: {maxLevel?: number, data: BaseColle
         const placed: Array<{ place: IPlace; found: ILevelRecord }> = [];
         for (const place of places) {
             // A place below the depth the read mask walks keeps its hid (see MAX_VALUE_DEPTH).
-            if (depthOffset + place.path.length > MAX_VALUE_DEPTH) continue;
+            if (depthOffset + place.path.length > MAX_VALUE_DEPTH) { continue; }
             const found = await resolveOnce(place.hid);
-            if (!found) continue;
+            if (!found) { continue; }
             _.set(output, place.path, _.cloneDeep(found.values));
             placed.push({ place, found });
         }
@@ -1376,7 +1376,7 @@ export async function populateByLevel(props: {maxLevel?: number, data: BaseColle
         const next: Array<IPlace> = [];
         for (const [index, { place, found }] of placed.entries()) {
             const expansion = expansions[index];
-            if (!expansion) continue;
+            if (!expansion) { continue; }
             const ancestors: IAncestors = { hid: place.hid, up: place.ancestors };
             walked.add(place.hid);
             if (expansion === "full") {
@@ -1436,11 +1436,11 @@ export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
 
         if (typeof out.defaultInputWidget === "string") {
             const widget = await resolveWidget(out.defaultInputWidget, label, "defaultInputWidget");
-            if (widget) (out as any).defaultInputWidget = widget;
+            if (widget) { (out as any).defaultInputWidget = widget; }
         }
         if (typeof out.defaultDisplayWidget === "string") {
             const widget = await resolveWidget(out.defaultDisplayWidget, label, "defaultDisplayWidget");
-            if (widget) (out as any).defaultDisplayWidget = widget;
+            if (widget) { (out as any).defaultDisplayWidget = widget; }
         }
 
         // Recurse into document/block sub-fields, producing new objects.

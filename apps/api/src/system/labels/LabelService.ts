@@ -54,7 +54,7 @@ export default class LabelService {
     public async labelOf(collection: BaseCollection, project: LabelProjection, values?: Record<string, unknown>, validationOptions?: ISchemaValidationOptions): Promise<string | undefined> {
         const output = values ?? collection.values;
         const template = collection.schema.getReferenceLabel();
-        if (!template) return defaultLabelOf(output);
+        if (!template) { return defaultLabelOf(output); }
 
         const paths = deriveLabelPopulatePaths(template);
         let populated: Record<string, unknown> | undefined;
@@ -73,9 +73,9 @@ export default class LabelService {
 
     /** Attach `_label` to the output values of one collection, read through the reader's mask `project`; returns the same object. */
     public async attach<T extends object>(values: T | undefined, collection: BaseCollection | undefined, project: LabelProjection, validationOptions?: ISchemaValidationOptions): Promise<T | undefined> {
-        if (!values || !collection) return values;
+        if (!values || !collection) { return values; }
         const label = await this.labelOf(collection, project, values as Record<string, unknown>, validationOptions);
-        if (label) (values as Labelled)._label = label;
+        if (label) { (values as Labelled)._label = label; }
         return values;
     }
 
@@ -89,12 +89,12 @@ export default class LabelService {
      * and a document's label does not depend on the size of the page.
      */
     public async attachAll<T extends object>(values: Array<T>, collections: Array<BaseCollection>, project: LabelProjection, validationOptions?: ISchemaValidationOptions): Promise<Array<T>> {
-        if (values.length === 0 || collections.length === 0) return values;
+        if (values.length === 0 || collections.length === 0) { return values; }
         // A collection's hid is a HerpId instance — stringify it for the lookup.
         const byHid = new Map(collections.map((collection) => [collection._hid ? String(collection._hid) : "", collection]));
         for (const item of values) {
             const collection = byHid.get(getHid((item as Labelled)._hid));
-            if (collection) await this.attach(item, collection, project, validationOptions);
+            if (collection) { await this.attach(item, collection, project, validationOptions); }
         }
         return values;
     }

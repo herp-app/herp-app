@@ -106,7 +106,7 @@ export class SubgraphRunner implements ISubgraphRunner {
         iteration: number;
         context: JobContext;
     }): Promise<void> {
-        if (await this._args.shouldAbort()) throw new SubgraphCancelledError();
+        if (await this._args.shouldAbort()) { throw new SubgraphCancelledError(); }
         if (this._args.deadline !== undefined && Date.now() > this._args.deadline) {
             throw new Error("Job timed out — loop container aborted between iterations");
         }
@@ -146,7 +146,7 @@ export class SubgraphRunner implements ISubgraphRunner {
      *  whose outgoing edges point at the roots. */
     private _subgraph(containerId: string): ISubgraph {
         const memoized = this._subgraphs.get(containerId);
-        if (memoized) return memoized;
+        if (memoized) { return memoized; }
 
         const children = this._args.workflow.nodes.filter(n => n.parent === containerId);
         if (children.some(n => n.id === VIRTUAL_START_ID)) {
@@ -193,7 +193,7 @@ export class SubgraphRunner implements ISubgraphRunner {
             resuming: false,
             resumePayload: undefined,
         });
-        if (error instanceof SubgraphCancelledError) throw error;
+        if (error instanceof SubgraphCancelledError) { throw error; }
         if (error !== undefined) {
             consoleError(`Workflow job ${this._args.jobId}: subgraph node "${node.id}" failed`, error);
         }

@@ -406,7 +406,7 @@ class FileAdapter {
         }
 
         return allFiles.find((file) => {
-            if (!file.data || typeof file.data !== 'object') return false;
+            if (!file.data || typeof file.data !== 'object') { return false; }
             return Object.entries(identifiers).every(([key, value]) => {
                 return (file.data as Record<string, unknown>)[key] === value;
             });

@@ -27,10 +27,10 @@ const CHARSET = /^[a-z0-9][a-z0-9._:-]*$/;
 export function servedFileType(mimeType: string | undefined): string {
     const [essence, ...parameters] = (mimeType ?? "").split(";");
     const type = essence.trim().toLowerCase();
-    if (!MEDIA_TYPE.test(type)) return "application/octet-stream";
+    if (!MEDIA_TYPE.test(type)) { return "application/octet-stream"; }
     for (const parameter of parameters) {
         const [name, value] = parameter.split("=").map((part) => part.trim().toLowerCase().replace(/^"(.*)"$/, "$1"));
-        if (name === "charset" && value !== undefined && CHARSET.test(value)) return `${type}; charset=${value}`;
+        if (name === "charset" && value !== undefined && CHARSET.test(value)) { return `${type}; charset=${value}`; }
     }
     return type;
 }

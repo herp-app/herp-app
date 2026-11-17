@@ -55,7 +55,7 @@ describe('FileConfigStore', () => {
         await Fs.promises.writeFile(file, `_hid: ${MENU}\ntype: menu\nname: list\n---\n_hid: ${VIEW}\ntype: view\nname: list\n`);
         const found = await store.find({ type: 'view', name: 'list' });
         expect(found).not.toBeNull();
-        if (!found) return;
+        if (!found) { return; }
         found.data.label = 'List';
         await store.update(found, ['name', 'type']);
         expect(await Fs.promises.readFile(file, 'utf-8'))

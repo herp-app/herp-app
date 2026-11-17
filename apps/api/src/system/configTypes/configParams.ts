@@ -28,7 +28,7 @@ export function configParams(descriptor: IConfigTypeDescriptor, values: IValues,
         label: values.label,
     };
     for (const rule of descriptor.persistence.keys) {
-        if (rule.param === false) continue;
+        if (rule.param === false) { continue; }
         const value = values[rule.key];
         // Held before and not now: cleared in the designer. The null deletes the key (keyUpdateOf).
         if (value === undefined && previous?.[rule.key] !== undefined) {

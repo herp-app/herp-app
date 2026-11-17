@@ -36,7 +36,7 @@ function normalizePath(raw: string): string {
  * `products.category`, …). A direct field yields nothing.
  */
 export function deriveLabelPopulatePaths(template: string | undefined): string[] {
-    if (!template) return [];
+    if (!template) { return []; }
     const out = new Set<string>();
     for (const match of template.matchAll(CONTEXT_RE)) {
         const segments = normalizePath(match[1]).split(".").map((s) => s.trim()).filter(Boolean);
@@ -58,12 +58,12 @@ export function isLabelTemplate(template: unknown): template is string {
  * there first and falls back to the plain values.
  */
 export function resolveLabelTemplate(template: string, values: Record<string, unknown>, populated?: Record<string, unknown>): string {
-    if (!isLabelTemplate(template)) return "";
+    if (!isLabelTemplate(template)) { return ""; }
     const resolverContext: ResolverContext = {
         resolvePath(contextKey, path) {
-            if (!CONTEXT_KEYS.includes(contextKey)) return undefined;
+            if (!CONTEXT_KEYS.includes(contextKey)) { return undefined; }
             const normalized = normalizePath(path);
-            if (!normalized) return values;
+            if (!normalized) { return values; }
             const fromPopulated = populated ? _.get(populated, normalized) : undefined;
             return fromPopulated !== undefined ? fromPopulated : _.get(values, normalized);
         },

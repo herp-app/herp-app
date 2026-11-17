@@ -46,7 +46,7 @@ export async function ensureBundleExists(ctx: ConfigOperationContext, bundleName
         { type: 'bundle', name: bundleName },
     );
 
-    if (bundleFile) return bundleFile.data._hid;
+    if (bundleFile) { return bundleFile.data._hid; }
 
     const hid = bundleHid || generateNewId('Bundle').toString();
     const bundleData: BundleConfig = {
@@ -95,7 +95,7 @@ export async function createEntityFile(
         label,
         fields: {},
     };
-    if (description) entityData.description = description;
+    if (description) { entityData.description = description; }
     for (const [key, value] of Object.entries(extraValues ?? {})) {
         entityData[key] = value;
     }
@@ -136,10 +136,10 @@ export async function ensureStandaloneField(
 
     if (existingField) {
         const data = existingField.data;
-        if (fieldType !== undefined) data.fieldType = fieldType;
-        if (label !== undefined) data.label = label;
-        if (params.optional !== undefined) data.optional = params.optional;
-        if (params.default !== undefined) data.defaultValue = params.default;
+        if (fieldType !== undefined) { data.fieldType = fieldType; }
+        if (label !== undefined) { data.label = label; }
+        if (params.optional !== undefined) { data.optional = params.optional; }
+        if (params.default !== undefined) { data.defaultValue = params.default; }
         for (const [key, value] of Object.entries(params)) {
             if (!FIELD_EXCLUDE_KEYS.has(key)) {
                 data[key] = value;
@@ -183,8 +183,8 @@ export async function ensureStandaloneField(
         name: fieldName,
         label,
     };
-    if (params.optional !== undefined) fieldData.optional = params.optional;
-    if (params.default !== undefined) fieldData.defaultValue = params.default;
+    if (params.optional !== undefined) { fieldData.optional = params.optional; }
+    if (params.default !== undefined) { fieldData.defaultValue = params.default; }
     for (const [key, value] of Object.entries(params)) {
         if (!FIELD_EXCLUDE_KEYS.has(key)) {
             fieldData[key] = value;
@@ -235,7 +235,7 @@ export async function configChangeKind(
         identifiers,
     );
 
-    if (!existing) return 'create';
+    if (!existing) { return 'create'; }
 
     const data = existing.data as Record<string, unknown>;
     for (const field of fields) {
@@ -292,8 +292,8 @@ export async function addFieldToEntity(
             name: fieldName,
             label,
         };
-        if (params.optional !== undefined) fieldData.optional = params.optional;
-        if (params.default !== undefined) fieldData.defaultValue = params.default;
+        if (params.optional !== undefined) { fieldData.optional = params.optional; }
+        if (params.default !== undefined) { fieldData.defaultValue = params.default; }
         for (const [key, value] of Object.entries(params)) {
             if (!FIELD_EXCLUDE_KEYS.has(key)) {
                 fieldData[key] = value;
@@ -308,7 +308,7 @@ export async function addFieldToEntity(
     }
 
     const entityData = entityFile.data;
-    if (!entityData.fields) entityData.fields = {};
+    if (!entityData.fields) { entityData.fields = {}; }
     entityData.fields[fieldName] = fieldHid;
     await writeEntityBack(ctx, entityFile);
 

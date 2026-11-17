@@ -109,7 +109,7 @@ class BlobService {
         const result: ISweepResult = { scanned: 0, deleted: 0, skippedFresh: 0 };
         for await (const key of this.listKeys()) {
             result.scanned++;
-            if (referenced.has(key)) continue;
+            if (referenced.has(key)) { continue; }
             try {
                 const stat = await this.stat(key);
                 if (now - stat.mtimeMs < graceMs) {
@@ -126,7 +126,7 @@ class BlobService {
     }
 
     private _getAdapter(): BlobStorageAdapter {
-        if (!this._adapter) this.init();
+        if (!this._adapter) { this.init(); }
         return this._adapter as BlobStorageAdapter;
     }
 }

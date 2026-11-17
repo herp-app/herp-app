@@ -55,7 +55,7 @@ interface IEntityVersionSettings {
 
 /** The stored `changes` JSON of a version as IFieldChange[]; anything unreadable counts as no diff. */
 function parseChanges(changes: unknown): IFieldChange[] {
-    if (typeof changes !== "string" || changes === "") return [];
+    if (typeof changes !== "string" || changes === "") { return []; }
     try {
         const parsed: unknown = JSON.parse(changes);
         return Array.isArray(parsed) ? (parsed as IFieldChange[]) : [];
@@ -121,9 +121,9 @@ class VersionService {
     private _onEvent(event: EventLog) {
         try {
             const input = eventToContentChange(event);
-            if (!input) return;
+            if (!input) { return; }
             // Never version the version store itself.
-            if (this._isVersionContent(input.parentHid)) return;
+            if (this._isVersionContent(input.parentHid)) { return; }
             void this.record(input).catch((e) => consoleError("VersionService.record failed", e));
         } catch (e) {
             consoleError("VersionService._onEvent failed", e);
@@ -146,7 +146,7 @@ class VersionService {
     /** The entity definition behind a content hid (`Content__<bundle>__<entity>.<id>`), if known. */
     private _entityDefinitionOf(parentHid: string): IEntityVersionSettings | undefined {
         const ref = parseContentHid(parentHid);
-        if (!ref?.bundle || !ref.entity) return undefined;
+        if (!ref?.bundle || !ref.entity) { return undefined; }
         return EntityService.getInstance().getEntityByName(ref.bundle, ref.entity)?.values as IEntityVersionSettings | undefined;
     }
 
@@ -165,7 +165,7 @@ class VersionService {
      * Public so the write path can be exercised directly in tests.
      */
     public record(input: IContentChangeInput): Promise<void> {
-        if (!this._shouldVersion(input)) return Promise.resolve();
+        if (!this._shouldVersion(input)) { return Promise.resolve(); }
 
         const previous = this._recordChains.get(input.parentHid) ?? Promise.resolve();
         const run = previous.then(() => this._record(input));
@@ -174,7 +174,7 @@ class VersionService {
         const link = run.then(() => undefined, () => undefined);
         this._recordChains.set(input.parentHid, link);
         void link.then(() => {
-            if (this._recordChains.get(input.parentHid) === link) this._recordChains.delete(input.parentHid);
+            if (this._recordChains.get(input.parentHid) === link) { this._recordChains.delete(input.parentHid); }
         });
         return run;
     }
@@ -225,7 +225,7 @@ class VersionService {
     private async _squashWindowMs(input: IContentChangeInput): Promise<number> {
         for (const resolver of this._squashResolvers) {
             const claimed = await resolver(input.parentHid, input.actor);
-            if (claimed !== undefined) return Math.max(0, claimed);
+            if (claimed !== undefined) { return Math.max(0, claimed); }
         }
         const entityMinutes = this._entityDefinitionOf(input.parentHid)?.versionSquashWindowMinutes;
         const minutes = typeof entityMinutes === "number" && Number.isFinite(entityMinutes) && entityMinutes >= 0
@@ -242,12 +242,12 @@ class VersionService {
      */
     private async _squashPreviousVersion(input: IContentChangeInput, now: Date): Promise<IFieldChange[] | undefined> {
         const actorId = hidIdPart(input.actor);
-        if (!actorId) return undefined;
+        if (!actorId) { return undefined; }
         const windowMs = await this._squashWindowMs(input);
-        if (windowMs <= 0) return undefined;
+        if (windowMs <= 0) { return undefined; }
 
         const [latest] = await this.list({ parent: { $eq: input.parentHid } });
-        if (!latest) return undefined;
+        if (!latest) { return undefined; }
         const createdAt = latest.createdAt ? new Date(String(latest.createdAt)).getTime() : 0;
         if (
             latest.action !== "update"
@@ -279,11 +279,11 @@ class VersionService {
         const versions = await this.list({ parent: { $eq: args.parent } });
         const now = Date.now();
         const prunable = versions.filter((version, index) => {
-            if (args.all) return true;
-            if (args.keep !== undefined && index >= args.keep) return true;
+            if (args.all) { return true; }
+            if (args.keep !== undefined && index >= args.keep) { return true; }
             if (args.maxAgeMs !== undefined) {
                 const createdAt = version.createdAt ? new Date(String(version.createdAt)).getTime() : 0;
-                if (now - createdAt > args.maxAgeMs) return true;
+                if (now - createdAt > args.maxAgeMs) { return true; }
             }
             return false;
         });
@@ -298,7 +298,7 @@ class VersionService {
      * and the changed entity hasn't opted out via `disableVersionSnapshot: true`.
      */
     private _shouldSnapshot(input: IContentChangeInput): boolean {
-        if (input.after === undefined) return false;
+        if (input.after === undefined) { return false; }
         return this._entityDefinitionOf(input.parentHid)?.disableVersionSnapshot !== true;
     }
 
@@ -329,7 +329,7 @@ class VersionService {
         const match = versionHid
             ? snapshots.find((s) => String(s.version) === versionHid)
             : snapshots[0];
-        if (!match || typeof match.snapshot !== "string") return undefined;
+        if (!match || typeof match.snapshot !== "string") { return undefined; }
         try {
             return JSON.parse(match.snapshot) as IValues;
         } catch {

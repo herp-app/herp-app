@@ -40,7 +40,7 @@ export async function translationChangeKind(ctx: ConfigOperationContext, params:
     }
 
     const existing = await findTranslation(ctx, bundleHid, params.language);
-    if (!existing) return 'create';
+    if (!existing) { return 'create'; }
 
     const shipped = stringsOf(params.strings);
     const current = stringsOf((existing.data as Record<string, unknown>).strings as Record<string, unknown>);

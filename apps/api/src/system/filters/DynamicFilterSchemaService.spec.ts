@@ -50,7 +50,7 @@ jest.unstable_mockModule('../content/ContentService.js', () => ({
         getContentSchemaByName: (bundle: string, entity: string) => ({
             getDefinition: () => {
                 const definition = definitions[`${bundle}/${entity}`];
-                if (!definition) throw new Error(`no schema for ${bundle}/${entity}`);
+                if (!definition) { throw new Error(`no schema for ${bundle}/${entity}`); }
                 return definition;
             },
         }),

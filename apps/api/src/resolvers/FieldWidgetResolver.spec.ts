@@ -70,7 +70,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidgetsList = await fieldWidgetResolver.getFieldWidgets({user});
     
-           expect(fieldWidgetsList.length).toBeGreaterThan(0);
+            expect(fieldWidgetsList.length).toBeGreaterThan(0);
         });
     
     
@@ -98,7 +98,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidget = await fieldWidgetResolver.getFieldWidgetById(widget1["_hid"].toString(), user);
     
-           expect(fieldWidget.name).toBe(widget1.name);
+            expect(fieldWidget.name).toBe(widget1.name);
         });
     
         it("should get no FieldWidget without permission", async () => {
@@ -150,9 +150,9 @@ describe("Test FieldWidgetResolver", () => {
     
             const fieldWidget = await fieldWidgetResolver.createFieldWidget(newFieldWidget, user);
     
-           expect(fieldWidget.name).toBe("my2");
-           expect(fieldWidget.label).toBe("My FieldWidget");
-           expect(fieldWidget.description).toBeUndefined();
+            expect(fieldWidget.name).toBe("my2");
+            expect(fieldWidget.label).toBe("My FieldWidget");
+            expect(fieldWidget.description).toBeUndefined();
         });
       
       
@@ -221,8 +221,8 @@ describe("Test FieldWidgetResolver", () => {
             };
     
             const fieldWidget = await fieldWidgetResolver.updateFieldWidget(widget1["_hid"].toString(), newFieldWidget, user);
-           expect(fieldWidget.label).toBe("My FieldWidget");
-           expect(fieldWidget.description).toBe("my description");
+            expect(fieldWidget.label).toBe("My FieldWidget");
+            expect(fieldWidget.description).toBe("my description");
         });
       
       
@@ -256,7 +256,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidgetsList = await fieldWidgetResolver.getFieldWidgetTypes({user});
     
-           expect(fieldWidgetsList.length).toBeGreaterThan(0);
+            expect(fieldWidgetsList.length).toBeGreaterThan(0);
         });
     
     
@@ -398,7 +398,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidget = await fieldWidgetResolver.getFieldWidgetTypeById("FieldWidgetType.61b9e2a62bc24cb4aa9440e7", user);
     
-           expect(fieldWidget.name).toBe("multiLine");
+            expect(fieldWidget.name).toBe("multiLine");
         });
     
     

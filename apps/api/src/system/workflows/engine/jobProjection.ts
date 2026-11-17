@@ -14,7 +14,7 @@ import type { INodeRun, IWorkflowJobRecord } from "./types.js";
  *  correlation token too, and both are engine-internal delivery state. */
 export function sanitizeJobRecord(job: IWorkflowJobRecord): IWorkflowJobRecord {
     const { resume: _resume, earlyResume: _earlyResume, ...sanitized } = job;
-    if (!sanitized.waitState?.token) return sanitized;
+    if (!sanitized.waitState?.token) { return sanitized; }
     const { token: _token, ...waitState } = sanitized.waitState;
     return { ...sanitized, waitState };
 }
@@ -34,7 +34,7 @@ function toJsonValues(value: Record<string, unknown>): IValues {
  *  undo data and never published. */
 function projectNodeRun(run: INodeRun, debug: boolean): INodeRun {
     const { compensation: _compensation, ...published } = run;
-    if (debug) return published;
+    if (debug) { return published; }
     const { inputs: _inputs, outputs: _outputs, ...milestone } = published;
     return milestone;
 }

@@ -132,7 +132,7 @@ describe("Bundle App Tests", () => {
         ];
         configurationServiceMock.mockImplementationOnce(async () => ([
             ...bundles,
-           ...newBundles,
+            ...newBundles,
         ]));
 
         const bundleService = BundleService.getInstance();

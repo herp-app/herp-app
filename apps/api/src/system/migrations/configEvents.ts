@@ -30,11 +30,11 @@ const asString = (value: unknown): string | undefined =>
 /** `[type, bundle, name, hid?]`, dropping the tail from the first segment that is missing. */
 function path(type: string, bundle?: string, name?: string, hid?: string): Array<string> {
     const source = [type];
-    if (!bundle) return source;
+    if (!bundle) { return source; }
     source.push(bundle);
-    if (!name) return source;
+    if (!name) { return source; }
     source.push(name);
-    if (hid) source.push(hid);
+    if (hid) { source.push(hid); }
     return source;
 }
 
@@ -72,7 +72,7 @@ export function configEvents(operation: IMigrationOperation): Array<IConfigEvent
     // `ensure` is create-or-update and cannot tell which it was; the verbs that know say so.
     const action: IConfigEvent['action'] = operation.action.startsWith('remove') ? 'delete'
         : operation.action.startsWith('create') || operation.action.startsWith('add') ? 'create'
-        : 'update';
+            : 'update';
 
     // A field inside an entity: the field itself, and the entity that lists it.
     if (FIELD_IN_ENTITY_ACTIONS.has(operation.action)) {
@@ -81,12 +81,12 @@ export function configEvents(operation: IMigrationOperation): Array<IConfigEvent
         if (operation.action === 'renameField') {
             const from = asString(params.from);
             const to = asString(params.to);
-            if (from) events.push({ source: path('field', bundle, from), action: 'delete' });
-            if (to) events.push({ source: path('field', bundle, to, hid), action: 'update', hid });
+            if (from) { events.push({ source: path('field', bundle, from), action: 'delete' }); }
+            if (to) { events.push({ source: path('field', bundle, to, hid), action: 'update', hid }); }
         } else {
             const name = asString(params.name);
             // `ensureFieldInEntity` names no single field — it reconciles the whole list.
-            if (name) events.push({ source: path('field', bundle, name, hid), action, hid });
+            if (name) { events.push({ source: path('field', bundle, name, hid), action, hid }); }
         }
 
         if (entity) {
@@ -115,8 +115,8 @@ export function configEvents(operation: IMigrationOperation): Array<IConfigEvent
         const from = asString(params.from);
         const to = asString(params.to);
         const events: Array<IConfigEvent> = [];
-        if (from) events.push({ source: path(type, bundle, from), action: 'delete' });
-        if (to) events.push({ source: path(type, bundle, to, hid), action: 'update', hid });
+        if (from) { events.push({ source: path(type, bundle, from), action: 'delete' }); }
+        if (to) { events.push({ source: path(type, bundle, to, hid), action: 'update', hid }); }
         return events;
     }
 

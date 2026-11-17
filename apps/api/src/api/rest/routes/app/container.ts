@@ -130,8 +130,8 @@ export function routeAppContainer(fastify: FastifyInstance) {
                     const id = request.params.id;
                     const app =
                         action === 'start' ? await resolver.startApp(id, request.User)
-                        : action === 'stop' ? await resolver.stopApp(id, request.User)
-                        : await resolver.restartApp(id, request.User);
+                            : action === 'stop' ? await resolver.stopApp(id, request.User)
+                                : await resolver.restartApp(id, request.User);
                     reply.status(200).send(app);
                 } catch (e) {
                     if (e instanceof AppError) {

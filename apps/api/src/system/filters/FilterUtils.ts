@@ -12,7 +12,7 @@ import { isOfType } from "../utils/helper.js";
 
 /** See the singleValueField note in {@link getFiltersForField}. */
 function withoutBackwardsMarkerFallback(field: IField): IField {
-    if (field.fieldType !== "referenceBackwards") return field;
+    if (field.fieldType !== "referenceBackwards") { return field; }
     const source = field as IField & { reference?: { field?: string } };
     const reference = { ...(source.reference ?? {}) };
     delete reference.field;
@@ -121,12 +121,12 @@ export function getFiltersForField(fieldToFilter: IField, mode: FilterMode = "fi
 
     if (conditions.includes("$regex") ) {
         fieldFilters.$regex = {
-                ...field,
-                name: FILTER_OPERATORS.$regex.name,
-                label: FILTER_OPERATORS.$regex.label,
-                protected: false,
-                optional: true,
-                defaultValue: mode === "form" ? field.defaultValue : undefined,
+            ...field,
+            name: FILTER_OPERATORS.$regex.name,
+            label: FILTER_OPERATORS.$regex.label,
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? field.defaultValue : undefined,
         };
     }
 
@@ -150,45 +150,45 @@ export function getFiltersForField(fieldToFilter: IField, mode: FilterMode = "fi
 
     if (conditions.includes("$gt")) {
         fieldFilters.$gt = {
-                ...field,
-                name: FILTER_OPERATORS.$gt.name,
-                label: FILTER_OPERATORS.$gt.label,
-                protected: false,
-                optional: true,
-                defaultValue: mode === "form" ? field.defaultValue : undefined,
+            ...field,
+            name: FILTER_OPERATORS.$gt.name,
+            label: FILTER_OPERATORS.$gt.label,
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? field.defaultValue : undefined,
         };
     }
 
     if (conditions.includes("$gte")) {
         fieldFilters.$gte = {
-                ...field,
-                name: FILTER_OPERATORS.$gte.name,
-                label: FILTER_OPERATORS.$gte.label,
-                protected: false,
-                optional: true,
-                defaultValue: mode === "form" ? field.defaultValue : undefined,
+            ...field,
+            name: FILTER_OPERATORS.$gte.name,
+            label: FILTER_OPERATORS.$gte.label,
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? field.defaultValue : undefined,
         };
     }
 
     if (conditions.includes("$lt")) {
         fieldFilters.$lt = {
-                ...field,
-                name: FILTER_OPERATORS.$lt.name,
-                label: FILTER_OPERATORS.$lt.label,
-                protected: false,
-                optional: true,
-                defaultValue: mode === "form" ? field.defaultValue : undefined,
+            ...field,
+            name: FILTER_OPERATORS.$lt.name,
+            label: FILTER_OPERATORS.$lt.label,
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? field.defaultValue : undefined,
         };
     }
 
     if (conditions.includes("$lte")) {
         fieldFilters.$lte = {
-                ...field,
-                name: FILTER_OPERATORS.$lte.name,
-                label: FILTER_OPERATORS.$lte.label,
-                protected: false,
-                optional: true,
-                defaultValue: mode === "form" ? field.defaultValue : undefined,
+            ...field,
+            name: FILTER_OPERATORS.$lte.name,
+            label: FILTER_OPERATORS.$lte.label,
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? field.defaultValue : undefined,
         };
     }
 

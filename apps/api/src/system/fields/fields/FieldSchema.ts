@@ -88,7 +88,7 @@ export default class FieldSchema extends Field {
      * @return {*}  {unknown}
      * @memberof Field
      */
-    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
         // its a non changing update - no value should be updated
@@ -96,7 +96,7 @@ export default class FieldSchema extends Field {
             validationMode === ValidationMode.update  
             && value === undefined 
             && valueBeforeUpdate !== undefined
-         ) {
+        ) {
             return valueBeforeUpdate;
         }
 
@@ -176,7 +176,7 @@ export default class FieldSchema extends Field {
 
         // validate each subfield
         if (validationMode !== ValidationMode.update && output) {
-            for (const [fieldName, fieldConfiguration]of Object.entries(output)) {
+            for (const [fieldName, fieldConfiguration] of Object.entries(output)) {
                 if (!fieldConfiguration || typeof fieldConfiguration !== "object" || Array.isArray(fieldConfiguration)) {
                     throw new ValidationError({
                         path: [...this._path, fieldName],

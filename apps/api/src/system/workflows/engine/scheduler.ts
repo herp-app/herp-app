@@ -40,25 +40,25 @@ function buildEdgeState(
 ): IEdgeState {
     const done = new Map<string, INodeRun>();
     for (const run of nodeRuns) {
-        if (run.containerId !== undefined) continue; // loop child runs are subgraph-internal
-        if (run.status === "done") done.set(run.nodeId, run);
+        if (run.containerId !== undefined) { continue; } // loop child runs are subgraph-internal
+        if (run.status === "done") { done.set(run.nodeId, run); }
     }
     const unreachable = new Set<string>();
     const edgeDead = (edge: IWorkflowEdge): boolean => {
-        if (unreachable.has(edge.from)) return true;
+        if (unreachable.has(edge.from)) { return true; }
         const sourceRun = done.get(edge.from);
-        if (!sourceRun) return false;
+        if (!sourceRun) { return false; }
         return (edge.fromBranch ?? DEFAULT_BRANCH) !== (sourceRun.branch ?? DEFAULT_BRANCH);
     };
     const edgeSatisfied = (edge: IWorkflowEdge): boolean => {
         const sourceRun = done.get(edge.from);
-        if (!sourceRun) return false;
+        if (!sourceRun) { return false; }
         return (edge.fromBranch ?? DEFAULT_BRANCH) === (sourceRun.branch ?? DEFAULT_BRANCH);
     };
     for (let changed = true; changed;) {
         changed = false;
         for (const node of allNodes) {
-            if (done.has(node.id) || unreachable.has(node.id)) continue;
+            if (done.has(node.id) || unreachable.has(node.id)) { continue; }
             const incoming = edges.filter(e => e.to === node.id && nodes.has(e.from));
             if (incoming.length === 0 || incoming.every(edgeDead)) {
                 unreachable.add(node.id);
@@ -101,11 +101,11 @@ export function nextReadyNode(
     const { done, unreachable, edgeSatisfied, edgeDead } = buildEdgeState(allNodes, edges, nodeRuns, nodes);
 
     for (const node of allNodes) {
-        if (done.has(node.id) || unreachable.has(node.id)) continue;
-        if (NodeTypeService.getInstance().isTrigger(node.nodeType)) continue;
+        if (done.has(node.id) || unreachable.has(node.id)) { continue; }
+        if (NodeTypeService.getInstance().isTrigger(node.nodeType)) { continue; }
         const incoming = edges.filter(e => e.to === node.id && nodes.has(e.from));
         const open = incoming.some(e => !edgeSatisfied(e) && !edgeDead(e));
-        if (!open && incoming.some(edgeSatisfied)) return node;
+        if (!open && incoming.some(edgeSatisfied)) { return node; }
     }
     return undefined;
 }

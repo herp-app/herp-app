@@ -13,7 +13,7 @@ const BROKEN_TEMPLATE = /\{\{t\(\$\{[^}]*\}\}\}/;
 function sourceFiles(directory: string): string[] {
     return readdirSync(directory).flatMap((entry) => {
         const path = join(directory, entry);
-        if (statSync(path).isDirectory()) return sourceFiles(path);
+        if (statSync(path).isDirectory()) { return sourceFiles(path); }
         return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
     });
 }

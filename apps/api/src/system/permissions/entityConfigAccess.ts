@@ -50,13 +50,13 @@ export const ENTITY_STRUCTURE_ACTIONS: ReadonlyArray<string> = ["read", "create"
  */
 export function userHasEntityContentAccess(entityRef: unknown, roles: Array<Role>, actions: ReadonlyArray<string>, subject: IPermissionSubject): boolean {
     const entityHid = hidOf(entityRef);
-    if (!entityHid) return entityRef === undefined || entityRef === null || entityRef === "";
+    if (!entityHid) { return entityRef === undefined || entityRef === null || entityRef === ""; }
 
     const entity = EntityService.getInstance().getEntityById(entityHid);
-    if (!entity) return true;
+    if (!entity) { return true; }
 
     const bundleName = BundleService.getInstance().getBundleById(entity.bundle.toString())?.name;
-    if (!bundleName) return true;
+    if (!bundleName) { return true; }
 
     for (const action of actions) {
         const permission = PermissionService.getInstance().createPermission({

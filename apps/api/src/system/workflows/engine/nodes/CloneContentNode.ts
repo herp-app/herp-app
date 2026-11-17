@@ -24,7 +24,7 @@ const NODE_LABEL = "Clone node";
 /** The `set` input: field → value overrides (an absent/empty value sets nothing). */
 function setInput(inputs: Record<string, unknown>): Record<string, unknown> {
     const value = inputs.set;
-    if (value === undefined || value === null || value === "") return {};
+    if (value === undefined || value === null || value === "") { return {}; }
     if (typeof value !== "object" || Array.isArray(value)) {
         throw new Error(`${NODE_LABEL} input \`set\` must be an object of field → value`);
     }
@@ -34,7 +34,7 @@ function setInput(inputs: Record<string, unknown>): Record<string, unknown> {
 /** The `unset` input: field names to clear (a single name is tolerated). */
 function unsetInput(inputs: Record<string, unknown>): string[] {
     const value = inputs.unset;
-    if (value === undefined || value === null || value === "") return [];
+    if (value === undefined || value === null || value === "") { return []; }
     const entries = Array.isArray(value) ? value : [value];
     return entries.map((entry) => {
         if (typeof entry !== "string" || entry.length === 0) {
@@ -106,22 +106,22 @@ export class CloneContentNode extends WorkflowNodeType {
     public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
         validateEntityBinding(workflow, node);
         const { bundle, entity } = (node.config ?? {}) as { bundle?: unknown; entity?: unknown };
-        if (!checkableName(bundle) || !checkableName(entity)) return;
+        if (!checkableName(bundle) || !checkableName(entity)) { return; }
         const known = knownFieldNames(bundle, entity);
-        if (!known) return;
+        if (!known) { return; }
 
         // Only statically written names are checkable — a whole-input expression or a
         // `{{…}}` name resolves at runtime (and is checked there).
         const inputs = (node.inputs ?? {}) as { set?: unknown; unset?: unknown };
         const named: Array<{ name: string; input: "set" | "unset" }> = [];
         if (inputs.set && typeof inputs.set === "object" && !Array.isArray(inputs.set)) {
-            for (const name of Object.keys(inputs.set)) named.push({ name, input: "set" });
+            for (const name of Object.keys(inputs.set)) { named.push({ name, input: "set" }); }
         }
         for (const name of Array.isArray(inputs.unset) ? inputs.unset : []) {
             named.push({ name, input: "unset" });
         }
         for (const { name, input } of named) {
-            if (!checkableName(name) || known.has(name)) continue;
+            if (!checkableName(name) || known.has(name)) { continue; }
             throw new Error(`Workflow "${workflow.name}": node "${node.id}": ${unknownFieldMessage(name, input, bundle, entity)}`);
         }
     }
@@ -135,10 +135,10 @@ export class CloneContentNode extends WorkflowNodeType {
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const known = cloneableFieldNames(schema);
         for (const name of unset) {
-            if (!known.has(name)) throw new Error(`${NODE_LABEL}: ${unknownFieldMessage(name, "unset", bundle, entity)}`);
+            if (!known.has(name)) { throw new Error(`${NODE_LABEL}: ${unknownFieldMessage(name, "unset", bundle, entity)}`); }
         }
         for (const name of Object.keys(set)) {
-            if (!known.has(name)) throw new Error(`${NODE_LABEL}: ${unknownFieldMessage(name, "set", bundle, entity)}`);
+            if (!known.has(name)) { throw new Error(`${NODE_LABEL}: ${unknownFieldMessage(name, "set", bundle, entity)}`); }
         }
 
         let source: IValues | undefined;
@@ -153,10 +153,9 @@ export class CloneContentNode extends WorkflowNodeType {
         }
 
         const content = cloneContentValues(schema, source) as Record<string, unknown>;
-        for (const name of unset) delete content[name];
+        for (const name of unset) { delete content[name]; }
         for (const [name, value] of Object.entries(set)) {
-            if (value === undefined || value === null || value === "") delete content[name];
-            else content[name] = value;
+            if (value === undefined || value === null || value === "") { delete content[name]; } else { content[name] = value; }
         }
         return { outputs: { content, source } };
     }

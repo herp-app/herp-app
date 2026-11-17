@@ -58,7 +58,7 @@ describe("Test ViewResolver", () => {
         it("should get all Views with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const viewsList = await ViewResolver.getInstance().getViews({user});
-           expect(viewsList.length).toBeGreaterThan(0);
+            expect(viewsList.length).toBeGreaterThan(0);
         });
     
     
@@ -131,8 +131,8 @@ describe("Test ViewResolver", () => {
             const createdView = await ViewResolver.getInstance().createView(newView, user);
     
             expect(createdView).toBeDefined();
-           expect(createdView.entity).toHaveProperty("fields");
-           expect(createdView.name).toEqual("my");
+            expect(createdView.entity).toHaveProperty("fields");
+            expect(createdView.name).toEqual("my");
         });
 
 
@@ -156,9 +156,9 @@ describe("Test ViewResolver", () => {
     
             const createdView = await ViewResolver.getInstance().createView(newView, user);
     
-           expect(createdView.name).toBe("my2");
-           expect(createdView.label).toBe("My View");
-           expect(createdView.description).toBeUndefined();
+            expect(createdView.name).toBe("my2");
+            expect(createdView.label).toBe("My View");
+            expect(createdView.description).toBeUndefined();
         });
       
       

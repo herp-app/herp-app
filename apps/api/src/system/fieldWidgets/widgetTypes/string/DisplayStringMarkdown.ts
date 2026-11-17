@@ -9,7 +9,7 @@ const DisplayStringMarkdown: IFieldWidgetType = {
     forFieldsOf: "Field__string",
     name: "markdownRenderer",
     label: "Markdown",
-   description: "Renders Markdown text in html elements.",
+    description: "Renders Markdown text in html elements.",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,

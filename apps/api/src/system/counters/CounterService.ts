@@ -99,7 +99,7 @@ class CounterService {
         const definitions = new Map<string, ICounterDefinition>();
         for (const configuration of configurations) {
             const definition = this._toDefinition(configuration);
-            if (!definition) continue;
+            if (!definition) { continue; }
             if (definitions.has(definition.name)) {
                 this._reportDuplicate(definition.name);
                 continue;
@@ -267,7 +267,7 @@ class CounterService {
     private _toDefinition(configuration: Record<string, unknown>): ICounterDefinition | undefined {
         const name = configuration.name;
         const problems: Array<string> = [];
-        if (typeof name !== "string" || name.length === 0) problems.push("a name is required");
+        if (typeof name !== "string" || name.length === 0) { problems.push("a name is required"); }
         if (configuration.period !== undefined && !COUNTER_PERIODS.includes(configuration.period as CounterPeriod)) {
             problems.push(`period must be one of ${COUNTER_PERIODS.join(", ")}`);
         }
@@ -285,7 +285,7 @@ class CounterService {
     }
 
     private _reportDuplicate(name: string): void {
-        if (this._reportedDuplicates.has(name)) return;
+        if (this._reportedDuplicates.has(name)) { return; }
         this._reportedDuplicates.add(name);
         SystemLogMessageService.getInstance().log({
             message: `Counter "${name}" is defined more than once (counter names are global) — only the first definition is used.`,
@@ -297,7 +297,7 @@ class CounterService {
 
     private _reportInvalid(name: string, problems: Array<string>): void {
         const key = `invalid:${name}:${problems.join("|")}`;
-        if (this._reportedDuplicates.has(key)) return;
+        if (this._reportedDuplicates.has(key)) { return; }
         this._reportedDuplicates.add(key);
         SystemLogMessageService.getInstance().log({
             message: `Counter definition "${name}" is ignored: ${problems.join("; ")}.`,

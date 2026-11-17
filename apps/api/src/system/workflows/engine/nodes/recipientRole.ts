@@ -15,7 +15,7 @@ import { contentTypeOf, isHidOfType } from "herp-types";
  * that addresses recipients (askUser assignee, Notify recipient).
  */
 export async function resolveRecipientRole(raw: string, nodeLabel: string): Promise<string> {
-    if (!isHidOfType(raw, contentTypeOf("system", "users"))) return raw;
+    if (!isHidOfType(raw, contentTypeOf("system", "users"))) { return raw; }
     const user = await UserService.getInstance().getUserById(raw);
     if (!user) {
         throw new Error(`${nodeLabel}: recipient user ${raw} not found`);

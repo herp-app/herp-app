@@ -39,8 +39,8 @@ function subSchemaOf(field: Field): SchemaBase | undefined {
  *  identity or number. */
 function assignedOnCreate(field: Field): boolean {
     const { fieldType, format } = field.values as { fieldType?: unknown; format?: unknown };
-    if (field.optional === true) return false;
-    if (fieldType === "hid") return true;
+    if (field.optional === true) { return false; }
+    if (fieldType === "hid") { return true; }
     return fieldType === "serial" && typeof format === "string" && format.length > 0;
 }
 
@@ -52,7 +52,7 @@ function isDroppedField(field: Field): boolean {
 
 /** Top-level keys that can never be part of a new record's payload. */
 function isDroppedTopLevelKey(key: string, field: Field | undefined): boolean {
-    if (key.startsWith("_") || CLONE_DROPPED_SYSTEM_FIELDS.includes(key)) return true;
+    if (key.startsWith("_") || CLONE_DROPPED_SYSTEM_FIELDS.includes(key)) { return true; }
     // Keys outside the schema (stale data) cannot be written.
     return !field || isDroppedField(field);
 }
@@ -64,8 +64,8 @@ function isDroppedTopLevelKey(key: string, field: Field | undefined): boolean {
 export function cloneableFieldNames(schema: SchemaBase): Set<string> {
     const names = new Set<string>();
     for (const [name, field] of Object.entries(schema.fields)) {
-        if (name.startsWith("_") || CLONE_DROPPED_SYSTEM_FIELDS.includes(name)) continue;
-        if (field.storageType === StorageTypes.Virtual) continue;
+        if (name.startsWith("_") || CLONE_DROPPED_SYSTEM_FIELDS.includes(name)) { continue; }
+        if (field.storageType === StorageTypes.Virtual) { continue; }
         names.add(name);
     }
     return names;
@@ -90,9 +90,9 @@ function isSubRecordHid(value: unknown): value is string {
 function walkEmbedded(values: Record<string, unknown>, schema: SchemaBase, nestedHids: Set<string>): void {
     for (const [key, value] of Object.entries(values)) {
         const field = schema.fields[key];
-        if (!field) continue;
+        if (!field) { continue; }
         if (key === "_hid") {
-            if (isSubRecordHid(value)) nestedHids.add(value);
+            if (isSubRecordHid(value)) { nestedHids.add(value); }
             continue;
         }
         if (isDroppedField(field)) {
@@ -106,19 +106,19 @@ function walkEmbedded(values: Record<string, unknown>, schema: SchemaBase, neste
 /** Descend into the value of one field: lists and key/value maps per entry, keyed sub-records
  *  (document, block, measure) as one embedded record. */
 function walkValue(value: unknown, field: Field, nestedHids: Set<string>): void {
-    if (value === null || typeof value !== "object") return;
+    if (value === null || typeof value !== "object") { return; }
     const sub = subSchemaOf(field);
-    if (!sub) return;
+    if (!sub) { return; }
     const { fieldType } = field.values as { fieldType?: unknown };
     if (fieldType === "multiple" || fieldType === "keyValue") {
         const items = sub.fields.items;
-        if (!items) return;
+        if (!items) { return; }
         for (const entry of Array.isArray(value) ? value : Object.values(value)) {
             walkValue(entry, items, nestedHids);
         }
         return;
     }
-    if (Array.isArray(value)) return;
+    if (Array.isArray(value)) { return; }
     walkEmbedded(value as Record<string, unknown>, sub, nestedHids);
 }
 
@@ -126,11 +126,11 @@ function walkValue(value: unknown, field: Field, nestedHids: Set<string>): void 
  *  `<item hid>/<field path>`) — sub-record ids are random 24-hex values, so an occurrence always
  *  means that sub-record. */
 function remapHids(value: unknown, replace: (text: string) => string): unknown {
-    if (typeof value === "string") return replace(value);
-    if (Array.isArray(value)) return value.map((entry) => remapHids(entry, replace));
+    if (typeof value === "string") { return replace(value); }
+    if (Array.isArray(value)) { return value.map((entry) => remapHids(entry, replace)); }
     // lodash's check is realm-independent (structuredClone output may come from another realm);
     // Dates and other class instances are kept as they are.
-    if (!_.isPlainObject(value)) return value;
+    if (!_.isPlainObject(value)) { return value; }
     const out: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
         out[replace(key)] = remapHids(entry, replace);
@@ -156,7 +156,7 @@ export function cloneContentValues(schema: SchemaBase, record: IValues): IValues
     const clone: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(record)) {
         const field = schema.fields[key];
-        if (isDroppedTopLevelKey(key, field) || value === undefined) continue;
+        if (isDroppedTopLevelKey(key, field) || value === undefined) { continue; }
         clone[key] = structuredClone(value);
     }
 
@@ -164,7 +164,7 @@ export function cloneContentValues(schema: SchemaBase, record: IValues): IValues
     for (const [key, value] of Object.entries(clone)) {
         walkValue(value, schema.fields[key], nestedHids);
     }
-    if (nestedHids.size === 0) return clone as IValues;
+    if (nestedHids.size === 0) { return clone as IValues; }
 
     // Old id part → its type and the fresh id part (same type). One linear pass per string: every
     // `.<24 hex>` is looked up and replaced when the old hid's type stands right in front of it —

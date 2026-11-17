@@ -89,7 +89,7 @@ interface SchemaDef {
 function loadSystemFieldsOnly(): void {
     const fieldService = FieldService.getInstance();
     const fields: unknown = (fieldService as unknown as { fields: unknown[] }).fields;
-    if (Array.isArray(fields) && fields.length > 0) return; // already loaded
+    if (Array.isArray(fields) && fields.length > 0) { return; } // already loaded
 
     const sysConf = SystemConfigurationService.getInstance() as unknown as {
         _systemConfigurations: Array<{ configuration: { type: string }; protectedFields: string[] }>;
@@ -106,7 +106,7 @@ function loadSystemFieldsOnly(): void {
     for (const config of allFieldConfigs) {
         try {
             const field = getFieldInstance(config.configuration as unknown as IFields);
-            for (const protectedPath of config.protectedFields) field.protect(protectedPath);
+            for (const protectedPath of config.protectedFields) { field.protect(protectedPath); }
             (fieldService as unknown as { fields: unknown[] }).fields.push(field);
         } catch (e) {
             console.warn(`Skipping system field ${(config.configuration as unknown as { name?: string }).name}: ${(e as Error).message}`);
@@ -129,18 +129,18 @@ function fieldFromIField(key: string, field: IField): FieldDef {
         key,
         optional: !!field.optional,
     };
-    if (typeof field.fieldType === "string") def.fieldType = field.fieldType;
-    if (typeof (field as { label?: unknown }).label === "string") def.label = (field as { label: string }).label;
-    if (typeof field.description === "string") def.description = field.description;
+    if (typeof field.fieldType === "string") { def.fieldType = field.fieldType; }
+    if (typeof (field as { label?: unknown }).label === "string") { def.label = (field as { label: string }).label; }
+    if (typeof field.description === "string") { def.description = field.description; }
 
     // Single reference: { reference: { type: "X" } }
     const ref = (field as { reference?: { type?: string } }).reference;
-    if (ref?.type) def.references = [ref.type];
+    if (ref?.type) { def.references = [ref.type]; }
     // Multi reference: { references: [{ type: "X" }, ...] }
     const refs = (field as { references?: Array<{ type?: string }> }).references;
     if (Array.isArray(refs) && refs.length > 0) {
         const targets = refs.map((r) => r?.type).filter((t): t is string => typeof t === "string");
-        if (targets.length) def.references = targets;
+        if (targets.length) { def.references = targets; }
     }
 
     // FieldBlock / FieldDocument: nested `fields: ISchema`
@@ -150,7 +150,7 @@ function fieldFromIField(key: string, field: IField): FieldDef {
         for (const [childKey, childField] of Object.entries(subFields)) {
             nested.push(fieldFromIField(childKey, childField as IField));
         }
-        if (nested.length) def.nested = nested;
+        if (nested.length) { def.nested = nested; }
     }
 
     // FieldMultiple / FieldKeyValue: items

@@ -24,30 +24,30 @@ export async function fieldChangeKind(ctx: ConfigOperationContext, params: IMigr
 
     if (!params.entity) {
         // Standalone field — looked up by _hid
-        if (!params._hid) return 'create';
+        if (!params._hid) { return 'create'; }
 
         const existing = await ctx.fileAdapter.findFile<FieldConfig>(
             ctx.configurationsPath,
             { type: 'field', _hid: params._hid as string },
         );
-        if (!existing) return 'create';
+        if (!existing) { return 'create'; }
 
         const data = existing.data as Record<string, unknown>;
 
         // Check known mapped fields
-        if (params.fieldType !== undefined && !_.isEqual(data.fieldType, params.fieldType)) return 'update';
-        if (params.label !== undefined && !_.isEqual(data.label, params.label)) return 'update';
-        if (params.optional !== undefined && !_.isEqual(data.optional, params.optional)) return 'update';
-        if (params.default !== undefined && !_.isEqual(data.defaultValue, params.default)) return 'update';
+        if (params.fieldType !== undefined && !_.isEqual(data.fieldType, params.fieldType)) { return 'update'; }
+        if (params.label !== undefined && !_.isEqual(data.label, params.label)) { return 'update'; }
+        if (params.optional !== undefined && !_.isEqual(data.optional, params.optional)) { return 'update'; }
+        if (params.default !== undefined && !_.isEqual(data.defaultValue, params.default)) { return 'update'; }
 
         // Check passthrough fields
         for (const [key, value] of Object.entries(params)) {
-            if (FIELD_EXCLUDE_KEYS.has(key)) continue;
+            if (FIELD_EXCLUDE_KEYS.has(key)) { continue; }
             // Skip when disk has no value and param is falsy (default) —
             // cloneValues() includes defaults like protected:false that
             // are not stored in the YAML config file.
-            if (data[key] === undefined && !value) continue;
-            if (!_.isEqual(data[key], value)) return 'update';
+            if (data[key] === undefined && !value) { continue; }
+            if (!_.isEqual(data[key], value)) { return 'update'; }
         }
 
         return 'unchanged';
@@ -58,14 +58,14 @@ export async function fieldChangeKind(ctx: ConfigOperationContext, params: IMigr
     // this field under a fieldKey that differs from `field.name` (editable in
     // yml). A pure name-key check would miss it and re-add the field.
     const entityFile = await findEntity(ctx, params.entity, bundleHid);
-    if (!entityFile) return 'create';
+    if (!entityFile) { return 'create'; }
 
     // Linked already, under this key or another one: ensureField skips it, so nothing happens —
     // including to the field's own definition, which this form of the operation never rewrites.
     const fields = entityFile.data.fields;
-    if (fields?.[params.name as string]) return 'unchanged';
+    if (fields?.[params.name as string]) { return 'unchanged'; }
     const checkHid = params._hid ? String(params._hid) : undefined;
-    if (checkHid && fields && Object.values(fields).some((h) => String(h) === checkHid)) return 'unchanged';
+    if (checkHid && fields && Object.values(fields).some((h) => String(h) === checkHid)) { return 'unchanged'; }
     return 'create';
 }
 
@@ -148,7 +148,7 @@ export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: I
         throw new Error(`Field "${fieldHid}" not found in bundle "${bundle}" — create it with ensureField first`);
     }
 
-    if (!entityData.fields) entityData.fields = {};
+    if (!entityData.fields) { entityData.fields = {}; }
     entityData.fields[key] = fieldHid;
     await writeEntityBack(ctx, entityFile);
 
@@ -226,7 +226,7 @@ export async function removeFieldChangeKind(ctx: ConfigOperationContext, params:
     try {
         const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
         const entityFile = await findEntity(ctx, params.entity, bundleHid);
-        if (!entityFile) return 'update';
+        if (!entityFile) { return 'update'; }
         const entityData = entityFile.data as EntityConfig;
         return entityData.fields?.[params.name] ? 'update' : 'unchanged';
     } catch {
@@ -239,9 +239,9 @@ export async function renameFieldChangeKind(ctx: ConfigOperationContext, params:
     try {
         const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
         const entityFile = await findEntity(ctx, params.entity, bundleHid);
-        if (!entityFile) return 'update';
+        if (!entityFile) { return 'update'; }
         const entityData = entityFile.data as EntityConfig;
-        if (entityData.fields?.[params.from]) return 'update';
+        if (entityData.fields?.[params.from]) { return 'update'; }
         return entityData.fields?.[params.to] ? 'unchanged' : 'update';
     } catch {
         return 'update';
@@ -310,7 +310,7 @@ export async function renameField(ctx: ConfigOperationContext, params: IMigratio
     );
     if (fieldFile) {
         fieldFile.data.name = to;
-        if (label) fieldFile.data.label = label;
+        if (label) { fieldFile.data.label = label; }
         await ctx.fileAdapter.writeFile(
             fieldFile.data,
             fieldFile.path,

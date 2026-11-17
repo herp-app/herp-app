@@ -599,7 +599,7 @@ describe('Mongo Adapter Tests', () => {
         async function indexesOf(): Promise<IIndexInfo[]> {
             const adapter = MongoAdapter.getInstance() as unknown as { _models: Map<string, mongoose.Model<mongoose.Document>> };
             const model = adapter._models.get(collectionName);
-            if (!model) throw new Error("model not registered");
+            if (!model) { throw new Error("model not registered"); }
             await MongoAdapter.getInstance().awaitIndexBuild(collectionName);
             return (await model.collection.indexes()) as unknown as IIndexInfo[];
         }

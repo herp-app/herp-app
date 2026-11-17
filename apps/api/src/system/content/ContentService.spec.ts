@@ -167,10 +167,12 @@ describe("Content App Tests", () => {
 
 
     it("should load a content by id", async () => {
-        test.mocks.MongoAdapter.findDocumentById.mockImplementationOnce(async (collection, id, bc) => { return {
-            text: "My Text fields value",
-            ...systemFieldsValues,
-        }; });
+        test.mocks.MongoAdapter.findDocumentById.mockImplementationOnce(async (collection, id, bc) => {
+            return {
+                text: "My Text fields value",
+                ...systemFieldsValues,
+            }; 
+        });
         
         const output = await ContentService.getInstance().getByNameAndId({bundle: bundle.name, entity: "foo", id: "Content.myId"});
         
@@ -181,10 +183,12 @@ describe("Content App Tests", () => {
 
 
     it("should delete a content by id", async () => {
-        test.mocks.MongoAdapter.deleteDocumentById.mockImplementationOnce(async (collection, id) => { return {
-            text: "My Text fields value",
-            ...systemFieldsValues,
-        }; });
+        test.mocks.MongoAdapter.deleteDocumentById.mockImplementationOnce(async (collection, id) => {
+            return {
+                text: "My Text fields value",
+                ...systemFieldsValues,
+            }; 
+        });
         
         const output = await ContentService.getInstance().deleteByNameAndId(bundle.name, "foo", "Content.myId");
         
@@ -195,11 +199,13 @@ describe("Content App Tests", () => {
 
 
     it("should fetch all documents of a collection", async () => {
-        test.mocks.MongoAdapter.findDocuments.mockImplementationOnce(async (collection, args, populate) => { return [
-            {text: "first", ...systemFieldsValues},
-            {text: "second", ...systemFieldsValues},
-            {text: "third", ...systemFieldsValues},
-        ]; });
+        test.mocks.MongoAdapter.findDocuments.mockImplementationOnce(async (collection, args, populate) => {
+            return [
+                {text: "first", ...systemFieldsValues},
+                {text: "second", ...systemFieldsValues},
+                {text: "third", ...systemFieldsValues},
+            ]; 
+        });
         test.mocks.MongoAdapter.countDocuments.mockImplementationOnce(async () => 3);
         
         const output = await ContentService.getInstance().get(bundle.name, "foo");

@@ -133,7 +133,7 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
             });
         }
 
-        if (fieldType !== "multiple") return;
+        if (fieldType !== "multiple") { return; }
 
         const items = (definition as { items?: IField }).items;
         if (!items || typeof items !== "object") {
@@ -203,11 +203,11 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
      * learns an inherited entry's name and type from a refused conflict.
      */
     public async prepare({ values, valuesBefore, fieldOf }: IFieldPreparation): Promise<ISchemaBase | undefined> {
-        if (!this.inheritFrom) return undefined;
+        if (!this.inheritFrom) { return undefined; }
 
         const referenceField = this.inheritFrom.referenceField;
         const sourceHid = followedReference(fieldOf?.(referenceField), values?.[referenceField] ?? valuesBefore?.[referenceField]);
-        if (!sourceHid) return undefined;
+        if (!sourceHid) { return undefined; }
 
         try {
             // System context, not the writer's reader (`readRecord`), so the add-only rule holds for every writer.

@@ -9,7 +9,7 @@ jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'Document.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -218,22 +218,22 @@ describe("FieldKeyValue Tests", () => {
             ...fieldConfiguration,
             items:  "Field__document.603fa96c6b1f762929c58e60",
         })
-        .protect("first")
-        .protect("second.highlighted")
-        .protect("third.label")
-        .protect("third.highlighted");
+            .protect("first")
+            .protect("second.highlighted")
+            .protect("third.label")
+            .protect("third.highlighted");
 
         const value = field.validate({validationMode: ValidationMode.update},
-        {
-            first: {label: "homie", highlighted: true, featured: false},
-            second: {label: "garden", highlighted: true, featured: true},
-            third: {label: "yard", highlighted: false, featured: true},
-            fourth: {label: "boat", highlighted: true, featured: true},
-        }, {
-            first: {label: "home", highlighted: false, featured: false},
-            second: {label: "gardens", highlighted: false, featured: false},
-            third: {label: "garage", highlighted: true, featured: false},
-        });
+            {
+                first: {label: "homie", highlighted: true, featured: false},
+                second: {label: "garden", highlighted: true, featured: true},
+                third: {label: "yard", highlighted: false, featured: true},
+                fourth: {label: "boat", highlighted: true, featured: true},
+            }, {
+                first: {label: "home", highlighted: false, featured: false},
+                second: {label: "gardens", highlighted: false, featured: false},
+                third: {label: "garage", highlighted: true, featured: false},
+            });
 
         expect(value).toEqual({
             first: {label: "home", highlighted: false, featured: false },

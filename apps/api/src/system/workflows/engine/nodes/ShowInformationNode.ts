@@ -41,7 +41,7 @@ function requiredContentId(inputs: Record<string, unknown>): string {
     const raw = inputs.contentId;
     if (raw && typeof raw === "object" && !Array.isArray(raw)) {
         const hid = hidOf(raw);
-        if (hid) return hid;
+        if (hid) { return hid; }
     }
     return requiredString(NODE_LABEL, inputs, "contentId");
 }
@@ -160,7 +160,7 @@ export class ShowInformationNode extends WorkflowNodeType {
         // A statically bound Display must exist (the entity match needs the
         // record, so it is checked at execute).
         const display = (node.config as { display?: unknown } | undefined)?.display;
-        if (!checkableName(display)) return;
+        if (!checkableName(display)) { return; }
         if (!DisplayService.getInstance().getDisplayById(display)) {
             throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown Display "${display}"`);
         }
@@ -169,7 +169,7 @@ export class ShowInformationNode extends WorkflowNodeType {
     public async execute({ config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         // The acknowledge woke the job: publish who pressed which button; a
         // display task carries no values.
-        if (resuming) return taskResumeOutcome(resumePayload, { withValues: false });
+        if (resuming) { return taskResumeOutcome(resumePayload, { withValues: false }); }
 
         const { openOn, stored } = taskDelivery(config.mode);
         const configuredDisplay = checkableName(config.display) ? config.display : hidOf(config.display) || undefined;
@@ -197,7 +197,7 @@ export class ShowInformationNode extends WorkflowNodeType {
 
         // Delivery only for a freshly created task: an idempotent re-run
         // must not notify or pop the dialog twice.
-        if (created) await deliverTask({ task, openOn, user, log, icon: "info" });
+        if (created) { await deliverTask({ task, openOn, user, log, icon: "info" }); }
         return suspendForTask(task);
     }
 }

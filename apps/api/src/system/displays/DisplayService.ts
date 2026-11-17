@@ -77,7 +77,7 @@ class DisplayService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
@@ -154,7 +154,7 @@ class DisplayService {
     getDefaultDisplayForEntity(entity: { _hid: unknown; values: { defaultDisplay?: unknown } }): Display | undefined {
         const explicit = hidOf(entity.values.defaultDisplay);
         const configured = explicit ? this.getDisplayById(explicit) : undefined;
-        if (configured) return configured;
+        if (configured) { return configured; }
         const entityHid = hidOf(entity._hid);
         return this._displays.find(display => display.entity.toString() === entityHid);
     }
@@ -184,7 +184,7 @@ class DisplayService {
             const count = query.find(docs).count();
 
             const byHid = new Map<string, Display>();
-            for (const d of this._displays) byHid.set(d._hid.toString(), d);
+            for (const d of this._displays) { byHid.set(d._hid.toString(), d); }
 
             const sorted = query.find<IDisplay>(docs)
                 .sort(queryParams.sort)
@@ -194,9 +194,9 @@ class DisplayService {
 
             const data: Display[] = [];
             for (const raw of sorted) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const d = byHid.get(String(raw._hid));
-                if (d) data.push(d);
+                if (d) { data.push(d); }
             }
 
             return {

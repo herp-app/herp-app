@@ -20,7 +20,7 @@ jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'BaseCollection.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };

@@ -75,7 +75,7 @@ class FieldWidgetService {
      * @return {*}  {Array<FieldWidget>}
      * @memberof FieldWidgetService
      */
-     getFieldWidgetById(id: string): FieldWidget {
+    getFieldWidgetById(id: string): FieldWidget {
         return this._widgets.find(widget => widget._hid.toString() === id);
     }
 
@@ -86,12 +86,12 @@ class FieldWidgetService {
      * @return {*}  {Array<FieldWidget>}
      * @memberof FieldWidgetService
      */
-     getFieldWidgets(args?: { 
+    getFieldWidgets(args?: { 
         limit?: number; 
         skip?: number; 
         sort?: IListSort; 
         filter?: Filter; 
-     }): IListResponse<FieldWidget> {
+    }): IListResponse<FieldWidget> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -106,8 +106,8 @@ class FieldWidgetService {
             const count = query.find(this._widgets).count();
             
             cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
             
             const list = cursor.all();
 
@@ -136,7 +136,7 @@ class FieldWidgetService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 

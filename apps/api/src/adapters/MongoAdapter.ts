@@ -72,7 +72,7 @@ function isMissingTextIndex(error: unknown, query: FilterQuery): boolean {
 
 /** Mongo index options for a field-index spec: plain, or unique + partial on "value of the field's type present". */
 function indexOptionsOf(spec: IStorageIndexSpec): Mongoose.IndexOptions {
-    if (!spec.unique) return {};
+    if (!spec.unique) { return {}; }
     return {
         unique: true,
         partialFilterExpression: {
@@ -150,11 +150,11 @@ function emptyInPaths(value: unknown, path: Array<string>): Array<Array<string>>
 
 /** The BSON type alias of a mongoose schema type — what a partial unique index filters on. */
 function bsonTypeOf(type: unknown): IStorageIndexSpec["bsonType"] {
-    if (type === String) return "string";
-    if (type === Number) return "number";
-    if (type === Boolean) return "bool";
-    if (type === Date) return "date";
-    if (type === Mongoose.Schema.Types.ObjectId) return "objectId";
+    if (type === String) { return "string"; }
+    if (type === Number) { return "number"; }
+    if (type === Boolean) { return "bool"; }
+    if (type === Date) { return "date"; }
+    if (type === Mongoose.Schema.Types.ObjectId) { return "objectId"; }
     return undefined;
 }
 
@@ -183,9 +183,9 @@ function conditionKeyIndexOf(path: FieldPath): number {
  * stepped through — what a mongoose populate of `<path>.<key>` reaches.
  */
 function valuesAtPath(value: unknown, path: ReadonlyArray<string>): Array<unknown> {
-    if (Array.isArray(value)) return value.flatMap((item) => valuesAtPath(item, path));
-    if (path.length === 0) return [value];
-    if (value === null || typeof value !== "object") return [];
+    if (Array.isArray(value)) { return value.flatMap((item) => valuesAtPath(item, path)); }
+    if (path.length === 0) { return [value]; }
+    if (value === null || typeof value !== "object") { return []; }
     return valuesAtPath((value as Record<string, unknown>)[path[0]], path.slice(1));
 }
 
@@ -195,8 +195,8 @@ function valuesAtPath(value: unknown, path: ReadonlyArray<string>): Array<unknow
  * any other list — those keep getting no index.
  */
 function referenceListIndexSuffix(items: unknown): Array<string> | undefined {
-    if (items instanceof FieldReferenceMultiple) return [REFERENCE_MULTIPLE_ID_KEY];
-    if (items instanceof FieldReference) return [];
+    if (items instanceof FieldReferenceMultiple) { return [REFERENCE_MULTIPLE_ID_KEY]; }
+    if (items instanceof FieldReference) { return []; }
     return undefined;
 }
 
@@ -562,7 +562,7 @@ class MongoAdapter implements StorageAdapter {
     private _hideUnregisteredModels(results: ReadonlyArray<unknown>, path: FieldPath): () => void {
         const hidden: Array<{ value: { _model?: unknown }; model: string }> = [];
         for (const value of valuesAtPath(results, path.map(String))) {
-            if (value === null || typeof value !== "object") continue;
+            if (value === null || typeof value !== "object") { continue; }
             const stored = value as { _model?: unknown };
             if (typeof stored._model === "string" && !this._models.has(stored._model)) {
                 hidden.push({ value: stored, model: stored._model });
@@ -577,10 +577,10 @@ class MongoAdapter implements StorageAdapter {
     }
 
     private _convertToMongoId(herpId: string | Mongoose.Types.ObjectId): Mongoose.Types.ObjectId {
-            const asString = typeof herpId === "object" ? herpId.toString() : herpId;
-            const idParts = asString.split('.');
-            const id = idParts.length === 2 ? idParts[1] : idParts[0];
-            return new Mongoose.Types.ObjectId(id);
+        const asString = typeof herpId === "object" ? herpId.toString() : herpId;
+        const idParts = asString.split('.');
+        const id = idParts.length === 2 ? idParts[1] : idParts[0];
+        return new Mongoose.Types.ObjectId(id);
     }
 
     /**
@@ -788,7 +788,7 @@ class MongoAdapter implements StorageAdapter {
                                         $expr: {
                                             $and: [
                                                 backwardsField.multiple ? {$in: ["$$id", "$lookupField"]}
-                                                : {$eq: ["$$id", "$" + foreignIdPath]},
+                                                    : {$eq: ["$$id", "$" + foreignIdPath]},
                                             ]
                                         }
                                     }
@@ -973,7 +973,7 @@ class MongoAdapter implements StorageAdapter {
     private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, wanted: Array<IWantedIndex>, store: StorageTarget): Promise<void> {
         const key = `${store}:${collectionName}`;
         const signature = JSON.stringify(wanted);
-        if (this._reconciledIndexes.get(key) === signature) return;
+        if (this._reconciledIndexes.get(key) === signature) { return; }
         try {
             this._indexChanges.add(collectionName, await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted));
             this._reconciledIndexes.set(key, signature);
@@ -1145,7 +1145,7 @@ class MongoAdapter implements StorageAdapter {
         try {
             return await run();
         } catch (error) {
-            if (!isMissingTextIndex(error, query)) throw error;
+            if (!isMissingTextIndex(error, query)) { throw error; }
             SystemLogMessageService.getInstance().log({
                 message: `A $text filter on "${collectionName}" found nothing: the collection has no full-text index (its entity is searched through the search engine — use the free-text search q).`,
                 variant: "warning",
@@ -1202,11 +1202,11 @@ class MongoAdapter implements StorageAdapter {
         };
 
         const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
-                {
-                    $count: "length",
-                }
-            ],
-            isDocumentCount: true,
+            {
+                $count: "length",
+            }
+        ],
+        isDocumentCount: true,
         });
 
         const mongooseResults: Array<{ length: number }> = await this._execTolerantOfMissingTextIndex(collectionName, fQuery, () => timed("db", () => query.exec()), []);

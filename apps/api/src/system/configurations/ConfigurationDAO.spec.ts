@@ -24,7 +24,7 @@ describe('Tests for ConfigurationDAO', () => {
         new FileData('/', 'customerConf', 'yml', { type: 'bundle', name: 'customers' }),
         new FileData('/', 'customerConf', 'yml', { type: 'entity', bundle: 'customers', name: 'customer' }),
         new FileData('/', 'productConf', 'yml', { type: 'bundle', name: 'product' }),
-        new FileData('/', 'productConf', 'yml', { type: 'entity', bundle: 'product' , name: 'product' }),
+        new FileData('/', 'productConf', 'yml', { type: 'entity', bundle: 'product', name: 'product' }),
     ];
 
     const readFilesInDirectoryMock = jest.spyOn(FileAdapter.getInstance(), 'readFilesInDirectory');

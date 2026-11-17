@@ -97,6 +97,6 @@ export function errorHandling(fastify: FastifyInstance) {
             category: "administration",
             variant: "error",
         });
-      });
+    });
 
 }

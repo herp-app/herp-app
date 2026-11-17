@@ -109,7 +109,7 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
         run.branch = outcome.branch ?? DEFAULT_BRANCH;
         run.status = outcome.suspend ? "suspended" : "done";
         suspendState = outcome.suspend;
-        if (!outcome.suspend) terminate = outcome.terminate;
+        if (!outcome.suspend) { terminate = outcome.terminate; }
         // Publish only on the FINAL run: a suspended node re-executes after
         // the wake-up and must still be able to publish (outputs under
         // nodes.<id> are immutable once written).
@@ -117,7 +117,7 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
             const outputs = outcome.outputs ?? {};
             // Always, and first — the effect already happened, its undo data
             // must exist before anything else can fail.
-            if (nodeType.compensable) run.compensation = compensationSnapshotOf(nodeType, outputs, log);
+            if (nodeType.compensable) { run.compensation = compensationSnapshotOf(nodeType, outputs, log); }
             context.publishNodeOutputs(node.id, outputs);
             published = outputs;
         }
@@ -129,9 +129,8 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
 
     // Trace copies last: they can never fail the run. A failing node's
     // inputs are what a debug trace is for.
-    if (traceInputs) run.inputs = traceCopy(args.trace, traceInputs);
-    else if (args.debug && inputs !== undefined) run.inputs = traceCopy(args.trace, inputs);
-    if (args.debug && published !== undefined) run.outputs = traceCopy(args.trace, published);
+    if (traceInputs) { run.inputs = traceCopy(args.trace, traceInputs); } else if (args.debug && inputs !== undefined) { run.inputs = traceCopy(args.trace, inputs); }
+    if (args.debug && published !== undefined) { run.outputs = traceCopy(args.trace, published); }
 
     run.endedAt = new Date();
     return { run, suspendState, terminate, error };

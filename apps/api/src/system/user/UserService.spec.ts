@@ -64,7 +64,7 @@ describe("User App Tests", () => {
             email: "me@example.com",
             password: "$2a$08$VvBZAsxInbLN48fWVIvBh.Of0CGtqKaGTHcgICj.LAp01xpbN7NkO",
             language: "en",
-            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"] ,
+            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"],
             ...systemFieldsValues,
         }));
 
@@ -100,7 +100,7 @@ describe("User App Tests", () => {
             email: "me@example.com",
             password: "$2a$08$VvBZAsxInbLN48fWVIvBh.Of0CGtqKaGTHcgICj.LAp01xpbN7NkO",
             language: "en",
-            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"] ,
+            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"],
             ...systemFieldsValues,
         }]));
 

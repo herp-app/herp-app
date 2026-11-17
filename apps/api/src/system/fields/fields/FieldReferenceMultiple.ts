@@ -37,7 +37,7 @@ const EMPTY_TOLERANT_MODES: ReadonlyArray<ValidationMode> = [ValidationMode.upda
 
 /** Whether a value is a BSON ObjectId — the stored `_objectId` (by its BSON tag, so any bson copy counts). */
 function isObjectId(value: unknown): boolean {
-    if (value instanceof Mongoose.Types.ObjectId) return true;
+    if (value instanceof Mongoose.Types.ObjectId) { return true; }
     const tag = typeof value === "object" && value !== null ? (value as { _bsontype?: unknown })._bsontype : undefined;
     return tag === "ObjectId" || tag === "ObjectID";
 }

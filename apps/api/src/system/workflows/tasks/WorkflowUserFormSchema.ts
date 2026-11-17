@@ -23,7 +23,7 @@ import { getFieldInstance } from "../../fields/fields/index.js";
  * would otherwise resolve `{{…}}` strings the user typed.
  */
 function sanitizeForValidation(definition: unknown): unknown {
-    if (!definition || typeof definition !== "object" || Array.isArray(definition)) return definition;
+    if (!definition || typeof definition !== "object" || Array.isArray(definition)) { return definition; }
     const { _hid, defaultInputWidget, defaultDisplayWidget, expressions, ...rest } =
         definition as Record<string, unknown>;
     const out: Record<string, unknown> = { ...rest };
@@ -34,7 +34,7 @@ function sanitizeForValidation(definition: unknown): unknown {
         }
         out.fields = fields;
     }
-    if (out.items) out.items = sanitizeForValidation(out.items);
+    if (out.items) { out.items = sanitizeForValidation(out.items); }
     return out;
 }
 

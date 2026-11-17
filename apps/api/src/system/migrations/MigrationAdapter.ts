@@ -1,4 +1,4 @@
-import type { IMigrationOperationParams, MigrationAction , ConfigChangeKind } from 'herp-types';
+import type { IMigrationOperationParams, MigrationAction, ConfigChangeKind } from 'herp-types';
 
 /**
  * @file The contract of a migration adapter: the actions it supports, what an operation would

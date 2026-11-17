@@ -170,11 +170,11 @@ class UsageResolver {
                 tenant,
             });
             for (const values of page.data) {
-                if (!dynamicSiteMatches(values, site, hid)) continue;
+                if (!dynamicSiteMatches(values, site, hid)) { continue; }
                 readable++;
-                if (contents.length < SITE_LIMIT) contents.push(values);
+                if (contents.length < SITE_LIMIT) { contents.push(values); }
             }
-            if (page.data.length < DYNAMIC_SCAN_LIMIT) break;
+            if (page.data.length < DYNAMIC_SCAN_LIMIT) { break; }
             skip += page.data.length;
         }
         return { contents, readable };

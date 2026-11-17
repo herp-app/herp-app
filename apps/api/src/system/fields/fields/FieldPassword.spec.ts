@@ -6,7 +6,7 @@ describe("FieldPassword Tests", () => {
 
     const fieldConfiguration: IFieldPassword = {
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         fieldType: "password",
         label: "Test Field",

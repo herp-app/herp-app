@@ -138,10 +138,10 @@ class NodeTypeService {
     public registerAppNodeTypes(): void {
         const serviceNodes: Array<AppNode> = [];
         for (const app of AppService.getInstance().getApps().data) {
-            if (!app.installed) continue;
+            if (!app.installed) { continue; }
             const endpoints = app.endpoints ?? [];
             for (const endpoint of endpoints) {
-                if (!endpoint.node?.path) continue;
+                if (!endpoint.node?.path) { continue; }
                 serviceNodes.push(new AppNode({
                     appHid: app._hid.toString(),
                     appName: app.name,
@@ -165,7 +165,7 @@ class NodeTypeService {
 
         for (const serviceNode of serviceNodes) {
             const existing = this._nodeTypes.get(serviceNode.meta.id);
-            if (existing && !(existing instanceof AppNode)) continue; // never shadow core node types
+            if (existing && !(existing instanceof AppNode)) { continue; } // never shadow core node types
             if (existing instanceof AppNode && existing.appHid !== serviceNode.appHid) {
                 consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple apps `
                     + `(${existing.appHid} and ${serviceNode.appHid}; app uniqueness is name+bundle `
@@ -182,7 +182,7 @@ class NodeTypeService {
 
     public getNodeTypeStrict(id: string): WorkflowNodeType {
         const nodeType = this._nodeTypes.get(id);
-        if (!nodeType) throw new Error(`Node type "${id}" is not registered`);
+        if (!nodeType) { throw new Error(`Node type "${id}" is not registered`); }
         return nodeType;
     }
 

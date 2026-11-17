@@ -22,9 +22,9 @@ import { mintUserToken, PROXY_USER_TOKEN_TTL_SECONDS } from "../../../system/app
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
     interface FastifyRequest {
-      User: User;
+        User: User;
     }
-  }
+}
 
 /** The address an app is reachable at, when it has one. */
 export interface AppUpstream {

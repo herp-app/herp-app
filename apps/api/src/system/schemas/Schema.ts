@@ -44,8 +44,8 @@ import { releaseCounterDraws } from "../counters/counterDraws.js";
  * guard in `Schema.build`.
  */
 function containsUnresolvedExpression(value: unknown): boolean {
-    if (typeof value === "string") return hasExpressions(value);
-    if (Array.isArray(value)) return value.some(containsUnresolvedExpression);
+    if (typeof value === "string") { return hasExpressions(value); }
+    if (Array.isArray(value)) { return value.some(containsUnresolvedExpression); }
     if (value !== null && typeof value === "object") {
         return Object.values(value as Record<string, unknown>).some(containsUnresolvedExpression);
     }
@@ -225,11 +225,11 @@ export default class Schema extends SchemaBase {
             }
 
             const container = field as unknown as Partial<IFieldWithSubFields>;
-            if (typeof container.getSubSchema !== "function") continue;
+            if (typeof container.getSubSchema !== "function") { continue; }
 
             const childValues = this._asValueMap(values?.[fieldName]);
             const childBefore = this._asValueMap(valuesBefore?.[fieldName]);
-            if (!childValues && !childBefore) continue; // nothing to resolve below
+            if (!childValues && !childBefore) { continue; } // nothing to resolve below
 
             const subFields = container.getSubSchema().fields;
 
@@ -239,7 +239,7 @@ export default class Schema extends SchemaBase {
             const fieldType = (field.constructor as { fieldType?: string }).fieldType;
             if (fieldType === "multiple" || fieldType === "keyValue") {
                 const item = subFields.items;
-                if (!item) continue;
+                if (!item) { continue; }
                 const keys = new Set([...Object.keys(childValues ?? {}), ...Object.keys(childBefore ?? {})]);
                 for (const key of keys) {
                     await this._collectPreparations(
@@ -300,8 +300,8 @@ export default class Schema extends SchemaBase {
         try {
             const validationMode: ValidationMode =
                 options?.validationMode ? options.validationMode :
-                data && dataBeforeUpdate ? ValidationMode.update :
-                ValidationMode.create;
+                    data && dataBeforeUpdate ? ValidationMode.update :
+                        ValidationMode.create;
 
             // check for non existing fields
             if (options?.strict) {
@@ -310,7 +310,7 @@ export default class Schema extends SchemaBase {
                     throw new ValidationError({
                         path: [notIncludedFields[0]],
                         message: "This field is not valid",
-                    })
+                    });
                 }
             }
 
@@ -417,7 +417,7 @@ export default class Schema extends SchemaBase {
         try {
             return field.validate(options, value, valueBeforeUpdate);
         } catch (e) {
-            if (!field.sensitive || !(e instanceof ValidationError)) throw e;
+            if (!field.sensitive || !(e instanceof ValidationError)) { throw e; }
             const noValue = value === undefined || value === null;
             throw new ValidationError({
                 path: e.path,

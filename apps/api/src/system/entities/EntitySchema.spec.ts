@@ -32,9 +32,9 @@ describe("EntitySchema Tests", () => {
     it("should build valid data", async () => {
         const values: IEntity = {
             ...ConfigurationGenerator.entities.entity(),
-           name: "test",
-           label: "Test bundle",
-           type: "entity",
+            name: "test",
+            label: "Test bundle",
+            type: "entity",
         };
 
         const data = schema.build(values);

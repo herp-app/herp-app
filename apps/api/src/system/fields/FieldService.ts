@@ -264,9 +264,9 @@ class FieldService {
      * @return {*}  {Array<SchemaBase>}
      * @memberof ContentService
      */
-        getFieldTypes() {
-            return fieldsList;
-        }
+    getFieldTypes() {
+        return fieldsList;
+    }
 
     /**
      * Creates a new field
@@ -442,8 +442,8 @@ class FieldService {
             const count = query.find(fieldsRaw).count();
 
             cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
 
             const list = cursor.all();
 

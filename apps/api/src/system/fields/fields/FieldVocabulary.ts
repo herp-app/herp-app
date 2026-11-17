@@ -109,7 +109,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
      * missing list.
      */
     public async prepare(_preparation: IFieldPreparation): Promise<IPreparedVocabulary | undefined> {
-        if (!this.vocabulary) return undefined;
+        if (!this.vocabulary) { return undefined; }
 
         // Lazily imported: ContentService pulls in the schema/field stack, so a
         // static import would close a cycle back onto this module.
@@ -139,7 +139,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
                 }))?.data?.[0];
 
             const terms = record?.values?.terms;
-            if (!terms || typeof terms !== "object") return undefined;
+            if (!terms || typeof terms !== "object") { return undefined; }
             return { terms: terms as Record<string, IVocabularyTerm> };
         } catch {
             return undefined;
@@ -199,7 +199,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
         }
 
         const key = joiValidation.value as string | undefined | null;
-        if (!key) return key === null ? undefined : key;
+        if (!key) { return key === null ? undefined : key; }
 
         // Only AUTHORING checks the term: a stored value must stay readable even
         // after its term was deactivated or the vocabulary was renamed.

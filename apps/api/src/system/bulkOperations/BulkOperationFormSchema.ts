@@ -60,16 +60,16 @@ class BulkOperationFormSchema extends Schema {
                 closedPrefixes.push(joined);
             }
 
-            if (path.length === 1 && BULK_EXCLUDED_FIELD_NAMES.includes(fieldName)) return;
-            if (BULK_EXCLUDED_FIELD_TYPES.includes(field.fieldType)) return;
-            if (field.protected || field.forbidden) return;
-            if ((field as IField & { options?: { disabled?: boolean } }).options?.disabled) return;
+            if (path.length === 1 && BULK_EXCLUDED_FIELD_NAMES.includes(fieldName)) { return; }
+            if (BULK_EXCLUDED_FIELD_TYPES.includes(field.fieldType)) { return; }
+            if (field.protected || field.forbidden) { return; }
+            if ((field as IField & { options?: { disabled?: boolean } }).options?.disabled) { return; }
             // Composite parents (measure, …): only the components are offered.
-            if (!isBulkEditableFieldType(field.fieldType)) return;
+            if (!isBulkEditableFieldType(field.fieldType)) { return; }
 
             const label = labelChain.map(text => `{{t(${text})}}`).join(" - ");
             const operations = getBulkOperationsForField({ ...field, label });
-            if (Object.keys(operations).length === 0) return;
+            if (Object.keys(operations).length === 0) { return; }
 
             blocks[joined] = {
                 type: "field",

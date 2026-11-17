@@ -130,7 +130,7 @@ class FormCollaborationResolver {
         const {collaborationId, user} = params;
         const roles = await user.getRoles();
 
-         // check join permission
+        // check join permission
         PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
 
         // Hosted rooms (blob-based forms): the host authorizes the joiner
@@ -266,7 +266,7 @@ class FormCollaborationResolver {
     /** Register a host for rooms without a registered Form (see
      *  {@link ICollaborationHost}). Idempotent per host instance. */
     public registerCollaborationHost(host: ICollaborationHost): void {
-        if (this._hosts.includes(host)) return;
+        if (this._hosts.includes(host)) { return; }
         this._hosts.push(host);
     }
 

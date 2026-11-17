@@ -56,7 +56,7 @@ export interface IVersionValues extends IValues {
  * them as a plain 'created' or 'deleted' entry.
  */
 export function changesForAction(input: IContentChangeInput): IFieldChange[] {
-    if (input.action !== "update") return [];
+    if (input.action !== "update") { return []; }
     return computeFieldChanges(input.before, input.after, { redactedPaths: input.redactedPaths });
 }
 

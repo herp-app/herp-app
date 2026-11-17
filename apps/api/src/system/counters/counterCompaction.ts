@@ -33,13 +33,13 @@ interface IFieldAt {
 /** Every field of a schema, containers walked: keyed ones (document, block) and entry ones (multiple, keyValue). */
 function fieldsOf(schema: Schema, basePath: Array<string> = [], inEntries = false, depth = 0): Array<IFieldAt> {
     const found: Array<IFieldAt> = [];
-    if (depth > 6) return found;
+    if (depth > 6) { return found; }
     for (const [name, field] of Object.entries(schema.fields)) {
         const fieldType = (field.constructor as { fieldType?: string }).fieldType;
         const path = [...basePath, name];
         found.push({ path: path.join("."), field, inEntries });
         const container = field as unknown as Partial<IFieldWithSubFields>;
-        if (typeof container.getSubSchema !== "function") continue;
+        if (typeof container.getSubSchema !== "function") { continue; }
         const entries = fieldType === "multiple" || fieldType === "keyValue";
         found.push(...fieldsOf(container.getSubSchema(), path, inEntries || entries, depth + 1));
     }
@@ -68,9 +68,9 @@ interface IWeightedRecord {
 
 /** Current order: records without a weight first (oldest first), then by weight, ties by age and id. */
 function inCurrentOrder(a: IWeightedRecord, b: IWeightedRecord): number {
-    if ((a.weight === undefined) !== (b.weight === undefined)) return a.weight === undefined ? -1 : 1;
-    if (a.weight !== undefined && b.weight !== undefined && a.weight !== b.weight) return a.weight - b.weight;
-    if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+    if ((a.weight === undefined) !== (b.weight === undefined)) { return a.weight === undefined ? -1 : 1; }
+    if (a.weight !== undefined && b.weight !== undefined && a.weight !== b.weight) { return a.weight - b.weight; }
+    if (a.createdAt !== b.createdAt) { return a.createdAt - b.createdAt; }
     return String(a._id).localeCompare(String(b._id));
 }
 
@@ -94,7 +94,7 @@ export async function compactWeightCounter(name: string): Promise<ICounterCompac
     for (const schema of ContentService.getInstance().getContentSchemas()) {
         for (const { path, field, inEntries } of fieldsOf(schema)) {
             const used = countersOf(field);
-            if (!used?.names.includes(name)) continue;
+            if (!used?.names.includes(name)) { continue; }
             const collection = ContentService.getInstance().getCollectionName(schema);
             if (used.kind === "serial") {
                 throw new DataError({
@@ -102,7 +102,7 @@ export async function compactWeightCounter(name: string): Promise<ICounterCompac
                     readableOnUi: true,
                 });
             }
-            if (inEntries) continue; // a weight inside a list orders nothing across records
+            if (inEntries) { continue; } // a weight inside a list orders nothing across records
             targets.push({ collection, path });
         }
     }

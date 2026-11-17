@@ -73,7 +73,7 @@ class ViewService {
      * @return {*}  {Array<View>}
      * @memberof ViewService
      */
-     getViews(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<View> {
+    getViews(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<View> {
         if (args) {
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -93,7 +93,7 @@ class ViewService {
             // Hid-keyed map preserves the cursor's sort order
             // (the previous `intersectionWith` lost it).
             const byHid = new Map<string, View>();
-            for (const v of this._views) byHid.set(v._hid.toString(), v);
+            for (const v of this._views) { byHid.set(v._hid.toString(), v); }
 
             const sorted = query.find<IView>(docs)
                 .sort(queryParams.sort)
@@ -103,9 +103,9 @@ class ViewService {
 
             const data: View[] = [];
             for (const raw of sorted) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const v = byHid.get(String(raw._hid));
-                if (v) data.push(v);
+                if (v) { data.push(v); }
             }
 
             return { data, length: count };
@@ -141,12 +141,12 @@ class ViewService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
 
-        public async createView(viewConfiguration: IView, source: string = 'system'): Promise<View> {
+    public async createView(viewConfiguration: IView, source: string = 'system'): Promise<View> {
         const schema = SchemaService.getInstance().getSchema("view");
         const newView = schema.build(viewConfiguration);
 
@@ -184,7 +184,7 @@ class ViewService {
      * @return {*}  {Promise<View>}
      * @memberof ViewService
      */
-     public async updateView(id: string, viewConfiguration: IView, source: string = 'system'): Promise<View> {
+    public async updateView(id: string, viewConfiguration: IView, source: string = 'system'): Promise<View> {
 
         const existingViewArrayIndex = this._views.findIndex(view => view._hid.toString() === id); // name property has to be unique
 

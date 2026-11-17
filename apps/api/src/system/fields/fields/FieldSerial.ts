@@ -59,8 +59,8 @@ interface IWalkLevel {
 
 /** The field of a value inside `field`'s value: a list's or keyValue's `items`, a document's or block's sub-field. */
 function childField(field: IField | undefined, segment: string): IField | undefined {
-    if (!field) return undefined;
-    if (isFieldDefinition(field.items)) return field.items;
+    if (!field) { return undefined; }
+    if (isFieldDefinition(field.items)) { return field.items; }
     if (isWalkable(field.fields) && !Array.isArray(field.fields)) {
         const child = field.fields[segment];
         return isFieldDefinition(child) ? child : undefined;
@@ -187,9 +187,9 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
      * expressions), so legacy formats pay nothing.
      */
     public async prepare({ values, valuesBefore, path, allocateCounters, fieldOf, readRecord, existingRecord }: IFieldPreparation): Promise<IPreparedSerialContext | undefined> {
-        if (this._format === undefined || this.optional === true) return undefined;
+        if (this._format === undefined || this.optional === true) { return undefined; }
         // Only a write that stores the record generates its serial.
-        if (allocateCounters !== true) return undefined;
+        if (allocateCounters !== true) { return undefined; }
 
         // Generation only happens when no value exists on either side — the
         // same gate `validate` applies (and updates never regenerate). The
@@ -199,7 +199,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // record entirely) from an earlier validate run.
         const fieldPath = path ?? this._path;
         const ownKey = fieldPath[fieldPath.length - 1] ?? this.name;
-        if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) return undefined;
+        if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) { return undefined; }
 
         const contextExpressions = this._expressions()
             .filter((expression): expression is ContextExpression => expression.type === 'context');
@@ -209,9 +209,9 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // workflow-bound context) or fail the create.
         const recordPaths = new Map<string, string>(); // resolved-values key → expression path
         for (const expression of contextExpressions) {
-            if (expression.contextKey !== RECORD_CONTEXT_KEY) continue;
+            if (expression.contextKey !== RECORD_CONTEXT_KEY) { continue; }
             const key = `${expression.contextKey}:${expression.path}`;
-            if (!recordPaths.has(key)) recordPaths.set(key, expression.path);
+            if (!recordPaths.has(key)) { recordPaths.set(key, expression.path); }
         }
 
         // Paths are independent of each other — resolve them concurrently. The
@@ -225,8 +225,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         const record: IWalkLevel = { value: values, fieldOf: fieldOf ?? (() => undefined) };
         await Promise.all([...recordPaths].map(async ([key, expressionPath]) => {
             const value = await this._resolveRecordPath(record, expressionPath, loaded, readRecord);
-            if (value === WITHHELD) withheld = true;
-            else if (value !== undefined) resolved[key] = value;
+            if (value === WITHHELD) { withheld = true; } else if (value !== undefined) { resolved[key] = value; }
         }));
 
         // A record that is already stored keeps its serial missing when the writer's read withholds
@@ -234,13 +233,13 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // read), so the write is neither refused nor given a stand-in that would stay for good. A
         // create goes on below: what the writer may not read counts as missing there (the format's
         // fallback, or a refused create).
-        if (withheld && existingRecord === true) return undefined;
+        if (withheld && existingRecord === true) { return undefined; }
 
         // A record expression that resolves to nothing fails the create in validate — draw nothing
         // for it. Judged by the same grammar validate uses, so an authored fallback or a `count`
         // over an absent list counts as complete. Other context keys resolve at validate time.
         const complete = contextExpressions.every((expression) => {
-            if (expression.contextKey !== RECORD_CONTEXT_KEY) return true;
+            if (expression.contextKey !== RECORD_CONTEXT_KEY) { return true; }
             try {
                 const value = resolveExpressionDetailed(expression, {
                     resolvePath: (contextKey, contextPath) => resolved[`${contextKey}:${contextPath}`],
@@ -277,7 +276,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // The ONE context-path normalization (herp-context) — record paths use
         // the same slash/dot grammar as every other context expression.
         const normalized = normalizeContextPath(path);
-        if (!normalized) return undefined; // the whole record is no serial segment
+        if (!normalized) { return undefined; } // the whole record is no serial segment
 
         let level: IWalkLevel = record;
         let loads = 0;
@@ -286,11 +285,11 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
             if (level.field && isReferenceFieldType(level.field.fieldType)) {
                 // A reference: the path goes on inside the record it names, as the record stores it.
                 const hid = followedReference(level.field, level.value);
-                if (!hid || loads >= FieldSerial.MAX_REFERENCE_LOADS) return undefined;
+                if (!hid || loads >= FieldSerial.MAX_REFERENCE_LOADS) { return undefined; }
                 loads += 1;
                 const target = await this._loadRecord(hid, loaded, readRecord);
-                if (isWithheld(target)) return WITHHELD;
-                if (!target) return undefined;
+                if (isWithheld(target)) { return WITHHELD; }
+                if (!target) { return undefined; }
                 level = { value: target.values, fieldOf: (name) => target.fieldOf(name), loaded: target, inLoaded: [] };
             }
 
@@ -309,7 +308,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
             // A credential never goes into a serial: the payload of a secret holds its plain value.
             // A secret inside a document comes as its raw definition without the sensitive flag,
             // so its field type is checked too.
-            if (level.field?.sensitive === true || level.field?.fieldType === 'secret') return undefined;
+            if (level.field?.sensitive === true || level.field?.fieldType === 'secret') { return undefined; }
         }
         if (level.value === undefined && level.loaded && level.inLoaded && level.loaded.withholds(level.inLoaded)) {
             return WITHHELD; // a read that keeps the key but not its value
@@ -331,7 +330,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
      */
     private _loadRecord(hid: string, loaded: Map<string, Promise<LoadedRecord>>, readRecord: RecordReader | undefined): Promise<LoadedRecord> {
         const inFlight = loaded.get(hid);
-        if (inFlight) return inFlight;
+        if (inFlight) { return inFlight; }
 
         const load = loadPreparationRecord(hid, readRecord).catch((error: unknown) => {
             loaded.delete(hid); // transient fault: never memoise the failure
@@ -358,7 +357,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         const resolvedPaths = new Map<string, unknown>();
         const resolvePath = (contextKey: string, path: string): unknown => {
             const key = `${contextKey}:${path}`;
-            if (resolvedPaths.has(key)) return resolvedPaths.get(key);
+            if (resolvedPaths.has(key)) { return resolvedPaths.get(key); }
             const value = key in prepared.values
                 ? prepared.values[key]
                 : external?.resolvePath?.(contextKey, path);
@@ -377,7 +376,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // Other modes stay tolerant, like every read path.
         if (validationOptions.validationMode === ValidationMode.create) {
             for (const expression of expressions) {
-                if (expression.type !== 'context') continue;
+                if (expression.type !== 'context') { continue; }
                 let resolvedValue: unknown;
                 try {
                     resolvedValue = resolveExpressionDetailed(expression, { resolvePath }).value;

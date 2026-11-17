@@ -72,7 +72,7 @@ describe("Test EntityResolver", () => {
             ]));
             const entities = await EntityResolver.getInstance().getEntities({user});
             const entitiesList = entities.data.filter(item => item.bundle.toString() === entity.bundle.toString());
-           expect(entitiesList.length).toBe(1);
+            expect(entitiesList.length).toBe(1);
         });
 
 
@@ -125,7 +125,7 @@ describe("Test EntityResolver", () => {
                 ContentGenerator.users.permission(contentSchema(), ["read"]),
             ]));
             const fetchedEntity = await EntityResolver.getInstance().getEntityById(entity._hid.toString(), user);
-           expect(fetchedEntity.name).toBe(entity.name);
+            expect(fetchedEntity.name).toBe(entity.name);
         });
 
 
@@ -250,10 +250,10 @@ describe("Test EntityResolver", () => {
             // persisted entities normalize `fields` to hid strings
             expectedEntity.fields.text = expectedEntity.fields.text._hid;
 
-           expect(updatedEntity).toEqual({
-               ...expectedEntity,
-               ...updateEntity,
-           });
+            expect(updatedEntity).toEqual({
+                ...expectedEntity,
+                ...updateEntity,
+            });
         });
 
 
@@ -268,8 +268,8 @@ describe("Test EntityResolver", () => {
             };
     
             const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid.toString(), newEntity, user);
-           expect(updatedEntity.label).toBe("My Entity");
-           expect(updatedEntity.description).toBe("my description");
+            expect(updatedEntity.label).toBe("My Entity");
+            expect(updatedEntity.description).toBe("my description");
         });
       
       

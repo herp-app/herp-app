@@ -59,10 +59,10 @@ interface IPhotoSettings {
 function photoSettings(config: Record<string, unknown>): IPhotoSettings {
     const maxFiles = integerSetting(config, "maxFiles", DEFAULTS.maxFiles, 1, WORKFLOW_TASK_FILE_MAX_COUNT);
     const minFiles = integerSetting(config, "minFiles", DEFAULTS.minFiles, 0, WORKFLOW_TASK_FILE_MAX_COUNT);
-    if (minFiles > maxFiles) throw new Error(`minFiles (${minFiles}) must not exceed maxFiles (${maxFiles})`);
+    if (minFiles > maxFiles) { throw new Error(`minFiles (${minFiles}) must not exceed maxFiles (${maxFiles})`); }
     const maxLongEdge = integerSetting(config, "maxLongEdge", DEFAULTS.maxLongEdge, WORKFLOW_TASK_CAMERA_MIN_LONG_EDGE, WORKFLOW_TASK_CAMERA_MAX_LONG_EDGE);
     const rawGallery = config.allowGallery ?? DEFAULTS.allowGallery;
-    if (typeof rawGallery !== "boolean") throw new Error("allowGallery must be true or false");
+    if (typeof rawGallery !== "boolean") { throw new Error("allowGallery must be true or false"); }
     return {
         intake: { minFiles, maxFiles, maxBytes: maxBytesSetting(config), contentTypes: [...PHOTO_CONTENT_TYPES] },
         presentation: { renderer: WORKFLOW_TASK_CAMERA_RENDERER, options: { allowGallery: rawGallery, maxLongEdge } },
@@ -121,7 +121,7 @@ export class CapturePhotoNode extends WorkflowNodeType {
     }
 
     public async execute(args: INodeExecuteArgs): Promise<INodeOutcome> {
-        if (args.resuming) return fileTaskResumeOutcome(args.resumePayload);
+        if (args.resuming) { return fileTaskResumeOutcome(args.resumePayload); }
         let settings: IPhotoSettings;
         try {
             settings = photoSettings(args.config);

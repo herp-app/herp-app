@@ -98,7 +98,7 @@ describe("Test MenuResolver", () => {
         it("should get all Menus with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const menusList = await MenuResolver.getInstance().getMenus({user});
-           expect(menusList.length).toBeGreaterThan(0);
+            expect(menusList.length).toBeGreaterThan(0);
         });
     
     
@@ -285,7 +285,7 @@ describe("Test MenuResolver", () => {
                 }
             }
 
-           expect(allReferenceValuesToString(createdMenu)).toMatchObject({...newMenu, action: { link: expectedLink }});
+            expect(allReferenceValuesToString(createdMenu)).toMatchObject({...newMenu, action: { link: expectedLink }});
         });
 
 
@@ -311,9 +311,9 @@ describe("Test MenuResolver", () => {
     
             const createdMenu = await MenuResolver.getInstance().createMenu(newMenu, user);
     
-           expect(createdMenu["name"]).toBe("my2");
-           expect(createdMenu["label"]).toBe("My Menu");
-           expect(createdMenu["description"]).toBeUndefined();
+            expect(createdMenu["name"]).toBe("my2");
+            expect(createdMenu["label"]).toBe("My Menu");
+            expect(createdMenu["description"]).toBeUndefined();
         });
       
       
@@ -363,9 +363,9 @@ describe("Test MenuResolver", () => {
 
             const updatedMenu = await MenuResolver.getInstance().updateMenu(menu._hid.toString(), newMenu, user);
     
-           expect(updatedMenu.label).toEqual(newMenu.label);
-           expect(updatedMenu.bundle.toString()).toEqual(bundle._hid.toString());
-           expect(updatedMenu.name).toEqual(menu.name);
+            expect(updatedMenu.label).toEqual(newMenu.label);
+            expect(updatedMenu.bundle.toString()).toEqual(bundle._hid.toString());
+            expect(updatedMenu.name).toEqual(menu.name);
         });
 
 

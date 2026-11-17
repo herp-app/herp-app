@@ -36,8 +36,8 @@ export function mergeFieldChanges(older: IFieldChange[], newer: IFieldChange[]):
             continue;
         }
         const merged: IFieldChange = { path: change.path };
-        if ("before" in previous) merged.before = previous.before;
-        if ("after" in change) merged.after = change.after;
+        if ("before" in previous) { merged.before = previous.before; }
+        if ("after" in change) { merged.after = change.after; }
         byPath.set(change.path, merged);
     }
     return [...byPath.values()].filter((change) => isRedacted(change) || !_.isEqual(change.before, change.after));

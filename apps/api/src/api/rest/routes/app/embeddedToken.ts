@@ -14,20 +14,20 @@ export function routeAppEmbeddedToken(fastify: FastifyInstance) {
         method: "POST",
         url: "/api/apps/:appName/embedded-token",
         schema: {
-        description: "Mint a short-lived embedded access token for a specific app. Authenticated by a Bearer access token, or without an Authorization header by the refresh cookie.",
-        tags: ["apps"],
-        response: {
-            200: {
-                type: "object",
-                properties: {
-                    token: { type: "string" },
-                    expiresIn: { type: "number" },
+            description: "Mint a short-lived embedded access token for a specific app. Authenticated by a Bearer access token, or without an Authorization header by the refresh cookie.",
+            tags: ["apps"],
+            response: {
+                200: {
+                    type: "object",
+                    properties: {
+                        token: { type: "string" },
+                        expiresIn: { type: "number" },
+                    },
+                    required: ["token", "expiresIn"],
                 },
-                required: ["token", "expiresIn"],
+                404: {},
+                401: {},
             },
-            404: {},
-            401: {},
-        },
         },
         handler: async function (request, reply) {
             try {

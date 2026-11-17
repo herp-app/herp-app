@@ -39,12 +39,12 @@ const CLOUD_SHUTDOWN_GRACE_MS = 1000;
 
 // Catch unhandling unexpected exceptions
 process.on("uncaughtException", (error: Error) => {
-  console.error(`uncaughtException ${error.message}`, error);
+    console.error(`uncaughtException ${error.message}`, error);
 });
 
 // Catch unhandling rejected promises
 process.on("unhandledRejection", (reason: any) => {
-  consoleError(`unhandledRejection ${reason}`, reason);
+    consoleError(`unhandledRejection ${reason}`, reason);
 });
 
 
@@ -142,7 +142,7 @@ if (isUpdateCandidateBoot()) {
 } else {
     // Start the server
     start().catch((e) => {
-        // eslint-disable-next-line no-console
+         
         console.error("FATAL during start:", e?.message, "\n", e?.stack ?? e);
         process.exit(1);
     });

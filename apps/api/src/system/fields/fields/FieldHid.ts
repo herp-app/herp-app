@@ -106,7 +106,7 @@ export default class FieldHid extends Field {
      * @return {*}  {unknown}
      * @memberof Field
      */
-    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
         // this field is  protected: an update keeps the stored hid, a content record's at its address

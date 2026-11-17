@@ -160,7 +160,7 @@ class CommentService {
             actor: patch.updatedBy,
             tenant: this._tenantOf(existing.values),
         });
-        if (existing.values.parent) this._emitRefresh(String(existing.values.parent));
+        if (existing.values.parent) { this._emitRefresh(String(existing.values.parent)); }
         return updated.values as IComment;
     }
 
@@ -184,7 +184,7 @@ class CommentService {
             actor: updatedBy,
             tenant: this._tenantOf(existing.values),
         });
-        if (existing.values.parent) this._emitRefresh(String(existing.values.parent));
+        if (existing.values.parent) { this._emitRefresh(String(existing.values.parent)); }
         return removed.values as IComment;
     }
 }

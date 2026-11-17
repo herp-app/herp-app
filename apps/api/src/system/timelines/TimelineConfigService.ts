@@ -71,7 +71,7 @@ class TimelineConfigService {
 
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
@@ -143,13 +143,13 @@ class TimelineConfigService {
             // matches directly.
             const docs = this._timelines.map(t => t.values);
             const byHid = new Map<string, Timeline>();
-            for (const t of this._timelines) byHid.set(t._hid.toString(), t);
+            for (const t of this._timelines) { byHid.set(t._hid.toString(), t); }
             const matched = query.find<ITimeline>(docs).all() as ITimeline[];
             const data: Timeline[] = [];
             for (const raw of matched) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const t = byHid.get(String(raw._hid));
-                if (t) data.push(t);
+                if (t) { data.push(t); }
             }
             return { data, length: data.length };
         }

@@ -95,7 +95,7 @@ export function routeUsers(fastify: FastifyInstance) {
                     httpOnly: true,
                     sameSite: true, // alternative CSRF protection
                     expires: body.remember ? addSeconds(new Date(), Configs.getServerConfigs().jwtRefreshExpiration) : undefined,
-                  });
+                });
                 setAccessCookie(reply, tokens.accessToken);
                 reply.status(200).send({token: tokens.accessToken, refreshToken: tokens.refreshToken});
 
@@ -319,9 +319,9 @@ export function routeUsers(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             reply.status(200).send(await ApiKeyResolver.getInstance().getIssueInfo(request.User));
@@ -338,9 +338,9 @@ export function routeUsers(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         
         handler: async function (request, reply) {

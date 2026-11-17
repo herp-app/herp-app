@@ -49,7 +49,7 @@ const sameKey = (a: Record<string, unknown>, b: Record<string, unknown>) => JSON
  */
 function sameKeyAs(stored: IStoredIndex, wanted: IWantedIndex): boolean {
     const textFields = Object.keys(wanted.key).filter((path) => wanted.key[path] === "text");
-    if (textFields.length === 0) return sameKey(stored.key, wanted.key);
+    if (textFields.length === 0) { return sameKey(stored.key, wanted.key); }
     const listedKey: Record<string, unknown> = {};
     for (const [path, direction] of Object.entries(wanted.key)) {
         if (direction !== "text") {
@@ -109,7 +109,7 @@ export async function reconcileIndexes(collection: Mongoose.mongo.Collection, co
     for (const index of wanted) {
         const current = stored.find((existing) => existing.name === index.name)
             ?? stored.find((existing) => existing.name === index.legacyName && sameKeyAs(existing, index));
-        if (current && current.name === index.name && sameDefinition(current, index)) continue;
+        if (current && current.name === index.name && sameDefinition(current, index)) { continue; }
         if (current) {
             steps.push(await rebuild(collection, current, index));
         } else {
@@ -119,7 +119,7 @@ export async function reconcileIndexes(collection: Mongoose.mongo.Collection, co
 
     for (const existing of stored) {
         const ours = existing.name.startsWith(HERP_INDEX_PREFIX) || existing.name === TEXT_INDEX_NAME;
-        if (!ours || wantedNames.has(existing.name)) continue;
+        if (!ours || wantedNames.has(existing.name)) { continue; }
         try {
             await collection.dropIndex(existing.name);
             steps.push({ action: "dropped", index: existing.name });
@@ -163,7 +163,7 @@ async function rebuild(collection: Mongoose.mongo.Collection, current: IStoredIn
 /** Writes the failures of one collection and the system log entry of its dropped indexes. */
 function report(collectionName: string, steps: ReadonlyArray<IReconcileStep>): void {
     for (const step of steps) {
-        if (step.action !== "failed") continue;
+        if (step.action !== "failed") { continue; }
         const message = `Storage index "${step.index}" on "${collectionName}" could not be built: ${step.message}`;
         consoleError(`MongoAdapter: ${message}`);
         SystemLogMessageService.getInstance().log({ message, variant: "error", source: "server", category: "data" });
@@ -198,13 +198,13 @@ export class IndexChangeLog {
     public add(collectionName: string, steps: ReadonlyArray<IReconcileStep>): void {
         let added = false;
         for (const step of steps) {
-            if (step.action === "failed") continue;
+            if (step.action === "failed") { continue; }
             const names = this._collections.get(step.action) ?? new Set<string>();
             names.add(collectionName);
             this._collections.set(step.action, names);
             added = true;
         }
-        if (!added) return;
+        if (!added) { return; }
         clearTimeout(this._timer);
         this._timer = setTimeout(() => this.flush(), this._quietMs);
         this._timer.unref?.();
@@ -216,7 +216,7 @@ export class IndexChangeLog {
         this._timer = undefined;
         for (const action of ACTIONS) {
             const names = this._collections.get(action);
-            if (names) this._write(`MongoAdapter: indexes ${action} on: ${[...names].join(", ")}`);
+            if (names) { this._write(`MongoAdapter: indexes ${action} on: ${[...names].join(", ")}`); }
         }
         this._collections.clear();
     }

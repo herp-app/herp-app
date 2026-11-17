@@ -94,11 +94,11 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
             }
             return list[existingArrayIndex];
         } else {
-                list.push(output);
-                if (saveBack) {
-                    await ConfigurationDAO.getInstance().set(persistable);
-                }
-                return output;
+            list.push(output);
+            if (saveBack) {
+                await ConfigurationDAO.getInstance().set(persistable);
+            }
+            return output;
         }
     } catch (e) {
         consoleLog(`The configuration ${outputConfiguration.name} is not valid`, e);

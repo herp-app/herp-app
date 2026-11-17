@@ -270,8 +270,8 @@ class FilterSchema extends Schema {
                 }
                 continue;
             }
-            if (this._fieldFilters[key]) continue;
-            if (!this._dynamicValuePrefixes.some(prefix => key.startsWith(`${prefix}.`))) continue;
+            if (this._fieldFilters[key]) { continue; }
+            if (!this._dynamicValuePrefixes.some(prefix => key.startsWith(`${prefix}.`))) { continue; }
 
             this._fieldFilters[key] = {
                 type: "field",
@@ -343,8 +343,8 @@ class FilterSchema extends Schema {
         }
         const text = (built.fields as Record<string, any> | undefined)?.["$text"];
         if (text) {
-            if (text.$caseSensitive === undefined || text.$caseSensitive === null) text.$caseSensitive = false;
-            if (text.$diacriticSensitive === undefined || text.$diacriticSensitive === null) text.$diacriticSensitive = true;
+            if (text.$caseSensitive === undefined || text.$caseSensitive === null) { text.$caseSensitive = false; }
+            if (text.$diacriticSensitive === undefined || text.$diacriticSensitive === null) { text.$diacriticSensitive = true; }
         }
         return new Filter(built, this);
     }

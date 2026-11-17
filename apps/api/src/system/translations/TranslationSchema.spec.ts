@@ -15,7 +15,7 @@ jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'Translation.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -32,12 +32,12 @@ describe("TranslationSchema Tests", () => {
 
     it("should build valid data", async () => {
         const values: ITranslation = {
-           type: "translation",
-           language: "de",
-           strings: {
+            type: "translation",
+            language: "de",
+            strings: {
                 "hello world": "Hallo Welt",
                 "How are you doing?": "Wie geht es dir?",
-           }
+            }
         };
 
         const data = schema.build(values);

@@ -57,7 +57,7 @@ function listOf(keys: string[]): string {
 export function valueAt(values: unknown, segments: string[]): unknown {
     let current = values;
     for (const segment of segments) {
-        if (!isObject(current)) return undefined;
+        if (!isObject(current)) { return undefined; }
         current = current[segment];
     }
     return current;
@@ -65,8 +65,8 @@ export function valueAt(values: unknown, segments: string[]): unknown {
 
 /** The asset field an entry is, or undefined when it is something else. */
 function assetLeaf(entry: IEntry): { multiple: boolean } | undefined {
-    if (entry.fieldType === "asset") return { multiple: false };
-    if (entry.fieldType === "multiple" && isObject(entry.items) && entry.items.fieldType === "asset") return { multiple: true };
+    if (entry.fieldType === "asset") { return { multiple: false }; }
+    if (entry.fieldType === "multiple" && isObject(entry.items) && entry.items.fieldType === "asset") { return { multiple: true }; }
     return undefined;
 }
 
@@ -124,7 +124,7 @@ export async function resolveAssetTarget(args: {
             // what that one inherits — resolved by the field itself, as on every write.
             const field = (fromInstances ? instances[key] : getFieldInstance(entry as IFields)) as unknown as IDynamicSource;
             const record = await args.record();
-            if (!record) throw new Error(`Target field "${path}": the record to attach to was not found`);
+            if (!record) { throw new Error(`Target field "${path}": the record to attach to was not found`); }
             const levelValues = valueAt(record, segments.slice(0, index));
             const values = isObject(levelValues) ? levelValues as IValues : undefined;
             const prepared = await field.prepare({ values, valuesBefore: values });

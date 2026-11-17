@@ -93,8 +93,8 @@ class FormResolver {
         (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
 
-         // Populate Layouts
-         for (const [index, layout] of data.layouts.entries()) {
+        // Populate Layouts
+        for (const [index, layout] of data.layouts.entries()) {
             const link = await Resolver.resolve("Layout", layout.layout as string);
             output.layouts[index].layout = link.cloneValues();
         }

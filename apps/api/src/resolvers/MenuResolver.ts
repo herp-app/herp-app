@@ -140,10 +140,10 @@ class MenuResolver {
      * their own rights. Any other link is not this method's concern.
      */
     private _mayUseSystemDashboardLink(action: IMenu["action"] | undefined, roles: Array<Role>): boolean {
-        if (!action?.link) return true;
+        if (!action?.link) { return true; }
         const linkHid = getHid(action.link);
-        if (linkHid === ADMIN_DASHBOARD_HID) return mayOpenAdminArea(roles);
-        if (linkHid === SYSTEM_DASHBOARD_HID) return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess();
+        if (linkHid === ADMIN_DASHBOARD_HID) { return mayOpenAdminArea(roles); }
+        if (linkHid === SYSTEM_DASHBOARD_HID) { return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess(); }
         return true;
     }
 
@@ -153,14 +153,14 @@ class MenuResolver {
      * keeps the edit menu; which record it may edit is the record's own `_can.update`.
      */
     private async _mayUseActionForm(action: IMenu["action"] | undefined, roles: Array<Role>, subject: IPermissionSubject): Promise<boolean> {
-        if (!action) return true;
+        if (!action) { return true; }
         const isEdit = !!action.edit;
         const target: unknown = action.link ?? action.edit;
-        if (!target) return true;
+        if (!target) { return true; }
 
         // `link` is populated to the Form object by _populateAction; `edit` stays a hid string.
         const targetHid = getHid(target);
-        if (!isHidOfType(targetHid, "Form")) return true;
+        if (!isHidOfType(targetHid, "Form")) { return true; }
 
         let form: IValues | undefined = (typeof target === "object" && target !== null && (target as IValues).entity)
             ? target as IValues
@@ -174,12 +174,12 @@ class MenuResolver {
         }
 
         const entityHid = getHid(form?.entity) || undefined;
-        if (!entityHid) return true;
+        if (!entityHid) { return true; }
 
         const entity = EntityService.getInstance().getEntityById(entityHid);
-        if (!entity) return true;
+        if (!entity) { return true; }
         const bundleName = BundleService.getInstance().getBundleById(entity.bundle.toString())?.name;
-        if (!bundleName) return true;
+        if (!bundleName) { return true; }
 
         const permission = PermissionService.getInstance().createPermission({
             label: `Content ${isEdit ? "update" : "create"} via menu form`,
@@ -238,7 +238,7 @@ class MenuResolver {
         const usable = await mapWithConcurrency(data, 5, async (item) =>
             this._mayUseSystemDashboardLink(item.action, roles) && await this._mayUseActionForm(item.action, roles, subjectOf(user)));
         data.forEach((item, index) => {
-            if (!usable[index]) droppedByFormPermission.add(String(item._hid));
+            if (!usable[index]) { droppedByFormPermission.add(String(item._hid)); }
         });
         const actionByHid = new Map(data.map((item) => [item._hid, item.action] as const));
 
@@ -246,8 +246,8 @@ class MenuResolver {
         // the menu is unusable if the user cannot read the linked entity.
         const filtered = menusWithPermission.filter(menu => {
             const originalAction = actionByHid.get(menu._hid);
-            if (originalAction?.link && !menu.action?.link) return false;
-            if (droppedByFormPermission.has(String(menu._hid))) return false;
+            if (originalAction?.link && !menu.action?.link) { return false; }
+            if (droppedByFormPermission.has(String(menu._hid))) { return false; }
             return true;
         });
 
@@ -280,12 +280,12 @@ class MenuResolver {
         const result = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populated), menu, (values) => permissionReadChecker.applyPermissionOnContent(values));
 
         // Return undefined if the linked entity was stripped by permissions
-        if (populated.action?.link && !result.action?.link) return undefined;
+        if (populated.action?.link && !result.action?.link) { return undefined; }
 
         // Hide a create/edit-form menu the user has no content permission for,
         // and the core's own dashboards from anyone who may not open them.
-        if (!this._mayUseSystemDashboardLink(populated.action, roles)) return undefined;
-        if (!(await this._mayUseActionForm(populated.action, roles, subjectOf(user)))) return undefined;
+        if (!this._mayUseSystemDashboardLink(populated.action, roles)) { return undefined; }
+        if (!(await this._mayUseActionForm(populated.action, roles, subjectOf(user)))) { return undefined; }
 
         return result;
     }

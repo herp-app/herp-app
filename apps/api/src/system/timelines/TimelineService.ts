@@ -41,8 +41,8 @@ export interface ITimelineFetch {
 export const DEFAULT_PAGE_SIZE = 50;
 
 function toIso(value: unknown): string {
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value === "string") return value;
+    if (value instanceof Date) { return value.toISOString(); }
+    if (typeof value === "string") { return value; }
     return "";
 }
 
@@ -91,9 +91,9 @@ class TimelineService {
         for (const plugin of fetch.plugins) {
             // Skip incomplete plug-in sources (e.g. mid-configuration) — a missing
             // parentReferenceField/datetimeField would otherwise build a broken query.
-            if (!plugin.entity || !plugin.parentReferenceField || !plugin.datetimeField) continue;
+            if (!plugin.entity || !plugin.parentReferenceField || !plugin.datetimeField) { continue; }
             const entity = EntityService.getInstance().getEntityById(String(plugin.entity));
-            if (!entity) continue;
+            if (!entity) { continue; }
             const bundleName = BundleService.getInstance().getBundleById(String(entity.bundle)).name;
             // Plug-ins reference the parent via their configured parentReferenceField,
             // optionally AND-ed with a per-source filter (JSON IFilter). A malformed
@@ -133,10 +133,10 @@ class TimelineService {
                 const stripped = stripSensitive(pluginSchema, doc.cloneValues()) as IValuesEntry;
                 // Then the caller's view of the row: a row they may not read is left out.
                 const v = access ? access.project(stripped) : stripped;
-                if (!v) continue;
+                if (!v) { continue; }
                 // The entry is placed by the row's datetime field: hidden from the caller, the entry is too.
                 const ts = toIso(v[plugin.datetimeField]);
-                if (!ts && toIso(stripped[plugin.datetimeField])) continue;
+                if (!ts && toIso(stripped[plugin.datetimeField])) { continue; }
                 entries.push({
                     source: String(plugin.entity),
                     hid: String(v._hid ?? ""),

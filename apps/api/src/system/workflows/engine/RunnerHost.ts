@@ -55,14 +55,14 @@ class RunnerHost {
     private constructor() {}
 
     public start(): void {
-        if (this._pollTimer) return;
+        if (this._pollTimer) { return; }
         this._pollTimer = setInterval(() => void this.runPending(), POLL_INTERVAL_MS);
         this._pollTimer.unref?.();
         void this.runPending();
     }
 
     public stop(): void {
-        if (this._pollTimer) clearInterval(this._pollTimer);
+        if (this._pollTimer) { clearInterval(this._pollTimer); }
         this._pollTimer = undefined;
     }
 
@@ -70,7 +70,7 @@ class RunnerHost {
      *  for the next poll tick. A poke during an in-flight pass is remembered
      *  and honored right after it. */
     public poke(): void {
-        if (!this._pollTimer) return;
+        if (!this._pollTimer) { return; }
         this._pokeRequested = true;
         void this.runPending();
     }
@@ -79,7 +79,7 @@ class RunnerHost {
      *  are excluded from re-claiming within the pass — releasing and
      *  immediately re-claiming the same job would busy-spin the runner. */
     public async runPending(): Promise<void> {
-        if (this._draining) return;
+        if (this._draining) { return; }
         this._draining = true;
         try {
             do {
@@ -89,7 +89,7 @@ class RunnerHost {
                 const deferred: string[] = [];
                 while (this._running.size < MAX_CONCURRENT_JOBS) {
                     const job = await JobStore.getInstance().claimNext(this._instanceId, deferred);
-                    if (!job) break;
+                    if (!job) { break; }
                     if (await this._deferForQueuePolicy(job)) {
                         deferred.push(job._id);
                         continue;
@@ -116,7 +116,7 @@ class RunnerHost {
             let executedAny = false;
             for (;;) {
                 const job = await JobStore.getInstance().claimNext(this._instanceId, deferred);
-                if (!job) break;
+                if (!job) { break; }
                 if (await this._deferForQueuePolicy(job)) {
                     deferred.push(job._id);
                     continue;
@@ -126,7 +126,7 @@ class RunnerHost {
             }
             // A finished job may have unblocked a deferred queue sibling —
             // loop again; stop once a full pass executed nothing.
-            if (!executedAny) return;
+            if (!executedAny) { return; }
         }
     }
 
@@ -134,13 +134,13 @@ class RunnerHost {
      *  the same concurrency key is still active. Ties on createdAt break by
      *  _id so two same-millisecond jobs cannot both defer to each other. */
     private async _deferForQueuePolicy(job: IWorkflowJobRecord): Promise<boolean> {
-        if (job.workflowSnapshot.concurrency?.policy !== "queue") return false;
+        if (job.workflowSnapshot.concurrency?.policy !== "queue") { return false; }
         const siblings = await JobStore.getInstance().findActive(job.workflowHid, job.concurrencyKey);
         const olderActive = siblings.some(s => s._id !== job._id && (
             s.createdAt.getTime() < job.createdAt.getTime()
             || (s.createdAt.getTime() === job.createdAt.getTime() && s._id < job._id)
         ));
-        if (!olderActive) return false;
+        if (!olderActive) { return false; }
         await JobStore.getInstance().release(job._id);
         return true;
     }
@@ -150,7 +150,7 @@ class RunnerHost {
             void JobStore.getInstance().heartbeat(job._id, this._instanceId).then(alive => {
                 // Claim lost (reclaimed as stale): stop heartbeating — the
                 // engine's fenced writes make the stale execution a no-op.
-                if (!alive) clearInterval(heartbeat);
+                if (!alive) { clearInterval(heartbeat); }
             });
         }, HEARTBEAT_INTERVAL_MS);
         heartbeat.unref?.();
@@ -172,10 +172,9 @@ class RunnerHost {
                 // unless observed). Re-read on purpose: this handler only
                 // holds the stale claim-time snapshot.
                 const updated = await JobStore.getInstance().getById(job._id);
-                if (updated) JobDocumentService.getInstance().publish(updated);
+                if (updated) { JobDocumentService.getInstance().publish(updated); }
                 // Crashed while running after taking effect (no undo ran), or inside the undo.
-                if (updated?.leftovers?.cause === "crashed") logLeftovers(updated, updated.leftovers);
-                else if (updated?.compensationIncomplete) this._logInterruptedCompensation(updated);
+                if (updated?.leftovers?.cause === "crashed") { logLeftovers(updated, updated.leftovers); } else if (updated?.compensationIncomplete) { this._logInterruptedCompensation(updated); }
             }
         } finally {
             clearInterval(heartbeat);

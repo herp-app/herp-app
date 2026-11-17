@@ -114,9 +114,9 @@ class WorkflowTriggerService {
      */
     public validateScheduledTriggers(workflow: Workflow): void {
         for (const node of workflow.nodes) {
-            if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) continue;
+            if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) { continue; }
             const schedule = ((node.config ?? {}) as ICronTriggerConfig).schedule;
-            if (typeof schedule !== "string" || schedule.length === 0) continue;
+            if (typeof schedule !== "string" || schedule.length === 0) { continue; }
             try {
                 // Pattern-only construction probe: validates, schedules nothing.
                 new Cron(schedule, { paused: true }).stop();
@@ -136,7 +136,7 @@ class WorkflowTriggerService {
     public unregisterScheduledTriggers(workflow: Workflow): void {
         const workflowHid = workflow._hid.toString();
         for (const node of workflow.nodes) {
-            if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) continue;
+            if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) { continue; }
             CronService.getInstance().unregister(`workflow:${workflowHid}:${node.id}`);
         }
     }
@@ -160,7 +160,7 @@ class WorkflowTriggerService {
             }
             const workflowHid = workflow._hid.toString();
             for (const node of workflow.nodes) {
-                if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) continue;
+                if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) { continue; }
                 const schedule = ((node.config ?? {}) as ICronTriggerConfig).schedule;
                 if (typeof schedule !== "string" || schedule.length === 0) {
                     consoleError(`Workflow "${workflow.name}": trigger node "${node.id}" has no cron schedule — skipped`);
@@ -197,7 +197,7 @@ class WorkflowTriggerService {
         }
         // Belt and braces — sync disarms schedules of disabled workflows, but
         // the config may have flipped between arming and this tick.
-        if (workflow.disabled) return;
+        if (workflow.disabled) { return; }
         const occurrence: ICronTriggerOccurrence = {
             scheduledAt: new Date().toISOString(),
             schedule: String(((node.config ?? {}) as ICronTriggerConfig).schedule ?? ""),
@@ -215,7 +215,7 @@ class WorkflowTriggerService {
             consoleError(`Scheduled query trigger ${workflowHid}/${nodeId} no longer exists — skipped`);
             return;
         }
-        if (workflow.disabled) return;
+        if (workflow.disabled) { return; }
         // The query needs an identity — unlike the plain cron trigger this
         // cannot fall back to "skip inside job creation": the read itself is
         // permission-gated.
@@ -300,7 +300,7 @@ class WorkflowTriggerService {
                 const content = result.data[index];
                 try {
                     const contentHid = String(content._hid ?? "");
-                    if (!contentHid) continue;
+                    if (!contentHid) { continue; }
                     const contentUpdatedAt = this._asDate(content.updatedAt);
 
                     // The record's tenant is the job's: what its nodes read and write (a reminder
@@ -323,7 +323,7 @@ class WorkflowTriggerService {
                     // skipped for free.
                     const job = await this._createJob(workflow, node, occurrence, undefined,
                         () => stateStore.tryMarkFired({ workflowHid, nodeId, contentHid, contentUpdatedAt }));
-                    if (job) fired++;
+                    if (job) { fired++; }
                     if (fired >= fireLimit) {
                         const remaining = result.length - (skip + index + 1);
                         if (remaining > 0) {
@@ -349,22 +349,22 @@ class WorkflowTriggerService {
 
             skip += result.data.length;
             // Short page → all matches scanned this tick.
-            if (result.data.length < fireLimit) return;
+            if (result.data.length < fireLimit) { return; }
         }
     }
 
     private _asDate(value: unknown): Date | undefined {
-        if (value instanceof Date) return value;
+        if (value instanceof Date) { return value; }
         if (typeof value === "string" || typeof value === "number") {
             const date = new Date(value);
-            if (!Number.isNaN(date.getTime())) return date;
+            if (!Number.isNaN(date.getTime())) { return date; }
         }
         // Duck-typed fallback: Dates that crossed a realm boundary (e.g. the
         // jest VM sandbox) fail `instanceof` although they are Dates.
         if (typeof value === "object" && value !== null
             && typeof (value as Date).getTime === "function") {
             const time = (value as Date).getTime();
-            if (Number.isFinite(time)) return new Date(time);
+            if (Number.isFinite(time)) { return new Date(time); }
         }
         return undefined;
     }
@@ -385,11 +385,11 @@ class WorkflowTriggerService {
 
         const trigger = new ContentEventTrigger();
         for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
-            if (workflow.disabled) continue;
+            if (workflow.disabled) { continue; }
             for (const node of workflow.nodes) {
-                if (node.nodeType !== CONTENT_TRIGGER_ID) continue;
+                if (node.nodeType !== CONTENT_TRIGGER_ID) { continue; }
                 try {
-                    if (!trigger.matches((node.config ?? {}) as IContentEventTriggerConfig, occurrence)) continue;
+                    if (!trigger.matches((node.config ?? {}) as IContentEventTriggerConfig, occurrence)) { continue; }
                     await this._createJob(workflow, node, occurrence, occurrence.actor);
                 } catch (e) {
                     // One workflow's broken config (e.g. failing concurrency
@@ -459,7 +459,7 @@ class WorkflowTriggerService {
                     throw new Error(`Workflow "${args.workflow.name}": the menu trigger fires once per record — none was passed`);
                 }
                 const block = await this._onceGuardBlock(args.workflow, node, contentId);
-                if (block) throw this._onceGuardRefusal(args.workflow, block);
+                if (block) { throw this._onceGuardRefusal(args.workflow, block); }
                 // Race backstop: the check above and the insert are apart —
                 // re-check inside the serialized creation chain, where no
                 // second creation can interleave.
@@ -484,7 +484,7 @@ class WorkflowTriggerService {
     }
 
     private _onceGuardRefusal(workflow: Workflow, block: ITriggerBlock): Error {
-        if (block.reason === "ran") return new Error(`Workflow "${workflow.name}" already ran for this record`);
+        if (block.reason === "ran") { return new Error(`Workflow "${workflow.name}" already ran for this record`); }
         // One message for every cause (failed undo, cancelled or crashed after creating
         // records); the run's trace names the cause and the records.
         return new DataError({
@@ -567,7 +567,7 @@ class WorkflowTriggerService {
         const config = (node.config ?? {}) as { bundle?: string; entity?: string };
         const gateBundle = (config.bundle ?? "").trim();
         const gateEntity = (config.entity ?? "").trim();
-        if (!gateBundle && !gateEntity) return;
+        if (!gateBundle && !gateEntity) { return; }
         const ref = parseContentHid(contentId ?? "");
         if (!ref) {
             throw new Error(`Workflow "${workflow.name}": the menu trigger requires a record of `
@@ -614,10 +614,10 @@ class WorkflowTriggerService {
         const policy = workflow.concurrency?.policy ?? "parallel";
         if (policy !== "parallel") {
             const active = await store.findActive(String(workflow._hid), concurrencyKey);
-            if (policy === "drop" && active.length > 0) return undefined;
+            if (policy === "drop" && active.length > 0) { return undefined; }
             if (policy === "cancelRunning") {
                 for (const sibling of active) {
-                    if (!(await store.requestCancel(sibling._id))) continue;
+                    if (!(await store.requestCancel(sibling._id))) { continue; }
                     try {
                         await WorkflowTaskService.getInstance().cancelForJob(sibling._id);
                     } catch (e) {
@@ -636,7 +636,7 @@ class WorkflowTriggerService {
             return undefined;
         }
 
-        if (beforeCreate && !(await beforeCreate())) return undefined;
+        if (beforeCreate && !(await beforeCreate())) { return undefined; }
 
         const now = new Date();
         const context: IJobContext = {
@@ -685,8 +685,8 @@ class WorkflowTriggerService {
      *  occurrence (the only context that exists at creation time). */
     private _resolveConcurrencyKey(workflow: Workflow, occurrence: Record<string, unknown>): string | undefined {
         const key = workflow.concurrency?.key;
-        if (!key) return undefined;
-        if (!hasExpressions(key)) return key;
+        if (!key) { return undefined; }
+        if (!hasExpressions(key)) { return key; }
         const data = { trigger: { values: occurrence } };
         const resolved = resolve(key, {
             ...ContextService.getInstance().getSystemResolverContext(),

@@ -109,7 +109,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
      * @return {*}  {unknown}
      * @memberof Field
      */
-    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
         // its a non changing update - no value should be updated
@@ -136,7 +136,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
             validationMode === ValidationMode.update 
             && this._protected 
             && valueBeforeUpdate !== undefined
-         ) {
+        ) {
             return valueBeforeUpdate;
         }
 

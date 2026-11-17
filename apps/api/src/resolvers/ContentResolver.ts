@@ -161,8 +161,8 @@ export interface IHistoryReader {
  */
 function attributedActor(written: Record<string, unknown>, user: User): string {
     const author = written.updatedBy ?? written.createdBy;
-    if (typeof author === "string" && author) return author;
-    if (author && typeof author === "object" && "_hid" in author) return String((author as { _hid: unknown })._hid);
+    if (typeof author === "string" && author) { return author; }
+    if (author && typeof author === "object" && "_hid" in author) { return String((author as { _hid: unknown })._hid); }
     return user._hid.toString();
 }
 
@@ -172,19 +172,19 @@ function pickReplayedAuditFields(payload: Record<string, unknown>, stored: Recor
     const replayed: Record<string, unknown> = {};
     for (const key of ["createdBy", "updatedBy"]) {
         const value = payload[key];
-        if (value === undefined || value === null) continue;
+        if (value === undefined || value === null) { continue; }
         const current = stored[key];
         const same = current !== undefined && current !== null && hidIdPart(value) === hidIdPart(current);
-        if (!same) replayed[key] = value;
+        if (!same) { replayed[key] = value; }
     }
     for (const key of ["createdAt", "updatedAt"]) {
         const value = payload[key];
-        if (value === undefined || value === null) continue;
+        if (value === undefined || value === null) { continue; }
         const incoming = new Date(value as string | number | Date).getTime();
         const current = stored[key];
         const same = current !== undefined && current !== null
             && !Number.isNaN(incoming) && incoming === new Date(current as string | number | Date).getTime();
-        if (!same) replayed[key] = value;
+        if (!same) { replayed[key] = value; }
     }
     return replayed;
 }
@@ -367,7 +367,7 @@ class ContentResolver {
      * @return {*}  {Promise<Array<Content>>}
      * @memberof ContentResolver
      */
-    public async findContent(args : {
+    public async findContent(args: {
         user: User,
         bundle: string,
         entity: string,
@@ -1021,7 +1021,7 @@ class ContentResolver {
      * @return {*}  {Promise<Content>}
      * @memberof ContentResolver
      */
-    public async getContentById(args:{
+    public async getContentById(args: {
         user: User,
         bundle: string,
         entity: string,
@@ -1629,17 +1629,17 @@ class ContentResolver {
         // field classes so composites carry their components (a measure its
         // unit enumeration) — bare entries leave the widgets without units.
         const inheritFrom = field?.inheritFrom;
-        if (!inheritFrom) return { own, inherited: {}, schema: toRuntimeSchemaDefinition(own, fieldName) };
+        if (!inheritFrom) { return { own, inherited: {}, schema: toRuntimeSchemaDefinition(own, fieldName) }; }
 
         const parentHid = getHid(content?.[inheritFrom.referenceField]);
-        if (!parentHid) return { own, inherited: {}, schema: toRuntimeSchemaDefinition(own, fieldName) };
+        if (!parentHid) { return { own, inherited: {}, schema: toRuntimeSchemaDefinition(own, fieldName) }; }
 
         let inherited: ISchemaBase = {};
         try {
             const [, parentBundle, parentEntity] = new HerpId(parentHid).getType().split("__");
             const parent = await this.getContentById({ user, bundle: parentBundle, entity: parentEntity, id: parentHid });
             const value = parent?.[inheritFrom.schemaField];
-            if (value && typeof value === "object") inherited = value as ISchemaBase;
+            if (value && typeof value === "object") { inherited = value as ISchemaBase; }
         } catch {
             inherited = {}; // unreadable parent — fall back to the record's own entries
         }

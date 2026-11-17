@@ -27,7 +27,7 @@ export function checkableName(value: unknown): value is string {
  *  non-object yields undefined). At runtime unreadable conditions fail the
  *  node or fire nothing — this gives the author save-time feedback instead. */
 export function rejectInvalidConditions(workflow: Workflow, node: IWorkflowNode, value: unknown, what: string = "conditions"): void {
-    if (parseConditions(value) !== undefined) return;
+    if (parseConditions(value) !== undefined) { return; }
     throw new Error(`Workflow "${workflow.name}": node "${node.id}" has invalid ${what} — `
         + "expected a Mongo-style filter object (or a JSON string of one)");
 }
@@ -45,7 +45,7 @@ export function validateEntityBinding(workflow: Workflow, node: IWorkflowNode): 
     if (bundle !== undefined && !BundleService.getInstance().getBundleByName(bundle)) {
         throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown bundle "${bundle}"`);
     }
-    if (entity === undefined) return;
+    if (entity === undefined) { return; }
     if (bundle !== undefined) {
         if (!EntityService.getInstance().getEntityByName(bundle, entity)) {
             throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown entity `
@@ -80,7 +80,7 @@ export function validateKeyedTrigger(workflow: Workflow, node: IWorkflowNode, la
         return;
     }
     for (const other of sameType) {
-        if (other.id === node.id) break; // a duplicate pair reports at its LATER node
+        if (other.id === node.id) { break; } // a duplicate pair reports at its LATER node
         if (keyOf(other) === key) {
             throw new Error(`Workflow "${workflow.name}": ${label} nodes "${other.id}" and "${node.id}" `
                 + `share the key "${key}" — keys must be distinct`);

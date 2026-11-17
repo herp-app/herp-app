@@ -200,10 +200,10 @@ class WorkflowTaskService {
             });
             const task = existing.values as IWorkflowTaskRecord;
             const patch = change(task);
-            if (!patch) return undefined;
+            if (!patch) { return undefined; }
             const merged: IValues = { ...existing.values, ...patch, revision: revisionOf(task) + 1, updatedAt: new Date() };
             for (const [key, value] of Object.entries(patch)) {
-                if (value === undefined) delete merged[key];
+                if (value === undefined) { delete merged[key]; }
             }
             try {
                 // Built as a whole record, not as an update of `existing`: an update merges keyValue
@@ -216,7 +216,7 @@ class WorkflowTaskService {
                 this._emitEvent("update", record);
                 return record;
             } catch (error) {
-                if (!(error instanceof WriteConflictError) || attempt >= WRITE_ATTEMPTS) throw error;
+                if (!(error instanceof WriteConflictError) || attempt >= WRITE_ATTEMPTS) { throw error; }
             }
         }
     }
@@ -269,7 +269,7 @@ class WorkflowTaskService {
             });
             return content.cloneValues() as IWorkflowTaskRecord;
         } catch (e) {
-            if (e instanceof NotFoundError) return undefined;
+            if (e instanceof NotFoundError) { return undefined; }
             throw e;
         }
     }
@@ -287,7 +287,7 @@ class WorkflowTaskService {
 
     /** Tasks assigned to any of the given roles (newest first). */
     public async listForRoles(roleHids: string[], status?: WorkflowTaskStatus): Promise<IWorkflowTaskRecord[]> {
-        if (roleHids.length === 0) return [];
+        if (roleHids.length === 0) { return []; }
         return this._list({
             assigneeRole: { $in: roleHids },
             ...(status ? { status: { $eq: status } } : {}),
@@ -323,8 +323,8 @@ class WorkflowTaskService {
      * submission is the files.
      */
     public validateTaskSubmission(task: Pick<IWorkflowTaskRecord, "kind" | "formSchema" | "fileIntake">, values: Record<string, unknown>): Record<string, unknown> {
-        if (workflowTaskKind(task.kind) === "display") return {};
-        if (workflowTaskFileIntake(task.fileIntake) && parseWorkflowUserForm(task.formSchema)?.kind === "empty") return {};
+        if (workflowTaskKind(task.kind) === "display") { return {}; }
+        if (workflowTaskFileIntake(task.fileIntake) && parseWorkflowUserForm(task.formSchema)?.kind === "empty") { return {}; }
         if (task.formSchema === undefined) {
             throw new Error("The workflow task has no form to validate the submission against");
         }
@@ -335,7 +335,7 @@ class WorkflowTaskService {
      *  uploaded (submitting buttons only; a dismiss button completes without files). */
     public assertFilesComplete(task: Pick<IWorkflowTaskRecord, "fileIntake" | "parkedFiles">): void {
         const intake = workflowTaskFileIntake(task.fileIntake);
-        if (!intake) return;
+        if (!intake) { return; }
         const count = Object.keys(parkedFilesOf(task)).length;
         if (count < intake.minFiles) {
             throw new DataError({
@@ -370,7 +370,7 @@ class WorkflowTaskService {
             const button = this.buttonDefinition(task, buttonKey);
             const submitting = button.submit !== false;
             const validated = submitting ? this.validateTaskSubmission(task, values) : {};
-            if (submitting) this.assertFilesComplete(task);
+            if (submitting) { this.assertFilesComplete(task); }
             return { status: "done", values: validated, submittedBy: submittedByHid, button: button.key };
         });
         return record as IWorkflowTaskRecord;
@@ -384,7 +384,7 @@ class WorkflowTaskService {
     public async reopenAfterFailedResume(sealed: IWorkflowTaskRecord): Promise<void> {
         const ended = await this.jobEnded(sealed.jobId);
         await this._write(String(sealed._hid), (task) => {
-            if (revisionOf(task) !== revisionOf(sealed)) return undefined;
+            if (revisionOf(task) !== revisionOf(sealed)) { return undefined; }
             return {
                 status: ended ? "cancelled" : "open",
                 values: undefined,
@@ -392,7 +392,7 @@ class WorkflowTaskService {
                 button: undefined,
             };
         });
-        if (ended) await this.releaseFilesForJob(sealed.jobId);
+        if (ended) { await this.releaseFilesForJob(sealed.jobId); }
     }
 
     /** Cancel every still-open task of a job (job failed/cancelled — nothing
@@ -402,11 +402,11 @@ class WorkflowTaskService {
         const tasks = await this.listForJob(jobId);
         let cancelled = 0;
         for (const task of tasks) {
-            if (task.status !== "open") continue;
+            if (task.status !== "open") { continue; }
             const updated = await this._write(String(task._hid), (current) => (
                 current.status === "open" ? { status: "cancelled" } : undefined
             ));
-            if (updated) cancelled++;
+            if (updated) { cancelled++; }
         }
         try {
             await this.releaseFilesForJob(jobId);
@@ -450,7 +450,7 @@ class WorkflowTaskService {
                 throw new DataError({ message: `The task is no longer open (status: ${current.status})`, readableOnUi: true, variant: "warning" });
             }
             const intake = workflowTaskFileIntake(current.fileIntake);
-            if (!intake) throw new DataError({ message: "This task takes no files", readableOnUi: true, variant: "warning" });
+            if (!intake) { throw new DataError({ message: "This task takes no files", readableOnUi: true, variant: "warning" }); }
             if (entry.size > intake.maxBytes) {
                 throw new DataError({ message: `"${entry.filename}" is larger than ${megabytes(intake.maxBytes)} MB`, readableOnUi: true, variant: "warning" });
             }
@@ -472,7 +472,7 @@ class WorkflowTaskService {
             }
             const files = { ...parkedFilesOf(current) };
             found = Object.prototype.hasOwnProperty.call(files, fileId);
-            if (!found) return undefined;
+            if (!found) { return undefined; }
             delete files[fileId];
             return { parkedFiles: Object.keys(files).length > 0 ? files : undefined };
         });
@@ -517,14 +517,14 @@ class WorkflowTaskService {
      * deletes bytes nothing else holds. Idempotent. Returns the number of tasks released.
      */
     public async releaseFilesForJob(jobId: string): Promise<number> {
-        if (!(await this.jobEnded(jobId))) return 0;
+        if (!(await this.jobEnded(jobId))) { return 0; }
         let released = 0;
         for (const task of await this.listForJob(jobId)) {
-            if (Object.keys(parkedFilesOf(task)).length === 0) continue;
+            if (Object.keys(parkedFilesOf(task)).length === 0) { continue; }
             const updated = await this._write(String(task._hid), (current) => (
                 Object.keys(parkedFilesOf(current)).length > 0 ? { parkedFiles: undefined } : undefined
             ));
-            if (updated) released++;
+            if (updated) { released++; }
         }
         return released;
     }
@@ -539,7 +539,7 @@ class WorkflowTaskService {
         const ended = new Map<string, boolean>();
         for await (const task of this._iterateAll()) {
             const files = Object.values(parkedFilesOf(task));
-            if (files.length === 0) continue;
+            if (files.length === 0) { continue; }
             const jobId = String(task.jobId);
             let jobEnded = ended.get(jobId);
             if (jobEnded === undefined) {
@@ -555,7 +555,7 @@ class WorkflowTaskService {
                 }
             }
             for (const file of files) {
-                if (typeof file?.key === "string" && file.key.length > 0) referenced.add(file.key);
+                if (typeof file?.key === "string" && file.key.length > 0) { referenced.add(file.key); }
             }
         }
     }
@@ -570,8 +570,8 @@ class WorkflowTaskService {
                 skip,
                 sort: { createdAt: 1 },
             });
-            for (const task of page.data) yield task.cloneValues() as IWorkflowTaskRecord;
-            if (page.data.length < MARK_PAGE_SIZE) return;
+            for (const task of page.data) { yield task.cloneValues() as IWorkflowTaskRecord; }
+            if (page.data.length < MARK_PAGE_SIZE) { return; }
             skip += MARK_PAGE_SIZE;
         }
     }

@@ -19,11 +19,11 @@ type Authenticator = (request: FastifyRequest, reply: FastifyReply, done: Authen
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
     interface FastifyRequest {
-      User: User;
-      /** Which credential authenticated the request (an api key, an access token, or an app acting
+        User: User;
+        /** Which credential authenticated the request (an api key, an access token, or an app acting
        *  as a user), so a resolver can refuse a credential regardless of the header scheme it
        *  arrived in. */
-      credential?: RequestCredential;
+        credential?: RequestCredential;
     }
 
     interface FastifyInstance {
@@ -31,7 +31,7 @@ declare module 'fastify' {
         authenticateService: Authenticator;
         authenticateMedia: Authenticator;
     }
-  }
+}
 
 /**
  * The token of an `Authorization: Bearer <token>` header value, read the way @fastify/jwt reads

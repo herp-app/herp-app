@@ -30,7 +30,7 @@ class MentionNotificationService {
         const ids = new Set<string>();
         const walk = (v: unknown) => {
             if (typeof v === "string") {
-                for (const e of parse(v)) if (e.type === "mention" && e.userId) ids.add(e.userId);
+                for (const e of parse(v)) { if (e.type === "mention" && e.userId) { ids.add(e.userId); } }
             } else if (Array.isArray(v)) {
                 v.forEach(walk);
             } else if (v && typeof v === "object") {
@@ -49,7 +49,7 @@ class MentionNotificationService {
             const roleHids = (user?.values?.roles ?? []) as unknown as string[];
             for (const rh of roleHids) {
                 const role = await UserService.getInstance().getRoleById(String(rh));
-                if (role?.values?.type === "user") return String(role.values._hid ?? rh);
+                if (role?.values?.type === "user") { return String(role.values._hid ?? rh); }
             }
             return roleHids[0] ? String(roleHids[0]) : undefined;
         } catch {
@@ -62,7 +62,7 @@ class MentionNotificationService {
         const out: string[] = [];
         for (const u of res.data) {
             const r = await this._personalRoleHid(String(u.values._hid));
-            if (r) out.push(r);
+            if (r) { out.push(r); }
         }
         return out;
     }
@@ -82,10 +82,10 @@ class MentionNotificationService {
         title?: string;
     }): Promise<void> {
         const current = this._extract(args.values);
-        if (current.size === 0) return;
+        if (current.size === 0) { return; }
         const prev = this._extract(args.previousValues);
         const fresh = [...current].filter((id) => !prev.has(id));
-        if (fresh.length === 0) return;
+        if (fresh.length === 0) { return; }
 
         const actorRole = args.actor ? await this._personalRoleHid(args.actor) : undefined;
         const roleHids = new Set<string>();
@@ -96,11 +96,11 @@ class MentionNotificationService {
             } else {
                 mentionedUsers.push(id);
                 const r = await this._personalRoleHid(id);
-                if (r) roleHids.add(r);
+                if (r) { roleHids.add(r); }
             }
         }
         // Never notify the actor about their own mention.
-        if (actorRole) roleHids.delete(actorRole);
+        if (actorRole) { roleHids.delete(actorRole); }
 
         for (const roleHid of roleHids) {
             await NotificationService.getInstance().create({

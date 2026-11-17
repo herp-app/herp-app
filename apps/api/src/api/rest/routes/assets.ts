@@ -18,7 +18,7 @@ import { setFileSafetyHeaders } from "../general/fileHeaders.js";
 
 function parseMeta(file: MultipartFile): IValues | undefined {
     const raw = fieldValue(file, "meta");
-    if (!raw) return undefined;
+    if (!raw) { return undefined; }
     try {
         return JSON.parse(raw) as IValues;
     } catch {
@@ -32,18 +32,18 @@ function parseMeta(file: MultipartFile): IValues | undefined {
  * null for a syntactically valid but unsatisfiable range (→ 416).
  */
 function parseRange(header: string | undefined, size: number): IBlobRange | undefined | null {
-    if (!header) return undefined;
+    if (!header) { return undefined; }
     const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-    if (!match || (match[1] === "" && match[2] === "")) return undefined;
+    if (!match || (match[1] === "" && match[2] === "")) { return undefined; }
     if (match[1] === "") {
         // Suffix form: last N bytes.
         const suffix = Number(match[2]);
-        if (suffix === 0) return null;
+        if (suffix === 0) { return null; }
         return { start: Math.max(0, size - suffix), end: size - 1 };
     }
     const start = Number(match[1]);
     const end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
-    if (start >= size || start > end) return null;
+    if (start >= size || start > end) { return null; }
     return { start, end };
 }
 

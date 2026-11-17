@@ -31,11 +31,10 @@ export async function ensureBundle(ctx: ConfigOperationContext, params: IMigrati
 
     if (bundleFile) {
         const data = bundleFile.data;
-        if (label !== undefined) data.label = label as string;
-        if (description === null || description === '') delete data.description;
-        else if (description !== undefined) data.description = description;
-        if (params.icon !== undefined) data.icon = params.icon as string;
-        if (params.color !== undefined) data.color = params.color as string;
+        if (label !== undefined) { data.label = label as string; }
+        if (description === null || description === '') { delete data.description; } else if (description !== undefined) { data.description = description; }
+        if (params.icon !== undefined) { data.icon = params.icon as string; }
+        if (params.color !== undefined) { data.color = params.color as string; }
         await ctx.fileAdapter.writeFile(
             data,
             bundleFile.path,
@@ -54,9 +53,9 @@ export async function ensureBundle(ctx: ConfigOperationContext, params: IMigrati
         name: name as string,
         label: (label || name) as string,
     };
-    if (description) bundleData.description = description;
-    if (params.icon) bundleData.icon = params.icon as string;
-    if (params.color) bundleData.color = params.color as string;
+    if (description) { bundleData.description = description; }
+    if (params.icon) { bundleData.icon = params.icon as string; }
+    if (params.color) { bundleData.color = params.color as string; }
 
     const bundleDirPath = Path.join(ctx.configurationsPath, name as string);
     await Fs.promises.mkdir(bundleDirPath, { recursive: true });

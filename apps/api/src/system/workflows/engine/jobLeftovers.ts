@@ -22,7 +22,7 @@ const MAX_LISTED_EFFECTS = 100;
  *  of a compensable node type — or of one no longer registered that left undo
  *  data (that undo can only fail). */
 export function awaitsUndo(run: INodeRun, nodeType: WorkflowNodeType | undefined): boolean {
-    if (run.status !== "done" && run.compensation === undefined) return false;
+    if (run.status !== "done" && run.compensation === undefined) { return false; }
     return nodeType ? nodeType.compensable : run.compensation !== undefined;
 }
 
@@ -33,13 +33,13 @@ export function jobLeftovers(cause: WorkflowJobLeftoversCause, nodeRuns: INodeRu
     let total = 0;
     for (const run of nodeRuns) {
         const nodeType = NodeTypeService.getInstance().getNodeType(run.nodeType);
-        if (!awaitsUndo(run, nodeType)) continue;
+        if (!awaitsUndo(run, nodeType)) { continue; }
         total++;
-        if (effects.length >= MAX_LISTED_EFFECTS) continue;
+        if (effects.length >= MAX_LISTED_EFFECTS) { continue; }
         const target = nodeType ? targetOf(nodeType, run, context) : undefined;
         effects.push(target ? { nodeId: run.nodeId, target } : { nodeId: run.nodeId });
     }
-    if (total === 0) return undefined;
+    if (total === 0) { return undefined; }
     return total > effects.length ? { cause, effects, omitted: total - effects.length } : { cause, effects };
 }
 
@@ -57,7 +57,7 @@ function targetOf(nodeType: WorkflowNodeType, run: INodeRun, context: IJobContex
 /** One line per listed effect, plus the count of the unlisted ones. */
 export function describeLeftovers(leftovers: IWorkflowJobLeftovers): string {
     const lines = leftovers.effects.map(effect => `node "${effect.nodeId}"${effect.target ? `: ${effect.target}` : ""}`);
-    if (leftovers.omitted) lines.push(`… and ${leftovers.omitted} more`);
+    if (leftovers.omitted) { lines.push(`… and ${leftovers.omitted} more`); }
     return lines.join("\n");
 }
 

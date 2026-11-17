@@ -439,7 +439,7 @@ class MigrationService {
             return;
         }
 
-        if (!diskManifest) return;
+        if (!diskManifest) { return; }
 
         const dbManifest = await this._tracker.getVersionManifest();
 

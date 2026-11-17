@@ -171,7 +171,7 @@ export function persistApp(values: IApp): Promise<void> {
         const registry = ConfigTypeRegistry.getInstance();
         await registry.store('app').write(record);
         await registry.store(APP_INSTANCE_TYPE).write(instance);
-        if (!hid) return;
+        if (!hid) { return; }
         EventLogService.getInstance().emit({
             source: ["app", hid],
             action: "update",

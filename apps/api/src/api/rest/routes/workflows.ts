@@ -123,7 +123,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const data = await WorkflowTaskResolver.getInstance().getTaskById({ user: request.User, id: request.params.taskId });
-            if (!data) return reply.status(404).send({ error: `Task ${request.params.taskId} not found` });
+            if (!data) { return reply.status(404).send({ error: `Task ${request.params.taskId} not found` }); }
             reply.status(200).send(data);
         },
     });
@@ -285,7 +285,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const data = await WorkflowResolver.getInstance().getJobById(request.User, request.params.jobId);
-            if (!data) return reply.status(404).send({ error: `Job ${request.params.jobId} not found` });
+            if (!data) { return reply.status(404).send({ error: `Job ${request.params.jobId} not found` }); }
             reply.status(200).send(data);
         },
     });
@@ -382,7 +382,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const data = await WorkflowResolver.getInstance().getWorkflowById(request.User, request.params.id);
-            if (!data) return reply.status(404).send({ error: `Workflow ${request.params.id} not found` });
+            if (!data) { return reply.status(404).send({ error: `Workflow ${request.params.id} not found` }); }
             reply.status(200).send(data);
         },
     });

@@ -26,7 +26,7 @@ const ISO_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 /** True for a pattern-matching string that is a REAL calendar date. */
 export function isDateOnly(value: string): boolean {
-    if (!DATE_ONLY_PATTERN.test(value)) return false;
+    if (!DATE_ONLY_PATTERN.test(value)) { return false; }
     const [year, month, day] = value.split("-").map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
@@ -121,7 +121,7 @@ export default class FieldDateOnly extends Field {
         // writing one into a calendar-date field means that day.
         if (typeof value === "string" && ISO_DATE_TIME_PATTERN.test(value)) {
             const parsed = new Date(value);
-            if (!isNaN(parsed.getTime())) value = parsed;
+            if (!isNaN(parsed.getTime())) { value = parsed; }
         }
         if (value instanceof Date && !isNaN(value.getTime())) {
             const pad = (n: number) => String(n).padStart(2, "0");

@@ -97,7 +97,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
             name: "quantity",
             label: "Quantity",
         };
-        if (shape === "legacy") return { quantity };
+        if (shape === "legacy") { return { quantity }; }
         return {
             fields: [quantity],
             form: {

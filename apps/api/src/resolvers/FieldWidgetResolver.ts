@@ -255,7 +255,7 @@ class FieldWidgetResolver {
      * the widget type is absent (partial update) or not system-only.
      */
     private _assertNotSystemOnly(widgetType: IFieldWidget["widgetType"] | undefined, source: string): void {
-        if (source === "system" || !widgetType) return;
+        if (source === "system" || !widgetType) { return; }
         const type = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(String(widgetType));
         if (type?.values?.systemOnly) {
             throw new ValidationError({
@@ -274,7 +274,7 @@ class FieldWidgetResolver {
      * @return {*}  {Promise<Array<IFieldWidgetType>>}
      * @memberof FieldWidgetResolver
      */
-       public async getFieldWidgetTypes(args: {
+    public async getFieldWidgetTypes(args: {
         user: User;
         filter?: IListFilter, 
         limit?: number; 

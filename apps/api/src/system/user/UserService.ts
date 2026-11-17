@@ -11,7 +11,7 @@ import FilterService from '../filters/FilterService.js';
 import Role from './Role.js';
 import User from './User.js';
 import jwt from "jsonwebtoken";
-import * as Configs from '../../serverconfig/index.js';;
+import * as Configs from '../../serverconfig/index.js'; ;
 import { addSeconds } from "date-fns";
 import Bcrypt from "bcryptjs";
 import _ from 'lodash';
@@ -140,7 +140,7 @@ class UserService {
     private _cacheInvalidationRegistered = false;
 
     private _registerCacheInvalidation(): void {
-        if (this._cacheInvalidationRegistered) return;
+        if (this._cacheInvalidationRegistered) { return; }
         this._cacheInvalidationRegistered = true;
         // One callback per source: EventLogService.on dedupes by callback, so a shared callback
         // would keep only the last source and user writes would no longer drop the cache.
@@ -270,7 +270,7 @@ class UserService {
             await MongoAdapter.getInstance().updateDocumentById(userCollectionName, userHid, scrambled);
             // Written past the content events that would invalidate the Resolver's copies.
             Resolver.invalidate(userHid);
-        this.clearUserCache();
+            this.clearUserCache();
             revoked += 1;
         }
 
@@ -565,10 +565,10 @@ class UserService {
 
         const deviceName = data.deviceName ? data.deviceName : "Unknown Device";
         const refreshExpiry = source === "pair"
-                                ? Configs.getMobileSessionDays() * 24 * 60 * 60
-                                : !!remember
-                                ? Configs.getServerConfigs().jwtRefreshExpiration
-                                :8 * 60 * 60; // limit a session to 8 hours
+            ? Configs.getMobileSessionDays() * 24 * 60 * 60
+            : !!remember
+                ? Configs.getServerConfigs().jwtRefreshExpiration
+                : 8 * 60 * 60; // limit a session to 8 hours
         const sourceClaim = source ? {src: source} : {};
 
         const refreshToken = jwt.sign({id: user.id.toString(), jti: crypto.randomUUID(), ...sourceClaim}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});

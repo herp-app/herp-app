@@ -152,7 +152,7 @@ describe("an empty keyValue counts as no value", () => {
         try {
             run();
         } catch (e) {
-            if (e instanceof ValidationError) return e;
+            if (e instanceof ValidationError) { return e; }
             throw e;
         }
         throw new Error("the build did not fail");

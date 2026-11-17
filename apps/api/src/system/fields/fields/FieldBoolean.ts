@@ -70,7 +70,7 @@ export default class FieldBoolean extends Field {
      * @return {*}  {unknown}
      * @memberof Field
      */
-    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
         // its a non changing update - no value should be updated
@@ -89,7 +89,7 @@ export default class FieldBoolean extends Field {
             && value === undefined  
             && valueBeforeUpdate === undefined
         ) {
-                return this.defaultValue;
+            return this.defaultValue;
         }
 
         // this field is  protected

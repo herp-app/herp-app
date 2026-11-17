@@ -21,9 +21,9 @@ export function routeBundles(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
+            ],
             querystring: {
                 type: 'object',
                 properties: {
@@ -68,7 +68,7 @@ export function routeBundles(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -94,9 +94,9 @@ export function routeBundles(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const bundle = await BundleResolver.getInstance().createBundle({...request.body as IBundle, type: "bundle"}, request.User);
@@ -114,13 +114,13 @@ export function routeBundles(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
                 type: 'object',
                 properties: {
-                  id: { type: "string"}
+                    id: { type: "string"}
                 },
                 additionalProperties: false
             },
@@ -143,7 +143,7 @@ export function routeBundles(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -170,9 +170,9 @@ export function routeBundles(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const bundles = await BundleResolver.getInstance().getBundleSchema(request.User);

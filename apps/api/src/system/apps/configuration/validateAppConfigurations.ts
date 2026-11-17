@@ -263,8 +263,8 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
      * a dangling reference through — the installation is not the last line of defence.
      */
     const isKnown = (hid: string): boolean => {
-        if (delivered.has(hid)) return true;
-        if (SystemConfigurationService.getInstance().hasHid(hid)) return true;
+        if (delivered.has(hid)) { return true; }
+        if (SystemConfigurationService.getInstance().hasHid(hid)) { return true; }
         if (isHidOfType(hid, 'FieldWidgetType')) {
             try {
                 return FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid) !== undefined;

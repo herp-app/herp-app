@@ -145,7 +145,7 @@ class BulkOperationDocumentService {
         this._update(runId, (run) => {
             run.status = status;
             run.endedAt = Date.now();
-            if (error) run.error = error;
+            if (error) { run.error = error; }
         }, true);
     }
 
@@ -166,7 +166,7 @@ class BulkOperationDocumentService {
     /** Keep only the most recent finished runs (running ones always stay). */
     private _trimRuns(): void {
         const finished = [...this._runs.values()].filter(run => run.status !== "running");
-        if (finished.length <= RUNS_KEPT) return;
+        if (finished.length <= RUNS_KEPT) { return; }
         finished.sort((a, b) => (a.endedAt ?? 0) - (b.endedAt ?? 0));
         for (const run of finished.slice(0, finished.length - RUNS_KEPT)) {
             this._runs.delete(run.runId);

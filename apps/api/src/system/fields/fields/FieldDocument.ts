@@ -201,7 +201,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
     }
 
 
-   /**
+    /**
      * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
      *
      * @param {ValidationMode} [validationMode] create or update validation
@@ -210,7 +210,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
      * @return {*}  {unknown}
      * @memberof Field
      */
-    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
 
         // its a non changing update - no value should be updated

@@ -26,7 +26,7 @@ describe("mapWithConcurrency", () => {
 
     it("rejects with the first failing task", async () => {
         await expect(mapWithConcurrency([1, 2, 3], 3, async (x) => {
-            if (x === 2) throw new Error("two");
+            if (x === 2) { throw new Error("two"); }
             return x;
         })).rejects.toThrow("two");
     });

@@ -18,7 +18,7 @@ jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'BaseCollection.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -177,7 +177,7 @@ describe("Schema Starter Tests", () => {
 
         const shouldBeResult: ISchema = {
             _hid: {type: "field", name: "_hid", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "hid", label: "hERP ID", optional: false, },
-           items: {
+            items: {
                 type: "field",
                 name: "items",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",

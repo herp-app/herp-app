@@ -15,9 +15,9 @@ export function routeMenus(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const menus = await MenuResolver.getInstance().getMenus({user: request.User});
@@ -35,7 +35,7 @@ export function routeMenus(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -61,9 +61,9 @@ export function routeMenus(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const menu = await MenuResolver.getInstance().createMenu({...request.body, type: "menu"}, request.User);
@@ -81,7 +81,7 @@ export function routeMenus(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -110,7 +110,7 @@ export function routeMenus(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -137,7 +137,7 @@ export function routeMenus(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
         },

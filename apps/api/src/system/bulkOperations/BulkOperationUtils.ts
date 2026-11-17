@@ -32,7 +32,7 @@ export function getBulkOperationsForField(fieldToEdit: IField): ISchema {
         const descriptor = BULK_OPERATIONS[key];
 
         // A required field cannot be emptied.
-        if (key === "clear" && field.optional !== true) continue;
+        if (key === "clear" && field.optional !== true) { continue; }
 
         if (descriptor.valueShape === "same-type") {
             out[key] = {
@@ -61,7 +61,7 @@ export function getBulkOperationsForField(fieldToEdit: IField): ISchema {
         }
 
         if (descriptor.valueShape === "multiple-of-type") {
-            if (!itemsField) continue;
+            if (!itemsField) { continue; }
             out[key] = {
                 type: "field",
                 bundle: BUNDLE,

@@ -101,7 +101,7 @@ class WorkflowResolver {
      */
     private _registerExecutePermissions(workflow: Workflow): void {
         const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
-        if (!bundle) return;
+        if (!bundle) { return; }
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionService.createPermission({
             label: `Permission to execute all workflows of bundle {{t(${bundle.name})}}`,
@@ -117,9 +117,9 @@ class WorkflowResolver {
             actions: ["execute"],
         }));
         for (const node of workflow.nodes) {
-            if (!EXECUTE_TRIGGER_NODE_TYPES.includes(node.nodeType)) continue;
+            if (!EXECUTE_TRIGGER_NODE_TYPES.includes(node.nodeType)) { continue; }
             const key = this._nodeKey(node);
-            if (!key) continue;
+            if (!key) { continue; }
             permissionService.register(permissionService.createPermission({
                 label: `Permission to execute the trigger ${key} of the workflow {{t(${workflow.label})}}`,
                 type: "allow",
@@ -170,7 +170,7 @@ class WorkflowResolver {
     public async updateWorkflow(id: string, workflow: Partial<IWorkflow>, user: User, source = "rest-api"): Promise<IWorkflow> {
         await this._checkConfig(user, "update");
         const existing = WorkflowConfigService.getInstance().getWorkflowById(id);
-        if (!existing) throw new Error(`Workflow ${id} not found`);
+        if (!existing) { throw new Error(`Workflow ${id} not found`); }
         const schema = SchemaService.getInstance().getSchema("workflow");
         const toUpdate = schema.build({ ...existing.values, ...workflow } as IWorkflow, existing.values);
         // The build drops a description the designer cleared, and the service's build would take the
@@ -224,17 +224,17 @@ class WorkflowResolver {
         const roles = await user.getRoles();
         const data: IMobileTrigger[] = [];
         for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
-            if (workflow.disabled || this._executeSchema(workflow) === undefined) continue;
+            if (workflow.disabled || this._executeSchema(workflow) === undefined) { continue; }
             for (const node of workflow.nodes) {
-                if (node.nodeType !== EXTERNAL_TRIGGER_NODE_TYPES.mobile) continue;
+                if (node.nodeType !== EXTERNAL_TRIGGER_NODE_TYPES.mobile) { continue; }
                 const key = this._nodeKey(node);
                 // Only list what the start path accepts: yml loaded at boot
                 // or via reload skips save-time key validation, so duplicate
                 // or ambiguous keys must not yield cards that fail or start
                 // a different node.
-                if (!this._startsNode(workflow, node.id, key)) continue;
+                if (!this._startsNode(workflow, node.id, key)) { continue; }
                 const schema = this._executeSchema(workflow, key);
-                if (schema === undefined || !this._executePermission(workflow, schema, roles)) continue;
+                if (schema === undefined || !this._executePermission(workflow, schema, roles)) { continue; }
                 const config = (node.config ?? {}) as { description?: unknown; icon?: unknown; color?: unknown; group?: unknown; weight?: unknown };
                 const description = this._nonEmpty(config.description) ?? this._nonEmpty(workflow.description);
                 const icon = this._nonEmpty(config.icon) ?? this._nonEmpty(workflow.values.icon);
@@ -257,14 +257,14 @@ class WorkflowResolver {
         // weight, then by title. The phone keeps this order.
         const groupWeight = new Map<string, number>();
         for (const card of data) {
-            if (card.group === undefined) continue;
+            if (card.group === undefined) { continue; }
             const weight = card.weight ?? 0;
             groupWeight.set(card.group, Math.min(groupWeight.get(card.group) ?? weight, weight));
         }
         data.sort((a, b) => {
             if (a.group !== b.group) {
-                if (a.group === undefined) return -1;
-                if (b.group === undefined) return 1;
+                if (a.group === undefined) { return -1; }
+                if (b.group === undefined) { return 1; }
                 const byWeight = (groupWeight.get(a.group) ?? 0) - (groupWeight.get(b.group) ?? 0);
                 return byWeight !== 0 ? byWeight : a.group.localeCompare(b.group);
             }
@@ -285,7 +285,7 @@ class WorkflowResolver {
 
     /** A trimmed non-empty string, undefined otherwise. */
     private _nonEmpty(value: unknown): string | undefined {
-        if (typeof value !== "string") return undefined;
+        if (typeof value !== "string") { return undefined; }
         const trimmed = value.trim();
         return trimmed.length > 0 ? trimmed : undefined;
     }
@@ -332,7 +332,7 @@ class WorkflowResolver {
             // an observer even the re-read would be wasted work.
             if (JobDocumentService.getInstance().isObserved(id)) {
                 const updated = await JobStore.getInstance().getById(id);
-                if (updated) JobDocumentService.getInstance().publish(updated);
+                if (updated) { JobDocumentService.getInstance().publish(updated); }
             }
         }
         return { cancelled };
@@ -354,7 +354,7 @@ class WorkflowResolver {
                 source: "server",
                 details: `job ${id} resolved by ${user._hid.toString()}`,
             });
-            if (job && JobDocumentService.getInstance().isObserved(id)) JobDocumentService.getInstance().publish(job);
+            if (job && JobDocumentService.getInstance().isObserved(id)) { JobDocumentService.getInstance().publish(job); }
         }
         return { resolved };
     }
@@ -377,7 +377,7 @@ class WorkflowResolver {
             const workflow = preflight
                 ? WorkflowConfigService.getInstance().getWorkflowById(preflight.workflowHid)
                 : undefined;
-            if (!workflow) throw readError;
+            if (!workflow) { throw readError; }
             // Check with the key of the trigger that fired THIS job (first
             // seeded run) — a base grant passes via the prefix chain, a
             // key-scoped grant exactly for its trigger's jobs.
@@ -396,7 +396,7 @@ class WorkflowResolver {
         if (!job) {
             // Drop the just-created empty instance again — but never one that
             // other observers already keep alive.
-            if (!preExisting) room.delete();
+            if (!preExisting) { room.delete(); }
             throw new Error(`Job ${jobId} not found`);
         }
         // First observer: seed the document. setInitialDocument no-ops when
@@ -425,7 +425,7 @@ class WorkflowResolver {
             // re-read would be wasted work.
             if (JobDocumentService.getInstance().isObserved(id)) {
                 const updated = await JobStore.getInstance().getById(id);
-                if (updated) JobDocumentService.getInstance().publish(updated);
+                if (updated) { JobDocumentService.getInstance().publish(updated); }
             }
         }
         return { resumed };
@@ -450,7 +450,7 @@ class WorkflowResolver {
         options?: { source?: ExternalTriggerSource; contentId?: string },
     ): Promise<{ jobId?: string; dropped: boolean }> {
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
-        if (!workflow) throw new NotFoundError({ message: `Workflow ${id} not found` });
+        if (!workflow) { throw new NotFoundError({ message: `Workflow ${id} not found` }); }
         const source = options?.source ?? "manual";
         const node = WorkflowTriggerService.getInstance().selectExternalTriggerNode(workflow, source, trigger);
         await this._checkExecute(user, workflow, this._nodeKey(node));
@@ -480,7 +480,7 @@ class WorkflowResolver {
         args: { source: ExternalTriggerSource; trigger?: string; contentId?: string },
     ): Promise<{ disabled: boolean; gate?: { bundle?: string; entity?: string }; alreadyRan?: boolean }> {
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
-        if (!workflow) throw new NotFoundError({ message: `Workflow ${id} not found` });
+        if (!workflow) { throw new NotFoundError({ message: `Workflow ${id} not found` }); }
         const node = WorkflowTriggerService.getInstance().selectExternalTriggerNode(
             workflow, args.source, args.trigger,
         );
@@ -515,7 +515,7 @@ class WorkflowResolver {
      */
     private async _checkExecute(user: User, workflow: Workflow, triggerKey?: string): Promise<void> {
         const schema = this._executeSchema(workflow, triggerKey);
-        if (schema === undefined) throw new Error(`Bundle ${workflow.bundle} of workflow ${workflow.name} not found`);
+        if (schema === undefined) { throw new Error(`Bundle ${workflow.bundle} of workflow ${workflow.name} not found`); }
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(this._createExecutePermission(workflow, schema), roles);
     }
@@ -540,7 +540,7 @@ class WorkflowResolver {
      *  workflow's bundle does not resolve. */
     private _executeSchema(workflow: Workflow, triggerKey?: string): string | undefined {
         const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
-        if (!bundle) return undefined;
+        if (!bundle) { return undefined; }
         return `${WORKFLOW_SCHEMA}__${bundle.name}__${workflow.name}${triggerKey ? `__${triggerKey}` : ""}`;
     }
 }

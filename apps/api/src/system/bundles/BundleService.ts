@@ -57,26 +57,26 @@ class BundleService {
     }
 
     public async init() {
-            // Load system bundles
-            const systemBundles = SystemConfigurationService.getInstance().getConfigurationsByType("bundle");
-            for (const configuration of systemBundles) {
-                const schema = new BundleSchema();
-                schema.protectFields(configuration.protectedFields);
-                let newBundle = schema.build(configuration.configuration as IBundle);
-                this.bundles.push(newBundle);
-            }
+        // Load system bundles
+        const systemBundles = SystemConfigurationService.getInstance().getConfigurationsByType("bundle");
+        for (const configuration of systemBundles) {
+            const schema = new BundleSchema();
+            schema.protectFields(configuration.protectedFields);
+            let newBundle = schema.build(configuration.configuration as IBundle);
+            this.bundles.push(newBundle);
+        }
 
-            // Load bundles from configurations
-            const configurationService = ConfigurationService.getInstance();
-            const configBundles = await configurationService.getConfigurationsByType("bundle");
-            for (const configuration of configBundles) {
-                await setConfiguration<IBundle, BundleSchema, Bundle>(
-                    configuration as IBundle,
-                    SchemaService.getInstance().getSchema("bundle") as BundleSchema,
-                    this.bundles,
-                    bundle => bundle.name === (configuration as IBundle).name,
-                );
-            }
+        // Load bundles from configurations
+        const configurationService = ConfigurationService.getInstance();
+        const configBundles = await configurationService.getConfigurationsByType("bundle");
+        for (const configuration of configBundles) {
+            await setConfiguration<IBundle, BundleSchema, Bundle>(
+                configuration as IBundle,
+                SchemaService.getInstance().getSchema("bundle") as BundleSchema,
+                this.bundles,
+                bundle => bundle.name === (configuration as IBundle).name,
+            );
+        }
     }
 
     /**
@@ -216,8 +216,8 @@ class BundleService {
             const count = query.find(bundles).count();
             
             cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
             
             const list = cursor.all();
 

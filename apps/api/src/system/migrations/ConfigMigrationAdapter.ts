@@ -1,7 +1,7 @@
 import * as Path from 'path';
 import { fileURLToPath } from 'node:url';
 import type MigrationAdapter from './MigrationAdapter.js';
-import type { IMigrationOperationParams, MigrationAction , ConfigChangeKind } from 'herp-types';
+import type { IMigrationOperationParams, MigrationAction, ConfigChangeKind } from 'herp-types';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import type { ConfigOperationContext } from './configOperations/index.js';

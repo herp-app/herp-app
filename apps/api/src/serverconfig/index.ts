@@ -30,26 +30,26 @@ nconf.file(path.join(__dirname, `default.json`));
 const env = process.env.NODE_ENV ? process.env.NODE_ENV : "dev";
 const configPath = path.join(__dirname, `../../serverconfig/config.${env}.json`);
 if (existsSync(configPath)) {
-  nconf.file(configPath);
+    nconf.file(configPath);
 }
 
 
 
 export interface IServerConfigurations {
-  port: number;
-  plugins: Array<string>;
-  jwtSecret: string;
-  jwtAccessExpiration: number; // in seconds
-  jwtRefreshExpiration: number; // in seconds
-  cors?: Array<string> | string | boolean;
-  routePrefix: string;
-  consoleLogging: boolean;
-  version?: number;
-  logDir?: string;
-  /** When true, the API server proxies the UI to the Vite dev server instead of
+    port: number;
+    plugins: Array<string>;
+    jwtSecret: string;
+    jwtAccessExpiration: number; // in seconds
+    jwtRefreshExpiration: number; // in seconds
+    cors?: Array<string> | string | boolean;
+    routePrefix: string;
+    consoleLogging: boolean;
+    version?: number;
+    logDir?: string;
+    /** When true, the API server proxies the UI to the Vite dev server instead of
    *  serving from build/. Independent from NODE_ENV so multiple env profiles
    *  can opt in/out individually. */
-  dev?: boolean;
+    dev?: boolean;
 }
 
 export interface IAppConfigurations {
@@ -76,24 +76,24 @@ export interface IAppConfigurations {
          *  the browser. Default 90. */
         sessionDays?: number;
     };
-  }
+}
 
 export interface IDataConfiguration {
-  main: string;
-  versions?: string;
-  drafts?: string;
+    main: string;
+    versions?: string;
+    drafts?: string;
 }
 
 export interface ISearchConfiguration {
-  /** Meilisearch host URL. When empty/unset the in-memory fallback engine is used. */
-  host?: string;
-  /** Meilisearch API key. */
-  apiKey?: string;
+    /** Meilisearch host URL. When empty/unset the in-memory fallback engine is used. */
+    host?: string;
+    /** Meilisearch API key. */
+    apiKey?: string;
 }
 
 export interface IConfigurationManagement {
-  path: string;
-  /**
+    path: string;
+    /**
    * Whether a config-only migration — every operation an idempotent `ensure*` — is written to
    * `<bundle>/migrations/` (default off). The config ymls the same change writes already hold that
    * state, so the file only matters where structure has to reach instances without those ymls, e.g.
@@ -101,31 +101,31 @@ export interface IConfigurationManagement {
    * scripts) are written either way. Env: `configurationManagement__writeEnsureMigrations=true`;
    * `true`, `1`, `on` and `yes` mean on, anything else off.
    */
-  writeEnsureMigrations?: boolean | string;
+    writeEnsureMigrations?: boolean | string;
 }
 
 export type ContainerRuntimeProvider = "docker" | "none";
 
 export interface IContainerRuntimeConfiguration {
-  /** Which runtime drives managed app containers. `none` (default) disables
+    /** Which runtime drives managed app containers. `none` (default) disables
    *  container management entirely — apps then only work via self-registration,
    *  exactly as before this feature existed. */
-  provider: ContainerRuntimeProvider;
-  /** Docker daemon socket path (provider `docker`). */
-  socketPath?: string;
-  /** User-defined docker network the api shares with the app containers, so
+    provider: ContainerRuntimeProvider;
+    /** Docker daemon socket path (provider `docker`). */
+    socketPath?: string;
+    /** User-defined docker network the api shares with the app containers, so
    *  the api reaches them by container name and they self-register a reachable host. */
-  network?: string;
-  /** Dev mode for a host-run (non-containerized) api: a host process cannot reach a container by
+    network?: string;
+    /** Dev mode for a host-run (non-containerized) api: a host process cannot reach a container by
    *  its docker-network alias, so managed containers publish their port to the host and self-register
    *  `localhost`. Leave false/undefined in production, where the api shares the docker network and
    *  reaches containers by name. */
-  hostReachable?: boolean;
-  /** Host root under which each managed app's persistent config folder lives, bind-mounted into
+    hostReachable?: boolean;
+    /** Host root under which each managed app's persistent config folder lives, bind-mounted into
    *  the container so credentials survive container recreation and stay editable / backup-able as
    *  plain files (like the blob store). Default `data/apps` (relative to the api cwd). */
-  appDataPath?: string;
-  /**
+    appDataPath?: string;
+    /**
    * How the api is reached *from inside* the container network, e.g. `http://herp-api:5050`.
    *
    * Written into a managed app's configuration alongside its credentials, so its traffic stays
@@ -136,24 +136,24 @@ export interface IContainerRuntimeConfiguration {
    * within a user-defined network. Set it whenever that guess would be wrong — an api behind a
    * proxy, a differently named container, a port that is not the one it serves on.
    */
-  apiAddress?: string;
-  /**
+    apiAddress?: string;
+    /**
    * Path inside the container the app's config folder is bind-mounted to.
    *
    * Normally left unset: the path is derived from the image's own `WORKDIR`, which is where the SDK
    * reads and writes from, so neither side has to be told where the other looks. Set it only for an
    * image that keeps its configuration somewhere else than its working directory.
    */
-  configMountPath?: string;
-  /**
+    configMountPath?: string;
+    /**
    * How long an update waits for the new version's candidate container to come up and report
    * itself before the update is declared failed (milliseconds, default 90000).
    *
    * The wait is what keeps a broken image from being swapped in: until the candidate has
    * registered, the old container keeps running and the update stays pending and retryable.
    */
-  updateConfirmTimeoutMs?: number;
-  /**
+    updateConfirmTimeoutMs?: number;
+    /**
    * How often the core asks the registry of every installed managed app whether the image's tag
    * moved — one anonymous manifest HEAD per app, which Docker Hub does not count as a pull — and
    * pulls the images that did (milliseconds, default 3600000 — hourly). An image whose registry
@@ -161,41 +161,41 @@ export interface IContainerRuntimeConfiguration {
    * when the operator checks by hand. Discovery pulls, but never installs: a found version becomes
    * a pending update the operator still reviews. The core's own update discovery shares this knob.
    */
-  updateCheckIntervalMs?: number;
-  /**
+    updateCheckIntervalMs?: number;
+    /**
    * Whether boot converges managed apps to what their deployed records prescribe (default
    * true). The application-builder flow: consent in a test environment, deploy only the
    * configuration tree, restart — the core installs or updates whatever the records claim, gated
    * by the recorded consent checksum. `false` turns it off; the records then only describe.
    */
-  reconcileOnBoot?: boolean;
-  /**
+    reconcileOnBoot?: boolean;
+    /**
    * The core's own container, for self-update. Normally left unset: the core inspects its own
    * hostname — inside a container that is the short container id — and follows the image
    * reference that container was created from, so the operator's compose file stays the single
    * place the channel is chosen.
    */
-  core?: {
+    core?: {
     /** Container name/id of the core itself. Set only when autodetection cannot work, e.g. a
      *  compose file that assigns a custom `hostname` differing from the container name. */
-    containerName?: string;
-    /** Image reference the core follows for updates, overriding the one its container was
+        containerName?: string;
+        /** Image reference the core follows for updates, overriding the one its container was
      *  created from. */
-    image?: string;
-    /**
+        image?: string;
+        /**
      * How long the core update waits for its candidate to boot, apply its migrations and report
      * itself (milliseconds, default 300000). Larger than the apps' knob on purpose: the
      * candidate runs the whole system boot plus every shipped migration of the jump.
      */
-    updateConfirmTimeoutMs?: number;
-    /**
+        updateConfirmTimeoutMs?: number;
+        /**
      * How long the core update watches its updater container after starting it (milliseconds,
      * default 60000). The swap normally stops this process well inside that window; the watch
      * exists for the updater that exits without swapping, which would otherwise leave the run
      * hanging forever. Reaching the deadline is not a failure — the watch simply ends.
      */
-    swapWatchMs?: number;
-  };
+        swapWatchMs?: number;
+    };
 }
 
 /**
@@ -204,7 +204,7 @@ export interface IContainerRuntimeConfiguration {
  * missing.
  */
 export interface ICloudConfiguration {
-  /**
+    /**
    * Whether Cloud Connect exists at all (default on; it stays dormant until a pairing code is
    * claimed). Off removes its routes and its service: the switch for an air-gapped installation.
    * Environment values arrive as strings, so `true`, `1`, `on` and `yes` mean on and `false`, `0`,
@@ -212,51 +212,51 @@ export interface ICloudConfiguration {
    * well, and says so in the system log: a switch that keeps the core off the internet must not be
    * turned on by a typo.
    */
-  enabled?: boolean | number | string;
-  /**
+    enabled?: boolean | number | string;
+    /**
    * The instance's private key, a PKCS#8 PEM with mode 0600 (default `keys/cloud/instance.pem`,
    * relative to the working directory). Deliberately outside `data/` and out of every backup: a
    * restored or copied installation must not be able to speak for this one. A random host marker
    * lies beside it for the fingerprint. A lost key costs a new pairing, never data: the operator
    * disconnects the instance in herp Cloud and pairs it again with a new code.
    */
-  keyPath?: string;
-  /**
+    keyPath?: string;
+    /**
    * Cloud Connect's files that may travel with the backups (default `data/cloud`), such as the
    * development anchor a core running from its TypeScript sources reads. Nothing secret lies here.
    */
-  dataPath?: string;
-  /** Days a daily audit file of tunnelled requests is kept (default 90). */
-  auditRetentionDays?: number | string;
+    dataPath?: string;
+    /** Days a daily audit file of tunnelled requests is kept (default 90). */
+    auditRetentionDays?: number | string;
 }
 
 /** The Cloud Connect settings with defaults filled in and paths resolved against the working directory. */
 export interface ICloudSettings {
-  enabled: boolean;
-  keyPath: string;
-  dataPath: string;
-  auditRetentionDays: number;
-  /**
+    enabled: boolean;
+    keyPath: string;
+    dataPath: string;
+    auditRetentionDays: number;
+    /**
    * The values that were not understood or are risky, as readable sentences. Reading the settings
    * never logs, because every caller reads them anew; the boot reports these once
    * (`reportCloudConfigWarnings`).
    */
-  warnings: Array<string>;
+    warnings: Array<string>;
 }
 
 /**
  * The secret store (notes/SECRETS_PLAN.md). Every key is optional for the same reason as `cloud`.
  */
 export interface ISecretsConfiguration {
-  /**
+    /**
    * The keyring file, a JSON file with mode 0600 (relative to the working directory). There is no
    * default on purpose: without it no secret can be written, because a keyring that lands in the
    * container layer is lost with the next update. Back it up apart from the database: a database
    * dump together with the keyring opens every secret. Not in `data/`, which travels with the
    * database backup, and not in `keys/`, which is never backed up.
    */
-  keyPath?: string;
-  /**
+    keyPath?: string;
+    /**
    * Whether an app the core does not run (an external app) may have secret settings (default off).
    * Off, only a managed app can have them, because anyone with the right to register an app can
    * register one the core does not run and point it to another host. Turn it on only on purpose,
@@ -266,63 +266,63 @@ export interface ISecretsConfiguration {
    * external apps stay, but the apps no longer get them. Read like `cloud.enabled`: `true`, `1`, `on` and `yes` mean on, anything else off.
    * Env: `secrets__externalApps=true`.
    */
-  externalApps?: boolean | number | string;
+    externalApps?: boolean | number | string;
 }
 
 /** The secret store settings with the path resolved against the working directory. */
 export interface ISecretsSettings {
-  /** Undefined when not configured: then no secret can be written. */
-  keyPath: string | undefined;
-  /** Whether external apps may have secret settings, see `ISecretsConfiguration.externalApps`. */
-  externalApps: boolean;
-  /** As `ICloudSettings.warnings`; the boot reports them once (`SecretService.reportAtBoot`). */
-  warnings: Array<string>;
+    /** Undefined when not configured: then no secret can be written. */
+    keyPath: string | undefined;
+    /** Whether external apps may have secret settings, see `ISecretsConfiguration.externalApps`. */
+    externalApps: boolean;
+    /** As `ICloudSettings.warnings`; the boot reports them once (`SecretService.reportAtBoot`). */
+    warnings: Array<string>;
 }
 
 export interface IBlobConfiguration {
-  /** Root directory of the content-addressed blob store. */
-  path: string;
-  /** Directory for asset preview thumbnails (per-asset, replaceable —
+    /** Root directory of the content-addressed blob store. */
+    path: string;
+    /** Directory for asset preview thumbnails (per-asset, replaceable —
    *  deliberately OUTSIDE the immutable blob store). */
-  thumbnailsPath?: string;
+    thumbnailsPath?: string;
 }
 
 export function getDatabaseConfig(): IDataConfiguration {
-  return nconf.get("database");
+    return nconf.get("database");
 }
 
 export function getServerConfigs(): IServerConfigurations {
-  return nconf.get("server");
+    return nconf.get("server");
 }
 
 export function getSearchConfig(): ISearchConfiguration {
-  return nconf.get("search") ?? {};
+    return nconf.get("search") ?? {};
 }
 
 export function getConfigurationManagement(): IConfigurationManagement {
-  return nconf.get("configurationManagement");
+    return nconf.get("configurationManagement");
 }
 
 /** See `IConfigurationManagement.writeEnsureMigrations`; read anew on every call. */
 export function getWriteEnsureMigrations(): boolean {
-  const value = (nconf.get("configurationManagement") as IConfigurationManagement | undefined)?.writeEnsureMigrations;
-  return value !== undefined && SWITCH_ON.includes(String(value).trim().toLowerCase());
+    const value = (nconf.get("configurationManagement") as IConfigurationManagement | undefined)?.writeEnsureMigrations;
+    return value !== undefined && SWITCH_ON.includes(String(value).trim().toLowerCase());
 }
 
 export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
-  const config = nconf.get("containerRuntime") ?? {};
-  return { provider: "none", socketPath: "/var/run/docker.sock", appDataPath: "data/apps", ...config };
+    const config = nconf.get("containerRuntime") ?? {};
+    return { provider: "none", socketPath: "/var/run/docker.sock", appDataPath: "data/apps", ...config };
 }
 
 export function getBlobConfig(): IBlobConfiguration {
-  const config = nconf.get("blobs") ?? { path: "data/blobs" };
-  return { thumbnailsPath: "data/thumbnails", ...config };
+    const config = nconf.get("blobs") ?? { path: "data/blobs" };
+    return { thumbnailsPath: "data/thumbnails", ...config };
 }
 
 /** Whether `target` is `folder` or lies somewhere below it; both absolute. */
 function isPathWithin(folder: string, target: string): boolean {
-  const relative = path.relative(folder, target);
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+    const relative = path.relative(folder, target);
+    return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 const SWITCH_ON = ["true", "1", "on", "yes"];
@@ -334,54 +334,54 @@ const SWITCH_OFF = ["false", "0", "off", "no"];
  * strict reading of `enabled`.
  */
 export function getCloudConfig(): ICloudSettings {
-  const raw: unknown = nconf.get("cloud");
-  // A bare value (`"cloud": false`) is read as the switch, so it cannot leave Cloud Connect on.
-  const configured: ICloudConfiguration = raw === undefined
-    ? {}
-    : typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : { enabled: String(raw) };
-  const warnings: Array<string> = [];
+    const raw: unknown = nconf.get("cloud");
+    // A bare value (`"cloud": false`) is read as the switch, so it cannot leave Cloud Connect on.
+    const configured: ICloudConfiguration = raw === undefined
+        ? {}
+        : typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : { enabled: String(raw) };
+    const warnings: Array<string> = [];
 
-  let enabled = true;
-  if (configured.enabled !== undefined) {
-    const value = String(configured.enabled).trim().toLowerCase();
-    enabled = SWITCH_ON.includes(value);
-    if (!enabled && !SWITCH_OFF.includes(value)) {
-      warnings.push(`cloud.enabled is ${JSON.stringify(configured.enabled)}, which is neither on (true, 1, on, yes) nor off (false, 0, off, no); Cloud Connect stays off.`);
+    let enabled = true;
+    if (configured.enabled !== undefined) {
+        const value = String(configured.enabled).trim().toLowerCase();
+        enabled = SWITCH_ON.includes(value);
+        if (!enabled && !SWITCH_OFF.includes(value)) {
+            warnings.push(`cloud.enabled is ${JSON.stringify(configured.enabled)}, which is neither on (true, 1, on, yes) nor off (false, 0, off, no); Cloud Connect stays off.`);
+        }
     }
-  }
 
-  const readPath = (key: "keyPath" | "dataPath", fallback: string): string => {
-    const value = configured[key];
-    if (value === undefined) {
-      return path.resolve(fallback);
+    const readPath = (key: "keyPath" | "dataPath", fallback: string): string => {
+        const value = configured[key];
+        if (value === undefined) {
+            return path.resolve(fallback);
+        }
+        if (typeof value !== "string" || !value.trim()) {
+            warnings.push(`cloud.${key} is ${JSON.stringify(value)}, which is no path; Cloud Connect uses ${fallback}.`);
+            return path.resolve(fallback);
+        }
+        return path.resolve(value.trim());
+    };
+    const keyPath = readPath("keyPath", "keys/cloud/instance.pem");
+    const dataPath = readPath("dataPath", "data/cloud");
+
+    // The key must stay out of the backups (see `keyPath`): `data/` is the folder the deployment
+    // backs up, and `dataPath` travels with it by definition.
+    if (isPathWithin(path.resolve("data"), keyPath) || isPathWithin(dataPath, keyPath)) {
+        warnings.push(`cloud.keyPath ${keyPath} lies in the backed-up data folder; a restored backup could then speak for this instance. Move the key outside data/.`);
     }
-    if (typeof value !== "string" || !value.trim()) {
-      warnings.push(`cloud.${key} is ${JSON.stringify(value)}, which is no path; Cloud Connect uses ${fallback}.`);
-      return path.resolve(fallback);
+
+    let auditRetentionDays = 90;
+    if (configured.auditRetentionDays !== undefined) {
+        const value: unknown = configured.auditRetentionDays;
+        const days = typeof value === "number" || typeof value === "string" ? Number(value) : Number.NaN;
+        if (Number.isInteger(days) && days >= 1) {
+            auditRetentionDays = days;
+        } else {
+            warnings.push(`cloud.auditRetentionDays is ${JSON.stringify(configured.auditRetentionDays)}, which is no whole number of days from 1; the audit is kept 90 days.`);
+        }
     }
-    return path.resolve(value.trim());
-  };
-  const keyPath = readPath("keyPath", "keys/cloud/instance.pem");
-  const dataPath = readPath("dataPath", "data/cloud");
 
-  // The key must stay out of the backups (see `keyPath`): `data/` is the folder the deployment
-  // backs up, and `dataPath` travels with it by definition.
-  if (isPathWithin(path.resolve("data"), keyPath) || isPathWithin(dataPath, keyPath)) {
-    warnings.push(`cloud.keyPath ${keyPath} lies in the backed-up data folder; a restored backup could then speak for this instance. Move the key outside data/.`);
-  }
-
-  let auditRetentionDays = 90;
-  if (configured.auditRetentionDays !== undefined) {
-    const value: unknown = configured.auditRetentionDays;
-    const days = typeof value === "number" || typeof value === "string" ? Number(value) : Number.NaN;
-    if (Number.isInteger(days) && days >= 1) {
-      auditRetentionDays = days;
-    } else {
-      warnings.push(`cloud.auditRetentionDays is ${JSON.stringify(configured.auditRetentionDays)}, which is no whole number of days from 1; the audit is kept 90 days.`);
-    }
-  }
-
-  return { enabled, keyPath, dataPath, auditRetentionDays, warnings };
+    return { enabled, keyPath, dataPath, auditRetentionDays, warnings };
 }
 
 /**
@@ -390,44 +390,44 @@ export function getCloudConfig(): ICloudSettings {
  * `externalApps` is on only when set on purpose, and warned while it is on.
  */
 export function getSecretsConfig(): ISecretsSettings {
-  const raw: unknown = nconf.get("secrets");
-  const configured: ISecretsConfiguration = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
-  const warnings: Array<string> = [];
-  const externalApps = readExternalApps(configured.externalApps, warnings);
+    const raw: unknown = nconf.get("secrets");
+    const configured: ISecretsConfiguration = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+    const warnings: Array<string> = [];
+    const externalApps = readExternalApps(configured.externalApps, warnings);
 
-  const value: unknown = configured.keyPath;
-  if (value === undefined || value === null || value === "") {
-    return { keyPath: undefined, externalApps, warnings };
-  }
-  if (typeof value !== "string" || !value.trim()) {
-    warnings.push(`secrets.keyPath is ${JSON.stringify(value)}, which is no path; no secret can be written.`);
-    return { keyPath: undefined, externalApps, warnings };
-  }
-  const keyPath = path.resolve(value.trim());
+    const value: unknown = configured.keyPath;
+    if (value === undefined || value === null || value === "") {
+        return { keyPath: undefined, externalApps, warnings };
+    }
+    if (typeof value !== "string" || !value.trim()) {
+        warnings.push(`secrets.keyPath is ${JSON.stringify(value)}, which is no path; no secret can be written.`);
+        return { keyPath: undefined, externalApps, warnings };
+    }
+    const keyPath = path.resolve(value.trim());
 
-  const cloudKeys = path.dirname(path.dirname(getCloudConfig().keyPath));
-  if (isPathWithin(path.resolve("data"), keyPath)) {
-    warnings.push(`secrets.keyPath ${keyPath} lies in the data folder, which is backed up with the database; a backup would then open every secret. Move the keyring to its own volume.`);
-  } else if (isPathWithin(path.resolve("keys"), keyPath) || isPathWithin(cloudKeys, keyPath)) {
-    warnings.push(`secrets.keyPath ${keyPath} lies in the keys folder, which is never backed up; a lost keyring makes every secret unreadable. Move it to its own volume.`);
-  }
-  return { keyPath, externalApps, warnings };
+    const cloudKeys = path.dirname(path.dirname(getCloudConfig().keyPath));
+    if (isPathWithin(path.resolve("data"), keyPath)) {
+        warnings.push(`secrets.keyPath ${keyPath} lies in the data folder, which is backed up with the database; a backup would then open every secret. Move the keyring to its own volume.`);
+    } else if (isPathWithin(path.resolve("keys"), keyPath) || isPathWithin(cloudKeys, keyPath)) {
+        warnings.push(`secrets.keyPath ${keyPath} lies in the keys folder, which is never backed up; a lost keyring makes every secret unreadable. Move it to its own volume.`);
+    }
+    return { keyPath, externalApps, warnings };
 }
 
 /** The `secrets.externalApps` switch, read strictly: a typo must not turn it on. Adds its warnings. */
 function readExternalApps(configured: unknown, warnings: Array<string>): boolean {
-  if (configured === undefined || configured === null) {
+    if (configured === undefined || configured === null) {
+        return false;
+    }
+    const value = String(configured).trim().toLowerCase();
+    if (SWITCH_ON.includes(value)) {
+        warnings.push("secrets.externalApps is on, so apps the core does not run can have secret settings. These apps read the values in plain text from herp. Make sure the connection from each of these apps to herp (the herp URL the app calls) uses https or stays inside a trusted network.");
+        return true;
+    }
+    if (!SWITCH_OFF.includes(value)) {
+        warnings.push(`secrets.externalApps is ${JSON.stringify(configured)}, which is neither on (true, 1, on, yes) nor off (false, 0, off, no); external apps cannot have secret settings.`);
+    }
     return false;
-  }
-  const value = String(configured).trim().toLowerCase();
-  if (SWITCH_ON.includes(value)) {
-    warnings.push("secrets.externalApps is on, so apps the core does not run can have secret settings. These apps read the values in plain text from herp. Make sure the connection from each of these apps to herp (the herp URL the app calls) uses https or stays inside a trusted network.");
-    return true;
-  }
-  if (!SWITCH_OFF.includes(value)) {
-    warnings.push(`secrets.externalApps is ${JSON.stringify(configured)}, which is neither on (true, 1, on, yes) nor off (false, 0, off, no); external apps cannot have secret settings.`);
-  }
-  return false;
 }
 
 export function getAppConfigs(): IAppConfigurations {

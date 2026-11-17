@@ -83,7 +83,7 @@ export class FetchNode extends WorkflowNodeType {
         const filter = (inputs.filter ?? undefined) as IFilter | undefined;
         const result = await ContentResolver.getInstance().findContent({ user, bundle, entity, filter, limit: 1, populateLevel });
         const content = result.data[0];
-        if (!content) log("warning", `Fetch matched no ${bundle}/${entity} record`);
+        if (!content) { log("warning", `Fetch matched no ${bundle}/${entity} record`); }
         return { outputs: { content } };
     }
 }

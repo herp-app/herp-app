@@ -39,11 +39,11 @@ const SCAN_PAYLOAD_LIST_ITEM_TYPES: ReadonlySet<string> = new Set([
 /** Why a payload field cannot travel in a scan code, or undefined when it can. */
 function payloadFieldProblem(name: string, definition: IField): string | undefined {
     const fieldType = String(definition.fieldType);
-    if (SCAN_PAYLOAD_SCALAR_TYPES.has(fieldType) || fieldType === "referenceMultiple") return undefined;
+    if (SCAN_PAYLOAD_SCALAR_TYPES.has(fieldType) || fieldType === "referenceMultiple") { return undefined; }
     if (fieldType === "multiple") {
         const items = (definition as IField & { items?: unknown }).items;
         const itemType = items && typeof items === "object" ? String((items as { fieldType?: unknown }).fieldType) : "";
-        if (SCAN_PAYLOAD_LIST_ITEM_TYPES.has(itemType)) return undefined;
+        if (SCAN_PAYLOAD_LIST_ITEM_TYPES.has(itemType)) { return undefined; }
         return `the payload field "${name}" is a list of ${itemType || "unknown"} values — a scan code `
             + "carries lists only as text, so lists may only hold string, date, phone, reference or enumeration values";
     }
@@ -60,16 +60,16 @@ function payloadFieldProblem(name: string, definition: IField): string | undefin
  */
 export function scanPayloadSchema(raw: unknown, options: { checkFieldTypes?: boolean } = {}): WorkflowUserFormSchema | undefined {
     const parsed = parseWorkflowUserForm(raw);
-    if (parsed?.kind === "empty") return undefined;
+    if (parsed?.kind === "empty") { return undefined; }
     // Throws on broken field references inside a blob.
     const declared = parsed ? workflowUserFormSchema(parsed) : undefined;
-    if (declared && Object.keys(declared).length === 0) return undefined;
+    if (declared && Object.keys(declared).length === 0) { return undefined; }
     // The type gate first: its message names the field, a field's own
     // definition check (in fromConfig) would only name the field type.
     if (options.checkFieldTypes && declared) {
         for (const [name, definition] of Object.entries(declared)) {
             const problem = payloadFieldProblem(name, definition as IField);
-            if (problem) throw new Error(problem);
+            if (problem) { throw new Error(problem); }
         }
     }
     return WorkflowUserFormSchema.fromConfig(raw);

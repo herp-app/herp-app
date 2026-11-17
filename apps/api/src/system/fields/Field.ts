@@ -111,7 +111,7 @@ export default abstract class Field extends BaseCollection {
             allowed: Joi.array().items(Joi.string()).required(),
         }).optional().label("Expressions"),
     })
-    .id('Field');
+        .id('Field');
 
     static schema: SchemaBase;
 
@@ -230,7 +230,7 @@ export default abstract class Field extends BaseCollection {
      * @return {*}  {unknown}
      * @memberof Field
      */
-    abstract validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown;
+    abstract validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown;
 
     /**
      * returns the definition of the field. A definition is a object containing all settings of the field. The definition can be loaded by a schema.

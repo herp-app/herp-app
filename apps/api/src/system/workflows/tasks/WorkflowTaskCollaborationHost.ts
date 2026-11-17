@@ -34,7 +34,7 @@ const workflowTaskCollaborationHost: ICollaborationHost = {
         }
         const bundle = BundleService.getInstance().getBundleByName(WORKFLOW_TASK_BUNDLE);
         const entity = EntityService.getInstance().getEntityByName(WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY);
-        if (!entity) throw new Error("Workflow task entity is not registered");
+        if (!entity) { throw new Error("Workflow task entity is not registered"); }
         return { bundle: bundle._hid, entity: entity._hid };
     },
 };

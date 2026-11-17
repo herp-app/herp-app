@@ -4,16 +4,16 @@ import FastifySwaggerUi from "@fastify/swagger-ui";
 
 export async function pluginSwagger(fastify: FastifyInstance) {
     
-    await fastify.register(FastifySwagger , {
+    await fastify.register(FastifySwagger, {
         swagger: {
             info: {
-              title: 'hERP API',
-              description: 'The documentation of the herps rest api.',
-              version: '1.0.0'
+                title: 'hERP API',
+                description: 'The documentation of the herps rest api.',
+                version: '1.0.0'
             },
             externalDocs: {
-              url: 'https://herp.app',
-              description: 'Find more info here'
+                url: 'https://herp.app',
+                description: 'Find more info here'
             },
             host: 'localhost:5050',
             schemes: ['http'],
@@ -37,16 +37,16 @@ export async function pluginSwagger(fastify: FastifyInstance) {
                 { name: "workflows", description: "Handle workflows of the system." },
             ],
             definitions: {
-              User: {
-                type: 'object',
-                required: ['id', 'email'],
-                properties: {
-                  id: { type: 'string', format: 'uuid' },
-                  firstName: { type: 'string' },
-                  lastName: { type: 'string' },
-                  email: {type: 'string', format: 'email' }
+                User: {
+                    type: 'object',
+                    required: ['id', 'email'],
+                    properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        firstName: { type: 'string' },
+                        lastName: { type: 'string' },
+                        email: {type: 'string', format: 'email' }
+                    }
                 }
-              }
             },
             securityDefinitions: {
                 Authorization: {
@@ -55,22 +55,22 @@ export async function pluginSwagger(fastify: FastifyInstance) {
                     in: 'header'
                 }
             }
-          },
-      });
+        },
+    });
 
-      fastify.register(FastifySwaggerUi, {
-          routePrefix: '/documentation',
-          uiConfig: {
+    fastify.register(FastifySwaggerUi, {
+        routePrefix: '/documentation',
+        uiConfig: {
             docExpansion: 'full',
             deepLinking: false
-          },
-          uiHooks: {
+        },
+        uiHooks: {
             onRequest: function (request, reply, next) { next(); },
             preHandler: function (request, reply, next) { next(); }
-          },
-          staticCSP: true,
-          transformStaticCSP: (header) => header,
-          transformSpecification: (swaggerObject, request, reply) => { return swaggerObject; },
-          transformSpecificationClone: true
-        });
+        },
+        staticCSP: true,
+        transformStaticCSP: (header) => header,
+        transformSpecification: (swaggerObject, request, reply) => { return swaggerObject; },
+        transformSpecificationClone: true
+    });
 }

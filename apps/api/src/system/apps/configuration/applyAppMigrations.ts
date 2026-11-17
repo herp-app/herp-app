@@ -225,7 +225,7 @@ async function knownMigrationTargets(
 
     const collect = (configuration: IDeliveredConfiguration): void => {
         if (configuration.type === 'entity') {
-            if (configuration.name) entities.add(String(configuration.name));
+            if (configuration.name) { entities.add(String(configuration.name)); }
             for (const key of Object.keys(configuration.fields ?? {})) {
                 fields.add(key);
             }

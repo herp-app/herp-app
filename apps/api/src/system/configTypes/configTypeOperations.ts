@@ -75,7 +75,7 @@ export async function ensureConfig(ctx: ConfigOperationContext, descriptor: ICon
     const existing = await store.find(identityOf(descriptor, persistence, params, bundleHid));
     if (existing) {
         const data = existing.data;
-        if (label !== undefined) data.label = label;
+        if (label !== undefined) { data.label = label; }
         for (const rule of persistence.keys) {
             const update = keyUpdateOf(rule, params);
             if (update === 'write') {
@@ -162,15 +162,15 @@ export async function changeKindOf(ctx: ConfigOperationContext, descriptor: ICon
         return 'create'; // Bundle not found → neither is the document
     }
     const existing = await new FileConfigStore(ctx).find(identityOf(descriptor, persistence, params, bundleHid));
-    if (!existing) return 'create';
+    if (!existing) { return 'create'; }
 
     const data = existing.data;
     for (const key of compared) {
-        if (params[key] === undefined) continue;
+        if (params[key] === undefined) { continue; }
         const rule = persistence.keys.find((candidate) => candidate.key === key);
         const cleared = rule ? clearedShapeOf(rule) : undefined;
         if (cleared && EMPTINESS[cleared](params[key])) {
-            if (data[key] !== undefined) return 'update'; // ensure would delete the key
+            if (data[key] !== undefined) { return 'update'; } // ensure would delete the key
         } else if (!_.isEqual(data[key], params[key])) {
             return 'update';
         }

@@ -146,7 +146,7 @@ export class JobContext {
      *  and the persisted trace. Context values are JSON-persisted, so the
      *  structured clone is lossless. */
     public resolveInputs(inputs: Record<string, unknown> | undefined): Record<string, unknown> {
-        if (!inputs) return {};
+        if (!inputs) { return {}; }
         const resolverContext = this.buildResolverContext();
         const resolved = resolveExpressionsDeep(inputs, resolverContext) as Record<string, unknown>;
         return structuredClone(resolved);

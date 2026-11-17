@@ -129,7 +129,7 @@ describe("Capture photo e2e (files parked at a task)", () => {
 
     async function readAll(stream: Readable): Promise<string> {
         const chunks: Buffer[] = [];
-        for await (const chunk of stream) chunks.push(Buffer.from(chunk as Buffer));
+        for await (const chunk of stream) { chunks.push(Buffer.from(chunk as Buffer)); }
         return Buffer.concat(chunks).toString();
     }
 
