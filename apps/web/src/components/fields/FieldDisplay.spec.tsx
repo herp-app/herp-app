@@ -140,12 +140,16 @@ describe("FieldDisplay: label placement", () => {
         expect(labelRows(container)).toBe(1);
     });
 
-    it("keeps a document widget's label on top under a left proposal", () => {
+    it("keeps a document widget's label on top under a left proposal; its sub-fields follow the proposal", () => {
         const { container, getByText } = render(<FieldPresentationBoundary labelPlacement="left">
             <FieldDisplay display={NO_DISPLAY} field={address} value={{ city: "Berlin" }} />
         </FieldPresentationBoundary>);
         expect(getByText("Berlin")).toBeTruthy();
-        expect(labelRows(container)).toBe(0);
+        // One left row: the sub-field "city"; the document's own label is not a left row.
+        const rows = container.querySelectorAll("[data-field-label-row]");
+        expect(rows.length).toBe(1);
+        expect(rows[0]?.textContent).toContain("city");
+        expect(rows[0]?.textContent).not.toContain("address");
     });
 });
 

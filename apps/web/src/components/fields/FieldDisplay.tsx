@@ -16,7 +16,10 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "
  * framing (placement override in `display.fieldDesign` → container field presentation) and its
  * label placement (instance setting → widget type default → container proposal → system default),
  * and provides both to the widget through a `FieldPresentationScope`. Nested
- * fields inherit the framing but never the label placement (the proposal is reset for the subtree);
+ * fields inherit the framing; the container's label proposal reaches only the sub-fields of a widget
+ * that renders a document or block (`rendersDocument`), so a document's name, phone or country follow
+ * the page's left labels while the document itself keeps its own label on top (designer, 2026-11-17);
+ * other widgets reset the proposal for their subtree;
  * nested hosts without a framing of their own keep this field's (the scope's enclosing framing).
  * Inside a designer it shows unsaved field and widget edits live.
  */
@@ -150,10 +153,11 @@ export default function FieldDisplay (props: Props) {
         : undefined;
     const labelPlacement = resolveLabelPlacement({ instance: instancePlacement, type: DisplayWidgetComponent.labelPlacement, proposal: labelProposal });
 
-    // Hosts and content rendered inside this field without a framing of their own keep it; nested
-    // items and sub-fields never inherit this field's placement (the scope resets the proposal).
+    // Hosts and content rendered inside this field without a framing of their own keep it. The
+    // sub-fields of a document or block follow the container's proposal (a page with left labels
+    // shows them left too); every other widget resets the proposal for its subtree.
     return (
-        <FieldPresentationScope fieldDesign={fieldDesign} labelPlacement={labelPlacement}>
+        <FieldPresentationScope fieldDesign={fieldDesign} labelPlacement={labelPlacement} keepLabelProposal={!!DisplayWidgetComponent.rendersDocument}>
             <DisplayWidgetComponent
                 {...props}
                 field={field}

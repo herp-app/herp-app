@@ -1,7 +1,9 @@
 /**
  * @file Styles of the herp-ui FieldRow: the root is a size container, so the row can react to its own
  * width. A left row is a grid of label 2/5 and value 3/5, at least 32px high, with a divider just
- * above its top edge (outside its box, so a SectionCard cuts it for its first row);
+ * above its top edge (outside its box, so a SectionCard cuts it for its first row); label and value
+ * share the first baseline, so beside a long text, an address or a list the label stays on the first
+ * line (designer, 2026-11-17);
  * below 320px, and with `data-placement="top"`, the label sits above the value. In edit mode the row
  * has no divider (the inputs frame themselves), aligns at the top and a left label sits on the first
  * text line of a standard control. Label in the label style and muted, value in the body style; the
@@ -33,7 +35,7 @@
         box-sizing: border-box;
         display: grid;
         grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-        align-items: center;
+        align-items: baseline;
         gap: var(--herp-space-1-5);
         min-height: var(--herp-size-row);
         padding: var(--herp-space-0-5) 0;
