@@ -85,6 +85,13 @@ export const herpTokens = {
             hairline: "1px",
             /** Narrowest menu and popover. */
             popupMinWidth: "180px",
+            /** Dialog widths (`maxWidth` xs … xl, MUI's breakpoints) and the gap a dialog keeps to the window edge. */
+            dialogXs: "444px",
+            dialogSm: "600px",
+            dialogMd: "900px",
+            dialogLg: "1200px",
+            dialogXl: "1536px",
+            dialogMargin: "32px",
         },
         font: {
             sans: "\"Roboto\", \"Helvetica\", \"Arial\", sans-serif",
@@ -150,6 +157,16 @@ export const herpTokens = {
                 onWarning: "rgba(0, 0, 0, 0.87)",
                 warningFillHover: "#f5811e",
                 warningTint: "rgba(184, 80, 0, 0.06)",
+                /** Alert grounds per severity (MUI's standard alert): a pastel ground, the dark text on it, the
+                 * icon and outline colour. The text reaches 4.5:1 on the ground. */
+                severity: {
+                    error: { tint: "#fdeded", text: "#5f2120", icon: "#d32f2f" },
+                    warning: { tint: "#fff4e5", text: "#663c00", icon: "#ed6c02" },
+                    info: { tint: "#e5f6fd", text: "#014361", icon: "#0288d1" },
+                    success: { tint: "#edf7ed", text: "#1e4620", icon: "#2e7d32" },
+                },
+                /** The dimmed page behind a modal dialog. */
+                backdrop: "rgba(0, 0, 0, 0.5)",
                 neutralFill: "#e0e0e0",
                 neutralFillHover: "#d0d0d0",
                 disabledFill: "rgba(0, 0, 0, 0.12)",
@@ -212,6 +229,13 @@ export const herpTokens = {
                 onWarning: "rgba(0, 0, 0, 0.87)",
                 warningFillHover: "#ffc670",
                 warningTint: "rgba(255, 183, 77, 0.12)",
+                severity: {
+                    error: { tint: "rgba(244, 67, 54, 0.14)", text: "#f4c7c7", icon: "#f44336" },
+                    warning: { tint: "rgba(255, 167, 38, 0.14)", text: "#ffe2b7", icon: "#ffa726" },
+                    info: { tint: "rgba(41, 182, 246, 0.14)", text: "#b8e7fb", icon: "#29b6f6" },
+                    success: { tint: "rgba(102, 187, 106, 0.14)", text: "#cce8cd", icon: "#66bb6a" },
+                },
+                backdrop: "rgba(0, 0, 0, 0.6)",
                 neutralFill: "#3a3942",
                 neutralFillHover: "#47464f",
                 disabledFill: "rgba(255, 255, 255, 0.12)",
