@@ -1,10 +1,20 @@
 import type { IViewKanban, IViewProps } from "herp-types";
-import { Box, Typography } from "@mui/material"
+import { Box } from "@mui/material"
+import { Text } from "herp-ui"
+import styles from "./ViewKanbanColumn.module.css"
 import { useDroppable } from "@dnd-kit/core";
 import T from "../../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { clearViewSelectionAtom, viewSelectionAtom } from "../ViewContext";
 import { useKanbanDndState } from "./KanbanDndContext";
+
+/**
+ * @file A column of the kanban view: a lane on the paper tint (set apart from the toolbar above, the
+ * white cards lie on it), a drop target with its title (heading style) and its cards, scrolling on
+ * its own when the view scrolls per column; while a card is dragged over it the lane takes the
+ * selected tint. A click on the column ground closes the
+ * edit sidebar (not in selection mode).
+ */
 
 type ColumnProps = {
     value: string;
@@ -34,7 +44,6 @@ export default function ViewKanbanColumn(props: ColumnProps) {
 
     return <Box
         sx={{
-            backgroundColor: isOver ? "background.paper" : "none",
             padding: 1,
             height: "100%",
             flex: 1,
@@ -43,39 +52,16 @@ export default function ViewKanbanColumn(props: ColumnProps) {
         // multi selection must survive such clicks.
         onClick={() => { if (!selectionMode) clearSelection(); }}
     >
-        <Box
-            sx={{
-                display: "flex",
-                flexDirection: "column",
-                height: "100%",
-            }}
-        >
-            <Box sx={{mb: 2}}>
-                <Typography variant="h5"><T>{label}</T></Typography>
-            </Box>
+        <div className={styles.lane} data-over={isOver ? "" : undefined}>
+            <Text variant="heading" component="h2" className={styles.title}><T>{label}</T></Text>
 
-            <Box
+            <div
                 ref={setNodeRef}
-                sx={{
-                    overflow: scrollColumnsSeparately ? "auto" : "visible",
-                    scrollbarWidth: "thin",
-                    scrollbarColor: `grey transparent`,
-                    flexGrow: 1,
-                    ml: -1,
-                    mr: -1,
-                    p: 1,
-                    "::-webkit-scrollbar": {
-                        background: "transparent",
-                        width: "6px",
-                    },
-                    "::-webkit-scrollbar-thumb": {
-                        background: "grey",
-                        borderRadius: "3px 3px",
-                    },
-                }}
+                className={styles.cards}
+                data-scroll={scrollColumnsSeparately ? "" : undefined}
             >
                 {children}
-            </Box>
-        </Box>
+            </div>
+        </div>
     </Box>
 }

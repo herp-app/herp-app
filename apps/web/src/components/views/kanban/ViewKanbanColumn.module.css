@@ -1,0 +1,45 @@
+/**
+ * @file Styles of a kanban column: the lane (paper tint, 4px corners, inset; the selected tint while a
+ * card is dragged over it), the column title in the heading style with space below, and the card list, scrolling on its own when the view scrolls per column, with a thin scrollbar in the
+ * divider colour that only darkens on hover.
+ */
+.lane {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    padding: var(--herp-space-1-5) var(--herp-space-1-5) 0;
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+    transition: background-color 120ms ease-out;
+}
+
+.lane[data-over] {
+    background-color: var(--herp-color-selected-tint);
+}
+
+.title {
+    margin: 0 0 var(--herp-space-1-5);
+}
+
+.cards {
+    flex-grow: 1;
+    margin: 0 calc(-1 * var(--herp-space-1));
+    padding: var(--herp-space-1);
+}
+
+.cards[data-scroll] {
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--herp-color-divider) transparent;
+}
+
+.cards[data-scroll]:hover {
+    scrollbar-color: var(--herp-color-text-disabled) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lane {
+        transition: none;
+    }
+}
