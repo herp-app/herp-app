@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cx } from "../../utils/cx";
+import { Badge } from "../Badge/Badge";
 import { Icon } from "../Icon/Icon";
 import { IconButton } from "../IconButton/IconButton";
 import { Tooltip } from "../Tooltip/Tooltip";
@@ -10,7 +11,8 @@ import styles from "./ActivityRail.module.css";
  * detail page (Improvement 14), with the props the handover proposes: `title`, `icon`, `count`,
  * `collapsed`, `onCollapse`, the content as children and a `footer`. Open, it is a paper column with a
  * 40px header (icon, title, count, `actions`, the collapse button), a scrolling body and a footer;
- * collapsed, a 48px strip with the expand button, the icon and the count. The width comes from the
+ * collapsed, a 48px strip with the expand button and the icon carrying the count as a badge (the title
+ * and count as its tooltip). The width comes from the
  * app's resizable sidebar. ActivityGroup is a heading (e.g. a month) over a list of ActivityItems;
  * an ActivityItem is one event: an icon in a circle, its text and a meta line (who, when).
  */
@@ -66,8 +68,16 @@ export const ActivityRail = React.forwardRef<HTMLElement, ActivityRailProps>(fun
                         <IconButton onClick={() => onCollapse(false)} aria-label={expandLabel}><Icon name="first_page" size="md" /></IconButton>
                     </Tooltip>
                 )}
-                <Icon name={icon} size="sm" className={styles.icon} />
-                {count !== undefined && <span className={styles.stripCount}>{count}</span>}
+                {/* The count sits on its icon as a badge, so it reads as that section's number even
+                    when more sections join the strip (designer, 2026-11-17). */}
+                <Tooltip title={countText !== undefined ? <>{title} · {countText}</> : title} placement="left">
+                    <span className={styles.stripItem} tabIndex={0} aria-label={countText !== undefined ? `${typeof title === "string" ? title : ""} ${countText}`.trim() : undefined}>
+                        <Badge badgeContent={count} color="neutral" max={99}>
+                            {/* A 32px box like an icon button's: the badge sits on its corner, not on the glyph. */}
+                            <span className={styles.stripIcon}><Icon name={icon} size="md" /></span>
+                        </Badge>
+                    </span>
+                </Tooltip>
             </aside>
         );
     }

@@ -2,7 +2,8 @@
  * @file Styles of the herp-ui ActivityRail: a full-height paper column with a 1px divider on its left;
  * a 40px header (16px muted icon, title in bodyStrong, count in caption, buttons), a body that scrolls
  * on its own, a footer in caption with a divider above. Collapsed (`data-collapsed`) it is a 48px
- * strip, centred. Groups start with a label-style heading; an item is a 28px icon circle beside the
+ * strip, centred, the section icon in a 32px box with its count badge on the box's corner, below the
+ * expand button. Groups start with a label-style heading; an item is a 28px icon circle beside the
  * body text and a caption meta line.
  */
 @layer herp.components {
@@ -55,7 +56,6 @@
     }
 
     .count,
-    .stripCount,
     .itemMeta,
     .footer {
         color: var(--herp-color-text-muted);
@@ -139,5 +139,26 @@
         line-height: var(--herp-text-body-line-height);
         font-weight: var(--herp-text-body-weight);
         letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+
+    /* A section of the collapsed strip: its icon, the count as a badge on it. */
+    .stripItem {
+        display: inline-flex;
+        margin-top: var(--herp-space-1);
+        border-radius: var(--herp-radius-pill);
+    }
+
+    .stripIcon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-row);
+        height: var(--herp-size-row);
+        color: var(--herp-color-text-muted);
+    }
+
+    .stripItem:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
     }
 }
