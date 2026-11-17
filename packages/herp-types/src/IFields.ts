@@ -14,6 +14,18 @@ import type { FieldPath, HerpId, IValues } from "./general.js";
  * The field types whose value names another record by its hid: the references and the asset slot.
  * Populate follows only these; a hid-shaped string in any other field is data.
  */
+/**
+ * The record meta system fields every content record carries (created / updated, date and user):
+ * hid, value key and label. The api builds their field definitions from it; the web reads the
+ * values and the (translated) labels from it, e.g. the `recordInfo` layout element.
+ */
+export const RECORD_META_FIELDS = {
+    createdBy: { _hid: "Field__reference.6075957b7867c07d94d7c841", name: "createdBy", label: "Created by" },
+    createdAt: { _hid: "Field__date.6075958f7f15687dd627c75e", name: "createdAt", label: "Created at" },
+    updatedBy: { _hid: "Field__reference.607599f7fab2fd835017bd59", name: "updatedBy", label: "Updated by" },
+    updatedAt: { _hid: "Field__date.60759a42b274fe83b67b6671", name: "updatedAt", label: "Updated at" },
+} as const;
+
 export const REFERENCE_FIELD_TYPES: ReadonlyArray<string> = ["reference", "referenceMultiple", "referenceBackwards", "asset"];
 
 export interface IFieldExpressions {

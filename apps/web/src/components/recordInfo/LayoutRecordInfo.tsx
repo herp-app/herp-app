@@ -1,8 +1,10 @@
 import type { IUser, IValues } from "herp-types";
+import { RECORD_META_FIELDS } from "herp-types";
 import { useAtomValue } from "jotai";
 import format from "date-fns/format";
 import { Text } from "herp-ui";
-import T from "../translation/Translation";
+import { useT } from "../translation/Translation";
+import HtmlComment from "../../utils/HtmlComment";
 import { displayStateAtom } from "../displays/DisplayContext";
 import useContentById from "../../utils/useContentById";
 import { useDateTimeFormat } from "../../utils/dateFormats";
@@ -10,8 +12,9 @@ import styles from "./LayoutRecordInfo.module.css";
 
 /**
  * @file The `recordInfo` layout element: who created and who last updated the record the surrounding
- * Display renders, as two short muted lines ("Updated <date> · <user>", "Created <date> · <user>")
- * read from its system fields createdAt / createdBy / updatedAt / updatedBy. Entity-agnostic.
+ * Display renders, as two short muted lines ("Updated at <date> · <user>", "Created at <date> · <user>")
+ * read from its system fields (herp-types `RECORD_META_FIELDS`: value keys and the translated field
+ * labels). Entity-agnostic.
  */
 
 /** A user reference as stored on a record: a hid, or the populated user. */
@@ -32,9 +35,10 @@ function toDate(value: unknown): Date | undefined {
 }
 
 function InfoLine({ label, date, user, dateTimeFormat }: { label: string; date: Date; user: string; dateTimeFormat: string }) {
+    const t = useT();
     return (
         <Text variant="caption" color="muted" component="p" className={styles.line}>
-            <T>{label}</T> {format(date, dateTimeFormat)}{user ? ` · ${user}` : ""}
+            {t(label)} {format(date, dateTimeFormat)}{user ? ` · ${user}` : ""}
         </Text>
     );
 }
@@ -43,18 +47,20 @@ export default function LayoutRecordInfo({ title }: { title?: string }) {
     const { values } = useAtomValue(displayStateAtom);
     const record = (values ?? {}) as IValues;
     const dateTimeFormat = useDateTimeFormat();
-    const updatedBy = useUserName(record.updatedBy);
-    const createdBy = useUserName(record.createdBy);
-    const updatedAt = toDate(record.updatedAt);
-    const createdAt = toDate(record.createdAt);
+    const { createdAt: createdAtField, createdBy: createdByField, updatedAt: updatedAtField, updatedBy: updatedByField } = RECORD_META_FIELDS;
+    const updatedBy = useUserName(record[updatedByField.name]);
+    const createdBy = useUserName(record[createdByField.name]);
+    const updatedAt = toDate(record[updatedAtField.name]);
+    const createdAt = toDate(record[createdAtField.name]);
 
     if (!updatedAt && !createdAt) return null;
 
     return (
         <div className={styles.root}>
+            <HtmlComment text="ELEMENT: LayoutRecordInfo" />
             {title && <Text variant="label" color="muted" component="p">{title}</Text>}
-            {updatedAt && <InfoLine label="Updated" date={updatedAt} user={updatedBy} dateTimeFormat={dateTimeFormat} />}
-            {createdAt && <InfoLine label="Created" date={createdAt} user={createdBy} dateTimeFormat={dateTimeFormat} />}
+            {updatedAt && <InfoLine label={updatedAtField.label} date={updatedAt} user={updatedBy} dateTimeFormat={dateTimeFormat} />}
+            {createdAt && <InfoLine label={createdAtField.label} date={createdAt} user={createdBy} dateTimeFormat={dateTimeFormat} />}
         </div>
     );
 }
