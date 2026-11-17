@@ -1,0 +1,277 @@
+/**
+ * @file Styles of the herp-ui DatePicker beyond FieldFrame's (label, box, states, helper text): the
+ * date segments in body text (placeholders muted, the focused segment tinted), the calendar button
+ * at the box's end, and the calendar popup — paper with elevation 8 and 4px corners, a month heading
+ * in bodyStrong between round previous / next buttons, weekday names in caption, round 36px days:
+ * hover tint, today ringed, the chosen day filled in the readable blue, other months' days hidden,
+ * unavailable days muted. The month heading is a pill button (arrow turning while the years show);
+ * the years sit four a row in round 36px buttons, as high as the days, scrolling.
+ */
+@layer herp.components {
+    .picker {
+        display: flex;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        min-width: 0;
+    }
+
+    .input {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        min-width: 0;
+        color: var(--herp-color-text);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .segment {
+        padding: 0 var(--herp-size-hairline);
+        border-radius: var(--herp-radius-sm);
+        outline: 0;
+    }
+
+    .segment[data-placeholder],
+    .segment[data-type="literal"] {
+        color: var(--herp-color-text-muted);
+    }
+
+    .segment[data-focused] {
+        background-color: var(--herp-color-selected-tint);
+        color: var(--herp-color-text);
+    }
+
+    .segment[data-disabled] {
+        color: var(--herp-color-text-disabled);
+    }
+
+    .calendarButton,
+    .navButton {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-control-height-small);
+        height: var(--herp-size-control-height-small);
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--herp-radius-round);
+        background: none;
+        color: var(--herp-color-text-muted);
+        cursor: pointer;
+    }
+
+    .calendarButton {
+        margin-inline-end: calc(-1 * var(--herp-space-1));
+    }
+
+    .calendarButton[data-hovered],
+    .navButton[data-hovered] {
+        background-color: var(--herp-color-hover);
+    }
+
+    .calendarButton[data-focus-visible],
+    .navButton[data-focus-visible] {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .calendarButton[data-disabled],
+    .navButton[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .popover {
+        z-index: 1300;
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        color: var(--herp-color-text);
+        box-shadow: var(--herp-elevation-8);
+        font-family: var(--herp-font-sans);
+        transition: opacity 120ms ease-out;
+    }
+
+    .popover[data-entering],
+    .popover[data-exiting] {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .popover {
+            transition: none;
+        }
+    }
+
+    .dialog {
+        padding: var(--herp-space-1-5);
+        outline: 0;
+    }
+
+    .calendarHeader {
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1);
+        margin-bottom: var(--herp-space-1);
+    }
+
+    /* The month heading as the button to the years: text, then a small arrow that turns while open. */
+    .titleButton {
+        display: inline-flex;
+        flex: 1;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        min-height: var(--herp-size-control-height-small);
+        margin: 0;
+        padding: 0 var(--herp-space-0-5) 0 var(--herp-space-1);
+        border: 0;
+        border-radius: var(--herp-radius-pill);
+        background: none;
+        color: var(--herp-color-text);
+        font-family: inherit;
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .titleButton[data-hovered] {
+        background-color: var(--herp-color-hover);
+    }
+
+    .titleButton[data-focus-visible] {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .titleIcon {
+        color: var(--herp-color-text-muted);
+        transition: transform 150ms ease-out;
+    }
+
+    .titleButton[aria-expanded="true"] .titleIcon {
+        transform: rotate(180deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .titleIcon {
+            transition: none;
+        }
+    }
+
+    /* The years: four round 36px buttons a row, as high as the days, scrolling. */
+    .years {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: var(--herp-space-0-5);
+        width: calc(7 * var(--herp-size-control-height));
+        height: calc(7 * var(--herp-size-control-height));
+        overflow-y: auto;
+        outline: 0;
+    }
+
+    .year {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: var(--herp-size-control-height);
+        border: 1px solid transparent;
+        border-radius: var(--herp-radius-pill);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+        outline: 0;
+    }
+
+    .year[data-hovered] {
+        background-color: var(--herp-color-hover);
+    }
+
+    .year[data-selected] {
+        border-color: var(--herp-color-primary-text);
+        background-color: var(--herp-color-primary-text);
+        color: var(--herp-color-surface);
+        font-weight: var(--herp-text-body-strong-weight);
+    }
+
+    .year[data-focus-visible] {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .year[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .grid {
+        border-collapse: collapse;
+    }
+
+    .grid th {
+        padding-bottom: var(--herp-space-0-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .grid td {
+        padding: 0;
+    }
+
+    .day {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-control-height);
+        height: var(--herp-size-control-height);
+        border: 1px solid transparent;
+        border-radius: var(--herp-radius-round);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+        outline: 0;
+    }
+
+    .day[data-outside-month] {
+        visibility: hidden;
+    }
+
+    .day[data-hovered] {
+        background-color: var(--herp-color-hover);
+    }
+
+    .day[data-today] {
+        border-color: var(--herp-color-primary-text);
+    }
+
+    .day[data-selected] {
+        border-color: var(--herp-color-primary-text);
+        background-color: var(--herp-color-primary-text);
+        color: var(--herp-color-surface);
+        font-weight: var(--herp-text-body-strong-weight);
+    }
+
+    .day[data-focus-visible] {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .day[data-disabled],
+    .day[data-unavailable] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+}

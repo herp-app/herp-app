@@ -22,6 +22,7 @@ export { Breadcrumbs, type BreadcrumbsProps } from "./components/Breadcrumbs/Bre
 export { Checkbox, type CheckboxProps } from "./components/Checkbox/Checkbox";
 export { Chip, StatusChip, type ChipProps, type StatusChipProps } from "./components/Chip/Chip";
 export { Collapse, type CollapseProps } from "./components/Collapse/Collapse";
+export { DatePicker, type DatePickerProps } from "./components/DatePicker/DatePicker";
 export {
     Dialog,
     DialogActions,
@@ -50,7 +51,7 @@ export {
     type ListProps,
     type ListSubheaderProps,
 } from "./components/List/List";
-export { Menu, MenuItem, type MenuItemProps, type MenuProps } from "./components/Menu/Menu";
+export { Menu, MenuItem, MenuSwitchItem, type MenuItemProps, type MenuProps, type MenuSwitchItemProps } from "./components/Menu/Menu";
 export { PageHeader, type PageHeaderProps } from "./components/PageHeader/PageHeader";
 export { Popover, type PopoverProps } from "./components/Popover/Popover";
 export { SectionCard, type SectionCardProps } from "./components/SectionCard/SectionCard";
