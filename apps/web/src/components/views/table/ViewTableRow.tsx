@@ -10,15 +10,17 @@ import { useAtomValue } from "jotai";
 import { viewConfigAtom } from "../ViewContext";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
-import ViewTableRowActions from "./ViewTableRowActions";
+import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
 import { getReplaceOverride, getSyntheticColumns } from "./viewColumnComponents";
 import { useResolvedWidget } from "../../../sections/admin/designer/_shared/field/useResolved";
 import { getHid } from "../../../utils/helper";
+import styles from "./ViewTableRow.module.css";
 
 /**
  * @file Row of the table view on herp-ui's TableRow (hover tint, the selected tint in selection mode):
- * one cell per column, rendered through the column's display widget. A double-click opens the
- * first row action in the tab; a Cmd/Ctrl-click or a middle click opens it in a new tab.
+ * one cell per column, rendered through the column's display widget. A click opens the first row
+ * action in the tab (designer, 2026-11-17; a Cmd/Ctrl-click or a middle click in a new tab); the row
+ * actions sit in the ⋮ menu at the row's end (`ViewKanbanItemActions`).
  */
 
 type Column = IViewTable["columns"][number];
@@ -114,8 +116,8 @@ function ViewTableRow(props: Props) {
     const resolveEntityKey = (fieldName: string): string => entityKeyByName.get(fieldName) ?? fieldName;
 
     // Selection mode: a row click toggles the entry (the control does too), a
-    // double-click selects and applies it (picker). Otherwise a double-click
-    // runs the first row action; a Cmd/Ctrl-click or a middle click opens it in a new tab.
+    // double-click selects and applies it (picker). Otherwise a click runs the
+    // first row action; a Cmd/Ctrl-click or a middle click opens it in a new tab.
     const firstAction = table.rowActions?.[0];
     const openInNewTabOnClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>): boolean => {
         if (!firstAction || selection.active || !isNewTabClick(e) || !canOpenInNewTab(firstAction)) return false;
@@ -130,7 +132,8 @@ function ViewTableRow(props: Props) {
         if (e.detail === 1 && openInNewTabOnClick(e)) {
             return;
         }
-        if (e.detail === 2 && firstAction && !isNewTabClick(e)) {
+        // A click on the row opens it with the first row action (designer, 2026-11-17).
+        if (e.detail === 1 && firstAction && !isNewTabClick(e)) {
             go(firstAction, row as { _hid: string });
         }
     }
@@ -148,6 +151,7 @@ function ViewTableRow(props: Props) {
 
                     <TableRow
                         hover
+                        className={firstAction && !selection.active ? styles.opens : undefined}
                         selected={selection.active && isSelected}
                         tabIndex={-1}
                         onClick={onClick}
@@ -195,7 +199,7 @@ function ViewTableRow(props: Props) {
                         })}
 
                         {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell size="small" align="right">
-                        <ViewTableRowActions
+                        <ViewKanbanItemActions
                                 actions={table.rowActions}
                                 item={row}
                         />
