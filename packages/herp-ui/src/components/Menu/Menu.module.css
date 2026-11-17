@@ -3,6 +3,7 @@
  * popup token wide, scrolling within the available height; items of 36px in the body text style,
  * inset 4px with 4px corners, highlighted (keyboard or pointer, Base UI's `data-highlighted`) in the
  * hover colour, `data-selected` in the readable blue on its tint. It fades and scales in and out.
+ * A switch item ends with the Switch's track and thumb (same tokens), pushed to the row's end.
  */
 @layer herp.components {
     .positioner {
@@ -76,13 +77,51 @@
         cursor: default;
     }
 
+    .switchTrack {
+        position: relative;
+        box-sizing: border-box;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        width: var(--herp-size-switch-width);
+        height: var(--herp-size-switch-height);
+        margin-left: auto;
+        border-radius: var(--herp-radius-pill);
+        background-color: var(--herp-color-border-control);
+        transition: background-color 120ms ease-out;
+    }
+
+    .switchTrack[data-checked] {
+        background-color: var(--herp-color-primary-text);
+    }
+
+    .switchThumb {
+        width: var(--herp-size-switch-thumb);
+        height: var(--herp-size-switch-thumb);
+        border-radius: var(--herp-radius-round);
+        background-color: var(--herp-color-surface);
+        box-shadow: var(--herp-elevation-1);
+        transform: translateX(calc((var(--herp-size-switch-height) - var(--herp-size-switch-thumb)) / 2));
+        transition: transform 120ms ease-out;
+    }
+
+    .switchThumb[data-checked] {
+        transform: translateX(calc(var(--herp-size-switch-width) - var(--herp-size-switch-thumb) - (var(--herp-size-switch-height) - var(--herp-size-switch-thumb)) / 2));
+    }
+
+    .item[data-disabled] .switchTrack {
+        opacity: 0.45;
+    }
+
     /* A Divider between items keeps a little air above and below. */
     .popup > [role="separator"] {
         margin: var(--herp-space-0-5) 0;
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .popup {
+        .popup,
+        .switchTrack,
+        .switchThumb {
             transition: none;
         }
     }

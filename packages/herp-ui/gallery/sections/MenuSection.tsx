@@ -1,12 +1,13 @@
 import * as React from "react";
-import { Avatar, Button, Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Popover, Stack, Switch, Text, Tooltip } from "../../src";
+import { Avatar, Button, Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSwitchItem, Popover, Stack, Switch, Text, Tooltip } from "../../src";
 import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./MenuSection.module.css";
 
 /**
  * @file Gallery section of the herp-ui Menu and Popover in MUI's controlled shape (`open`, `anchorEl`,
  * `onClose`): an actions menu with icons, a divider, a disabled and a link item; a tenant menu with
- * the current choice selected; the user menu; and a Popover with free content. Open them with a click.
+ * the current choice selected; the user menu with MenuSwitchItems (dark mode, a disabled one); and a
+ * Popover with free content. Open them with a click.
  */
 
 /** State and handlers of one menu or popover, in MUI's anchorEl pattern. */
@@ -79,11 +80,14 @@ function UserMenuTile() {
                     <ListItemIcon><Icon name="person_outline" size="md" /></ListItemIcon>
                     <ListItemText primary="Johannes Hoffmann" secondary="Profile" />
                 </MenuItem>
-                <MenuItem keepOpen onClick={() => setDark(!dark)}>
+                <MenuSwitchItem checked={dark} onCheckedChange={setDark}>
                     <ListItemIcon><Icon name="dark_mode" size="md" /></ListItemIcon>
                     <ListItemText>Dark mode</ListItemText>
-                    <Text variant="caption" color="muted" component="span">{dark ? "On" : "Off"}</Text>
-                </MenuItem>
+                </MenuSwitchItem>
+                <MenuSwitchItem checked={false} onCheckedChange={() => undefined} disabled>
+                    <ListItemIcon><Icon name="notifications_active" size="md" /></ListItemIcon>
+                    <ListItemText primary="Browser notifications" secondary="Not supported here" />
+                </MenuSwitchItem>
                 <Divider />
                 <MenuItem>
                     <ListItemIcon><Icon name="logout" size="md" /></ListItemIcon>

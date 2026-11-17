@@ -10,7 +10,9 @@ import styles from "./Menu.module.css";
  * Base UI brings keyboard navigation, typeahead, focus return and closing on outside press or
  * Escape. MenuItem takes `onClick`, `disabled`, `selected` and `href` (a link item); put
  * ListItemIcon / ListItemText inside for icon rows, as in MUI. Items are actions, so their corners
- * are the 4px of buttons; `selected` uses the kit's selected look.
+ * are the 4px of buttons; `selected` uses the kit's selected look. MenuSwitchItem is an on / off
+ * setting inside a menu (Base UI CheckboxItem, role menuitemcheckbox): the whole row toggles, a switch
+ * track at its end shows the state, and the menu stays open (a departure from MUI, see PROTOCOL.md).
  */
 
 export interface MenuProps {
@@ -114,3 +116,38 @@ export const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function
 });
 
 MenuItem.displayName = "MenuItem";
+
+export interface MenuSwitchItemProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onChange"> {
+    /** Whether the setting is on. */
+    checked: boolean;
+    /** Called with the new state when the row is chosen (click, Enter or Space). */
+    onCheckedChange: (checked: boolean) => void;
+    /** Greys the item out and skips it in keyboard navigation. */
+    disabled?: boolean;
+    /** Text for typeahead when the content is not plain text. */
+    label?: string;
+    className?: string;
+}
+
+export const MenuSwitchItem = React.forwardRef<HTMLDivElement, MenuSwitchItemProps>(function MenuSwitchItem(props, ref) {
+    const { checked, onCheckedChange, disabled = false, label, className, children, ...itemProps } = props;
+    return (
+        <BaseMenu.CheckboxItem
+            {...itemProps}
+            ref={ref}
+            className={cx(styles.item, className)}
+            checked={checked}
+            onCheckedChange={(next: boolean) => onCheckedChange(next)}
+            disabled={disabled}
+            label={label}
+        >
+            {children}
+            {/* The state as a switch track; the row carries the role and the checked state. */}
+            <span className={styles.switchTrack} data-checked={checked ? "" : undefined} aria-hidden="true">
+                <span className={styles.switchThumb} data-checked={checked ? "" : undefined} />
+            </span>
+        </BaseMenu.CheckboxItem>
+    );
+});
+
+MenuSwitchItem.displayName = "MenuSwitchItem";
