@@ -14,12 +14,26 @@ export {
     type ActivityGroupProps,
     type ActivityItemProps,
 } from "./components/Activity/Activity";
+export { Alert, AlertTitle, type AlertProps, type AlertSeverity, type AlertTitleProps } from "./components/Alert/Alert";
 export { Autocomplete, type AutocompleteInputChangeReason, type AutocompleteProps } from "./components/Autocomplete/Autocomplete";
 export { Avatar, AvatarGroup, type AvatarGroupProps, type AvatarProps } from "./components/Avatar/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export { Breadcrumbs, type BreadcrumbsProps } from "./components/Breadcrumbs/Breadcrumbs";
 export { Chip, StatusChip, type ChipProps, type StatusChipProps } from "./components/Chip/Chip";
 export { Collapse, type CollapseProps } from "./components/Collapse/Collapse";
+export {
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogContentText,
+    DialogTitle,
+    type DialogActionsProps,
+    type DialogCloseReason,
+    type DialogContentProps,
+    type DialogContentTextProps,
+    type DialogProps,
+    type DialogTitleProps,
+} from "./components/Dialog/Dialog";
 export { Divider, type DividerProps } from "./components/Divider/Divider";
 export {
     List,

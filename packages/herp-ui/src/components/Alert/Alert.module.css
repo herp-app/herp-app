@@ -1,0 +1,85 @@
+/**
+ * @file Styles of the herp-ui Alert: a row of icon, message and action with 4px corners; the
+ * severity (`data-severity`) sets the ground, the text and the icon colour, the `outlined` variant
+ * (`data-variant`) swaps the ground for a 1px border in the icon colour. The message is body text,
+ * the title bodyStrong. The icon and the action keep to the first line.
+ */
+@layer herp.components {
+    .root {
+        --alert-tint: var(--herp-color-severity-success-tint);
+        --alert-text: var(--herp-color-severity-success-text);
+        --alert-icon: var(--herp-color-severity-success-icon);
+
+        box-sizing: border-box;
+        display: flex;
+        align-items: flex-start;
+        gap: var(--herp-space-1-5);
+        margin: 0;
+        padding: var(--herp-space-0-5) var(--herp-space-2);
+        border: 1px solid transparent;
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--alert-tint);
+        color: var(--alert-text);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+
+    .root[data-severity="info"] {
+        --alert-tint: var(--herp-color-severity-info-tint);
+        --alert-text: var(--herp-color-severity-info-text);
+        --alert-icon: var(--herp-color-severity-info-icon);
+    }
+
+    .root[data-severity="warning"] {
+        --alert-tint: var(--herp-color-severity-warning-tint);
+        --alert-text: var(--herp-color-severity-warning-text);
+        --alert-icon: var(--herp-color-severity-warning-icon);
+    }
+
+    .root[data-severity="error"] {
+        --alert-tint: var(--herp-color-severity-error-tint);
+        --alert-text: var(--herp-color-severity-error-text);
+        --alert-icon: var(--herp-color-severity-error-icon);
+    }
+
+    .root[data-variant="outlined"] {
+        border-color: var(--alert-icon);
+        background-color: transparent;
+    }
+
+    /* Icon, message and action share the 32px first line, so a one-line alert is as high as a row. */
+    .icon {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        min-height: var(--herp-size-row);
+        color: var(--alert-icon);
+    }
+
+    .message {
+        flex: 1;
+        min-width: 0;
+        padding: var(--herp-space-0-5) 0;
+        overflow-wrap: anywhere;
+    }
+
+    .action {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: var(--herp-space-1);
+        min-height: var(--herp-size-row);
+        margin-right: calc(-1 * var(--herp-space-1));
+    }
+
+    .title {
+        margin: 0 0 var(--herp-space-0-5);
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    }
+}
