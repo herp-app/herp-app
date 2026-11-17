@@ -17,6 +17,7 @@ import { PageHeaderSection } from "./PageHeaderSection";
 import { PresenceProposalSection } from "./PresenceProposalSection";
 import { SelectSection } from "./SelectSection";
 import { SwitchSection } from "./SwitchSection";
+import { TabsSection } from "./TabsSection";
 import { TextFieldSection } from "./TextFieldSection";
 import { TextSection } from "./TextSection";
 import { TokensSection } from "./TokensSection";
@@ -57,6 +58,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "menu", title: "Menu & Popover", component: MenuSection },
     { id: "alert", title: "Alert", component: AlertSection },
     { id: "dialog", title: "Dialog", component: DialogSection },
+    { id: "tabs", title: "Tabs", component: TabsSection },
     { id: "list", title: "List & Collapse", component: ListSection },
     { id: "page-header", title: "PageHeader & more", component: PageHeaderSection },
     { id: "chip", title: "Chip", component: ChipSection },

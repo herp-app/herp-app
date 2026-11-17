@@ -366,7 +366,7 @@ the sweep starts once all of them are covered.
 | ContextMenu | Base UI ContextMenu | open | |
 | Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
 | Drawer | Base UI Drawer | open | |
-| Tabs | Base UI Tabs | open | |
+| Tabs | Base UI Tabs | **done**: Tabs + Tab (bar alone), TabContext + TabList + TabPanel (linked panels), icons start/top or alone, `scrollable` / `fullWidth`, vertical | |
 | Accordion / Collapse | Base UI Accordion, Collapsible | Collapse **done** (`in`); Accordion open | |
 | Toast | Base UI Toast | open | |
 | Progress / Spinner | Base UI Progress (spinner: CSS) | open | |
