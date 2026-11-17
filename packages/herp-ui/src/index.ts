@@ -57,6 +57,19 @@ export { SidebarRail, type SidebarRailProps, type SidebarRailSection } from "./c
 export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Switch, type SwitchProps } from "./components/Switch/Switch";
+export {
+    Tab,
+    TabContext,
+    TabList,
+    TabPanel,
+    Tabs,
+    type TabContextProps,
+    type TabListProps,
+    type TabPanelProps,
+    type TabProps,
+    type TabsProps,
+    type TabValue,
+} from "./components/Tabs/Tabs";
 export { ACCENT_ALIASES, ACCENT_COLORS, resolveAccentColor, type AccentColor } from "./utils/accent";
 export { contrastTextColor, parseHexColor, tintColor } from "./utils/color";
 export { Button, type ButtonProps } from "./components/Button/Button";
