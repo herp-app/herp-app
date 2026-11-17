@@ -11,11 +11,9 @@ export type { HerpTokens, TokenGroup } from "./tokens/tokens";
 export {
     ActivityGroup,
     ActivityItem,
-    ActivityRail,
     type ActivityGroupProps,
     type ActivityItemProps,
-    type ActivityRailProps,
-} from "./components/ActivityRail/ActivityRail";
+} from "./components/Activity/Activity";
 export { Autocomplete, type AutocompleteInputChangeReason, type AutocompleteProps } from "./components/Autocomplete/Autocomplete";
 export { Avatar, AvatarGroup, type AvatarGroupProps, type AvatarProps } from "./components/Avatar/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
@@ -41,6 +39,7 @@ export { Menu, MenuItem, type MenuItemProps, type MenuProps } from "./components
 export { PageHeader, type PageHeaderProps } from "./components/PageHeader/PageHeader";
 export { Popover, type PopoverProps } from "./components/Popover/Popover";
 export { SectionCard, type SectionCardProps } from "./components/SectionCard/SectionCard";
+export { SidebarRail, type SidebarRailProps, type SidebarRailSection } from "./components/SidebarRail/SidebarRail";
 export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Switch, type SwitchProps } from "./components/Switch/Switch";

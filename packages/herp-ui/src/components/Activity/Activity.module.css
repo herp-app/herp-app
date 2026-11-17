@@ -1,89 +1,9 @@
 /**
- * @file Styles of the herp-ui ActivityRail: a full-height paper column with a 1px divider on its left;
- * a 40px header (16px muted icon, title in bodyStrong, count in caption, buttons), a body that scrolls
- * on its own, a footer in caption with a divider above. Collapsed (`data-collapsed`) it is a 48px
- * strip, centred, the section icon in a 32px box with its count badge on the box's corner, below the
- * expand button. Groups start with a label-style heading; an item is a 28px icon circle beside the
- * body text and a caption meta line.
+ * @file Styles of the herp-ui ActivityGroup and ActivityItem: a group starts with a label-style
+ * heading over a plain list; an item is a 28px icon circle beside the body text and a caption meta
+ * line.
  */
 @layer herp.components {
-    .root {
-        box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        min-width: 0;
-        min-height: 0;
-        margin: 0;
-        border-left: 1px solid var(--herp-color-divider);
-        background-color: var(--herp-color-surface-paper);
-        color: var(--herp-color-text);
-        font-family: var(--herp-font-sans);
-    }
-
-    .root[data-collapsed] {
-        align-items: center;
-        gap: var(--herp-space-1);
-        width: var(--herp-size-rail-collapsed);
-        padding-top: var(--herp-space-0-5);
-    }
-
-    .header {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        gap: var(--herp-space-1);
-        min-height: var(--herp-size-control-height-large);
-        padding: 0 var(--herp-space-0-5) 0 var(--herp-space-2);
-        border-bottom: 1px solid var(--herp-color-divider);
-    }
-
-    .icon {
-        color: var(--herp-color-text-muted);
-    }
-
-    .title {
-        flex: 1;
-        min-width: 0;
-        margin: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-size: var(--herp-text-body-strong-size);
-        line-height: var(--herp-text-body-strong-line-height);
-        font-weight: var(--herp-text-body-strong-weight);
-        letter-spacing: var(--herp-text-body-strong-letter-spacing);
-    }
-
-    .count,
-    .itemMeta,
-    .footer {
-        color: var(--herp-color-text-muted);
-        font-size: var(--herp-text-caption-size);
-        line-height: var(--herp-text-caption-line-height);
-        font-weight: var(--herp-text-caption-weight);
-        letter-spacing: var(--herp-text-caption-letter-spacing);
-    }
-
-    .count {
-        flex-shrink: 0;
-    }
-
-    .body {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-    }
-
-    .footer {
-        display: flex;
-        flex-shrink: 0;
-        flex-direction: column;
-        gap: var(--herp-space-0-5);
-        padding: var(--herp-space-1) var(--herp-space-2) var(--herp-space-1-5);
-        border-top: 1px solid var(--herp-color-divider);
-    }
-
     .group {
         padding: 0 var(--herp-space-2);
     }
@@ -141,24 +61,11 @@
         letter-spacing: var(--herp-text-body-letter-spacing);
     }
 
-    /* A section of the collapsed strip: its icon, the count as a badge on it. */
-    .stripItem {
-        display: inline-flex;
-        margin-top: var(--herp-space-1);
-        border-radius: var(--herp-radius-pill);
-    }
-
-    .stripIcon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: var(--herp-size-row);
-        height: var(--herp-size-row);
+    .itemMeta {
         color: var(--herp-color-text-muted);
-    }
-
-    .stripItem:focus-visible {
-        outline: 2px solid var(--herp-color-focus-ring);
-        outline-offset: 2px;
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
     }
 }

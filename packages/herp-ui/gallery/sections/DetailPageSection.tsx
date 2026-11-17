@@ -2,7 +2,6 @@ import * as React from "react";
 import {
     ActivityGroup,
     ActivityItem,
-    ActivityRail,
     Avatar,
     Breadcrumbs,
     Button,
@@ -15,6 +14,7 @@ import {
     Link,
     PageHeader,
     SectionCard,
+    SidebarRail,
     Stack,
     StatusChip,
     Switch,
@@ -27,12 +27,13 @@ import styles from "./DetailPageSection.module.css";
 
 /**
  * @file Gallery section of the detail page parts (SectionCard, FieldRow, FactStrip / FactCell,
- * ActivityRail) put together as the variant page of the board "PROPOSED · Variant detail": header,
- * key-facts strip, three columns of section cards with label | value rows, the activity rail. A
- * switch flips the page into edit mode with the same layout (Improvement 15): the values become
- * inputs, locked facts keep their lock, a changed input shows its warning border. Values are the real record.
- * A second group shows the SectionCard on its own: the three yml variants, folding, and the yml's
- * toggle options (custom icons, a title that folds).
+ * SidebarRail) put together as the variant page of the board "PROPOSED · Variant detail": header,
+ * key-facts strip, three columns of section cards with label | value rows, and the SidebarRail with
+ * two sections (Activity, a sample Documents; only one open at a time), its collapsed strip and the
+ * created / updated footer. A switch flips the page into edit mode with the same layout
+ * (Improvement 15): the values become inputs, locked facts keep their lock, a changed input shows its
+ * warning border. Values are the real record. A second group shows the SectionCard on its own: the
+ * three yml variants, folding, and the yml's toggle options (custom icons, a title that folds).
  */
 
 interface Fact {
@@ -166,45 +167,67 @@ function RailSample() {
     const [collapsed, setCollapsed] = React.useState(false);
     const [filter, setFilter] = React.useState("all");
     const filters = [["all", "All"], ["comments", "Comments"], ["changes", "Changes"], ["usage", "Usage"]];
+    const activity = (
+        <>
+            <Stack spacing={1} className={styles.comment}>
+                <TextField label="Add a comment" multiline rows={3} placeholder="Write a note for the team. Type @ to mention someone." />
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Text variant="caption" color="muted" component="span">Markdown supported</Text>
+                    <Button variant="contained" size="small">Comment</Button>
+                </Stack>
+            </Stack>
+            <Stack direction="row" spacing={0.5} flexWrap="wrap" className={styles.filters}>
+                {filters.map(([id, label]) => (
+                    <Chip key={id} label={label} variant="outlined" selected={filter === id} onClick={() => setFilter(id)} />
+                ))}
+            </Stack>
+            <ActivityGroup label="October 2026">
+                <ActivityItem icon="sync" meta="19.10.2026, 12:54 · integrator.herp.app">Updated by the AvERP sync</ActivityItem>
+            </ActivityGroup>
+            <ActivityGroup label="September 2026">
+                <ActivityItem icon="shopping_cart" meta="21.09.2026, 10:35">Order position: 6 pieces <Link href="#detail" underline="hover">Order 263943364</Link></ActivityItem>
+                <ActivityItem icon="add" meta="21.09.2026, 00:00 · [User name]">Variant created</ActivityItem>
+            </ActivityGroup>
+        </>
+    );
     return (
         <div className={collapsed ? styles.railCollapsed : styles.rail}>
-            <ActivityRail
-                title="Activity"
-                count={3}
-                countLabel="3 events"
+            <SidebarRail
                 collapsed={collapsed}
                 onCollapse={setCollapsed}
-                collapseLabel="Hide activity"
-                expandLabel="Show activity"
-                actions={<Tooltip title="Newest first"><IconButton size="small"><Icon name="swap_vert" size="sm" /></IconButton></Tooltip>}
+                collapseLabel="Hide sidebar"
+                expandLabel="Show sidebar"
+                sections={[
+                    {
+                        id: "activity",
+                        title: "Activity",
+                        icon: "history",
+                        count: 3,
+                        countLabel: "3 events",
+                        actions: <Tooltip title="Newest first"><IconButton size="small"><Icon name="swap_vert" size="sm" /></IconButton></Tooltip>,
+                        children: activity,
+                    },
+                    {
+                        // A sample second section: only one section is open at a time.
+                        id: "documents",
+                        title: "Documents",
+                        icon: "attach_file",
+                        count: 2,
+                        children: (
+                            <ActivityGroup label="Files">
+                                <ActivityItem icon="picture_as_pdf" meta="12.10.2026 · 2.4 MB">Artwork_v3.pdf</ActivityItem>
+                                <ActivityItem icon="image" meta="21.09.2026 · 640 KB">Preview.png</ActivityItem>
+                            </ActivityGroup>
+                        ),
+                    },
+                ]}
                 footer={
                     <>
                         <span>Updated 19.10.2026, 12:54 · integrator.herp.app</span>
                         <span>Created 21.09.2026, 00:00 · [User name]</span>
-                        <span>Protected from sync: No</span>
                     </>
                 }
-            >
-                <Stack spacing={1} className={styles.comment}>
-                    <TextField label="Add a comment" multiline rows={3} placeholder="Write a note for the team. Type @ to mention someone." />
-                    <Stack direction="row" justifyContent="space-between" alignItems="center">
-                        <Text variant="caption" color="muted" component="span">Markdown supported</Text>
-                        <Button variant="contained" size="small">Comment</Button>
-                    </Stack>
-                </Stack>
-                <Stack direction="row" spacing={0.5} flexWrap="wrap" className={styles.filters}>
-                    {filters.map(([id, label]) => (
-                        <Chip key={id} label={label} variant="outlined" selected={filter === id} onClick={() => setFilter(id)} />
-                    ))}
-                </Stack>
-                <ActivityGroup label="October 2026">
-                    <ActivityItem icon="sync" meta="19.10.2026, 12:54 · integrator.herp.app">Updated by the AvERP sync</ActivityItem>
-                </ActivityGroup>
-                <ActivityGroup label="September 2026">
-                    <ActivityItem icon="shopping_cart" meta="21.09.2026, 10:35">Order position: 6 pieces <Link href="#detail" underline="hover">Order 263943364</Link></ActivityItem>
-                    <ActivityItem icon="add" meta="21.09.2026, 00:00 · [User name]">Variant created</ActivityItem>
-                </ActivityGroup>
-            </ActivityRail>
+            />
         </div>
     );
 }
