@@ -9,9 +9,12 @@ import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
 import { useKanbanDndState } from "./KanbanDndContext";
 import { getHid } from "../../../utils/helper";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
+import { canOpenInNewTab, isNewTabClick, preventMiddleScroll } from "../../../app/tabs/newTabClick";
 
 /**
- * @file Card of the kanban view: one draggable item.
+ * @file Card of the kanban view: one draggable item. A click opens it in the edit sidebar; a
+ * Cmd/Ctrl-click or middle click opens its first item action in a new tab.
  */
 
 
@@ -30,6 +33,16 @@ export default function ViewKanbanCard(props: Props) {
     const configuration = useAtomValue(viewConfigAtom);
     const hid = getHid(item._hid);
     const isSelected = selection.isSelected(hid);
+    const { openInNewTab } = useTabNavigate();
+    const firstAction = configuration.viewType.kanban?.itemActions?.[0];
+    const newTabActive = !selection.active && !!firstAction && canOpenInNewTab(firstAction);
+
+    const openFirstActionInNewTab = (e: React.MouseEvent): boolean => {
+        if (!newTabActive || !firstAction || !isNewTabClick(e)) return false;
+        e.stopPropagation();
+        openInNewTab(firstAction, { item: { _hid: hid } });
+        return true;
+    };
 
     // Normal mode: a click opens the card in the edit sidebar (one card at a
     // time, clicking it again closes). Selection mode ("Select multiple" or a
@@ -110,8 +123,11 @@ export default function ViewKanbanCard(props: Props) {
                 }}
                 onClick={(e) => {
                     e.stopPropagation();
+                    if (e.detail <= 1 && openFirstActionInNewTab(e)) return;
                     cardSelect(hid, e.detail);
                 }}
+                onAuxClick={openFirstActionInNewTab}
+                onMouseDown={(e) => preventMiddleScroll(e, newTabActive)}
                 elevation={isSelected ? 8 : 1}
                 style={selection.active && isSelected ? { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main, #1976d2)" } : undefined}
             >

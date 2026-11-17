@@ -1,13 +1,15 @@
 import type { IMenu, IValues, IViewTable } from "herp-types";
 import { Button, Icon, IconButton, Tooltip } from "herp-ui";
 import MenuAction from "../../menus/MenuAction";
+import ActionTooltipTitle from "../../menus/ActionTooltipTitle";
+import { canOpenInNewTab } from "../../../app/tabs/newTabClick";
 import { useT } from "../../translation/Translation";
 import styles from "./ViewTableRowActions.module.css";
 
 /**
  * @file The row actions of the table view (designer's table board): an action with an icon is a
  * round 36px IconButton named and tooltipped by its label, one without a small text Button; side by
- * side, right-aligned.
+ * side, right-aligned. An action that opens a page adds the new-tab shortcut to its tooltip.
  */
 
 type Props = {
@@ -45,15 +47,18 @@ const RowActionButton = (props: RowActionButtonProps) => {
     const t = useT();
     const {action, item} = props;
     const label = t(action.label);
+    const newTab = canOpenInNewTab(action);
 
     return <MenuAction
             menu={action}
             item={item}
         >
             {action.icon
-                ? <Tooltip title={label}>
+                ? <Tooltip title={<ActionTooltipTitle label={label} newTab={newTab} />}>
                     <IconButton aria-label={label}><Icon name={action.icon} size="md" /></IconButton>
                 </Tooltip>
-                : <Button size="small">{label}</Button>}
+                : newTab
+                    ? <Tooltip title={<ActionTooltipTitle newTab />}><Button size="small">{label}</Button></Tooltip>
+                    : <Button size="small">{label}</Button>}
         </MenuAction>;
 }
