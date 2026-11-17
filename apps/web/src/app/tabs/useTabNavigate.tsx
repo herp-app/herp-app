@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, useTabById, useTabId, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
-import { isDirectChildMenu } from "./menuHierarchy";
+import { isChildOfMenu } from "./menuHierarchy";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
 import { personaAtom } from "../AppContext";
 import { menusAtom } from "../../components/menus/MenuContext";
@@ -19,7 +19,8 @@ import { ContentNavigationContext } from "../navigation/ContentNavigationContext
  * tab or a split pane (`go`, `goToContent`), with the before-navigate hooks of open tabs.
  * `goToContent` defers to a ContentNavigationContext override when one is mounted. Whether `go`
  * pushes or replaces the nav stack is judged by the parent's hid (see menuHierarchy), so a
- * populated parent of a view's row action pushes as the bare hid of the menu list does.
+ * populated parent of a view's row action pushes as the bare hid of the menu list does, and a
+ * menu showing the same list as the parent counts as the parent.
  */
 
 /**
@@ -96,7 +97,7 @@ export default function useTabNavigate() {
 
                 // Check if target is a descendant of current menu (push)
                 const currentMenuHid = rawTab ? getTabMenuHid(rawTab) : null;
-                const shouldPush = currentMenuHid ? isDirectChildMenu(menu, currentMenuHid) : false;
+                const shouldPush = currentMenuHid ? isChildOfMenu(menu, currentMenuHid, allMenus) : false;
 
                 dispatch({
                     type: "TAB_NAVIGATE",
@@ -131,7 +132,7 @@ export default function useTabNavigate() {
 
                 // Check if target is a descendant of current menu (push)
                 const currentMenuHid = rawTab ? getTabMenuHid(rawTab) : null;
-                const shouldPush = currentMenuHid ? isDirectChildMenu(menu, currentMenuHid) : false;
+                const shouldPush = currentMenuHid ? isChildOfMenu(menu, currentMenuHid, allMenus) : false;
 
                 dispatch({
                     type: "TAB_NAVIGATE",
@@ -164,7 +165,7 @@ export default function useTabNavigate() {
 
                 // Check if target is a descendant of current menu (push)
                 const currentMenuHid = rawTab ? getTabMenuHid(rawTab) : null;
-                const shouldPush = currentMenuHid ? isDirectChildMenu(menu, currentMenuHid) : false;
+                const shouldPush = currentMenuHid ? isChildOfMenu(menu, currentMenuHid, allMenus) : false;
 
                 dispatch({
                     type: "TAB_NAVIGATE",
