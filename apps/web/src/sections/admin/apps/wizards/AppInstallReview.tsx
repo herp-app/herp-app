@@ -19,7 +19,8 @@ import { type ChangeMap, groupByBundle } from "./review/reviewConfiguration";
 /**
  * The review of an install or update: release notes, permissions, the ask to act as the user,
  * the public api, ports, sidecars, workflow nodes, configuration and migrations. The install and
- * the update wizard show the same review.
+ * the update wizard show the same review. Release notes come only with an update: they say what
+ * changed from the version before, and the core sends none for an install.
  *
  * A section the app delivers nothing for is left out, and an app that delivers nothing gets one
  * line that says so. Release notes count as something delivered.

@@ -6,7 +6,7 @@ import { useT } from "../../../../components/translation/Translation";
 import AppMarkdown from "./AppMarkdown";
 
 /**
- * @file The release notes of the versions a step covers (an install, an update, the core update)
+ * @file The release notes of the versions a step covers (an update of an app, the core update)
  * and of the running version on the page of an app. The markdown itself renders in AppMarkdown,
  * which keeps an app's text away from everything the rest of the ui understands.
  */
