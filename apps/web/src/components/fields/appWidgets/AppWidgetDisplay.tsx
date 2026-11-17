@@ -1,4 +1,4 @@
-import type { DisplayLabelMode, IFieldsDisplayWidgetProps } from "herp-types";
+import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IValues } from "herp-types";
 import { resolveLabelPlacement } from "herp-types/utils";
 import React, { Suspense, useMemo, useState } from "react";
 import { Skeleton } from "@mui/material";
@@ -16,6 +16,8 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "
  * falls back to the field's default display widget with a notice saying why when the app cannot
  * serve it. The type record's label-placement default applies here, because it is known only once
  * the record loads (re-provided as the field's resolved placement through `FieldPresentationScope`).
+ * A fallback that takes over after a failed load renders inside the host's label, so it draws none
+ * of its own (no doubled label).
  */
 
 type Props = IFieldsDisplayWidgetProps<unknown>;
@@ -44,6 +46,15 @@ export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }
     const { hid, loader = loadAppWidgetModule, ...widgetProps } = props;
     const { record, loading } = useAppWidgetType(hid);
     const Fallback = useMemo(() => resolveDefaultDisplayWidget(widgetProps.field), [widgetProps.field]);
+    // The fallback inside the host's FieldDisplayLabel (after a failed load): its own label off.
+    const FallbackInLabel = useMemo(() => {
+        const Unlabelled = (inner: Props) => {
+            const configuration = (inner.widget?.configuration ?? {}) as IValues;
+            const unlabelled: IValues = { _hid: "", ...(inner.widget ?? {}), configuration: { ...configuration, displayLabel: "disable" } };
+            return <Fallback {...inner} widget={unlabelled} />;
+        };
+        return Unlabelled;
+    }, [Fallback]);
     const source = record?.source;
     // Keyed by url so an error for a previous source never shows for the current one.
     const [loadError, setLoadError] = useState<{ url: string; error: AppWidgetLoadError } | null>(null);
@@ -68,9 +79,9 @@ export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }
             .then((loaded) => ({ default: loaded.Component }))
             .catch((error: unknown) => {
                 setLoadError({ url, error: toLoadError(error) });
-                return { default: Fallback };
+                return { default: FallbackInLabel };
             }));
-    }, [source?.url, source?.export, source?.available, loader, Fallback]);
+    }, [source?.url, source?.export, source?.available, loader, FallbackInLabel]);
 
     if (loading) {
         return <Skeleton variant="text" />;
