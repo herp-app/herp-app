@@ -258,7 +258,7 @@ export default function FieldPermissionMatrix(props: Props) {
         </>;
     }
 
-    return <OutlinedFieldset label={label} required={!field.optional} error={!!error && errorShow}>
+    return <OutlinedFieldset variant="group" label={label} required={!field.optional} error={!!error && errorShow}>
         <HtmlComment text="Input Widget: FieldPermissionMatrix" />
 
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ my: 1 }}>

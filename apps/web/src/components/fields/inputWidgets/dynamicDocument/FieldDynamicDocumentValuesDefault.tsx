@@ -379,7 +379,7 @@ function FieldDynamicDocumentValuesDefault(
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-            <OutlinedFieldset
+            <OutlinedFieldset variant="group"
                 id={getHid(field._hid) || undefined}
                 error={showError}
                 required={!field.optional}

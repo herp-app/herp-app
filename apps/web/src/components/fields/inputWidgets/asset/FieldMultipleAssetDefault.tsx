@@ -93,7 +93,7 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
     const active = Object.entries(uploads);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <OutlinedFieldset id={getHid(field._hid)} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
+        <OutlinedFieldset variant="group" id={getHid(field._hid)} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }} onFocus={onFocus}>
                 {fieldValue.map((item, index) => (
                     <Box key={`${getHid(item)}-${index}`} sx={{ position: "relative" }}>

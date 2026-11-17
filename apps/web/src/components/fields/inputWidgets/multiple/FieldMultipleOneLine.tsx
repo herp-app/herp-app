@@ -121,7 +121,7 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
     }, [numberOfElements, field.items])
 
 
-    return <OutlinedFieldset
+    return <OutlinedFieldset variant="group"
             id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
