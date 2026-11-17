@@ -16,6 +16,7 @@ import { ListSection } from "./ListSection";
 import { MenuSection } from "./MenuSection";
 import { PageHeaderSection } from "./PageHeaderSection";
 import { PresenceProposalSection } from "./PresenceProposalSection";
+import { ProgressSection } from "./ProgressSection";
 import { SelectSection } from "./SelectSection";
 import { SwitchSection } from "./SwitchSection";
 import { TableSection } from "./TableSection";
@@ -60,6 +61,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "switch", title: "Switch", component: SwitchSection },
     { id: "menu", title: "Menu & Popover", component: MenuSection },
     { id: "alert", title: "Alert", component: AlertSection },
+    { id: "progress", title: "Progress", component: ProgressSection },
     { id: "dialog", title: "Dialog", component: DialogSection },
     { id: "tabs", title: "Tabs", component: TabsSection },
     { id: "table", title: "Table & Checkbox", component: TableSection },

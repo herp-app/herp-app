@@ -77,6 +77,9 @@ export const herpTokens = {
             switchThumbSmall: "12px",
             /** Checkbox box. */
             checkbox: "18px",
+            /** Height of a linear progress bar; diameter of the default circular progress. */
+            progressBar: "4px",
+            progressCircle: "40px",
             /** Small chip (status, roles); a medium chip uses the small control height. */
             chip: "24px",
             /** Detail pages: a label | value row, the narrowest key-facts cell, the collapsed activity rail,

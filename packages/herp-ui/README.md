@@ -370,7 +370,7 @@ the sweep starts once all of them are covered.
 | Tabs | Base UI Tabs | **done**: Tabs + Tab (bar alone), TabContext + TabList + TabPanel (linked panels), icons start/top or alone, `scrollable` / `fullWidth`, vertical | |
 | Accordion / Collapse | Base UI Accordion, Collapsible | Collapse **done** (`in`); Accordion open | |
 | Toast | Base UI Toast | open | |
-| Progress / Spinner | Base UI Progress (spinner: CSS) | open | |
+| Progress / Spinner | Base UI Progress (spinner: CSS) | **done**: LinearProgress, CircularProgress (determinate / indeterminate, five colours, `size`); the Button keeps its own internal spinner | |
 | Skeleton | none | **done**: text, rectangular, rounded, circular | |
 | Badge | none | **done**: count, dot, `max`, three colours | |
 | Alert | none (`role="alert"` / `status`) | **done**: four severities, `standard` / `outlined`, AlertTitle, `icon`, `action`, `onClose` | |
