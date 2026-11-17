@@ -19,6 +19,7 @@ export { Autocomplete, type AutocompleteInputChangeReason, type AutocompleteProp
 export { Avatar, AvatarGroup, type AvatarGroupProps, type AvatarProps } from "./components/Avatar/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export { Breadcrumbs, type BreadcrumbsProps } from "./components/Breadcrumbs/Breadcrumbs";
+export { Checkbox, type CheckboxProps } from "./components/Checkbox/Checkbox";
 export { Chip, StatusChip, type ChipProps, type StatusChipProps } from "./components/Chip/Chip";
 export { Collapse, type CollapseProps } from "./components/Collapse/Collapse";
 export {
@@ -57,6 +58,22 @@ export { SidebarRail, type SidebarRailProps, type SidebarRailSection } from "./c
 export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Switch, type SwitchProps } from "./components/Switch/Switch";
+export {
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    TableSortLabel,
+    type TableCellProps,
+    type TableContainerProps,
+    type TableProps,
+    type TableRowProps,
+    type TableSectionProps,
+    type TableSortLabelProps,
+} from "./components/Table/Table";
+export { TablePagination, type TablePaginationButton, type TablePaginationProps } from "./components/Table/TablePagination";
 export {
     Tab,
     TabContext,
