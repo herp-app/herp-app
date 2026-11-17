@@ -1,10 +1,12 @@
 import type { ComponentType } from "react";
+import { AlertSection } from "./AlertSection";
 import { AutocompleteSection } from "./AutocompleteSection";
 import { AvatarSection } from "./AvatarSection";
 import { BadgeSection } from "./BadgeSection";
 import { ButtonSection } from "./ButtonSection";
 import { ChipSection } from "./ChipSection";
 import { DetailPageSection } from "./DetailPageSection";
+import { DialogSection } from "./DialogSection";
 import { IconButtonSection } from "./IconButtonSection";
 import { IconSection } from "./IconSection";
 import { LayoutSection } from "./LayoutSection";
@@ -53,6 +55,8 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "badge", title: "Badge", component: BadgeSection },
     { id: "switch", title: "Switch", component: SwitchSection },
     { id: "menu", title: "Menu & Popover", component: MenuSection },
+    { id: "alert", title: "Alert", component: AlertSection },
+    { id: "dialog", title: "Dialog", component: DialogSection },
     { id: "list", title: "List & Collapse", component: ListSection },
     { id: "page-header", title: "PageHeader & more", component: PageHeaderSection },
     { id: "chip", title: "Chip", component: ChipSection },

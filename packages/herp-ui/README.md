@@ -364,7 +364,7 @@ the sweep starts once all of them are covered.
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
 | Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link | |
 | ContextMenu | Base UI ContextMenu | open | |
-| Dialog | Base UI Dialog, AlertDialog | open | |
+| Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
 | Drawer | Base UI Drawer | open | |
 | Tabs | Base UI Tabs | open | |
 | Accordion / Collapse | Base UI Accordion, Collapsible | Collapse **done** (`in`); Accordion open | |
@@ -372,7 +372,7 @@ the sweep starts once all of them are covered.
 | Progress / Spinner | Base UI Progress (spinner: CSS) | open | |
 | Skeleton | none | **done**: text, rectangular, rounded, circular | |
 | Badge | none | **done**: count, dot, `max`, three colours | |
-| Alert | none (`role="alert"` / `status`) | open | |
+| Alert | none (`role="alert"` / `status`) | **done**: four severities, `standard` / `outlined`, AlertTitle, `icon`, `action`, `onClose` | |
 | Card / Surface | none | open | |
 | List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem, ListItemButton (button or link), ListItemIcon, ListItemText, ListSubheader | |
 | Divider | Base UI Separator | **done** | |
