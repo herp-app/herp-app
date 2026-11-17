@@ -39,6 +39,8 @@ apply on top of the endpoint's own check.
 - `GET /<prefix>/openapi.json`: the OpenAPI 3.1 document of the endpoints the caller may call.
 - **API Gateway → API Docs** in herp: Swagger UI with every enabled endpoint, served by the app
   itself (no external assets).
+- Both also list the file routes of herp (`POST /api/assets`, `GET /api/assets/{hid}/blob`). They
+  stay on the root of the host, not under the prefix.
 
 ## Development
 

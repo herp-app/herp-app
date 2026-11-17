@@ -12,7 +12,11 @@ import type { IEndpoint } from "./endpointRegistry.js";
  * calling user, after the caller check; `/api/openapi.json` documents what the caller may call
  * under the prefix the core names; the docs page and its document live on the ui side. Refusals of
  * the core keep their status, other failures become 502, and a missing user token is a 401.
+ * Both documents end with the file routes of herp, which stay on the root of the host.
  */
+
+/** The file routes of herp that every document lists after the endpoints. */
+const FILE_PATHS = ["/api/assets", "/api/assets/{hid}/blob"];
 
 const PAULA = "Content__system__users.6af3210e12a5b8a0c3e1f060";
 const SHOP = "Content__system__roles.6af3210e12a5b8a0c3e1f061";
@@ -146,7 +150,9 @@ describe("gateway routes", () => {
         expect(response.statusCode).toBe(200);
         const document = response.json();
         expect(document.servers).toEqual([{ url: "/shop" }]);
-        expect(Object.keys(document.paths)).toEqual(["/orders", "/orders/{hid}", "/checkout"]);
+        expect(Object.keys(document.paths)).toEqual(["/orders", "/orders/{hid}", "/checkout", ...FILE_PATHS]);
+        // The file routes of herp are not under the prefix: they keep the root of the host.
+        expect(document.paths["/api/assets"].servers).toEqual([expect.objectContaining({ url: "/" })]);
     });
 
     it("serves the docs page and the document of every endpoint on the ui side, pointing at the api", async () => {
@@ -156,7 +162,8 @@ describe("gateway routes", () => {
         expect(page.body).toContain("docs/assets/swagger-ui-bundle.js");
         const document = (await app.inject({ method: "GET", url: "/openapi.json", headers: { "x-forwarded-prefix": "/apps/gateway-herp-app/ui" } })).json();
         expect(document.servers).toEqual([{ url: "/apps/gateway-herp-app/api" }]);
-        expect(Object.keys(document.paths)).toEqual(["/orders", "/orders/{hid}", "/internal", "/internal/{hid}", "/checkout"]);
+        expect(Object.keys(document.paths)).toEqual(["/orders", "/orders/{hid}", "/internal", "/internal/{hid}", "/checkout", ...FILE_PATHS]);
+        expect(document.paths["/api/assets/{hid}/blob"].servers).toEqual([expect.objectContaining({ url: "/" })]);
         const script = await app.inject({ method: "GET", url: "/docs/assets/swagger-ui-bundle.js" });
         expect(script.statusCode).toBe(200);
         expect(script.headers["content-type"]).toContain("javascript");
