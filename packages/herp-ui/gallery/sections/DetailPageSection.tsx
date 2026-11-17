@@ -269,6 +269,160 @@ function SectionCardStates() {
     );
 }
 
+const CUSTOMER_COLUMNS: ReadonlyArray<ReadonlyArray<Section>> = [
+    [
+        { title: "General & contact", icon: "contact_page", fields: [
+            { label: "Phone", value: "+49 89 123456-0", kind: "text" },
+            { label: "E-mail", value: "purchasing@nordlicht.example", kind: "link" },
+            { label: "Website", kind: "empty" },
+        ] },
+    ],
+    [
+        { title: "Addresses", icon: "location_on", fields: [
+            { label: "Default shipping address", value: "Nordlicht Mobility, Musterstr. 12, 12345 Musterstadt", kind: "link" },
+            { label: "Default billing address", value: "Nordlicht Mobility, Postfach 1000, 12345 Musterstadt", kind: "link" },
+            { label: "Addresses", value: "2 addresses", kind: "text" },
+        ] },
+    ],
+    [
+        { title: "Article infos", icon: "inventory_2", fields: [
+            { label: "Customer article infos", kind: "empty" },
+        ] },
+    ],
+];
+
+const CUSTOMER_FACTS: ReadonlyArray<Fact> = [
+    { label: "Customer number", value: "00042" },
+    { label: "AvERP number", value: "100042" },
+    { label: "Tax scheme", value: "EU business (reverse charge)" },
+    { label: "VAT id", value: "ATU12345678" },
+];
+
+/** A record as a timeline entry: number and status (or title) on one line, chips, a few facts. */
+function CompactEntry({ number, status, statusColor, title, chips, facts }: {
+    number: string;
+    status?: string;
+    statusColor?: string;
+    title?: string;
+    chips?: ReadonlyArray<string>;
+    facts: ReadonlyArray<[string, React.ReactNode]>;
+}) {
+    return (
+        <Stack spacing={0.5} className={styles.entry}>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                <Text variant="bodyStrong" component="span">{number}</Text>
+                {status && <StatusChip label={status} color={statusColor} />}
+                {title && <Text component="span">{title}</Text>}
+            </Stack>
+            {chips && (
+                <Stack direction="row" spacing={0.5} flexWrap="wrap">
+                    {chips.map((chip) => <Chip key={chip} label={chip} variant="outlined" size="small" />)}
+                </Stack>
+            )}
+            {facts.map(([label, value], index) => (
+                <FieldRow key={label} label={label} disableDivider={index === 0}>{value}</FieldRow>
+            ))}
+        </Stack>
+    );
+}
+
+function CustomerRailSample() {
+    return (
+        <div className={styles.rail}>
+            <SidebarRail
+                sections={[
+                    {
+                        id: "activity",
+                        title: "Activity",
+                        icon: "history",
+                        count: 3,
+                        countLabel: "3 events",
+                        children: (
+                            <>
+                        <ActivityGroup label="November 2026">
+                            <ActivityItem icon="insert_drive_file" meta="12.11.2026, 14:02 · Max Muster">
+                                <Text variant="bodyStrong" component="span">Inquiry</Text>
+                                <CompactEntry
+                                    number="A-26-0412"
+                                    title="Labels for charging cables"
+                                    chips={["Urgent", "Sample"]}
+                                    facts={[["Responsible", <Stack key="user" direction="row" spacing={0.5} alignItems="center"><Avatar size="small">MM</Avatar><span>Max Muster</span></Stack>]]}
+                                />
+                            </ActivityItem>
+                        </ActivityGroup>
+                        <ActivityGroup label="August 2023">
+                            <ActivityItem icon="shopping_cart" meta="16.08.2023 · inquiry.herp.app">
+                                <Text variant="bodyStrong" component="span">Order</Text>
+                                <CompactEntry
+                                    number="24078362"
+                                    status="Done"
+                                    statusColor="green"
+                                    facts={[["Customer order no.", "4500123987"], ["Shipping date", "16.08.2023"]]}
+                                />
+                            </ActivityItem>
+                            <ActivityItem icon="shopping_cart" meta="02.08.2023 · inquiry.herp.app">
+                                <Text variant="bodyStrong" component="span">Order</Text>
+                                <CompactEntry number="24078301" status="On hold" statusColor="red" facts={[["Customer order no.", "4500123911"]]} />
+                            </ActivityItem>
+                        </ActivityGroup>
+                            </>
+                        ),
+                    },
+                ]}
+                footer={
+                    <>
+                        <span>Updated 12.11.2026, 14:30 · Max Muster</span>
+                        <span>Created 03.05.2024, 09:12 · integrator.herp.app</span>
+                    </>
+                }
+            />
+        </div>
+    );
+}
+
+function CustomerPageSample() {
+    return (
+        <TileGroup title="The customer page, built from the kit (same parts as the variant page)">
+            <div className={styles.page}>
+                <div className={styles.main}>
+                    <PageHeader
+                        breadcrumb={<Breadcrumbs aria-label="Breadcrumb"><Link href="#detail" color="muted" underline="hover">General</Link><Link href="#detail" color="muted" underline="hover">Customers</Link><span>Nordlicht Mobility</span></Breadcrumbs>}
+                        media={<Avatar size="large" variant="rounded"><Icon name="business" size="md" /></Avatar>}
+                        title="Nordlicht Mobility"
+                        meta={<StatusChip label="Company" color="indigo" />}
+                        actions={<Button variant="contained" startIcon={<Icon name="edit" size="md" />}>Edit</Button>}
+                    />
+                    <FactStrip>
+                        {CUSTOMER_FACTS.map((fact) => <FactCell key={fact.label} label={fact.label} value={fact.value} />)}
+                        <FactCell
+                            label="Customer manager"
+                            value={<Stack direction="row" spacing={0.5} alignItems="center"><Avatar size="small" color="teal">EB</Avatar><span>Erika Beispiel</span></Stack>}
+                        />
+                    </FactStrip>
+                    <div className={styles.columns}>
+                        {CUSTOMER_COLUMNS.map((sections, index) => (
+                            <Stack key={index} spacing={2}>
+                                {sections.map((section) => <SectionCardSample key={section.title} section={section} editing={false} showEmpty={false} />)}
+                            </Stack>
+                        ))}
+                    </div>
+                    <div className={styles.related}>
+                        <SectionCard icon="request_quote" title="Latest inquiries" collapsible collapseLabel="Collapse Latest inquiries" expandLabel="Expand Latest inquiries">
+                            <FieldRow label={<Link href="#detail" underline="hover">A-26-0412</Link>} disableDivider>Labels for charging cables</FieldRow>
+                            <FieldRow label={<Link href="#detail" underline="hover">A-26-0388</Link>}>Door signs, 3 sizes</FieldRow>
+                        </SectionCard>
+                        <SectionCard icon="receipt_long" title="Latest orders" collapsible collapseLabel="Collapse Latest orders" expandLabel="Expand Latest orders">
+                            <FieldRow label={<Link href="#detail" underline="hover">24078362</Link>} disableDivider><StatusChip label="Done" color="green" /></FieldRow>
+                            <FieldRow label={<Link href="#detail" underline="hover">24078301</Link>}><StatusChip label="On hold" color="red" /></FieldRow>
+                        </SectionCard>
+                    </div>
+                </div>
+                <CustomerRailSample />
+            </div>
+        </TileGroup>
+    );
+}
+
 export function DetailPageSection() {
     const [editing, setEditing] = React.useState(false);
     const [showEmpty, setShowEmpty] = React.useState(false);
@@ -342,6 +496,7 @@ export function DetailPageSection() {
                 <RailSample />
             </div>
         </TileGroup>
+        <CustomerPageSample />
         </>
     );
 }
