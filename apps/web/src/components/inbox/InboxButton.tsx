@@ -127,13 +127,13 @@ export default function InboxButton() {
                                             <Button
                                                 variant="outlined"
                                                 size="small"
-                                                aria-label={`${t("Open")}: ${task.title}`}
+                                                aria-label={`${t("Open task")}: ${task.title}`}
                                                 onClick={() => {
                                                     setActiveTask(task);
                                                     close();
                                                 }}
                                             >
-                                                <T>Open</T>
+                                                <T>Open task</T>
                                             </Button>
                                         }
                                     >

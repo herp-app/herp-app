@@ -233,7 +233,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             loading={saving}
             loadingPosition="start"
         >
-            {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
+            {isOutOfSync ? t("Reload required") : t("Save")}
         </LoadingButton>
             </span>
         </Tooltip>

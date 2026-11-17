@@ -103,7 +103,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
     /** What the closed suffix shows: the unit's symbol, falling back to its key. */
     const symbolOf = (key: string): string => {
         const symbol = unitField?.itemsMeta?.[key]?.symbol;
-        return typeof symbol === "string" ? symbol : key;
+        return typeof symbol === "string" ? t(symbol) : key;
     };
 
     /** Conversion factor to the dimension's base unit, from the list item. */
