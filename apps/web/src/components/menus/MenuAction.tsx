@@ -21,10 +21,14 @@ type Props = {
     menu: IMenu;
     beforeOnClick?: () => void;
     item?: IValues;
+    /** Render the delete confirmation here (default). False when the action
+     *  sits in a popup menu that closes on click: the menu's owner renders the
+     *  dialog outside the popup then, so it outlives the closed menu. */
+    withDeleteDialog?: boolean;
 }
 
 export default function MenuAction (props: Props) {
-    const { children, menu, beforeOnClick, item} = props;
+    const { children, menu, beforeOnClick, item, withDeleteDialog = true } = props;
     const { go, openInNewTab } = useTabNavigate();
 
     // Resolve the menu's prefill mapping (`{ field: <herp-expression> }`) against
@@ -115,6 +119,6 @@ export default function MenuAction (props: Props) {
         >
             {children}
         </div>
-        {menu.action.delete && <ActionDelete />}
+        {menu.action.delete && withDeleteDialog && <ActionDelete />}
     </>
 }
