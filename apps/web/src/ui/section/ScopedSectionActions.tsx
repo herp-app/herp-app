@@ -42,6 +42,8 @@ export function ScopedSectionActions({
                     flexWrap: 'wrap',
                     gap: 1,
                     minHeight: 40,
+                    // No actions portalled in: no empty 40px row above the embedded view.
+                    '&:empty': { minHeight: 0 },
                     ...(anchorSx ?? {}),
                 }}
             />
