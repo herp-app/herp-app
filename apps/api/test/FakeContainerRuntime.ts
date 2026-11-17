@@ -13,8 +13,9 @@ import AppError from "../src/system/apps/AppError.js";
  * way docker names it, and a path can be set to fail the whole read. Each container can hold a log
  * that is read with tail and since like docker reads it. Networks are created and removed like in
  * docker: a container cannot join or run in a missing network, and a network in use cannot be
- * removed. Only the shared networks (the one of the api) are there from the start. A container keeps
- * its labels and inspect reports them. {@link FakeContainerRuntime.resolveName} answers which running
+ * removed. Only the shared networks (the one of the api) are there from the start. A network keeps
+ * the labels it was created with. A container keeps its labels and inspect reports them, and like in
+ * docker two containers can not run under one name. {@link FakeContainerRuntime.resolveName} answers which running
  * containers a name reaches in a network, with the aliases of each network.
  */
 
@@ -152,7 +153,13 @@ export default class FakeContainerRuntime implements IContainerRuntime {
     /** Networks that exist without the core creating them, like the one the api shares with the apps. */
     public readonly sharedNetworks = new Set<string>(["herp"]);
 
-    public async ensureNetwork(name: string): Promise<void> {
+    /** The labels each network was created with, by name. A network without labels has no entry. */
+    public readonly networkLabels = new Map<string, Record<string, string>>();
+
+    public async ensureNetwork(name: string, labels?: Record<string, string>): Promise<void> {
+        if (!this.networks.has(name) && labels && Object.keys(labels).length) {
+            this.networkLabels.set(name, { ...labels });
+        }
         this.networks.add(name);
         this.calls.push({ op: "ensureNetwork", arg: name });
     }
@@ -165,6 +172,7 @@ export default class FakeContainerRuntime implements IContainerRuntime {
             throw new AppError("runtimeError", `Could not remove the network ${name}: it has active endpoints`);
         }
         this.networks.delete(name);
+        this.networkLabels.delete(name);
     }
 
     /**
@@ -203,6 +211,10 @@ export default class FakeContainerRuntime implements IContainerRuntime {
         if (missing) {
             throw new AppError("runtimeError", `Could not run ${spec.image}: network ${missing} not found`);
         }
+        // Like docker, two containers can not have one name.
+        if ([...this._containers.values()].some((container) => container.spec.name === spec.name)) {
+            throw new AppError("runtimeError", `Could not run ${spec.image}: Conflict. The container name "/${spec.name}" is already in use`);
+        }
         this._counter += 1;
         const containerId = `fake-container-${this._counter}`;
         this._containers.set(containerId, { spec, state: ContainerState.Running, address: spec.name });
@@ -218,6 +230,9 @@ export default class FakeContainerRuntime implements IContainerRuntime {
             throw new AppError("runtimeError", `No such container: ${sourceContainerId}`);
         }
 
+        if ([...this._containers.values()].some((container) => container.spec.name === overrides.name)) {
+            throw new AppError("runtimeError", `Could not run ${overrides.image} derived from ${sourceContainerId}: Conflict. The container name "/${overrides.name}" is already in use`);
+        }
         this._counter += 1;
         const containerId = `fake-container-${this._counter}`;
         const spec: ContainerSpec = {
@@ -227,6 +242,7 @@ export default class FakeContainerRuntime implements IContainerRuntime {
             env: { ...source.spec.env, ...overrides.env },
             ports: overrides.assumeIdentity ? source.spec.ports : undefined,
             configMount: source.spec.configMount,
+            ...(overrides.labels && Object.keys(overrides.labels).length ? { labels: { ...overrides.labels } } : {}),
         };
         this._containers.set(containerId, { spec, state: ContainerState.Running, address: overrides.name, command: overrides.command });
         this.calls.push({ op: "runFrom", arg: `${sourceContainerId}->${overrides.name}` });

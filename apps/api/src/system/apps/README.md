@@ -29,7 +29,7 @@ Two words come up everywhere:
 | `configuration/` | Checking and applying the configuration and migrations an app delivers. | `applyAppConfigurations.ts` |
 | `install/` | The install review, the install with its user step, and the uninstall. | `performInstall.ts` |
 | `update/` | Finding pending updates, the update review, the update with its candidate and swap. | `performUpdate.ts` |
-| `container/` | The container of a managed app: names, credentials, start, stop, redeploy, logs. | `runContainer.ts` |
+| `container/` | The container of a managed app: names (with the namespace of the instance), credentials, start, stop, redeploy, logs. | `runContainer.ts` |
 | `sidecars/` | Helper containers next to an app. | `sidecars.ts` |
 | `ingress/` | What is reachable from outside: published ports and the public api prefix. | `publishedPorts.ts` |
 | `runtime/` | The container runtime behind an interface: docker, or none. `image/` reads registries and image archives. | `ContainerRuntime.ts` |
@@ -59,5 +59,12 @@ Two words come up everywhere:
   travels may point at content (a spec in `model/AppSchema.spec.ts` checks it). A reference is only
   trusted when its asset is found. `package/ensureAppIcon.ts` brings a missing icon back at boot
   and when an external app registers: from the avatar of the app user, or from the package.
+- **Names on the docker host come from `container/containerNames.ts`.** The alias is the name of
+  an app inside this herp instance. The docker name is the alias with the prefix of
+  `containerRuntime.namespace`, when one is set, and the same goes for sidecars, candidates, the app
+  network and the named volumes. Never pass an alias to the runtime as a container name. A container
+  is removed by its name only through `container/ownContainers.ts`: with a namespace it must carry
+  the label `herp.instance` of this instance. So several herp instances can share one docker daemon.
+  By convention each instance also gets its own network (`containerRuntime.network: "<namespace>-apps"`).
 - **Tests** sit next to their file as `*.spec.ts`. The shared harness is `apps/api/test/appsHarness.ts`,
   the fake container runtime is `apps/api/test/FakeContainerRuntime.ts`.

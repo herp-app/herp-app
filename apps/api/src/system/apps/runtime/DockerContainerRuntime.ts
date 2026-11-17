@@ -345,9 +345,9 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         }
     }
 
-    public async ensureNetwork(name: string): Promise<void> {
+    public async ensureNetwork(name: string, labels?: Record<string, string>): Promise<void> {
         try {
-            await ensureDockerNetwork(this._docker, name);
+            await ensureDockerNetwork(this._docker, name, labels);
         } catch (error) {
             const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not create the network ${name}: ${message}`);

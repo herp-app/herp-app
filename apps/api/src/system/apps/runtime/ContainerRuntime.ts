@@ -12,8 +12,10 @@ import type { IContainerCloneOverrides } from "./containerClone.js";
  * backs the tests. Everything above this layer (AppService, routes, UI) is runtime-agnostic. A
  * runtime also reads the log of a container ({@link IContainerRuntime.logs}), and it creates and
  * removes the network an app shares with its sidecars. A container can carry labels: they tell the
- * sidecars of an app from containers others started under the same name. A container can answer to
- * more aliases in its main network, like the short name of a sidecar in the network of its app.
+ * sidecars of an app from containers others started under the same name, and the containers of
+ * this herp instance from the ones of another instance on the same docker host. A container can
+ * answer to more aliases in its main network, like the short name of a sidecar in the network of
+ * its app, or the alias of an app whose container name carries the prefix of a namespace.
  */
 
 /** Lifecycle state of a container, normalized across runtimes. Values are the plain strings a
@@ -195,9 +197,10 @@ export interface IContainerRuntime {
     inspect(containerId: string): Promise<ContainerInfo>;
     /**
      * Create a user-defined bridge network when it is not there yet. Safe to call again and again:
-     * the flows that need the network of an app call it every time they run.
+     * the flows that need the network of an app call it every time they run. The labels go on a
+     * network that is created by this call, like the one that names the herp instance.
      */
-    ensureNetwork(name: string): Promise<void>;
+    ensureNetwork(name: string, labels?: Record<string, string>): Promise<void>;
     /** Remove a network. A network that is already gone is no failure. Fails while a container is
      *  still in it. */
     removeNetwork(name: string): Promise<void>;

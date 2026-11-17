@@ -14,7 +14,8 @@ import { consoleWarn } from '../../utils/helper.js';
 import AppSettingsService from '../settings/AppSettingsService.js';
 import { announceAppState } from '../live/appState.js';
 import { appUserEmail } from '../model/appUser.js';
-import { candidateName } from '../container/containerNames.js';
+import { appCandidateContainerName, appContainerName } from '../container/containerNames.js';
+import { removeOwnContainerByName } from '../container/ownContainers.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
@@ -67,9 +68,10 @@ export async function performUninstall(service: AppService, id: string): Promise
             if (app.values.containerId) {
                 await service.containerRuntime.remove(String(app.values.containerId)).catch(() => undefined);
             }
-            // By name too, and the candidate leftover with it — whatever holds the alias goes.
-            await service.containerRuntime.remove(alias).catch(() => undefined);
-            await service.containerRuntime.remove(candidateName(alias)).catch(() => undefined);
+            // By name too, and the candidate leftover with it — whatever holds the name goes. With
+            // a namespace only a container of this herp instance goes.
+            await removeOwnContainerByName(service.containerRuntime, appContainerName(alias)).catch(() => undefined);
+            await removeOwnContainerByName(service.containerRuntime, appCandidateContainerName(alias)).catch(() => undefined);
             // After the app container: the network can only go once nothing is in it.
             await removeSidecars(service, app, (message) => run.log(appHid, message));
             run.log(appHid, 'The image stays on the docker host — remove it there if nothing else uses it.');

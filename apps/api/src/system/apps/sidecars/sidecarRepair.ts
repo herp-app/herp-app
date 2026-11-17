@@ -3,7 +3,7 @@ import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import { ContainerState } from '../runtime/ContainerRuntime.js';
 import { appAlias } from '../container/runContainer.js';
-import { appNetworkName, appVolumeName, sidecarContainerNames } from '../container/containerNames.js';
+import { appNetworkName, appVolumeName, instanceLabels, sidecarContainerNames } from '../container/containerNames.js';
 import { activeSidecars, inOrderOf, sidecarBlockOfRecord } from './sidecarBlock.js';
 import { SIDECAR_FAILED_STATUS, reportRecoveredSidecars } from './sidecarReport.js';
 import { removeOwnByName, runSidecarOfDeploy } from './runSidecar.js';
@@ -59,7 +59,7 @@ export async function ensureSidecarsPresent(
     if (!missing.length || !await agreed()) {
         return undefined;
     }
-    await service.containerRuntime.ensureNetwork(network);
+    await service.containerRuntime.ensureNetwork(network, instanceLabels());
     for (const sidecar of missing) {
         present.push(await runSidecarOfDeploy(service, app, sidecar, { network }));
     }

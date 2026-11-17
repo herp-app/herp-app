@@ -1,10 +1,10 @@
 import type { IAppManifestSidecar } from 'herp-types';
 import type App from '../model/App.js';
 import AppError from '../AppError.js';
-import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../../coreUpdate/coreBoot.js';
+import { coreCandidateContainerName, coreUpdaterContainerName } from '../../coreUpdate/coreBoot.js';
 import { internalApiAddress } from '../container/appCredentials.js';
 import { appAlias } from '../container/runContainer.js';
-import { sidecarContainerNames, withoutCandidateSuffix } from '../container/containerNames.js';
+import { appContainerName, dockerName, sidecarContainerNames, withoutCandidateSuffix } from '../container/containerNames.js';
 import type { ISidecarBlock } from './sidecarBlock.js';
 
 /**
@@ -30,6 +30,11 @@ import type { ISidecarBlock } from './sidecarBlock.js';
  *
  * `_HOST` stays the full container name `<alias>-<sidecar>`. It is exact for the candidate of an
  * update too: there it is `<alias>-<sidecar>-next`. The short name always means the live sidecar.
+ *
+ * With `containerRuntime.namespace` a container has two names: the name on the docker host with
+ * the prefix of the instance, and for an app also its alias. A container answers to both in its
+ * networks. So the set of used names holds both, and a new name is checked in both forms
+ * ({@link isNameInUse}). Without a namespace both forms are the same name.
  */
 
 /**
@@ -44,17 +49,17 @@ export function sidecarAliases(alias: string, sidecar: IAppManifestSidecar, cand
 }
 
 /**
- * Every container name the apps on this host may already use: their recorded host, their alias,
- * the names of their sidecars (with the candidates), and the fixed names of the core update.
- * `exceptAppHid` leaves one app out, the one that asks.
+ * Every container name the apps of this instance may already use: their recorded host, their
+ * alias, the docker name of their container, the docker names of their sidecars (with the
+ * candidates), and the names of the core update. `exceptAppHid` leaves one app out, the one that asks.
  */
 export function containerNamesInUse(apps: ReadonlyArray<App>, exceptAppHid?: string): Set<string> {
     const used = new Set<string>();
     // The core's own update runs under fixed container names. An app claiming one of them (or the
     // name whose "-next" is the core's candidate) would be removed mid-update.
-    used.add(CORE_UPDATER_CONTAINER);
-    used.add(withoutCandidateSuffix(CORE_CANDIDATE_CONTAINER));
-    used.add(CORE_CANDIDATE_CONTAINER);
+    used.add(coreUpdaterContainerName());
+    used.add(withoutCandidateSuffix(coreCandidateContainerName()));
+    used.add(coreCandidateContainerName());
     for (const app of apps) {
         if (exceptAppHid && app._hid.toString() === exceptAppHid) {
             continue;
@@ -65,12 +70,21 @@ export function containerNamesInUse(apps: ReadonlyArray<App>, exceptAppHid?: str
         const alias = app.values.managed ? appAlias(app) : String(app.values.alias ?? '');
         if (alias) {
             used.add(alias);
+            used.add(appContainerName(alias));
             for (const name of sidecarContainerNames(alias, app.values.sidecars)) {
                 used.add(name);
             }
         }
     }
     return used;
+}
+
+/**
+ * Whether a name inside this instance (like a new alias) is taken: as it is, or as the docker name
+ * it would get. `used` comes from {@link containerNamesInUse}.
+ */
+export function isNameInUse(used: ReadonlySet<string>, name: string): boolean {
+    return used.has(name) || used.has(dockerName(name));
 }
 
 /**

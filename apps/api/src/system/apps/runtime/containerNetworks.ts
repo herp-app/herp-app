@@ -71,9 +71,10 @@ export async function connectSpecNetworks(
 /**
  * Create a bridge network when it is missing. Not internal: a sidecar may need to reach out, and a
  * port of a sidecar can only be published from a network that is not internal. A create that
- * answers 409 lost a race with another flow that created the same network, which is fine.
+ * answers 409 lost a race with another flow that created the same network, which is fine. The
+ * labels go on a network that is created here. A network that is there already keeps its own.
  */
-export async function ensureDockerNetwork(docker: Docker, name: string): Promise<void> {
+export async function ensureDockerNetwork(docker: Docker, name: string, labels?: Record<string, string>): Promise<void> {
     try {
         await docker.getNetwork(name).inspect();
         return;
@@ -83,7 +84,8 @@ export async function ensureDockerNetwork(docker: Docker, name: string): Promise
         }
     }
     try {
-        await docker.createNetwork({ Name: name, Driver: "bridge", Internal: false });
+        const withLabels = labels && Object.keys(labels).length ? { Labels: labels } : {};
+        await docker.createNetwork({ Name: name, Driver: "bridge", Internal: false, ...withLabels });
     } catch (error) {
         if (dockerStatusCode(error) !== 409) {
             throw error;

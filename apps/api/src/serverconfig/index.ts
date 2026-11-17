@@ -113,6 +113,32 @@ export interface IContainerRuntimeConfiguration {
     provider: ContainerRuntimeProvider;
     /** Docker daemon socket path (provider `docker`). */
     socketPath?: string;
+    /**
+   * A name for this herp instance on the docker host. Set it when several herp instances share one
+   * docker daemon. Empty or missing (the default) means no namespace, and everything behaves as
+   * before this key existed.
+   *
+   * With a namespace everything the core creates on the docker host gets the prefix `<namespace>-`:
+   * the containers of the apps and their sidecars, update candidates, the network and the named
+   * volumes of an app, and the two containers of a core update. Inside the networks an app still
+   * answers to its alias. Each of these containers and networks also gets the label
+   * `herp.instance=<namespace>`, and the core only removes a container by its name when it carries
+   * that label. The folders of the apps move to `<appDataPath>/<namespace>/`.
+   *
+   * Only lowercase letters, digits and `-`, at most 24 characters, and it starts and ends with a
+   * letter or digit. Any other value stops the start with an error.
+   *
+   * Give each instance its own network too, by convention `network: "<namespace>-apps"`. Do not
+   * build the namespace from the cloud slug: a slug can change, a namespace must not. And do not
+   * pick a namespace that starts with the namespace of another instance plus `-`.
+   *
+   * Setting it on an instance that already runs apps: the next deploy of an app creates its
+   * containers under the new names, and the old ones go through the container ids on the record.
+   * Move the app folders from `<appDataPath>/` to `<appDataPath>/<namespace>/` before that start,
+   * or the apps are installed again at boot with new credentials. Data in named volumes of sidecars
+   * stays in the volumes with the old names.
+   */
+    namespace?: string;
     /** User-defined docker network the api shares with the app containers, so
    *  the api reaches them by container name and they self-register a reachable host. */
     network?: string;
@@ -311,7 +337,37 @@ export function getWriteEnsureMigrations(): boolean {
 
 export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
     const config = nconf.get("containerRuntime") ?? {};
-    return { provider: "none", socketPath: "/var/run/docker.sock", appDataPath: "data/apps", ...config };
+    const namespace = readContainerNamespace(config.namespace);
+    return { provider: "none", socketPath: "/var/run/docker.sock", appDataPath: "data/apps", ...config, namespace: namespace || undefined };
+}
+
+/** What a container namespace may look like: safe as the start of a docker name and of a folder name. */
+const CONTAINER_NAMESPACE_PATTERN = /^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$/;
+
+/**
+ * The namespace of this instance on the docker host, or an empty string when none is set (see
+ * `IContainerRuntimeConfiguration.namespace`). Read anew on every call. A value that is not valid
+ * throws: ignoring it would let this instance work on containers without its prefix.
+ */
+export function getContainerNamespace(): string {
+    const config: { namespace?: unknown } = nconf.get("containerRuntime") ?? {};
+    return readContainerNamespace(config.namespace);
+}
+
+/** Checks a configured namespace. Nothing, null and an empty string mean no namespace. */
+function readContainerNamespace(configured: unknown): string {
+    if (configured === undefined || configured === null || configured === "") {
+        return "";
+    }
+    const value = typeof configured === "number" ? String(configured) : configured;
+    if (typeof value !== "string" || !CONTAINER_NAMESPACE_PATTERN.test(value)) {
+        throw new Error(
+            `containerRuntime.namespace is ${JSON.stringify(configured)}, which is no valid namespace. `
+      + `Use lowercase letters, digits and "-", at most 24 characters, starting and ending with a letter or digit. `
+      + `Leave it empty for no namespace.`,
+        );
+    }
+    return value;
 }
 
 export function getBlobConfig(): IBlobConfiguration {

@@ -21,7 +21,7 @@
 
 export { sidecarBlockOfRecord, sidecarBlockOfInstallation, sameSidecarBlock, isSidecarEnabled, activeSidecars, pruneSidecarChoices, checkSidecarChoices, isOptionalSidecar, setSidecarChoices } from './sidecarBlock.js';
 export type { ISidecarBlock } from './sidecarBlock.js';
-export { sidecarAliases, containerNamesInUse, assertSidecarNamesFree, ALIAS_CLASH_ADVICE, assertNoSidecarNamedLikeAlias, assertSidecarNamesFreeOf, sidecarShortNamesInUse } from './sidecarNames.js';
+export { sidecarAliases, containerNamesInUse, isNameInUse, assertSidecarNamesFree, ALIAS_CLASH_ADVICE, assertNoSidecarNamedLikeAlias, assertSidecarNamesFreeOf, sidecarShortNamesInUse } from './sidecarNames.js';
 export { SIDECAR_FAILED_STATUS, sidecarFailedOnRecord, reportOptionalSidecar, reportSidecarRunsAgain } from './sidecarReport.js';
 export type { IOptionalSidecarReport } from './sidecarReport.js';
 export { SIDECAR_APP_LABEL, SIDECAR_NAME_LABEL, ensureSidecarImages } from './runSidecar.js';

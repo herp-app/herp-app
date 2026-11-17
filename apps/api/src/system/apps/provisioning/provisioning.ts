@@ -11,8 +11,8 @@ import type { IContainerRuntime } from '../runtime/ContainerRuntime.js';
 import { readFromImage } from '../package/installationSource.js';
 import { APP_NAME_PATTERN, MANIFEST_FILE } from 'herp-types/app';
 import { MANAGED_APP_PORT } from '../container/runContainer.js';
-import { assertNoSidecarNamedLikeAlias, assertSidecarNamesFreeOf, containerNamesInUse, sidecarShortNamesInUse } from '../sidecars/sidecars.js';
-import { isCandidateName, withoutCandidateSuffix } from '../container/containerNames.js';
+import { assertNoSidecarNamedLikeAlias, assertSidecarNamesFreeOf, containerNamesInUse, isNameInUse, sidecarShortNamesInUse } from '../sidecars/sidecars.js';
+import { appContainerName, isCandidateName, withoutCandidateSuffix } from '../container/containerNames.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
@@ -163,7 +163,7 @@ export default class AppProvisioning {
             if (isCandidateName(input.name)) {
                 throw new AppError('badData', `"${input.name}" cannot be an app alias — "-next" is reserved for update candidates.`);
             }
-            if (this._takenAliases().has(input.name)) {
+            if (isNameInUse(this._takenAliases(), input.name)) {
                 throw new AppError('badData', `The alias "${input.name}" is already in use by another app.`);
             }
         }
@@ -327,11 +327,11 @@ export default class AppProvisioning {
 
         const used = this._takenAliases();
 
-        if (!used.has(base)) {
+        if (!isNameInUse(used, base)) {
             return base;
         }
         let suffix = 2;
-        while (used.has(`${base}-${suffix}`)) {
+        while (isNameInUse(used, `${base}-${suffix}`)) {
             suffix += 1;
         }
         return `${base}-${suffix}`;
@@ -344,11 +344,14 @@ export default class AppProvisioning {
      * — for a managed app the alias, falling back to the name for records from before the field
      * existed, whose host is 'localhost' in dev mode and therefore says nothing — the sidecar
      * containers of the apps (see containerNamesInUse), and the aliases of adds still in flight.
+     * With a container namespace the set also holds the docker names, and a new alias is checked
+     * in both forms (see isNameInUse).
      */
     private _usedAliases(): Set<string> {
         const used = containerNamesInUse(this._service.allApps);
         for (const record of this._records.values()) {
             used.add(record.alias);
+            used.add(appContainerName(record.alias));
         }
         return used;
     }

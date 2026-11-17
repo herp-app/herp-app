@@ -6,7 +6,8 @@ import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageSer
 import { consoleWarn } from '../../utils/helper.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 import { appAlias } from '../container/runContainer.js';
-import { appNetworkName } from '../container/containerNames.js';
+import { appContainerName, appNetworkName } from '../container/containerNames.js';
+import { removeOwnContainerByName } from '../container/ownContainers.js';
 
 /**
  * @file What an install undoes when its credentials or container step fails. The record gets the
@@ -41,7 +42,7 @@ export async function undoFailedFirstInstall(service: AppService, app: App, appU
     if (app.values.managed) {
         const alias = appAlias(app);
         // Not there is fine: the container step may have failed before the app container ran.
-        await service.containerRuntime.remove(alias).catch(() => undefined);
+        await removeOwnContainerByName(service.containerRuntime, appContainerName(alias)).catch(() => undefined);
         // deployApp could not remove the network while the app container was still in it.
         await service.containerRuntime.removeNetwork(appNetworkName(alias)).catch(() => undefined);
         log('The app container of this attempt was removed.');

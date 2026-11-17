@@ -5,7 +5,8 @@ import type AppService from '../AppService.js';
 import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
 import { waitUntilConfirmed } from '../container/confirmWait.js';
 import { appAlias, runContainer } from '../container/runContainer.js';
-import { appNetworkName, appVolumeName, sidecarContainerName, sidecarContainerNames } from '../container/containerNames.js';
+import { appContainerName, appNetworkName, appVolumeName, instanceLabels, isOwnContainer, sidecarContainerName, sidecarContainerNames } from '../container/containerNames.js';
+import { inspectOwnContainerByName } from '../container/ownContainers.js';
 import { activeSidecars, inOrderOf, sidecarBlockOfRecord, type ISidecarBlock } from './sidecarBlock.js';
 import { SIDECAR_FAILED_STATUS, failedSidecar, reportOptionalSidecar, reportRecoveredSidecars, sidecarFailedOnRecord } from './sidecarReport.js';
 import { SIDECAR_APP_LABEL, assertOwnNames, ensureSidecarImages, removeOwnByName, runSidecarOfDeploy } from './runSidecar.js';
@@ -140,7 +141,7 @@ export async function deployApp(service: AppService, app: App, options: IDeployO
     }
     const toStart = active.filter((sidecar) => !unpulled.some((entry) => entry.sidecar.name === sidecar.name));
     try {
-        await runtime.ensureNetwork(network);
+        await runtime.ensureNetwork(network, instanceLabels());
         for (const sidecar of toStart.filter((entry) => !entry.startAfterApp)) {
             const started = await runSidecarOfDeploy(service, app, sidecar, { network, log: options.log });
             note(started);
@@ -200,14 +201,14 @@ export async function deploymentOnHost(
     const runtime = service.containerRuntime;
     const alias = appAlias(app);
     const appHid = app._hid.toString();
-    const running = await runtime.inspect(alias).catch(() => undefined);
+    const running = await inspectOwnContainerByName(runtime, appContainerName(alias));
 
     const sidecarContainers: Array<IAppSidecarContainer> = [];
     const names = new Set([...(app.values.sidecars ?? []), ...(block.sidecars ?? [])].map((sidecar) => sidecar.name));
     for (const name of names) {
         const info = await runtime.inspect(sidecarContainerName(alias, name)).catch(() => undefined);
         const failedEntry = failed.find((entry) => entry.name === name);
-        if (info && info.labels?.[SIDECAR_APP_LABEL] === appHid) {
+        if (info && info.labels?.[SIDECAR_APP_LABEL] === appHid && isOwnContainer(info)) {
             sidecarContainers.push({ name, containerId: info.containerId, containerStatus: info.state });
         } else if (failedEntry) {
             sidecarContainers.push(failedEntry);

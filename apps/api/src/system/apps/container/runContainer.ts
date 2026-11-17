@@ -8,7 +8,8 @@ import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
 import { DEFAULT_CONFIGURATION_PATH } from 'herp-types/app';
 import { mkdir } from 'fs/promises';
 import * as Path from 'path';
-import { candidateName } from './containerNames.js';
+import { appCandidateContainerName, appContainerName, withInstanceLabels } from './containerNames.js';
+import { removeOwnContainerByName } from './ownContainers.js';
 
 /**
  * @file Creating the container a managed app runs in — and the one an update runs as a candidate.
@@ -16,6 +17,11 @@ import { candidateName } from './containerNames.js';
  * Everything a container has to agree on lives here: the alias it runs under (container name,
  * network alias and config folder are all that one string), what it is told about where the core
  * is, the folder mounted into it, and which ports are published.
+ *
+ * With `containerRuntime.namespace` the container name on the docker host carries the prefix of
+ * the instance (see `containerNames.ts`). The alias then stays the name the app answers to in the
+ * network, and the container carries the label of the instance. A container under the name that is
+ * not from this instance is not removed (see `ownContainers.ts`).
  *
  * The one place a real container is created, so install, update, redeploy and the boot reconcile
  * reach it by the same road. The candidate is the deliberate exception — same image, temporary
@@ -69,23 +75,28 @@ export async function runContainer(service: AppService, app: App, extras?: IAppC
     const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
     const image = String(app.values.image ?? '');
     const alias = appAlias(app);
+    const name = appContainerName(alias);
     const port = Number(app.values.port ?? 6100);
 
     if (app.values.containerId) {
         await service.containerRuntime.remove(String(app.values.containerId)).catch(() => undefined);
     }
-    // Also by name: the id on the record and the container holding the alias can drift apart —
+    // Also by name: the id on the record and the container holding the name can drift apart —
     // a swallowed remove failure, a hand-created container, a cleared id after a failed swap.
-    // Whatever holds the name has to go, or the run below dies on a name conflict forever.
-    await service.containerRuntime.remove(alias).catch(() => undefined);
+    // Whatever holds the name has to go, or the run below dies on a name conflict forever. With a
+    // namespace only a container of this instance goes.
+    await removeOwnContainerByName(service.containerRuntime, name).catch(() => undefined);
 
     const configDir = appConfigDirectory(alias);
     await mkdir(configDir, { recursive: true });
 
     const info = await service.containerRuntime.run({
         image,
-        name: alias,
+        name,
         network: runtimeConfig.network,
+        // With a namespace the container name carries the prefix. The app still answers to its alias.
+        ...(name !== alias ? { aliases: [alias] } : {}),
+        ...withInstanceLabels(),
         env: { ...containerEnvironment(alias, hostReachable), ...extras?.env },
         ports: portsToPublish(app, hostReachable, port),
         configMount: { hostPath: configDir, containerPath: await configMountPath(service, app) },
@@ -109,10 +120,10 @@ export async function runCandidate(service: AppService, app: App, extras?: IAppC
     const runtimeConfig = getContainerRuntimeConfig();
     const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
     const alias = appAlias(app);
-    const name = candidateName(alias);
+    const name = appCandidateContainerName(alias);
 
     // A candidate a previous failed attempt left behind still holds the name.
-    await service.containerRuntime.remove(name).catch(() => undefined);
+    await removeOwnContainerByName(service.containerRuntime, name).catch(() => undefined);
 
     const configDir = appConfigDirectory(alias);
     await mkdir(configDir, { recursive: true });
@@ -121,6 +132,7 @@ export async function runCandidate(service: AppService, app: App, extras?: IAppC
         image: String(app.values.image ?? ''),
         name,
         network: runtimeConfig.network,
+        ...withInstanceLabels(),
         env: { ...containerEnvironment(alias, hostReachable), ...extras?.env },
         configMount: { hostPath: configDir, containerPath: await configMountPath(service, app) },
         ...extrasOf(extras),
@@ -130,11 +142,11 @@ export async function runCandidate(service: AppService, app: App, extras?: IAppC
 
 
 /**
- * The one name a managed app's container lives under.
+ * The one name a managed app's container lives under inside this herp instance.
  *
- * Assigned at add time and persisted as `alias`; the container name, its network alias
- * (`HERP_APP_HOST`), the recorded host and the config folder on this host all have to be
- * this same value — the record's host is what the core calls, and docker's DNS resolves the
+ * Assigned at add time and persisted as `alias`; the container name (with the prefix of the
+ * namespace when one is set), its network alias (`HERP_APP_HOST`), the recorded host and the
+ * config folder on this host all have to be this same value — the record's host is what the core calls, and docker's DNS resolves the
  * container *name*. Using the manifest's name for some of them, as the code once did, left a
  * app unreachable whenever the two differed. Falling back to the name covers records from
  * before the field existed, whose containers ran under the name.

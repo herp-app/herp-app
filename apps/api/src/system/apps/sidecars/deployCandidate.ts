@@ -2,7 +2,7 @@ import type { IAppManifestSidecar } from 'herp-types';
 import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import { appAlias, runCandidate } from '../container/runContainer.js';
-import { appNetworkName, candidateName, sidecarContainerName } from '../container/containerNames.js';
+import { appNetworkName, candidateName, instanceLabels, sidecarContainerName } from '../container/containerNames.js';
 import { activeSidecars, type ISidecarBlock } from './sidecarBlock.js';
 import { removeOwnByName, runSidecarOfDeploy } from './runSidecar.js';
 import { sidecarEnvironment, type IDeployOptions } from './deployApp.js';
@@ -41,7 +41,7 @@ export async function deployCandidate(service: AppService, app: App, options: ID
     await removeCandidateSidecars(service, app, options.block);
     const running: Array<IAppManifestSidecar> = [];
     if (active.length) {
-        await service.containerRuntime.ensureNetwork(network);
+        await service.containerRuntime.ensureNetwork(network, instanceLabels());
         for (const sidecar of active) {
             const started = await runSidecarOfDeploy(service, app, sidecar, { network, candidate: true, log: options.log });
             if (started.containerId) {

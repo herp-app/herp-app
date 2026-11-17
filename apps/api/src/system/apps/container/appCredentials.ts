@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile, writeFile } from 'fs/promises';
 import * as Os from 'os';
 import * as Path from 'path';
-import { getContainerRuntimeConfig, getServerConfigs } from '../../../serverconfig/index.js';
+import { getContainerNamespace, getContainerRuntimeConfig, getServerConfigs } from '../../../serverconfig/index.js';
 
 /**
  * @file Give a managed app its credentials before it has ever run.
@@ -25,10 +25,14 @@ const CONFIG_FILE = 'config.json';
  * otherwise. The manifest parser already restricts it to a harmless character set; this asserts the
  * result anyway, because this is the line where a `../` in a name would turn into a write outside
  * the app data folder, credentials included.
+ *
+ * With `containerRuntime.namespace` the folder is `<appDataPath>/<namespace>/<alias>/configuration`.
  */
 export function appConfigDirectory(appName: string): string {
     const runtimeConfig = getContainerRuntimeConfig();
-    const base = Path.resolve(runtimeConfig.appDataPath ?? 'data/apps');
+    // With a namespace the folders of this instance lie in a subfolder of their own, so two
+    // instances that share one data path never write into the folder of the same alias.
+    const base = Path.resolve(runtimeConfig.appDataPath ?? 'data/apps', getContainerNamespace());
     const directory = Path.resolve(base, appName, 'configuration');
 
     if (!directory.startsWith(base + Path.sep)) {

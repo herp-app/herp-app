@@ -18,9 +18,18 @@ import AppService from '../apps/AppService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import CoreUpdateJournal from './CoreUpdateJournal.js';
-import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER, isUpdateCandidateBoot } from './coreBoot.js';
+import { coreCandidateContainerName, coreUpdaterContainerName, isUpdateCandidateBoot } from './coreBoot.js';
+import { instanceLabels } from '../apps/container/containerNames.js';
+import { inspectOwnContainerByName, removeOwnContainerByName } from '../apps/container/ownContainers.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
 import { consoleWarn } from '../utils/helper.js';
+
+/**
+ * @file The update of the core itself: find a newer version, review it, prove it with a candidate
+ * container and swap through a one-shot updater container. With `containerRuntime.namespace` the
+ * candidate and the updater carry the prefix and the label of this herp instance, so two instances
+ * on one docker daemon never remove each other's containers.
+ */
 
 /** What a candidate reports back — its version when it booted, its error when it did not. */
 interface ICandidateReport {
@@ -97,10 +106,12 @@ class CoreUpdateService {
             // nobody waits for its report any more. The updater is different: at the new core's
             // first boot it is usually STILL running (it started us and is watching health), so
             // only a stopped leftover goes.
-            await this._runtime.remove(CORE_CANDIDATE_CONTAINER).catch(() => undefined);
-            const updater = await this._runtime.inspect(CORE_UPDATER_CONTAINER).catch(() => undefined);
+            // With a container namespace both carry its prefix, and only a container with the
+            // label of this instance is removed (see `apps/container/ownContainers.ts`).
+            await removeOwnContainerByName(this._runtime, coreCandidateContainerName()).catch(() => undefined);
+            const updater = await inspectOwnContainerByName(this._runtime, coreUpdaterContainerName());
             if (updater && updater.state !== ContainerState.Running) {
-                await this._runtime.remove(CORE_UPDATER_CONTAINER).catch(() => undefined);
+                await this._runtime.remove(updater.containerId).catch(() => undefined);
             }
         }
 
@@ -331,7 +342,7 @@ class CoreUpdateService {
         try {
             await journal.setState('migrating');
             // A candidate a previous failed attempt left behind still holds the name.
-            await this._runtime.remove(CORE_CANDIDATE_CONTAINER).catch(() => undefined);
+            await removeOwnContainerByName(this._runtime, coreCandidateContainerName()).catch(() => undefined);
 
             const token = randomBytes(24).toString('hex');
             const api = internalApiAddress();
@@ -340,7 +351,8 @@ class CoreUpdateService {
 
             await this._runtime.runFrom(ownContainerId, {
                 image,
-                name: CORE_CANDIDATE_CONTAINER,
+                name: coreCandidateContainerName(),
+                labels: instanceLabels(),
                 env: {
                     HERP_BOOT_MODE: 'update-candidate',
                     HERP_UPDATE_TOKEN: token,
@@ -356,7 +368,7 @@ class CoreUpdateService {
             doc.log(CORE_APP_HID, `Candidate started — the new version boots beside the running core and applies its migrations.`);
 
             const report = await reported;
-            await this._runtime.remove(CORE_CANDIDATE_CONTAINER).catch(() => undefined);
+            await removeOwnContainerByName(this._runtime, coreCandidateContainerName()).catch(() => undefined);
 
             if (!report) {
                 throw new AppError(
@@ -379,7 +391,7 @@ class CoreUpdateService {
             }
             doc.setStep(CORE_APP_HID, 'candidate', 'done');
         } catch (error) {
-            await this._runtime.remove(CORE_CANDIDATE_CONTAINER).catch(() => undefined);
+            await removeOwnContainerByName(this._runtime, coreCandidateContainerName()).catch(() => undefined);
             await fail('candidate', error);
             return;
         }
@@ -388,11 +400,12 @@ class CoreUpdateService {
         try {
             await journal.setState('swapping');
             const socketPath = getContainerRuntimeConfig().socketPath ?? '/var/run/docker.sock';
-            await this._runtime.remove(CORE_UPDATER_CONTAINER).catch(() => undefined);
+            await removeOwnContainerByName(this._runtime, coreUpdaterContainerName()).catch(() => undefined);
 
             const updater = await this._runtime.runFrom(ownContainerId, {
                 image,
-                name: CORE_UPDATER_CONTAINER,
+                name: coreUpdaterContainerName(),
+                labels: instanceLabels(),
                 // The image ships only its build output (Dockerfile: `COPY /app ./`, CMD
                 // `node build/index.js`), so the updater's entry is build/updater.js — a bare
                 // 'updater.js' resolves to nothing and the container dies with MODULE_NOT_FOUND
@@ -441,7 +454,7 @@ class CoreUpdateService {
                 throw new AppError(
                     'badData',
                     `The updater stopped without replacing the core — the old version is still running and untouched. `
-                    + `Its container (${CORE_UPDATER_CONTAINER}) is kept: \`docker logs ${CORE_UPDATER_CONTAINER}\` says why.`,
+                    + `Its container (${coreUpdaterContainerName()}) is kept: \`docker logs ${coreUpdaterContainerName()}\` says why.`,
                 );
             }
         }

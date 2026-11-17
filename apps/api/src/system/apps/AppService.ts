@@ -17,7 +17,8 @@ import { getIngress, setPublishedPorts } from './ingress/publishedPorts.js';
 import { setPublicApiPrefix } from './ingress/publicApiPrefix.js';
 import { setSidecarChoices } from './sidecars/sidecars.js';
 import { appAlias } from './container/runContainer.js';
-import { candidateName } from './container/containerNames.js';
+import { appCandidateContainerName } from './container/containerNames.js';
+import { removeOwnContainerByName } from './container/ownContainers.js';
 import { getAppLogs, getContainerState, restartApp, startApp, stopApp } from './container/containerControl.js';
 import { redeployApp } from './container/redeploy.js';
 import AppProvisioning, { type IProvisionView } from './provisioning/provisioning.js';
@@ -115,7 +116,7 @@ class AppService {
         if (this.containerRuntime.available) {
             for (const app of this._registry.all) {
                 if (app.values.managed) {
-                    await this.containerRuntime.remove(candidateName(appAlias(app))).catch(() => undefined);
+                    await removeOwnContainerByName(this.containerRuntime, appCandidateContainerName(appAlias(app))).catch(() => undefined);
                 }
             }
         }

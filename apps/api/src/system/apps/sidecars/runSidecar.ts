@@ -4,7 +4,7 @@ import type AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import { appAlias } from '../container/runContainer.js';
 import { portsToPublish } from '../ingress/publishedPorts.js';
-import { appVolumeName, sidecarContainerName } from '../container/containerNames.js';
+import { appVolumeName, isOwnContainer, sidecarContainerName, withInstanceLabels } from '../container/containerNames.js';
 import { activeSidecars, isOptionalSidecar, type ISidecarBlock } from './sidecarBlock.js';
 import { sidecarAliases } from './sidecarNames.js';
 import { failedSidecar, reportOptionalSidecar, sidecarFailedOnRecord } from './sidecarReport.js';
@@ -14,7 +14,9 @@ import { failedSidecar, reportOptionalSidecar, sidecarFailedOnRecord } from './s
  *
  * Each sidecar carries the labels `herp.app` (the hid of its app) and `herp.sidecar`. The app author
  * picks half of a sidecar's name, so a container under that name that does not carry the label of
- * this app is someone else's. herp never removes it, the deploy is refused instead.
+ * this app is someone else's. herp never removes it, the deploy is refused instead. With
+ * `containerRuntime.namespace` a sidecar carries the label of the herp instance too, and it must
+ * match: the same app can be installed in two instances on one docker host.
  */
 
 /** The label that names the app a sidecar belongs to. */
@@ -62,7 +64,7 @@ export async function ensureSidecarImages(
 /** The container under this name: undefined when there is none, else whether it is a sidecar of this app. */
 async function ownerOf(service: AppService, appHid: string, name: string): Promise<{ own: boolean } | undefined> {
     const info = await service.containerRuntime.inspect(name).catch(() => undefined);
-    return info ? { own: info.labels?.[SIDECAR_APP_LABEL] === appHid } : undefined;
+    return info ? { own: info.labels?.[SIDECAR_APP_LABEL] === appHid && isOwnContainer(info) } : undefined;
 }
 
 /** Refuse when a container under one of these names runs that is not a sidecar of this app. */
@@ -126,7 +128,7 @@ async function runSidecar(
         ...(sidecar.command ? { command: [...sidecar.command] } : {}),
         ...(sidecar.user ? { user: sidecar.user } : {}),
         ...(volumes.length ? { volumes } : {}),
-        labels: sidecarLabels(appHid, sidecar.name),
+        ...withInstanceLabels(sidecarLabels(appHid, sidecar.name)),
         ports: options.candidate ? undefined : portsToPublish(app, false, 0, sidecar.name),
     });
     return { name: sidecar.name, containerId: info.containerId, containerStatus: info.state };

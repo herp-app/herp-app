@@ -85,7 +85,7 @@ export default class NoneContainerRuntime implements IContainerRuntime {
         return this._disabled();
     }
 
-    public async ensureNetwork(_name: string): Promise<void> {
+    public async ensureNetwork(_name: string, _labels?: Record<string, string>): Promise<void> {
         this._disabled();
     }
 
