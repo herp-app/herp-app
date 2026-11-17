@@ -1,8 +1,8 @@
 import type {IMenu, IPersona} from "herp-types";
-import type { CSSProperties } from "react";
-import { Avatar, Chip, Icon, IconButton, Popover, Skeleton, Tooltip, resolveAccentColor } from "herp-ui";
+import type { CSSProperties, MouseEvent } from "react";
+import { Avatar, Chip, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Skeleton, Tooltip, resolveAccentColor } from "herp-ui";
 import useConfiguration from "../../utils/useConfiguration"
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { personaAtom, setPersonaAtom } from "../../app/AppContext";
 import { menusAtom } from "../menus/MenuContext";
@@ -17,8 +17,8 @@ import styles from "./PersonaSwitcher.module.css";
  * @file Persona (workspace) switcher of the app bar on herp-ui: the active persona as a pill in a
  * tint of its colour with its avatar and name (weight 500, the menu's selected rule), the others as
  * 24px avatars named by a tooltip (designer, 2026-11-06). Activating one navigates to its primary
- * menu; the active persona follows the tab's current menu. Hovering or pressing an avatar for a
- * second offers "open in new tab" / "open in split" in a popover below it.
+ * menu; the active persona follows the tab's current menu. A right-click on a persona opens a menu
+ * with "Open in new tab" / "Open in split".
  */
 
 /** The CSS colour of a persona colour: the fill of its accent (MUI names map onto accents), else the value (hex). */
@@ -143,13 +143,9 @@ export default function PersonaSwitcher() {
 }
 
 /**
- * Single persona avatar (the active one as a pill) with an action popover below it on
- * long-press (mousedown 1s) or hover (1s). Two small buttons offer
- * "open in new tab" / "open in new pane"; click-away dismisses.
- *
- * A plain click within the long-press threshold still calls
- * `onClick` (= activate persona + navigate in-place), matching the
- * previous one-tap behaviour.
+ * Single persona avatar (the active one as a pill). A click activates the persona in place; a
+ * right-click (or the keyboard's context-menu key, or a long press on touch) opens a menu below it
+ * with "Open in new tab" / "Open in split".
  */
 type PersonaAvatarProps = {
     persona: IPersona;
@@ -160,113 +156,28 @@ type PersonaAvatarProps = {
     onOpenInSplit: () => void;
 };
 
-const LONG_PRESS_MS = 1000;
-const HOVER_DELAY_MS = 1000;
-
 function PersonaAvatar(props: PersonaAvatarProps) {
     const { persona, active, label, onClick, onOpenInNewTab, onOpenInSplit } = props;
     const [menuOpen, setMenuOpen] = useState(false);
     const t = useT();
-    const avatarRef = useRef<HTMLSpanElement>(null);
-    const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const longPressFiredRef = useRef(false);
-
-    const clearLongPress = () => {
-        if (longPressTimerRef.current) {
-            clearTimeout(longPressTimerRef.current);
-            longPressTimerRef.current = null;
-        }
-    };
-    const clearHover = () => {
-        if (hoverTimerRef.current) {
-            clearTimeout(hoverTimerRef.current);
-            hoverTimerRef.current = null;
-        }
-    };
-    const clearClose = () => {
-        if (closeTimerRef.current) {
-            clearTimeout(closeTimerRef.current);
-            closeTimerRef.current = null;
-        }
-    };
-
-    // Clean up timers if the component unmounts mid-press.
-    useEffect(() => () => {
-        clearLongPress();
-        clearHover();
-        clearClose();
-    }, []);
-
-    const openMenu = () => {
-        setMenuOpen(true);
-    };
-
-    const scheduleClose = () => {
-        clearClose();
-        // Small grace window so the user can move the mouse from the
-        // avatar onto a portalled action circle without the menu
-        // closing in between — the popover renders outside the avatar's
-        // DOM subtree, so a direct mouseleave on the avatar fires even
-        // when the cursor lands on a button next.
-        closeTimerRef.current = setTimeout(() => {
-            clearHover();
-            setMenuOpen(false);
-        }, 150);
-    };
-
-    const handleMouseDown = () => {
-        longPressFiredRef.current = false;
-        clearLongPress();
-        longPressTimerRef.current = setTimeout(() => {
-            longPressFiredRef.current = true;
-            openMenu();
-        }, LONG_PRESS_MS);
-    };
-
-    const handleMouseUp = () => {
-        clearLongPress();
-    };
-
-    const handleClick = () => {
-        // mouseup arrives before the synthetic click; the long-press
-        // timer has either already fired (menuOpen=true, ignore click)
-        // or it was cancelled within the threshold (treat as plain click).
-        if (longPressFiredRef.current) {
-            longPressFiredRef.current = false;
-            return;
-        }
-        onClick();
-    };
-
-    const handleAvatarMouseEnter = () => {
-        clearClose();
-        clearHover();
-        if (menuOpen) return;
-        hoverTimerRef.current = setTimeout(() => {
-            openMenu();
-        }, HOVER_DELAY_MS);
-    };
-
-    const handleAvatarMouseLeave = () => {
-        clearHover();
-        if (menuOpen) scheduleClose();
-    };
+    // The anchor lives in state (callback ref) so the menu follows the element even if it is
+    // remounted; the tooltip is disabled, not emptied, while the menu is open, because an empty
+    // title makes Tooltip render its child alone, which remounts the span (menu at the top left).
+    const [anchorEl, setAnchorEl] = useState<HTMLSpanElement | null>(null);
 
     const icon = <Icon name={persona.icon || "person"} size="sm" />;
     const triggerProps = {
-        onClick: handleClick,
-        onMouseDown: handleMouseDown,
-        onMouseUp: handleMouseUp,
-        onMouseEnter: handleAvatarMouseEnter,
-        onMouseLeave: handleAvatarMouseLeave,
+        onClick,
+        onContextMenu: (event: MouseEvent) => {
+            event.preventDefault();
+            setMenuOpen(true);
+        },
     };
 
     return <>
         {active
             // The active persona: a pill in a tint of its colour, avatar and name.
-            ? <span ref={avatarRef} className={styles.anchor} {...triggerProps}>
+            ? <span ref={setAnchorEl} className={styles.anchor} {...triggerProps}>
                 <Chip
                     className={styles.active}
                     style={{ "--persona-color": personaColorValue(persona.color) } as CSSProperties}
@@ -277,26 +188,22 @@ function PersonaAvatar(props: PersonaAvatarProps) {
                     aria-current="true"
                 />
             </span>
-            : <Tooltip title={menuOpen ? "" : label}>
-                <span ref={avatarRef} className={styles.anchor} {...triggerProps}>
+            : <Tooltip title={label} disabled={menuOpen}>
+                <span ref={setAnchorEl} className={styles.anchor} {...triggerProps}>
                     <IconButton size="small" aria-label={label} className={styles.avatarButton}>
                         <Avatar size="small" color={persona.color}>{icon}</Avatar>
                     </IconButton>
                 </span>
             </Tooltip>}
-        <Popover open={menuOpen} anchorEl={avatarRef.current} onClose={() => setMenuOpen(false)} placement="bottom" aria-label={label} className={styles.actions}>
-            <span className={styles.actionRow} onMouseEnter={clearClose} onMouseLeave={scheduleClose}>
-                <Tooltip title={t("Open in new tab")}>
-                    <IconButton size="small" aria-label={t("Open in new tab")} onClick={() => { clearClose(); setMenuOpen(false); onOpenInNewTab(); }}>
-                        <Icon name="open_in_new" size="sm" />
-                    </IconButton>
-                </Tooltip>
-                <Tooltip title={t("Open in split")}>
-                    <IconButton size="small" aria-label={t("Open in split")} onClick={() => { clearClose(); setMenuOpen(false); onOpenInSplit(); }}>
-                        <Icon name="vertical_split" size="sm" />
-                    </IconButton>
-                </Tooltip>
-            </span>
-        </Popover>
+        <Menu open={menuOpen} anchorEl={anchorEl} onClose={() => setMenuOpen(false)} aria-label={label}>
+            <MenuItem onClick={onOpenInNewTab}>
+                <ListItemIcon><Icon name="open_in_new" size="md" /></ListItemIcon>
+                <ListItemText>{t("Open in new tab")}</ListItemText>
+            </MenuItem>
+            <MenuItem onClick={onOpenInSplit}>
+                <ListItemIcon><Icon name="vertical_split" size="md" /></ListItemIcon>
+                <ListItemText>{t("Open in split")}</ListItemText>
+            </MenuItem>
+        </Menu>
     </>;
 }
