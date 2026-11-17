@@ -1,6 +1,6 @@
 import type { FieldPath, IMenu } from 'herp-types';
 import type { CSSProperties } from 'react';
-import { useMatch } from "react-router-dom";
+import { matchPath, useLocation } from "react-router-dom";
 import { Collapse, Icon, IconButton, ListItem, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Tooltip } from 'herp-ui';
 import T, { useT } from "../../../components/translation/Translation";
 import ListMenu from "./ListMenu";
@@ -15,7 +15,7 @@ import styles from './ListMenu.module.css';
 /**
  * @file One entry of the left menu, on herp-ui List parts: a group heading (second level, a
  * ListSubheader that folds the group) or a ListItemButton with icon and label, selected for the
- * current route, indented by its depth below the group. In icon mode only the icon shows, with the
+ * current route and the routes below it (a record opened from its list), indented by its depth below the group. In icon mode only the icon shows, with the
  * label as a tooltip. A link entry offers "open in new tab" / "open in split" on hover or focus, overlaid on the
  * end of the entry so they take no room otherwise; an entry with children folds them in a Collapse,
  * its open state kept per tab.
@@ -50,13 +50,21 @@ const MenuItemList = (props: ItemsProps) => {
     const isLinkMenu = !!rawAction.link;
     const label = t(menuItem.label);
 
-    const match = useMatch("/" + itemPath.join("/"));
+    const { pathname } = useLocation();
 
     const toggleCollapse = () => {
         dispatchTab({ type: "TAB_SET_MENU_EXPANSION", menuHid: menuItem._hid, expanded: !collapseOpen });
     }
 
-    const childrenExist: boolean = menus.filter(menu => menu.hiddenInLeftSidebar !== true).find(items => items.parent === menuItem._hid) && (maxDepth ? path.length < maxDepth : true) ? true : false;
+    const visibleChildren = menus.filter(menu => menu.hiddenInLeftSidebar !== true && menu.parent === menuItem._hid);
+    const childrenExist: boolean = visibleChildren.length > 0 && (maxDepth ? path.length < maxDepth : true);
+
+    // Selected for its own route and every route below it (a record opened from the list, e.g.
+    // customers/show_customer/<id>), unless a shown child entry is the closer match.
+    const ownPath = "/" + itemPath.join("/");
+    const isWithin = (route: string) => !!matchPath({ path: route, end: false }, pathname);
+    const shownChildren = childrenExist && collapseOpen ? visibleChildren : [];
+    const selected = isWithin(ownPath) && !shownChildren.some(child => isWithin(ownPath + "/" + child.name));
 
     const children = childrenExist && <li className={styles.children}>
         <Collapse in={collapseOpen} unmountOnExit>
@@ -105,7 +113,7 @@ const MenuItemList = (props: ItemsProps) => {
                     data-icon-mode={iconMode ? "" : undefined}
                     style={{ '--menu-depth': path.length } as CSSProperties}
                     onClick={() => go()}
-                    selected={!!match}
+                    selected={selected}
                     aria-label={iconMode ? label : undefined}
                     data-testid="list menu item"
                     onMouseOver={() => {
