@@ -484,6 +484,10 @@ describe('applying an update', () => {
                 avatar: iconHid,
             } } as unknown as User),
         );
+        // The recorded asset is on this instance, so it is the one that is deleted.
+        const readRecorded = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(
+            async () => ({ values: { blob: { key: 'blob-key-a' } } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>),
+        );
         const writeUser = test.spy(ContentService.getInstance(), 'update').mockImplementation(
             async (contentId, content) => content,
         );
@@ -502,6 +506,106 @@ describe('applying an update', () => {
         expect(rewritten.values.avatar).toBeUndefined();
 
         readUser.mockRestore();
+        readRecorded.mockRestore();
+        writeUser.mockRestore();
+        removeAsset.mockRestore();
+    });
+
+    // A record that came by git can name an icon asset of another instance. Then the avatar of
+    // the app user is the icon of this instance, and the new bytes go onto that asset. A second
+    // asset would leave the first one behind for ever.
+    it('stores the new icon over the avatar asset when the recorded one is not on this instance', async () => {
+        const { app, id } = await installed();
+        const foreignHid = 'Content__system__assets.5e46457051e6aab371ec0010';
+        const avatarHid = 'Content__system__assets.5e46457051e6aab371ec0011';
+        const userHid = 'Content__system__users.5e46457051e6aab371ec0046';
+        app.getAppById(id).values.icon = foreignHid;
+        packaged({ version: '1.4.0' }, {
+            'icon.svg': [{ name: 'icon.svg', content: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="3"/></svg>' }],
+        });
+
+        const storeBlob = test.spy(AssetService.getInstance(), 'storeBlob').mockImplementation(
+            async () => ({ key: 'blob-key-b', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key-b' }),
+        );
+        const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId(userHid), values: { userType: ['app'], avatar: avatarHid } } as unknown as User),
+        );
+        const readAsset = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(async (hid) => {
+            if (hid.toString() !== avatarHid) {
+                throw new Error('not found');
+            }
+            return { values: { blob: { key: 'blob-key-a' }, createdBy: userHid } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>;
+        });
+        const replaceRecord = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+            async (contentId, content) => content,
+        );
+
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(replaceRecord).toHaveBeenCalledTimes(1);
+        expect(replaceRecord.mock.calls[0][0]).toBe(avatarHid);
+        const assetCreates = test.mocks.MongoAdapter.createDocument.mock.calls
+            .filter((call) => String(call[0]).endsWith('__assets'));
+        expect(assetCreates).toHaveLength(0);
+        expect(String(app.getAppById(id).values.icon)).toBe(avatarHid);
+
+        storeBlob.mockRestore();
+        readUser.mockRestore();
+        readAsset.mockRestore();
+        replaceRecord.mockRestore();
+    });
+
+    // The recorded asset is not on this instance, so it cannot be deleted. The reference is
+    // cleared all the same, and the asset behind the avatar goes instead: it is the icon here.
+    it('clears an icon whose recorded asset is not on this instance when the new version ships none', async () => {
+        const { app, id } = await installed();
+        const foreignHid = 'Content__system__assets.5e46457051e6aab371ec0012';
+        const avatarHid = 'Content__system__assets.5e46457051e6aab371ec0013';
+        const userHid = 'Content__system__users.5e46457051e6aab371ec0047';
+        app.getAppById(id).values.icon = foreignHid;
+        packaged({ version: '1.4.0' });
+
+        const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId(userHid), values: {
+                email: 'shipping-svc@herp.app',
+                username: 'shipping-svc',
+                realName: 'Shipping',
+                language: 'en',
+                roles: [],
+                userType: ['app'],
+                avatar: avatarHid,
+            } } as unknown as User),
+        );
+        const readAsset = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(async (hid) => {
+            if (hid.toString() !== avatarHid) {
+                throw new Error('not found');
+            }
+            return { values: { blob: { key: 'blob-key-a' }, createdBy: userHid } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>;
+        });
+        const writeUser = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+            async (contentId, content) => content,
+        );
+        const removeAsset = test.spy(ContentService.getInstance(), 'deleteByNameAndId').mockImplementation(async (bundle, entity, assetId) => {
+            if (assetId !== avatarHid) {
+                throw new Error('not found');
+            }
+            return {} as unknown as Awaited<ReturnType<ContentService['deleteByNameAndId']>>;
+        });
+
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(app.getAppById(id).values.icon).toBeUndefined();
+        expect(removeAsset).toHaveBeenCalledTimes(1);
+        expect(removeAsset).toHaveBeenCalledWith('system', 'assets', avatarHid);
+        expect(writeUser).toHaveBeenCalledTimes(1);
+        expect((writeUser.mock.calls[0][1] as { values: { avatar?: string } }).values.avatar).toBeUndefined();
+
+        readUser.mockRestore();
+        readAsset.mockRestore();
         writeUser.mockRestore();
         removeAsset.mockRestore();
     });

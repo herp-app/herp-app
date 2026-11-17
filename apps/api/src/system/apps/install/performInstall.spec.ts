@@ -676,6 +676,29 @@ describe('installing an app', () => {
         expect(runtime.getContainer(containerId)?.spec.configMount?.containerPath).toBe('/app/configuration');
     });
 
+    // Release notes say what changed from one version to the next. A first install has no version
+    // before it, so its review shows none. They belong to the review of an update.
+    it('shows no release notes in the review of an install', async () => {
+        const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+        packaged({}, {
+            releases: [
+                { name: '1.0.0.md', content: '# First version\n\n![shot](assets/shot.png)' },
+                { name: 'assets/shot.png', content: png.toString('base64'), encoding: 'base64' },
+            ],
+        });
+        const app = AppService.getInstance();
+        const { provisioningId } = app.addManagedApp({ image: IMAGE, name: 'shipping-svc' });
+        await app.awaitProvisioning(provisioningId);
+        const added = app.getApps().data.find((entry) => entry.name === 'shipping-svc')!;
+
+        const info = await app.getInstallInfo(added._hid.toString());
+
+        expect(info.releaseNotes).toEqual([]);
+        expect(info.releaseImages).toEqual([]);
+        // The notes are no part of what the operator agrees to, so they are not in the answer at all.
+        expect(info).not.toHaveProperty('releases');
+    });
+
     // The icon travels with the package, becomes an Image asset at install, lands on the
     // record and as the app user's avatar — one face everywhere.
     it('stores a shipped icon as an asset, on the record and as the user avatar', async () => {
@@ -804,6 +827,66 @@ describe('installing an app', () => {
         readUser.mockRestore();
         roleRefresh.mockRestore();
         readRecorded.mockRestore();
+        test.mocks.AssetService.storeBlob.mockRestore();
+    });
+
+    // A record that came by git can name an icon asset of another instance. The avatar of the
+    // app user that is already here is the icon of this instance, so the icon is stored over it.
+    it('stores the icon over the avatar asset when the recorded one is not on this instance', async () => {
+        const app = AppService.getInstance();
+        runtime.imageFiles.set(IMAGE, new Map([
+            [`${WORKDIR}/manifest.yml`, [{
+                name: 'manifest.yml',
+                content: yaml.dump({
+                    name: 'shipping-svc',
+                    label: 'Shipping',
+                    hid: 'App.5e464570b8bb5fe826744445',
+                    bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                    version: '1.0.0',
+                }),
+            }]],
+            [`${WORKDIR}/icon.svg`, [{
+                name: 'icon.svg',
+                content: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="2" height="2"/></svg>',
+            }]],
+        ]));
+        test.spy(AssetService.getInstance(), 'storeBlob').mockImplementation(
+            async () => ({ key: 'blob-key', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key' }),
+        );
+
+        const { provisioningId } = app.addManagedApp({ image: IMAGE, name: 'shipping-svc' });
+        await app.awaitProvisioning(provisioningId);
+        const added = app.getApps().data.find((entry) => entry.name === 'shipping-svc')!;
+        const id = added._hid.toString();
+
+        const foreignHid = 'Content__system__assets.5e46457051e6aab371ec0020';
+        const avatarHid = 'Content__system__assets.5e46457051e6aab371ec0021';
+        const userHid = 'Content__system__users.5e46457051e6aab371ec0056';
+        app.getAppById(id).values.icon = foreignHid;
+        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+        const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId(userHid), values: { userType: ['app'], avatar: avatarHid } } as unknown as User),
+        );
+        const roleRefresh = test.spy(UserService.getInstance(), 'setAppRolePermissions').mockImplementation(async () => true);
+        const readAsset = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(async (hid) => {
+            if (hid.toString() !== avatarHid) {
+                throw new Error('not found');
+            }
+            return { values: { blob: { key: 'blob-key' }, filename: 'icon.svg', createdBy: userHid } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>;
+        });
+
+        await app.getInstallInfo(id);
+        await app.installApp(id);
+
+        expect(String(app.getAppById(id).values.icon)).toBe(avatarHid);
+        const assetCreates = test.mocks.MongoAdapter.createDocument.mock.calls
+            .filter((call) => String(call[0]).endsWith('__assets'));
+        expect(assetCreates).toHaveLength(0);
+
+        countUsers.mockRestore();
+        readUser.mockRestore();
+        roleRefresh.mockRestore();
+        readAsset.mockRestore();
         test.mocks.AssetService.storeBlob.mockRestore();
     });
 
@@ -1176,6 +1259,8 @@ describe('installing an app', () => {
             await app.getInstallInfo(id);
             await app.writeApp(app.getAppById(id), { icon: RECORDED_ICON });
             appUser(RECORDED_ICON);
+            // The recorded asset is on this instance, so it is the one that is deleted.
+            recordedAssetIsTheIcon();
             const avatars = watchAvatarWrites();
             const discarded = watchDiscards();
 
@@ -1228,9 +1313,9 @@ describe('installing an app', () => {
             // Act
             const installInfo = await appService.getInstallInfo(app1._hid.toString());
 
-            // Assert — the manifest as delivered, plus what only the core can add: the notes for
-            // the version being installed (none here), what each delivered object would change,
-            // and the migrations that will run — none, a fresh install applies no history.
+            // Assert — the manifest as delivered, plus what only the core can add: what each
+            // delivered object would change, and the migrations that will run — none, a fresh
+            // install applies no history. The review of an install never has release notes.
             expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [], releaseImages: [], changes: [], migrations: [] });
             expect(axiosGetMock).toHaveBeenCalledTimes(1);
         });

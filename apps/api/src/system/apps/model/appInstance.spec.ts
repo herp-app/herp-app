@@ -14,7 +14,8 @@ import { hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord, untru
  * stored hid or app that differs is reported and never trusted, and record and instance are written
  * through their config types' stores. The consented sidecars travel with the record, the sidecar
  * containers and the choice of optional sidecars stay with the instance. Two writes of one app land
- * in the order they were started, and a failed one does not stop the next.
+ * in the order they were started, and a failed one does not stop the next. The icon stays with the
+ * instance too, because it names an asset of this installation.
  */
 describe('appInstance', () => {
 
@@ -61,6 +62,21 @@ describe('appInstance', () => {
 
         expect(committed).toStrictEqual({ ...record, sidecars, volumes: [{ name: 'share' }] });
         expect(instance).toStrictEqual({ ...identifiers, ...live, ...local });
+    });
+
+
+    // The icon is the hid of an asset record in the database of this installation. In the record
+    // that travels it would point at nothing on the next instance.
+    it('keeps the icon in the instance, because its asset is content of this installation', () => {
+        const icon = 'Content__system__assets.6a77a8c657b716282a5cba01';
+        const { record: committed, instance } = splitAppRecord({ ...record, ...live, icon } as IApp);
+
+        expect(committed).toStrictEqual(record);
+        expect(instance).toStrictEqual({ ...identifiers, ...live, icon });
+        // An icon a pulled record still carries moves over at the next load.
+        expect(hasAppInstanceFields({ ...record, icon })).toBe(true);
+        // The icon of this installation wins over the one a pulled record carries.
+        expect(mergeAppRecord({ ...record, icon: 'Content__system__assets.6a77a8c657b716282a5cba02' }, { ...identifiers, icon }).icon).toBe(icon);
     });
 
 

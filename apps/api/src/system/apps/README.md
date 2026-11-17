@@ -25,7 +25,7 @@ Two words come up everywhere:
 | `model/` | The app record: its schema, the split into record and instance file, the address of the app user. | `App.ts`, `appInstance.ts` |
 | `registration/` | An app reports itself, and the reconcile at boot that brings managed apps to their deployed record. | `registerApp.ts` |
 | `provisioning/` | Adding a managed app: pull the image, read what it says, write the record. | `provisioning.ts` |
-| `package/` | Reading what an app ships: the installation data, docs, icon and release notes. Also the consent checksum over it. | `installationSource.ts` |
+| `package/` | Reading what an app ships: the installation data, docs, icon and release notes. Also the consent checksum over it, and the repair of a missing icon. | `installationSource.ts` |
 | `configuration/` | Checking and applying the configuration and migrations an app delivers. | `applyAppConfigurations.ts` |
 | `install/` | The install review, the install with its user step, and the uninstall. | `performInstall.ts` |
 | `update/` | Finding pending updates, the update review, the update with its candidate and swap. | `performUpdate.ts` |
@@ -54,5 +54,10 @@ Two words come up everywhere:
 - **Shared small things live once:** the address of the app user in `model/appUser.ts`, container
   names in `container/containerNames.ts`, the wait for an app to report itself in
   `container/confirmWait.ts`, the consent checksum in `package/consent.ts`.
+- **The icon belongs to this instance.** `icon` on a record is the hid of an asset in the database
+  here, so it is a field of the instance file and does not travel. No field of the record that
+  travels may point at content (a spec in `model/AppSchema.spec.ts` checks it). A reference is only
+  trusted when its asset is found. `package/ensureAppIcon.ts` brings a missing icon back at boot
+  and when an external app registers: from the avatar of the app user, or from the package.
 - **Tests** sit next to their file as `*.spec.ts`. The shared harness is `apps/api/test/appsHarness.ts`,
   the fake container runtime is `apps/api/test/FakeContainerRuntime.ts`.

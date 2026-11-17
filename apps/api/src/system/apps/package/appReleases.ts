@@ -6,7 +6,7 @@ import { consoleWarn } from '../../utils/helper.js';
 
 /**
  * @file Read the release notes of an app (frontmatter and body) and pick the notes of one step:
- * a fresh install, an update, or the version that runs for the page of the app. The frontmatter is
+ * an update, or the version that runs for the page of the app. The frontmatter is
  * split by the shared `splitFrontmatter` in herp-types, which the documentation pages use too.
  */
 
@@ -57,11 +57,9 @@ function byVersionDescending(a: IAppRelease, b: IAppRelease): number {
 /**
  * The release notes that describe a given step.
  *
- * The same range as the migrations, with one deliberate difference: a **fresh installation** gets
- * the notes of the version being installed, where it gets no migrations at all. The reasoning that
- * makes replaying history pointless for migrations — the shipped configuration already is the target
- * state — says nothing about prose. What the operator is installing right now is worth reading; what
- * the versions before it changed is not.
+ * The same range as the migrations for an update. Without a `from` it is the one note of the
+ * version `to`. The page of an app uses that for the version that runs. The review of an install
+ * shows no notes at all (see `install/installInfo.ts`).
  *
  * Exported for the tests, alongside {@link selectMigrations}, for the same reason: the interesting
  * cases are far easier to pin down here than through an installation.
@@ -74,8 +72,8 @@ export function selectReleases(
         return [];
     }
 
-    // A fresh installation: exactly the one note, matched as a plain string so an app that
-    // versions itself outside semver ("v1", a date) still gets its notes read.
+    // No range: exactly the one note, matched as a plain string so an app that versions itself
+    // outside semver ("v1", a date) still gets its notes read.
     if (!range.from) {
         return releases
             .filter((release) => release.version === range.to)

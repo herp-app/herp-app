@@ -31,6 +31,7 @@ import PendingUpdatesState from './update/PendingUpdatesState.js';
 import { reconcileApps, seedLocalVersions } from './registration/reconcile.js';
 import { registerApp } from './registration/registerApp.js';
 import { getAppDocs } from './package/appDocs.js';
+import { ensureAllIconsPresent, ensureIconPresent } from './package/ensureAppIcon.js';
 import AppSettingsService, { type IAppSettingsViewData } from './settings/AppSettingsService.js';
 import { reapplyConfiguration } from './configuration/reapplyConfiguration.js';
 import { getTaskStatus, startTask } from './process/appTasks.js';
@@ -195,13 +196,27 @@ class AppService {
      * An app reports itself. It does so on every start, through the registration endpoint. What a
      * registration may change is written in `registration/registerApp.ts`.
      */
-    public registerApp(appConfiguration: IApp, signedBy?: string) {
-        return registerApp(this, appConfiguration, signedBy);
+    public async registerApp(appConfiguration: IApp, signedBy?: string): Promise<App> {
+        const app = await registerApp(this, appConfiguration, signedBy);
+        if (!app.values.installed || app.values.managed) {
+            return app;
+        }
+        // An installed external app is reachable now, so a missing icon can come back from it.
+        // A run that holds the app writes the icon itself, then this is skipped.
+        const id = app._hid.toString();
+        await this.exclusively(id, () => ensureIconPresent(this, id)).catch(() => undefined);
+        return this.requireAppById(id);
     }
 
-    /** Starts the reconcile at boot without waiting for it. It never throws: a failure is a log line per app. */
+    /**
+     * Starts the work of the boot without waiting for it: first every app gets a missing icon back
+     * (see `package/ensureAppIcon.ts`), then the managed apps are reconciled. It never throws: a
+     * failure is a log line per app.
+     */
     public reconcileInBackground(): void {
-        this._reconcileJob = this.reconcileApps().catch(() => undefined);
+        this._reconcileJob = ensureAllIconsPresent(this)
+            .then(() => this.reconcileApps())
+            .catch(() => undefined);
     }
 
     /** Brings every managed app to what its deployed record says (see `registration/reconcile.ts`). */

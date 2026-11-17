@@ -10,7 +10,7 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import { consoleWarn } from '../../utils/helper.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 import { sealApiKeySecret } from '../../secrets/apiKeySecrets.js';
-import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from '../package/appIcon.js';
+import { storeAppIcon, discardIconAsset, iconAssetToReuse, syncAppUserAvatar } from '../package/appIcon.js';
 
 /**
  * @file The user step of an install: the app gets its own user with a role and an api key.
@@ -98,7 +98,8 @@ async function keepExistingUser(
     let iconAssetHid: string | undefined;
     if (icon) {
         try {
-            const reuse = await iconAssetToReuse(app, userId, String(existingUser.values.avatar ?? '') || undefined);
+            const recorded = String(app.values.icon ?? '') || undefined;
+            const reuse = await iconAssetToReuse(recorded, userId.toString(), String(existingUser.values.avatar ?? '') || undefined);
             iconAssetHid = await storeAppIcon(icon, userId.toString(), reuse);
             await syncAppUserAvatar(email, iconAssetHid);
         } catch (error) {
@@ -106,21 +107,6 @@ async function keepExistingUser(
         }
     }
     return { userId, password: '', iconAssetHid };
-}
-
-/**
- * The icon asset a new icon should be stored over, so no second asset is made. First the one on
- * the record. Else the avatar of the kept user, but only when the user itself created that asset:
- * then it is what a failed install left behind. An avatar is a normal field an admin can point at
- * any asset of the library, and such an asset is not the app's to overwrite.
- */
-async function iconAssetToReuse(app: App, userId: HerpId, avatarHid: string | undefined): Promise<string | undefined> {
-    const recorded = String(app.values.icon ?? '') || undefined;
-    if (recorded || !avatarHid) {
-        return recorded;
-    }
-    const avatar = await ContentService.getInstance().getByHerpId(new HerpId(avatarHid)).catch(() => undefined);
-    return avatar && String(avatar.values.createdBy ?? '') === userId.toString() ? avatarHid : undefined;
 }
 
 /** Creates a new user for the app, with the icon of the package as its avatar. */

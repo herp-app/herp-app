@@ -9,7 +9,7 @@ import { APP_INSTANCE_FIELDS, splitAppRecord } from "./appInstance.js";
  * the container ledger, the icon asset and the operator's optional grant to act as the user — and
  * for AppInstanceSchema: the instance document's fields are the record's installation fields as
  * AppSchema defines them, under the record's identifiers, its app and its derived hid, which the
- * schema never generates.
+ * schema never generates. No field of the record that travels points at content of one instance.
  */
 
 describe("AppSchema Tests", () => {
@@ -172,6 +172,35 @@ describe("AppSchema Tests", () => {
             "sidecars", "volumes", "sidecarsEnabled", "sidecarContainers",
             "settingsSchema", "endpoints",
         ]);
+    });
+
+    // The record travels with the configuration tree to other instances. Content lives in the
+    // database of one instance, so a hid of it means nothing on the next one. A field that holds
+    // such a hid must be a field of the instance.
+    it("keeps every field that points at content out of the record that travels", () => {
+        const pointsAtContent = (definition: unknown): boolean => {
+            if (Array.isArray(definition)) {
+                return definition.some(pointsAtContent);
+            }
+            if (!definition || typeof definition !== "object") {
+                return false;
+            }
+            const entry = definition as { fieldType?: unknown; reference?: { type?: unknown } };
+            if (entry.fieldType === "asset") {
+                return true;
+            }
+            if (entry.fieldType === "reference" && String(entry.reference?.type ?? "").startsWith("Content")) {
+                return true;
+            }
+            return Object.values(definition).some(pointsAtContent);
+        };
+        const instanceFields = new Set<string>(APP_INSTANCE_FIELDS);
+
+        const travelling = Object.keys(schema.fields)
+            .filter((name) => !instanceFields.has(name))
+            .filter((name) => pointsAtContent(schema.fields[name].getDefinition()));
+
+        expect(travelling).toEqual([]);
     });
 
     it("should not build invalid data", async () => {

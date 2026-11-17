@@ -1,4 +1,5 @@
 import type { IAppIcon } from 'herp-types';
+import type Content from '../../content/Content.js';
 import { Readable } from 'node:stream';
 import AssetService from '../../assets/AssetService.js';
 import AssetTypeService from '../../assetTypes/AssetTypeService.js';
@@ -19,7 +20,43 @@ import AppError from '../AppError.js';
  * same three calls, which is why it is one file rather than three copies of the same asset dance.
  * Its writes go through ContentService, past the content events that invalidate the Resolver
  * cache, so each one drops the record it changed from that cache itself.
+ *
+ * The icon on an app record is the hid of an asset in the database of this instance. A record that
+ * came from another instance can name an asset that is not here. So a reference is only trusted
+ * when its asset is found ({@link findIconAsset}), and the avatar of the app user is the second
+ * place the icon of this instance is known from ({@link iconAssetToReuse}).
  */
+
+/**
+ * The asset behind an icon reference, or nothing when the asset is not on this instance or is
+ * deleted. A deleted record is still returned by a read by id, so it is checked here.
+ */
+export async function findIconAsset(iconAssetHid: string | undefined): Promise<Content | undefined> {
+    if (!iconAssetHid) {
+        return undefined;
+    }
+    const asset = await ContentService.getInstance().getByHerpId(new HerpId(iconAssetHid)).catch(() => undefined);
+    return asset && asset.values.deleted !== true ? asset : undefined;
+}
+
+/**
+ * The asset a new icon should be stored over, so no second asset is made. First the one on the
+ * record, when it is on this instance. Else the avatar of the app user, but only when the user
+ * itself created that asset: then it is the icon an earlier install or update stored here. An
+ * avatar is a normal field an admin can point at any asset of the library, and such an asset is
+ * not the app's to overwrite.
+ */
+export async function iconAssetToReuse(
+    recordedHid: string | undefined,
+    appUserHid: string,
+    avatarHid: string | undefined,
+): Promise<string | undefined> {
+    if (await findIconAsset(recordedHid)) {
+        return recordedHid;
+    }
+    const avatar = await findIconAsset(avatarHid);
+    return avatar && String(avatar.values.createdBy ?? '') === appUserHid ? avatarHid : undefined;
+}
 
 /**
  * Store a delivered icon as an Image asset, reusing the record the app already has.
@@ -46,10 +83,10 @@ export async function storeAppIcon(icon: IAppIcon, creatorId: string, existingIc
     const schema = ContentService.getInstance().getContentSchemaByName("Bundle.60225c7f7b6d3248e45a5f00", "assets");
 
     if (existingIconHid) {
-        // A reference that no longer resolves — or resolves to a soft-deleted record, which a
-        // findById still returns — is simply gone: a fresh asset takes its place.
-        const existing = await ContentService.getInstance().getByHerpId(new HerpId(existingIconHid)).catch(() => undefined);
-        if (existing && existing.values.deleted !== true) {
+        // A reference whose asset is not here or is deleted is simply gone: a fresh asset takes
+        // its place.
+        const existing = await findIconAsset(existingIconHid);
+        if (existing) {
             if ((existing.values.blob as { key?: string } | undefined)?.key === blob.key
                 && String(existing.values.filename ?? '') === icon.filename) {
                 return existingIconHid;
@@ -124,11 +161,14 @@ export async function syncAppUserAvatar(appUserEmail: string, iconAssetHid: stri
 }
 
 /**
- * Removes the icon an app no longer has: the avatar of the app user is cleared first, then the
- * asset is discarded. It throws when one of the two fails, so the caller can keep the reference on
- * the record and try again later.
+ * Removes the icon an app no longer has: the asset is discarded first, then the avatar of the app
+ * user is cleared. An asset that is not on this instance, or is deleted already, counts as gone.
+ * It throws when one of the two steps fails, so the caller can keep the reference on the record
+ * and try again later.
  */
 export async function removeRecordedIcon(appUserEmail: string, iconAssetHid: string): Promise<void> {
+    if (await findIconAsset(iconAssetHid)) {
+        await discardIconAsset(iconAssetHid);
+    }
     await syncAppUserAvatar(appUserEmail, undefined);
-    await discardIconAsset(iconAssetHid);
 }

@@ -26,6 +26,7 @@ import MigrationService from '../../migrations/MigrationService.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import type User from '../../user/User.js';
 import type { IValues } from '../../fields/BaseCollection.js';
 import { appOwnedHid } from '../model/appOwnedHid.js';
 import { declaredSettingsSchema } from '../settings/settingsSchema.js';
@@ -34,7 +35,8 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
  * @file Spec of the registration: what an app may say about itself without credentials — never
  * the name of another app, whatever bundle it names, never a settings schema and never the grant
  * to act as the user, never sidecars or their containers — that an installed app registers again
- * only signed with its own key, and that a first registration can still be installed.
+ * only signed with its own key, that a first registration can still be installed, and that an
+ * installed external app gets a missing icon back when it registers.
  */
 
 /**
@@ -390,6 +392,58 @@ describe('registering an app', () => {
 
         expect(registered.managed).toBe(false);
         expect(registered.containerId).toBeUndefined();
+    });
+
+    // An external app is reachable when it registers, so this is the moment a missing icon can
+    // come back (see `package/ensureAppIcon.ts`). Here the avatar of the app user still knows it.
+    it('gives an installed external app its icon back when it registers', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+        const installed = appService.getApps().data.find((entry) => entry.name === app1.name)!;
+        installed.values.installed = true;
+        installed.values.icon = 'Content__system__assets.5e46457051e6aab371ec0201';
+        const avatarHid = 'Content__system__assets.5e46457051e6aab371ec0202';
+        const userHid = 'Content__system__users.5e46457051e6aab371ec0203';
+
+        const hasUser = test.spy(UserService.getInstance(), 'hasUserWithEmail').mockImplementation(async () => true);
+        const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId(userHid), values: { userType: ['app'], avatar: avatarHid } } as unknown as User),
+        );
+        const readAsset = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(async (hid) => {
+            if (hid.toString() !== avatarHid) {
+                throw new Error('not found');
+            }
+            return { values: { createdBy: userHid } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>;
+        });
+
+        const registered = await appService.registerApp({ ...app1 }, `${app1.name}@herp.app`);
+
+        expect(String(registered.values.icon)).toBe(avatarHid);
+        expect(String(appService.getAppById(installed._hid.toString()).values.icon)).toBe(avatarHid);
+
+        hasUser.mockRestore();
+        readUser.mockRestore();
+        readAsset.mockRestore();
+    });
+
+    // An app that is not installed has no icon yet, and the icon of a managed app is the business
+    // of the boot and of its install and update. So neither is looked at here.
+    it('does not look for the icon of an app that is not installed or that the core runs', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+        const hasUser = test.spy(UserService.getInstance(), 'hasUserWithEmail').mockImplementation(async () => true);
+        const readAsset = test.spy(ContentService.getInstance(), 'getByHerpId');
+
+        await appService.registerApp({ ...app1 });
+        const managed = appService.getApps().data.find((entry) => entry.name === app2.name)!;
+        managed.values.managed = true;
+        await appService.registerApp({ ...app2 }, `${app2.name}@herp.app`);
+
+        expect(hasUser).not.toHaveBeenCalled();
+        expect(readAsset).not.toHaveBeenCalled();
+
+        hasUser.mockRestore();
+        readAsset.mockRestore();
     });
 
     // An update is a difference between what the package says and what the configuration is at. For

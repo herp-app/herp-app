@@ -26,6 +26,7 @@ import MigrationService from '../../migrations/MigrationService.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import type User from '../../user/User.js';
 
 import { reconcileApp } from './reconcile.js';
 
@@ -35,7 +36,8 @@ import { reconcileApp } from './reconcile.js';
  * The records travel; the credentials, the container and the applied migrations do not. These hold
  * what the reconcile is allowed to do about that — always under the consent that travelled with the
  * record, never beyond it. Each convergence that changed an app tells the browser with `app:state`;
- * an app that is already in sync sends nothing.
+ * an app that is already in sync sends nothing. Before the reconcile the boot brings back an icon
+ * whose recorded asset is not on this instance.
  */
 describe('boot reconcile', () => {
 
@@ -62,6 +64,34 @@ describe('boot reconcile', () => {
     const deployedRecord = () => makeDeployedRecord(runtime);
     const registerOnCandidate = (app: AppService, version: string) => candidateReports(runtime, app, version);
     const writeCredentialsFile = () => writeCredentials(dataPath);
+
+    // A record that came by git can name an icon asset of another instance. The boot brings the
+    // icon of this instance back before it reconciles (see `package/ensureAppIcon.ts`).
+    it('gives an app its icon back at boot when the recorded asset is not on this instance', async () => {
+        const { restore } = trackerStub();
+        const { app, id } = await installed();
+        const avatarHid = 'Content__system__assets.5e46457051e6aab371ec0301';
+        const userHid = 'Content__system__users.5e46457051e6aab371ec0302';
+        app.getAppById(id).values.icon = 'Content__system__assets.5e46457051e6aab371ec0303';
+        const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId(userHid), values: { userType: ['app'], avatar: avatarHid } } as unknown as User),
+        );
+        const readAsset = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(async (hid) => {
+            if (hid.toString() !== avatarHid) {
+                throw new Error('not found');
+            }
+            return { values: { createdBy: userHid } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>;
+        });
+
+        app.reconcileInBackground();
+        await app.awaitReconcile();
+
+        expect(String(app.getAppById(id).values.icon)).toBe(avatarHid);
+
+        readUser.mockRestore();
+        readAsset.mockRestore();
+        restore();
+    });
 
     it('installs into a fresh environment under the consent the record carries', async () => {
         const { versions, restore } = trackerStub();

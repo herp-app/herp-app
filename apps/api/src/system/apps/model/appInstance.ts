@@ -14,7 +14,8 @@ import { appOwnedHid } from './appOwnedHid.js';
  * developer's checkout registers a process on localhost, the live host runs a managed container
  * under an alias with an image and a container id. Committing one overwrites the other. The same
  * rule splits the sidecars: the ones the operator agreed to travel, the containers and the choice
- * of optional sidecars stay on this host.
+ * of optional sidecars stay on this host. The icon stays here too: it is the hid of an asset in the
+ * database of this installation.
  *
  * So the record is persisted as two configurations. `app` carries what travels, `appInstance`
  * carries the fields listed here — filed beside the record as `system/apps/<name>.appInstance.yml`,
@@ -52,6 +53,9 @@ export const APP_INSTANCE_FIELDS = [
     'containerId',
     'containerStatus',
     'updateChecksum',
+    // The hid of an asset in the database of this installation. Another instance does not have
+    // that asset, so the reference must not travel (see `package/ensureAppIcon.ts`).
+    'icon',
     // Which optional sidecars run here, and the sidecar containers that run. The consented
     // sidecars themselves travel with the record.
     'sidecarsEnabled',

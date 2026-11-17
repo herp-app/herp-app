@@ -12,7 +12,7 @@ import UserService from '../../user/UserService.js';
 import { applyAppConfigurations } from '../configuration/applyAppConfigurations.js';
 import { applyAppMigrations, validateAppMigrations } from '../configuration/applyAppMigrations.js';
 import { validateAppConfigurations } from '../configuration/validateAppConfigurations.js';
-import { storeAppIcon, removeRecordedIcon, syncAppUserAvatar } from '../package/appIcon.js';
+import { iconAssetToReuse, storeAppIcon, removeRecordedIcon, syncAppUserAvatar } from '../package/appIcon.js';
 import type { ISidecarBlock } from '../sidecars/sidecars.js';
 import { assertSidecarNamesFree, ensureSidecarImages, pruneSidecarChoices, sidecarBlockOfInstallation } from '../sidecars/sidecars.js';
 import { consoleWarn } from '../../utils/helper.js';
@@ -250,27 +250,35 @@ async function acceptExternalApp(
  * The icon follows the version: a new one is stored over the old asset, and a version without an
  * icon removes the old one. An icon is only decoration, so a failure here never fails the update.
  * It is logged, and the record keeps what it has.
+ *
+ * The old asset is the one on the record. When that one is not on this instance (the record came
+ * from another one), it is the asset behind the avatar of the app user (see `iconAssetToReuse`).
  */
 async function updateIcon(app: App, email: string, icon: IAppIcon | undefined): Promise<IIconChange> {
     const recordedIconHid = String(app.values.icon ?? '') || undefined;
-    if (icon) {
-        try {
-            const appUser = await UserService.getInstance().getUserByEmail(email);
-            const iconHid = await storeAppIcon(icon, appUser._hid.toString(), recordedIconHid);
+    if (!icon && !recordedIconHid) {
+        return { clear: false };
+    }
+    try {
+        const appUser = await UserService.getInstance().getUserByEmail(email);
+        const appUserHid = appUser._hid.toString();
+        const oldIconHid = await iconAssetToReuse(recordedIconHid, appUserHid, String(appUser.values.avatar ?? '') || undefined);
+        if (icon) {
+            const iconHid = await storeAppIcon(icon, appUserHid, oldIconHid);
             await syncAppUserAvatar(email, iconHid);
             return { iconHid, clear: false };
-        } catch (e) {
-            consoleWarn(`Updating the icon of "${app.name}" failed — keeping the recorded one: ${errorMessage(e)}`);
         }
-    } else if (recordedIconHid) {
-        // The reference is cleared only when the asset is really gone. An asset that is no longer
-        // referenced but still there could never be reached again.
-        try {
-            await removeRecordedIcon(email, recordedIconHid);
+        const toRemove = oldIconHid ?? recordedIconHid;
+        if (toRemove) {
+            // The reference is cleared only when the asset is really gone. An asset that is no
+            // longer referenced but still there could never be reached again.
+            await removeRecordedIcon(email, toRemove);
             return { clear: true };
-        } catch (e) {
-            consoleWarn(`Removing the icon of "${app.name}" failed: ${errorMessage(e)}`);
         }
+    } catch (e) {
+        consoleWarn(icon
+            ? `Updating the icon of "${app.name}" failed — keeping the recorded one: ${errorMessage(e)}`
+            : `Removing the icon of "${app.name}" failed: ${errorMessage(e)}`);
     }
     return { clear: false };
 }
