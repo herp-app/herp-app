@@ -1,0 +1,13 @@
+/**
+ * @file Wrappers of the badge layout element: `card` in the kit's card look (1px divider border,
+ * 4px corners, inset), `plain` on a line of its own.
+ */
+.card {
+    padding: var(--herp-space-1-5);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.plain {
+    width: 100%;
+}
