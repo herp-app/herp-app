@@ -8,6 +8,8 @@ import { FieldRow } from 'herp-ui';
  * Shared by display fields (`FieldDisplayLabel`, mode `read`) and form inputs (`Field`, mode `edit`,
  * where the label is a `<label htmlFor>` of the input, the row aligns at the top and the widget
  * drops its own label). `data-field-label-row` marks the row for specs and the designer preview.
+ * `labelPlacement: top` keeps a widget whose label must sit on top (attribute lists) in the same row
+ * rhythm as its left-labelled neighbours: divider and row spacing, the label above the value.
  */
 
 interface FieldLabelRowProps {
@@ -19,14 +21,17 @@ interface FieldLabelRowProps {
     htmlFor?: string;
     /** `read`: a plain label element, value centred; `edit`: a `<label>`, both cells top-aligned. */
     mode?: 'read' | 'edit';
+    /** `left` (default) or `top` (label above the value, still a row with its divider). */
+    labelPlacement?: 'left' | 'top';
     children: ReactNode;
 }
 
-export function FieldLabelRow({ label, required = false, htmlFor, mode = 'read', children }: FieldLabelRowProps) {
+export function FieldLabelRow({ label, required = false, htmlFor, mode = 'read', labelPlacement = 'left', children }: FieldLabelRowProps) {
     return (
         <FieldRow
             label={label}
             required={required}
+            labelPlacement={labelPlacement}
             // FieldRow is in edit mode (a real label, top-aligned) exactly when it names an input.
             htmlFor={mode === 'edit' ? (htmlFor ?? '') : undefined}
             data-field-label-row=""

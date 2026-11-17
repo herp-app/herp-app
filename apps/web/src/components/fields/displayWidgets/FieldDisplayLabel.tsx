@@ -135,6 +135,16 @@ export function FieldDisplayLabel({
         );
     }
 
+    // A widget whose label must sit on top (an attribute list) among left-labelled rows: still a
+    // row of that list — its divider and spacing — with the label above the value.
+    if (placement === 'top' && proposal === 'left' && showLabel && !showBox) {
+        return (
+            <FieldLabelRow label={<T>{field.label}</T>} labelPlacement="top">
+                {children}
+            </FieldLabelRow>
+        );
+    }
+
     // Boxed display: the input-like vertical margin (16px/8px) only applies
     // here — it gives stacked boxes breathing room without bloating box-less
     // widgets (e.g. table cells).
