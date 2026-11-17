@@ -32,7 +32,10 @@ import styles from "./DatePicker.module.css";
  * `changed`, `locked`, `disabled`, `small`) and helper text below, from FieldFrame's styles — whose
  * date is typed in segments ordered by the locale (de-DE: TT.MM.JJJJ, always two-digit day and month) or picked from a calendar that
  * opens from the button on the right. The value is a date without time as an ISO string
- * ("2026-11-17", or null), so no time zone can shift it; a half-typed date is never reported. The
+ * ("2026-11-17", or null), so no time zone can shift it; a half-typed date is never reported — React
+ * Aria reports every complete set of segments, also the year 202 while "2025" is typed, so the field
+ * keeps a year below 1000 to itself; left half typed (a short year or a cleared segment) it shows the
+ * stored date again (controlled). The
  * calendar: the month heading is a button that switches to a grid of years (as MUI's year view; a
  * year picked goes back to its days, the month kept), previous / next beside it, round 36px days,
  * today ringed, the chosen day filled in the readable blue. `locale` sets the order and the names (default: the browser's). Validity comes
@@ -174,6 +177,15 @@ function CalendarBody(props: { state: CalendarRenderProps["state"]; chooseYearLa
     );
 }
 
+/** A year below 1000 is a year still being typed ("2", "20", "202"), never a date herp stores. */
+function isHalfTyped(date: CalendarDate | null): boolean {
+    return date !== null && date.year < 1000;
+}
+
+function sameDay(a: CalendarDate | null, b: CalendarDate | null): boolean {
+    return a === null || b === null ? a === b : a.compare(b) === 0;
+}
+
 export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(function DatePicker(props, ref) {
     const {
         label,
@@ -202,18 +214,45 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
         className,
     } = props;
 
-    const controlledValue = value !== undefined ? toCalendarDate(value) : undefined;
+    const controlled = value !== undefined;
+    const external = React.useMemo(() => (value !== undefined ? toCalendarDate(value) : null), [value]);
+    // What the segments show. It differs from `value` only while a year is half typed: React Aria
+    // reports "202" as the year 202, the field keeps it here and does not report it.
+    const [draft, setDraft] = React.useState<CalendarDate | null>(external);
+    React.useEffect(() => {
+        setDraft((current) => (sameDay(current, external) ? current : external));
+    }, [external]);
     const fixed = readOnly || locked;
+    const rootRef = React.useRef<HTMLDivElement>(null);
+    // Remounts the segments, so they show the stored date again (React Aria keeps cleared segments).
+    const [resetKey, setResetKey] = React.useState(0);
+
+    const handleChange = (next: CalendarDate | null) => {
+        setDraft(next);
+        if (!isHalfTyped(next)) {
+            onValueChange?.(next ? next.toString() : null);
+        }
+    };
 
     const picker = (
         <AriaDatePicker<CalendarDate>
+            key={resetKey}
             ref={ref}
             id={id}
             name={name}
             className={styles.picker}
-            value={controlledValue}
+            value={controlled ? draft : undefined}
             defaultValue={defaultValue !== undefined ? toCalendarDate(defaultValue) : undefined}
-            onChange={(next) => onValueChange?.(next ? next.toString() : null)}
+            onChange={handleChange}
+            onFocusChange={(focused) => {
+                // Leaving the field half typed (a short year, or a stored date with a cleared segment)
+                // shows the stored date again, as the MUI picker's widgets did.
+                const clearedSegment = external !== null && rootRef.current?.querySelector("[role=spinbutton][data-placeholder]") != null;
+                if (!focused && controlled && (isHalfTyped(draft) || clearedSegment)) {
+                    setDraft(external);
+                    setResetKey((key) => key + 1);
+                }
+            }}
             minValue={toCalendarDate(minDate) ?? undefined}
             maxValue={toCalendarDate(maxDate) ?? undefined}
             isDisabled={disabled}
@@ -257,6 +296,7 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
 
     return (
         <div
+            ref={rootRef}
             className={cx(frame.root, className)}
             data-size={size}
             data-invalid={error ? "" : undefined}
