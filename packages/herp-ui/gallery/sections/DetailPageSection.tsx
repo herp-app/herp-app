@@ -327,9 +327,14 @@ function CompactEntry({ number, status, statusColor, title, chips, facts }: {
 }
 
 function CustomerRailSample() {
+    const [collapsed, setCollapsed] = React.useState(false);
     return (
-        <div className={styles.rail}>
+        <div className={collapsed ? styles.railCollapsed : styles.rail}>
             <SidebarRail
+                collapsed={collapsed}
+                onCollapse={setCollapsed}
+                collapseLabel="Hide sidebar"
+                expandLabel="Show sidebar"
                 sections={[
                     {
                         id: "activity",
