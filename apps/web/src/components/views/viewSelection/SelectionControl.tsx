@@ -1,10 +1,15 @@
-import { Checkbox } from "@mui/material";
-import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
-import RadioButtonCheckedIcon from "@mui/icons-material/RadioButtonChecked";
+import { Checkbox } from "herp-ui";
+import { useT } from "../../translation/Translation";
+
+/**
+ * @file The one selection control of every view type: a herp-ui Checkbox that takes the round
+ * single-choice look in single mode (it stays a checkbox). Clicks never bubble to the row or card,
+ * whose own click may toggle the same selection.
+ */
 
 type Props = {
     checked: boolean;
-    /** Single mode: the control is rendered with radio icons. */
+    /** Single mode: the round look of a single choice. */
     single?: boolean;
     disabled?: boolean;
     indeterminate?: boolean;
@@ -12,23 +17,15 @@ type Props = {
     ariaLabel?: string;
 };
 
-/**
- * The one selection control of every view type — a checkbox that turns into
- * a radio (icon swap only) in single mode. Clicks never bubble to the row or
- * card, whose own click may toggle the same selection.
- */
 export default function SelectionControl({ checked, single, disabled, indeterminate, onChange, ariaLabel }: Props) {
+    const t = useT();
     return <Checkbox
-        color="primary"
-        size="small"
         checked={checked}
         indeterminate={!single && indeterminate}
+        shape={single ? "round" : "square"}
         disabled={disabled}
-        icon={single ? <RadioButtonUncheckedIcon /> : undefined}
-        checkedIcon={single ? <RadioButtonCheckedIcon /> : undefined}
         onClick={(e) => e.stopPropagation()}
-        onChange={() => onChange()}
-        inputProps={{ "aria-label": ariaLabel ?? "select entry" }}
-        sx={{ p: 0.5 }}
+        onCheckedChange={() => onChange()}
+        aria-label={t(ariaLabel ?? "select entry")}
     />;
 }

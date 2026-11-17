@@ -1,10 +1,14 @@
 import type { IMenu, IView } from "herp-types";
-import { Button} from "@mui/material";
-import Icon from "../../ui/Icon";
+import { Button, Icon } from "herp-ui";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
 import useMenuItem from "../menus/useMenuItem";
 import WorkflowActionButton from "../menus/WorkflowActionButton";
 import { useT } from "../translation/Translation";
+
+/**
+ * @file The actions of a view above it (e.g. "Create order"), herp-ui text Buttons with their icon;
+ * a workflow action shows its run status.
+ */
 
 type Props = {
     actions: IView["actions"];
@@ -49,7 +53,7 @@ const ViewActionButton = (props: ViewActionButtonProps) => {
     }
 
     return <Button
-            startIcon={action.icon ? <Icon>{action.icon}</Icon> : null}
+            startIcon={action.icon ? <Icon name={action.icon} size="md" /> : undefined}
             onClick={() => { 
                 go(); 
             }}

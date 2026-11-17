@@ -1,6 +1,5 @@
 import type { IListResponse, IQuery } from "herp-types";
-import { Box, Button, Chip, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Button, Chip, Text } from "herp-ui";
 import Axios from "axios";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useMemo, useState } from "react";
@@ -12,10 +11,12 @@ import ViewBulkActions from "../../bulkOperations/ViewBulkActions";
 import { clearViewSelectionAtom, setViewSelectionAtom, viewDataAtom, viewEffectiveQueryAtom, viewRequestPathAtom } from "../ViewContext";
 import { useViewSelection } from "./useViewSelection";
 import { getHid } from "../../../utils/helper";
+import styles from "./ViewSelectionBar.module.css";
 
 /**
  * @file Selection bar of a view in selection mode: the selected count and limits, select page or more,
- * clear, and the bulk actions.
+ * clear, and the bulk actions. herp-ui: a primary Chip for the count, the limits in caption (warning
+ * colour at the limit), small text Buttons.
  */
 
 /** Query-string parameters of the `…/hids` endpoint for the view's live query. */
@@ -82,26 +83,26 @@ export default function ViewSelectionBar() {
         }
     };
 
-    return <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1.5 }}>
+    return <div className={styles.root}>
         <Chip color="primary" label={t("$count selected", { "$count": selected.length })} />
-        {(min || max) && <Typography variant="caption" color={limitReached ? "warning.main" : "text.secondary"}>
+        {(min || max) && <Text variant="caption" color={limitReached ? "warning" : "muted"}>
             {min && max ? t("$min to $max entries", { "$min": min, "$max": max })
                 : min ? t("at least $min entries", { "$min": min })
                 : t("at most $max entries", { "$max": max })}
-        </Typography>}
+        </Text>}
 
         {!pageSelected && !limitReached && pageHids.length > 0 && <Button size="small" onClick={selectPage}>
             {t("Select all on this page")}
         </Button>}
-        {canSelectAll && remaining > 0 && pageSelected && !limitReached && <LoadingButton size="small" loading={loadingAll} onClick={selectAll}>
+        {canSelectAll && remaining > 0 && pageSelected && !limitReached && <Button size="small" loading={loadingAll} onClick={selectAll}>
             {t("Select $count more", { "$count": remaining })}
-        </LoadingButton>}
+        </Button>}
         {selected.length > 0 && <Button size="small" color="inherit" onClick={() => clearSelection()}>
             {t("Clear")}
         </Button>}
 
-        <Box sx={{ flex: 1 }} />
+        <div className={styles.spacer} />
 
         {!host && <ViewBulkActions />}
-    </Box>;
+    </div>;
 }

@@ -21,7 +21,12 @@ import ts from "typescript";
  * a violation, so MUI cannot creep back into an area once it has moved to herp-ui. Add an area here
  * in the same change that removes its last MUI import.
  */
-export const MUI_FREE_PATHS: ReadonlyArray<string> = [];
+export const MUI_FREE_PATHS: ReadonlyArray<string> = [
+    "apps/web/src/components/fields/inputWidgets/date",
+    "apps/web/src/components/fields/inputWidgets/dateOnly",
+    "apps/web/src/components/views/table",
+    "apps/web/src/components/views/viewSelection",
+];
 
 /** Packages only herp-ui may import (the package itself and its subpaths). */
 const KIT_ONLY_PACKAGES: ReadonlyArray<string> = ["@base-ui/react", "react-aria-components"];

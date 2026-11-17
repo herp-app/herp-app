@@ -1,19 +1,14 @@
 import type { IMenu, IValues, IViewTable } from "herp-types";
-import { Button, ButtonGroup, IconButton } from "@mui/material";
-import Icon from "../../../ui/Icon";
+import { Button, Icon, IconButton, Tooltip } from "herp-ui";
 import MenuAction from "../../menus/MenuAction";
-import T from "../../translation/Translation";
-import { styled } from "@mui/material/styles";
+import { useT } from "../../translation/Translation";
+import styles from "./ViewTableRowActions.module.css";
 
-const CustomIconButton = styled(IconButton)(({theme}) => ({
-    height: 35,
-    width: 35,
-    padding: 0,
-    "span": {
-        fontSize: "1.1rem",
-    }
-}));
-
+/**
+ * @file The row actions of the table view (designer's table board): an action with an icon is a
+ * round 36px IconButton named and tooltipped by its label, one without a small text Button; side by
+ * side, right-aligned.
+ */
 
 type Props = {
     actions: IViewTable["rowActions"];
@@ -27,49 +22,38 @@ export default function ViewTableRowActions(props: Props) {
         return null;
     }
 
-    return <ButtonGroup 
-            variant="text" 
-            aria-label="text button group"
-            sx={{
-                opacity: 0.4,
-                "&:hover": {
-                    opacity: 1,
-                },
-            }}
-        >
+    return <span className={styles.root}>
         {actions.map(action => {
-        if (!action) {
-            return undefined;
-        }
-
-        return <RowActionButton
-            key={action._hid}
-            action={action}
-            item={item}
-        />}
-        )}
-    </ButtonGroup>
-
-
+            if (!action) {
+                return undefined;
+            }
+            return <RowActionButton
+                key={action._hid}
+                action={action}
+                item={item}
+            />;
+        })}
+    </span>;
 }
 
 type RowActionButtonProps = {
     action: IMenu;
     item: IValues;
 }
+
 const RowActionButton = (props: RowActionButtonProps) => {
+    const t = useT();
     const {action, item} = props;
-    
+    const label = t(action.label);
+
     return <MenuAction
             menu={action}
             item={item}
         >
-                {action.icon && <CustomIconButton size="small">
-                    <Icon>{action.icon}</Icon>
-                </CustomIconButton>}
-
-                {!action.icon && <Button size="small">
-                    <T>{action.label}</T>
-                </Button>}
-        </MenuAction> 
-    }
+            {action.icon
+                ? <Tooltip title={label}>
+                    <IconButton aria-label={label}><Icon name={action.icon} size="md" /></IconButton>
+                </Tooltip>
+                : <Button size="small">{label}</Button>}
+        </MenuAction>;
+}

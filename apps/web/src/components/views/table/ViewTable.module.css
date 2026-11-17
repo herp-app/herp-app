@@ -1,0 +1,14 @@
+/**
+ * @file Layout of the table view: a column filling its parent, the table container taking the room
+ * left (it scrolls).
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.container {
+    flex-grow: 1;
+}

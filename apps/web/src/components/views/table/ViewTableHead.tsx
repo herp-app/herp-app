@@ -1,11 +1,9 @@
 import type { IEntity, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
-import { TableHead, TableRow, TableSortLabel } from "@mui/material";
-import TableCell, { tableCellClasses } from '@mui/material/TableCell';
+import { TableCell, TableHead, TableRow, TableSortLabel } from "herp-ui";
 import T from "../../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { viewQueryAtom, viewConfigAtom, setViewQueryAtom, viewDataAtom, setViewSelectionAtom } from "../ViewContext";
-import { styled } from "@mui/material/styles"
 import { getSyntheticColumns } from "./viewColumnComponents";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
@@ -13,34 +11,11 @@ import { getHid } from "../../../utils/helper";
 import styles from "./ViewTableHead.module.css";
 
 /**
- * @file Head of the table view: column headers with sorting and the page selection checkbox. Still
- * MUI Table (herp-ui has no table yet); the header cells are compact as on the board (one line,
- * 12px padding, body text at weight 500) through a CSS Module with tokens.
+ * @file Head of the table view: column headers with sorting and the page selection checkbox, on
+ * herp-ui's TableHead (paper ground, head rule, bodyStrong, one line). A sorted column shows its
+ * current direction and announces it (`aria-sort`); a click sorts ascending, or flips an ascending
+ * sort. The actions column's title is for screen readers only (designer's table board).
  */
-
-const VisuallyHidden = styled("span")(({theme}) => ({
-    border: 0,
-    clip: 'rect(0 0 0 0)',
-    height: 1,
-    margin: -1,
-    overflow: 'hidden',
-    padding: 0,
-    position: 'absolute',
-    top: 20,
-    width: 1,
-}));
-
-const StyledTableCell = styled(TableCell)(({ theme }) => ({
-    [`&.${tableCellClasses.head}`]: theme.palette.mode === "light" ? {
-        backgroundColor: theme.palette.background.paper,
-    } : {
-        backgroundColor: theme.palette.background.paper,
-        color: theme.palette.common.white,
-    },
-    [`&.${tableCellClasses.body}`]: {
-        fontSize: 14,
-    },
-}));
 
 type Props = {
     table: IViewTable;
@@ -74,11 +49,12 @@ export default function ViewTableHead (props: Props) {
     // `sortable` flag still applies on top once that's wired).
     const disableSorting = !!table.settings?.disableSorting;
 
-    const createSortHandler = (property: string, direction: string) => (event: React.MouseEvent<unknown>) => {
+    // An ascending column flips to descending; any other click sorts ascending.
+    const sortBy = (property: string, current: "asc" | "desc" | undefined) => {
         setQuery({
             skip: 0,
             sort: {
-                [property]: direction === "desc" ? -1 : 1,
+                [property]: current === "asc" ? -1 : 1,
             }
         })
     };
@@ -93,9 +69,9 @@ export default function ViewTableHead (props: Props) {
         return name;
     }
 
-    return <TableHead className={styles.head}>
+    return <TableHead>
     <TableRow>
-        {selection.active && <StyledTableCell padding="checkbox">
+        {selection.active && <TableCell padding="checkbox">
             {selection.multiple && <SelectionControl
                 checked={pageSelected}
                 indeterminate={pageSelectedCount > 0 && !pageSelected}
@@ -103,15 +79,15 @@ export default function ViewTableHead (props: Props) {
                 onChange={togglePage}
                 ariaLabel="select all on this page"
             />}
-        </StyledTableCell>}
+        </TableCell>}
 
         {leadingColumns.map((col, i) => (
-            <StyledTableCell key={`lead-${col.id ?? i}`} className={styles.cell}>
+            <TableCell key={`lead-${col.id ?? i}`}>
                 {col.header ? <T>{col.header}</T> : null}
-            </StyledTableCell>
+            </TableCell>
         ))}
 
-        {table.columns.map((column, index) =>  {
+        {table.columns.map((column) =>  {
             // Defensive: the populate may leave `column.field` as a hid
             // string instead of a populated IField (e.g. a saved view
             // whose field reference can't be resolved). Skip rendering
@@ -120,38 +96,32 @@ export default function ViewTableHead (props: Props) {
                 return null;
             }
             const fieldName = getColumnNameEntity(column.field.name);
-            const active = sort.hasOwnProperty(fieldName);
-            const direction = sort.hasOwnProperty(fieldName) && sort[fieldName] === 1 ? 'desc' : 'asc';
+            const current = sort.hasOwnProperty(fieldName) ? (sort[fieldName] === 1 ? "asc" : "desc") : undefined;
 
-            return <StyledTableCell key={getHid(column.field._hid)} className={styles.cell}>
+            return <TableCell key={getHid(column.field._hid)} sortDirection={disableSorting ? false : current ?? false}>
                 {disableSorting ? (
                     <T>{column.field.label}</T>
                 ) : (
                     <TableSortLabel
-                        active={active}
-                        direction={direction}
-                        onClick={createSortHandler(fieldName, direction)}
+                        active={current !== undefined}
+                        direction={current ?? "asc"}
+                        onClick={() => sortBy(fieldName, current)}
                     >
                         <T>{column.field.label}</T>
-                        {active ? (
-                            <VisuallyHidden>
-                                {direction === 'desc' ? 'sorted descending' : 'sorted ascending'}
-                            </VisuallyHidden>
-                        ) : null}
                     </TableSortLabel>
                 )}
-            </StyledTableCell>
+            </TableCell>
         })}
 
         {trailingColumns.map((col, i) => (
-            <StyledTableCell key={`trail-${col.id ?? i}`} className={styles.cell}>
+            <TableCell key={`trail-${col.id ?? i}`}>
                 {col.header ? <T>{col.header}</T> : null}
-            </StyledTableCell>
+            </TableCell>
         ))}
 
-        {table.rowActions && table.rowActions.length > 0 && !disableActions && <StyledTableCell className={styles.cell}>
-            <T>Actions</T>
-        </StyledTableCell>}
+        {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell>
+            <span className={styles.visuallyHidden}><T>Actions</T></span>
+        </TableCell>}
     </TableRow>
 </TableHead>
 }

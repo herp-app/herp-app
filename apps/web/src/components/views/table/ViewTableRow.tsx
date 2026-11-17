@@ -1,6 +1,6 @@
 import type { FieldDesignMode, IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
-import { TableCell, TableRow } from "@mui/material";
+import { TableCell, TableRow } from "herp-ui";
 import React, { useMemo } from "react";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
@@ -15,7 +15,8 @@ import { useResolvedWidget } from "../../../sections/admin/designer/_shared/fiel
 import { getHid } from "../../../utils/helper";
 
 /**
- * @file Row of the table view: one cell per column, rendered through the column's display widget.
+ * @file Row of the table view on herp-ui's TableRow (hover tint, the selected tint in selection mode):
+ * one cell per column, rendered through the column's display widget.
  */
 
 type Column = IViewTable["columns"][number];
@@ -130,6 +131,7 @@ function ViewTableRow(props: Props) {
 
                     <TableRow
                         hover
+                        selected={selection.active && isSelected}
                         tabIndex={-1}
                         onClick={onClick}
                     >
@@ -173,7 +175,7 @@ function ViewTableRow(props: Props) {
                             </TableCell>;
                         })}
 
-                        {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell>
+                        {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell size="small" align="right">
                         <ViewTableRowActions
                                 actions={table.rowActions}
                                 item={row}
