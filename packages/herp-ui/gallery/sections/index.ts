@@ -5,6 +5,7 @@ import { AvatarSection } from "./AvatarSection";
 import { BadgeSection } from "./BadgeSection";
 import { ButtonSection } from "./ButtonSection";
 import { ChipSection } from "./ChipSection";
+import { DatePickerSection } from "./DatePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
 import { IconButtonSection } from "./IconButtonSection";
@@ -48,6 +49,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "layout", title: "Stack & Grid", component: LayoutSection },
     { id: "text-field", title: "TextField", component: TextFieldSection },
     { id: "select", title: "Select", component: SelectSection },
+    { id: "date-picker", title: "DatePicker", component: DatePickerSection },
     { id: "autocomplete", title: "Autocomplete", component: AutocompleteSection },
     { id: "button", title: "Button", component: ButtonSection },
     { id: "icon-button", title: "IconButton", component: IconButtonSection },

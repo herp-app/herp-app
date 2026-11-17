@@ -363,7 +363,7 @@ the sweep starts once all of them are covered.
 | ToggleGroup | Base UI ToggleGroup, Toggle | open | |
 | NumberField | Base UI NumberField | open | |
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
-| Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link | |
+| Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link; MenuSwitchItem (on / off setting) | |
 | ContextMenu | Base UI ContextMenu | open | |
 | Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
 | Drawer | Base UI Drawer | open | |
@@ -385,5 +385,5 @@ the sweep starts once all of them are covered.
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |
 | SidebarRail | Base UI Accordion | **done (kit)**: sections as an accordion (one open), each with icon, title, count, actions; fixed footer; collapsed 48px strip with one icon + count badge per section | |
 | ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
-| DatePicker / DateField | React Aria Components | open | |
+| DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); time and range open | |
 | Tree | React Aria Components | open | |
