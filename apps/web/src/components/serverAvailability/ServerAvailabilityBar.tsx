@@ -1,12 +1,21 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Alert, Button, Collapse } from '@mui/material';
+import { Alert, Button, Collapse } from 'herp-ui';
 import axios from 'axios';
 import Config from '../../Config';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { serverAvailabilityAtom } from './ServerAvailabilityContext';
 import useServerAvailabilityListener from './useServerAvailabilityListener';
+import { useT } from '../translation/Translation';
+import styles from './ServerAvailabilityBar.module.css';
+
+/**
+ * @file The notice that the server cannot be reached: a herp-ui error Alert floating at the top of the
+ * window with the countdown to the next try and a "Retry now" button; when the server is back, a
+ * success Alert for five seconds. Both slide in and out (Collapse).
+ */
 
 export default function ServerAvailabilityBar() {
+    const t = useT();
     useServerAvailabilityListener();
     const { available, nextRetryAt } = useAtomValue(serverAvailabilityAtom);
     const dispatch = useSetAtom(serverAvailabilityAtom);
@@ -67,29 +76,30 @@ export default function ServerAvailabilityBar() {
     }, [available, countdown, nextRetryAt, checking, checkServer]);
 
     return (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1201 }}>
+        <div className={styles.root}>
             <Collapse in={!available}>
-                <Alert
-                    severity="error"
-                    sx={{ borderRadius: 0 }}
-                    action={
-                        <Button
-                            color="inherit"
-                            size="small"
-                            disabled={checking}
-                            onClick={() => checkServer(false)}
-                        >
-                            {checking ? 'Checking...' : 'Retry Now'}
-                        </Button>
-                    }
-                >
-                    Server is not available. Retrying in {countdown}s...
-                </Alert>
+                <div className={styles.banner}>
+                    <Alert
+                        severity="error"
+                        action={
+                            <Button
+                                color="inherit"
+                                size="small"
+                                loading={checking}
+                                onClick={() => checkServer(false)}
+                            >
+                                {t('Retry now')}
+                            </Button>
+                        }
+                    >
+                        {t('The server is not available. Next try in $seconds s.', { '$seconds': countdown })}
+                    </Alert>
+                </div>
             </Collapse>
             <Collapse in={showReconnected}>
-                <Alert severity="success" sx={{ borderRadius: 0 }}>
-                    Server is back online.
-                </Alert>
+                <div className={styles.banner}>
+                    <Alert severity="success">{t('The server is back online.')}</Alert>
+                </div>
             </Collapse>
         </div>
     );

@@ -24,6 +24,7 @@ import ts from "typescript";
 export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/fields/inputWidgets/date",
     "apps/web/src/components/fields/inputWidgets/dateOnly",
+    "apps/web/src/components/serverAvailability",
     "apps/web/src/components/views/table",
     "apps/web/src/components/views/viewSelection",
 ];

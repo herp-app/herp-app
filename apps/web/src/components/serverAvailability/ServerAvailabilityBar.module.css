@@ -1,0 +1,29 @@
+/**
+ * @file Layout of the server availability notice: fixed at the top of the window above the app bar,
+ * centred, at most 640px wide with 8px to the edges; each Alert on the page ground with corners and a
+ * shadow, so it floats above the bar. Clicks pass through the empty room around it.
+ */
+.root {
+    position: fixed;
+    z-index: 1301;
+    top: 0;
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+}
+
+.root > * {
+    width: min(calc(20 * var(--herp-space-4)), calc(100% - 2 * var(--herp-space-1)));
+}
+
+.banner {
+    margin-top: var(--herp-space-1);
+    overflow: hidden;
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    box-shadow: var(--herp-elevation-4);
+    pointer-events: auto;
+}
