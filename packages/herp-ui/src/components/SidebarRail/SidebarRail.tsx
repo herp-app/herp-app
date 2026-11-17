@@ -28,7 +28,8 @@ export interface SidebarRailSection {
     icon?: string;
     /** Number of entries: shown in the header and as a badge on the strip icon. */
     count?: number;
-    /** Text for the count in the header, already translated (e.g. "3 events"); default the number. */
+    /** Text for the count, already translated (e.g. "3 events"): its accessible name and the strip tooltip;
+     *  the header shows the number only. Default the number. */
     countLabel?: string;
     /** The section's content. */
     children?: React.ReactNode;
@@ -138,7 +139,9 @@ export const SidebarRail = React.forwardRef<HTMLElement, SidebarRailProps>(funct
                                 <Accordion.Trigger className={styles.trigger}>
                                     <Icon name={section.icon ?? "view_sidebar"} size="sm" className={styles.icon} />
                                     <span className={styles.title}>{section.title}</span>
-                                    {countText !== undefined && <span className={styles.count}>{countText}</span>}
+                                    {/* Only the number shows; the title says what is counted (designer, 2026-11-17).
+                                        The count label names it for screen readers. */}
+                                    {section.count !== undefined && <span className={styles.count} aria-label={countText}>{section.count}</span>}
                                     <Icon name="expand_more" size="md" className={styles.chevron} />
                                 </Accordion.Trigger>
                             </Accordion.Header>
