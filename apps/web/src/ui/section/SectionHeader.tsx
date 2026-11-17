@@ -10,7 +10,7 @@ import styles from "./SectionHeader.module.css";
  * the title (also the `headerMedia` page-area target), title and subtitle with an optional meta line
  * under them (the `headerMeta` page-area target), and the actions on the right next to the panel's
  * portal space for section header actions. Embedded in another page it leaves the breadcrumb out and
- * uses the small header (heading style, `h2`). The frame (padding, page background, the line below)
+ * uses the small header (heading style, `h2`). The frame (padding, page background; no line below)
  * is the app's.
  */
 

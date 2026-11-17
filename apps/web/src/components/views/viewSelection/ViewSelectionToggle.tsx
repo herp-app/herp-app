@@ -1,10 +1,13 @@
-import { Button } from "@mui/material";
-import ChecklistIcon from "@mui/icons-material/Checklist";
-import CloseIcon from "@mui/icons-material/Close";
+import { Button, Icon } from "herp-ui";
 import { useSetAtom } from "jotai";
 import { useT } from "../../translation/Translation";
 import { startViewSelectionAtom, closeViewSelectionAtom } from "../ViewContext";
 import { useViewSelection } from "./useViewSelection";
+
+/**
+ * @file The filter-bar toggle on herp-ui (text Button with icon, as on the board): "Select multiple" /
+ * "Close selection".
+ */
 
 /**
  * The filter-bar toggle between the normal mode and a user-started multi
@@ -24,12 +27,12 @@ export default function ViewSelectionToggle() {
     }
 
     if (active) {
-        return <Button variant="outlined" startIcon={<CloseIcon />} onClick={() => close()}>
+        return <Button startIcon={<Icon name="close" size="md" />} onClick={() => close()}>
             {t("Close selection")}
         </Button>;
     }
 
-    return <Button variant="outlined" startIcon={<ChecklistIcon />} onClick={() => start()}>
+    return <Button startIcon={<Icon name="checklist" size="md" />} onClick={() => start()}>
         {t("Select multiple")}
     </Button>;
 }

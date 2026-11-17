@@ -10,9 +10,12 @@ import { getSyntheticColumns } from "./viewColumnComponents";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
 import { getHid } from "../../../utils/helper";
+import styles from "./ViewTableHead.module.css";
 
 /**
- * @file Head of the table view: column headers with sorting and the page selection checkbox.
+ * @file Head of the table view: column headers with sorting and the page selection checkbox. Still
+ * MUI Table (herp-ui has no table yet); the header cells are compact as on the board (one line,
+ * 12px padding, body text at weight 500) through a CSS Module with tokens.
  */
 
 const VisuallyHidden = styled("span")(({theme}) => ({
@@ -90,7 +93,7 @@ export default function ViewTableHead (props: Props) {
         return name;
     }
 
-    return <TableHead>
+    return <TableHead className={styles.head}>
     <TableRow>
         {selection.active && <StyledTableCell padding="checkbox">
             {selection.multiple && <SelectionControl
@@ -103,7 +106,7 @@ export default function ViewTableHead (props: Props) {
         </StyledTableCell>}
 
         {leadingColumns.map((col, i) => (
-            <StyledTableCell key={`lead-${col.id ?? i}`}>
+            <StyledTableCell key={`lead-${col.id ?? i}`} className={styles.cell}>
                 {col.header ? <T>{col.header}</T> : null}
             </StyledTableCell>
         ))}
@@ -120,7 +123,7 @@ export default function ViewTableHead (props: Props) {
             const active = sort.hasOwnProperty(fieldName);
             const direction = sort.hasOwnProperty(fieldName) && sort[fieldName] === 1 ? 'desc' : 'asc';
 
-            return <StyledTableCell key={getHid(column.field._hid)}>
+            return <StyledTableCell key={getHid(column.field._hid)} className={styles.cell}>
                 {disableSorting ? (
                     <T>{column.field.label}</T>
                 ) : (
@@ -141,12 +144,12 @@ export default function ViewTableHead (props: Props) {
         })}
 
         {trailingColumns.map((col, i) => (
-            <StyledTableCell key={`trail-${col.id ?? i}`}>
+            <StyledTableCell key={`trail-${col.id ?? i}`} className={styles.cell}>
                 {col.header ? <T>{col.header}</T> : null}
             </StyledTableCell>
         ))}
 
-        {table.rowActions && table.rowActions.length > 0 && !disableActions && <StyledTableCell>
+        {table.rowActions && table.rowActions.length > 0 && !disableActions && <StyledTableCell className={styles.cell}>
             <T>Actions</T>
         </StyledTableCell>}
     </TableRow>

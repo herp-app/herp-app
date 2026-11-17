@@ -1,0 +1,13 @@
+/**
+ * @file Styles of the table view's header cells (board Main): one line per header, 12px padding,
+ * body text at weight 500. Two classes, so they win over MUI's own cell styles.
+ */
+
+.head .cell {
+    padding: var(--herp-space-1-5);
+    font-size: var(--herp-text-body-strong-size);
+    line-height: var(--herp-text-body-strong-line-height);
+    font-weight: var(--herp-text-body-strong-weight);
+    letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    white-space: nowrap;
+}
