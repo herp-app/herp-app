@@ -5,57 +5,51 @@ import ClearIcon from '@mui/icons-material/Clear';
 import CheckIcon from '@mui/icons-material/Check';
 import React, { useState, useMemo, useCallback } from 'react';
 import { HexColorPicker } from 'react-colorful';
-import { useTheme } from '@mui/material/styles';
-import * as Colors from '@mui/material/colors';
+import { isColorValue } from 'herp-types/utils';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { getHid } from '../../../../utils/helper';
+import { chipColorOf, cssColorOf } from '../../../../utils/colorValue';
 
 /**
- * @file Input widget of a string field holding a color: a hex input with a palette picker.
+ * @file Input widget of a string field holding a color: a picker with the ten herp-ui colours as
+ * presets (in their token colours) and a free hex. A preset writes its key, a hex is only written
+ * when it is a colour (`isColorValue`). A stored older MUI name shows as the herp-ui colour it became.
  */
 
 interface IFieldStringColorConfiguration extends IValues {
     hideLabel?: boolean;
 }
 
-const muiColors = Colors as { [key: string]: { [key: string | number]: string } };
-
-const MUI_COLOR_PRESETS: Array<{ name: string; key: string }> = [
-    { name: "Primary", key: "primary" },
-    { name: "Secondary", key: "secondary" },
-    { name: "Red", key: "red" },
-    { name: "Pink", key: "pink" },
-    { name: "Purple", key: "purple" },
-    { name: "Deep Purple", key: "deepPurple" },
+/** The ten herp-ui colours the picker offers, with the names the designers gave them. */
+const COLOR_PRESETS: Array<{ name: string; key: string }> = [
+    { name: "Blue", key: "primary" },
+    { name: "Purple", key: "secondary" },
     { name: "Indigo", key: "indigo" },
-    { name: "Blue", key: "blue" },
-    { name: "Light Blue", key: "lightBlue" },
-    { name: "Cyan", key: "cyan" },
     { name: "Teal", key: "teal" },
     { name: "Green", key: "green" },
-    { name: "Light Green", key: "lightGreen" },
-    { name: "Lime", key: "lime" },
-    { name: "Yellow", key: "yellow" },
-    { name: "Amber", key: "amber" },
-    { name: "Orange", key: "orange" },
-    { name: "Deep Orange", key: "deepOrange" },
+    { name: "Orange", key: "amber" },
+    { name: "Red", key: "red" },
+    { name: "Pink", key: "pink" },
     { name: "Brown", key: "brown" },
     { name: "Grey", key: "grey" },
-    { name: "Blue Grey", key: "blueGrey" },
 ];
 
-function resolveColorToHex(color: string | undefined | null, palette: { primary: { main: string }; secondary: { main: string } }): string {
-    if (!color) return Colors.grey[400]!;
-    if (color.startsWith('#')) return color;
-    switch (color) {
-        case 'primary': return palette.primary.main;
-        case 'secondary': return palette.secondary.main;
-        default: return muiColors[color]?.[500] ?? Colors.grey[400]!;
-    }
+/** True for a hex the picker may write. */
+function isHexColor(value: string): boolean {
+    return value.startsWith('#') && isColorValue(value);
+}
+
+/** The hex of a colour as the theme shows it now (a token colour read from the page), or '' when unknown. */
+function hexOf(css: string | undefined): string {
+    if (!css) return '';
+    if (isHexColor(css)) return css;
+    const property = /^var\((--[^)]+)\)$/.exec(css)?.[1];
+    const hex = property ? getComputedStyle(document.documentElement).getPropertyValue(property).trim() : '';
+    return isHexColor(hex) ? hex : '';
 }
 
 function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringColorConfiguration>>) {
@@ -63,15 +57,16 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, formConfiguration } = props;
     const path = props.path ?? [];
     const overrideProps = getOverrides("TextField", overrides, path);
-    const theme = useTheme();
 
     const [open, setOpen] = useState(false);
     const [hexInput, setHexInput] = useState('');
 
-    const resolvedColor = useMemo(() => resolveColorToHex(value, theme.palette), [value, theme.palette]);
+    // The stored colour in its current form (an older MUI name as its herp-ui colour), and its CSS colour.
+    const selectedKey = useMemo(() => chipColorOf(value), [value]);
+    const resolvedColor = useMemo(() => cssColorOf(value), [value]);
 
     const handleOpen = useCallback(() => {
-        setHexInput(resolvedColor);
+        setHexInput(hexOf(resolvedColor));
         setOpen(true);
     }, [resolvedColor]);
 
@@ -91,7 +86,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
     }, []);
 
     const handleHexConfirm = useCallback(() => {
-        if (/^#[0-9a-fA-F]{6}$/.test(hexInput)) {
+        if (isHexColor(hexInput)) {
             handleSelect(hexInput);
         }
     }, [hexInput, handleSelect]);
@@ -105,7 +100,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
     // Modal "Apply": commit the currently picked hex (the gradient picker only
     // stages `hexInput`; presets commit immediately via handleSelect), then close.
     const handleApply = useCallback(() => {
-        if (/^#[0-9a-fA-F]{6}$/.test(hexInput)) {
+        if (isHexColor(hexInput)) {
             onChange(hexInput, path);
             onBlur(hexInput);
         }
@@ -130,7 +125,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
             onFocus={onFocus}
             InputProps={{
                 readOnly: true,
-                startAdornment: value ? (
+                startAdornment: resolvedColor ? (
                     <InputAdornment position="start">
                         <Box
                             sx={{
@@ -176,7 +171,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
                     <Box sx={{
                         '.react-colorful': { width: '100%' },
                     }}>
-                        <HexColorPicker color={hexInput} onChange={handleHexPickerChange} />
+                        <HexColorPicker color={isHexColor(hexInput) ? hexInput : '#000000'} onChange={handleHexPickerChange} />
                     </Box>
 
                     <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
@@ -193,7 +188,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
                                 width: 40,
                                 height: 40,
                                 borderRadius: 1,
-                                bgcolor: /^#[0-9a-fA-F]{6}$/.test(hexInput) ? hexInput : 'transparent',
+                                bgcolor: isHexColor(hexInput) ? hexInput : 'transparent',
                                 border: '1px solid',
                                 borderColor: 'divider',
                                 flexShrink: 0,
@@ -201,8 +196,9 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
                         />
                         <IconButton
                             onClick={handleHexConfirm}
-                            disabled={!/^#[0-9a-fA-F]{6}$/.test(hexInput)}
+                            disabled={!isHexColor(hexInput)}
                             color="primary"
+                            aria-label={t("Use this hex color")}
                         >
                             <CheckIcon />
                         </IconButton>
@@ -219,25 +215,27 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
                                 gap: 0.5,
                             }}
                         >
-                            {MUI_COLOR_PRESETS.map(({ name, key }) => {
-                                const presetHex = resolveColorToHex(key, theme.palette);
-                                const isSelected = value === key;
+                            {COLOR_PRESETS.map(({ name, key }) => {
+                                const presetColor = cssColorOf(key);
+                                const isSelected = selectedKey === key;
                                 return (
-                                    <Tooltip key={key} title={name} arrow>
+                                    <Tooltip key={key} title={t(name)} arrow>
                                         <IconButton
                                             onClick={() => handleSelect(key)}
+                                            aria-label={t(name)}
+                                            aria-pressed={isSelected}
                                             sx={{
                                                 width: 36,
                                                 height: 36,
                                                 borderRadius: '50%',
-                                                bgcolor: presetHex,
+                                                bgcolor: presetColor,
                                                 border: isSelected ? '2px solid' : '1px solid',
                                                 borderColor: isSelected ? 'primary.main' : 'divider',
-                                                '&:hover': { opacity: 0.8, bgcolor: presetHex },
+                                                '&:hover': { opacity: 0.8, bgcolor: presetColor },
                                                 p: 0,
                                             }}
                                         >
-                                            {isSelected && <CheckIcon sx={{ color: '#fff', fontSize: 16, filter: 'drop-shadow(0 0 1px rgba(0,0,0,0.5))' }} />}
+                                            {isSelected && <CheckIcon sx={{ color: `var(--herp-color-accent-${key}-onFill)`, fontSize: 16 }} />}
                                         </IconButton>
                                     </Tooltip>
                                 );

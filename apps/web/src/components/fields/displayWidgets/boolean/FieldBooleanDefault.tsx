@@ -1,6 +1,7 @@
 import type { DisplayLabelMode, IFieldBoolean, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import type { CSSProperties } from 'react';
-import { Icon, resolveAccentColor } from 'herp-ui';
+import { Icon } from 'herp-ui';
+import { cssColorOf } from '../../../../utils/colorValue';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { useT } from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
@@ -22,12 +23,6 @@ interface IFieldBooleanDefaultDisplayConfiguration extends IValues {
     falseColor?: string;
 }
 
-/** A colour setting as CSS: the fill of its accent (palette roles and MUI names map onto accents), else the value (hex). */
-function colorValue(color: string | undefined): string | undefined {
-    if (!color) return undefined;
-    const accent = resolveAccentColor(color);
-    return accent ? `var(--herp-color-accent-${accent}-fill)` : color;
-}
 
 function FieldBooleanDefault(props: IFieldsDisplayWidgetProps<boolean, IFieldBoolean, IFieldWidget<IFieldBooleanDefaultDisplayConfiguration>>) {
     const { value, field, display, widget } = props;
@@ -43,7 +38,7 @@ function FieldBooleanDefault(props: IFieldsDisplayWidgetProps<boolean, IFieldBoo
 
     // Configured text / icon win; with neither, the word of the state.
     const word = !text && !icon ? (truthy ? t('Yes') : t('No')) : undefined;
-    const tint = colorValue(color);
+    const tint = cssColorOf(color);
 
     return (
         <div>

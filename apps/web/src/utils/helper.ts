@@ -1,13 +1,11 @@
-import { colors } from "@mui/material";
 import type { HerpId, IValues } from "herp-types";
 import { getHid, isHid, parseContentType } from "herp-types";
 import _ from "lodash";
-import * as Colors from '@mui/material/colors';
 
 /**
  * @file Shared web helpers: type checks, labels of documents, hid helpers (the web entry point of
- * the herp-types hid module: `getHid`, `isHidOrTempId`, `parseContentType`), deep omit/iterate, colors
- * and checksums. The bundle name of an entity comes from `utils/bundleDirectory`, not from here.
+ * the herp-types hid module: `getHid`, `isHidOrTempId`, `parseContentType`), deep omit/iterate and
+ * checksums. Stored colours are shown through `utils/colorValue`. The bundle name of an entity comes from `utils/bundleDirectory`, not from here.
  */
 
 /**
@@ -254,16 +252,3 @@ export async function generateChecksum(object: any) {
     return hashHex;
 }
 
-const muiColors = Colors as { [key: string]: { [key: string | number]: string } };
-
-
-export function resolvePersonaColor(color: string | undefined, mode: 'light' | 'dark', palette: { primary: { main: string }; secondary: { main: string } }): string {
-    if (!color) return colors.grey[400]!;
-    if (color.startsWith('#')) return color;
-    const level = mode === 'dark' ? 700 : 300;
-    switch (color) {
-        case 'primary': return palette.primary.main;
-        case 'secondary': return palette.secondary.main;
-        default: return muiColors[color]?.[level] ?? Colors.grey[level]!;
-    }
-}

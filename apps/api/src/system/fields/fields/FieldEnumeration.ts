@@ -11,6 +11,7 @@ import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
+import { isColorValue, toColorValue } from 'herp-types/utils';
 
 /**
  * @file The enumeration field type. Its value is one key out of fixed items or the items of a list
@@ -18,9 +19,15 @@ import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
  * its key, open for more fields); the label alone stays valid as a shorthand in ymls and code, and
  * the field serves every item as a document. Inactive list items stay valid for stored values but are refused when authoring.
  * On an update it follows the rule of every field: an absent value keeps the stored key, also for an
- * optional enumeration, and a null empties it.
+ * optional enumeration, and a null empties it. An item colour must be a colour (`isColorValue`); an
+ * older MUI colour name becomes its herp-ui colour.
  */
 
+
+/** The item with its colour in its current form: an older MUI colour name becomes its herp-ui colour. */
+function withColorValue(item: IEnumerationItem): IEnumerationItem {
+    return item.color === undefined ? item : { ...item, color: toColorValue(item.color) as string };
+}
 
 export interface IFieldEnumeration extends OverrideKeys<MakeHidOptional<IFieldEnumerationBase>, {
     bundle: string | Hid<"Bundle">;
@@ -50,6 +57,12 @@ export default class FieldEnumeration extends Field {
     /** Keys that stay VALID for stored values but are rejected on authoring. */
     private readonly _inactiveKeys = new Set<string>();
 
+    /** An item colour: an older MUI colour name becomes its herp-ui colour, anything that is no colour is refused. */
+    private static readonly _itemColor: Joi.CustomValidator<string> = (value, helpers) => {
+        const color = toColorValue(value);
+        return isColorValue(color) ? color : helpers.error("any.invalid");
+    };
+
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
             _hid: Joi.string().default(() => new HerpId("Field__enumeration").toString()),
@@ -59,7 +72,7 @@ export default class FieldEnumeration extends Field {
             items: Joi.object().pattern(Joi.string(), Joi.alternatives().try(
                 Joi.object({
                     label: Joi.string().required().label("Label"),
-                    color: Joi.string().optional().label("Color"),
+                    color: Joi.string().optional().custom(FieldEnumeration._itemColor, "colour").label("Color"),
                     icon: Joi.string().optional().label("Icon"),
                 }).unknown(true),
                 Joi.string(),
@@ -87,7 +100,7 @@ export default class FieldEnumeration extends Field {
 
         const itemsSource = field.options?.itemsSource;
         if (!itemsSource) {
-            this.items = enumerationItems(field);
+            this.items = _.mapValues(enumerationItems(field), withColorValue);
             return;
         }
 
@@ -106,8 +119,8 @@ export default class FieldEnumeration extends Field {
                 continue;
             }
             // The list item without its key is the enumeration item (label, symbol, colour, …).
-            items[item.key] = _.omit(item, ["key"]) as IEnumerationItem;
-            const meta = _.omit(item, ["key", "label"]);
+            items[item.key] = withColorValue(_.omit(item, ["key"]) as IEnumerationItem);
+            const meta = _.omit(items[item.key], ["label"]);
             if (Object.keys(meta).length > 0) {
                 itemsMeta[item.key] = meta;
             }

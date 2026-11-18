@@ -310,6 +310,8 @@ class SystemConfigurationService {
                 name: "color",
                 label: "Color",
                 optional: true,
+                // Checked as a colour (isColorValue) when it is written.
+                options: { format: "color" },
                 defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e040",
                 defaultDisplayWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e041",
             },

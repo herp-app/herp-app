@@ -1,6 +1,6 @@
 import type {IMenu, IPersona} from "herp-types";
 import type { CSSProperties, MouseEvent } from "react";
-import { Avatar, Chip, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Skeleton, Tooltip, resolveAccentColor } from "herp-ui";
+import { Avatar, Chip, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Skeleton, Tooltip } from "herp-ui";
 import useConfiguration from "../../utils/useConfiguration"
 import { useCallback, useEffect, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -11,6 +11,7 @@ import { useActiveTab } from "../../app/tabs/TabContext";
 import { addNotificationAtom } from "../notifications/NotificationContext";
 import { useT } from "../translation/Translation";
 import { getHid } from "../../utils/helper";
+import { chipColorOf, cssColorOf } from "../../utils/colorValue";
 import styles from "./PersonaSwitcher.module.css";
 
 /**
@@ -21,11 +22,9 @@ import styles from "./PersonaSwitcher.module.css";
  * with "Open in new tab" / "Open in split".
  */
 
-/** The CSS colour of a persona colour: the fill of its accent (MUI names map onto accents), else the value (hex). */
+/** The CSS colour of a persona colour (through `cssColorOf`), grey when it has none or it is no colour. */
 export function personaColorValue(color: string | undefined): string {
-    if (!color) return "var(--herp-color-accent-grey-fill)";
-    const accent = resolveAccentColor(color);
-    return accent ? `var(--herp-color-accent-${accent}-fill)` : color;
+    return cssColorOf(color) ?? "var(--herp-color-accent-grey-fill)";
 }
 
 export default function PersonaSwitcher() {
@@ -183,7 +182,7 @@ function PersonaAvatar(props: PersonaAvatarProps) {
                     style={{ "--persona-color": personaColorValue(persona.color) } as CSSProperties}
                     size="medium"
                     label={label}
-                    avatar={<Avatar size="small" color={persona.color}>{icon}</Avatar>}
+                    avatar={<Avatar size="small" color={chipColorOf(persona.color)}>{icon}</Avatar>}
                     onClick={() => undefined}
                     aria-current="true"
                 />
@@ -191,7 +190,7 @@ function PersonaAvatar(props: PersonaAvatarProps) {
             : <Tooltip title={label} disabled={menuOpen}>
                 <span ref={setAnchorEl} className={styles.anchor} {...triggerProps}>
                     <IconButton size="small" aria-label={label} className={styles.avatarButton}>
-                        <Avatar size="small" color={persona.color}>{icon}</Avatar>
+                        <Avatar size="small" color={chipColorOf(persona.color)}>{icon}</Avatar>
                     </IconButton>
                 </span>
             </Tooltip>}

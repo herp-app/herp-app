@@ -9,11 +9,12 @@ import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
-import { isColorValue } from "herp-types/utils";
+import { isColorValue, toColorValue } from "herp-types/utils";
 
 /**
  * @file The string field type. Its value is text, also with line breaks. An option can check it as
- * an email, a url or a color when it is written.
+ * an email, a url or a color when it is written. A color field turns an older MUI color name into
+ * its herp-ui colour, also when the value is loaded.
  */
 
 
@@ -176,17 +177,18 @@ export default class FieldString extends Field {
         output = output.value;
 
         // A color is put into the style of chips and badges, so only the known
-        // values may be written. Empty stays allowed: it means "no color".
-        const written: unknown = output;
+        // values may be written. Empty stays allowed: it means "no color". An older
+        // MUI color name becomes its herp-ui colour first, also when it is loaded.
+        const written: unknown = format === "color" ? toColorValue(output) : output;
         if (isAuthoring && format === "color" && typeof written === "string" && written !== "" && !isColorValue(written)) {
             throw new ValidationError({
                 path: this._path,
-                message: `"${written}" is not a color. Use #rrggbb, primary, secondary or a MUI color name like red or blueGrey.`,
+                message: `"${written}" is not a color. Use #rrggbb, a herp colour like teal or grey, or info, success, warning or error.`,
                 value,
             });
         }
 
-        return output;
+        return written;
     }
 
 

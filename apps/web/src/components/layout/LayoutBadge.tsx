@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../utils/HtmlComment';
 import { useT } from '../translation/Translation';
+import { chipColorOf } from '../../utils/colorValue';
 import styles from './LayoutBadge.module.css';
 
 /**
@@ -34,7 +35,7 @@ export default function LayoutBadge({ badge }: { badge: IElementBadgeVariant }) 
             // Static text is a UI string; a resolved expression is data (e.g. an SKU)
             // and must not be reported as untranslated.
             label={resolveInput ? text : t(text)}
-            color={badge.color || undefined}
+            color={chipColorOf(badge.color)}
             icon={badge.icon ? <Icon name={badge.icon} size="sm" /> : undefined}
         />
     );

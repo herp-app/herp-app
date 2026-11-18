@@ -21,7 +21,8 @@ export { MOBILE_BRIDGE_MAX_MESSAGE_BYTES, MOBILE_BRIDGE_VERSION, MOBILE_OPEN_EXT
 export type { MobileTaskButtonInput } from "./mobileBridge.js";
 export { randomUuid } from "./randomUuid.js";
 export { DEFAULT_LABEL_FIELDS, defaultLabelOf } from "./defaultLabel.js";
-export { COLOR_PALETTE_NAMES, COLOR_THEME_ROLES, isColorValue } from "./colorValue.js";
+export { COLOR_ACCENT_NAMES, COLOR_SEMANTIC_NAMES, LEGACY_COLOR_ALIASES, isColorValue, toColorValue } from "./colorValue.js";
+export type { ColorAccentName, ColorSemanticName } from "./colorValue.js";
 export { relativeDirOf, resolveRelativeRef } from "./relativeRef.js";
 export { resolveLabelPlacement } from "./labelPlacement.js";
 export type { ResolveLabelPlacementArgs } from "./labelPlacement.js";

@@ -5,7 +5,8 @@ import FieldEnumeration, { type IFieldEnumeration } from './FieldEnumeration.js'
  * @file Spec of the enumeration field: valid keys, defaults, protection and forbidden. On an update
  * an absent value keeps the stored key, also for an optional enumeration, and a null empties it.
  * Items: a configuration may write an item document (label, colour, icon, more fields) or the label
- * alone; the field serves every item as a document and refuses an item without a label.
+ * alone; the field serves every item as a document and refuses an item without a label. An item
+ * colour must be a colour (`isColorValue`); an older MUI colour name becomes its herp-ui colour.
  */
 
 describe('FieldEnumeration Tests', () => {
@@ -31,6 +32,27 @@ describe('FieldEnumeration Tests', () => {
         });
         expect(field.validate({validationMode: ValidationMode.create}, 'active')).toBe('active');
         expect(() => field.validate({validationMode: ValidationMode.create}, 'gone')).toThrow();
+    });
+
+    it('turns an older MUI colour name of an item into its herp-ui colour', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            items: { open: { label: 'Open', color: 'orange' }, done: { label: 'Done', color: 'teal' }, hex: { label: 'Hex', color: '#1a2b3c' } },
+        });
+        expect(field.getDefinition().items).toEqual({
+            open: { label: 'Open', color: 'amber' },
+            done: { label: 'Done', color: 'teal' },
+            hex: { label: 'Hex', color: '#1a2b3c' },
+        });
+    });
+
+    it('refuses an item colour that is no colour', async () => {
+        for (const color of ['crimson', '#fff', 'constructor', '#000;}body{display:none']) {
+            expect(() => new FieldEnumeration({
+                ...fieldConfiguration,
+                items: { open: { label: 'Open', color } },
+            })).toThrow();
+        }
     });
 
     it('refuses an item document without a label', async () => {

@@ -382,15 +382,25 @@ describe("VocabularyResolver", () => {
             expect(storedTerms().signalRed).toEqual({ label: "Crimson", active: false, color: "#c0392b" });
         });
 
-        it("accepts theme roles and MUI colour names", async () => {
+        it("accepts the herp-ui colours and the semantic names", async () => {
             seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
             const user = userWith("Vocabulary", ["manage"]);
             const resolver = VocabularyResolver.getInstance();
 
             await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: "primary" });
             expect(storedTerms().signalRed.color).toBe("primary");
-            await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: "blueGrey" });
-            expect(storedTerms().signalRed.color).toBe("blueGrey");
+            await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: "warning" });
+            expect(storedTerms().signalRed.color).toBe("warning");
+        });
+
+        it("stores an older MUI colour name as its herp-ui colour", async () => {
+            seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
+            const user = userWith("Vocabulary", ["manage"]);
+            const resolver = VocabularyResolver.getInstance();
+
+            const coloured = await resolver.updateTerm({ user, vocabulary: "colours", key: "signalRed", color: "blueGrey" });
+            expect(coloured.color).toBe("grey");
+            expect(storedTerms().signalRed.color).toBe("grey");
         });
 
         it("removes the colour on null or an empty string, leaving no key behind", async () => {
@@ -413,7 +423,7 @@ describe("VocabularyResolver", () => {
             seedVocabulary({ terms: { signalRed: { label: "Signal red", active: true } } });
             const user = userWith("Vocabulary", ["manage"]);
 
-            for (const color of ["#fff", "crimson", "rgb(255,0,0)", "error"]) {
+            for (const color of ["#fff", "crimson", "rgb(255,0,0)", "constructor", "#000;}body{display:none"]) {
                 await expect(VocabularyResolver.getInstance().updateTerm({ user, vocabulary: "colours", key: "signalRed", color }))
                     .rejects.toBeInstanceOf(ValidationError);
             }

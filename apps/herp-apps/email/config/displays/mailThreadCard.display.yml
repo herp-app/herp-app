@@ -62,7 +62,7 @@ layouts:
         element:
           badge:
             text: Open
-            color: orange
+            color: amber
             icon: pending_actions
             wrapper: none
         condition:
@@ -104,7 +104,7 @@ layouts:
         element:
           badge:
             text: Received
-            color: blue
+            color: primary
             icon: call_received
             wrapper: none
         condition:

@@ -1,5 +1,10 @@
 import type { IField, IFieldOptions } from "../IFields.js";
 
+/**
+ * @file The enumeration field contract: fixed items or the items of a list, each item a document
+ * `{ label, color, icon, … }` or its label alone. An item colour is a colour (`isColorValue`).
+ */
+
 export interface IFieldEnumerationOptions extends IFieldOptions {
     /**
      * Name of a `list` configuration to take the items from. When set, `items`
@@ -20,7 +25,7 @@ export interface IFieldEnumerationOptions extends IFieldOptions {
 export interface IEnumerationItem {
     /** The label shown for the key; translated when shown. */
     label: string;
-    /** Accent colour key of the herp palette (e.g. `success`, `warning`, `teal`), used by chips. */
+    /** Chip colour: a herp-ui colour (e.g. `teal`), a semantic name (e.g. `success`) or `#rrggbb` (see `isColorValue`). */
     color?: string;
     /** Material Icons name shown before the label (chips, lists). */
     icon?: string;

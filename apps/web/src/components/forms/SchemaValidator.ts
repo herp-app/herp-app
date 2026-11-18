@@ -3,7 +3,7 @@ import * as Yup from "yup";
 import { ObjectSchema } from "yup";
 import { getHid } from "../../utils/helper";
 import { FormValidationModes } from "herp-types";
-import { isColorValue } from "herp-types/utils";
+import { isColorValue, toColorValue } from "herp-types/utils";
 
 /**
  * @file The yup validation a Form runs before a save, built from the herp schema per field type
@@ -145,8 +145,9 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         if (format === "color") {
             schema = (schema as Yup.StringSchema).test(
                 "color",
-                "This value should be #rrggbb, primary, secondary or a MUI color name!",
-                (value) => !value || isColorValue(value),
+                "This value should be #rrggbb, a herp colour like teal or grey, or info, success, warning or error!",
+                // An older MUI color name is fine: the core stores it as its herp-ui colour.
+                (value) => !value || isColorValue(toColorValue(value)),
             );
         }
     }

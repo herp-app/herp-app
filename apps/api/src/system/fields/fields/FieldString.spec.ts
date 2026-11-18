@@ -114,15 +114,23 @@ describe("FieldString Tests", () => {
             options: { format: "color" },
         });
 
-        it("accepts #rrggbb, theme roles, MUI color names and empty", () => {
-            for (const color of ["#1a2B3c", "primary", "secondary", "red", "blueGrey", ""]) {
+        it("accepts #rrggbb, the herp-ui colours, the semantic names and empty", () => {
+            for (const color of ["#1a2B3c", "primary", "secondary", "teal", "grey", "info", "error", ""]) {
                 expect(colorField().validate({validationMode: ValidationMode.create}, color)).toBe(color);
                 expect(colorField().validate({validationMode: ValidationMode.update}, color, "red")).toBe(color);
             }
         });
 
+        it("turns an older MUI color name into its herp-ui colour, also when it is loaded", () => {
+            for (const [legacy, accent] of [["orange", "amber"], ["blueGrey", "grey"], ["blue", "primary"]]) {
+                expect(colorField().validate({validationMode: ValidationMode.create}, legacy)).toBe(accent);
+                expect(colorField().validate({validationMode: ValidationMode.update}, legacy, legacy)).toBe(accent);
+                expect(colorField().validate({validationMode: ValidationMode.saveLoad}, legacy)).toBe(accent);
+            }
+        });
+
         it("refuses anything else on create and update, so no CSS gets into a chip style", () => {
-            for (const color of ["#fff", "crimson", "rgb(255,0,0)", "#000;}body{display:none", "#000000;background-image:url(x)"]) {
+            for (const color of ["#fff", "crimson", "constructor", "rgb(255,0,0)", "#000;}body{display:none", "#000000;background-image:url(x)"]) {
                 expect(() => colorField().validate({validationMode: ValidationMode.create}, color)).toThrow(ValidationError);
                 expect(() => colorField().validate({validationMode: ValidationMode.update}, color, "red")).toThrow(ValidationError);
             }

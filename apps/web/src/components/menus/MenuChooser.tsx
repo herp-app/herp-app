@@ -26,6 +26,7 @@ import { Modal } from '../../app/modal/Modal';
 import { getMenuTree, type IMenuTreeNode } from '../../sections/admin/designer/menus/menuTreeUtils';
 import MenuQuickCreate from '../../sections/admin/designer/menus/MenuQuickCreate';
 import { getHid } from '../../utils/helper';
+import { personaColorValue } from '../app/PersonaSwitcher';
 
 /**
  * @file `MenuChooser`: modal menu picker that browses the personas' menu trees.
@@ -288,7 +289,7 @@ function PersonaSection({
                     px: 1.5, py: 0.5,
                     bgcolor: 'background.default',
                     borderBottom: 1, borderColor: 'divider',
-                    '& .MuiIcon-root': { fontSize: 16, color: persona.color },
+                    '& .MuiIcon-root': { fontSize: 16, color: personaColorValue(persona.color) },
                 }}
             >
                 {persona.icon && <Icon>{persona.icon}</Icon>}

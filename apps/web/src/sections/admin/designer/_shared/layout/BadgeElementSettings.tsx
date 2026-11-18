@@ -8,10 +8,15 @@ import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useStandaloneConfigContracts } from './standaloneConfigContracts';
 
+/**
+ * @file Settings panel of the `badge` slot element: text (with data input), colour (the colour
+ * picker, checked as a colour), icon and wrapper, in an inner `<Form>`.
+ */
+
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 /** FieldStringIcon — the icon-name picker widget. */
 const ICON_WIDGET = 'FieldWidgetType.67ce1a01b3f4e7a1c0d5e001';
-/** FieldStringColor — the color picker widget (hex / MUI preset). */
+/** FieldStringColor — the color picker widget (the ten herp-ui colours and a free hex). */
 const COLOR_WIDGET = 'FieldWidgetType.67ce1a01b3f4e7a1c0d5e003';
 
 /**
@@ -21,7 +26,7 @@ const COLOR_WIDGET = 'FieldWidgetType.67ce1a01b3f4e7a1c0d5e003';
  *
  * Schema:
  *   - text: string, data-input enabled (pill picker for `{{context(...)}}`).
- *   - color: enumeration (default / primary / success / warning / error / info).
+ *   - color: the colour picker, checked as a colour (`isColorValue`).
  *   - icon: string with the icon-picker widget.
  *   - wrapper: enumeration card / plain / none.
  *
@@ -51,6 +56,7 @@ export function BadgeElementSettings({
             _hid: generateTemporaryHid('Field__string'),
             type: 'field', fieldType: 'string', bundle: BUNDLE,
             name: 'color', label: 'Color', optional: true,
+            options: { format: 'color' },
             defaultInputWidget: { widgetType: COLOR_WIDGET },
         } as unknown as ISchema[string],
         icon: {

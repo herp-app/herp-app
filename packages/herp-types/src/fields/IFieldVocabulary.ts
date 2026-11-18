@@ -31,7 +31,7 @@ export interface IVocabularyTerm {
     label?: string;
     /** False once a curator retired the term. Missing means active. */
     active?: boolean;
-    /** Chip colour: `#rrggbb`, a theme role or a MUI colour name (see `isColorValue`). */
+    /** Chip colour: a herp-ui colour, a semantic name or `#rrggbb` (see `isColorValue`). */
     color?: string;
 }
 

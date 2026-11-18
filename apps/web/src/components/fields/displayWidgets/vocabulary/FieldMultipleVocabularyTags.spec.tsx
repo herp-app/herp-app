@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
-import * as Colors from "@mui/material/colors";
 import Axios, { AxiosError } from "axios";
 import { Provider, createStore } from "jotai";
 import { queryClient as appQueryClient } from "../../../../utils/queryClient";
@@ -15,11 +14,11 @@ import { getDisplayWidgetById } from "../index";
 import FieldMultipleVocabularyTags from "./FieldMultipleVocabularyTags";
 
 /**
- * @file Unit tests of the vocabularyTagsDisplay widget: a list of vocabulary keys shows as chips
- * with the term labels, a coloured term fills its chip with its colour and readable text, a term
- * without a colour (or with a stored value that is no known colour) keeps the default chip, an
- * unknown key shows as the key, and FieldDisplay picks the widget for a multiple of vocabulary
- * values.
+ * @file Unit tests of the vocabularyTagsDisplay widget: a list of vocabulary keys shows as herp-ui
+ * chips with the term labels, a term with a herp-ui colour fills its chip in that colour (an older MUI
+ * name in its herp-ui colour), a hex colour shows as the picked colour, a term without a colour (or
+ * with a stored value that is no colour) keeps the default chip, an unknown key shows as the key,
+ * and FieldDisplay picks the widget for a multiple of vocabulary values.
  */
 
 vi.mock("../../../translation/Translation", () => ({
@@ -60,12 +59,6 @@ const widget = {
 } as unknown as IFieldWidget;
 
 const display = {} as IFieldsDisplayDefaultConfiguration;
-
-/** The browser's rgb() form of a hex, as jsdom reports a computed colour. */
-function rgbOf(hex: string): string {
-    const n = parseInt(hex.slice(1), 16);
-    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-}
 
 describe("FieldMultipleVocabularyTags (display)", () => {
     const originalAdapter = Axios.defaults.adapter;
@@ -123,20 +116,18 @@ describe("FieldMultipleVocabularyTags (display)", () => {
         );
     }
 
-    /** The MUI Chip root around a chip label. */
+    /** The herp-ui chip root around a chip label: it carries its look as data attributes. */
     function chipOf(label: string): HTMLElement {
-        const root = screen.getByText(label).closest(".MuiChip-root");
+        const root = screen.getByText(label).closest("[data-variant]");
         if (!root) throw new Error(`no chip for ${label}`);
         return root as HTMLElement;
     }
 
-    /** The computed style of a chip: the colours come from emotion classes, not inline styles. */
-    function styleOf(label: string): CSSStyleDeclaration {
-        return window.getComputedStyle(chipOf(label));
+    /** True when the chip shows no colour of its own: no herp-ui colour and no picked hex. */
+    function isDefaultChip(label: string): boolean {
+        const chip = chipOf(label);
+        return !chip.hasAttribute("data-accent") && !chip.hasAttribute("data-picked") && !chip.getAttribute("style");
     }
-
-    /** The background MUI gives a chip without a colour of its own. */
-    const defaultChipBackground = "rgba(0, 0, 0, 0.08)";
 
     it("is the component of the API's vocabularyTagsDisplay widget type", () => {
         expect(getDisplayWidgetById(WIDGET_TYPE_HID)).toBe(FieldMultipleVocabularyTags);
@@ -146,18 +137,16 @@ describe("FieldMultipleVocabularyTags (display)", () => {
         renderInApp(<FieldMultipleVocabularyTags value={["urgent", "invoice", "later"]} field={tagsField} widget={widget} display={display} />);
 
         expect(await screen.findByText("Urgent")).toBeDefined();
-        const urgent = styleOf("Urgent");
-        expect(urgent.backgroundColor).toBe(rgbOf("#1a237e"));
-        expect(urgent.color).toBe(rgbOf("#ffffff"));
+        // A hex shows as the picked colour.
+        expect(chipOf("Urgent").hasAttribute("data-picked")).toBe(true);
+        expect(chipOf("Urgent").style.getPropertyValue("--chip-dot")).toBe("#1a237e");
 
-        // A MUI colour name resolves to its shade 500, with dark text on the light yellow.
-        const invoice = styleOf("Invoice");
-        expect(invoice.backgroundColor).toBe(rgbOf(Colors.yellow[500]));
-        expect(invoice.color).toBe("rgba(0, 0, 0, 0.87)");
+        // An older MUI colour name shows in its herp-ui colour.
+        expect(chipOf("Invoice").getAttribute("data-accent")).toBe("amber");
 
         // No colour: the default chip, in the configured small size.
-        expect(styleOf("Later").backgroundColor).toBe(defaultChipBackground);
-        expect(chipOf("Later").classList.contains("MuiChip-sizeSmall")).toBe(true);
+        expect(isDefaultChip("Later")).toBe(true);
+        expect(chipOf("Later").getAttribute("data-size")).toBe("small");
         expect(requested).toEqual([`/vocabularies/${VOCABULARY_HID}`]);
     });
 
@@ -166,15 +155,15 @@ describe("FieldMultipleVocabularyTags (display)", () => {
 
         expect(await screen.findByText("Old")).toBeDefined();
         expect(screen.getByText("gone")).toBeDefined();
-        expect(styleOf("gone").backgroundColor).toBe(defaultChipBackground);
-        expect(styleOf("Old").backgroundColor).toBe(rgbOf(Colors.red[500]));
+        expect(isDefaultChip("gone")).toBe(true);
+        expect(chipOf("Old").getAttribute("data-accent")).toBe("red");
     });
 
     it("shows the default chip for a stored colour that is not a known colour", async () => {
         renderInApp(<FieldMultipleVocabularyTags value={["hacked"]} field={tagsField} widget={widget} display={display} />);
 
         expect(await screen.findByText("Hacked")).toBeDefined();
-        expect(styleOf("Hacked").backgroundColor).toBe(defaultChipBackground);
+        expect(isDefaultChip("Hacked")).toBe(true);
         expect(window.getComputedStyle(document.body).display).not.toBe("none");
     });
 
@@ -182,12 +171,12 @@ describe("FieldMultipleVocabularyTags (display)", () => {
         const { container } = renderInApp(<FieldMultipleVocabularyTags value={[]} field={tagsField} widget={widget} display={display} />);
         await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
         expect(requested).toEqual([]);
-        expect(container.querySelector(".MuiChip-root")).toBeNull();
+        expect(container.querySelector("[data-variant]")).toBeNull();
     });
 
     it("is what FieldDisplay renders for a multiple of vocabulary values with this widget", async () => {
         renderInApp(<FieldDisplay value={["urgent"]} field={tagsField} widget={widget} display={display} />);
         expect(await screen.findByText("Urgent")).toBeDefined();
-        expect(styleOf("Urgent").backgroundColor).toBe(rgbOf("#1a237e"));
+        expect(chipOf("Urgent").hasAttribute("data-picked")).toBe(true);
     });
 });

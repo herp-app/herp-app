@@ -1,7 +1,7 @@
 import type User from "../system/user/User.js";
 import type { IListResponse, IVocabularyTerm } from "herp-types";
 import { contentTypeOf } from "herp-types";
-import { isColorValue } from "herp-types/utils";
+import { isColorValue, toColorValue } from "herp-types/utils";
 import PermissionService from "../system/permissions/PermissionService.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import ContentService from "../system/content/ContentService.js";
@@ -357,14 +357,16 @@ class VocabularyResolver {
      * records store it, so it is the one part of a term that has to stay put.
      *
      * `color` left out keeps the colour, `null` or an empty string removes it,
-     * anything else must be a colour a chip can show (see `isColorValue`).
+     * anything else must be a colour a chip can show (see `isColorValue`). An
+     * older MUI colour name is stored as its herp-ui colour.
      *
      * A term is never DELETED. Records holding it would be left pointing at
      * nothing, and no read path could tell that from a typo — deactivating
      * retires it from new input while keeping history legible.
      */
     public async updateTerm(args: { user: User, vocabulary: string, key: string, label?: string, active?: boolean, color?: string | null }): Promise<{ key: string, label: string, active: boolean, color?: string }> {
-        const { user, vocabulary, key, label, active, color } = args;
+        const { user, vocabulary, key, label, active } = args;
+        const color = toColorValue(args.color) as string | null | undefined;
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermissionStrict(permissionManage, roles, { vocabulary });
 
@@ -382,7 +384,7 @@ class VocabularyResolver {
         if (color !== undefined && !clearColor && !isColorValue(color)) {
             throw new ValidationError({
                 path: ["color"],
-                message: `"${String(color)}" is not a color. Use #rrggbb, primary, secondary or a MUI color name like red or blueGrey.`,
+                message: `"${String(color)}" is not a color. Use #rrggbb, a herp colour like teal or grey, or info, success, warning or error.`,
             });
         }
 

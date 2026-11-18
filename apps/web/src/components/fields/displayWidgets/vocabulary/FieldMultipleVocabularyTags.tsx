@@ -1,14 +1,15 @@
 import type { DisplayLabelMode, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldVocabulary, IFieldWidget, IValues, IVocabularyTerm } from 'herp-types';
-import { Box, Chip } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+import { Chip } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { contrastText, resolveColorToHex } from '../../../../utils/colorValue';
+import { chipColorOf } from '../../../../utils/colorValue';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import styles from './FieldMultipleVocabularyTags.module.css';
 
 /**
- * @file Display widget "vocabularyTagsDisplay": a list of vocabulary terms as chips in one
- * wrapping row, each filled with the colour of its term when it has one.
+ * @file Display widget "vocabularyTagsDisplay": a list of vocabulary terms as herp-ui chips in one
+ * wrapping row, each filled with the colour of its term when it has one (through `chipColorOf`, so a
+ * stored value that is no colour shows the default chip).
  */
 
 interface IConfiguration extends IValues {
@@ -30,7 +31,6 @@ interface ITermsResponse {
  */
 function FieldMultipleVocabularyTags(props: IFieldsDisplayWidgetProps<Array<string> | undefined, IFieldMultiple, IFieldWidget<IConfiguration>>) {
     const { value, field, display, widget } = props;
-    const theme = useTheme();
     const labelMode = resolveDisplayLabel(widget, display);
     const size = widget?.configuration?.size === 'small' ? 'small' : 'medium';
 
@@ -48,20 +48,20 @@ function FieldMultipleVocabularyTags(props: IFieldsDisplayWidgetProps<Array<stri
         <div>
             <HtmlComment text="Display Widget: FieldMultipleVocabularyTags" />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                <div className={styles.row}>
                     {keys.map((key) => {
                         const term = data?.terms?.[key];
-                        const hex = resolveColorToHex(term?.color, theme.palette);
                         return (
                             <Chip
                                 key={key}
                                 size={size}
+                                variant="filled"
                                 label={term?.label ?? key}
-                                sx={hex ? { bgcolor: hex, color: contrastText(hex) } : undefined}
+                                color={chipColorOf(term?.color) ?? 'default'}
                             />
                         );
                     })}
-                </Box>
+                </div>
             </FieldDisplayLabel>
         </div>
     );

@@ -45,7 +45,7 @@ layouts:
         element:
           badge:
             text: Received
-            color: blue
+            color: primary
             icon: call_received
             wrapper: none
         condition:

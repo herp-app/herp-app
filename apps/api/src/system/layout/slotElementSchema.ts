@@ -156,6 +156,8 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                     color: {
                         type: "field", fieldType: "string", bundle: B, optional: true,
                         name: "color", label: "Color",
+                        // Checked as a colour (isColorValue) when it is written.
+                        options: { format: "color" },
                     } as IFieldString,
                     icon: {
                         type: "field", fieldType: "string", bundle: B, optional: true,

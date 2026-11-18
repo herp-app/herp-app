@@ -4,7 +4,8 @@ import { getFieldValidation } from "./SchemaValidator";
 
 /**
  * @file Tests of the form validation for the string formats: a color field accepts only the
- * colors a chip can show, and empty stays allowed on an optional field.
+ * colors a chip can show (`isColorValue`), an older MUI color name too because the core stores it as
+ * its herp-ui colour, and empty stays allowed on an optional field.
  */
 
 const colorField = {
@@ -19,16 +20,16 @@ const colorField = {
 } as IField;
 
 describe("getFieldValidation, color format", () => {
-    it("accepts #rrggbb, theme roles, MUI color names and empty", () => {
+    it("accepts #rrggbb, the herp-ui colours, the semantic names, an older MUI name and empty", () => {
         const schema = getFieldValidation(colorField);
-        for (const color of ["#1a2B3c", "primary", "secondary", "red", "blueGrey", "", null, undefined]) {
+        for (const color of ["#1a2B3c", "primary", "secondary", "teal", "info", "error", "blueGrey", "", null, undefined]) {
             expect(schema.isValidSync(color)).toBe(true);
         }
     });
 
     it("refuses anything else", () => {
         const schema = getFieldValidation(colorField);
-        for (const color of ["#fff", "crimson", "#000;}body{display:none"]) {
+        for (const color of ["#fff", "crimson", "constructor", "#000;}body{display:none"]) {
             expect(schema.isValidSync(color)).toBe(false);
         }
     });

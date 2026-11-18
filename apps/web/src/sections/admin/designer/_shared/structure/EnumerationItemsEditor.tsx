@@ -14,8 +14,9 @@ import styles from './EnumerationItemsEditor.module.css';
 
 /**
  * @file Inline editor for a `FieldEnumeration`'s `items`: one row per item with its label (the key
- * derives from it) and, in a small `<Form>`, its colour (an accent key of the herp palette, shown as
- * chips and dots) and its icon (the icon picker). Items are written as documents `{ label, color,
+ * derives from it) and, in a small `<Form>`, its colour (the colour picker: one of the ten herp-ui
+ * colours or a free hex, checked as a colour, shown as chips and dots) and its icon (the icon picker).
+ * Items are written as documents `{ label, color,
  * icon }`; an item read in the label shorthand becomes a document on the first edit, other fields
  * of a document (from a list, later extensions) are kept.
  *
@@ -40,31 +41,20 @@ import styles from './EnumerationItemsEditor.module.css';
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 /** FieldStringIcon — the icon-name picker widget. */
 const ICON_WIDGET = 'FieldWidgetType.67ce1a01b3f4e7a1c0d5e001';
-
-/** The herp accent palette (designer, 2026-11-09: item colours come from the palette only). */
-const ACCENT_ITEMS: Record<string, IEnumerationItem> = {
-    primary: { label: 'Blue', color: 'primary' },
-    secondary: { label: 'Purple', color: 'secondary' },
-    indigo: { label: 'Indigo', color: 'indigo' },
-    teal: { label: 'Teal', color: 'teal' },
-    green: { label: 'Green', color: 'green' },
-    amber: { label: 'Orange', color: 'amber' },
-    red: { label: 'Red', color: 'red' },
-    pink: { label: 'Pink', color: 'pink' },
-    brown: { label: 'Brown', color: 'brown' },
-    grey: { label: 'Grey', color: 'grey' },
-};
+/** FieldStringColor — the colour picker widget (the ten herp-ui colours and a free hex). */
+const COLOR_WIDGET = 'FieldWidgetType.67ce1a01b3f4e7a1c0d5e003';
 
 /** Fixed hids of the row form's synthetic fields (no record behind them). */
-const ITEM_SCHEMA: ISchema = {
+export const ITEM_SCHEMA: ISchema = {
     color: {
-        _hid: 'Field__enumeration.6af1e0000000000000000001',
-        type: 'field', fieldType: 'enumeration', bundle: BUNDLE,
+        _hid: 'Field__string.6afde4736eff0312a98bb282',
+        type: 'field', fieldType: 'string', bundle: BUNDLE,
         name: 'color', label: 'Color', optional: true,
-        items: ACCENT_ITEMS,
+        options: { format: 'color' },
+        defaultInputWidget: { widgetType: COLOR_WIDGET },
     } as unknown as ISchema[string],
     icon: {
-        _hid: 'Field__string.6af1e0000000000000000002',
+        _hid: 'Field__string.6afde4733d96b60e17e93973',
         type: 'field', fieldType: 'string', bundle: BUNDLE,
         name: 'icon', label: 'Icon', optional: true,
         defaultInputWidget: { widgetType: ICON_WIDGET },

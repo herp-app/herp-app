@@ -1,42 +1,39 @@
-import * as Colors from '@mui/material/colors';
-import { isColorValue } from 'herp-types/utils';
+import type { ColorAccentName } from 'herp-types/utils';
+import { isColorValue, toColorValue } from 'herp-types/utils';
 
 /**
- * @file Turns a stored colour value (hex `#rrggbb`, a theme role like `primary` or a MUI colour
- * name like `red`) into a concrete hex, and picks a readable text colour on it. Used by layout
- * badges and vocabulary tag chips, so both show the same colour for the same value.
+ * @file Turns a stored colour (a herp-ui colour, a semantic name, an older MUI name or `#rrggbb`) into
+ * what the web shows: the token colour of its herp-ui colour for swatches, dots, icons and lines
+ * (`cssColorOf`), or the value a herp-ui chip or avatar takes (`chipColorOf`). Both check the value
+ * with `isColorValue` first, so a value that is no colour never reaches a style. Every place that
+ * shows a stored colour uses these helpers, so the same colour looks the same everywhere.
  */
 
-const muiColors = Colors as unknown as { [key: string]: { [key: string | number]: string } | undefined };
+/** The herp-ui colour each semantic name shows, as the herp-ui Chip maps them. */
+const SEMANTIC_ACCENTS: Readonly<Record<string, ColorAccentName>> = {
+    info: 'primary',
+    success: 'green',
+    warning: 'amber',
+    error: 'red',
+};
 
-/** The part of the MUI theme palette the theme roles resolve against. */
-export interface IColorPalette {
-    primary: { main: string };
-    secondary: { main: string };
+/**
+ * The value a herp-ui chip or avatar takes for a stored colour: the colour in its current form (an
+ * older MUI name becomes its herp-ui colour), or undefined when there is no colour or it is no colour.
+ */
+export function chipColorOf(value: unknown): string | undefined {
+    const color = toColorValue(value);
+    return isColorValue(color) ? color : undefined;
 }
 
 /**
- * The concrete hex of a colour value, or undefined when it is unset or unknown,
- * so the caller keeps its default styling. Only the values the core accepts
- * (see `isColorValue`) pass: the result goes into a style, so a stored value
- * like `#000;}body{...` must never reach it.
+ * The CSS colour of a stored colour: the token fill of its herp-ui colour, or the hex itself.
+ * Undefined when there is no colour or it is no colour, so the caller keeps its neutral look.
  */
-export function resolveColorToHex(color: string | undefined | null, palette: IColorPalette): string | undefined {
-    if (!isColorValue(color)) return undefined;
+export function cssColorOf(value: unknown): string | undefined {
+    const color = chipColorOf(value);
+    if (color === undefined) return undefined;
     if (color.startsWith('#')) return color;
-    switch (color) {
-        case 'primary': return palette.primary.main;
-        case 'secondary': return palette.secondary.main;
-        default: return muiColors[color]?.[500];
-    }
-}
-
-/** Black or white text, whichever reads better on the given hex background. */
-export function contrastText(hex: string): string {
-    const match = /^#?([0-9a-f]{6})$/i.exec(hex);
-    if (!match) return '#fff';
-    const n = parseInt(match[1], 16);
-    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    // Perceived luminance (sRGB): dark text on light backgrounds, else white.
-    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? 'rgba(0,0,0,0.87)' : '#fff';
+    const accent = Object.hasOwn(SEMANTIC_ACCENTS, color) ? SEMANTIC_ACCENTS[color] : color;
+    return `var(--herp-color-accent-${accent}-fill)`;
 }
