@@ -50,7 +50,8 @@ export interface IConfigTypeInfo {
 const FIELD_CONSUMERS = ['/entities', '/fields', '/forms', '/displays', '/views'] as const;
 
 export const CONFIG_TYPES = [
-    { type: 'bundle', prefix: 'Bundle', folder: { bundle: '' }, restPath: '/bundles', migration: true, linkable: true, capture: 'special', liveRefresh: [] },
+    // The web turns the bundle hid of an entity into the bundle name with the bundle list.
+    { type: 'bundle', prefix: 'Bundle', folder: { bundle: '' }, restPath: '/bundles', migration: true, linkable: true, capture: 'special', liveRefresh: ['/bundles'] },
     { type: 'entity', prefix: 'Entity', folder: { bundle: 'entities' }, restPath: '/entities', migration: true, linkable: true, capture: 'special', liveRefresh: FIELD_CONSUMERS },
     // Field hids carry the field type: Field__<fieldType>.<hex>.
     { type: 'field', prefix: 'Field', folder: { bundle: 'fields' }, restPath: '/fields', migration: true, linkable: true, capture: 'special', liveRefresh: FIELD_CONSUMERS },
