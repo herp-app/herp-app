@@ -102,7 +102,8 @@ import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
  * server code are clamped to it. A list page gives each row 1 / rows of the populate budgets for
  * expanding records again (by level and by path), so a page spends at most one budget, not one per
  * row. Its labels take no share: a label is bounded by its template, which comes from configuration
- * (see LabelService).
+ * (see LabelService). Every content route accepts the bundle as a hid or as a name and works with
+ * the name, also the filter schema route.
  */
 
 /**
@@ -1563,18 +1564,21 @@ class ContentResolver {
 
     public async getFilterSchema(args: {user: User, bundle: string, entity: string, source?: string}) {
         const {user, bundle, entity, source} = args;
+        // The route may carry the bundle hid. Rights, schema and the entry cache use the name,
+        // like every other content route.
+        const bundleName = this._getBundleName(bundle);
         const roles = await user.getRoles();
         const viewer = viewerOf(user, roles);
 
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permission to read content filter schema`,
             type: "allow",
-            schema: contentTypeOf(bundle, entity),
+            schema: contentTypeOf(bundleName, entity),
             actions: ["read"]
         });
         PermissionService.getInstance().checkPermission(permissionRead, roles, viewer);
 
-        const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const contentSchema = ContentService.getInstance().getContentSchemaByName(bundleName, entity);
         const filterFormSchemaDefinition = FilterService.getInstance().getFilterFormSchema(contentSchema).getDefinition();
 
         // Runtime-schema attributes join the offer: SCOPED to one source
@@ -1582,14 +1586,14 @@ class ContentResolver {
         // else the cached type-level aggregate. Merged before widget
         // population so attribute value inputs resolve their widgets too.
         const dynamicEntries = source
-            ? await DynamicFilterSchemaService.getInstance().getScopedEntries(user, bundle, entity, source)
-            : await DynamicFilterSchemaService.getInstance().getAggregateEntries(bundle, entity);
+            ? await DynamicFilterSchemaService.getInstance().getScopedEntries(user, bundleName, entity, source)
+            : await DynamicFilterSchemaService.getInstance().getAggregateEntries(bundleName, entity);
         DynamicFilterSchemaService.getInstance().mergeIntoFilterFormDefinition(filterFormSchemaDefinition, dynamicEntries);
 
         // The form offers no field the list would refuse a condition on (`unqueryablePaths`):
         // other users' roles and role permissions for a viewer who is not privileged, and
         // credentials for everyone. Entry keys use `/` for nested paths.
-        const unqueryable = this._unqueryablePaths(bundle, this._getBundleName(bundle), entity, viewer);
+        const unqueryable = this._unqueryablePaths(bundleName, bundleName, entity, viewer);
         const definition = filterFormSchemaDefinition as Record<string, { items?: { fields?: ISchema } }>;
         const offered = definition.filters?.items?.fields;
         if (offered && unqueryable.length > 0) {

@@ -11,7 +11,13 @@ import FormService from "../system/forms/FormService.js";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
 import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
+import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
 
+/**
+ * @file Specs of ViewResolver: reading, creating and updating views with their permissions. A view
+ * read also caches the dynamic filter entries of its entity, and that cache is keyed by the bundle
+ * name, never by the bundle hid the view config carries.
+ */
 
 describe("Test ViewResolver", () => {
 
@@ -103,6 +109,17 @@ describe("Test ViewResolver", () => {
             } catch (e) {
                 expect(e).toBeInstanceOf(Error);
             }
+        });
+
+
+        it("caches the dynamic filter entries under the bundle name, not the bundle hid of the view's entity", async () => {
+            const aggregate = test.spy(DynamicFilterSchemaService.getInstance(), "getAggregateEntries");
+            const admin = test.createUser(ContentGenerator.users.user());
+
+            await ViewResolver.getInstance().getViewById(view._hid.toString(), admin);
+
+            // The user table sits on system/users, its config names the bundle by hid.
+            expect(aggregate).toHaveBeenCalledWith("system", "users");
         });
 
 

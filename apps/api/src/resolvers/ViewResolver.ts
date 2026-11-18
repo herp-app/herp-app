@@ -42,7 +42,8 @@ import ContentResolver from "./ContentResolver.js";
  * leaves it missing when that read withholds what it needs, so no write of the move fails for it.
  * A row or header action keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS).
  * The entity merged under `entity` is populated one level below the answer's top (depthOffset 1),
- * so none of its records sits deeper than MAX_VALUE_DEPTH in the answer.
+ * so none of its records sits deeper than MAX_VALUE_DEPTH in the answer. The dynamic filter entries
+ * of a view read are cached under the bundle name, never under the hid the entity carries.
  */
 
 
@@ -223,13 +224,16 @@ class ViewResolver {
             // the new view.
             if (isOfType<IEntity>(populatedView.entity, "fields")) {
                 try {
-                    const filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
+                    const contentSchema = ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name);
+                    const filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(contentSchema).getDefinition();
                     // Runtime-schema attributes join the view's filter offer as
                     // the cached type-level aggregate; a view pinned to one
                     // source record swaps in the scoped set client-side.
+                    // The entity names its bundle by hid. The aggregate cache
+                    // is keyed by the bundle name, which the content schema carries.
                     DynamicFilterSchemaService.getInstance().mergeIntoFilterFormDefinition(
                         filterSchemaStructure,
-                        await DynamicFilterSchemaService.getInstance().getAggregateEntries(String(populatedView.entity.bundle), populatedView.entity.name),
+                        await DynamicFilterSchemaService.getInstance().getAggregateEntries(contentSchema.bundle, populatedView.entity.name),
                     );
                     populatedView.filterSchema = await populateSchemaWidgets(filterSchemaStructure);
                 } catch (e) {
