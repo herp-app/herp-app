@@ -1,6 +1,6 @@
 {
     "name": "herp-app-ai",
-    "version": "0.2.3",
+    "version": "0.2.4",
     "description": "Connects LLM providers to herp: the workflow node AI Prompt returns validated structured output.",
     "main": "build/index.js",
     "type": "module",

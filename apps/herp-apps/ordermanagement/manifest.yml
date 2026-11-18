@@ -8,7 +8,7 @@ bundle: Bundle.6179165c20b32aa362bfba11
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.2.4
+version: 0.2.5
 
 # What the app asks to be allowed to do. It only reads: the workflow writes the resolved price with
 # the identity of the user (or runAs) that triggered it.

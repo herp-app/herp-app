@@ -1,5 +1,14 @@
 # herp-app-website
 
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies [9395f38]
+  - herp-types@0.1.1
+  - herp-app@1.3.1
+  - herp-connect@1.2.1
+
 ## 0.0.6
 
 ### Patch Changes

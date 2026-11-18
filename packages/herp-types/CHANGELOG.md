@@ -1,5 +1,11 @@
 # herp-types
 
+## 0.1.1
+
+### Patch Changes
+
+- 9395f38: 🔄 The bundle row of `CONFIG_TYPES` now has `liveRefresh: ['/bundles']`. So a bundle create, update or delete refreshes the cached bundle list. The web uses this list to turn the bundle hid of an entity into the bundle name.
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,37 @@
 # api
 
+## 0.13.0
+
+### Minor Changes
+
+-   4d464a3: 🏷️ Several herp instances can now share one docker host. The new server config key `containerRuntime.namespace` gives an instance a name there. Without the key nothing changes, and all containers keep their names.
+    📦 With a namespace everything herp creates on the docker host gets the prefix `<namespace>-`: the containers of the apps and their sidecars, the candidates of updates, the network and the named volumes of an app, and the two containers of a core update (`<namespace>-herp-core-next`, `<namespace>-herp-updater`). Inside the networks an app still answers to its alias, so the address of an app does not change.
+    🛡️ With a namespace every container and network herp creates carries the label `herp.instance=<namespace>`. herp removes a container by its name only when it carries this label. A container of another instance, or one started by hand, stays. The system log says so, and the install or update fails with the name conflict of docker.
+    📁 With a namespace the folders of the apps lie under `<appDataPath>/<namespace>/`, so two instances can share one data path.
+    ⚠️ Setting a namespace on an instance that already runs apps: the next deploy creates the containers under the new names and removes the old ones through the record. Move the app folders from `<appDataPath>/` to `<appDataPath>/<namespace>/` before the restart. Without that herp finds no credentials there and installs the apps again at boot, with new credentials. Data in named volumes of sidecars stays in the volumes with the old names, and the empty old app networks (`herp-app-<alias>`) stay too.
+    🔧 The namespace allows lowercase letters, digits and `-`, at most 24 characters, starting and ending with a letter or digit. Any other value stops the start with an error. Give each instance its own network too, by convention `containerRuntime.network: "<namespace>-apps"`. Do not build the namespace from the cloud slug, because a slug can change and a namespace must not. Do not pick a namespace that starts with the namespace of another instance plus `-`.
+    🧩 `container/containerNames.ts` builds every docker name (`dockerName`, `appContainerName`, `appCandidateContainerName`, and the sidecar, network and volume names). `container/ownContainers.ts` removes and finds a container by its name only when it belongs to this instance. `IContainerRuntime.ensureNetwork` takes labels for a new network, and a derived container (`runFrom`) takes `labels`.
+
+### Patch Changes
+
+-   07aeff4: 🧹 The api is checked with eslint now, tslint is gone. `pnpm run lint` checks, `pnpm run lint:fix` also fixes braces, semicolons and spacing. The rules are in `apps/api/eslint.config.js`. A pull request with a lint error does not pass.
+    🧱 One run of `lint:fix` went over the whole api: missing braces, semicolons and wrong indentation. It changed no behaviour.
+    🚦 New rules for new code, so that one process can later serve more than one herp instance: no mutable state and no `getInstance()` at the top level of a module, `nconf` only in `src/serverconfig`, the `FileAdapter` only in adapters, no `setInterval`. `any` is an error too.
+    📋 The spots that broke a rule on the day it was switched on are listed in `apps/api/eslint-suppressions.json`. They stay allowed, a new spot fails. After you fixed a listed spot run `pnpm run lint:prune`. The list may only get shorter.
+-   9c72d30: 🩹 On an instance with a secret store keyring (`secrets.keyPath`), editing an api key, for example to turn on "Cloud access", no longer replaces its secret. Before, the edit made a new secret in the background, and the next start of herp stored it over the real one. From then on the key answered 401 for everyone who holds the real secret. A key that broke like this needs a new key. Instances without a keyring were not affected.
+    🔐 At start herp never overwrites an api key secret that is already in the secret store. When the record of the key still holds a secret too, herp removes it from the record and writes a warning to the system log (category secret, without the value). When the store cannot read its secret, for example after a lost keyring, the record keeps its secret, so the key keeps working.
+    🔐 A `sensitive` serial field is a credential. It is made only when the record is created. A write to a stored record (update, bulk change, kanban move, workflow) never generates it, also when the record misses it. A serial that is not sensitive is still filled in on such a write, as before.
+-   240e1a5: 🖼️ The icon of an app no longer gets lost when the configuration moves from one instance to another by git. The icon is now kept per instance, in the `appInstance` file, and no longer in the `app.yml` that travels. At its next start herp moves an icon that still stands in an `app.yml` over by itself.
+    🩹 At start herp checks the icon of every app. When the asset is not on this instance, herp takes the avatar of the app user again, or reads the icon from the package of the app. An external app also gets this check when it registers. A reference that points at nothing is removed, with a line in the system log.
+    🧹 An install or update no longer creates a second icon asset when the record names an asset of another instance. The new icon is stored over the asset of the app user avatar.
+    📋 The review of an install no longer shows release notes. They say what changed from the version before, so they only show in the review of an update. The page of the app still shows the note of the version that runs.
+    🔎 Upgrade note: after the first start the `icon:` line is gone from the `app.yml` files, so the working tree of the configuration has changes to commit. On an instance that pulls the configuration, drop local changes under `system/apps` before the pull.
+-   4e92ccb: 🩹 A role that may read only some entities now gets the filter form of a list also when the request names the bundle by its id. Before, `GET /api/content/<bundle>/<entity>/filter-schema` answered 403 for such a role. The api now checks the right against the bundle name, like on every other content route.
+    🗂️ `ContentResolver.getFilterSchema` first turns the bundle into its name with `_getBundleName`. The right, the content schema, the dynamic filter entries and the unqueryable paths all use the name. A bundle hid that does not exist now fails the same way as on the other content routes.
+    🗃️ `ViewResolver` caches the aggregate filter entries of a view under the bundle name from the content schema, no longer under the bundle hid of the entity. Before, the same entries were cached twice, once under the hid and once under the name.
+-   Updated dependencies [9395f38]
+    -   herp-types@0.1.1
+
 ## 0.12.0
 
 ### Minor Changes

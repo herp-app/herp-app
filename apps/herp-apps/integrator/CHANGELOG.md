@@ -1,5 +1,13 @@
 # herp-app-integrator
 
+## 1.1.5
+
+### Patch Changes
+
+- Updated dependencies [9395f38]
+  - herp-types@0.1.1
+  - herp-app@1.3.1
+
 ## 1.1.4
 
 ### Patch Changes
