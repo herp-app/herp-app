@@ -2,7 +2,7 @@
  * @file Styles of the herp-ui PageHeader: media, the title block and the actions in one wrapping row,
  * the actions pushed right and aligned to the title block's bottom; breadcrumb above the title, the
  * title in the title text style (the heading style at `data-size="small"`), subtitle muted, meta in a
- * wrapping row of 8px gaps.
+ * wrapping row of 8px gaps. A media or meta area whose only child shows nothing takes no space.
  */
 @layer herp.components {
     .root {
@@ -75,5 +75,12 @@
         align-items: center;
         gap: var(--herp-space-1);
         margin-left: auto;
+    }
+
+    /* An area whose only child shows nothing (an empty target a page area may fill later) takes
+       no space, so the row gap does not push the title aside. */
+    .media:has(> :only-child:empty),
+    .meta:has(> :only-child:empty) {
+        display: none;
     }
 }
