@@ -161,7 +161,7 @@ function PluginRow({ source, values, ts, dateKey, rowRef, className }: { source?
                 {displayDoc && <TimelineEntryActions actions={displayDoc.actions} item={values} schema={displayDoc.entity.fields as unknown as ISchema} />}
             </span>
             {displayDoc
-                ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} defaultFieldDesign={displayDoc.defaultFieldDesign} defaultLabelPlacement={displayDoc.defaultLabelPlacement} />
+                ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} defaultLabelPlacement={displayDoc.defaultLabelPlacement} />
                 : <Skeleton variant="rectangular" height={32} />}
         </ActivityItem>
     );

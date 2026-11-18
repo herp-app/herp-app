@@ -6,7 +6,7 @@ import type { LayoutField } from "./ILayout.js";
 import type { ISchema } from "./ISchema.js";
 import type { IEntity } from "./IEntity.js";
 import type { IMenu } from "./IMenu.js";
-import type { FieldDesignMode, LabelPlacement } from "./IFields.js";
+import type { LabelPlacement } from "./IFields.js";
 
 /**
  * @file Shared form contracts: the form configuration document (entity, layouts, header actions,
@@ -38,10 +38,6 @@ export interface IForm extends IValues {
      *  header title. Resolved against the `formValues` context. Falls back to
      *  `label` when empty/unset. */
     headerTitle?: string;
-    /** Form-level default field-design (box) mode for every field of this form.
-     *  A slot's or placement's `fieldDesign` overrides it; unset resolves to
-     *  `'boxWhenLabeled'`. */
-    defaultFieldDesign?: FieldDesignMode;
     /** Form-level default label placement. A slot's or placement's
      *  `labelPlacement` and a widget instance/type setting win; unset falls back
      *  to `DEFAULT_LABEL_PLACEMENT`. */

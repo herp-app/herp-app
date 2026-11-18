@@ -155,7 +155,6 @@ export default function assetSystemConfiguration() {
             label: "Asset detail",
             description: "Meta information of an asset, rendered in the asset browser sidebar.",
             entity: "Entity.6b0000000000000000000110",
-            defaultFieldDesign: "boxWhenLabeled",
         },
         protectedFields: [
             "type",
@@ -209,7 +208,6 @@ export default function assetSystemConfiguration() {
             label: "Asset search result",
             description: "Compact search-result row: preview thumb, filename and audit info.",
             entity: "Entity.6b0000000000000000000110",
-            defaultFieldDesign: "none",
             layouts: [
                 {
                     layout: "Layout.69bbb78109dc646706b8eeb1", // sidebar left (narrow left, wide right)
@@ -238,13 +236,12 @@ export default function assetSystemConfiguration() {
             label: "Asset",
             description: "Full asset detail: large preview, version history, metadata and usages.",
             entity: "Entity.6b0000000000000000000110",
-            defaultFieldDesign: "boxWhenLabeled",
             layouts: [
                 {
                     layout: "Layout.70866b7a6a08f4edbfecbd62", // three columns
                     slots: [
                         // left: the large original image.
-                        { slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000212", fieldDesign: "none" },
+                        { slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000212" },
                         // middle: version history + previous-file download.
                         { slotId: "middle", element: { versions: { title: "Versions" } } },
                         // right: metadata (read-only) + audit info + "used in".

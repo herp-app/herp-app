@@ -1,4 +1,4 @@
-import type { FieldDesignMode, ILayoutElement, ILayoutSlotData, LabelPlacement, LayoutGapSize } from 'herp-types';
+import type { ILayoutElement, ILayoutSlotData, LabelPlacement, LayoutGapSize } from 'herp-types';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { Box, Typography } from '@mui/material';
 import LayoutRegion from './LayoutRegion';
@@ -19,7 +19,7 @@ import styles from './LayoutElement.module.css';
  * wrapper, fixToTop, pageArea) under the layout's visibility rules. A page area is offered its
  * page-host target only at the layout's root level (`atRoot`). A slot renders its mapped content
  * in its box (stack, grid by columns, auto-fit grid by `minColumnWidth`, wrapping `inline` row) and
- * proposes its field design and label placement to the fields inside it; the module box and the
+ * proposes its label placement to the fields inside it; the module box and the
  * proposal are exported for the designer canvas. A slot whose every placement was hidden as an
  * empty field renders no box (only its empty-field reporters).
  */
@@ -74,15 +74,13 @@ export function slotModuleBox(data: Pick<ILayoutSlotData, 'layout' | 'minColumnW
     return undefined;
 }
 
-/** The presentation a slot proposes to the fields inside it: only the axes it sets, and an
- *  `inline` row proposes labels on top unless the slot sets a label placement itself. Shared with
- *  the designer canvas. */
+/** The label placement a slot proposes to the fields inside it: its own, or labels on top in an
+ *  `inline` row. Undefined when it proposes nothing. Shared with the designer canvas. */
 export function slotPresentationProposal(
-    data: Pick<ILayoutSlotData, 'layout' | 'fieldDesign' | 'labelPlacement'>,
-): { fieldDesign?: FieldDesignMode; labelPlacement?: LabelPlacement } | undefined {
+    data: Pick<ILayoutSlotData, 'layout' | 'labelPlacement'>,
+): { labelPlacement: LabelPlacement } | undefined {
     const labelPlacement = data.labelPlacement ?? (data.layout === 'inline' ? 'top' : undefined);
-    if (!data.fieldDesign && !labelPlacement) return undefined;
-    return { fieldDesign: data.fieldDesign, labelPlacement };
+    return labelPlacement ? { labelPlacement } : undefined;
 }
 
 /** The box of a slot. The legacy branches (grid by columns, aligned stack, plain stack) are kept
@@ -119,8 +117,8 @@ function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; childr
     return <div data-slot="">{children}</div>;
 }
 
-/** A slot: its box, plus its presentation proposal for the fields inside (only the axes it sets;
- *  an `inline` row proposes labels on top unless the slot sets a label placement itself). */
+/** A slot: its box, plus its label placement proposal for the fields inside (an `inline` row
+ *  proposes labels on top unless the slot sets a label placement itself). */
 export function LayoutSlotBox({ data, children }: { data: ILayoutSlotData; children: ReactNode }): ReactElement {
     const box = <LayoutSlotContainer data={data}>{children}</LayoutSlotContainer>;
     const proposal = slotPresentationProposal(data);
@@ -128,7 +126,7 @@ export function LayoutSlotBox({ data, children }: { data: ILayoutSlotData; child
         return box;
     }
     return (
-        <FieldPresentationProvider fieldDesign={proposal.fieldDesign} labelPlacement={proposal.labelPlacement}>
+        <FieldPresentationProvider labelPlacement={proposal.labelPlacement}>
             {box}
         </FieldPresentationProvider>
     );

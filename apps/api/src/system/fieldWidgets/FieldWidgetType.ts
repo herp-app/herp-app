@@ -10,7 +10,7 @@ import widgetPreset from "./widgetTypes/widgetPresets.js";
 
 /**
  * @file The widget type document (`FieldWidgetType`): a code or app-provided widget's kind, field
- * type, configuration schema, frame, label-placement default and own-empty-state flag, plus the
+ * type, configuration schema, frame, label-placement default, plus the
  * effective configuration schema instances are authored and validated against.
  */
 
@@ -46,9 +46,6 @@ export interface IFieldWidgetType extends IValues {
      * `top`/`left` win over it. An instance may override it (`configuration.labelPlacement`).
      */
     labelPlacement?: WidgetLabelPlacement;
-    /** The widget draws its own empty state (e.g. a next step): a display hiding empty fields
-     *  never hides it. */
-    ownEmptyState?: boolean;
 }
 
 
@@ -79,7 +76,6 @@ export default class FieldWidgetType extends BaseCollection {
     public readonly multiple?: boolean;
     public readonly systemOnly?: boolean;
     public readonly labelPlacement?: WidgetLabelPlacement;
-    public readonly ownEmptyState?: boolean;
     public readonly source?: IFieldWidgetTypeSource;
 
     /** True for widget types loaded from configuration (app-provided), false for code types. */
@@ -116,7 +112,6 @@ export default class FieldWidgetType extends BaseCollection {
         this.multiple = this.values.multiple;
         this.systemOnly = this.values.systemOnly;
         this.labelPlacement = this.values.labelPlacement;
-        this.ownEmptyState = this.values.ownEmptyState;
         this.source = this.values.source;
     }
 

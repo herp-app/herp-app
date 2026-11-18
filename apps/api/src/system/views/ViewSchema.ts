@@ -17,7 +17,6 @@ import { kanbanSchema } from "./types/ViewKanban.js";
 import { cardListSchema } from "./types/ViewCardList.js";
 import { listDetailSchema } from "./types/ViewListDetail.js";
 import { getFieldInstance } from "../fields/fields/index.js";
-import { fieldDesignItems } from "../layout/presentationItems.js";
 
 /**
  * @file The schema of a view configuration: identity, the view type block (table, kanban, card list,
@@ -132,19 +131,6 @@ export default class ViewSchema extends Schema {
             name: "defaultLimit",
             label: "Default limit",
             description: "Default number of records to load for this view.",
-            optional: true,
-        }));
-
-        // View-level default field-design (box) for every rendered field (table
-        // cells, kanban cards). A per-slot `fieldDesign` overrides it.
-        this.setField("defaultFieldDesign", new FieldEnumeration({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "enumeration",
-            name: "defaultFieldDesign",
-            label: "Field design",
-            description: "Default framing for every field in this view. A per-field override in the layout wins.",
-            items: fieldDesignItems(),
             optional: true,
         }));
 

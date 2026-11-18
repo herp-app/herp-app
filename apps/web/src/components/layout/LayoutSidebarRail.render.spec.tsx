@@ -24,10 +24,6 @@ vi.mock('../translation/Translation', () => ({
         Object.entries(values ?? {}).reduce((text, [key, value]) => text.replace(key, String(value)), input),
 }));
 
-vi.mock('../fields/useOwnEmptyStateWidgetTypes', () => ({
-    default: () => undefined,
-}));
-
 const state = vi.hoisted(() => ({ recordHid: '', count: undefined as number | undefined, info: undefined as object | undefined }));
 
 vi.mock('../timeline/useTimeline', () => ({

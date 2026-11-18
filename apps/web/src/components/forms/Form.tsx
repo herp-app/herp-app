@@ -1,6 +1,6 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { FieldDesignMode, FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LabelPlacement, LayoutField, PresentationMode } from "herp-types"
+import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LabelPlacement, LayoutField, PresentationMode } from "herp-types"
 import { isHidOfType } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
@@ -33,7 +33,7 @@ import { FieldPresentationBoundary } from "../fields/fieldPresentation"
  * against the data context), publishes its values as `formValues`, its `contextSchema` as
  * `hostContext` and its presentation mode (`edit` / `create`, none for search) as `presentation`,
  * and renders the fields with the submit action inside the presentation boundary of the form's
- * host defaults (field design, label placement). Its close guard is armed for a collaboration
+ * host default (label placement). Its close guard is armed for a collaboration
  * session or a host that closes it through the close ref.
  */
 
@@ -79,10 +79,10 @@ type Props = {
     /** Wraps each top-level field row (passthrough to FieldsLayer) — e.g. to
      *  append a per-row remove button. Nested layers are not affected. */
     fieldWrapper?: (props: { children: React.ReactElement, path: FieldPath }) => React.ReactElement;
-    /** Host presentation defaults that win over the form config's `defaultFieldDesign` /
-     *  `defaultLabelPlacement` — for a designer preview that renders one field of another host,
-     *  so the field shows the presentation that host, slot and placement propose. */
-    hostPresentation?: { fieldDesign?: FieldDesignMode; labelPlacement?: LabelPlacement };
+    /** Host presentation default that wins over the form config's `defaultLabelPlacement` — for a
+     *  designer preview that renders one field of another host, so the field shows the label
+     *  placement that host, slot and placement propose. */
+    hostPresentation?: { labelPlacement?: LabelPlacement };
 }
 
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
@@ -182,9 +182,8 @@ export default function Form(props: Props) {
                     inherit that field's lock (FieldReadOnlyContext): the lock is per form. */}
                 <FieldReadOnlyContext.Provider value={false}>
                     {/* Host boundary: the form's own presentation defaults; nothing of an enclosing
-                        host or field (e.g. a left label row around this form) leaks in, except the
-                        enclosing field's framing while the form sets no field design of its own. */}
-                    <FieldPresentationBoundary fieldDesign={hostPresentation?.fieldDesign ?? formConfig?.defaultFieldDesign} labelPlacement={hostPresentation?.labelPlacement ?? formConfig?.defaultLabelPlacement}>
+                        host or field (e.g. a left label row around this form) leaks in. */}
+                    <FieldPresentationBoundary labelPlacement={hostPresentation?.labelPlacement ?? formConfig?.defaultLabelPlacement}>
                         <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
                     </FieldPresentationBoundary>
                 </FieldReadOnlyContext.Provider>

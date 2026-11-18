@@ -1,5 +1,5 @@
 import type { HerpId, IValues } from "./general.js";
-import type { FieldDesignMode, IFieldWidget, LabelPlacement, WidgetLabelPlacement } from "./IFields.js";
+import type { IFieldWidget, LabelPlacement, WidgetLabelPlacement } from "./IFields.js";
 
 /**
  * @file The layout contracts. A reusable layout is a tree of regions and element blocks (fieldsets,
@@ -75,9 +75,6 @@ export interface ILayoutSlotData {
     gap?: LayoutGapSize;
     /** Horizontal alignment of the slot's content. Default: left. */
     align?: LayoutAlign;
-    /** Field-design (framing) proposal for the fields placed in this slot. A
-     *  placement's own `fieldDesign` wins; unset falls back to the host default. */
-    fieldDesign?: FieldDesignMode;
     /** Label-placement proposal for the fields placed in this slot. A placement's
      *  `labelPlacement` wins; unset falls back to the host default. */
     labelPlacement?: LabelPlacement;
@@ -430,7 +427,7 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
  * when `element.field` is set).
  */
 /**
- * The optional per-placement keys (`widget`, `displayWidget`, `fieldDesign`, `labelPlacement`,
+ * The optional per-placement keys (`widget`, `displayWidget`, `labelPlacement`,
  * `condition`) are sent as `null` by the designers when unset, never omitted: the API's update
  * mode keeps a previous value for an omitted key and pairs array entries by index, so an omitted
  * key would let a moved or reordered placement inherit the widget of whatever sat at its index
@@ -445,9 +442,6 @@ export interface ILayoutSlotMapping {
     /** Read widget of this placement: display hosts render `displayWidget ?? widget`,
      *  form hosts ignore it. Same shapes as `widget`. */
     displayWidget?: HerpId | IFieldWidget | null;
-    /** Per-placement field-design (box) override — wins over the slot and the
-     *  host `defaultFieldDesign`. */
-    fieldDesign?: FieldDesignMode | null;
     /** Per-placement label-placement proposal — wins over the slot and the host
      *  `defaultLabelPlacement` (a widget instance or type setting still wins). */
     labelPlacement?: LabelPlacement | null;

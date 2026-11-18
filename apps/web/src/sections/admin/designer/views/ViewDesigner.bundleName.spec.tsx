@@ -93,7 +93,6 @@ function renderSidebar(view: IView) {
             onPredefinedFiltersChange={noop}
             onDefaultSortChange={noop}
             onDefaultLimitChange={noop}
-            onDefaultFieldDesignChange={noop}
             onViewTypeChange={noop}
             metadata={{}}
             onMetadataChange={noop}

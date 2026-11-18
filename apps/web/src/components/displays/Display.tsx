@@ -1,4 +1,4 @@
-import type { FieldDesignMode, ISchema, IValues, LabelPlacement, LayoutField } from "herp-types";
+import type { ISchema, IValues, LabelPlacement, LayoutField } from "herp-types";
 import { useEffect, type ReactNode } from "react";
 import { DisplayProvider } from "./DisplayContext"
 import DisplayFieldsLayer from "./DisplayFieldsLayer"
@@ -10,7 +10,7 @@ import { READ_PRESENTATION_DATA } from "../../app/dataContext/presentationContex
  * @file `Display`: a display host. It renders a record through its Display configuration in a
  * data-context scope of its own (holding the record as `contentValues` while mounted, and
  * `presentation: read` from the first render on), and opens the presentation boundary of its fields
- * with the host defaults (field design, label placement). It may hide the record's empty fields
+ * with the host default (label placement). It may hide the record's empty fields
  * (`hideEmptyFields`).
  */
 
@@ -18,11 +18,6 @@ type Props = {
     schema: ISchema;
     layouts?: LayoutField;
     values?: IValues;
-    /** Host default field design (the display's / view's `defaultFieldDesign`).
-     *  Provided to every field through the presentation boundary; slots and
-     *  placements override it. Unset: the enclosing field's framing, outside any
-     *  field `DEFAULT_FIELD_DESIGN`. */
-    defaultFieldDesign?: FieldDesignMode;
     /** Host default label placement (`defaultLabelPlacement`). Unset: no host
      *  proposal (the system default applies unless a slot or placement proposes). */
     defaultLabelPlacement?: LabelPlacement;
@@ -55,7 +50,7 @@ type Props = {
  *      is the intuitive resolution.
  */
 export default function Display(props: Props) {
-    const { schema, layouts, values, defaultFieldDesign, defaultLabelPlacement, hideEmptyFields, slotOverrides } = props;
+    const { schema, layouts, values, defaultLabelPlacement, hideEmptyFields, slotOverrides } = props;
     if (!values) return null;
     return (
         // `presentation: read` is the provider's initial data — seeded synchronously, so a layout
@@ -63,7 +58,7 @@ export default function Display(props: Props) {
         <DataContextProvider contextName="display" initialData={READ_PRESENTATION_DATA}>
             <DisplayPublishContext schema={schema} values={values} />
             <DisplayProvider schema={schema} values={values} layouts={layouts}>
-                <FieldPresentationBoundary fieldDesign={defaultFieldDesign} labelPlacement={defaultLabelPlacement}>
+                <FieldPresentationBoundary labelPlacement={defaultLabelPlacement}>
                     <DisplayFieldsLayer schema={schema} values={values} layouts={layouts} slotOverrides={slotOverrides} hideEmptyFields={hideEmptyFields} />
                 </FieldPresentationBoundary>
             </DisplayProvider>

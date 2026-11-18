@@ -844,14 +844,13 @@ describe('ConfigMigrationAdapter', () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
                     label: 'My Form',
-                    defaultFieldDesign: 'none',
+                    defaultLabelPlacement: 'left',
                 });
                 const params = { name: 'myForm', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, label: 'My Form' };
 
-                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'none', defaultLabelPlacement: null })).toBe('unchanged');
-                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'box', defaultLabelPlacement: null })).toBe('update');
-                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: 'none', defaultLabelPlacement: 'left' })).toBe('update');
-                expect(await adapter.changeKind('ensureForm', { ...params, defaultFieldDesign: null })).toBe('update');
+                expect(await adapter.changeKind('ensureForm', { ...params, defaultLabelPlacement: 'left' })).toBe('unchanged');
+                expect(await adapter.changeKind('ensureForm', { ...params, defaultLabelPlacement: 'top' })).toBe('update');
+                expect(await adapter.changeKind('ensureForm', { ...params, defaultLabelPlacement: null })).toBe('update');
             });
         });
 
@@ -880,7 +879,7 @@ describe('ConfigMigrationAdapter', () => {
                 });
 
                 expect(await adapter.changeKind('ensureDisplay', {
-                    ...params, defaultFieldDesign: null, defaultLabelPlacement: 'left', hideEmptyFields: true,
+                    ...params, defaultLabelPlacement: 'left', hideEmptyFields: true,
                 })).toBe('unchanged');
             });
 
@@ -894,23 +893,20 @@ describe('ConfigMigrationAdapter', () => {
 
                 expect(await adapter.changeKind('ensureDisplay', { ...params, defaultLabelPlacement: 'top' })).toBe('update');
                 expect(await adapter.changeKind('ensureDisplay', { ...params, hideEmptyFields: null })).toBe('update');
-                expect(await adapter.changeKind('ensureDisplay', { ...params, defaultFieldDesign: 'none' })).toBe('update');
             });
 
             it('writes set keys and deletes cleared ones', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createDisplay(tmpDir, 'masterdata', 'myDisplay', TEST_BUNDLE_HID, {
                     label: 'My Display',
-                    defaultFieldDesign: 'box',
                 });
                 const displayPath = Path.join(tmpDir, 'masterdata', 'myDisplay.display.yml');
 
-                await adapter.run('ensureDisplay', { ...params, defaultFieldDesign: 'none', defaultLabelPlacement: 'left', hideEmptyFields: true });
-                expect(readYaml<Record<string, unknown>>(displayPath)).toMatchObject({ defaultFieldDesign: 'none', defaultLabelPlacement: 'left', hideEmptyFields: true });
+                await adapter.run('ensureDisplay', { ...params, defaultLabelPlacement: 'left', hideEmptyFields: true });
+                expect(readYaml<Record<string, unknown>>(displayPath)).toMatchObject({ defaultLabelPlacement: 'left', hideEmptyFields: true });
 
-                await adapter.run('ensureDisplay', { ...params, defaultFieldDesign: null, defaultLabelPlacement: null, hideEmptyFields: null });
+                await adapter.run('ensureDisplay', { ...params, defaultLabelPlacement: null, hideEmptyFields: null });
                 const cleared = readYaml<Record<string, unknown>>(displayPath);
-                expect(cleared).not.toHaveProperty('defaultFieldDesign');
                 expect(cleared).not.toHaveProperty('defaultLabelPlacement');
                 expect(cleared).not.toHaveProperty('hideEmptyFields');
             });

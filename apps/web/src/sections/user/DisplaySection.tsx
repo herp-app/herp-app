@@ -19,7 +19,7 @@ import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/Pag
 /**
  * @file Section that shows one record through a Display configuration: loads the display and the
  * record from the context, publishes the record and the host context, and renders the Display with
- * the display's host defaults (field design, label placement). A display with `hideEmptyFields`
+ * the display's host default (label placement). A display with `hideEmptyFields`
  * hides its empty fields here (and only here) and gets the show-empty toggle in the page header.
  * The page header offers the layout's page areas their targets (header media and meta); the
  * layout's sidebar rail sits right of the whole page.
@@ -114,7 +114,6 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                             schema={configuration.entity.fields}
                             values={loadedValues}
                             layouts={configuration.layouts}
-                            defaultFieldDesign={configuration.defaultFieldDesign}
                             defaultLabelPlacement={configuration.defaultLabelPlacement}
                             hideEmptyFields={configuration.hideEmptyFields === true}
                         />

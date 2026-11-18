@@ -259,12 +259,12 @@ const TIMELINE_DOCUMENT: IValues = {
 
 const FORM_DOCUMENT: IValues = {
     _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Edit a parcel', headerTitle: 'A parcel',
-    defaultFieldDesign: 'none', defaultLabelPlacement: 'left',
+    defaultLabelPlacement: 'left',
     entity: PROBE_ENTITY, layouts: PROBE_LAYOUTS, actions: PROBE_ACTIONS, actionLayout: ['save', 'cancel'], contextSchema: PROBE_CONTEXT_SCHEMA,
 };
 
 const DISPLAY_DOCUMENT: IValues = {
-    _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Show a parcel', headerTitle: 'A parcel', defaultFieldDesign: 'box',
+    _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Show a parcel', headerTitle: 'A parcel',
     defaultLabelPlacement: 'left', hideEmptyFields: true,
     entity: PROBE_ENTITY, layouts: PROBE_LAYOUTS, actions: PROBE_ACTIONS, contextSchema: PROBE_CONTEXT_SCHEMA,
 };
@@ -305,7 +305,7 @@ const LAYOUT_DOCUMENT: IValues = {
 const VIEW_DOCUMENT: IValues = {
     _hid: fixtureHid('View', 'viewDoc'), type: 'view', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels',
     description: 'All parcels', entity: fixtureHid('Entity', 'entity'), viewType: { table: { columns: [{ field: fixtureHid('Field__string', 'field') }, { field: fixtureHid('Field__string', 'widthField') }] } }, actions: PROBE_ACTIONS,
-    defaultFilter: '{}', defaultSort: '{"createdAt":-1}', defaultLimit: 25, defaultFieldDesign: 'box', predefinedFilters: [{ label: 'Open', filter: '{}' }, { label: 'Late', filter: '{"late":true}' }],
+    defaultFilter: '{}', defaultSort: '{"createdAt":-1}', defaultLimit: 25, predefinedFilters: [{ label: 'Open', filter: '{}' }, { label: 'Late', filter: '{"late":true}' }],
 };
 
 const ASSET_TYPE_DOCUMENT: IValues = {
@@ -442,7 +442,7 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
                     document: VIEW_DOCUMENT,
                     run: (document) => ViewService.getInstance().createView(document as IView),
                     // A designer creates a view first and picks the rest afterwards, through an update.
-                    notSent: Object.fromEntries(['viewType', 'actions', 'defaultFilter', 'defaultSort', 'defaultLimit', 'defaultFieldDesign', 'predefinedFilters'].map((key) => [
+                    notSent: Object.fromEntries(['viewType', 'actions', 'defaultFilter', 'defaultSort', 'defaultLimit', 'predefinedFilters'].map((key) => [
                         key, 'a create sends only the description and the entity: sending the rest would add keys to the yml of every view created',
                     ])),
                 },
@@ -588,10 +588,10 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
     // hideEmptyFields is stored only as true.
     form: {
         description: CLEARED_DESCRIPTION, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE,
-        defaultFieldDesign: clearedAs('nullOrEmptyString'), defaultLabelPlacement: clearedAs('nullOrEmptyString'),
+        defaultLabelPlacement: clearedAs('nullOrEmptyString'),
     },
     display: {
-        description: CLEARED_DESCRIPTION, defaultFieldDesign: WRITES_DEFINED, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE,
+        description: CLEARED_DESCRIPTION, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE,
         defaultLabelPlacement: clearedAs('nullOrEmptyString'), hideEmptyFields: { keepEmpty: 'falsy' },
     },
     dashboard: { description: CLEARED_DESCRIPTION, deleted: LIVE_ON_CREATE },
@@ -609,12 +609,12 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
         description: clearedAs('nullOrEmptyString'), widgetType: clearedAs('nullOrEmptyString'), forFieldsOf: clearedAs('nullOrEmptyString'),
         configurationSchema: clearedAs('nullOrEmptyString'), exampleConfiguration: clearedAs('nullOrEmptyString'), multiple: clearedAs('nullOrEmptyString'),
         systemOnly: clearedAs('nullOrEmptyString'), source: clearedAs('nullOrEmptyString'), frame: clearedAs('nullOrEmptyString'),
-        labelPlacement: clearedAs('nullOrEmptyString'), ownEmptyState: clearedAs('nullOrEmptyString'),
+        labelPlacement: clearedAs('nullOrEmptyString'),
     },
     counter: { period: clearedAs('nullOrEmptyString'), start: clearedAs('nullOrEmptyString'), kind: clearedAs('nullOrEmptyString'), deleted: LIVE_ON_CREATE },
     view: {
         description: CLEARED_DESCRIPTION,
-        defaultFilter: { keepEmpty: 'falsy' }, defaultSort: { keepEmpty: 'falsy' }, defaultLimit: WRITES_DEFINED, defaultFieldDesign: WRITES_DEFINED,
+        defaultFilter: { keepEmpty: 'falsy' }, defaultSort: { keepEmpty: 'falsy' }, defaultLimit: WRITES_DEFINED,
         predefinedFilters: clearedAs('notNonEmptyArray'), deleted: LIVE_ON_CREATE,
     },
     assetType: {

@@ -6,9 +6,9 @@ import type { IMigrationOperationParams } from 'herp-types';
 import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
 
 /**
- * @file Specs of the widget type keys herp-ui added to fieldWidgetType.configType.ts: an app
- * delivery writes the label placement default and the own-empty-state flag, a change is detected,
- * and a cleared key is deleted from the yml.
+ * @file Specs of the widget type key herp-ui added to fieldWidgetType.configType.ts: an app
+ * delivery writes the label placement default, a change is detected, and a cleared key is deleted
+ * from the yml. The own-empty-state flag is gone: a delivered one is not written.
  */
 
 const BUNDLE_HID = 'Bundle.b00000000000000000000001';
@@ -55,21 +55,23 @@ describe('fieldWidgetType presentation keys', () => {
     });
 
 
-    it('writes, detects and deletes the label placement default and the own-empty-state flag', async () => {
-        await adapter.run('ensureFieldWidgetType', priceType({ labelPlacement: 'left', ownEmptyState: true }));
-        expect(readYaml<Record<string, unknown>>(filePath())).toMatchObject({ labelPlacement: 'left', ownEmptyState: true });
+    it('writes, detects and deletes the label placement default', async () => {
+        await adapter.run('ensureFieldWidgetType', priceType({ labelPlacement: 'left' }));
+        expect(readYaml<Record<string, unknown>>(filePath())).toMatchObject({ labelPlacement: 'left' });
 
-        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: 'left', ownEmptyState: true }))).toBe('unchanged');
+        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: 'left' }))).toBe('unchanged');
         expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: 'inherit' }))).toBe('update');
-        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ ownEmptyState: null }))).toBe('update');
 
-        await adapter.run('ensureFieldWidgetType', priceType({ labelPlacement: 'inherit', ownEmptyState: null }));
-        const updated = readYaml<Record<string, unknown>>(filePath());
-        expect(updated.labelPlacement).toBe('inherit');
-        expect(updated).not.toHaveProperty('ownEmptyState');
+        await adapter.run('ensureFieldWidgetType', priceType({ labelPlacement: 'inherit' }));
+        expect(readYaml<Record<string, unknown>>(filePath()).labelPlacement).toBe('inherit');
 
         await adapter.run('ensureFieldWidgetType', priceType({ labelPlacement: null }));
         expect(readYaml<Record<string, unknown>>(filePath())).not.toHaveProperty('labelPlacement');
-        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: null, ownEmptyState: null }))).toBe('unchanged');
+        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: null }))).toBe('unchanged');
+    });
+
+    it('does not write the removed own-empty-state flag', async () => {
+        await adapter.run('ensureFieldWidgetType', priceType({ labelPlacement: 'left', ownEmptyState: true }));
+        expect(readYaml<Record<string, unknown>>(filePath())).not.toHaveProperty('ownEmptyState');
     });
 });

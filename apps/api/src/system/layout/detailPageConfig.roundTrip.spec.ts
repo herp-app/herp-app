@@ -27,10 +27,11 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 /**
  * @file Round-trip specs of the detail-page configuration keys through the real services and the
  * real yml writer: a layout with page areas and slot presentation keys, and displays/forms with
- * host presentation defaults and placements (read widget, label placement, fact) are written by
+ * host presentation defaults and placements (read widget, label placement) are written by
  * their service, read back and rebuilt unchanged; cleared keys are deleted from the yml, a cleared
  * value and an absent key are the same state, and configs without the new keys are written
- * byte for byte as before.
+ * byte for byte as before. The field design is gone: a display keeps it neither as host default nor
+ * on a placement.
  */
 
 const BUNDLE_NAME = "myBundle";
@@ -122,7 +123,7 @@ describe("Detail-page config round trip", () => {
                 elements: [
                     { pageArea: { id: "area-media", props: { area: "headerMedia", region: region("media-region", [{ slot: { id: "slot-media" } }]) } } },
                     { pageArea: { id: "area-meta", props: { area: "headerMeta", region: region("meta-region", [{ slot: { id: "slot-meta", layout: "inline" } }]) } } },
-                    { wrapper: { id: "wrapper-facts", props: { variant: "strip", labelPlacement: "inherit", region: region("facts-region", [{ slot: { id: "slot-facts", layout: "grid", fieldDesign: "none", labelPlacement: "left", minColumnWidth: 120 } }]) } } },
+                    { wrapper: { id: "wrapper-facts", props: { variant: "strip", labelPlacement: "inherit", region: region("facts-region", [{ slot: { id: "slot-facts", layout: "grid", labelPlacement: "left", minColumnWidth: 120 } }]) } } },
                     { fieldset: { id: "fieldset-contact", props: { label: "Contact", icon: "contact_mail", description: "How to reach the customer", region: region("contact-region", [{ slot: { id: "slot-contact" } }]) } } },
                 ],
             },
@@ -169,7 +170,6 @@ describe("Detail-page config round trip", () => {
                     widget: new HerpId("FieldWidget").toString(),
                     displayWidget: new HerpId("FieldWidget").toString(),
                     labelPlacement: "left",
-                    fieldDesign: "none",
                 },
             ],
         } as unknown as ILayoutConfiguration];
@@ -185,33 +185,45 @@ describe("Detail-page config round trip", () => {
         });
 
         it("writes, reads back and rebuilds the host defaults and placements unchanged", async () => {
-            const fixture = display("detailDisplay", { defaultFieldDesign: "none", defaultLabelPlacement: "left", hideEmptyFields: true, layouts: layouts() });
+            const fixture = display("detailDisplay", { defaultLabelPlacement: "left", hideEmptyFields: true, layouts: layouts() });
             const created = await DisplayService.getInstance().createDisplay(fixture);
 
             const written = readYaml(configPath("displays", "detailDisplay", "display"));
-            expect(written).toMatchObject({ defaultFieldDesign: "none", defaultLabelPlacement: "left", hideEmptyFields: true });
+            expect(written).toMatchObject({ defaultLabelPlacement: "left", hideEmptyFields: true });
             expect(written.layouts).toEqual(fixture.layouts);
             expect(new DisplaySchema().build(written as unknown as IDisplay).cloneValues()).toEqual(created.cloneValues());
             expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
         });
 
         it("deletes cleared keys and treats null like an absent key", async () => {
-            const fixture = display("clearedDisplay", { defaultFieldDesign: "box", defaultLabelPlacement: "left", hideEmptyFields: true });
+            const fixture = display("clearedDisplay", { defaultLabelPlacement: "left", hideEmptyFields: true });
             await DisplayService.getInstance().createDisplay(fixture);
 
             await DisplayService.getInstance().updateDisplay(String(fixture._hid), {
                 ...fixture,
-                defaultFieldDesign: null,
                 defaultLabelPlacement: null,
                 hideEmptyFields: null,
             } as unknown as IDisplay);
 
             const written = readYaml(configPath("displays", "clearedDisplay", "display"));
-            expect(written).not.toHaveProperty("defaultFieldDesign");
             expect(written).not.toHaveProperty("defaultLabelPlacement");
             expect(written).not.toHaveProperty("hideEmptyFields");
-            expect(lastParams()).toMatchObject({ defaultFieldDesign: null, defaultLabelPlacement: null, hideEmptyFields: null });
+            expect(lastParams()).toMatchObject({ defaultLabelPlacement: null, hideEmptyFields: null });
             expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
+        });
+
+        it("keeps no field design, neither as host default nor on a placement", async () => {
+            const fixture = {
+                ...display("designDisplay"),
+                defaultFieldDesign: "box",
+                layouts: [{ layout: new HerpId("Layout").toString(), slots: [{ slotId: "slot-a", element: { field: { fieldReference: emailField() } }, fieldDesign: "none" }] }],
+            } as unknown as IDisplay;
+            await DisplayService.getInstance().createDisplay(fixture);
+
+            const written = readYaml(configPath("displays", "designDisplay", "display"));
+            expect(written).not.toHaveProperty("defaultFieldDesign");
+            const slots = (written.layouts as Array<{ slots: Array<Record<string, unknown>> }>)[0].slots;
+            expect(slots[0]).not.toHaveProperty("fieldDesign");
         });
 
         it("leaves an unset hideEmptyFields out of the params and reports it unchanged", async () => {
@@ -223,7 +235,7 @@ describe("Detail-page config round trip", () => {
         });
 
         it("writes a display without the new keys byte for byte as before", async () => {
-            const fixture = display("legacyDisplay", { defaultFieldDesign: "box", layouts: [{ layout: new HerpId("Layout").toString(), slots: [{ slotId: "slot-a", element: { field: { fieldReference: emailField() } }, fieldDesign: "none" }] } as unknown as ILayoutConfiguration] });
+            const fixture = display("legacyDisplay", { layouts: [{ layout: new HerpId("Layout").toString(), slots: [{ slotId: "slot-a", element: { field: { fieldReference: emailField() } } }] } as unknown as ILayoutConfiguration] });
             await DisplayService.getInstance().createDisplay(fixture);
             const filePath = configPath("displays", "legacyDisplay", "display");
             const before = await Fs.promises.readFile(filePath, 'utf-8');
@@ -250,30 +262,28 @@ describe("Detail-page config round trip", () => {
 
         it("writes, reads back and rebuilds the host defaults and placements unchanged", async () => {
             const fixture = form("detailForm", {
-                defaultFieldDesign: "none",
                 defaultLabelPlacement: "left",
                 layouts: [{
                     layout: new HerpId("Layout").toString(),
-                    slots: [{ slotId: "slot-a", element: { field: { fieldReference: emailField() } }, labelPlacement: "left", fieldDesign: "none" }],
+                    slots: [{ slotId: "slot-a", element: { field: { fieldReference: emailField() } }, labelPlacement: "left" }],
                 } as unknown as ILayoutConfiguration],
             });
             const created = await FormService.getInstance().createForm(fixture);
 
             const written = readYaml(configPath("forms", "detailForm", "form"));
-            expect(written).toMatchObject({ defaultFieldDesign: "none", defaultLabelPlacement: "left" });
+            expect(written).toMatchObject({ defaultLabelPlacement: "left" });
             expect(written.layouts).toEqual(fixture.layouts);
             expect(new FormSchema().build(written as unknown as IForm).cloneValues()).toEqual(created.cloneValues());
             expect(await adapter.changeKind("ensureForm", lastParams())).toBe("unchanged");
         });
 
         it("deletes cleared keys and treats null like an absent key", async () => {
-            const fixture = form("clearedForm", { defaultFieldDesign: "box", defaultLabelPlacement: "left" });
+            const fixture = form("clearedForm", { defaultLabelPlacement: "left" });
             await FormService.getInstance().createForm(fixture);
 
-            await FormService.getInstance().updateForm(String(fixture._hid), { ...fixture, defaultFieldDesign: null, defaultLabelPlacement: null } as unknown as IForm);
+            await FormService.getInstance().updateForm(String(fixture._hid), { ...fixture, defaultLabelPlacement: null } as unknown as IForm);
 
             const written = readYaml(configPath("forms", "clearedForm", "form"));
-            expect(written).not.toHaveProperty("defaultFieldDesign");
             expect(written).not.toHaveProperty("defaultLabelPlacement");
             expect(await adapter.changeKind("ensureForm", lastParams())).toBe("unchanged");
         });

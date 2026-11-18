@@ -18,7 +18,7 @@ const SCHEMA: ISchema = {
     installed: field("installed", "6af000000000000000000004"),
 };
 
-type SlotMapping = { slotId: string; element: { field: { fieldReference: string } }; fieldDesign: string; widget?: unknown };
+type SlotMapping = { slotId: string; element: { field: { fieldReference: string } }; fieldDesign?: string; widget?: unknown };
 type Region = { region: { id: string; elements: Array<{ slot: { id: string } }> } };
 type CardLayout = Array<{ layout: { _hid: string; root: { elements: Array<Region | { slot: { id: string } }> } }; slots: Array<SlotMapping> }>;
 
@@ -34,7 +34,7 @@ describe("buildAppCardLayout", () => {
             ["version", "Field__string.6af000000000000000000003"],
             ["status", "Field__string.6af000000000000000000004"],
         ]);
-        expect(slots.every((slot) => slot.fieldDesign === "none")).toBe(true);
+        expect(slots.every((slot) => slot.fieldDesign === undefined)).toBe(true);
         expect(slots[0].widget).toEqual({ configuration: { displayLabel: "disable", variant: "h6" } });
         expect(slots[1].widget).toEqual({ configuration: { displayLabel: "disable" } });
     });

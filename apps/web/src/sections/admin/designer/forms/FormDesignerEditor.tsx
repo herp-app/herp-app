@@ -332,7 +332,6 @@ export function FormDesignerEditor({
                                 {/* Host boundary with the form's own defaults, like Form at
                                     runtime; slots and placements re-provide on top. */}
                                 <FieldPresentationBoundary
-                                    fieldDesign={formMetadata.defaultFieldDesign}
                                     labelPlacement={formMetadata.defaultLabelPlacement}
                                 >
                                     <LayoutDesignerCanvas />

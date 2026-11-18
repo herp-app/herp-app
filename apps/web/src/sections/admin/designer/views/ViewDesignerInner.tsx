@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IView, IViewTableBlockSettings, IValues, IEntity, ISavedViewFilter } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues, IEntity, ISavedViewFilter } from 'herp-types';
 import { Box, Button, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import { useCallback, useMemo, useState } from 'react';
@@ -87,9 +87,6 @@ export function ViewDesignerInner({
     // `undefined` = untouched.
     const [defaultSortEdit, setDefaultSortEdit] = useState<string | undefined>(undefined);
     const [defaultLimitEdit, setDefaultLimitEdit] = useState<number | undefined | null>(undefined);
-    // Default field-design (box framing). `undefined` = untouched, `null` =
-    // explicitly set to "Default" (cleared → global default applies).
-    const [defaultFieldDesignEdit, setDefaultFieldDesignEdit] = useState<FieldDesignMode | undefined | null>(undefined);
 
     const editedView = useMemo<IView>(() => {
         const base = loadedView;
@@ -119,11 +116,8 @@ export function ViewDesignerInner({
         if (defaultLimitEdit !== undefined) {
             out.defaultLimit = defaultLimitEdit ?? undefined;
         }
-        if (defaultFieldDesignEdit !== undefined) {
-            out.defaultFieldDesign = defaultFieldDesignEdit ?? undefined;
-        }
         return out;
-    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit, predefinedFiltersEdit, defaultSortEdit, defaultLimitEdit, defaultFieldDesignEdit]);
+    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit, predefinedFiltersEdit, defaultSortEdit, defaultLimitEdit]);
 
     // `viewType` is optional on freshly-created views — backend ships it
     // as `undefined` until the tile chooser writes a variant.
@@ -299,11 +293,6 @@ export function ViewDesignerInner({
         setDefaultLimitEdit(next ?? null);
     }, []);
 
-    const handleDefaultFieldDesignChange = useCallback((next: FieldDesignMode | undefined) => {
-        // null = explicitly chose "Default" (clear); undefined reads as untouched.
-        setDefaultFieldDesignEdit(next ?? null);
-    }, []);
-
     /** Wholesale replacement of the view's `viewType`. Used by the
      *  ColumnsPanel drilldown so it can edit either the table columns or
      *  the kanban bindings without each editor reimplementing the
@@ -385,7 +374,6 @@ export function ViewDesignerInner({
                                         onPredefinedFiltersChange={handlePredefinedFiltersChange}
                                         onDefaultSortChange={handleDefaultSortChange}
                                         onDefaultLimitChange={handleDefaultLimitChange}
-                                        onDefaultFieldDesignChange={handleDefaultFieldDesignChange}
                                         onViewTypeChange={handleViewTypeChange}
                                         metadata={{
                                             label: editedView.label,

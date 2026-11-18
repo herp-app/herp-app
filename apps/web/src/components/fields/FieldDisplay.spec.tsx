@@ -6,10 +6,10 @@ import Display from "../displays/Display";
 import { FieldPresentationBoundary, FieldPresentationProvider } from "./fieldPresentation";
 
 /**
- * @file Render specs of the display field presentation cascade: framing (host boundary < slot
- * provider < placement `display.fieldDesign`) and label placement (host < slot/placement proposal <
- * widget type < instance setting), host boundaries of embedded Displays, nested
- * multiple items (inherit framing, not the label placement) and document widgets (always top).
+ * @file Render specs of the display field presentation: a value is never framed in a box (the field
+ * design is gone), the label placement cascade (host < slot/placement proposal < widget type <
+ * instance setting), host boundaries of embedded Displays, nested multiple items (no left placement)
+ * and document widgets (always top).
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -57,38 +57,16 @@ const NO_DISPLAY = { _hid: "" };
 const boxes = (container: HTMLElement) => container.querySelectorAll("[data-field-box]").length;
 const labelRows = (container: HTMLElement) => container.querySelectorAll("[data-field-label-row]").length;
 
-describe("FieldDisplay: field design cascade", () => {
-    it("takes the host boundary's design", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="none">
-            <FieldDisplay display={NO_DISPLAY} field={title} value="Hello" />
-        </FieldPresentationBoundary>);
+describe("FieldDisplay: no box", () => {
+    it("never frames a value in a box, also with its label shown", () => {
+        const { container, getByText } = render(<FieldDisplay display={NO_DISPLAY} field={title} value="Hello" />);
+        expect(getByText("title")).toBeTruthy();
         expect(boxes(container)).toBe(0);
     });
 
-    it("lets a slot provider win over the host", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="none">
-            <FieldPresentationProvider fieldDesign="box">
-                <FieldDisplay display={NO_DISPLAY} field={title} value="Hello" />
-            </FieldPresentationProvider>
-        </FieldPresentationBoundary>);
-        expect(boxes(container)).toBe(1);
-    });
-
-    it("lets the placement override in `display` win over the slot", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="box">
-            <FieldPresentationProvider fieldDesign="box">
-                <FieldDisplay field={title} value="Hello" display={{ _hid: "", fieldDesign: "none" }} />
-            </FieldPresentationProvider>
-        </FieldPresentationBoundary>);
+    it("never frames a multiple or its items in a box", () => {
+        const { container } = render(<FieldDisplay display={NO_DISPLAY} field={numbers} value={[1, 2]} />);
         expect(boxes(container)).toBe(0);
-    });
-
-    it("hands the design down to a multiple's items", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="box">
-            <FieldDisplay display={NO_DISPLAY} field={numbers} value={[1, 2]} />
-        </FieldPresentationBoundary>);
-        // The multiple itself plus its two items.
-        expect(boxes(container)).toBe(3);
     });
 });
 
@@ -124,14 +102,6 @@ describe("FieldDisplay: label placement", () => {
         expect(labelRows(container)).toBe(0);
     });
 
-    it("places a boxed value's label on the left under a left proposal", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="box" labelPlacement="left">
-            <FieldDisplay display={NO_DISPLAY} field={title} value="Hello" />
-        </FieldPresentationBoundary>);
-        expect(boxes(container)).toBe(1);
-        expect(labelRows(container)).toBe(1);
-    });
-
     it("does not hand a left placement down to a multiple's items", () => {
         const { container } = render(<FieldPresentationBoundary labelPlacement="left">
             <FieldDisplay display={NO_DISPLAY} field={numbers} value={[1, 2]} />
@@ -146,10 +116,14 @@ describe("FieldDisplay: label placement", () => {
         </FieldPresentationBoundary>);
         expect(getByText("Berlin")).toBeTruthy();
         // One left row: the sub-field "city"; the document's own label is not a left row.
-        const rows = container.querySelectorAll("[data-field-label-row]");
-        expect(rows.length).toBe(1);
-        expect(rows[0]?.textContent).toContain("city");
-        expect(rows[0]?.textContent).not.toContain("address");
+        const leftRows = container.querySelectorAll('[data-field-label-row][data-placement="left"]');
+        expect(leftRows.length).toBe(1);
+        expect(leftRows[0]?.textContent).toContain("city");
+        expect(leftRows[0]?.textContent).not.toContain("address");
+        // Without a box the document is still a row of the left-labelled list, with its label on top.
+        const topRows = container.querySelectorAll('[data-field-label-row][data-placement="top"]');
+        expect(topRows.length).toBe(1);
+        expect(topRows[0]?.textContent).toContain("address");
     });
 });
 
@@ -158,21 +132,15 @@ describe("Display: host boundary", () => {
     const values: IValues = { _hid: "Content__test.6526b7e0f1c2a3b4c5d6e717", title: "Hello" };
 
     it("does not inherit the presentation of an enclosing host", () => {
-        const { container } = render(<FieldPresentationBoundary fieldDesign="none" labelPlacement="left">
+        const { container } = render(<FieldPresentationBoundary labelPlacement="left">
             <Display schema={schema} values={values} />
         </FieldPresentationBoundary>);
-        // Its own default (box when labelled) and the system's label placement (top).
-        expect(boxes(container)).toBe(1);
+        // The system's label placement (top), not the enclosing host's.
         expect(labelRows(container)).toBe(0);
     });
 
     it("provides its own host defaults", () => {
         const { container } = render(<Display schema={schema} values={values} defaultLabelPlacement="left" />);
         expect(labelRows(container)).toBe(1);
-    });
-
-    it("frames by its own default field design", () => {
-        const { container } = render(<Display schema={schema} values={values} defaultFieldDesign="none" />);
-        expect(boxes(container)).toBe(0);
     });
 });

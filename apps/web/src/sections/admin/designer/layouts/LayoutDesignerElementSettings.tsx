@@ -16,7 +16,7 @@ import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
-import { toFieldDesign, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
+import { toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
@@ -320,7 +320,7 @@ function positiveNumber(value: unknown): number | undefined {
 
 /**
  * Schema-driven slot settings (from `/layouts/element-schemas` → `slot`): the presentation the
- * slot proposes to its fields (`fieldDesign`, `labelPlacement`) and, for grid slots only, the
+ * slot proposes to its fields (`labelPlacement`) and, for grid slots only, the
  * auto-fit `minColumnWidth`. An emptied value removes its key from the slot; the designer sends
  * the whole root, so the API's replace semantics clear it. Outside grid layout `minColumnWidth`
  * is neither shown nor touched.
@@ -330,7 +330,7 @@ function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path:
     const actionRef = useRef<FormActionRef>(null);
     const { data: elementSchemas } = useConfiguration<{ slot?: ISchema }>('/layouts/element-schemas');
     const isGrid = data.layout === 'grid';
-    const { fieldDesign, labelPlacement, minColumnWidth } = data;
+    const { labelPlacement, minColumnWidth } = data;
 
     const schema = useMemo<ISchema | undefined>(() => {
         const slotSchema = elementSchemas?.slot;
@@ -341,10 +341,9 @@ function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path:
 
     const initialValues = useMemo<IValues>(() => ({
         _hid: '__SlotSettings__' as unknown as IValues['_hid'],
-        ...(fieldDesign ? { fieldDesign } : {}),
         ...(labelPlacement ? { labelPlacement } : {}),
         ...(minColumnWidth ? { minColumnWidth } : {}),
-    } as unknown as IValues), [fieldDesign, labelPlacement, minColumnWidth]);
+    } as unknown as IValues), [labelPlacement, minColumnWidth]);
 
     if (!schema) return null;
 
@@ -360,8 +359,7 @@ function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path:
                 actionRef={actionRef}
                 publishContext={false}
                 onChange={(next) => {
-                    const { fieldDesign: _fieldDesign, labelPlacement: _labelPlacement, minColumnWidth: _minColumnWidth, ...kept } = data;
-                    const nextFieldDesign = toFieldDesign(next.fieldDesign);
+                    const { labelPlacement: _labelPlacement, minColumnWidth: _minColumnWidth, ...kept } = data;
                     const nextLabelPlacement = toLabelPlacement(next.labelPlacement);
                     const nextMinColumnWidth = isGrid ? positiveNumber(next.minColumnWidth) : minColumnWidth;
                     dispatch({
@@ -370,7 +368,6 @@ function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path:
                         element: {
                             slot: {
                                 ...kept,
-                                ...(nextFieldDesign ? { fieldDesign: nextFieldDesign } : {}),
                                 ...(nextLabelPlacement ? { labelPlacement: nextLabelPlacement } : {}),
                                 ...(nextMinColumnWidth ? { minColumnWidth: nextMinColumnWidth } : {}),
                             },

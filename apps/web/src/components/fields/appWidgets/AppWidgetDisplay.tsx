@@ -12,7 +12,7 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "
 
 /**
  * @file `AppWidgetDisplay`: the display widget of an app-provided widget type. It loads the widget
- * bundle from its app, renders it inside the host's label and framing (`FieldDisplayLabel`), and
+ * bundle from its app, renders it inside the host's label (`FieldDisplayLabel`), and
  * falls back to the field's default display widget with a notice saying why when the app cannot
  * serve it. The type record's label-placement default applies here, because it is known only once
  * the record loads (re-provided as the field's resolved placement through `FieldPresentationScope`).
@@ -39,8 +39,8 @@ function hasValue(value: unknown): boolean {
 /**
  * Renders the display widget of an app-provided widget type, or the field's default display with
  * a notice when the app cannot serve it. The props reach the loaded component unchanged; the
- * label and the box around it are the host's (`FieldDisplayLabel`, like every core display
- * widget), governed by the instance's `displayLabel` and the display's field design.
+ * label around it is the host's (`FieldDisplayLabel`, like every core display widget), governed
+ * by the instance's `displayLabel`.
  */
 export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }) {
     const { hid, loader = loadAppWidgetModule, ...widgetProps } = props;

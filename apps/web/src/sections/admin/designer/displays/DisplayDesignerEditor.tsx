@@ -324,7 +324,6 @@ export function DisplayDesignerEditor({
                                 {/* Host boundary with the display's own defaults, like Display at
                                     runtime; slots and placements re-provide on top. */}
                                 <FieldPresentationBoundary
-                                    fieldDesign={displayMetadata.defaultFieldDesign}
                                     labelPlacement={displayMetadata.defaultLabelPlacement}
                                 >
                                     <LayoutDesignerCanvas />

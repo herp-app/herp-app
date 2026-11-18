@@ -5,7 +5,7 @@
 # <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
-ensureDisplay {"_hid":"Display.6ae0c03417eae03775f0dbd6","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"A parcel","headerTitle":"{{values.name}}","defaultFieldDesign":"boxWhenLabeled","entity":"Entity.6ae0c024052152df0f269552","layouts":["Layout.6ae0c027e5be0521b267e16b"],"actions":["Menu.6ae0c028465dee3eac7e78e8"],"contextSchema":{"customer":{"fieldType":"reference"}}}
+ensureDisplay {"_hid":"Display.6ae0c03417eae03775f0dbd6","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"A parcel","headerTitle":"{{values.name}}","entity":"Entity.6ae0c024052152df0f269552","layouts":["Layout.6ae0c027e5be0521b267e16b"],"actions":["Menu.6ae0c028465dee3eac7e78e8"],"contextSchema":{"customer":{"fieldType":"reference"}}}
 changeKind before: create · result: ok · changeKind after: unchanged
 + safety/displays/probe.display.yml
 ~~~
@@ -16,7 +16,6 @@ name: probe
 label: Probe
 description: A parcel
 headerTitle: '{{values.name}}'
-defaultFieldDesign: boxWhenLabeled
 entity: Entity.6ae0c024052152df0f269552
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
@@ -69,7 +68,7 @@ label: Probe
 ~~~
 
 ## update: hand-written document (comments, own key order, operator key) with changed and cleared keys
-ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","defaultFieldDesign":"none","contextSchema":null}
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"{{values.label}}","contextSchema":null}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/displays/probe.display.yml
 ~~~
@@ -83,14 +82,13 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: none
-headerTitle: '{{values.name}}'
+headerTitle: '{{values.label}}'
 description: A parcel
 x-operator-note: a key no schema knows
 ~~~
 
 ## update: every key as on disk ("unchanged") — the file is rewritten all the same
-ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"A parcel","headerTitle":"{{values.name}}","defaultFieldDesign":"boxWhenLabeled","entity":"Entity.6ae0c024052152df0f269552","layouts":["Layout.6ae0c027e5be0521b267e16b"],"actions":["Menu.6ae0c028465dee3eac7e78e8"],"contextSchema":{"customer":{"fieldType":"reference"}}}
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"A parcel","headerTitle":"{{values.name}}","entity":"Entity.6ae0c024052152df0f269552","layouts":["Layout.6ae0c027e5be0521b267e16b"],"actions":["Menu.6ae0c028465dee3eac7e78e8"],"contextSchema":{"customer":{"fieldType":"reference"}}}
 changeKind before: unchanged · result: ok · changeKind after: unchanged
 ~ safety/displays/probe.display.yml
 ~~~
@@ -107,14 +105,13 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
 ~~~
 
 ## update: inside a multi-document file
-ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","defaultFieldDesign":"none","contextSchema":null}
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"{{values.label}}","contextSchema":null}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/shared/shared.yml
 ~~~
@@ -137,8 +134,7 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: none
-headerTitle: '{{values.name}}'
+headerTitle: '{{values.label}}'
 description: A parcel
 x-operator-note: a key no schema knows
 
@@ -151,7 +147,7 @@ label: Sibling
 ~~~
 
 ## update: a soft-deleted document
-ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","defaultFieldDesign":"none","contextSchema":null}
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"{{values.label}}","contextSchema":null}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/displays/probe.display.yml
 ~~~
@@ -165,8 +161,7 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: none
-headerTitle: '{{values.name}}'
+headerTitle: '{{values.label}}'
 description: A parcel
 deleted: true
 x-operator-note: a key no schema knows
@@ -190,7 +185,6 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
@@ -224,7 +218,6 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
@@ -281,7 +274,6 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
@@ -300,7 +292,7 @@ label: Probe
 ~~~
 
 ## update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)
-ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","defaultFieldDesign":"none","contextSchema":null}
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"{{values.label}}","contextSchema":null}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/shared/shared.yml
 ~~~
@@ -323,8 +315,7 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: none
-headerTitle: '{{values.name}}'
+headerTitle: '{{values.label}}'
 description: A parcel
 x-operator-note: a key no schema knows
 
@@ -342,7 +333,6 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
@@ -375,7 +365,6 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
@@ -395,14 +384,13 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
 ~~~
 
 ## update: one key sent, no label — the label and every key not sent stay as they are
-ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","defaultFieldDesign":"none"}
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","headerTitle":"{{values.label}}"}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/displays/probe.display.yml
 ~~~
@@ -419,8 +407,7 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: none
-headerTitle: '{{values.name}}'
+headerTitle: '{{values.label}}'
 description: A parcel
 x-operator-note: a key no schema knows
 ~~~
@@ -443,7 +430,6 @@ actions:
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
 entity: Entity.6ae0c024052152df0f269552
-defaultFieldDesign: boxWhenLabeled
 headerTitle: '{{values.name}}'
 description: A parcel
 x-operator-note: a key no schema knows
@@ -456,49 +442,45 @@ W written as given · - not written / deleted · K kept the stored "old" · =x w
 changeKind: u update · = unchanged · c create
 
 ### create: a new document whose params carry only this key
-key                 null      ""        0         false     []  {}  "v"
-label               ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
-description         -         -         -         -         W   W   W
-headerTitle         -         -         -         -         W   W   W
-defaultFieldDesign  W         W         W         W         W   W   W
-entity              -         -         -         -         W   W   W
-layouts             -         -         -         -         W   W   W
-actions             -         -         -         -         W   W   W
-contextSchema       -         -         -         -         -   -   W
-deleted             -         -         -         -         -   -   -
+key            null      ""        0         false     []  {}  "v"
+label          ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
+description    -         -         -         -         W   W   W
+headerTitle    -         -         -         -         W   W   W
+entity         -         -         -         -         W   W   W
+layouts        -         -         -         -         W   W   W
+actions        -         -         -         -         W   W   W
+contextSchema  -         -         -         -         -   -   W
+deleted        -         -         -         -         -   -   -
 
 ### update: a stored document holding "old" under this key
-key                 null  ""  0  false  []  {}  "v"
-label               W     W   W  W      W   W   W
-description         -     -   W  W      W   W   W
-headerTitle         -     W   W  W      W   W   W
-defaultFieldDesign  -     W   W  W      W   W   W
-entity              -     W   W  W      W   W   W
-layouts             -     W   W  W      W   W   W
-actions             -     W   W  W      W   W   W
-contextSchema       -     -   -  -      -   -   W
-deleted             -     W   W  W      W   W   W
+key            null  ""  0  false  []  {}  "v"
+label          W     W   W  W      W   W   W
+description    -     -   W  W      W   W   W
+headerTitle    -     W   W  W      W   W   W
+entity         -     W   W  W      W   W   W
+layouts        -     W   W  W      W   W   W
+actions        -     W   W  W      W   W   W
+contextSchema  -     -   -  -      -   -   W
+deleted        -     W   W  W      W   W   W
 
 ### changeKind: stored document without the key
-key                 null  ""  0  false  []  {}  "v"
-label               =     =   u  u      =   =   u
-description         =     =   u  u      =   =   u
-headerTitle         =     =   u  u      =   =   u
-defaultFieldDesign  =     =   u  u      =   =   u
-entity              =     =   u  u      =   =   u
-layouts             =     =   u  u      =   =   u
-actions             =     =   u  u      =   =   u
-contextSchema       =     =   u  u      =   =   u
-deleted             =     =   u  u      =   =   u
+key            null  ""  0  false  []  {}  "v"
+label          =     =   u  u      =   =   u
+description    =     =   u  u      =   =   u
+headerTitle    =     =   u  u      =   =   u
+entity         =     =   u  u      =   =   u
+layouts        =     =   u  u      =   =   u
+actions        =     =   u  u      =   =   u
+contextSchema  =     =   u  u      =   =   u
+deleted        =     =   u  u      =   =   u
 
 ### changeKind: stored document holding "old" under the key
-key                 null  ""  0  false  []  {}  "v"
-label               u     u   u  u      u   u   u
-description         u     u   u  u      u   u   u
-headerTitle         u     u   u  u      u   u   u
-defaultFieldDesign  u     u   u  u      u   u   u
-entity              u     u   u  u      u   u   u
-layouts             u     u   u  u      u   u   u
-actions             u     u   u  u      u   u   u
-contextSchema       u     u   u  u      u   u   u
-deleted             u     u   u  u      u   u   u
+key            null  ""  0  false  []  {}  "v"
+label          u     u   u  u      u   u   u
+description    u     u   u  u      u   u   u
+headerTitle    u     u   u  u      u   u   u
+entity         u     u   u  u      u   u   u
+layouts        u     u   u  u      u   u   u
+actions        u     u   u  u      u   u   u
+contextSchema  u     u   u  u      u   u   u
+deleted        u     u   u  u      u   u   u

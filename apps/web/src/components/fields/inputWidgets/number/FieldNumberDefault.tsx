@@ -38,7 +38,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
     const path = props.path ? props.path : [];
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
-    const { externalLabel, fieldDesign, compact } = useFieldPresentation();
+    const { externalLabel, compact } = useFieldPresentation();
 
     // Local text so the user can type an arithmetic expression (e.g. "10*2").
     // Plain numbers commit live; expressions resolve on blur. Kept in sync when

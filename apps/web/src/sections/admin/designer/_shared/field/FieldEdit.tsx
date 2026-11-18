@@ -49,7 +49,7 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  * Placement scope (opened from a canvas chip): below the settings form sit the
  * read-widget chooser (form designer only — the placement's `displayWidget`,
  * which display hosts render instead of `widget`), the placement's
- * presentation (field design + label placement, both designers) and its
+ * presentation (label placement, both designers) and its
  * visibility.
  *
  * Saving: every form change pushes a full `field:update` snapshot into the
@@ -448,8 +448,8 @@ export default function FieldEdit({
                         </LayoutFieldsetRaw>
                     </FieldEditContext.Provider>
                 )}
-                {/* Per-placement presentation (field design incl. key fact, label
-                    placement) — both designers; one placement serves both modes.
+                {/* Per-placement presentation (label placement) — both designers;
+                    one placement serves both modes.
                     Sits above Visibility. */}
                 <PlacementPresentationSection placementId={placementId} />
                 {/* Per-placement visibility (field placements) — gates this

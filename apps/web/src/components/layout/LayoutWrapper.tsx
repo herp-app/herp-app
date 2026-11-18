@@ -35,8 +35,7 @@ export function LayoutWrapperRaw({ variant = 'card', labelPlacement, children }:
     const content = (
         <FieldPresentationProvider
             labelPlacement={wrapperProposal(variant, labelPlacement)}
-            // The strip draws the cells: no box around its values, compact inputs.
-            fieldDesign={variant === 'strip' ? 'none' : undefined}
+            // The strip draws the cells: compact inputs.
             compact={variant === 'strip' ? true : undefined}
         >
             {children}

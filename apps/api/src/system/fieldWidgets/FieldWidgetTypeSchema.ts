@@ -17,7 +17,7 @@ import { fieldTypeOf } from 'herp-types';
 /**
  * @file The schema of a field widget type config (code and app-provided). It builds and checks a
  * widget type: identity, kind, the field types it is for, its configuration schema and example,
- * flags, frame, label-placement default, own-empty-state flag and the app source, with the
+ * flags, frame, label-placement default and the app source, with the
  * entry-path check of app-provided widgets. Its build passes the validation options on, for example
  * a build without defaults when a configuration is saved back.
  */
@@ -146,16 +146,6 @@ export default class FieldWidgetTypeSchema extends Schema {
             description: "Where the label of this widget type sits by default. An instance setting wins.",
             optional: true,
             items: { inherit: "From the container (default)", top: "Top", left: "Left" },
-        }));
-
-        this.setField("ownEmptyState", new FieldBoolean({
-            type: "field",
-            bundle: BUNDLE,
-            fieldType: "boolean",
-            name: "ownEmptyState",
-            label: "Own empty state",
-            description: "The widget draws its own empty state (e.g. a next step); a display hiding empty fields never hides it.",
-            optional: true,
         }));
 
         // Only app-provided widget types (configuration documents) carry a source; the web loads

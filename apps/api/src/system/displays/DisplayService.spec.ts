@@ -208,7 +208,6 @@ describe("Display App Tests", () => {
             label: "Parcel",
             description: "A parcel at a glance",
             headerTitle: "{{values.name}}",
-            defaultFieldDesign: "box",
             actions: actionsOf("Menu.6ae8779960223e1219bde16c", "Menu.6ae8779e9339aea2f2740ce0"),
         };
 
@@ -218,7 +217,7 @@ describe("Display App Tests", () => {
         expect(createParams).toStrictEqual(legacyDisplayParams(created.values, "myBundle"));
         expect(createParams).toMatchObject({
             _hid: "Display.6ae8779914993fad05f2a77a", bundle: "myBundle", bundleHid: "Bundle.60225c7f7b6d3248e45a5f00",
-            entity: display.entity.toString(), defaultFieldDesign: "box",
+            entity: display.entity.toString(),
             actions: ["Menu.6ae8779960223e1219bde16c", "Menu.6ae8779e9339aea2f2740ce0"],
         });
 

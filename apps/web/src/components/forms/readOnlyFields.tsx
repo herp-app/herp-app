@@ -69,7 +69,7 @@ function stopInput(event: React.SyntheticEvent): void {
 
 /**
  * The frame of one read-only field. A form layout hands its per-placement props (a widget
- * override, a field design) to the element it places, which is this frame; they are passed on
+ * override, a label placement) to the element it places, which is this frame; they are passed on
  * to the field inside.
  */
 export function ReadOnlyField({ children, ...placement }: { children: React.ReactElement } & Record<string, unknown>): React.ReactElement {

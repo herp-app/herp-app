@@ -12,14 +12,14 @@ import { FieldPresentationBoundary, useFieldPresentation } from "../fields/field
 
 /** Prints the field presentation a slot's content sees. */
 function Probe() {
-    const { fieldDesign: design, labelProposal: proposal } = useFieldPresentation();
-    return <span data-testid="probe">{`${design}|${proposal ?? "-"}`}</span>;
+    const { labelProposal: proposal } = useFieldPresentation();
+    return <span data-testid="probe">{proposal ?? "-"}</span>;
 }
 
 function renderSlot(slot: Partial<ILayoutSlotData>, content: ReactNode = <Probe />) {
     const element: ILayoutElement = { slot: { id: "main", ...slot } };
     const slotMap = new Map<string, ReactNode>([["main", content]]);
-    return render(<FieldPresentationBoundary fieldDesign="none" labelPlacement="left">
+    return render(<FieldPresentationBoundary labelPlacement="left">
         <LayoutElement element={element} slotMap={slotMap} />
     </FieldPresentationBoundary>);
 }
@@ -70,21 +70,21 @@ describe("LayoutElement: slot box", () => {
 describe("LayoutElement: slot presentation proposal", () => {
     it("passes the host presentation through a slot without settings", () => {
         renderSlot({ layout: "grid", columns: [{ span: 12 }] });
-        expect(screen.getByTestId("probe").textContent).toBe("none|left");
+        expect(screen.getByTestId("probe").textContent).toBe("left");
     });
 
-    it("proposes the slot's own field design and label placement", () => {
-        renderSlot({ fieldDesign: "box", labelPlacement: "top" });
-        expect(screen.getByTestId("probe").textContent).toBe("box|top");
+    it("proposes the slot's own label placement", () => {
+        renderSlot({ labelPlacement: "top" });
+        expect(screen.getByTestId("probe").textContent).toBe("top");
     });
 
     it("proposes labels on top in an inline slot", () => {
         renderSlot({ layout: "inline" });
-        expect(screen.getByTestId("probe").textContent).toBe("none|top");
+        expect(screen.getByTestId("probe").textContent).toBe("top");
     });
 
     it("lets an inline slot's own label placement win", () => {
         renderSlot({ layout: "inline", labelPlacement: "left" });
-        expect(screen.getByTestId("probe").textContent).toBe("none|left");
+        expect(screen.getByTestId("probe").textContent).toBe("left");
     });
 });

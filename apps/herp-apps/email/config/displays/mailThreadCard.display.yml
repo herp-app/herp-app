@@ -15,7 +15,6 @@ bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailThreadCard
 label: Conversation card
 description: A conversation as an item of the Conversations list — last sender, date, subject, count, last text, assignment, category, assignees, direction and mailboxes
-defaultFieldDesign: none
 entity: Entity.6adbdc45649cce8592c296ca
 layouts:
   - layout: Layout.6ae9e94a1e4ee2839d4e33b8

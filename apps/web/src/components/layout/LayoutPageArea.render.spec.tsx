@@ -27,11 +27,6 @@ vi.mock('../translation/Translation', () => ({
     useT: () => (input: string) => input,
 }));
 
-// Every widget type hides its empty fields while the host asks for it.
-vi.mock('../fields/useOwnEmptyStateWidgetTypes', () => ({
-    default: (enabled: boolean) => (enabled ? new Set<string>() : undefined),
-}));
-
 const MAIN_HID = 'Field__string.6a1f00000000000000000030';
 const SIDE_HID = 'Field__string.6a1f00000000000000000031';
 const INNER_MAIN_HID = 'Field__string.6a1f00000000000000000032';

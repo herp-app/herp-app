@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
+import type { IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
 import { TableCell, TableRow } from "herp-ui";
 import React, { useMemo } from "react";
@@ -39,10 +39,8 @@ function ViewTableCell(props: {
     value: unknown;
     hasValue: boolean;
     override?: ViewColumnComponent;
-    /** View-level default field-design, applied to every cell's FieldDisplay. */
-    fieldDesign?: FieldDesignMode;
 }) {
-    const { row, column, value, hasValue, override, fieldDesign } = props;
+    const { row, column, value, hasValue, override } = props;
     const columnWidget = (column as { widget?: unknown }).widget;
     const columnWidgetHid = typeof columnWidget === "string"
         ? columnWidget
@@ -73,10 +71,8 @@ function ViewTableCell(props: {
                 ? <FieldDisplay
                     value={value}
                     field={column.field}
-                    // Data view: labels off; the box framing comes from the
-                    // view's defaultFieldDesign (default boxWhenLabeled → no
-                    // label means no box, so cells stay plain by default).
-                    display={{_hid: "", displayLabel: "disable", hideItemLabels: true, fieldDesign}}
+                    // Data view: labels off, the column header carries them.
+                    display={{_hid: "", displayLabel: "disable", hideItemLabels: true}}
                     // FieldDisplay accepts an embedded widget object OR a bare
                     // hid string at runtime (it resolves/fetches either); the
                     // prop type only models the object, hence the cast.
@@ -187,7 +183,6 @@ function ViewTableRow(props: Props) {
                                 value={value}
                                 hasValue={hasValue}
                                 override={override}
-                                fieldDesign={configuration.defaultFieldDesign}
                             />;
                         })}
 

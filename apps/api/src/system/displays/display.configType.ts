@@ -28,8 +28,6 @@ export const displayConfigType = defineConfigType({
             // Unless noted, a create writes a key when it is truthy; an update writes each value sent as it is.
             // An update deletes the description for a cleared one (null or ""), so a description cleared in the designer leaves the yml.
             { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "headerTitle" },
-            // A FieldDesignMode: a create writes every mode sent, so the chosen one is persisted.
-            { key: "defaultFieldDesign", onCreate: "defined" },
             // A LabelPlacement default for the display's fields: a create leaves it out when unset.
             { key: "defaultLabelPlacement", keepEmpty: "nullOrEmptyString", onCreate: "nullOrEmptyString" },
             // Opt-in, stored only as true: an update deletes the key for false, a create writes only true.

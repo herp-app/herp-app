@@ -103,7 +103,7 @@ const DOC_TYPES: Array<DocTypeCase> = [
         doc: 'viewDoc', sibling: 'viewSibling',
         full: {
             description: 'All parcels', entity: ENTITY, viewType: { table: { columns: [{ field: FIELD }] } }, actions: [MENU],
-            defaultFilter: { status: 'open' }, defaultSort: { createdAt: -1 }, defaultLimit: 25, defaultFieldDesign: 'box',
+            defaultFilter: { status: 'open' }, defaultSort: { createdAt: -1 }, defaultLimit: 25,
             predefinedFilters: [{ label: 'Open', filter: { status: 'open' } }],
         },
         changed: { label: 'Parcels', defaultFilter: '', defaultLimit: 50, predefinedFilters: [] },
@@ -112,10 +112,10 @@ const DOC_TYPES: Array<DocTypeCase> = [
         type: 'display', prefix: 'Display', ensure: 'ensureDisplay', remove: 'removeDisplay', folder: 'displays',
         doc: 'displayDoc', sibling: 'displaySibling',
         full: {
-            description: 'A parcel', headerTitle: '{{values.name}}', defaultFieldDesign: 'boxWhenLabeled', entity: ENTITY,
+            description: 'A parcel', headerTitle: '{{values.name}}', entity: ENTITY,
             layouts: [LAYOUT], actions: [MENU], contextSchema: { customer: { fieldType: 'reference' } },
         },
-        changed: { label: 'Parcel', defaultFieldDesign: 'none', contextSchema: null },
+        changed: { label: 'Parcel', headerTitle: '{{values.label}}', contextSchema: null },
     },
     {
         type: 'dashboard', prefix: 'Dashboard', ensure: 'ensureDashboard', remove: 'removeDashboard', folder: 'dashboards',

@@ -8,7 +8,6 @@ bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailConversationEntry
 label: Mail in its conversation
 description: A mail as an entry of its conversation — sender, direction, tags, the mail as sent and attachments
-defaultFieldDesign: none
 entity: Entity.6adbdc448db31f21662735a5
 actions:
   - Menu.6ae9e94726c03a80bffac5e9

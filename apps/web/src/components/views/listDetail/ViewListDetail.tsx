@@ -146,7 +146,6 @@ function ViewListDetailList(props: { listDetail: IViewListDetail; openHid?: stri
                         schema={configuration.entity.fields}
                         values={item}
                         layouts={display.layouts}
-                        defaultFieldDesign={display.defaultFieldDesign ?? configuration.defaultFieldDesign}
                         defaultLabelPlacement={display.defaultLabelPlacement}
                     />
                     {listDetail.itemActions && listDetail.itemActions.length > 0 && !disableActions && <Box

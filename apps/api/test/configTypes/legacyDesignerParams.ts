@@ -11,7 +11,8 @@ import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
 
 /**
  * @file The hand-written designer params builders the services had before
- * `ConfigTypeRegistry.toParams` replaced them, kept verbatim. These are legacyTimelineParams,
+ * `ConfigTypeRegistry.toParams` replaced them, kept verbatim except for the removed field design
+ * (`defaultFieldDesign`, gone with the herp-ui merge). These are legacyTimelineParams,
  * legacyMenuParams, legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams,
  * legacyDisplayParams, legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A few types
  * send more today. A timeline also sends its four counts (timelineParamsWithCounts). On an update, a
@@ -180,7 +181,6 @@ export function legacyDisplayParams(values: IDisplay, bundleName: string) {
         label: values.label,
         description: values.description,
         headerTitle: values.headerTitle,
-        defaultFieldDesign: values.defaultFieldDesign,
         // herp-ui's host presentation defaults; an unset one stays undefined, as toParams leaves it.
         defaultLabelPlacement: values.defaultLabelPlacement,
         hideEmptyFields: values.hideEmptyFields,
@@ -207,7 +207,6 @@ export function legacyFormParams(values: IForm, bundleName: string) {
         description: values.description,
         headerTitle: values.headerTitle,
         // herp-ui's host presentation defaults; an unset one stays undefined, as toParams leaves it.
-        defaultFieldDesign: values.defaultFieldDesign,
         defaultLabelPlacement: values.defaultLabelPlacement,
         entity: values.entity?.toString(),
         layouts: values.layouts,

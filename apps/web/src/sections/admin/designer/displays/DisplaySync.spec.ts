@@ -21,9 +21,9 @@ import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../compon
 /**
  * @file Specs of DisplaySync's wire round-trip: a freshly loaded display whose placements are
  * seeded the way DisplayDesignerInner seeds them (every per-placement override, populated
- * references collapsed) pushes no `display:update`; editing a placement's label placement or field
- * design pushes exactly those keys, a cleared one goes as null, a saved read widget survives, and
- * the display's presentation defaults and `hideEmptyFields` reach the pushed display.
+ * references collapsed) pushes no `display:update`; editing a placement's label placement pushes
+ * exactly that key, a cleared one goes as null, a saved read widget survives, the display's label
+ * placement default and `hideEmptyFields` reach the pushed display, and no field design is sent.
  */
 
 const ROOT: ILayoutRegion = { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] };
@@ -37,7 +37,6 @@ const LOADED_DISPLAY = {
     label: 'Test display',
     entity: { _hid: 'Entity.test', name: 'thing' },
     actions: [],
-    defaultFieldDesign: 'none',
     layouts: [{
         layout: { _hid: 'Layout.test', name: 'testLayout', root: ROOT },
         slots: [
@@ -46,7 +45,6 @@ const LOADED_DISPLAY = {
                 element: { field: { fieldReference: { _hid: 'Field.title', name: 'title' } } },
                 widget: { _hid: 'FieldWidget.display', widgetType: 'FieldWidgetType.plain' },
                 displayWidget: 'FieldWidget.read',
-                fieldDesign: 'none',
                 labelPlacement: 'left',
             },
             {
@@ -149,7 +147,6 @@ describe('display placement wire builders', () => {
             element: { text: { body: 'Hello' } },
             widget: null,
             displayWidget: null,
-            fieldDesign: null,
             labelPlacement: null,
             condition: { filter: '{"status":{"$eq":"open"}}' },
         });
@@ -163,17 +160,16 @@ describe('DisplaySync', () => {
         expect(lastPushedDisplay(pushes)).toBeUndefined();
     });
 
-    it('round-trips an edited label placement and field design and keeps the read widget', async () => {
+    it('round-trips an edited label placement and keeps the read widget, with no field design', async () => {
         const { pushes, dispatch } = mount(LOADED_DISPLAY);
         await flush();
-        dispatch({ type: 'PLACED_UPDATE', id: 'p0', data: { labelPlacement: 'top', fieldDesign: 'box' } });
+        dispatch({ type: 'PLACED_UPDATE', id: 'p0', data: { labelPlacement: 'top' } });
         await flush();
         expect(lastPushedSlots(pushes)?.[0]).toEqual({
             slotId: 'main',
             element: { field: { fieldReference: 'Field.title' } },
             widget: 'FieldWidget.display',
             displayWidget: 'FieldWidget.read',
-            fieldDesign: 'box',
             labelPlacement: 'top',
             condition: null,
         });
@@ -182,10 +178,10 @@ describe('DisplaySync', () => {
     it('sends a cleared override as null, never omitted', async () => {
         const { pushes, dispatch } = mount(LOADED_DISPLAY);
         await flush();
-        dispatch({ type: 'PLACED_UPDATE', id: 'p0', data: { fieldDesign: undefined, widget: undefined } });
+        dispatch({ type: 'PLACED_UPDATE', id: 'p0', data: { widget: undefined } });
         await flush();
         const first = lastPushedSlots(pushes)?.[0];
-        expect(first).toHaveProperty('fieldDesign', null);
+        expect(first).not.toHaveProperty('fieldDesign');
         expect(first).toHaveProperty('widget', null);
         expect(first).toHaveProperty('labelPlacement', 'left');
     });
@@ -193,8 +189,8 @@ describe('DisplaySync', () => {
     it('pushes the presentation defaults and hideEmptyFields of the edited display', async () => {
         const { pushes } = mount(LOADED_DISPLAY, { defaultLabelPlacement: 'left', hideEmptyFields: true });
         await flush();
+        expect(lastPushedDisplay(pushes)).not.toHaveProperty('defaultFieldDesign');
         expect(lastPushedDisplay(pushes)).toMatchObject({
-            defaultFieldDesign: 'none',
             defaultLabelPlacement: 'left',
             hideEmptyFields: true,
         });

@@ -27,9 +27,8 @@ export const formConfigType = defineConfigType({
             // Unless noted, a create writes a key when it is truthy; an update writes each value sent as it is.
             // An update deletes the description for a cleared one (null or ""), so a description cleared in the designer leaves the yml.
             { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "headerTitle" },
-            // The host presentation defaults of the form's fields (FieldDesignMode, LabelPlacement):
-            // a create leaves them out when unset, an update deletes a cleared one.
-            { key: "defaultFieldDesign", keepEmpty: "nullOrEmptyString", onCreate: "nullOrEmptyString" },
+            // The host presentation default of the form's fields (a LabelPlacement):
+            // a create leaves it out when unset, an update deletes a cleared one.
             { key: "defaultLabelPlacement", keepEmpty: "nullOrEmptyString", onCreate: "nullOrEmptyString" },
             { key: "entity", reference: true }, { key: "layouts" },
             // The menus of the section header: a list of hids, sent item by item as strings.

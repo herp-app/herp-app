@@ -5,7 +5,7 @@
 # <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
-ensureView {"_hid":"View.6ae0c03379c220ab3db40c85","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"All parcels","entity":"Entity.6ae0c024052152df0f269552","viewType":{"table":{"columns":[{"field":"Field__string.6ae0c025e7eab9cd4cea84ca"}]}},"actions":["Menu.6ae0c028465dee3eac7e78e8"],"defaultFilter":{"status":"open"},"defaultSort":{"createdAt":-1},"defaultLimit":25,"defaultFieldDesign":"box","predefinedFilters":[{"label":"Open","filter":{"status":"open"}}]}
+ensureView {"_hid":"View.6ae0c03379c220ab3db40c85","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"All parcels","entity":"Entity.6ae0c024052152df0f269552","viewType":{"table":{"columns":[{"field":"Field__string.6ae0c025e7eab9cd4cea84ca"}]}},"actions":["Menu.6ae0c028465dee3eac7e78e8"],"defaultFilter":{"status":"open"},"defaultSort":{"createdAt":-1},"defaultLimit":25,"predefinedFilters":[{"label":"Open","filter":{"status":"open"}}]}
 changeKind before: create · result: ok · changeKind after: unchanged
 + safety/views/probe.view.yml
 ~~~
@@ -27,7 +27,6 @@ defaultFilter:
 defaultSort:
   createdAt: -1
 defaultLimit: 25
-defaultFieldDesign: box
 predefinedFilters:
   - label: Open
     filter:
@@ -85,7 +84,6 @@ _hid: View.6ae0c03379c220ab3db40c85
 bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Parcels
-defaultFieldDesign: box
 defaultLimit: 50
 defaultSort:
   createdAt: -1
@@ -101,7 +99,7 @@ x-operator-note: a key no schema knows
 ~~~
 
 ## update: every key as on disk ("unchanged") — the file is rewritten all the same
-ensureView {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"All parcels","entity":"Entity.6ae0c024052152df0f269552","viewType":{"table":{"columns":[{"field":"Field__string.6ae0c025e7eab9cd4cea84ca"}]}},"actions":["Menu.6ae0c028465dee3eac7e78e8"],"defaultFilter":{"status":"open"},"defaultSort":{"createdAt":-1},"defaultLimit":25,"defaultFieldDesign":"box","predefinedFilters":[{"label":"Open","filter":{"status":"open"}}]}
+ensureView {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"All parcels","entity":"Entity.6ae0c024052152df0f269552","viewType":{"table":{"columns":[{"field":"Field__string.6ae0c025e7eab9cd4cea84ca"}]}},"actions":["Menu.6ae0c028465dee3eac7e78e8"],"defaultFilter":{"status":"open"},"defaultSort":{"createdAt":-1},"defaultLimit":25,"predefinedFilters":[{"label":"Open","filter":{"status":"open"}}]}
 changeKind before: unchanged · result: ok · changeKind after: unchanged
 ~ safety/views/probe.view.yml
 ~~~
@@ -114,7 +112,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -150,7 +147,6 @@ _hid: View.6ae0c03379c220ab3db40c85
 bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Parcels
-defaultFieldDesign: box
 defaultLimit: 50
 defaultSort:
   createdAt: -1
@@ -182,7 +178,6 @@ _hid: View.6ae0c03379c220ab3db40c85
 bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Parcels
-defaultFieldDesign: box
 defaultLimit: 50
 defaultSort:
   createdAt: -1
@@ -212,7 +207,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -253,7 +247,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -317,7 +310,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -365,7 +357,6 @@ _hid: View.6ae0c03379c220ab3db40c85
 bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Parcels
-defaultFieldDesign: box
 defaultLimit: 50
 defaultSort:
   createdAt: -1
@@ -389,7 +380,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -429,7 +419,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -456,7 +445,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -487,7 +475,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -516,7 +503,6 @@ predefinedFilters:
   - label: Open
     filter:
       status: open
-defaultFieldDesign: box
 defaultLimit: 25
 defaultSort:
   createdAt: -1
@@ -540,57 +526,53 @@ W written as given · - not written / deleted · K kept the stored "old" · =x w
 changeKind: u update · = unchanged · c create
 
 ### create: a new document whose params carry only this key
-key                 null      ""        0         false     []  {}  "v"
-label               ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
-description         -         -         -         -         W   W   W
-entity              -         -         -         -         W   W   W
-viewType            -         -         -         -         W   W   W
-actions             -         -         -         -         W   W   W
-defaultFilter       -         -         -         -         W   W   W
-defaultSort         -         -         -         -         W   W   W
-defaultLimit        W         W         W         W         W   W   W
-defaultFieldDesign  W         W         W         W         W   W   W
-predefinedFilters   -         -         -         -         -   -   -
-deleted             -         -         -         -         -   -   -
+key                null      ""        0         false     []  {}  "v"
+label              ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
+description        -         -         -         -         W   W   W
+entity             -         -         -         -         W   W   W
+viewType           -         -         -         -         W   W   W
+actions            -         -         -         -         W   W   W
+defaultFilter      -         -         -         -         W   W   W
+defaultSort        -         -         -         -         W   W   W
+defaultLimit       W         W         W         W         W   W   W
+predefinedFilters  -         -         -         -         -   -   -
+deleted            -         -         -         -         -   -   -
 
 ### update: a stored document holding "old" under this key
-key                 null  ""  0  false  []  {}  "v"
-label               W     W   W  W      W   W   W
-description         -     -   W  W      W   W   W
-entity              -     W   W  W      W   W   W
-viewType            -     W   W  W      W   W   W
-actions             -     W   W  W      W   W   W
-defaultFilter       -     -   -  -      W   W   W
-defaultSort         -     -   -  -      W   W   W
-defaultLimit        -     W   W  W      W   W   W
-defaultFieldDesign  -     W   W  W      W   W   W
-predefinedFilters   -     -   -  -      -   -   -
-deleted             -     W   W  W      W   W   W
+key                null  ""  0  false  []  {}  "v"
+label              W     W   W  W      W   W   W
+description        -     -   W  W      W   W   W
+entity             -     W   W  W      W   W   W
+viewType           -     W   W  W      W   W   W
+actions            -     W   W  W      W   W   W
+defaultFilter      -     -   -  -      W   W   W
+defaultSort        -     -   -  -      W   W   W
+defaultLimit       -     W   W  W      W   W   W
+predefinedFilters  -     -   -  -      -   -   -
+deleted            -     W   W  W      W   W   W
 
 ### changeKind: stored document without the key
-key                 null  ""  0  false  []  {}  "v"
-label               =     =   u  u      =   =   u
-description         =     =   u  u      =   =   u
-entity              =     =   u  u      =   =   u
-viewType            =     =   u  u      =   =   u
-actions             =     =   u  u      =   =   u
-defaultFilter       =     =   u  u      =   =   u
-defaultSort         =     =   u  u      =   =   u
-defaultLimit        =     =   u  u      =   =   u
-defaultFieldDesign  =     =   u  u      =   =   u
-predefinedFilters   =     =   u  u      =   =   u
-deleted             =     =   u  u      =   =   u
+key                null  ""  0  false  []  {}  "v"
+label              =     =   u  u      =   =   u
+description        =     =   u  u      =   =   u
+entity             =     =   u  u      =   =   u
+viewType           =     =   u  u      =   =   u
+actions            =     =   u  u      =   =   u
+defaultFilter      =     =   u  u      =   =   u
+defaultSort        =     =   u  u      =   =   u
+defaultLimit       =     =   u  u      =   =   u
+predefinedFilters  =     =   u  u      =   =   u
+deleted            =     =   u  u      =   =   u
 
 ### changeKind: stored document holding "old" under the key
-key                 null  ""  0  false  []  {}  "v"
-label               u     u   u  u      u   u   u
-description         u     u   u  u      u   u   u
-entity              u     u   u  u      u   u   u
-viewType            u     u   u  u      u   u   u
-actions             u     u   u  u      u   u   u
-defaultFilter       u     u   u  u      u   u   u
-defaultSort         u     u   u  u      u   u   u
-defaultLimit        u     u   u  u      u   u   u
-defaultFieldDesign  u     u   u  u      u   u   u
-predefinedFilters   u     u   u  u      u   u   u
-deleted             u     u   u  u      u   u   u
+key                null  ""  0  false  []  {}  "v"
+label              u     u   u  u      u   u   u
+description        u     u   u  u      u   u   u
+entity             u     u   u  u      u   u   u
+viewType           u     u   u  u      u   u   u
+actions            u     u   u  u      u   u   u
+defaultFilter      u     u   u  u      u   u   u
+defaultSort        u     u   u  u      u   u   u
+defaultLimit       u     u   u  u      u   u   u
+predefinedFilters  u     u   u  u      u   u   u
+deleted            u     u   u  u      u   u   u

@@ -1,7 +1,7 @@
 import type { HerpId, IEntity, ISchema, IValues } from "./types.js";
 import type { LayoutField } from "./ILayout.js";
 import type { IMenu } from "./IMenu.js";
-import type { FieldDesignMode, LabelPlacement } from "./IFields.js";
+import type { LabelPlacement } from "./IFields.js";
 
 /**
  * @file Shared display contracts: the display configuration document (entity, layouts, header
@@ -19,12 +19,6 @@ export interface IDisplay extends IValues {
      *  header title. Resolved against the `contentValues` context. Falls back
      *  to `label` when empty/unset. */
     headerTitle?: string;
-    /** Display-level default field-design (box) mode for every field rendered
-     *  through this display — flip the framing for the whole display without
-     *  touching each widget. A slot's or placement's `fieldDesign` overrides it;
-     *  unset resolves to `'boxWhenLabeled'` (provided to the fields through the
-     *  field presentation cascade, read with `useFieldPresentation().fieldDesign`). */
-    defaultFieldDesign?: FieldDesignMode;
     /** Display-level default label placement. A slot's or placement's
      *  `labelPlacement` and a widget instance/type setting win; unset falls back
      *  to `DEFAULT_LABEL_PLACEMENT`. */

@@ -1,12 +1,12 @@
 import type {
-    FieldDesignMode, HerpId, ILayoutCondition, ILayoutSlotElement, ILayoutSlotMapping, LabelPlacement,
+    HerpId, ILayoutCondition, ILayoutSlotElement, ILayoutSlotMapping, LabelPlacement,
     LayoutSlotElementVariantKey,
 } from 'herp-types';
 import { slotElementVariantKey } from 'herp-types';
 import type { IElementPlacerState, IPlacedElement } from './ElementPlacer';
 import { getHid } from '../../../../../utils/helper';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../../components/layout/elementUtils';
-import { toFieldDesign, toLabelPlacement } from '../../../../../components/fields/fieldPresentation';
+import { toLabelPlacement } from '../../../../../components/fields/fieldPresentation';
 
 /**
  * @file The designer's placement record (`PlacedField`) and its variant accessors and
@@ -45,9 +45,6 @@ export interface PlacedField extends IPlacedElement {
      *  `displayWidget ?? widget`, forms ignore it. Set through the form designer's
      *  "Read widget" chooser; the display designer keeps writing `widget`. */
     displayWidget?: string;
-    /** Per-placement field-design (box) override. Identical to
-     *  `slot.fieldDesign` on the wire; only meaningful for field placements. */
-    fieldDesign?: FieldDesignMode;
     /** Per-placement label-placement proposal. Identical to `slot.labelPlacement`
      *  on the wire; a widget instance or type setting still wins. */
     labelPlacement?: LabelPlacement;
@@ -152,7 +149,7 @@ export function rotateRefInElement(element: ILayoutSlotElement, newHid: string):
 // ── Per-placement overrides ↔ slot mapping ───────────────────────────────
 
 /** The per-placement override keys a slot mapping carries next to `element`. */
-export type PlacementOverrides = Pick<PlacedField, 'widget' | 'displayWidget' | 'fieldDesign' | 'labelPlacement' | 'condition'>;
+export type PlacementOverrides = Pick<PlacedField, 'widget' | 'displayWidget' | 'labelPlacement' | 'condition'>;
 
 /** Bare hid of a widget reference (hid string or depth-1-populated widget), or
  *  `undefined` when unset or empty. */
@@ -171,13 +168,11 @@ type LooseSlotMapping = Partial<Record<keyof ILayoutSlotMapping, unknown>>;
 export function placementOverridesFromSlot(slot: LooseSlotMapping): PlacementOverrides {
     const widget = widgetRefHid(slot.widget);
     const displayWidget = widgetRefHid(slot.displayWidget);
-    const fieldDesign = toFieldDesign(slot.fieldDesign);
     const labelPlacement = toLabelPlacement(slot.labelPlacement);
     const condition = slot.condition ? slot.condition as ILayoutCondition : undefined;
     return {
         ...(widget ? { widget } : {}),
         ...(displayWidget ? { displayWidget } : {}),
-        ...(fieldDesign ? { fieldDesign } : {}),
         ...(labelPlacement ? { labelPlacement } : {}),
         ...(condition ? { condition } : {}),
     };
@@ -192,7 +187,6 @@ export function placementToSlotMapping(slotId: string, el: PlacedField): ILayout
         element: el.element,
         widget: el.widget ?? null,
         displayWidget: el.displayWidget ?? null,
-        fieldDesign: el.fieldDesign ?? null,
         labelPlacement: el.labelPlacement ?? null,
         condition: el.condition ?? null,
     };

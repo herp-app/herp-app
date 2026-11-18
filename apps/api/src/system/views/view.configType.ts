@@ -34,7 +34,6 @@ export const viewConfigType = defineConfigType({
             { key: "defaultSort", keepEmpty: "falsy" },
             // A create writes every value that is not undefined, a limit of 0 included.
             { key: "defaultLimit", onCreate: "defined" },
-            { key: "defaultFieldDesign", onCreate: "defined" },
             // Only a non-empty list is written; an update deletes the key for any other value.
             { key: "predefinedFilters", keepEmpty: "notNonEmptyArray", onCreate: "notNonEmptyArray" },
             // An update writes it when a migration sends it; a create never does, as for every soft-deleted type.

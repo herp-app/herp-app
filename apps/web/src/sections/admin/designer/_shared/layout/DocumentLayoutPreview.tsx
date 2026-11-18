@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IField, IFieldWidget, ILayout, ILayoutCondition, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues, LabelPlacement } from 'herp-types';
+import type { IField, IFieldWidget, ILayout, ILayoutCondition, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues, LabelPlacement } from 'herp-types';
 import { Box, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
@@ -204,7 +204,7 @@ export default function DocumentLayoutPreview({
     // `slot.element` may be a Block (post-migration) or a legacy hid string;
     // `asSlotElementBlock` normalizes both. Widget configs only carry `field`
     // and `embeddedLayout` placements today.
-    const widgetSlots = useMemo<Array<{ slotId: string; element: string; fieldDesign?: FieldDesignMode; labelPlacement?: LabelPlacement; condition?: ILayoutCondition; widget?: string }>>(() => {
+    const widgetSlots = useMemo<Array<{ slotId: string; element: string; labelPlacement?: LabelPlacement; condition?: ILayoutCondition; widget?: string }>>(() => {
         const cfg = widget?.configuration as { layout?: { slots?: Array<ILayoutSlotMapping> } } | undefined;
         const raw = cfg?.layout?.slots ?? [];
         return raw
@@ -223,7 +223,6 @@ export default function DocumentLayoutPreview({
                 return {
                     slotId: String(s.slotId),
                     element,
-                    fieldDesign: s.fieldDesign ?? undefined,
                     labelPlacement: s.labelPlacement ?? undefined,
                     condition: s.condition ?? undefined,
                     widget: typeof s.widget === 'string' ? s.widget : undefined,
@@ -244,7 +243,6 @@ export default function DocumentLayoutPreview({
                 element: fieldPlacementElement(slot.element),
                 ...(sub?.name ? { fieldName: sub.name } : {}),
                 label: sub?.label,
-                ...(slot.fieldDesign ? { fieldDesign: slot.fieldDesign } : {}),
                 ...(slot.labelPlacement ? { labelPlacement: slot.labelPlacement } : {}),
                 ...(slot.condition ? { condition: slot.condition } : {}),
                 ...(slot.widget ? { widget: slot.widget } : {}),
@@ -644,7 +642,6 @@ function DocumentLayoutSync({
                 out.push({
                     slotId,
                     element: el.element,
-                    fieldDesign: el.fieldDesign ?? null,
                     labelPlacement: el.labelPlacement ?? null,
                     condition: el.condition ?? null,
                     widget: el.widget ?? null,

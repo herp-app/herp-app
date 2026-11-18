@@ -75,7 +75,7 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     },
     display: {
         _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel',
-        headerTitle: '{{values.name}}', defaultFieldDesign: 'box', entity: fixtureHid('Entity', 'entity'), actions: [fixtureHid('Menu', 'menuDoc')],
+        headerTitle: '{{values.name}}', entity: fixtureHid('Entity', 'entity'), actions: [fixtureHid('Menu', 'menuDoc')],
     },
     form: {
         _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel',

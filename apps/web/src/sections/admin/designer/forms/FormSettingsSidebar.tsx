@@ -1,4 +1,4 @@
-import type { FieldDesignMode, ISchema, IValues, LabelPlacement } from 'herp-types';
+import type { ISchema, IValues, LabelPlacement } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
@@ -13,8 +13,8 @@ import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
 
 /**
  * @file Right-sidebar panel that lets the user edit form-level metadata
- * (label / name / bundle / description, and the presentation defaults
- * `defaultFieldDesign` / `defaultLabelPlacement` for the form's fields)
+ * (label / name / bundle / description, and the presentation default
+ * `defaultLabelPlacement` for the form's fields)
  * when nothing else is selected.
  *
  * Pattern mirrors `FieldEdit`: fetch the Form schema once, filter to the
@@ -34,7 +34,7 @@ import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
 
 const ALLOWED_FIELDS = [
     'label', 'name', 'bundle', 'description',
-    'defaultFieldDesign', 'defaultLabelPlacement',
+    'defaultLabelPlacement',
 ] as const;
 
 /** The form metadata this sidebar edits (loaded values merged with pending edits). */
@@ -43,7 +43,6 @@ export interface FormMetadata {
     name?: string;
     bundle?: string;
     description?: string;
-    defaultFieldDesign?: FieldDesignMode;
     defaultLabelPlacement?: LabelPlacement;
 }
 

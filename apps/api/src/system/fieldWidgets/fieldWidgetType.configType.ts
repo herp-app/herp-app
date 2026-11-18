@@ -29,7 +29,7 @@ export const fieldWidgetTypeConfigType = defineConfigType({
         // A create writes each unless it is null or ""; an update deletes it then and writes any other value, `false` too.
         keys: [
             "description", "widgetType", "forFieldsOf", "configurationSchema", "exampleConfiguration", "multiple", "systemOnly", "source", "frame",
-            "labelPlacement", "ownEmptyState",
+            "labelPlacement",
         ].map((key) => ({ key, keepEmpty: "nullOrEmptyString", onCreate: "nullOrEmptyString" } as const)),
         // A remove unlinks the whole file, and neither a writer nor the change detection knows `deleted`.
         remove: "unlink", changeKind: "keys",

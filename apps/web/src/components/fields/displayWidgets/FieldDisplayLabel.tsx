@@ -1,4 +1,4 @@
-import type { DisplayLabelMode, FieldDesignMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
+import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
 import { resolveLabelPlacement } from 'herp-types/utils';
 import { Text } from 'herp-ui';
 import { createContext, useContext, type ReactNode } from 'react';
@@ -8,16 +8,14 @@ import { FieldLabelRow } from '../FieldLabelRow';
 import styles from './FieldDisplayLabel.module.css';
 
 /**
- * @file The label and framing wrapper every display widget renders its value in: resolves the
- * label mode, frames the value by the field design (`useFieldPresentation().fieldDesign`: box, none,
- * box when labelled) and places the label by the field's resolved label placement (on top,
- * or in a left label column via `FieldLabelRow`).
+ * @file The label wrapper every display widget renders its value in: resolves the label mode and
+ * places the label by the field's resolved label placement (on top, or in a left label column via
+ * `FieldLabelRow`). A value is never framed in a box.
  */
 
 /** When true, the current subtree is a data view (e.g. a table) where column
  *  headers already carry the field labels — `FieldDisplayLabel` forces the label
- *  off, overriding the widget's own `displayLabel`. The box framing is
- *  unaffected (that stays on the orthogonal field design of `useFieldPresentation`). */
+ *  off, overriding the widget's own `displayLabel`. */
 export const DataViewContext = createContext<boolean>(false);
 
 /**
@@ -44,7 +42,6 @@ export type { DisplayLabelMode } from 'herp-types';
 
 export interface BaseDisplayConfig extends IValues {
     displayLabel?: DisplayLabelMode;
-    fieldDesign?: FieldDesignMode;
     variant?: FieldDisplayVariant;
 }
 
@@ -79,7 +76,7 @@ export function FieldDisplayLabel({
 }: FieldDisplayLabelProps) {
     // The field's resolved label placement (FieldDisplay provides it); without a FieldDisplay
     // around (designer chips) the nearest container proposal decides.
-    const { fieldDesign, labelPlacement: resolvedPlacement, labelProposal: proposal } = useFieldPresentation();
+    const { labelPlacement: resolvedPlacement, labelProposal: proposal } = useFieldPresentation();
     const placement = resolvedPlacement ?? resolveLabelPlacement({ proposal });
     // Data views (table) render values in a grid whose column headers already
     // carry the labels — force the label off, overriding the widget's own mode.
@@ -113,31 +110,23 @@ export function FieldDisplayLabel({
         );
     }
 
-    // Block layout. The field-design frames the value:
-    //   - 'box'            → always a filled box;
-    //   - 'none'           → never a box;
-    //   - 'boxWhenLabeled' → a box only when a label is shown (the default).
-    // The box has the same rounded corners as an input, but NO border and a
-    // subtle fill, so a read-only display reads clearly as not-an-input.
-    const showBox = fieldDesign === 'box' || (fieldDesign === 'boxWhenLabeled' && showLabel);
-
-    // The label, when shown, sits as a small caption above the value.
+    // Block layout. The label, when shown, sits as a small caption above the value.
     const labelCaption = showLabel ? (
         <div className={styles.aboveLabel}><T>{field.label}</T></div>
     ) : null;
 
-    // Label on the left: the row draws the label column; the frame applies to the value cell only.
+    // Label on the left: the row draws the label column.
     if (placement === 'left' && showLabel) {
         return (
             <FieldLabelRow label={<T>{field.label}</T>}>
-                {showBox ? <div className={styles.valueBox} data-field-box="">{children}</div> : children}
+                {children}
             </FieldLabelRow>
         );
     }
 
     // A widget whose label must sit on top (an attribute list) among left-labelled rows: still a
     // row of that list — its divider and spacing — with the label above the value.
-    if (placement === 'top' && proposal === 'left' && showLabel && !showBox) {
+    if (placement === 'top' && proposal === 'left' && showLabel) {
         return (
             <FieldLabelRow label={<T>{field.label}</T>} labelPlacement="top">
                 {children}
@@ -145,21 +134,9 @@ export function FieldDisplayLabel({
         );
     }
 
-    // Boxed display: the input-like vertical margin (16px/8px) only applies
-    // here — it gives stacked boxes breathing room without bloating box-less
-    // widgets (e.g. table cells).
-    if (showBox) {
-        return (
-            <div className={styles.box} data-field-box="">
-                {labelCaption}
-                {children}
-            </div>
-        );
-    }
-
-    // No box. Without a label, emit just the bare value (tight for dense
-    // contexts like table cells / nested items). With a label, keep a light
-    // block wrapper so the caption sits above the value.
+    // Without a label, emit just the bare value (tight for dense contexts like
+    // table cells / nested items). With a label, keep a light block wrapper so
+    // the caption sits above the value.
     if (!showLabel) {
         return <>{children}</>;
     }

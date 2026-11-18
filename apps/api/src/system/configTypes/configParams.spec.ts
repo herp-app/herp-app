@@ -194,16 +194,16 @@ describe('the designer params of the registry equal the services\' former builde
         const variants: Array<Values> = [
             {
                 _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel', description: 'A parcel at a glance', headerTitle: '{{values.name}}',
-                defaultFieldDesign: 'box', entity, layouts: DISPLAY_LAYOUTS, actions: [menu, PARENT_MENU], contextSchema: { customer: { fieldType: 'reference' } },
+                entity, layouts: DISPLAY_LAYOUTS, actions: [menu, PARENT_MENU], contextSchema: { customer: { fieldType: 'reference' } },
                 deleted: true,
             },
             { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel' },
             { _hid: fixtureHid('Display', 'displayDoc'), bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel', entity: ENTITY, layouts: [], actions: [], contextSchema: {} },
             {
-                _hid: hid, bundle: bundleHid, name: 'parcel', label: undefined, description: null, headerTitle: '', defaultFieldDesign: null, entity: null,
+                _hid: hid, bundle: bundleHid, name: 'parcel', label: undefined, description: null, headerTitle: '', entity: null,
                 layouts: null, actions: null, contextSchema: null,
             },
-            { _hid: hid, bundle: bundleHid, name: 'parcel', label: '', defaultFieldDesign: undefined, entity: undefined, actions: [menu, null, undefined], contextSchema: undefined },
+            { _hid: hid, bundle: bundleHid, name: 'parcel', label: '', entity: undefined, actions: [menu, null, undefined], contextSchema: undefined },
         ];
         for (const values of variants) {
             const expected = legacyDisplayParams(values as unknown as IDisplay, FIXTURE_BUNDLE);

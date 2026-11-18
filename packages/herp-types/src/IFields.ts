@@ -11,10 +11,6 @@ import type { FieldPath, HerpId, IValues } from "./general.js";
  */
 
 /**
- * The field types whose value names another record by its hid: the references and the asset slot.
- * Populate follows only these; a hid-shaped string in any other field is data.
- */
-/**
  * The record meta system fields every content record carries (created / updated, date and user):
  * hid, value key and label. The api builds their field definitions from it; the web reads the
  * values and the (translated) labels from it, e.g. the footer of the sidebar rail.
@@ -26,6 +22,10 @@ export const RECORD_META_FIELDS = {
     updatedAt: { _hid: "Field__date.60759a42b274fe83b67b6671", name: "updatedAt", label: "Updated at" },
 } as const;
 
+/**
+ * The field types whose value names another record by its hid: the references and the asset slot.
+ * Populate follows only these; a hid-shaped string in any other field is data.
+ */
 export const REFERENCE_FIELD_TYPES: ReadonlyArray<string> = ["reference", "referenceMultiple", "referenceBackwards", "asset"];
 
 export interface IFieldExpressions {
@@ -107,23 +107,11 @@ export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, W
 
 export type DisplayLabelMode = "disable" | "above" | "aboveHide" | "inline" | "inlineHide";
 
-/** Every field-design (framing) mode, in the order the designers list them. */
-export const FIELD_DESIGN_MODES = ["none", "box", "boxWhenLabeled"] as const;
-
-/** How a field's value is framed, independent of the widget. Framing only: where the
- *  label sits is a separate axis ({@link LabelPlacement}). `'box'` always wraps the
- *  value in a filled box, `'none'` never, `'boxWhenLabeled'` only when a label is
- *  shown. Key facts are no framing mode: a `strip` wrapper presents the fields inside it
- *  (Johannes, 2026-11-12). Set per view/display/form (`defaultFieldDesign`),
- *  overridable per layout slot and per placement (`fieldDesign`); unset resolves to
- *  `'boxWhenLabeled'`. */
-export type FieldDesignMode = (typeof FIELD_DESIGN_MODES)[number];
-
 /** Every label placement, in the order the designers list them. */
 export const LABEL_PLACEMENTS = ["top", "left"] as const;
 
 /** Where a field's label sits relative to its value: above it (`'top'`) or in a
- *  label column to its left (`'left'`). Independent of {@link FieldDesignMode}. */
+ *  label column to its left (`'left'`). */
 export type LabelPlacement = (typeof LABEL_PLACEMENTS)[number];
 
 /** A widget type's label-placement default: a concrete placement, or `'inherit'`
@@ -139,12 +127,6 @@ export interface IFieldsDisplayDefaultConfiguration extends IValues {
     /** Cascading default for every widget in this display. A widget's own
      *  `configuration.displayLabel` (if set) overrides this. */
     displayLabel?: DisplayLabelMode;
-    /** The per-placement field-design (box) override only. Container and host
-     *  values (slot `fieldDesign`, view/display/form `defaultFieldDesign`) travel
-     *  through the field presentation cascade (`useFieldPresentation().fieldDesign`,
-     *  opened by the host `FieldPresentationBoundary`), not through this config.
-     *  Unset resolves to the nearest presentation value, then `'boxWhenLabeled'`. */
-    fieldDesign?: FieldDesignMode;
     hideItemLabels?: boolean;
 }
 

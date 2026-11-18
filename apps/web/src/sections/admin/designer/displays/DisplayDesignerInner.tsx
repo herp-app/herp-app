@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
+import type { IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get } from 'lodash';
@@ -32,7 +32,7 @@ import { DataContextProvider, useDataContextClear, useDataContextSet } from '../
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
-import { FieldPresentationProvider, toFieldDesign, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
+import { FieldPresentationProvider, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
  * @file The display designer's inner shell: loads the display, builds its placements and mounts
@@ -44,9 +44,8 @@ import { FieldPresentationProvider, toFieldDesign, toLabelPlacement } from '../.
 
 /** Display-level metadata edits. A cleared presentation default is sent as null (an omitted key
  *  would keep the stored value), `hideEmptyFields` as true/false (the service normalises false). */
-type DisplayMetadataEdits = Omit<Partial<IDisplay>, 'description' | 'defaultFieldDesign' | 'defaultLabelPlacement'> & {
+type DisplayMetadataEdits = Omit<Partial<IDisplay>, 'description' | 'defaultLabelPlacement'> & {
     description?: string | null;
-    defaultFieldDesign?: FieldDesignMode | null;
     defaultLabelPlacement?: LabelPlacement | null;
 };
 
@@ -95,9 +94,8 @@ export function DisplayDesignerInner({
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
             // An emptied description goes out as null, so the save takes it out of the yml.
             description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
-            // Presentation defaults: the settings form omits an empty value, so
+            // Presentation default: the settings form omits an empty value, so
             // absent = cleared → null (an omitted key would keep the stored one).
-            defaultFieldDesign: toFieldDesign(next.defaultFieldDesign) ?? null,
             defaultLabelPlacement: toLabelPlacement(next.defaultLabelPlacement) ?? null,
             // Opt-in flag, sent as true/false; the service stores false as absent.
             hideEmptyFields: next.hideEmptyFields === true,
@@ -305,7 +303,7 @@ export function DisplayDesignerInner({
             const fieldHidStr = normalized.field?.fieldReference as string | undefined;
             const field = fieldHidStr ? fieldsByHid[fieldHidStr] : undefined;
             // Carry every saved per-placement override (widget, read widget,
-            // fieldDesign, labelPlacement, condition) — DisplaySync writes them
+            // labelPlacement, condition) — DisplaySync writes them
             // back through the mirrored wire builder.
             const id = newPlacementId();
             elements.push({
@@ -359,7 +357,7 @@ export function DisplayDesignerInner({
                     // FieldChip renders the widget directly (not via FieldDisplay),
                     // so the context wouldn't otherwise be set.
                     return (
-                        <FieldPresentationProvider fieldDesign={el.fieldDesign} labelPlacement={el.labelPlacement}>
+                        <FieldPresentationProvider labelPlacement={el.labelPlacement}>
                             <FieldChip
                                 placement={el}
                                 field={fHid ? fieldsByHid[fHid] : undefined}
@@ -401,7 +399,6 @@ export function DisplayDesignerInner({
                         name: editedDisplay.name,
                         bundle: editedDisplay.bundle,
                         description: typeof editedDisplay.description === 'string' ? editedDisplay.description : undefined,
-                        defaultFieldDesign: toFieldDesign(editedDisplay.defaultFieldDesign),
                         defaultLabelPlacement: toLabelPlacement(editedDisplay.defaultLabelPlacement),
                         hideEmptyFields: editedDisplay.hideEmptyFields === true,
                     }}

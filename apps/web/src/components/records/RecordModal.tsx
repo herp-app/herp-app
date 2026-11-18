@@ -74,7 +74,6 @@ export default function RecordModal(props: Props) {
                             schema={display.entity.fields}
                             values={values}
                             layouts={display.layouts}
-                            defaultFieldDesign={display.defaultFieldDesign}
                             defaultLabelPlacement={display.defaultLabelPlacement}
                         />
                     </DataContextProvider>

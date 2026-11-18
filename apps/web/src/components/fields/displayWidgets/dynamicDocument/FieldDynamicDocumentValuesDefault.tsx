@@ -90,12 +90,11 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
     const keys = orderEntryKeys(values, schema);
     const hasValue = keys.length > 0;
 
-    // Every entry is one "Label: value" line — its own label inline, no box
-    // framing, so the block reads like the definition list it replaced.
+    // Every entry is one "Label: value" line — its own label inline, so the
+    // block reads like the definition list it replaced.
     const entryDisplay: IFieldsDisplayDefaultConfiguration = {
         ...display,
         displayLabel: 'inline',
-        fieldDesign: 'none',
     };
 
     return (

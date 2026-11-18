@@ -92,7 +92,6 @@ export default function TaskDisplayBody({ contentHid, displayHid, onSettled }: P
                     schema={display.entity.fields}
                     values={values}
                     layouts={display.layouts}
-                    defaultFieldDesign={display.defaultFieldDesign}
                     defaultLabelPlacement={display.defaultLabelPlacement}
                 />
             </DataContextProvider>

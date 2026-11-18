@@ -54,8 +54,7 @@ export default function ViewTable(props: Props) {
             <Table stickyHeader aria-label={view.label ? t(view.label) : undefined}>
                 {showHeader && <ViewTableHead table={view.viewType.table} {...props} />}
                 {/* Data view: column headers carry the labels, so force cell
-                    labels off (overrides any per-widget displayLabel). The box
-                    framing stays governed by the view's defaultFieldDesign. */}
+                    labels off (overrides any per-widget displayLabel). */}
                 <DataViewContext.Provider value={true}>
                     <ViewTableBody table={view.viewType.table} {...props} />
                 </DataViewContext.Provider>

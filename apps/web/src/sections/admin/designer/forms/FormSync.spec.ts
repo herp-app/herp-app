@@ -21,8 +21,8 @@ import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../compon
 /**
  * @file Specs of FormSync's wire round-trip: a freshly loaded form whose placements are seeded the
  * way FormDesignerInner seeds them (every per-placement override, populated references collapsed)
- * pushes no `form:update`; editing a placement's read widget, label placement or field design
- * pushes exactly those keys, and clearing one sends null instead of omitting it.
+ * pushes no `form:update`; editing a placement's read widget or label placement pushes exactly
+ * those keys, clearing one sends null instead of omitting it, and no field design is sent (it is gone).
  */
 
 const ROOT: ILayoutRegion = { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] };
@@ -44,7 +44,6 @@ const LOADED_FORM = {
                 element: { field: { fieldReference: { _hid: 'Field.title', name: 'title' } } },
                 widget: { _hid: 'FieldWidget.input', widgetType: 'FieldWidgetType.text' },
                 displayWidget: { _hid: 'FieldWidget.read', widgetType: 'FieldWidgetType.plain' },
-                fieldDesign: 'none',
                 labelPlacement: 'left',
                 condition: null,
             },
@@ -138,14 +137,13 @@ describe('placement wire builders', () => {
         expect(loaded.layout).toBe('Layout.test');
     });
 
-    it('carries the read widget, label placement and field design, unset ones as null', () => {
+    it('carries the read widget and label placement, unset ones as null', () => {
         const [first, second] = normalizeLoadedHostLayouts(LOADED_FORM)[0].slots;
         expect(first).toEqual({
             slotId: 'main',
             element: { field: { fieldReference: 'Field.title' } },
             widget: 'FieldWidget.input',
             displayWidget: 'FieldWidget.read',
-            fieldDesign: 'none',
             labelPlacement: 'left',
             condition: null,
         });
@@ -154,14 +152,15 @@ describe('placement wire builders', () => {
             element: { field: { fieldReference: 'Field.status' } },
             widget: null,
             displayWidget: null,
-            fieldDesign: null,
             labelPlacement: null,
             condition: null,
         });
     });
 
     it('seeds only the overrides that are set and ignores unknown values', () => {
-        expect(placementOverridesFromSlot({ fieldDesign: 'sideways', labelPlacement: 'right', widget: '' })).toEqual({});
+        expect(placementOverridesFromSlot({ labelPlacement: 'right', widget: '' })).toEqual({});
+        // The field design is gone: a stored one is not carried over.
+        expect(placementOverridesFromSlot({ fieldDesign: 'none' } as unknown as Parameters<typeof placementOverridesFromSlot>[0])).toEqual({});
         expect(placementOverridesFromSlot({ displayWidget: 'FieldWidget.read', labelPlacement: 'top' }))
             .toEqual({ displayWidget: 'FieldWidget.read', labelPlacement: 'top' });
     });
@@ -182,24 +181,24 @@ describe('FormSync', () => {
         expect(lastPushedSlots(pushes)).toBeUndefined();
     });
 
-    it('round-trips an edited read widget, label placement and field design', async () => {
+    it('round-trips an edited read widget and label placement, with no field design', async () => {
         const { pushes, dispatch } = mount(LOADED_FORM);
         await flush();
         dispatch({
             type: 'PLACED_UPDATE',
             id: 'p1',
-            data: { displayWidget: 'FieldWidget.statusRead', labelPlacement: 'left', fieldDesign: 'box' },
+            data: { displayWidget: 'FieldWidget.statusRead', labelPlacement: 'left' },
         });
         await flush();
         const slots = lastPushedSlots(pushes);
         expect(slots?.[1]).toMatchObject({
             displayWidget: 'FieldWidget.statusRead',
             labelPlacement: 'left',
-            fieldDesign: 'box',
             widget: null,
         });
+        expect(slots?.[1]).not.toHaveProperty('fieldDesign');
         // The other placement keeps its overrides.
-        expect(slots?.[0]).toMatchObject({ displayWidget: 'FieldWidget.read', labelPlacement: 'left', fieldDesign: 'none' });
+        expect(slots?.[0]).toMatchObject({ displayWidget: 'FieldWidget.read', labelPlacement: 'left' });
     });
 
     it('sends a cleared override as null, never omitted', async () => {
@@ -210,6 +209,6 @@ describe('FormSync', () => {
         const first = lastPushedSlots(pushes)?.[0];
         expect(first).toHaveProperty('displayWidget', null);
         expect(first).toHaveProperty('labelPlacement', null);
-        expect(first).toHaveProperty('fieldDesign', 'none');
+        expect(first).not.toHaveProperty('fieldDesign');
     });
 });

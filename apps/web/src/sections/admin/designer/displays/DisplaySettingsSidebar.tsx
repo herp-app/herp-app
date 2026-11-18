@@ -1,4 +1,4 @@
-import type { FieldDesignMode, ISchema, IValues, LabelPlacement } from 'herp-types';
+import type { ISchema, IValues, LabelPlacement } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
@@ -16,13 +16,13 @@ import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
  * are routed up to `DisplayDesignerInner` and merged into the `display`
  * prop fed to `DisplaySync`, which owns the single `display:update`
  * push channel for this hid. Besides label/name/bundle/description it edits
- * the display's presentation defaults (`defaultFieldDesign`,
- * `defaultLabelPlacement`) and the opt-in `hideEmptyFields`.
+ * the display's presentation default (`defaultLabelPlacement`) and the
+ * opt-in `hideEmptyFields`.
  */
 
 const ALLOWED_FIELDS = [
     'label', 'name', 'bundle', 'description',
-    'defaultFieldDesign', 'defaultLabelPlacement', 'hideEmptyFields',
+    'defaultLabelPlacement', 'hideEmptyFields',
 ] as const;
 
 /** The display metadata this sidebar edits (loaded values merged with pending edits). */
@@ -31,7 +31,6 @@ export interface DisplayMetadata {
     name?: string;
     bundle?: string;
     description?: string;
-    defaultFieldDesign?: FieldDesignMode;
     defaultLabelPlacement?: LabelPlacement;
     hideEmptyFields?: boolean;
 }

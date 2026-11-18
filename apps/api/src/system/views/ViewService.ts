@@ -215,7 +215,6 @@ class ViewService {
                     defaultSort: values.defaultSort,
                     defaultLimit: values.defaultLimit,
                     predefinedFilters: values.predefinedFilters,
-                    defaultFieldDesign: values.defaultFieldDesign,
                 }}],
             );
             return this._views[existingViewArrayIndex];

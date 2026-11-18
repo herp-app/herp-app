@@ -8,7 +8,6 @@ bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailThreadDisplay
 label: Conversation
 description: A conversation with its mails in one timeline
-defaultFieldDesign: boxWhenLabeled
 entity: Entity.6adbdc45649cce8592c296ca
 headerTitle: '{{context(contentValues:/threadSubject;defaultValue:-)}}'
 actions:

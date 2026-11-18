@@ -7,7 +7,7 @@ import type { ILayout } from "./Layout.js";
 import { defaultSidebarRail } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
-import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
+import { labelPlacementItems } from "./presentationItems.js";
 
 /**
  * @file System configurations of the layout module: the shared `layouts` field of forms and
@@ -103,19 +103,6 @@ export default function layoutSystemConfiguration () {
                                         type: "FieldWidget"
                                     }
                                 },
-                                // Per-placement field-design (box) override — wins over
-                                // the slot and the host `defaultFieldDesign`. Items
-                                // mirror `FieldDesignMode`.
-                                fieldDesign: {
-                                    _hid: "Field__enumeration.70c0000000000000000000cb",
-                                    type: "field",
-                                    fieldType: "enumeration",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "fieldDesign",
-                                    label: "Field design",
-                                    optional: true,
-                                    items: fieldDesignItems(),
-                                } as IFieldEnumeration,
                                 // Per-placement label-placement proposal — wins over the
                                 // slot and the host `defaultLabelPlacement`.
                                 labelPlacement: {

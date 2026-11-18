@@ -6,7 +6,6 @@ bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailboxDisplay
 label: Mailbox
 description: A mailbox with its send account, its IMAP settings and its sync state
-defaultFieldDesign: boxWhenLabeled
 entity: Entity.6adbdc449f6155467e479896
 headerTitle: '{{context(contentValues:/mailboxName;defaultValue:-)}}'
 actions:

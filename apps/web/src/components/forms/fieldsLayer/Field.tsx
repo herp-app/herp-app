@@ -133,7 +133,7 @@ type PropsRenderer = {
     const formActions = useFormActions();
     const addPath = useSetAtom(addPathAtom);
     // Presentation cascade (read before the defensive early return below).
-    const { fieldDesign, labelProposal } = useFieldPresentation();
+    const { labelProposal } = useFieldPresentation();
     const t = useT();
     // Pull the live widget too — config edits via WidgetConfigurator push an
     // `inputWidget:update`, and we want them visible in the canvas preview

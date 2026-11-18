@@ -7,7 +7,6 @@ bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailDisplay
 label: Mail
 description: One mail with its direction, headers, text and attachments (a timeline shows the compact "Mail in a timeline")
-defaultFieldDesign: boxWhenLabeled
 entity: Entity.6adbdc448db31f21662735a5
 headerTitle: '{{context(contentValues:/mailSubject;defaultValue:-)}}'
 actions:

@@ -17,7 +17,7 @@ import _ from 'lodash';
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { pageAreaViolations, sidebarRailViolations } from "herp-types/utils";
 import ValidationError, { ValidationErrorType } from "../schemas/ValidationError.js";
-import { fieldDesignItems, labelPlacementItems, wrapperLabelPlacementItems } from "./presentationItems.js";
+import { labelPlacementItems, wrapperLabelPlacementItems } from "./presentationItems.js";
 
 /**
  * @file Schema of the reusable layout tree (Region → Element → Region): the atomic region and slot
@@ -110,10 +110,6 @@ function leafElementsField(): IFieldMultiple {
                         columns: _.cloneDeep(columnsField),
                         gap: { ...gapField },
                         align: { ...alignField },
-                        fieldDesign: {
-                            type: "field", fieldType: "enumeration", bundle: B, name: "fieldDesign", label: "Field design", optional: true,
-                            items: fieldDesignItems(),
-                        } as IFieldEnumeration,
                         labelPlacement: {
                             type: "field", fieldType: "enumeration", bundle: B, name: "labelPlacement", label: "Label position", optional: true,
                             items: labelPlacementItems(),
@@ -421,13 +417,6 @@ function sidebarRailViolationMessage(reason: "empty" | "duplicate" | "slot", id:
  *  (same items and bounds as the slot fields in the layout schema), with stable `_hid`s. */
 export function slotSettingsSchema(): ISchema {
     return {
-        fieldDesign: {
-            _hid: "Field__enumeration.6ae7470c34b1161db80204f8",
-            type: "field", fieldType: "enumeration", bundle: B, name: "fieldDesign", label: "Field design",
-            description: "Framing proposal for the fields in this slot. A placement's own setting wins.",
-            optional: true,
-            items: fieldDesignItems(),
-        } as IFieldEnumeration,
         labelPlacement: {
             _hid: "Field__enumeration.6ae7470c97851fc5eef37863",
             type: "field", fieldType: "enumeration", bundle: B, name: "labelPlacement", label: "Label position",

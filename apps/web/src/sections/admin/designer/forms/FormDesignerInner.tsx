@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IEntity, IField, IForm, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
+import type { IEntity, IField, IForm, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -36,7 +36,7 @@ import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/Document
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
-import { FieldPresentationProvider, toFieldDesign, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
+import { FieldPresentationProvider, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
  * @file The form designer's inner shell: loads the form, seeds its placements (with every
@@ -47,9 +47,8 @@ import { FieldPresentationProvider, toFieldDesign, toLabelPlacement } from '../.
 
 /** Form-level metadata edits. A cleared presentation default is sent as null: the settings form
  *  omits an empty value, and an omitted key would keep the stored one. */
-type FormMetadataEdits = Omit<Partial<IForm>, 'description' | 'defaultFieldDesign' | 'defaultLabelPlacement'> & {
+type FormMetadataEdits = Omit<Partial<IForm>, 'description' | 'defaultLabelPlacement'> & {
     description?: string | null;
-    defaultFieldDesign?: FieldDesignMode | null;
     defaultLabelPlacement?: LabelPlacement | null;
 };
 
@@ -110,7 +109,6 @@ export function FormDesignerInner({
             // An emptied description goes out as null, so the save takes it out of the yml.
             description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
             // Absent = cleared → null, so the clear reaches the stored form.
-            defaultFieldDesign: toFieldDesign(next.defaultFieldDesign) ?? null,
             defaultLabelPlacement: toLabelPlacement(next.defaultLabelPlacement) ?? null,
         });
     }, []);
@@ -420,7 +418,7 @@ export function FormDesignerInner({
             const embedded = embeddedHid ? embeddedByHid[embeddedHid] : undefined;
 
             // Carry the saved per-placement overrides — `widget`, the read widget
-            // `displayWidget`, `fieldDesign`, `labelPlacement` and the visibility
+            // `displayWidget`, `labelPlacement` and the visibility
             // `condition` — so the designer round-trip doesn't drop them.
             // FormSync writes them back through the mirrored wire builder.
             const id = newPlacementId();
@@ -463,7 +461,7 @@ export function FormDesignerInner({
                     // Placement presentation override on top of the slot and the
                     // form's host boundary (opened by the editor), as at runtime.
                     return (
-                        <FieldPresentationProvider fieldDesign={el.fieldDesign} labelPlacement={el.labelPlacement}>
+                        <FieldPresentationProvider labelPlacement={el.labelPlacement}>
                             <FieldChip
                                 placement={el}
                                 field={fHid ? fieldsByHid[fHid] : undefined}
@@ -524,7 +522,6 @@ export function FormDesignerInner({
                         name: editedForm.name,
                         bundle: editedForm.bundle,
                         description: editedForm.description,
-                        defaultFieldDesign: toFieldDesign(editedForm.defaultFieldDesign),
                         defaultLabelPlacement: toLabelPlacement(editedForm.defaultLabelPlacement),
                     }}
                     onMetadataChange={handleMetadataChange}

@@ -1,7 +1,7 @@
 /**
  * @file Handles the rendering of one hierarchical layer of fields: one FieldDisplay per schema
  * field, laid out by the layer's layout (or stacked without one) as a display host, so a placement's
- * read widget (`displayWidget`) wins over its `widget`. Field design and label placement reach the
+ * read widget (`displayWidget`) wins over its `widget`. The label placement reaches the
  * fields through the field presentation cascade (host `FieldPresentationBoundary`, slot and placement
  * `FieldPresentationProvider`s, read with `useFieldPresentation`). Each field
  * reports whether its value is empty (`isEmptyValue`), so a top-level layer that hides empty fields

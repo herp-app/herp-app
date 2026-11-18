@@ -1,17 +1,16 @@
-import type { FieldDesignMode, IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
 import {
     Box,
     Button,
     Chip,
     FormControlLabel,
-    MenuItem,
     Stack,
     Switch,
     TextField,
     Typography,
 } from '@mui/material';
 import { useCallback, useMemo } from 'react';
-import T, { useT } from '../../../../components/translation/Translation';
+import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 import useBundleDirectory from '../../../../utils/useBundleDirectory';
 import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
@@ -63,8 +62,6 @@ export interface ViewSidebarProps {
     onDefaultSortChange: (next: string) => void;
     /** Replace the view-level default record limit (number or undefined). */
     onDefaultLimitChange: (next: number | undefined) => void;
-    /** Replace the view-level default field-design (box framing). */
-    onDefaultFieldDesignChange: (next: FieldDesignMode | undefined) => void;
     /**
      * Replace the view's `viewType` shape — used by the column / kanban
      * editors to edit the active variant without each one re-implementing
@@ -95,12 +92,10 @@ function RootPanel({
     onPredefinedFiltersChange,
     onDefaultSortChange,
     onDefaultLimitChange,
-    onDefaultFieldDesignChange,
     onViewTypeChange,
     metadata,
     onMetadataChange,
 }: ViewSidebarProps) {
-    const t = useT();
     // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
     // type while the bundle list loads or when the list does not know the bundle.
     const { strictNameOf } = useBundleDirectory();
@@ -366,21 +361,6 @@ function RootPanel({
                             label={<T>Header</T>}
                         />
                     )}
-                    {/* Default box framing for every field rendered in this view
-                        (table cells, kanban cards). A per-field override in the
-                        layout wins. */}
-                    <TextField
-                        select
-                        size="small"
-                        sx={{ mt: 1.5, maxWidth: 260 }}
-                        label={<T>Field design</T>}
-                        value={view.defaultFieldDesign ?? ''}
-                        onChange={(e) => onDefaultFieldDesignChange((e.target.value || undefined) as FieldDesignMode | undefined)}
-                    >
-                        <MenuItem value="">{t('Default (box when labelled)')}</MenuItem>
-                        <MenuItem value="box">{t('Always in a box')}</MenuItem>
-                        <MenuItem value="none">{t('No box (plain value)')}</MenuItem>
-                    </TextField>
                 </Stack>
             </LayoutFieldsetRaw>
 

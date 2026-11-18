@@ -207,7 +207,7 @@ describe("LayoutSchema Tests", () => {
                         variant: "strip",
                         labelPlacement: "left",
                         region: region("facts-region", [
-                            { slot: { id: "slot-facts", layout: "inline", fieldDesign: "none", labelPlacement: "left", minColumnWidth: 120 } },
+                            { slot: { id: "slot-facts", layout: "inline", labelPlacement: "left", minColumnWidth: 120 } },
                         ]),
                     },
                 },
@@ -227,7 +227,7 @@ describe("LayoutSchema Tests", () => {
                                         icon: "contact_mail",
                                         description: "How to reach the customer",
                                         region: region("contact-region", [
-                                            { slot: { id: "slot-contact", layout: "grid", minColumnWidth: 240, labelPlacement: "top", fieldDesign: "box" } },
+                                            { slot: { id: "slot-contact", layout: "grid", minColumnWidth: 240, labelPlacement: "top" } },
                                         ]),
                                     },
                                 },
@@ -305,6 +305,12 @@ describe("LayoutSchema Tests", () => {
         expect(error.message).toContain('Page area "headerMedia" is used more than once');
     });
 
+    it("should keep no field design on a slot, the key is gone", async () => {
+        const slot = { slot: { id: "slot-a", fieldDesign: "none" } } as unknown as ILayoutElement;
+        const built = schema.build(withRoot(region("root-region", [slot]))).cloneValues();
+        expect(built.root.elements[0]).toEqual({ slot: { id: "slot-a" } });
+    });
+
     it("should refuse the slot-only inline layout on a region", async () => {
         const inlineRegion = { region: { id: "inline-region", layout: "inline", elements: [{ slot: { id: "slot-x" } }] } } as unknown as ILayoutElement;
         expect(() => schema.build(withRoot(region("root-region", [inlineRegion])))).toThrow();
@@ -312,7 +318,7 @@ describe("LayoutSchema Tests", () => {
 
     it("should replace elements on update so cleared and shifted keys never survive", async () => {
         const previous = withRoot(region("root-region", [
-            { slot: { id: "slot-a", layout: "grid", minColumnWidth: 160, fieldDesign: "none" } },
+            { slot: { id: "slot-a", layout: "grid", minColumnWidth: 160 } },
             { fieldset: { id: "fieldset-a", props: { label: "A", description: "Old description", icon: "star", region: region("fs-region", [{ slot: { id: "slot-b" } }]) } } },
         ]));
         const next = withRoot(region("root-region", [

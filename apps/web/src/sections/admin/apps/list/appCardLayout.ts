@@ -24,22 +24,19 @@ export function buildAppCardLayout(schema: ISchema): LayoutField {
     const installed = fieldHid(schema, "installed");
 
     const slots: Array<Record<string, unknown>> = [];
-    // No field has a box on the card. The label is an h6 heading and the description plain
-    // text, both without their field caption.
+    // The label is an h6 heading and the description plain text, both without their field caption.
     if (title) slots.push({
         slotId: "title",
         element: { field: { fieldReference: title } },
-        fieldDesign: "none",
         widget: { configuration: { displayLabel: "disable", variant: "h6" } },
     });
     if (description) slots.push({
         slotId: "description",
         element: { field: { fieldReference: description } },
-        fieldDesign: "none",
         widget: { configuration: { displayLabel: "disable" } },
     });
-    if (version) slots.push({ slotId: "version", element: { field: { fieldReference: version } }, fieldDesign: "none" });
-    if (installed) slots.push({ slotId: "status", element: { field: { fieldReference: installed } }, fieldDesign: "none" });
+    if (version) slots.push({ slotId: "version", element: { field: { fieldReference: version } } });
+    if (installed) slots.push({ slotId: "status", element: { field: { fieldReference: installed } } });
 
     const layout = {
         _hid: "Layout.appCard",

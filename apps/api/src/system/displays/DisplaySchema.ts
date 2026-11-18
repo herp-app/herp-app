@@ -13,11 +13,11 @@ import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 import FieldBoolean from "../fields/fields/FieldBoolean.js";
-import { fieldDesignItems, labelPlacementItems } from "../layout/presentationItems.js";
+import { labelPlacementItems } from "../layout/presentationItems.js";
 
 /**
  * @file The schema of a Display config document: its identity, header title, the host presentation
- * defaults (field design, label placement, hiding empty fields), entity, layouts, actions (section
+ * defaults (label placement, hiding empty fields), entity, layouts, actions (section
  * header, and each timeline entry the display renders) and context schema. Its build passes the
  * validation options on (e.g. a build without defaults for a configuration's save-back).
  */
@@ -48,20 +48,6 @@ export default class DisplaySchema extends Schema {
             name: "headerTitle",
             label: "Header title",
             description: "Optional herp-expression overriding the section header title. Resolved against the content values. Falls back to the label when empty.",
-            optional: true,
-        }));
-
-        // Display-level default field-design (box) for every field. Reaches each
-        // FieldDisplay through the field presentation cascade; a slot's or placement's
-        // `fieldDesign` overrides it. Optional: unset resolves to "box when labelled".
-        this.setField("defaultFieldDesign", new FieldEnumeration({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "enumeration",
-            name: "defaultFieldDesign",
-            label: "Field design",
-            description: "Default framing for every field in this display. A per-field override in the layout wins.",
-            items: fieldDesignItems(),
             optional: true,
         }));
 

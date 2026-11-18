@@ -579,7 +579,7 @@ function SlotDroppable<T extends IPlacedElement>({
     // The slot's presentation proposal reaches the placements' previews, as at runtime.
     if (!proposal) return box;
     return (
-        <FieldPresentationProvider fieldDesign={proposal.fieldDesign} labelPlacement={proposal.labelPlacement}>
+        <FieldPresentationProvider labelPlacement={proposal.labelPlacement}>
             {box}
         </FieldPresentationProvider>
     );

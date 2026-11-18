@@ -128,8 +128,8 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
 
     // The inner form opens its own host boundary; hand it what the designer proposes, so the
     // preview resolves its field like the runtime form would.
-    const { fieldDesign, labelProposal } = useFieldPresentation();
-    const hostPresentation = useMemo(() => ({ fieldDesign, labelPlacement: labelProposal }), [fieldDesign, labelProposal]);
+    const { labelProposal } = useFieldPresentation();
+    const hostPresentation = useMemo(() => ({ labelPlacement: labelProposal }), [labelProposal]);
 
     return (
         <Form
@@ -170,14 +170,14 @@ function FieldPreviewDisplayDirect({ field, widget, initialValue }: FieldPreview
     const displayConfig = effectiveWidget?.configuration ?? {};
     // Resolved like `FieldDisplay` does at runtime: instance setting > widget type default > the
     // designer's proposal > system default.
-    const { fieldDesign, labelProposal } = useFieldPresentation();
+    const { labelProposal } = useFieldPresentation();
     const labelPlacement = resolveLabelPlacement({
             instance: toLabelPlacement(effectiveWidget?.configuration?.labelPlacement),
             type: WidgetComponent.labelPlacement,
             proposal: labelProposal,
         });
     return (
-        <FieldPresentationScope fieldDesign={fieldDesign} labelPlacement={labelPlacement}>
+        <FieldPresentationScope labelPlacement={labelPlacement}>
             <WidgetComponent
                 id="preview"
                 field={field}

@@ -117,7 +117,6 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
                     schema={showDoc.entity.fields}
                     values={showVals}
                     layouts={showDoc.layouts}
-                    defaultFieldDesign={showDoc.defaultFieldDesign}
                     defaultLabelPlacement={showDoc.defaultLabelPlacement}
                 />
             )

@@ -48,7 +48,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
     const allowDataInput = formConfiguration?.allowDataInput;
 
     // The row of a left-placed label labels the input (`<label htmlFor>`), so the widget drops its own.
-    const { externalLabel, fieldDesign, compact } = useFieldPresentation();
+    const { externalLabel, compact } = useFieldPresentation();
     const configHideLabel = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.hideLabel;
     const hideLabel = configHideLabel || externalLabel;
     const maxLength: number = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.maxLength ? widget.configuration.maxLength : -1;
