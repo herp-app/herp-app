@@ -1,7 +1,5 @@
 import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
-import { TextField, InputAdornment, CircularProgress, Button, Typography } from '@mui/material';
-import Autocomplete from '@mui/material/Autocomplete';
-import { Box } from '@mui/system';
+import { Autocomplete, Button, Stack, Text } from 'herp-ui';
 import React, { useMemo } from 'react';
 import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
 import { describeUnresolved } from '../../../../app/dataContext/unresolvedContext';
@@ -13,7 +11,10 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import T, { useT } from '../../../translation/Translation';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { useFieldPresentation } from '../../fieldPresentation';
+import styles from '../inputSpacing.module.css';
 import getRestPath from '../../../../utils/getRestPath';
 import { Query } from "mingo";
 import { has } from 'lodash';
@@ -22,8 +23,25 @@ import type { ReferenceOption } from './referenceWidgetHelpers';
 import { autoSearchLabelFields, buildReferenceSearchFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
 
 /**
- * @file Default input widget of a reference field: a select of the referenceable documents.
+ * @file Default input widget of a reference field: a search field over the referenceable documents,
+ * on herp-ui's Autocomplete. The options load when the list opens; typing searches the server (a
+ * `$regex` on the label field), the selected record loads on its own so it always displays, and a
+ * deleted or missing reference stays visible with a prefix. Like FieldStringDefault it honours the
+ * label placement and renders compact in a `strip` wrapper, without the field description.
  */
+
+/** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormal,
+    dense: styles.spacingDense,
+    none: undefined,
+};
+
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormalLabelled,
+    dense: styles.spacingDenseLabelled,
+    none: undefined,
+};
 
 export interface IFieldReferenceDefaultConfiguration extends IValues {
     labelField?: string;
@@ -33,7 +51,9 @@ export interface IFieldReferenceDefaultConfiguration extends IValues {
 function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
     const t = useT();
     const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
-    const overrideProps = getOverrides("TextField", overrides, path);
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
+    // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
+    const { externalLabel, compact } = useFieldPresentation();
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
     // Search-as-you-type term. The option list is fetched capped (default
@@ -232,19 +252,35 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
       }
     })
 
-    // Adornments handling
-    let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
-    }
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
-    }
+    const label = externalLabel ? undefined : t(field.label);
+    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel;
+    const labelVisible = !!label && !hideLabel;
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
+    const invalid = !!(errorShow && error);
+    const message = invalid && error ? t(error) : field.description && !compact ? t(field.description) : "";
+    const helperText = referenceMissing || message || hasInvisibleOptions
+        ? <Stack component="span" spacing={0}>
+            {referenceMissing && <Text variant="caption" color="warning" component="span"><T>The referenced record no longer exists.</T></Text>}
+            {message && <span>{message}</span>}
+            {hasInvisibleOptions && <span>
+                <Button size="small" onClick={() => setShowInvisible(inv => !inv)}><T>{showInvisible ? "Show preselected options" : "Show all options"}</T></Button>
+            </span>}
+        </Stack>
+        : undefined;
+    const storedValue = (option: ReferenceOption | null): string | null => option ? (valueKey ? option.value : getHid(option.value)) : null;
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <Autocomplete
+        <Autocomplete<ReferenceOption>
             id={getHid(field._hid)}
-            open={open}
+            className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
+            label={label}
+            hideLabel={hideLabel}
+            placeholder={textFieldOverrides.props.placeholder}
+            size={compact ? "small" : undefined}
+            required={!field.optional}
+            disabled={isFieldInputDisabled(field, formConfiguration)}
+            error={invalid}
+            helperText={helperText}
             onOpen={() => {
                 setOpen(true);
             }}
@@ -254,7 +290,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
                 // list again; the selected value stays displayed via `value`.
                 setSearchTerm("");
             }}
-            onInputChange={(event, newInputValue, reason) => {
+            onInputChange={(newInputValue, reason) => {
                 // Only actual typing drives the server-side search. 'reset' fires
                 // when a selection sets the input to its label, 'clear' on clear.
                 if (reason === "input") {
@@ -264,66 +300,33 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
                 }
             }}
             value={fieldValue}
-            isOptionEqualToValue={(option, value) => {
-                return option.value === value.value;
-            }}
+            isOptionEqualToValue={(option, selected) => option.value === selected.value}
             getOptionLabel={(option) => option.name}
-            renderOption={(props, option) => {
-                return (
-                  <Box 
-                    component="li" 
-                    {...props} 
-                    key={option.value} 
-                >
-                    {option.name}
-                  </Box>
-                );
-              }}
+            getOptionKey={(option) => option.value}
             noOptionsText={resolveError ? resolveError
                 : filterWaitsFor.length > 0 ? t("The filter of this list uses $values, which has no value here.", {"$values": filterWaitsFor.join(", ")})
                 : t("No $reference to select.", {"$reference": field.label})}
-            options={showInvisible ? options : hasInvisibleOptions ? options.filter(o => o.visible) : options} 
+            options={showInvisible ? options : hasInvisibleOptions ? options.filter(o => o.visible) : options}
             loading={loading}
-            renderInput={(params) => (
-                <TextField
-                    {...params}
-                    label={t(field.label)}
-                    error={errorShow && error ? true : false}
-                    helperText={<>
-                        {referenceMissing && <Typography component="span" variant="caption" color="warning.main" sx={{ display: "block" }}><T>The referenced record no longer exists.</T></Typography>}
-                        {errorShow && error ? t(error) : field.description ? t(field.description) : ""} 
-                        {hasInvisibleOptions && <Button variant='text' size='small' onClick={() => setShowInvisible(inv => !inv)}><T>{showInvisible ? "Show preselected options" : "Show all options"}</T></Button>}
-                    </>}
-                    InputProps={{
-                    ...params.InputProps,
-                    ...adornments,
-                    endAdornment: (
-                        <React.Fragment>
-                            <InputAdornment position="end">
-                                <FieldFocusingUsers focusing={focusingUsers} />
-                            </InputAdornment>
-                            {adornments.endAdornment}
-                            {loading ? <CircularProgress color="inherit" size={20} /> : null}
-                            {params.InputProps.endAdornment}
-                        </React.Fragment>
-                        ),
-                    }}
-                    required={field.optional ? false : true}
-                    margin="normal"
-                    style={{width: "100%"}}
-                    fullWidth
-                    onBlur={() => { onBlur(fieldValue ? (valueKey ? fieldValue.value : getHid(fieldValue.value)) : null); }}
-                    onFocus={onFocus}
-                    {...overrideProps ? overrideProps : {}}
-                />
-                )}
+            loadingText={t("Loading…")}
+            startAdornment={field.options?.prefix}
+            endAdornment={<>
+                {field.options?.suffix}
+                <FieldFocusingUsers focusing={focusingUsers} />
+            </>}
+            onBlur={() => { onBlur(storedValue(fieldValue)); }}
+            onFocus={onFocus}
             // valueKey mode stores the option value as-is (the BC's
             // `values[valueKey]`, e.g. a name); hid mode keeps unwrapping
             // through getHid.
-            onChange={(e, newValue) => { onBlur(newValue ? newValue.value : null); onChange(newValue ? (valueKey ? newValue.value : getHid(newValue.value)) : null); }}
-            disabled={isFieldInputDisabled(field, formConfiguration)}
+            onChange={(newValue) => { onBlur(newValue ? newValue.value : null); onChange(storedValue(newValue)); }}
+            openLabel={t("Show options")}
+            clearLabel={t("Clear")}
         />
     </FieldEditedUsersDefaultWrapper>
 }
+
+// Can drop its own label for a left label row: the container decides.
+FieldReferenceDefault.labelPlacement = 'inherit' as const;
 
 export default FieldReferenceDefault;

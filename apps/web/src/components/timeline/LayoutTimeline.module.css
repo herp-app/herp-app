@@ -1,0 +1,52 @@
+/**
+ * @file Styles of the timeline layout element: the settings button on the right, the loading
+ * placeholders, the empty note, the composer and the action buttons, and the "N more" / "Load older"
+ * cuts (a button between two divider rules).
+ */
+
+.root {
+    width: 100%;
+}
+
+.settings {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.loading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: 0 var(--herp-space-2);
+}
+
+.empty {
+    padding: var(--herp-space-2) var(--herp-space-1);
+    text-align: center;
+}
+
+.composer {
+    padding: var(--herp-space-1-5) var(--herp-space-2) 0;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1-5) var(--herp-space-2) 0;
+}
+
+.more {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-0-5) var(--herp-space-2);
+    color: var(--herp-color-text-muted);
+    list-style: none;
+}
+
+.rule {
+    flex: 1;
+    height: 1px;
+    background-color: var(--herp-color-divider);
+}

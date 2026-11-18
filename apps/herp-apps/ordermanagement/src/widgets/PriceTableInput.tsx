@@ -4,7 +4,8 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { T, useConfiguration, useFormAllFields, useFormField, useFormInitialValues, useFormSchema, type InputWidgetProps } from "herp-widget";
-import { contentTypeOf, isHidOfType } from "herp-types";
+import { contentTypeOf, enumerationItemLabel, isHidOfType } from "herp-types";
+import type { EnumerationItemsHolder } from "herp-types";
 import { calculatedFromResponse, deviationPercent, type ProviderBasis, type ProviderConfiguration, type ProviderMessage, type ProviderTarget } from "../pricing/provider.js";
 import { eur, type PriceTable, type PriceTableOrigin, type PriceTier } from "../pricing/types.js";
 import CalculatedPriceView, { DeviationChip } from "./CalculatedPriceView.js";
@@ -32,8 +33,8 @@ function articleUnit(schema: Record<string, unknown>, fields: { unit?: unknown; 
         value && typeof value === "object" && typeof (value as { unit?: unknown }).unit === "string" ? (value as { unit: string }).unit : undefined;
     const key = typeof fields.unit === "string" && fields.unit ? fields.unit : populated(fields.variant) ?? populated(fields.product);
     if (!key) return undefined;
-    const unitField = schema.unit as { items?: Record<string, string> } | undefined;
-    return unitField?.items?.[key] ?? key;
+    // Items are documents ({ label, … }) or, in older schemas, the label alone.
+    return enumerationItemLabel(schema.unit as EnumerationItemsHolder | undefined, key) ?? key;
 }
 
 /**

@@ -1,4 +1,10 @@
+import { RECORD_META_FIELDS } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+
+/**
+ * @file The record meta system fields of every content record (created / updated, date and user).
+ * Hid, name and label come from herp-types `RECORD_META_FIELDS`, shared with the web.
+ */
 
 export default function contentSystemConfiguration() {
     const sysConf = SystemConfigurationService.getInstance();
@@ -6,12 +12,12 @@ export default function contentSystemConfiguration() {
     // CreatedBy
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__reference.6075957b7867c07d94d7c841",
+            _hid: RECORD_META_FIELDS.createdBy._hid,
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "createdBy",
+            name: RECORD_META_FIELDS.createdBy.name,
             fieldType: "reference",
-            label: "Created by",
+            label: RECORD_META_FIELDS.createdBy.label,
             reference: {
                 type: "Content__system__users"
             },
@@ -25,12 +31,12 @@ export default function contentSystemConfiguration() {
     // CreatedAt
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__date.6075958f7f15687dd627c75e",
+            _hid: RECORD_META_FIELDS.createdAt._hid,
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "createdAt",
+            name: RECORD_META_FIELDS.createdAt.name,
             fieldType: "date",
-            label: "Created at",
+            label: RECORD_META_FIELDS.createdAt.label,
             options: {
                 disabled: true,
             },
@@ -41,12 +47,12 @@ export default function contentSystemConfiguration() {
     // UpdatedBy
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__reference.607599f7fab2fd835017bd59",
+            _hid: RECORD_META_FIELDS.updatedBy._hid,
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "updatedBy",
+            name: RECORD_META_FIELDS.updatedBy.name,
             fieldType: "reference",
-            label: "Updated by",
+            label: RECORD_META_FIELDS.updatedBy.label,
             reference: {
                 type: "Content__system__users"
             },
@@ -60,12 +66,12 @@ export default function contentSystemConfiguration() {
     // UpdatedAt
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__date.60759a42b274fe83b67b6671",
+            _hid: RECORD_META_FIELDS.updatedAt._hid,
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "updatedAt",
+            name: RECORD_META_FIELDS.updatedAt.name,
             fieldType: "date",
-            label: "Updated at",
+            label: RECORD_META_FIELDS.updatedAt.label,
             options: {
                 disabled: true,
             }

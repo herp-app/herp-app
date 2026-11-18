@@ -1,0 +1,27 @@
+/**
+ * @file Styles of the herp-ui Divider: a 1px line in the divider colour, full width when horizontal,
+ * full height when vertical (Base UI sets `data-orientation`); `data-flex-item` stretches it in a row.
+ */
+@layer herp.components {
+    .root {
+        flex-shrink: 0;
+        margin: 0;
+        border: 0;
+        background-color: var(--herp-color-divider);
+    }
+
+    .root[data-orientation="horizontal"] {
+        width: 100%;
+        height: 1px;
+    }
+
+    .root[data-orientation="vertical"] {
+        width: 1px;
+        height: 100%;
+    }
+
+    .root[data-flex-item] {
+        align-self: stretch;
+        height: auto;
+    }
+}

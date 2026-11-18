@@ -2,7 +2,8 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 
 /**
  * @file The system configurations of users and roles: the user entity and its fields (the user
- * type among them: human, app, technical), forms, views and menus.
+ * type among them: human, app, technical, as tags whose colours come from the type items), forms,
+ * views and menus.
  */
 
 
@@ -137,12 +138,13 @@ export default function userSystemConfiguration() {
             name: "userTypeItem",
             fieldType: "enumeration",
             label: "User Type",
+            // The tags widgets colour each type by its item.
             items: {
-                human: "Human",
-                app: "App",
+                human: { label: "Human", color: "primary" },
+                app: { label: "App", color: "amber" },
                 // A user for a machine, e.g. the api key holder of a shop server: gets user tokens
                 // like a person, but is not counted as a billable user.
-                technical: "Technical",
+                technical: { label: "Technical", color: "grey" },
             },
         },
         protectedFields: [],
@@ -179,10 +181,6 @@ export default function userSystemConfiguration() {
             widgetType: "FieldWidgetType.61ee701cab7c017edfedf4b3",
             configuration: {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b1",
-                colors: {
-                    human: "#2E8BC4",
-                    app: "#C46A2E",
-                },
             },
         },
         protectedFields: [],
@@ -201,10 +199,6 @@ export default function userSystemConfiguration() {
             configuration: {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b2",
                 displayLabel: "disable",
-                colors: {
-                    human: "#2E8BC4",
-                    app: "#C46A2E",
-                },
             },
         },
         protectedFields: [],

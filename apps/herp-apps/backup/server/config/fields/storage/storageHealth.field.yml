@@ -21,9 +21,15 @@ label: Health
 optional: true
 options: {}
 items:
-  ok: Reachable
-  unreachable: Unreachable
-  unknown: Unknown
+  ok:
+    label: Reachable
+    color: green
+  unreachable:
+    label: Unreachable
+    color: red
+  unknown:
+    label: Unknown
+    color: grey
 
 ---
 _hid: Field__date.6a3a51ca0148e3e812c24112
@@ -44,11 +50,7 @@ name: storageHealthInputWidget
 label: Storage Health Input Widget
 forField: Field__multiple.6a3a51ca18b2c787ce44a023
 widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
-configuration:
-  colors:
-    ok: '#4caf50'
-    unreachable: '#aa2e25'
-    unknown: '#9e9e9e'
+configuration: {}
 
 ---
 _hid: FieldWidget.6a3a51cabf70ed378cf90de0
@@ -60,7 +62,3 @@ forField: Field__multiple.6a3a51ca18b2c787ce44a023
 widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
 configuration:
   displayLabel: disable
-  colors:
-    ok: '#4caf50'
-    unreachable: '#aa2e25'
-    unknown: '#9e9e9e'

@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { parseContentType } from 'herp-types';
-import { Skeleton } from '@mui/material';
+import { Skeleton } from 'herp-ui';
 import { useMemo } from 'react';
 import { hasExpressions } from 'herp-expressions';
 import { getHid } from '../../../../utils/helper';
@@ -54,7 +54,7 @@ function FieldReferenceTextDisplay(props: IFieldsDisplayWidgetProps<string | IVa
     const hasValue = !!value && !!output;
 
     if (value && contentUrl && isLoading && template && hasExpressions(template)) {
-        return <Skeleton width="100%" height={40} />;
+        return <Skeleton variant="rounded" width="100%" height={40} />;
     }
 
     return (

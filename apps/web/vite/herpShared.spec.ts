@@ -1,11 +1,17 @@
 import { HERP_SHARED_MODULES, sharedImportMap } from "herp-widget/shared";
-import { herpSharedInputs, rewriteHerpSharedUrl, sharedEntrySource } from "./herpShared";
+import { herpSharedInputs, herpSharedPrebundle, rewriteHerpSharedUrl, sharedEntrySource } from "./herpShared";
+
+/**
+ * @file Specs of the herpShared Vite plugin: dev url rewrite, import map and rollup inputs, dev
+ * pre-bundling, and the generated shared entries.
+ */
 
 describe("herpShared vite plugin", () => {
     it("rewrites shared urls to the module Vite serves for them in dev", () => {
         expect(rewriteHerpSharedUrl("/herp-shared/react.js")).toBe("/@id/__x00__herp-shared:react");
         expect(rewriteHerpSharedUrl("/herp-shared/mui-material.js?v=1")).toBe("/@id/__x00__herp-shared:mui-material?v=1");
         expect(rewriteHerpSharedUrl("/herp-shared/herp-widget.js")).toBe("/src/shared/herp-widget.ts");
+        expect(rewriteHerpSharedUrl("/herp-shared/herp-ui.js")).toBe("/@id/__x00__herp-shared:herp-ui");
     });
 
     it("leaves every other url alone, including unknown shared names", () => {
@@ -25,15 +31,31 @@ describe("herpShared vite plugin", () => {
         expect(map["@mui/material/utils"]).toBe("/herp-shared/mui-material-utils.js");
         expect(inputs["herp-shared/herp-widget"]).toBe("/web/src/shared/herp-widget.ts");
         expect(inputs["herp-shared/react"]).toBe("virtual:herp-shared:react");
+        expect(map["herp-ui"]).toBe("/herp-shared/herp-ui.js");
+        expect(inputs["herp-shared/herp-ui"]).toBe("virtual:herp-shared:herp-ui");
+    });
+
+    it("pre-bundles the shared deps but neither the runtime nor herp-ui, which Vite serves as source", () => {
+        const prebundled = herpSharedPrebundle();
+        expect(prebundled).toEqual(expect.arrayContaining(["react", "react-dom", "@mui/material", "@tanstack/react-query"]));
+        expect(prebundled).not.toContain("herp-widget");
+        expect(prebundled).not.toContain("herp-ui");
+        for (const module of HERP_SHARED_MODULES) {
+            if (module.prebundle === false) {
+                expect(prebundled).not.toContain(module.specifier);
+            }
+        }
     });
 
     it("re-exports ESM packages wholesale and enumerates CommonJS packages", async () => {
         const mui = HERP_SHARED_MODULES.find((module) => module.specifier === "@mui/material");
         const react = HERP_SHARED_MODULES.find((module) => module.specifier === "react");
         const styled = HERP_SHARED_MODULES.find((module) => module.specifier === "@emotion/styled");
-        if (!mui || !react || !styled) throw new Error("shared list changed");
+        const herpUi = HERP_SHARED_MODULES.find((module) => module.specifier === "herp-ui");
+        if (!mui || !react || !styled || !herpUi) throw new Error("shared list changed");
 
         expect(await sharedEntrySource(mui)).toBe('export * from "@mui/material";\n');
+        expect(await sharedEntrySource(herpUi)).toBe('export * from "herp-ui";\n');
         expect(await sharedEntrySource(styled)).toBe('export * from "@emotion/styled";\nexport { default } from "@emotion/styled";\n');
 
         const reactSource = await sharedEntrySource(react, ["useState", "default", "module.exports", "createElement"]);

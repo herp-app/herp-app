@@ -1,0 +1,25 @@
+/**
+ * @file Styles of the kanban's controls in the filter bar: the sort button keeps one width whatever
+ * field is chosen (its label ends in "…" when longer), its drop-down arrow sits fixed at the right
+ * edge, drawn over the button's right padding and letting clicks through.
+ */
+.sort {
+    position: relative;
+    display: inline-flex;
+}
+
+.sortButton {
+    width: 200px;
+    justify-content: flex-start;
+    padding-right: var(--herp-space-4);
+}
+
+.sortArrow {
+    position: absolute;
+    top: 50%;
+    right: var(--herp-space-1);
+    display: flex;
+    color: var(--herp-color-primary-text);
+    transform: translateY(-50%);
+    pointer-events: none;
+}

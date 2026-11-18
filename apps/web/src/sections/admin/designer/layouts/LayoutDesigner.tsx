@@ -1,4 +1,4 @@
-import type { ILayoutRegion, ISchema } from 'herp-types';
+import type { ILayoutRegion, ILayoutSidebarRail, ISchema, PageAreaKind } from 'herp-types';
 import { useCallback, useRef, useState } from 'react';
 import {
     DndContext,
@@ -35,12 +35,20 @@ import {
 } from './LayoutDesignerContext';
 import { HistoryProvider } from '../_shared/history/HistoryProvider';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
-import { useDesignerHistoryShortcuts } from '../_shared/layout/useDesignerDnd';
+import { isPageAreaDrag, isRootLayoutDroppable, useDesignerHistoryShortcuts } from '../_shared/layout/useDesignerDnd';
 import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
+import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import LayoutDesignerCanvas from './LayoutDesignerCanvas';
 import LayoutDesignerSidebar from './LayoutDesignerSidebar';
 import LayoutDesignerBottomBar from './LayoutDesignerBottomBar';
 import useLayoutDesignerSave from './useLayoutDesignerSave';
+
+/**
+ * @file Standalone layout designer (admin › layouts): loads a layout template, mounts the layout
+ * designer state with its own DndContext (palette, canvas, delete zone; a page-area drag only
+ * targets the root region), the header toggles (page-area preview, advanced mode), history and
+ * save.
+ */
 
 // ── Default empty layout for new templates ───────────────────────────
 
@@ -65,6 +73,7 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
         bundle: string;
         template?: boolean;
         root: ILayoutRegion;
+        sidebarRail?: ILayoutSidebarRail;
     }>(contentId ? `/layouts/${contentId}` : undefined);
 
     const { data: schemaResponse } = useConfiguration<{ schema: ISchema }>('/layouts/schema');
@@ -121,6 +130,7 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
             <LayoutDesignerProvider
                 key={reloadKey}
                 root={layoutData.root}
+                sidebarRail={layoutData.sidebarRail}
                 name={layoutData.name}
                 label={layoutData.label}
                 bundle={layoutData.bundle}
@@ -151,9 +161,13 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
     onCreated?: (hid: string) => void;
 }) {
     const dispatch = useLayoutDesignerDispatch();
-    const { advancedMode, label } = useLayoutDesignerState();
+    const { advancedMode, label, root } = useLayoutDesignerState();
     const [activeDragData, setActiveDragData] = useState<Record<string, unknown> | null>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
+    // Latest root for collision-free ids of new elements, read at drop time without
+    // re-creating the memoised drop handler on every edit.
+    const rootRef = useRef<ILayoutRegion>(root);
+    rootRef.current = root;
 
     // Keyboard shortcuts (Cmd+Z / Cmd+Shift+Z) routed through HistoryProvider.
     useDesignerHistoryShortcuts();
@@ -196,13 +210,16 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
             pointer.x >= r.left && pointer.x <= r.left + r.width &&
             pointer.y >= r.top && pointer.y <= r.top + r.height;
 
+        // A page area may only land in the root region: its drags see only the root's droppables.
+        const pageAreaDrag = isPageAreaDrag(args.active?.data?.current as Record<string, unknown> | undefined);
         const containers = args.droppableContainers.filter(c => {
             const id = String(c.id);
-            return id.startsWith('drop:') || id.startsWith('gap:');
+            if (!id.startsWith('drop:') && !id.startsWith('gap:')) return false;
+            return !pageAreaDrag || isRootLayoutDroppable(c.data.current as Record<string, unknown> | undefined);
         });
 
         // Find the innermost region the pointer is inside (prefer deeper/smaller regions)
-        let innermostRegion: { id: string | number; data: any; area: number } | null = null;
+        let innermostRegion: { id: string | number; data: unknown; area: number } | null = null;
         for (const container of containers) {
             const id = String(container.id);
             if (!id.startsWith('drop:')) continue;
@@ -215,7 +232,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
         }
 
         // Among gaps, find the closest one to the pointer
-        let closestGap: { id: string | number; data: any } | null = null;
+        let closestGap: { id: string | number; data: unknown } | null = null;
         let closestGapDist = Infinity;
         for (const container of containers) {
             const id = String(container.id);
@@ -275,6 +292,8 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                 const elementType = activeData.elementType as LayoutElementType;
                 const element = createDefaultElement(elementType, {
                     regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
+                    pageArea: activeData.pageArea as PageAreaKind | undefined,
+                    root: rootRef.current,
                 });
                 dispatch({
                     type: 'ELEMENT_ADD',
@@ -298,6 +317,8 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
             const elementType = activeData.elementType as LayoutElementType;
             const element = createDefaultElement(elementType, {
                 regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
+                pageArea: activeData.pageArea as PageAreaKind | undefined,
+                root: rootRef.current,
             });
             dispatch({
                 type: 'ELEMENT_ADD',
@@ -325,6 +346,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                 title={label || 'Layout Designer'}
                 actions={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <PageAreaPreviewToggle />
                         <Tooltip title="Advanced mode">
                             <IconButton
                                 size="small"

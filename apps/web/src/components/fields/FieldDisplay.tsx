@@ -1,18 +1,27 @@
 import type { IFieldMultiple, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget } from "herp-types";
+import { resolveLabelPlacement } from "herp-types/utils";
 import fieldDisplayWidgets, { getDisplayWidgetById } from "./displayWidgets";
+import type { DisplayWidgetComponent as DisplayWidgetComponentType } from "./displayWidgets/resolveDefaultDisplayWidget";
 import { getAppDisplayWidget } from "./appWidgets/AppWidgetDisplay";
 import { getHid, isOfType } from "../../utils/helper";
 import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
 import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
 import useConfiguration from "../../utils/useConfiguration";
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../sections/admin/designer/_shared/field/useResolved";
-import { FieldDesignContext } from "./displayWidgets/FieldDisplayLabel";
-import { useContext } from "react";
+import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "./fieldPresentation";
 
 /**
- * @file Renders one field for display. It picks the display widget from the
- * field type, the configured widget or an app widget. Inside a designer it
- * shows unsaved field and widget edits live.
+ * @file Renders one field's value with its display widget: resolves the widget (placement override,
+ * field default, field-type default, multiple/user special cases, app widget types), the field's
+ * framing (placement override in `display.fieldDesign` → container field presentation) and its
+ * label placement (instance setting → widget type default → container proposal → system default),
+ * and provides both to the widget through a `FieldPresentationScope`. Nested
+ * fields inherit the framing; the container's label proposal reaches only the sub-fields of a widget
+ * that renders a document or block (`rendersDocument`), so a document's name, phone or country follow
+ * the page's left labels while the document itself keeps its own label on top (designer, 2026-11-17);
+ * other widgets reset the proposal for their subtree;
+ * nested hosts without a framing of their own keep this field's (the scope's enclosing framing).
+ * Inside a designer it shows unsaved field and widget edits live.
  */
 
 function capitalizeFirstLetter(string: string): string {
@@ -68,11 +77,13 @@ export default function FieldDisplay (props: Props) {
     );
     const configuration = resolvedWidget ?? fetchedWidget ?? configurationProp;
 
-    // Effective field-design (box) mode. The display config wins (set per view /
-    // display, overridden per slot by Layout); otherwise inherit the parent
-    // context so nested displays (e.g. a multiple field's items) keep the same
-    // framing. The default ('boxWhenLabeled') lives on the context.
-    const inheritedDesign = useContext(FieldDesignContext);
+    // Effective field-design (box) mode. The per-placement override in the display
+    // config wins (merged by Layout; table rows pass the view default the same way);
+    // otherwise inherit the context — opened by the host boundary, re-provided by a
+    // structural slot, and by this component for nested fields (e.g. a multiple
+    // field's items keep the same framing). The default lives on the context.
+    // Also the nearest container proposal for the label placement (placement > slot > host).
+    const { fieldDesign: inheritedDesign, labelProposal } = useFieldPresentation();
     const fieldDesign = props.display?.fieldDesign ?? inheritedDesign;
 
     // Defensive guard (after all hooks have run): a parent renderer can hand
@@ -85,7 +96,7 @@ export default function FieldDisplay (props: Props) {
         return null;
     }
 
-    let DisplayWidgetComponent = fieldDisplayWidgets.FieldDefaultDefault;
+    let DisplayWidgetComponent: DisplayWidgetComponentType = fieldDisplayWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";
     const fieldType = capitalizeFirstLetter(field.fieldType);
 
@@ -135,14 +146,24 @@ export default function FieldDisplay (props: Props) {
         // }
     }
 
+    // Label placement of this field: instance setting > widget type default (static on the component,
+    // absent = inherit) > container proposal > DEFAULT_LABEL_PLACEMENT.
+    const instancePlacement = typeof configuration === "object" && configuration
+        ? toLabelPlacement((configuration as IFieldWidget).configuration?.labelPlacement)
+        : undefined;
+    const labelPlacement = resolveLabelPlacement({ instance: instancePlacement, type: DisplayWidgetComponent.labelPlacement, proposal: labelProposal });
+
+    // Hosts and content rendered inside this field without a framing of their own keep it. The
+    // sub-fields of a document or block follow the container's proposal (a page with left labels
+    // shows them left too); every other widget resets the proposal for its subtree.
     return (
-        <FieldDesignContext.Provider value={fieldDesign}>
+        <FieldPresentationScope fieldDesign={fieldDesign} labelPlacement={labelPlacement} keepLabelProposal={!!DisplayWidgetComponent.rendersDocument}>
             <DisplayWidgetComponent
                 {...props}
                 field={field}
                 widget={configuration}
             />
-        </FieldDesignContext.Provider>
+        </FieldPresentationScope>
     );
 
 

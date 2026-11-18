@@ -1,6 +1,12 @@
 import { jest } from '@jest/globals';
 import type { IList } from "herp-types";
 
+/**
+ * @file Specs of ListService (seeded and configured lists, additive merges, item validation) and of
+ * the enumeration items a list feeds: every list item, without its key, becomes the field's item
+ * document; a deactivated item stays readable and is refused on authoring.
+ */
+
 const getConfigurationsByType = jest.fn<(type: string) => Promise<Array<unknown>>>();
 
 jest.unstable_mockModule('../configurations/ConfigurationService.js', () => ({
@@ -126,7 +132,9 @@ describe("FieldEnumeration itemsSource", () => {
         await initWith([]);
         const field = makeField({ itemsSource: "units", itemsFilter: { dimension: "area" } });
 
-        expect(field.items).toEqual({ mm2: "Square millimeter", cm2: "Square centimeter", m2: "Square meter" });
+        // Each item is the list item without its key: label plus the list's item fields.
+        expect(Object.keys(field.items)).toEqual(["mm2", "cm2", "m2"]);
+        expect(field.items.m2).toMatchObject({ label: "Square meter", symbol: "m²", dimension: "area", factor: 1 });
         expect(field.getDefinition().itemsMeta?.m2).toMatchObject({ symbol: "m²", dimension: "area", factor: 1 });
         expect(field.validate({ validationMode: ValidationMode.create }, "m2")).toBe("m2");
         expect(() => field.validate({ validationMode: ValidationMode.create }, "kg")).toThrow();

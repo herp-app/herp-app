@@ -1,5 +1,5 @@
 import type { SyntheticEvent } from "react";
-import { Breadcrumbs, Link } from "@mui/material";
+import { Breadcrumbs, Link } from "herp-ui";
 import { useNavigate } from "react-router-dom";
 import T, { useT } from "../translation/Translation";
 import { useAtomValue } from "jotai";
@@ -10,6 +10,11 @@ import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { personaAtom } from "../../app/AppContext";
 import { getHid } from "../../utils/helper";
 
+/**
+ * @file The breadcrumb of a page on herp-ui Breadcrumbs: "Home" (the persona's primary menu), then
+ * the tab's navigation stack — earlier entries as muted links that go back to them, the current
+ * page as plain text.
+ */
 
 export default function MenuBreadcrumb () {
     const menus = useAtomValue(menusAtom);
@@ -126,12 +131,10 @@ export default function MenuBreadcrumb () {
         }
     }
 
-    return <Breadcrumbs
-        aria-label="breadcrumb"
-        sx={{fontSize: "0.75rem"}}
-    >
+    return <Breadcrumbs aria-label={t("Breadcrumb")}>
         <Link
-            color="inherit"
+            color="muted"
+            underline="hover"
             href={"/"}
             onClick={(e: SyntheticEvent) => {
                 e.preventDefault();
@@ -145,22 +148,21 @@ export default function MenuBreadcrumb () {
             <T>Home</T>
         </Link>
 
-        {breadcrumbItems.map((item, index) => (
-            <Link
+        {breadcrumbItems.map((item, index) => item.onClick
+            ? <Link
                 key={index}
-                color="inherit"
+                color="muted"
+                underline="hover"
                 href="#"
                 onClick={(e: SyntheticEvent) => {
                     e.preventDefault();
-                    if (item.onClick) item.onClick();
-                }}
-                sx={{
-                    cursor: item.onClick ? "pointer" : "default",
-                    textDecoration: item.onClick ? undefined : "none",
+                    item.onClick?.();
                 }}
             >
                 {item.label}
             </Link>
-        ))}
+            // The current page is no link.
+            : <span key={index}>{item.label}</span>
+        )}
     </Breadcrumbs>
 }

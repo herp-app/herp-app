@@ -5,16 +5,20 @@ import { getGap, gridTemplateColumnsOf } from './LayoutUtils';
 import HtmlComment from '../../utils/HtmlComment';
 
 /**
- * @file A region of a layout: its elements as a stack, or as a grid with column shares. A grid
- * column never grows past its share, so long content scrolls or wraps inside it.
+ * @file Renders a layout region: its elements as a grid by columns or as a stack. A grid column
+ * never grows past its share, so long content scrolls or wraps inside it. The layout's root region
+ * tells its elements they sit at the root level, where page areas may leave the tree for their
+ * page-host targets.
  */
 
 type Props = {
     region: ILayoutRegion;
     slotMap: Map<string, React.ReactNode>;
+    /** This is the layout's root region (only `Layout` sets it). */
+    root?: boolean;
 };
 
-export default function LayoutRegion({ region, slotMap }: Props) {
+export default function LayoutRegion({ region, slotMap, root }: Props) {
     const gap = getGap(region.gap);
     const isGrid = region.layout === 'grid';
 
@@ -27,7 +31,7 @@ export default function LayoutRegion({ region, slotMap }: Props) {
             }}>
                 <HtmlComment text={`REGION: grid ${region.columns.length} col(s)`} />
                 {(region.elements ?? []).map((element, idx) => (
-                    <LayoutElement key={idx} element={element} slotMap={slotMap} />
+                    <LayoutElement key={idx} element={element} slotMap={slotMap} atRoot={root} />
                 ))}
             </Box>
         );
@@ -37,7 +41,7 @@ export default function LayoutRegion({ region, slotMap }: Props) {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap }}>
             <HtmlComment text={`REGION: ${region.layout ?? 'flex'}`} />
             {(region.elements ?? []).map((element, idx) => (
-                <LayoutElement key={idx} element={element} slotMap={slotMap} />
+                <LayoutElement key={idx} element={element} slotMap={slotMap} atRoot={root} />
             ))}
         </Box>
     );

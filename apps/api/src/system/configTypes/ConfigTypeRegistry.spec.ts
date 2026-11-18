@@ -601,7 +601,7 @@ describe('ConfigTypeRegistry', () => {
         const values = { _hid: `Layout.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'parcel', label: 'Parcel', root, template: true, deleted: true } as unknown as IValues;
         const params = registry.toParams('layout', values, 'safety');
         expect(params.root).toBe(root);
-        expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'root']);
+        expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'root', 'sidebarRail']);
         // Looked up in LayoutService's loaded layouts; its slot reloads through LayoutService, not the step handed for it.
         const layout = { _hid: `Layout.${HEX}` } as unknown as ReturnType<LayoutService['getLayoutById']>;
         const lookup = jest.spyOn(LayoutService.getInstance(), 'getLayoutById').mockImplementation((hid) => (hid === `Layout.${HEX}` ? layout : undefined));

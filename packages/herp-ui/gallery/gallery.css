@@ -1,0 +1,22 @@
+/**
+ * @file Global stylesheet of the herp-ui gallery page: the "Material Icons" @font-face the Icon
+ * component expects from its consumer (the font file comes from apps/web/static, Vite's publicDir
+ * here), and the page base — no body margin, herp font, surface and text colour of the theme on
+ * <html>. Unlayered like any app stylesheet; the kit's own styles live in its cascade layers.
+ */
+@font-face {
+    font-family: "Material Icons";
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url("/MaterialIcons-Regular.ttf") format("truetype");
+}
+
+body {
+    margin: 0;
+    font-family: var(--herp-font-sans);
+    font-size: var(--herp-text-body-size);
+    line-height: var(--herp-text-body-line-height);
+    background-color: var(--herp-color-surface);
+    color: var(--herp-color-text);
+}

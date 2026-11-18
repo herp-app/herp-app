@@ -1,11 +1,18 @@
 /**
- * @file Handles the rendering of one hierarchical layer of fields
+ * @file Handles the rendering of one hierarchical layer of fields: one FieldDisplay per schema
+ * field, laid out by the layer's layout (or stacked without one) as a display host, so a placement's
+ * read widget (`displayWidget`) wins over its `widget`. Field design and label placement reach the
+ * fields through the field presentation cascade (host `FieldPresentationBoundary`, slot and placement
+ * `FieldPresentationProvider`s, read with `useFieldPresentation`). Each field
+ * reports whether its value is empty (`isEmptyValue`), so a top-level layer that hides empty fields
+ * can drop them; nested layers never hide.
  */
 
 import React from "react";
-import Layout from "../layout/Layout";
+import Layout, { type ILayoutHostElement } from "../layout/Layout";
 import FieldDisplay from "../fields/FieldDisplay";
 import { get } from "lodash";
+import isEmptyValue from "../../utils/isEmptyValue";
 import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
 
 type Props = {
@@ -18,24 +25,31 @@ type Props = {
     layouts?: LayoutField;
     path?: FieldPath;
     values: IValues;
+    /** Display config handed to every field of this layer — from nested widget
+     *  callers (document/block widgets forward their own). Host defaults do NOT
+     *  travel here; they come from the host's FieldPresentationBoundary. */
     display?: IFieldsDisplayDefaultConfiguration;
     /** Code-only slot overrides forwarded to the Layout renderer (already
      *  resolved to nodes for this record). */
     slotOverrides?: Record<string, React.ReactNode>;
+    /** Hide the empty fields of this layer (only the display page's top-level layer gets it;
+     *  nested layers rendered by document/block widgets never pass it). */
+    hideEmptyFields?: boolean;
 }
 
 
 export default function DisplayFieldsLayer (props: Props) {
-    const {schema, layouts, values, display, slotOverrides} = props;
+    const {schema, layouts, values, display, slotOverrides, hideEmptyFields} = props;
     const path = props.path ? props.path : [];
 
-    const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
+    const fields: Array<ILayoutHostElement> = [];
 
     Object.entries(schema).forEach(([fieldName, field]) => {
+        const value = get(values, [...path, fieldName]);
         const fieldElement = <FieldDisplay
             key={[...path, fieldName].join(".")}
             widget={field.defaultDisplayWidget}
-            value={get(values, [...path, fieldName])}
+            value={value}
             display={{_hid: "", ...(display ? display : {})}}
             field={field}
         />;
@@ -45,12 +59,15 @@ export default function DisplayFieldsLayer (props: Props) {
             hid: field._hid,
             key: [...path, fieldName].join("."),
             component,
+            empty: isEmptyValue(field, value),
         });
     });
 
     return <>
-        {layouts && <Layout configuration={layouts} elements={fields} slotOverrides={slotOverrides} />}
-        {!layouts && fields.map(field => field.component)}
+        {/* Without a layout the fields stack; a layer hiding empty fields still goes through the
+            dispatcher, whose layout-less branch drops them. */}
+        {(layouts || hideEmptyFields) && <Layout configuration={layouts ?? []} elements={fields} slotOverrides={slotOverrides} host="display" hideEmpty={hideEmptyFields} />}
+        {!layouts && !hideEmptyFields && fields.map(field => field.component)}
     </>
 
 }

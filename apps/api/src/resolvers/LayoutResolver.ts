@@ -12,13 +12,14 @@ import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
-import { fieldsetSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
+import { fieldsetSettingsSchema, pageAreaSettingsSchema, sidebarRailSettingsSchema, slotSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
 
 /**
  * @file Resolver of layouts and embedded layouts: lists, reads, creates and updates them and
  * serves their schemas, behind the layout permissions; what a user reads, its `_label` included,
  * goes through the user's read mask. A populated menu keeps its workflow arm's target as a bare
- * hid (MENU_POPULATE_EXCLUSIONS).
+ * hid (MENU_POPULATE_EXCLUSIONS). It also serves the per-element settings schemas (fieldset, wrapper,
+ * page area, slot) the layout designer's settings forms build from.
  */
 
 
@@ -208,12 +209,18 @@ class LayoutResolver {
      * Per-element-type settings schemas for the layout designer. Each is a
      * standalone field schema (widgets populated) so the designer's settings
      * <Form> builds itself from the backend definition instead of hand-coded
-     * controls. Currently the merged `fieldset` element (props minus region).
+     * controls: the merged `fieldset` element and the `wrapper` (props minus
+     * region), the `pageArea` (props minus region and the palette-fixed area),
+     * the structural `slot`'s presentation keys, and the layout's `sidebarRail`
+     * (enabled, sections).
      */
-    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema }> {
+    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema; pageArea: ISchema; slot: ISchema; sidebarRail: ISchema }> {
         return {
             fieldset: await populateSchemaWidgets(fieldsetSettingsSchema()),
             wrapper: await populateSchemaWidgets(wrapperSettingsSchema()),
+            pageArea: await populateSchemaWidgets(pageAreaSettingsSchema()),
+            slot: await populateSchemaWidgets(slotSettingsSchema()),
+            sidebarRail: await populateSchemaWidgets(sidebarRailSettingsSchema()),
         };
     }
 }

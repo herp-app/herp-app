@@ -1,0 +1,112 @@
+/**
+ * @file Styles of the herp-ui Checkbox: an 18px box with a 1px control border and 4px corners inside
+ * a 32px round hit area that tints on hover; ticked or indeterminate (`data-checked`,
+ * `data-indeterminate`, Base UI) it fills with the readable blue and the check shows in the surface
+ * colour. `data-shape="round"`: a ring that, ticked, keeps its ground and shows a blue dot. The label
+ * sits to the right in body text; disabled dims both.
+ */
+@layer herp.components {
+    .root {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        margin: 0;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+        cursor: pointer;
+    }
+
+    .root[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .hitArea {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-row);
+        height: var(--herp-size-row);
+        border-radius: var(--herp-radius-round);
+    }
+
+    @media (hover: hover) {
+        .root:not([data-disabled]):hover .hitArea {
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .box {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-checkbox);
+        height: var(--herp-size-checkbox);
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--herp-color-border-control);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        color: var(--herp-color-surface);
+        transition: background-color 120ms ease-out, border-color 120ms ease-out;
+    }
+
+    .box[data-checked],
+    .box[data-indeterminate] {
+        border-color: var(--herp-color-primary-text);
+        background-color: var(--herp-color-primary-text);
+    }
+
+    .box[data-disabled] {
+        border-color: var(--herp-color-text-disabled);
+    }
+
+    .box[data-disabled][data-checked],
+    .box[data-disabled][data-indeterminate] {
+        background-color: var(--herp-color-text-disabled);
+    }
+
+    .box:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .indicator {
+        display: inline-flex;
+    }
+
+    .root[data-shape="round"] .box {
+        border-radius: var(--herp-radius-round);
+    }
+
+    .root[data-shape="round"] .box[data-checked] {
+        background-color: var(--herp-color-surface);
+    }
+
+    .dot {
+        width: var(--herp-space-1);
+        height: var(--herp-space-1);
+        border-radius: var(--herp-radius-round);
+        background-color: var(--herp-color-primary-text);
+    }
+
+    .root[data-disabled] .dot {
+        background-color: var(--herp-color-text-disabled);
+    }
+
+    .label {
+        min-width: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .box {
+            transition: none;
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget, IValues, IFieldReference } from 'herp-types';
-import { Typography, Skeleton } from '@mui/material';
+import { Skeleton, Text } from 'herp-ui';
 import { useEffect, useMemo, useState } from 'react';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -25,7 +25,7 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
     const { value, field, display, widget } = props;
     const [reference, setReference] = useState<IValues | undefined>(typeof value === 'string' ? undefined : value);
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
     // This widget has no template of its own, so the referenced entity's
     // `defaultReferenceLabel` is the only one — its reference chains decide
@@ -63,7 +63,7 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
     // The stored reference points to a record that no longer exists (404):
     // say so in place instead of showing the loading skeleton forever.
     if (value && !reference && isNotFoundError(contentError)) {
-        return <Typography variant={effectiveVariant} color="warning.main"><T>The referenced record no longer exists.</T></Typography>;
+        return <Text variant={effectiveVariant} color="warning"><T>The referenced record no longer exists.</T></Text>;
     }
 
     if (value && !reference) {
@@ -79,9 +79,9 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {String(referenceLabel)}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

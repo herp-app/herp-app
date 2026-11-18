@@ -578,7 +578,7 @@ export default function MenuQuickCreate({
                                     onChange={(_, v) => setActionKindState(v as ActionKind)}
                                     sx={{ mb: 1 }}
                                 >
-                                    <FormControlLabel value="link" control={<Radio size="small" />} label={t('Open')} />
+                                    <FormControlLabel value="link" control={<Radio size="small" />} label={t('Open page')} />
                                     <FormControlLabel value="edit" control={<Radio size="small" />} label={t('Edit')} />
                                     <FormControlLabel value="display" control={<Radio size="small" />} label={t('Display')} />
                                     <FormControlLabel value="delete" control={<Radio size="small" />} label={t('Delete')} />

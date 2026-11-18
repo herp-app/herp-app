@@ -1,0 +1,11 @@
+/**
+ * @file Styles of the user reference display: the small avatar and the name in one line.
+ */
+
+.user {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    max-width: 100%;
+    vertical-align: middle;
+}

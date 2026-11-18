@@ -1,16 +1,17 @@
 import type { ILayoutTabsData } from 'herp-types';
 import React from 'react';
 import { LayoutTabsRaw } from '../layout/components/LayoutTabs';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from './LayoutFormInfoContext';
+import { useAtomValue } from 'jotai';
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, useForwardToParent } from './LayoutFormInfoContext';
 import LayoutRegion from './LayoutRegion';
 
 /**
- * @file The tabs element of a layout. Each tab renders its region in its own form-info scope, and
- * passes its id, label and icon and the tabs' `defaultTab` on to the plain tabs. All tabs stay
- * mounted, so a field in a closed tab still tells the container around the tabs its path, and an
- * outer error badge counts it. A layout made in code can set `onlyActivePanel`, then only the open
- * tab is mounted.
+ * @file The tabs layout element: one container scope per tab panel (forwarding its field paths and
+ * empty-field marks to the enclosing container) with the source's per-tab badge on top of the
+ * panel. Each tab passes its id, label and icon and the tabs' `defaultTab` on to the plain tabs.
+ * All tabs stay mounted, so a field in a closed tab still tells the container around the tabs its
+ * path, and an outer error badge counts it. A layout made in code can set `onlyActivePanel`, then
+ * only the open tab is mounted.
  */
 
 type Props = {
@@ -19,7 +20,7 @@ type Props = {
 };
 
 export default function LayoutTabs({ data, slotMap }: Props) {
-    const parentAddPath = useSetAtom(addPathAtom);
+    const forwardToParent = useForwardToParent();
     const tabs = data.props.tabs;
 
     return (
@@ -32,9 +33,7 @@ export default function LayoutTabs({ data, slotMap }: Props) {
                 label: tab.label,
                 icon: tab.icon,
                 children: (
-                    <FormLayoutFormInfoProvider onDispatch={(action) => {
-                        if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
-                    }}>
+                    <FormLayoutFormInfoProvider onDispatch={forwardToParent}>
                         <TabBadgeSlot />
                         <LayoutRegion region={tab.region} slotMap={slotMap} />
                     </FormLayoutFormInfoProvider>

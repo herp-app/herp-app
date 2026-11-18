@@ -1,5 +1,6 @@
-import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
+import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldWidget, IFormFieldState, IFormState, ISchema, WidgetLabelPlacement } from "herp-types";
 import { FormValidationModes } from "herp-types";
+import { resolveLabelPlacement } from "herp-types/utils";
 import type { IFormOverrides } from "../FormInterfaces";
 import React, { useCallback, useContext, useMemo } from "react";
 import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";
@@ -17,15 +18,24 @@ import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../../
 import resolveDataInputScope from "../../fields/dataInputField/resolveDataInputScope";
 import { isFieldInputDisabled } from "../../fields/FieldUtils";
 import { FieldReadOnlyContext } from "./FieldReadOnlyContext";
+import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "../../fields/fieldPresentation";
+import { FieldLabelRow } from "../../fields/FieldLabelRow";
+import { useT } from "../../translation/Translation";
 
 /**
- * @file Renders one form field. It reads the field state from the form, picks
- * the input widget and wraps it for data input when needed. Inside a designer
- * it shows unsaved field and widget edits live.
+ * @file A form field: reads the field state from the form, picks the input widget (placement
+ * override, field default, field-type default, multiple/user special cases, app widget types, path
+ * overrides), wraps it for data input when needed, and places its label — on top (the widget's own
+ * label) or in a left label column (`FieldLabelRow`, the widget hides its own label), resolved like
+ * display fields: instance setting > widget type default (static on the component) > container
+ * proposal > system default. In a `strip` wrapper the inputs are compact (the wrapper draws the
+ * cells). Components without the static cannot hide their
+ * own label and always keep `top`, even against an instance setting. Inside a designer it shows
+ * unsaved field and widget edits live.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
+type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean; labelPlacement?: WidgetLabelPlacement };
 
 type Props = {
     fieldName: string;
@@ -122,6 +132,9 @@ type PropsRenderer = {
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const formActions = useFormActions();
     const addPath = useSetAtom(addPathAtom);
+    // Presentation cascade (read before the defensive early return below).
+    const { fieldDesign, labelProposal } = useFieldPresentation();
+    const t = useT();
     // Pull the live widget too — config edits via WidgetConfigurator push an
     // `inputWidget:update`, and we want them visible in the canvas preview
     // without a save round-trip.
@@ -297,18 +310,35 @@ type PropsRenderer = {
 
     const useWrapper = dataInputEnabled && !InputWidgetComponent.hasDataInput;
 
+    // Label placement: an input component without the static cannot hide its own label, so it
+    // keeps `top` whatever its instance setting says (else the label would show twice).
+    const labelPlacement = InputWidgetComponent.labelPlacement === undefined
+        ? "top"
+        : resolveLabelPlacement({
+            instance: toLabelPlacement(effectiveWidget?.configuration?.labelPlacement),
+            type: InputWidgetComponent.labelPlacement,
+            proposal: labelProposal,
+        });
+    const externalLabel = labelPlacement === "left";
+
     // `data-field-path` marks the rendered field for tools that let the user point at a field
     // (an app widget's pick mode): the path is unique per instance, the field hid is not.
     // The fields a read-only container holds are read-only too.
     const subtreeReadOnly = isFieldInputDisabled(field, fieldFormConfiguration);
 
+    const body = useWrapper
+        ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope} dynamicContent={dynamicContent}>
+            {inputWidget}
+        </DataInputWrapper>
+        : inputWidget;
+
+    // Nested fields (document/multiple items) never inherit this field's label placement.
     return <FieldReadOnlyContext.Provider value={subtreeReadOnly}><Box data-field-path={path.join(".")}>
-        {useWrapper
-            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope} dynamicContent={dynamicContent}>
-                {inputWidget}
-            </DataInputWrapper>
-            : inputWidget
-        }
+        <FieldPresentationScope labelPlacement={labelPlacement} externalLabel={externalLabel}>
+            {externalLabel
+                ? <FieldLabelRow mode="edit" label={t(field.label)} required={!field.optional} htmlFor={getHid(field._hid)}>{body}</FieldLabelRow>
+                : body}
+        </FieldPresentationScope>
         {debugging}
     </Box></FieldReadOnlyContext.Provider>
 })

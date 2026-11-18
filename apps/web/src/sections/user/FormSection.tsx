@@ -33,16 +33,20 @@ import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { getEntityFormOverrides } from "./entityFormOverrides";
 import { useRevealOnce } from "../../components/forms/SensitiveValueRevealDialog";
 import { recordCapabilities, useReadOnlyFields } from "../../components/forms/readOnlyFields";
+import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
 import { useEmbeddedSection } from "../../ui/section/EmbeddedSection";
 import { refetchSettled } from "../../utils/refetchSettled";
 
 /**
  * @file The form page of a menu: create or edit a record with the form's layout, save, "Save &
- * Back", the form's own actions, prefill, out-of-sync reload and read-only states. Embedded in
- * another page (a list + detail pane) it leaves "Save & Back" out — back would leave that page.
- * The reload after a save waits for a fetch that really finished, also when a live refresh
- * cancels it, so the form re-seeds from the saved values. A save goes to the bundle name of the
- * entity (`contentPathOf`), so the page shows the form once that name is known.
+ * Back", the form's own actions, prefill, out-of-sync reload and read-only states (a record the
+ * user may not update in its current state is greyed out). Embedded in another page (a list +
+ * detail pane) it leaves "Save & Back" out — back would leave that page. The reload after a save
+ * waits for a fetch that really finished, also when a live refresh cancels it, so the form re-seeds
+ * from the saved values. A save goes to the bundle name of the entity (`contentPathOf`), so the
+ * page shows the form once that name is known. The page header offers the layout's page areas
+ * their targets (header media and meta), and the layout's sidebar rail sits right of the whole
+ * page; all disabled together with the form when the record may not be updated.
  */
 
 /** The answer of the api to a value the schema refuses. */
@@ -219,6 +223,9 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const updateForbidden = !!contentId
         && recordCapabilities(loadedValues)?.update === false;
     const readonlyReason = t("You don't have permission to update this record in its current state.");
+    // Targets of the layout's page areas; a portalled page area is disabled with the form.
+    const pageHost = usePageHostTargets({ disabled: updateForbidden });
+    const { targets: pageTargets, headerMedia, headerMeta, sidebarRail } = pageHost;
 
     // A record the user may update can still hold fields they may only read (`_can.readOnlyFields`:
     // a role's field-level update deny, or the profile fields only on their own user record).
@@ -247,7 +254,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             loading={saving}
             loadingPosition="start"
         >
-            {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
+            {isOutOfSync ? t("Reload required") : t("Save")}
         </LoadingButton>
             </span>
         </Tooltip>
@@ -305,11 +312,13 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     });
 
     return (
-        <Section>
+        <Section rail={sidebarRail}>
             <SectionHeader
                 title={headerTitle}
                 subtitle={form.description ? t(form.description) : undefined}
                 actions={<>{headerActionNodes}</>}
+                avatar={headerMedia}
+                meta={headerMeta}
             />
            <SectionContent>
 
@@ -322,7 +331,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             {!loadError && (!configuration || !contentPath || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
 
             {/* DISPLAY FORM */}
-            {configuration && contentPath && ((contentId && loadedValues) || contentId === undefined) && <div>
+            {configuration && contentPath && ((contentId && loadedValues) || contentId === undefined) && <PageAreaTargetProvider value={pageTargets}><div>
                     {updateForbidden && (
                         <Alert severity="info" sx={{ mb: 2 }}>{readonlyReason}</Alert>
                     )}
@@ -439,7 +448,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         resetSignal={resetSignal}
                     />
                     </fieldset>
-            </div>}
+            </div></PageAreaTargetProvider>}
             </SectionContent>
             {revealDialog}
         </Section>

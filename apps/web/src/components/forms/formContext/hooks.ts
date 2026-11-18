@@ -14,7 +14,14 @@ import {
     presenceAtom,
     FormInstanceContext,
 } from './atoms';
-import { collectAllFields } from './internalHelpers';
+import { collectAllFields, isFieldDirty } from './internalHelpers';
+
+/**
+ * @file Read hooks of the form state: the form instance, single field states (the typing hot path),
+ * field paths, aggregates (all fields, error and dirty counts) and slices
+ * of the form meta. Each hook subscribes as narrowly as it can, so a keystroke re-renders only what
+ * it changes.
+ */
 
 /** Returns the active form's instance ID, or null if no FormProvider is in scope. */
 export function useFormId(): FormId | null {
@@ -56,7 +63,7 @@ export function useFormFieldPaths(): string[] {
 
 /** Aggregates all current field states into a single record. Re-renders on any
  *  field change -- only use for consumers that genuinely need all fields (save,
- *  window-close guard, collaboration edits display). */
+ *  collaboration edits display). */
 export function useFormAllFields(): Record<string, IFormFieldState> {
     const formId = useFormId();
     const aggAtom = useMemo(
@@ -80,6 +87,28 @@ export function useFormErrorCount(fieldPaths: string[]): number {
             for (const path of paths) {
                 const state = get(fieldStateAtomFamily(fieldKey(formId, path)));
                 if (state?.error && !state.excluded) count++;
+            }
+            return count;
+        });
+    }, [formId, pathsKey]);
+    return useAtomValue(countAtom);
+}
+
+/** Number of fields holding an unsaved change (`isFieldDirty`) among `fieldPaths`, or among all
+ *  registered fields when omitted. A selector: the consumer re-renders only when the count
+ *  changes, never on a keystroke that keeps it. */
+export function useFormDirtyCount(fieldPaths?: string[]): number {
+    const formId = useFormId();
+    const pathsKey = fieldPaths ? fieldPaths.join('\u0000') : undefined;
+    const countAtom = useMemo(() => {
+        const fixedPaths = pathsKey === undefined ? undefined : pathsKey ? pathsKey.split('\u0000') : [];
+        return atom((get) => {
+            if (!formId) return 0;
+            const paths = fixedPaths ?? get(fieldPathsAtom)[formId] ?? [];
+            let count = 0;
+            for (const path of paths) {
+                const state = get(fieldStateAtomFamily(fieldKey(formId, path)));
+                if (state && isFieldDirty(state)) count++;
             }
             return count;
         });

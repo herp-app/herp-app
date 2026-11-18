@@ -1,6 +1,6 @@
 import type { IMenu } from "herp-types";
 import { describe, it, expect } from "vitest";
-import { isDirectChildMenu } from "./menuHierarchy";
+import { isChildOfMenu, isDirectChildMenu } from "./menuHierarchy";
 
 /**
  * @file Unit tests of isDirectChildMenu: a menu is a direct child of another one whether its `parent`
@@ -28,5 +28,30 @@ describe("isDirectChildMenu", () => {
 
         expect(isDirectChildMenu(menu(SHOW, populatedParent), TABLE)).toBe(true);
         expect(isDirectChildMenu(menu(SHOW, populatedParent), OTHER)).toBe(false);
+    });
+});
+
+describe("isChildOfMenu", () => {
+    const VIEW = "View.6aeb5735d61126e20f69a228";
+    const GENERAL = "Menu.6aeb5735015b79f6d00a9502";
+    const listMenu = (hid: string, view: string): IMenu => ({
+        ...menu(hid), action: { _hid: "", link: { _hid: view, type: "view", bundle: "b", name: "n" } },
+    });
+
+    it("accepts a direct child", () => {
+        expect(isChildOfMenu(menu(SHOW, TABLE), TABLE, [])).toBe(true);
+    });
+
+    it("accepts a child of another menu showing the same list", () => {
+        const all = [listMenu(TABLE, VIEW), listMenu(GENERAL, VIEW), menu(SHOW, TABLE)];
+
+        expect(isChildOfMenu(menu(SHOW, TABLE), GENERAL, all)).toBe(true);
+    });
+
+    it("rejects a child of a menu showing another list", () => {
+        const all = [listMenu(TABLE, VIEW), listMenu(OTHER, "View.6aeb5735d61126e20f69a229"), menu(SHOW, TABLE)];
+
+        expect(isChildOfMenu(menu(SHOW, TABLE), OTHER, all)).toBe(false);
+        expect(isChildOfMenu(menu(SHOW), OTHER, all)).toBe(false);
     });
 });

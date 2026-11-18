@@ -1,7 +1,7 @@
 import type { FieldPath, IField, IFieldEnumeration, IFieldMultiple, ISchema, LayoutField } from "herp-types";
 import type React from "react";
 import { vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "../../../test/util/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "../../../test/util/test-utils";
 import FieldEnumerationDefault from "../fields/inputWidgets/enumeration/FieldEnumerationDefault";
 import FieldMultipleEnumerationTags from "../fields/inputWidgets/enumeration/FieldMultipleEnumerationTags";
 import FieldStringDefault from "../fields/inputWidgets/string/FieldStringDefault";
@@ -243,17 +243,27 @@ describe("the widgets of read-only fields", () => {
         expect(screen.getByTestId("DataObjectIcon").closest("button")?.disabled).toBe(false);
     });
 
-    it("keeps a read-only enumeration select closed", () => {
+    it("keeps a read-only enumeration select closed", async () => {
+        // The herp-ui Select (Base UI) opens on a full press, not on mousedown alone as MUI did.
+        const press = async (element: HTMLElement): Promise<void> => {
+            await act(async () => {
+                fireEvent.pointerDown(element);
+                fireEvent.mouseDown(element);
+                fireEvent.pointerUp(element);
+                fireEvent.mouseUp(element);
+                fireEvent.click(element);
+            });
+        };
         const language = enumeration("language", 3);
         const props = inputProps<EnumerationProps>(readOnly(language), "k0");
         const { unmount } = render(<FieldEnumerationDefault {...props} />);
-        fireEvent.mouseDown(screen.getByRole("combobox"));
+        await press(screen.getByRole("combobox"));
         expect(screen.queryByRole("listbox")).toBeNull();
         expect(props.onChange).not.toHaveBeenCalled();
         unmount();
 
         render(<FieldEnumerationDefault {...inputProps<EnumerationProps>(language, "k0")} />);
-        fireEvent.mouseDown(screen.getByRole("combobox"));
+        await press(screen.getByRole("combobox"));
         expect(screen.getByRole("listbox")).toBeTruthy();
     });
 
@@ -269,13 +279,15 @@ describe("the widgets of read-only fields", () => {
 
     it("offers no tag to delete on a read-only tags field", () => {
         const userType = field("userType", { fieldType: "multiple", items: enumeration("item", 3) } as Partial<IField>) as IFieldMultiple;
+        // herp-ui Autocomplete: each chosen value is a chip; a writable one has a named remove button.
+        const removeButtons = (root: HTMLElement) => root.querySelectorAll("[aria-label^='Remove']");
         const { container, unmount } = render(<FieldMultipleEnumerationTags {...inputProps<TagsProps>(readOnly(userType), ["k0", "k2"])} />);
-        expect(container.querySelectorAll(".MuiChip-root")).toHaveLength(2);
-        expect(container.querySelector(".MuiChip-deleteIcon")).toBeNull();
+        expect(container.querySelectorAll("[data-variant][data-size='small']")).toHaveLength(2);
+        expect(removeButtons(container)).toHaveLength(0);
         expect((screen.getByRole("combobox") as HTMLInputElement).disabled).toBe(true);
         unmount();
 
         const writable = render(<FieldMultipleEnumerationTags {...inputProps<TagsProps>(userType, ["k0", "k2"])} />);
-        expect(writable.container.querySelectorAll(".MuiChip-deleteIcon")).toHaveLength(2);
+        expect(removeButtons(writable.container)).toHaveLength(2);
     });
 });

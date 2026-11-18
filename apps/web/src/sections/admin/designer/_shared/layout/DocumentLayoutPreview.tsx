@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IField, IFieldWidget, ILayout, ILayoutCondition, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues } from 'herp-types';
+import type { FieldDesignMode, IField, IFieldWidget, ILayout, ILayoutCondition, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues, LabelPlacement } from 'herp-types';
 import { Box, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
@@ -47,7 +47,8 @@ import { asSlotElementBlock } from '../../../../../components/layout/elementUtil
  *
  * Reusing the formDesigner palette/chip/sidebar pieces directly keeps both
  * surfaces visually + behaviourally identical: drag-from-palette, click-to-
- * select, layout-element placement, advanced-mode toggle, etc.
+ * select, layout-element placement, advanced-mode toggle, etc. Page areas are
+ * left out of the palette: a widget's embedded layout is never a page.
  *
  * Wire format the host (e.g. WidgetConfigurator) commits back via
  * `onSlotsChange`:
@@ -203,7 +204,7 @@ export default function DocumentLayoutPreview({
     // `slot.element` may be a Block (post-migration) or a legacy hid string;
     // `asSlotElementBlock` normalizes both. Widget configs only carry `field`
     // and `embeddedLayout` placements today.
-    const widgetSlots = useMemo<Array<{ slotId: string; element: string; fieldDesign?: FieldDesignMode; condition?: ILayoutCondition; widget?: string }>>(() => {
+    const widgetSlots = useMemo<Array<{ slotId: string; element: string; fieldDesign?: FieldDesignMode; labelPlacement?: LabelPlacement; condition?: ILayoutCondition; widget?: string }>>(() => {
         const cfg = widget?.configuration as { layout?: { slots?: Array<ILayoutSlotMapping> } } | undefined;
         const raw = cfg?.layout?.slots ?? [];
         return raw
@@ -216,13 +217,14 @@ export default function DocumentLayoutPreview({
                     : ref
                         ? getHid(ref as Parameters<typeof getHid>[0])
                         : '';
-                // Carry the per-placement overrides so field-design / visibility
+                // Carry the per-placement overrides so field-design / label placement / visibility
                 // (and any widget override) survive the round-trip into placer
                 // state and back out through DocumentLayoutSync.
                 return {
                     slotId: String(s.slotId),
                     element,
                     fieldDesign: s.fieldDesign ?? undefined,
+                    labelPlacement: s.labelPlacement ?? undefined,
                     condition: s.condition ?? undefined,
                     widget: typeof s.widget === 'string' ? s.widget : undefined,
                 };
@@ -243,6 +245,7 @@ export default function DocumentLayoutPreview({
                 ...(sub?.name ? { fieldName: sub.name } : {}),
                 label: sub?.label,
                 ...(slot.fieldDesign ? { fieldDesign: slot.fieldDesign } : {}),
+                ...(slot.labelPlacement ? { labelPlacement: slot.labelPlacement } : {}),
                 ...(slot.condition ? { condition: slot.condition } : {}),
                 ...(slot.widget ? { widget: slot.widget } : {}),
             });
@@ -561,7 +564,7 @@ function DocumentLayoutEditor({
                         )}
                         {tab === 'layout' && editable && (
                             <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                                <LayoutPaletteItems />
+                                <LayoutPaletteItems allowPageAreas={false} />
                             </Box>
                         )}
                         {tab === 'layout' && !editable && (
@@ -593,7 +596,7 @@ function DocumentLayoutEditor({
                 <Box sx={{ display: 'flex', flexGrow: 1, minWidth: 0 }}>
                     <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                         <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                            <LayoutDesignerCanvas />
+                            <LayoutDesignerCanvas sidebarRail={false} />
                         </Box>
                     </Box>
 
@@ -635,13 +638,14 @@ function DocumentLayoutSync({
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
                 // Persist the per-placement overrides alongside the element so
-                // field-design / visibility (and widget) aren't dropped on save.
+                // field-design / label placement / visibility (and widget) aren't dropped on save.
                 // Unset ones go as null, never omitted (see ILayoutSlotMapping):
                 // the API keeps an omitted key's previous value per array index.
                 out.push({
                     slotId,
                     element: el.element,
                     fieldDesign: el.fieldDesign ?? null,
+                    labelPlacement: el.labelPlacement ?? null,
                     condition: el.condition ?? null,
                     widget: el.widget ?? null,
                 });

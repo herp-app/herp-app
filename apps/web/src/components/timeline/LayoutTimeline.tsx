@@ -1,8 +1,8 @@
 import type { IEntity, IMenu, ISchema, ITimeline, ITimelineEntry, IValues } from "herp-types";
-import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { Box, Button, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
+import { ActivityGroup, Button, Icon, Skeleton, Text } from "herp-ui";
 import T from "../translation/Translation";
 import MenuAction from "../menus/MenuAction";
 import useResolvedMenus from "../menus/useResolvedMenus";
@@ -10,7 +10,7 @@ import useConfiguration from "../../utils/useConfiguration";
 import { getHid, isHidOrTempId } from "../../utils/helper";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { useT } from "../translation/Translation";
-import { useTimeline, useHostRecordHid } from "./useTimeline";
+import { timelineCountKey, useTimeline, useHostRecordHid } from "./useTimeline";
 import { resolveChangeField, type ResolveChangeField } from "./fieldChanges";
 import TimelineEntry from "./TimelineRows";
 import CommentInput from "./CommentInput";
@@ -18,17 +18,18 @@ import TimelineSettings from "./TimelineSettings";
 import { timelineOrderAtom } from "../../app/AppContext";
 import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 import useBundleDirectory from "../../utils/useBundleDirectory";
+import styles from "./LayoutTimeline.module.css";
 
 /**
  * @file The timeline layout element: the aggregated, collapsible activity feed of the host record
- * with its composer and the timeline's actions (acting on the host record), and the listeners that
- * keep it live.
+ * on herp-ui (ActivityGroup per month, ActivityItems, the board's look), with its composer and the
+ * timeline's actions (acting on the host record), and the listeners that keep it live (each update
+ * of the feed also refreshes the timeline's event count of the sidebar rail).
  */
 
 /**
  * LayoutTimeline — aggregated activity feed for the open content document,
- * rendered GitHub-style: a vertical rail on the left; comments as cards,
- * changes inline (no card). Config + parent come from the host record (form or
+ * grouped by month; each entry an icon of its kind, its text, who and when. Config + parent come from the host record (form or
  * display), like LayoutEmbedded. Plug-in entries render through their source's
  * configured Display (author-controlled appearance).
  */
@@ -52,7 +53,14 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     );
     const config = configOverride ?? fetchedConfig;
     // Skip the network feed when a preview feed is supplied.
-    const { data: fetchedFeed, isLoading, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useTimeline(configurationId, !feedOverride);
+    const { data: fetchedFeed, isLoading, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, dataUpdatedAt } = useTimeline(configurationId, !feedOverride);
+    // Every update of the feed (also one by a plug-in source's change) refreshes the timeline's
+    // event count, which the sidebar rail shows on the section holding this timeline.
+    const queryClient = useQueryClient();
+    useEffect(() => {
+        if (!dataUpdatedAt || feedOverride) return;
+        queryClient.invalidateQueries({ queryKey: timelineCountKey(configurationId, parentHid) });
+    }, [dataUpdatedAt, feedOverride, queryClient, configurationId, parentHid]);
     // Flatten the loaded pages (each newest-first, older pages appended).
     const fetchedEntries = fetchedFeed ? fetchedFeed.pages.flatMap((p) => p.data) : [];
     const feedEntries = feedOverride ?? fetchedEntries;
@@ -112,18 +120,18 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
         <>
             <TimelineActions actions={config?.actions} item={{ _hid: parentHid } as IValues} />
             {commentsEnabled && (
-                <Box sx={{ mt: 1.5, pl: 5 }}>
+                <div className={styles.composer}>
                     <CommentInput parentHid={parentHid} onPosted={() => refetch()} />
-                </Box>
+                </div>
             )}
         </>
     );
 
     return (
-        <Box sx={{ width: "100%" }}>
-            <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+        <div className={styles.root}>
+            <div className={styles.settings}>
                 <TimelineSettings />
-            </Box>
+            </div>
             {/* Plug-in records are separate documents — their content events carry
                 their own hid, not the parent's, so the parent-scoped listener above
                 misses them. One listener per plug-in source refetches on changes to
@@ -133,46 +141,72 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
             ))}
 
             {isLoading && !fetchedFeed && (
-                <Stack spacing={1}>
-                    {[0, 1, 2].map((i) => <Skeleton key={i} variant="rectangular" height={40} />)}
-                </Stack>
+                <div className={styles.loading}>
+                    {[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={40} />)}
+                </div>
             )}
 
             {!isLoading && entries.length === 0 && <TimelineEmpty />}
 
             {newestFirst && composer}
 
-            {entries.length > 0 && (
-                <TimelineRail>
-                    {/* The "load older" cut belongs at the end the oldest entries
-                        are on: above them when reading oldest-first, below them
-                        when reading newest-first. */}
-                    {!feedOverride && hasNextPage && !newestFirst && (
-                        <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
-                    )}
-                    {items.map((item) => (
-                        "collapsed" in item
-                            ? <CollapsedGroup
-                                key={`collapsed:${item.collapsed[0]?.source}:${item.collapsed[0]?.hid}`}
-                                entries={item.collapsed}
-                                label={sourceLabel(item.collapsed[0]?.source ?? "")}
-                                config={config}
-                                resolveChange={resolveChange}
-                              />
-                            : <TimelineEntry key={`${item.entry.source}:${item.entry.hid}`} entry={item.entry} config={config} resolveChange={resolveChange} />
-                    ))}
-                    {!feedOverride && hasNextPage && newestFirst && (
-                        <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
-                    )}
-                </TimelineRail>
-            )}
+            {entries.length > 0 && <>
+                {/* The "load older" cut belongs at the end the oldest entries
+                    are on: above them when reading oldest-first, below them
+                    when reading newest-first. */}
+                {!feedOverride && hasNextPage && !newestFirst && (
+                    <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
+                )}
+                {monthGroups(items).map((group) => (
+                    <ActivityGroup key={group.key} label={group.label}>
+                        {group.items.map((item) => (
+                            "collapsed" in item
+                                ? <CollapsedGroup
+                                    key={`collapsed:${item.collapsed[0]?.source}:${item.collapsed[0]?.hid}`}
+                                    entries={item.collapsed}
+                                    label={sourceLabel(item.collapsed[0]?.source ?? "")}
+                                    config={config}
+                                    resolveChange={resolveChange}
+                                  />
+                                : <TimelineEntry key={`${item.entry.source}:${item.entry.hid}`} entry={item.entry} config={config} resolveChange={resolveChange} />
+                        ))}
+                    </ActivityGroup>
+                ))}
+                {!feedOverride && hasNextPage && newestFirst && (
+                    <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
+                )}
+            </>}
 
             {!newestFirst && composer}
-        </Box>
+        </div>
     );
 }
 
 type RenderItem = { entry: ITimelineEntry } | { collapsed: ITimelineEntry[] };
+
+/** The first entry of a render item (a collapsed group by its first entry). */
+function firstEntry(item: RenderItem): ITimelineEntry | undefined {
+    return "collapsed" in item ? item.collapsed[0] : item.entry;
+}
+
+/** Consecutive items of one month as a group, headed by the month in the browser's locale. */
+export function monthGroups(items: RenderItem[]): Array<{ key: string; label: string; items: RenderItem[] }> {
+    const groups: Array<{ key: string; label: string; items: RenderItem[] }> = [];
+    for (const item of items) {
+        const ts = firstEntry(item)?.ts;
+        const date = ts ? new Date(ts) : undefined;
+        const valid = date && !Number.isNaN(date.getTime());
+        const key = valid ? `${date.getFullYear()}-${date.getMonth()}` : "unknown";
+        const last = groups[groups.length - 1];
+        if (last && last.key === key) {
+            last.items.push(item);
+            continue;
+        }
+        const label = valid ? date.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
+        groups.push({ key: `${key}:${groups.length}`, label, items: [item] });
+    }
+    return groups.map((group) => ({ ...group, key: group.key }));
+}
 
 /** The collapsed list in reading order: chronological as built, or mirrored for
  *  newest-first — a collapsed group's own entries flip with it, so an expanded
@@ -233,51 +267,18 @@ function CollapsedGroup({ entries, label, config, resolveChange }: { entries: IT
         ))}</>;
     }
     return (
-        <Box sx={{ display: "flex", alignItems: "stretch", minHeight: 30 }}>
-            {/* Vertical jagged rail segment (the horizontal tear rotated 90°) —
-                reads as the stream squeezed together. This row draws no straight
-                line, so the rail is genuinely interrupted here. Extends 6px past
-                each end to meet the neighbouring rows' line segments. */}
-            <Box sx={{ width: 32, flexShrink: 0, display: "flex", justifyContent: "center", alignItems: "stretch", zIndex: 1, my: "-6px" }}>
-                <ZigZag vertical />
-            </Box>
-            {/* Horizontal jagged "tear" flanking the toggle — a broken stream. */}
-            <Box sx={{ flex: 1, display: "flex", alignItems: "center", gap: 1, pr: 1 }}>
-                <ZigZag />
-                <Button size="small" variant="text" onClick={() => setOpen(true)} sx={{ textTransform: "none", color: "text.secondary", whiteSpace: "nowrap" }}>
-                {moreText}
-                </Button>
-                <ZigZag />
-            </Box>
-        </Box>
-    );
-}
-
-/** A jagged "tear" line (themed divider colour via an SVG mask). Horizontal by
- *  default — flanks a collapsed group's toggle to read as a broken stream;
- *  `vertical` rotates the same pattern 90° for the collapsed rail segment. */
-function ZigZag({ vertical = false }: { vertical?: boolean }) {
-    const hMask = "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='18'%20height='12'%3E%3Cpath%20d='M0%209%20L4.5%203%20L9%209%20L13.5%203%20L18%209'%20fill='none'%20stroke='black'%20stroke-width='2'/%3E%3C/svg%3E\")";
-    const vMask = "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='18'%3E%3Cpath%20d='M9%200%20L3%204.5%20L9%209%20L3%2013.5%20L9%2018'%20fill='none'%20stroke='black'%20stroke-width='2'/%3E%3C/svg%3E\")";
-    const mask = vertical ? vMask : hMask;
-    return (
-        <Box aria-hidden sx={{
-            bgcolor: "divider",
-            ...(vertical
-                ? { width: "12px", alignSelf: "stretch", maskRepeat: "repeat-y", WebkitMaskRepeat: "repeat-y", maskSize: "12px 18px", WebkitMaskSize: "12px 18px" }
-                : { height: "12px", flex: 1, maskRepeat: "repeat-x", WebkitMaskRepeat: "repeat-x", maskSize: "18px 12px", WebkitMaskSize: "18px 12px" }),
-            maskImage: mask,
-            WebkitMaskImage: mask,
-        }} />
+        <li className={styles.more}>
+            <span className={styles.rule} aria-hidden="true" />
+            <Button size="small" color="inherit" onClick={() => setOpen(true)}>{moreText}</Button>
+            <span className={styles.rule} aria-hidden="true" />
+        </li>
     );
 }
 
 /** Shown when there is no host record / nothing to display. */
 function TimelineEmpty() {
     return (
-        <Box sx={{ py: 2, px: 1, color: "text.secondary", textAlign: "center" }}>
-            <Typography variant="body2"><T>No timeline available</T></Typography>
-        </Box>
+        <Text color="muted" className={styles.empty}><T>No timeline available</T></Text>
     );
 }
 
@@ -285,21 +286,14 @@ function TimelineEmpty() {
  *  (older) page on click. Only shown when another page exists. */
 function LoadOlder({ loading, onClick }: { loading: boolean; onClick: () => void }) {
     return (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, pl: 5, pr: 1 }}>
-            <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
-            <Button size="small" variant="text" onClick={onClick} disabled={loading} sx={{ whiteSpace: "nowrap" }}>
-                {loading ? <T>Loading…</T> : <T>Load older</T>}
+        <div className={styles.more}>
+            <span className={styles.rule} aria-hidden="true" />
+            <Button size="small" onClick={onClick} loading={loading}>
+                <T>Load older</T>
             </Button>
-            <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
-        </Box>
+            <span className={styles.rule} aria-hidden="true" />
+        </div>
     );
-}
-
-/** Vertical rail behind the entries. The connector line is drawn per-row (see
- *  RailMarker) so a collapsed run can interrupt it with a zigzag — no continuous
- *  line to colour-mask against the (placement-dependent) background. */
-function TimelineRail({ children }: { children: ReactNode }) {
-    return <Stack spacing={1.5} sx={{ position: "relative" }}>{children}</Stack>;
 }
 
 /** Configured menu actions rendered above the comment input (e.g. "Create
@@ -313,19 +307,19 @@ function TimelineActions({ actions, item }: { actions?: IMenu[]; item: IValues }
     if (menus.length === 0) return null;
 
     return (
-        <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ mt: 1.5, pl: 5 }}>
+        <div className={styles.actions}>
             {menus.map((menu) => (
                 <MenuAction key={String(menu._hid)} menu={menu} item={item}>
                     <Button
                         size="small"
                         variant="outlined"
-                        startIcon={menu.icon ? <MuiIcon fontSize="small">{menu.icon}</MuiIcon> : undefined}
+                        startIcon={menu.icon ? <Icon name={menu.icon} size="md" /> : undefined}
                     >
                         {menu.label}
                     </Button>
                 </MenuAction>
             ))}
-        </Stack>
+        </div>
     );
 }
 

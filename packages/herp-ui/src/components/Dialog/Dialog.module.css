@@ -1,0 +1,178 @@
+/**
+ * @file Styles of the herp-ui Dialog: the dimmed backdrop, a viewport that centres the window with
+ * 32px to the edges, and the window (paper, elevation 24, 4px corners) as a column whose content
+ * scrolls while title and actions stay. `data-max-width` caps the width (xs … xl), `data-full-width`
+ * takes all of it, `data-full-screen` fills the window. Title in the heading style, text in body /
+ * muted, the close button beside the title, actions right-aligned with 8px gaps — buttons that do
+ * not fit wrap upwards (the main action on top), on a phone they stand full width below each other. Fades and scales in and out.
+ */
+@layer herp.components {
+    .backdrop {
+        position: fixed;
+        z-index: 1300;
+        inset: 0;
+        min-height: 100dvh;
+        background-color: var(--herp-color-backdrop);
+        transition: opacity 150ms ease-out;
+    }
+
+    .backdrop[data-starting-style],
+    .backdrop[data-ending-style] {
+        opacity: 0;
+    }
+
+    .viewport {
+        position: fixed;
+        z-index: 1300;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: var(--herp-size-dialog-margin);
+        overflow: hidden;
+    }
+
+    .viewport[data-full-screen] {
+        padding: 0;
+    }
+
+    .popup {
+        --dialog-max-width: var(--herp-size-dialog-sm);
+
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        max-width: min(var(--dialog-max-width), 100%);
+        max-height: 100%;
+        min-height: 0;
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        color: var(--herp-color-text);
+        box-shadow: var(--herp-elevation-24);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+        outline: 0;
+        transition: opacity 150ms ease-out, scale 150ms ease-out;
+    }
+
+    .popup[data-max-width="xs"] {
+        --dialog-max-width: var(--herp-size-dialog-xs);
+    }
+
+    .popup[data-max-width="md"] {
+        --dialog-max-width: var(--herp-size-dialog-md);
+    }
+
+    .popup[data-max-width="lg"] {
+        --dialog-max-width: var(--herp-size-dialog-lg);
+    }
+
+    .popup[data-max-width="xl"] {
+        --dialog-max-width: var(--herp-size-dialog-xl);
+    }
+
+    .popup[data-max-width="none"] {
+        --dialog-max-width: 100%;
+    }
+
+    .popup[data-full-width] {
+        width: 100%;
+    }
+
+    .popup[data-full-screen] {
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        border-radius: 0;
+    }
+
+    .popup[data-starting-style],
+    .popup[data-ending-style] {
+        opacity: 0;
+        scale: 0.97;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .backdrop,
+        .popup {
+            transition: none;
+        }
+    }
+
+    .title {
+        flex-shrink: 0;
+        margin: 0;
+        padding: var(--herp-space-2) var(--herp-space-3);
+        font-size: var(--herp-text-heading-size);
+        line-height: var(--herp-text-heading-line-height);
+        font-weight: var(--herp-text-heading-weight);
+        letter-spacing: var(--herp-text-heading-letter-spacing);
+    }
+
+    /* Title and close button: the button centred on the title's first line, 12px from the edge. */
+    .titleRow {
+        display: flex;
+        flex-shrink: 0;
+        align-items: flex-start;
+        padding-right: var(--herp-space-1-5);
+    }
+
+    .titleRow .title {
+        flex: 1;
+        min-width: 0;
+        padding-right: var(--herp-space-1);
+    }
+
+    .close {
+        flex-shrink: 0;
+        margin-top: calc(var(--herp-space-2) + (var(--herp-text-heading-line-height) - var(--herp-size-control-height)) / 2);
+    }
+
+    .content {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: var(--herp-space-2) var(--herp-space-3);
+        overflow-y: auto;
+    }
+
+    /* Right below the title the content needs no gap of its own. */
+    .title + .content:not([data-dividers]),
+    .titleRow + .content:not([data-dividers]) {
+        padding-top: 0;
+    }
+
+    .content[data-dividers] {
+        border-top: 1px solid var(--herp-color-divider);
+        border-bottom: 1px solid var(--herp-color-divider);
+    }
+
+    .text {
+        margin: 0;
+        color: var(--herp-color-text-muted);
+    }
+
+    .actions {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        flex-wrap: wrap-reverse;
+        justify-content: flex-end;
+        gap: var(--herp-space-1);
+        padding: var(--herp-space-1);
+    }
+
+    /* On a phone the buttons stand full width below each other, the main action (the last) on top. */
+    @media (width <= 600px) {
+        .actions {
+            flex-direction: column-reverse;
+            align-items: stretch;
+        }
+
+        .actions > * {
+            width: 100%;
+        }
+    }
+}

@@ -11,16 +11,11 @@ import Widgets from "./widgetTypes/index.js";
 import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 
 /**
- * @file The widget type registry: its code types and the configured types apps ship, their shared
- * instance options, the refusal of a document reusing a code hid, pending types and reload — and
- * that the built-in config type reaches all of it: a hid of either half resolves through
- * ConfigTypeRegistry, pending types with it for as long as they are pending, and its runtime's
- * reload rebuilds the configured half only.
- */
-
-/**
- * @file Specs of FieldWidgetTypeService: code and configured widget types, reload, and the
- * temporary registration of a delivery's types during validation.
+ * @file The widget type registry: its code types and the configured types apps ship, loaded side by
+ * side, their shared instance options (incl. label placement, on the effective schema only), the
+ * refusal of a document reusing a code hid, pending types and reload — and that the built-in config
+ * type reaches all of it: a hid of either half resolves through ConfigTypeRegistry, pending types
+ * with it for as long as they are pending, and its runtime's reload rebuilds the configured half only.
  */
 
 const APP_HID = "App.aa0000000000000000000001";
@@ -109,11 +104,12 @@ describe("FieldWidgetType App Tests", () => {
 
 
     describe("shared instance options of app-provided types", () => {
-        it("merges hideLabel and frame into an input type's schema and displayLabel into a display type's, keeping the type's own options", () => {
+        it("merges hideLabel, frame and labelPlacement into an input type's schema and displayLabel and labelPlacement into a display type's, keeping the type's own options", () => {
             const input = withSharedOptions("input", { providerApp: { type: "field", bundle: "b", fieldType: "string", name: "providerApp", label: "Provider" } });
-            expect(Object.keys(input)).toEqual(["hideLabel", "frame", "providerApp"]);
+            expect(Object.keys(input)).toEqual(["hideLabel", "frame", "labelPlacement", "providerApp"]);
             expect((input.frame as { items?: Record<string, string> }).items).toEqual({ card: "Card", fieldset: "Fieldset", none: "None" });
-            expect(Object.keys(withSharedOptions("display", undefined))).toEqual(["displayLabel"]);
+            expect((input.labelPlacement as { items?: Record<string, string> }).items).toEqual({ top: "Top", left: "Left" });
+            expect(Object.keys(withSharedOptions("display", undefined))).toEqual(["displayLabel", "labelPlacement"]);
             // A type that names an option itself keeps its definition.
             const own = withSharedOptions("input", { frame: { type: "field", bundle: "b", fieldType: "string", name: "frame", label: "Mine" } });
             expect((own.frame as { label?: string }).label).toBe("Mine");
@@ -126,8 +122,13 @@ describe("FieldWidgetType App Tests", () => {
             expect(configured).toBeDefined();
             expect(Object.keys(configured?.configurationSchema ?? {})).not.toContain("frame");
             expect(Object.keys(configured?.effectiveConfigurationSchema ?? {})).toContain("frame");
-            const builtIn = service.getFieldWidgetTypes().data.find((type) => !type.isConfigured);
-            expect(builtIn?.effectiveConfigurationSchema).toBe(builtIn?.configurationSchema);
+            // A code type with a schema gains only the labelPlacement option; a schemaless one
+            // stays schemaless, so its raw configuration is never validated and stripped.
+            const builtIns = service.getFieldWidgetTypes().data.filter((type) => !type.isConfigured);
+            const withSchema = builtIns.find((type) => type.configurationSchema !== undefined);
+            expect(withSchema?.effectiveConfigurationSchema).toEqual({ labelPlacement: expect.anything(), ...withSchema?.configurationSchema });
+            const schemaless = builtIns.find((type) => type.configurationSchema === undefined);
+            expect(schemaless?.effectiveConfigurationSchema).toBeUndefined();
         });
     });
 

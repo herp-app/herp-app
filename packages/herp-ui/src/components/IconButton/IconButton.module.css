@@ -1,0 +1,81 @@
+/**
+ * @file Styles of the herp-ui IconButton: a round, borderless button whose icon colour comes from
+ * `data-color` and whose hover circle is the neutral hover token or the tone's tint. Diameters per
+ * `data-size` come from the control height tokens (larger in the comfortable density).
+ */
+@layer herp.components {
+    .root {
+        --icon-button-tint: var(--herp-color-hover);
+
+        box-sizing: border-box;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-control-height);
+        height: var(--herp-size-control-height);
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--herp-radius-pill);
+        background-color: transparent;
+        color: var(--herp-color-text-muted);
+        text-decoration: none;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .root[data-color="inherit"] {
+        color: inherit;
+    }
+
+    .root[data-color="primary"] {
+        --icon-button-tint: var(--herp-color-primary-tint);
+
+        color: var(--herp-color-primary-text);
+    }
+
+    .root[data-color="error"] {
+        --icon-button-tint: var(--herp-color-error-tint);
+
+        color: var(--herp-color-error-text);
+    }
+
+    .root[data-color="warning"] {
+        --icon-button-tint: var(--herp-color-warning-tint);
+
+        color: var(--herp-color-warning-text);
+    }
+
+    @media (hover: hover) {
+        .root:hover:not([data-disabled]) {
+            background-color: var(--icon-button-tint);
+        }
+    }
+
+    .root:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .root[data-size="small"] {
+        width: var(--herp-size-control-height-small);
+        height: var(--herp-size-control-height-small);
+    }
+
+    .root[data-size="large"] {
+        width: var(--herp-size-control-height-large);
+        height: var(--herp-size-control-height-large);
+    }
+
+    .root[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    /* A disabled link has no href (not focusable) and takes no pointer events, like a disabled button. */
+    .root:is(a)[data-disabled] {
+        pointer-events: none;
+    }
+}

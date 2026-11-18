@@ -6,10 +6,12 @@ import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { useResolvedLayout } from '../../../../sections/admin/designer/_shared/field/useResolved';
 import { getHid } from '../../../../utils/helper';
+import { useLayoutSlotState } from '../../../layout/LayoutSlotState';
 
 /**
  * @file Default display widget of a document field: its sub-fields as a Display, optionally laid out
- * by a configured layout.
+ * by a configured layout. Where the page hides empty fields, the document hides its empty sub-fields
+ * too (so no bare labels).
  */
 
 interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
@@ -35,6 +37,7 @@ interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
 function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const labelMode = resolveDisplayLabel(widget, display);
+    const { hidingEmpty } = useLayoutSlotState();
 
     const wLayout = widget?.configuration?.layout;
     const layoutRef = wLayout?.layout;
@@ -76,6 +79,7 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
                     layouts={widgetLayout}
                     values={value}
                     display={display}
+                    hideEmptyFields={hidingEmpty}
                 />
             </FieldDisplayLabel>
         </div>
@@ -85,5 +89,7 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
 // Renders the document through a Display layout — not a value that fits a
 // single line. See `rendersDocument` in the display-widget registry.
 FieldDocumentDefault.rendersDocument = true;
+// A whole document does not fit a label column: its label stays on top under a `left` proposal.
+FieldDocumentDefault.labelPlacement = 'top' as const;
 
 export default FieldDocumentDefault;

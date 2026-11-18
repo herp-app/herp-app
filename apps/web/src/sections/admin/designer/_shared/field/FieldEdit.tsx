@@ -2,7 +2,7 @@ import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IList
 import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
-import { useContext, useMemo, useRef } from 'react';
+import { useCallback, useContext, useMemo, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
@@ -10,10 +10,10 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import { useResolvedField, useResolvedWidget } from './useResolved';
 import { PlacementVisibilitySection } from '../layout/PlacementVisibilitySection';
-import { PlacementFieldDesignSection } from '../layout/PlacementFieldDesignSection';
+import { PlacementPresentationSection } from '../layout/PlacementPresentationSection';
 import { useFieldUpdater } from './useFieldUpdater';
 import { LayoutFieldsetRaw } from '../../../../../components/layout/components/LayoutFieldset';
-import { FieldEditContext, InputWidgetChooser, DisplayWidgetChooser } from '../widget/WidgetChooser';
+import WidgetChooser, { FieldEditContext, InputWidgetChooser, DisplayWidgetChooser } from '../widget/WidgetChooser';
 import { bindDependentSettings } from './bindDependentSettings';
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
@@ -45,6 +45,12 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  * (registered for `Field__<itemsType>` with `multiple: true`), the items
  * widget chooser inside the items dialog is rendered locked. Detected here
  * and forwarded as `lockItemsWidgets` in `FieldEditContext`.
+ *
+ * Placement scope (opened from a canvas chip): below the settings form sit the
+ * read-widget chooser (form designer only — the placement's `displayWidget`,
+ * which display hosts render instead of `widget`), the placement's
+ * presentation (field design + label placement, both designers) and its
+ * visibility.
  *
  * Saving: every form change pushes a full `field:update` snapshot into the
  * surrounding `<DesignerSave>`. The field owns the snapshot, so the inner
@@ -202,6 +208,11 @@ export default function FieldEdit({
 
     const showsInput = designerMode === 'input' || designerMode === 'all';
     const showsDisplay = designerMode === 'display' || designerMode === 'all';
+    // Form designer with a placement: the placement's read widget (`displayWidget`)
+    // gets its own chooser outside the settings form, seeded from the field's
+    // default display widget.
+    const showsReadWidget = designerMode === 'input' && !!placementId;
+    const resolvesDisplay = showsDisplay || showsReadWidget;
 
     // Renaming a persisted field is now supported: the save gate captures a data-migration decision
     // (rename the stored key vs drop the values) and the API re-keys existing records at persist.
@@ -274,7 +285,7 @@ export default function FieldEdit({
             ? `/fieldWidgets/${inputSide.hidRef}` : undefined,
     );
     const fetchedDisplay = useConfiguration<IFieldWidget>(
-        showsDisplay && displaySide.hidRef && !displaySide.inline && !displaySide.hidRef.startsWith('__tmp_')
+        resolvesDisplay && displaySide.hidRef && !displaySide.inline && !displaySide.hidRef.startsWith('__tmp_')
             ? `/fieldWidgets/${displaySide.hidRef}` : undefined,
     );
     const resolvedInputWidget = useResolvedWidget(
@@ -342,6 +353,24 @@ export default function FieldEdit({
         showsDisplay, resolvedDisplayWidget,
         effectiveTypeFilter,
     ]);
+
+    // The read-widget chooser's context: same field + placement, display role
+    // overriding `displayWidget`, resolved default display widget as its seed.
+    const readWidgetCtxValue = useMemo(() => {
+        if (!ctxValue || !showsReadWidget) return null;
+        return {
+            ...ctxValue,
+            displayOverrideKey: 'displayWidget' as const,
+            resolvedDisplayWidget,
+        };
+    }, [ctxValue, showsReadWidget, resolvedDisplayWidget]);
+
+    // "Edit default anyway" in the read-widget chooser edits the field's default
+    // display widget (it is not part of the form designer's settings form).
+    const handleDefaultDisplayWidgetChange = useCallback((widget: unknown) => {
+        if (!field) return;
+        pushFieldUpdate(field, { defaultDisplayWidget: widget } as Partial<IField>);
+    }, [field, pushFieldUpdate]);
 
     if (!field || !fieldTypeInfo || !ctxValue) {
         return (
@@ -412,9 +441,17 @@ export default function FieldEdit({
                     // shows pre-save tempHids and renders as "Default").
                     key={`${hid}::${field.fieldType}::${saveVersion}`}
                 />
-                {/* Per-placement field-design (box) override — display side only;
-                    inputs have no box framing. Sits above Visibility. */}
-                {showsDisplay && <PlacementFieldDesignSection placementId={placementId} />}
+                {readWidgetCtxValue && (
+                    <FieldEditContext.Provider value={readWidgetCtxValue}>
+                        <LayoutFieldsetRaw _hid="" label="Read view">
+                            <WidgetChooser mode="display" onChange={handleDefaultDisplayWidgetChange} />
+                        </LayoutFieldsetRaw>
+                    </FieldEditContext.Provider>
+                )}
+                {/* Per-placement presentation (field design incl. key fact, label
+                    placement) — both designers; one placement serves both modes.
+                    Sits above Visibility. */}
+                <PlacementPresentationSection placementId={placementId} />
                 {/* Per-placement visibility (field placements) — gates this
                     placement; mirrors the standalone-element Visibility section. */}
                 <PlacementVisibilitySection placementId={placementId} />

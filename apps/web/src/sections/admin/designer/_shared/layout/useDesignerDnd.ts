@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import type { ILayoutRegion } from 'herp-types';
+import type { ILayoutRegion, PageAreaKind } from 'herp-types';
 import {
     PointerSensor,
     KeyboardSensor,
@@ -12,6 +12,7 @@ import {
 } from '@dnd-kit/core';
 import {
     createDefaultElement,
+    isRootRegionPath,
     useLayoutDesignerDispatch,
     useLayoutDesignerState,
     type ElementPath,
@@ -19,6 +20,27 @@ import {
 } from '../../layouts/LayoutDesignerContext';
 import type { ElementPlacerDndExtension } from './ElementPlacer';
 import { useHistory } from '../history/HistoryProvider';
+
+/**
+ * @file Shared drag-and-drop wiring of the designers: one DndContext for layout drags (palette →
+ * region, canvas element moves) and placer drags (fields onto slots), the collision detection
+ * (a page-area drag only targets the root region and its gaps) and the history shortcuts.
+ */
+
+/** Whether a drag carries a page area: a page-area palette item or a page area on the canvas. */
+export function isPageAreaDrag(activeData: Record<string, unknown> | null | undefined): boolean {
+    if (activeData?.type === 'palette') return activeData.elementType === 'pageArea';
+    if (activeData?.type === 'canvas-element') return activeData.elementKey === 'pageArea';
+    return false;
+}
+
+/** Whether a layout droppable (a region `drop:` or a `gap:` indicator) belongs to the root region —
+ *  the only place a page area may land. */
+export function isRootLayoutDroppable(data: Record<string, unknown> | null | undefined): boolean {
+    if (data?.type === 'region') return isRootRegionPath(data.path as ElementPath);
+    if (data?.type === 'gap') return isRootRegionPath(data.regionPath as ElementPath);
+    return false;
+}
 
 /**
  * Registry ref for placer DnD extensions. `DesignerDndShell` creates this ref
@@ -147,9 +169,11 @@ export function useDesignerDnd() {
             && pointer.y >= r.top
             && pointer.y <= r.top + r.height;
 
+        const pageAreaDrag = isPageAreaDrag(activeData);
         const layoutContainers = args.droppableContainers.filter((c) => {
             const id = String(c.id);
-            return id.startsWith('drop:') || id.startsWith('gap:');
+            if (!id.startsWith('drop:') && !id.startsWith('gap:')) return false;
+            return !pageAreaDrag || isRootLayoutDroppable(c.data.current as Record<string, unknown> | undefined);
         });
 
         let innermostRegion: { id: string | number; data: unknown; area: number } | null = null;
@@ -272,6 +296,7 @@ export function useDesignerDnd() {
                     const elementType = activeData.elementType as LayoutElementType;
                     const element = createDefaultElement(elementType, {
                         regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
+                        pageArea: activeData.pageArea as PageAreaKind | undefined,
                         root: rootRef.current,
                     });
                     layoutDispatch({ type: 'ELEMENT_ADD', parentPath: regionPath, element, index: toIndex });
@@ -291,6 +316,8 @@ export function useDesignerDnd() {
                 const elementType = activeData.elementType as LayoutElementType;
                 const element = createDefaultElement(elementType, {
                     regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
+                    pageArea: activeData.pageArea as PageAreaKind | undefined,
+                    root: rootRef.current,
                 });
                 layoutDispatch({ type: 'ELEMENT_ADD', parentPath: overData.path as ElementPath, element });
                 return;

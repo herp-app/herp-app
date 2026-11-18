@@ -351,7 +351,7 @@ function FieldDynamicDocumentSchemaDefault(
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             {/* Outlined like a regular input, so the whole manager reads as ONE field. */}
-            <OutlinedFieldset
+            <OutlinedFieldset variant="group"
                 id={getHid(field._hid) || undefined}
                 error={showError}
                 required={!field.optional}

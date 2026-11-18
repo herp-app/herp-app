@@ -1,0 +1,36 @@
+/**
+ * @file Styles of the measure widget's unit suffix: the unit symbol in the muted text colour, as plain
+ * text or as a small borderless button with a drop-down arrow that opens the unit menu.
+ */
+
+.unit {
+    color: var(--herp-color-text-muted);
+    white-space: nowrap;
+}
+
+.unitButton {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0 0 0 var(--herp-space-0-5);
+    border: 0;
+    border-radius: var(--herp-radius-sm);
+    background-color: transparent;
+    color: var(--herp-color-text-muted);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.unitButton:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+}
+
+.unitButton:disabled {
+    color: var(--herp-color-text-disabled);
+    cursor: default;
+}
+
+.unitButton:hover:not(:disabled) {
+    background-color: var(--herp-color-hover);
+}

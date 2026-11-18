@@ -9,6 +9,13 @@ import {
     MAX_HISTORY,
 } from '../../layouts/LayoutDesignerContext';
 
+/**
+ * @file Reducer of the element placer: the layout tree (delegated to the layout designer's
+ * reducer), the placed elements and their slot assignments, and the slot walkers that keep
+ * placements in their slots when the layout changes (renames, removals) — every region-bearing
+ * element (region, tabs, collapse, fieldset, wrapper, fixToTop, pageArea) is walked.
+ */
+
 // ── Generic Element Interface ────────────────────────────────────────
 
 export interface IPlacedElement {
@@ -38,6 +45,7 @@ export interface IElementPlacerState<T extends IPlacedElement = IPlacedElement> 
     selectedPath?: ElementPath;
     editElementId?: string;
     advancedMode?: boolean;
+    pageAreaPreview?: boolean;
 }
 
 // ── Actions ──────────────────────────────────────────────────────────
@@ -63,7 +71,7 @@ export type ElementPlacerAction<T extends IPlacedElement = IPlacedElement> =
 
 // Actions that don't push to undo history
 const NON_HISTORY_ACTIONS = new Set<string>([
-    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
+    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'TOGGLE_PAGE_AREA_PREVIEW', 'UNDO', 'REDO',
     'EDIT_ELEMENT', 'CLOSE_EDIT_ELEMENT',
 ]);
 
@@ -71,7 +79,7 @@ const NON_HISTORY_ACTIONS = new Set<string>([
 const LAYOUT_ACTION_TYPES = new Set([
     'ELEMENT_ADD', 'ELEMENT_REMOVE', 'ELEMENT_MOVE', 'ELEMENT_UPDATE',
     'REGION_UPDATE', 'ROOT_UPDATE', 'META_UPDATE',
-    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED',
+    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'TOGGLE_PAGE_AREA_PREVIEW',
 ]);
 
 // ── Layout slot extraction ───────────────────────────────────────────
@@ -96,6 +104,8 @@ export function collectSlotIds(region: ILayoutRegion): string[] {
             ids.push(...collectSlotIds((el as any).wrapper.props.region));
         } else if ('fixToTop' in el) {
             ids.push(...collectSlotIds((el as any).fixToTop.props.region));
+        } else if ('pageArea' in el) {
+            ids.push(...collectSlotIds(el.pageArea.props.region));
         }
     }
     return ids;
@@ -136,6 +146,10 @@ export function collectSlotIdsByPath(region: ILayoutRegion, prefix = 'root'): Ma
             }
         } else if ('fixToTop' in el) {
             for (const [k, v] of collectSlotIdsByPath((el as any).fixToTop.props.region, `${elPath}.fixToTop.props.region`)) {
+                result.set(k, v);
+            }
+        } else if ('pageArea' in el) {
+            for (const [k, v] of collectSlotIdsByPath(el.pageArea.props.region, `${elPath}.pageArea.props.region`)) {
                 result.set(k, v);
             }
         }
@@ -209,8 +223,9 @@ export const elementPlacerInnerReducer = <T extends IPlacedElement>(
     state: IElementPlacerState<T>,
     action: ElementPlacerAction<T>,
 ): IElementPlacerState<T> => {
-    // Template mode: block layout-mutating actions (only allow SELECT/DESELECT/TOGGLE_ADVANCED/SET_SCHEMA)
-    const LAYOUT_READ_ONLY_ALLOWED = new Set(['DESELECT', 'SET_SCHEMA']);
+    // Template mode: block layout-mutating actions (only allow DESELECT/SET_SCHEMA and the
+    // view-only page-area preview toggle)
+    const LAYOUT_READ_ONLY_ALLOWED = new Set(['DESELECT', 'SET_SCHEMA', 'TOGGLE_PAGE_AREA_PREVIEW']);
     if (LAYOUT_ACTION_TYPES.has(action.type) && state.templateLayoutHid && !LAYOUT_READ_ONLY_ALLOWED.has(action.type)) {
         return state;
     }
@@ -228,6 +243,7 @@ export const elementPlacerInnerReducer = <T extends IPlacedElement>(
             layoutSchema: state.layoutSchema,
             selectedPath: state.selectedPath,
             advancedMode: state.advancedMode,
+            pageAreaPreview: state.pageAreaPreview,
         };
 
         const newLayoutState = layoutInnerReducer(layoutState, layoutAction);
@@ -246,6 +262,7 @@ export const elementPlacerInnerReducer = <T extends IPlacedElement>(
             layoutSchema: newLayoutState.layoutSchema,
             selectedPath: newLayoutState.selectedPath,
             advancedMode: newLayoutState.advancedMode,
+            pageAreaPreview: newLayoutState.pageAreaPreview,
             // SELECT clears editElementId for mutual exclusivity
             ...(action.type === 'SELECT' ? { editElementId: undefined } : {}),
         };
@@ -392,6 +409,7 @@ export const elementPlacerHistoryReducer = <T extends IPlacedElement>(
                     editElementId: historyState.present.editElementId,
                     layoutSchema: historyState.present.layoutSchema,
                     advancedMode: historyState.present.advancedMode,
+                    pageAreaPreview: historyState.present.pageAreaPreview,
                 },
                 future: [historyState.present, ...historyState.future],
             };
@@ -407,6 +425,7 @@ export const elementPlacerHistoryReducer = <T extends IPlacedElement>(
                     editElementId: historyState.present.editElementId,
                     layoutSchema: historyState.present.layoutSchema,
                     advancedMode: historyState.present.advancedMode,
+                    pageAreaPreview: historyState.present.pageAreaPreview,
                 },
                 future: historyState.future.slice(1),
             };

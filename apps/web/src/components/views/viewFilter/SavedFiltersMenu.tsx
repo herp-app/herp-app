@@ -8,6 +8,7 @@ import {
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import BookmarkAddIcon from "@mui/icons-material/BookmarkAdd";
 import FilterListIcon from "@mui/icons-material/FilterList";
+import TuneIcon from "@mui/icons-material/Tune";
 import T, { useT } from "../../translation/Translation";
 
 /** Section header with a leading filter icon, so it reads distinctly from the
@@ -27,16 +28,22 @@ type Props = {
     /** Whether there's a live filter that can be saved. */
     canSave: boolean;
     onSave: (label: string) => void;
+    /** First entry: opens or closes the filter conditions form. */
+    onEditConditions?: () => void;
+    /** Whether the conditions form is open (the entry then reads "Hide conditions"). */
+    conditionsOpen?: boolean;
 };
 
 /**
- * Saved-filter popover for the view filter bar: lists author-defined
+ * Filter popover of the view filter bar (the one "Filter" button opens it): first the entry that
+ * opens or closes the conditions form, then the author-defined
  * `predefined` filters (not deletable) and the user's own `userFilters`
  * (deletable, with a confirmation dialog), plus a "save current filter" entry
  * (label dialog) when a live filter is set.
  */
 export default function SavedFiltersMenu({
     anchorEl, open, onClose, predefined, userFilters, activeLabel, onApply, onDelete, canSave, onSave,
+    onEditConditions, conditionsOpen,
 }: Props) {
     const t = useT();
     const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -65,6 +72,15 @@ export default function SavedFiltersMenu({
                 slotProps={{ paper: { sx: { minWidth: 260, maxWidth: 360 } } }}
             >
                 <List dense disablePadding>
+                    {onEditConditions && (
+                        <>
+                            <ListItemButton onClick={() => { onEditConditions(); onClose(); }}>
+                                <TuneIcon fontSize="small" sx={{ mr: 1 }} />
+                                <ListItemText primary={conditionsOpen ? <T>Hide conditions</T> : <T>Set conditions</T>} />
+                            </ListItemButton>
+                            <Divider />
+                        </>
+                    )}
                     {predefined.length > 0 && (
                         <>
                             <ListSubheader disableSticky sx={SUBHEADER_SX}>

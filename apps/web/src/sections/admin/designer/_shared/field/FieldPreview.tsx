@@ -8,6 +8,8 @@ import { getAppDisplayWidget } from '../../../../../components/fields/appWidgets
 import { TranslationProvider } from '../../../../../components/translation/Translation';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
+import { resolveLabelPlacement } from 'herp-types/utils';
+import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from '../../../../../components/fields/fieldPresentation';
 
 /**
  * @file Reusable single-field preview.
@@ -24,6 +26,11 @@ import type { FormActionRef } from '../../../../../components/forms/FormAction';
  * Without an `initialValue` the input preview starts with the value not there
  * (undefined), so the field's default shows as it would in a new record — the
  * form fills a default only for a missing value, never over an explicit null.
+ *
+ * Both modes show the presentation the enclosing designer proposes (host default, slot,
+ * placement — see `fieldPresentation`): the input form takes it as its host defaults, the display
+ * widget gets the per-field scope `FieldDisplay` gives it at runtime. Outside a designer canvas
+ * nothing is proposed, so the preview looks as before.
  *
  * Pair with `<PreviewSlot>` when the consumer expects to switch the chosen
  * widget on the same field — see `PreviewSlot` for the unmount/remount race
@@ -119,8 +126,14 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
     // signal to hide the submit affordance for previews.
     const actionRef = useRef<FormActionRef>(null);
 
+    // The inner form opens its own host boundary; hand it what the designer proposes, so the
+    // preview resolves its field like the runtime form would.
+    const { fieldDesign, labelProposal } = useFieldPresentation();
+    const hostPresentation = useMemo(() => ({ fieldDesign, labelPlacement: labelProposal }), [fieldDesign, labelProposal]);
+
     return (
         <Form
+            hostPresentation={hostPresentation}
             hid="preview"
             name="fieldPreview"
             schema={schema}
@@ -155,14 +168,24 @@ function FieldPreviewDisplayDirect({ field, widget, initialValue }: FieldPreview
         [field, effectiveWidget],
     );
     const displayConfig = effectiveWidget?.configuration ?? {};
+    // Resolved like `FieldDisplay` does at runtime: instance setting > widget type default > the
+    // designer's proposal > system default.
+    const { fieldDesign, labelProposal } = useFieldPresentation();
+    const labelPlacement = resolveLabelPlacement({
+            instance: toLabelPlacement(effectiveWidget?.configuration?.labelPlacement),
+            type: WidgetComponent.labelPlacement,
+            proposal: labelProposal,
+        });
     return (
-        <WidgetComponent
-            id="preview"
-            field={field}
-            widget={effectiveWidget ?? undefined}
-            display={displayConfig}
-            value={initialValue ?? null}
-        />
+        <FieldPresentationScope fieldDesign={fieldDesign} labelPlacement={labelPlacement}>
+            <WidgetComponent
+                id="preview"
+                field={field}
+                widget={effectiveWidget ?? undefined}
+                display={displayConfig}
+                value={initialValue ?? null}
+            />
+        </FieldPresentationScope>
     );
 }
 

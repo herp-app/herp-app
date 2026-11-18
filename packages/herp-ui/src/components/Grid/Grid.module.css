@@ -1,0 +1,73 @@
+/**
+ * @file Styles of the herp-ui Grid: a container is a 12-column CSS grid with a token gap per
+ * `data-spacing`; an item spans `--herp-grid-<breakpoint>` columns, each breakpoint falling back to
+ * the next smaller one and finally to the full row. Breakpoints are MUI's (600 / 900 / 1200 / 1536px).
+ * List elements lose their bullets and indent. No outer margin.
+ */
+@layer herp.components {
+    .container {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        min-width: 0;
+        margin: 0;
+    }
+
+    .container:is(ul, ol, dl) {
+        padding: 0;
+        list-style: none;
+    }
+
+    .container[data-spacing="0-5"] {
+        gap: var(--herp-space-0-5);
+    }
+
+    .container[data-spacing="1"] {
+        gap: var(--herp-space-1);
+    }
+
+    .container[data-spacing="1-5"] {
+        gap: var(--herp-space-1-5);
+    }
+
+    .container[data-spacing="2"] {
+        gap: var(--herp-space-2);
+    }
+
+    .container[data-spacing="3"] {
+        gap: var(--herp-space-3);
+    }
+
+    .container[data-spacing="4"] {
+        gap: var(--herp-space-4);
+    }
+
+    .item {
+        min-width: 0;
+        margin: 0;
+        grid-column: span var(--herp-grid-xs, 12);
+    }
+
+    @media (width >= 600px) {
+        .item {
+            grid-column: span var(--herp-grid-sm, var(--herp-grid-xs, 12));
+        }
+    }
+
+    @media (width >= 900px) {
+        .item {
+            grid-column: span var(--herp-grid-md, var(--herp-grid-sm, var(--herp-grid-xs, 12)));
+        }
+    }
+
+    @media (width >= 1200px) {
+        .item {
+            grid-column: span var(--herp-grid-lg, var(--herp-grid-md, var(--herp-grid-sm, var(--herp-grid-xs, 12))));
+        }
+    }
+
+    @media (width >= 1536px) {
+        .item {
+            grid-column: span var(--herp-grid-xl, var(--herp-grid-lg, var(--herp-grid-md, var(--herp-grid-sm, var(--herp-grid-xs, 12)))));
+        }
+    }
+}

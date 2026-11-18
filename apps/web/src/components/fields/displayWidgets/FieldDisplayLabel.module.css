@@ -1,0 +1,42 @@
+/**
+ * @file Styles of the FieldDisplayLabel branches: the framed value cell of a left-placed label (the
+ * box of `box` / `boxWhenLabeled` around the value only), the label above a value in the herp-ui
+ * label style, the boxed block and the inline "Label: value".
+ */
+
+.valueBox {
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-hover);
+}
+
+/* The label above a value, in the label style of the herp-ui fields (muted, weight 500). */
+.aboveLabel {
+    color: var(--herp-color-text-muted);
+    font-size: var(--herp-text-label-size);
+    line-height: var(--herp-text-label-line-height);
+    font-weight: var(--herp-text-label-weight);
+    letter-spacing: var(--herp-text-label-letter-spacing);
+}
+
+.above {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+}
+
+/* A boxed value: the read-only fill, the input's corners, the spacing of a stacked input. */
+.box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    margin: var(--herp-space-2) 0 var(--herp-space-1);
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-hover);
+}
+
+/* "Label: value" in one line: the label in the strong weight of the surrounding text. */
+.inlineLabel {
+    font-weight: var(--herp-text-body-strong-weight);
+}

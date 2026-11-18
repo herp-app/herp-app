@@ -1,7 +1,6 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldDynamicDocumentValues, IFieldsDisplayDefaultConfiguration, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { parseContentHid } from 'herp-types';
-import { Typography } from '@mui/material';
-import { Box } from '@mui/system';
+import { Text } from 'herp-ui';
 import { useAtomValue } from 'jotai';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T, { useT } from '../../../translation/Translation';
@@ -73,7 +72,7 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
     const t = useT();
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     const { values: hostValues } = useAtomValue(displayStateAtom);
@@ -108,7 +107,7 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Box>
+                <div>
                     {keys.map((key) => {
                         const entryValue = values[key];
                         const entryField = schema?.[key];
@@ -117,25 +116,28 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
                             // hid itself, so the narrower prop type is fine.
                             const entryWidget = entryField.defaultDisplayWidget as IFieldWidget | undefined;
                             return (
-                                <Box key={key}>
+                                <div key={key}>
                                     <FieldDisplay
                                         field={entryField}
                                         display={entryDisplay}
                                         value={entryValue}
                                         widget={entryWidget}
                                     />
-                                </Box>
+                                </div>
                             );
                         }
                         const label = (entryField as { label?: string } | undefined)?.label ?? key;
-                        return <Typography key={key} variant={effectiveVariant} component="div">
+                        return <Text key={key} variant={effectiveVariant} component="div">
                             <T>{label}</T>: {stringifyEntryValue(entryValue, t)}
-                        </Typography>;
+                        </Text>;
                     })}
-                </Box>
+                </div>
             </FieldDisplayLabel>
         </div>
     );
 }
+
+// An attribute list does not fit a label column: its label stays on top under a `left` proposal.
+FieldDynamicDocumentValuesDefault.labelPlacement = 'top' as const;
 
 export default FieldDynamicDocumentValuesDefault;

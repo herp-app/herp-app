@@ -1,0 +1,96 @@
+/**
+ * @file Styles of the tab bar: a 36px bar on the page background with a divider below and a thin
+ * horizontal scrollbar; tabs in the body text style, the active one on the paper surface with a
+ * bottom line (primary while its panel has focus), close buttons shown on hover and on the active
+ * tab, a dragged tab faded, and 2px drop markers left or right of a tab.
+ */
+
+.bar {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    height: var(--herp-size-control-height);
+    overflow: auto hidden;
+    border-bottom: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface);
+    scrollbar-width: thin;
+}
+
+.tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    min-width: 0;
+    max-width: 200px;
+    padding: 0 var(--herp-space-1) 0 var(--herp-space-1-5);
+    border-right: 1px solid var(--herp-color-divider);
+    border-bottom: 2px solid transparent;
+    color: var(--herp-color-text-muted);
+    font-family: var(--herp-font-sans);
+    font-size: var(--herp-text-body-size);
+    line-height: var(--herp-text-body-line-height);
+    white-space: nowrap;
+    cursor: grab;
+    user-select: none;
+}
+
+.tab:hover {
+    background-color: var(--herp-color-hover);
+}
+
+.tab[data-active] {
+    border-bottom-color: var(--herp-color-text-disabled);
+    background-color: var(--herp-color-surface-paper);
+    color: var(--herp-color-text);
+}
+
+.tab[data-active][data-panel-focus] {
+    border-bottom-color: var(--herp-color-primary-text);
+}
+
+.tab[data-dragging] {
+    opacity: 0.4;
+}
+
+.icon {
+    flex-shrink: 0;
+}
+
+.label {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.close {
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity 150ms;
+}
+
+.tab[data-active] .close,
+.tab:hover .close,
+.tab:focus-within .close {
+    opacity: 0.7;
+}
+
+.tab[data-drop="left"]::before,
+.tab[data-drop="right"]::after {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--herp-color-primary-text);
+    content: "";
+}
+
+.tab[data-drop="left"]::before {
+    left: -1px;
+}
+
+.tab[data-drop="right"]::after {
+    right: -1px;
+}

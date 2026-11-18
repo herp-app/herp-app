@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { CONTENT_TYPE_ROOT, parseContentType, typeFamilyOf } from 'herp-types';
-import { Typography, Skeleton } from '@mui/material';
+import { Skeleton, Text } from 'herp-ui';
 import { useMemo } from 'react';
 import { has } from 'lodash';
 import { getHid } from '../../../../utils/helper';
@@ -31,7 +31,7 @@ interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
 function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     // Label template: the widget's own, else the referenced entity's
@@ -99,9 +99,9 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {String(referenceLabel)}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

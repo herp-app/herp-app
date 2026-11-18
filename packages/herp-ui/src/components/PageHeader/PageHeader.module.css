@@ -1,0 +1,79 @@
+/**
+ * @file Styles of the herp-ui PageHeader: media, the title block and the actions in one wrapping row,
+ * the actions pushed right and aligned to the title block's bottom; breadcrumb above the title, the
+ * title in the title text style (the heading style at `data-size="small"`), subtitle muted, meta in a
+ * wrapping row of 8px gaps.
+ */
+@layer herp.components {
+    .root {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--herp-space-2);
+        min-width: 0;
+        margin: 0;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+    }
+
+    .media {
+        display: flex;
+        flex-shrink: 0;
+        align-self: center;
+    }
+
+    .main {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        min-width: 0;
+    }
+
+    .breadcrumb {
+        min-width: 0;
+    }
+
+    .title {
+        margin: 0;
+        overflow-wrap: anywhere;
+        font-size: var(--herp-text-title-size);
+        line-height: var(--herp-text-title-line-height);
+        font-weight: var(--herp-text-title-weight);
+        letter-spacing: var(--herp-text-title-letter-spacing);
+    }
+
+    .root[data-size="small"] .title {
+        font-size: var(--herp-text-heading-size);
+        line-height: var(--herp-text-heading-line-height);
+        font-weight: var(--herp-text-heading-weight);
+        letter-spacing: var(--herp-text-heading-letter-spacing);
+    }
+
+    .subtitle {
+        margin: 0;
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+
+    .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--herp-space-1);
+        min-width: 0;
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+    }
+
+    .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--herp-space-1);
+        margin-left: auto;
+    }
+}

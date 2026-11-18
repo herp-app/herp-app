@@ -1,0 +1,71 @@
+/**
+ * @file Styles of the herp-ui ActivityGroup and ActivityItem: a group starts with a label-style
+ * heading over a plain list; an item is a 28px icon circle beside the body text and a caption meta
+ * line.
+ */
+@layer herp.components {
+    .group {
+        padding: 0 var(--herp-space-2);
+    }
+
+    .groupLabel {
+        padding: var(--herp-space-1-5) 0 var(--herp-space-0-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+    }
+
+    .list {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .item {
+        display: flex;
+        gap: var(--herp-space-1-5);
+        padding: var(--herp-space-1) 0;
+    }
+
+    .itemIcon {
+        box-sizing: border-box;
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-avatar-small);
+        height: var(--herp-size-avatar-small);
+        border: 1px solid var(--herp-color-divider);
+        border-radius: var(--herp-radius-round);
+        background-color: var(--herp-color-surface);
+        color: var(--herp-color-text-muted);
+    }
+
+    .itemText {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        min-width: 0;
+    }
+
+    .itemBody {
+        overflow-wrap: anywhere;
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+
+    .itemMeta {
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+}

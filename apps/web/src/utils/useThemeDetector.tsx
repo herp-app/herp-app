@@ -1,17 +1,70 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
+/**
+ * @file The colour mode of the app: the person's own choice from the user menu's dark mode switch,
+ * else the operating system's setting (`prefers-color-scheme`). The choice is kept per browser in
+ * localStorage and shared across open tabs; a module store rather than an atom, because the theme is
+ * read above the session's jotai store (Initializer) and set inside it (UserMenu).
+ */
 
-export const useThemeDetector = () => {
-    const getCurrentTheme = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const [isDarkTheme, setIsDarkTheme] = useState(getCurrentTheme());  
-    const mqListener = (e: any) => {
-        setIsDarkTheme(e.matches);
-    };
-    
-    useEffect(() => {
-      const darkThemeMq = window.matchMedia("(prefers-color-scheme: dark)");
-      darkThemeMq.addEventListener("change", mqListener);
-      return () => darkThemeMq.removeEventListener("change", mqListener);
-    }, []);
-    return isDarkTheme;
+export type ColorMode = "light" | "dark";
+
+const STORAGE_KEY = "herp.colorMode";
+const listeners = new Set<() => void>();
+
+function readStored(): ColorMode | null {
+    try {
+        const value = localStorage.getItem(STORAGE_KEY);
+        return value === "light" || value === "dark" ? value : null;
+    } catch {
+        return null;
+    }
 }
+
+let stored: ColorMode | null = readStored();
+
+function notify(): void {
+    listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    // Another tab changed the choice.
+    const onStorage = (event: StorageEvent) => {
+        if (event.key !== STORAGE_KEY) return;
+        stored = readStored();
+        listener();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+        listeners.delete(listener);
+        window.removeEventListener("storage", onStorage);
+    };
+}
+
+/** Keep the person's choice (this browser) and switch the app to it. */
+export function setColorModePreference(mode: ColorMode): void {
+    stored = mode;
+    try {
+        localStorage.setItem(STORAGE_KEY, mode);
+    } catch {
+        /* storage blocked: the choice lasts until reload */
+    }
+    notify();
+}
+
+/** Whether the app shows dark: the person's choice, else the operating system's setting. */
+export const useThemeDetector = (): boolean => {
+    const getSystemDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const [systemDark, setSystemDark] = useState(getSystemDark());
+    const preference = useSyncExternalStore(subscribe, () => stored, () => null);
+
+    useEffect(() => {
+        const darkThemeMq = window.matchMedia("(prefers-color-scheme: dark)");
+        const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+        darkThemeMq.addEventListener("change", onChange);
+        return () => darkThemeMq.removeEventListener("change", onChange);
+    }, []);
+
+    return preference ? preference === "dark" : systemDark;
+};

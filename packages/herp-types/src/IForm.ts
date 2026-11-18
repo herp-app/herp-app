@@ -6,6 +6,12 @@ import type { LayoutField } from "./ILayout.js";
 import type { ISchema } from "./ISchema.js";
 import type { IEntity } from "./IEntity.js";
 import type { IMenu } from "./IMenu.js";
+import type { FieldDesignMode, LabelPlacement } from "./IFields.js";
+
+/**
+ * @file Shared form contracts: the form configuration document (entity, layouts, header actions,
+ * host-level presentation defaults), the collaborative form state and the per-field state.
+ */
 
 
 export interface IDataInputScope {
@@ -32,6 +38,14 @@ export interface IForm extends IValues {
      *  header title. Resolved against the `formValues` context. Falls back to
      *  `label` when empty/unset. */
     headerTitle?: string;
+    /** Form-level default field-design (box) mode for every field of this form.
+     *  A slot's or placement's `fieldDesign` overrides it; unset resolves to
+     *  `'boxWhenLabeled'`. */
+    defaultFieldDesign?: FieldDesignMode;
+    /** Form-level default label placement. A slot's or placement's
+     *  `labelPlacement` and a widget instance/type setting win; unset falls back
+     *  to `DEFAULT_LABEL_PLACEMENT`. */
+    defaultLabelPlacement?: LabelPlacement;
     entity: IEntity;
     layouts?: LayoutField;
     /** Custom navigation actions shown in the section header (references to
@@ -98,7 +112,7 @@ export interface IFormFieldState {
     initialValue: unknown; // initial loaded value
     value: unknown; // actual value of the field
     touched: boolean; // holds information if the user focused the field
-    changed: boolean; // holds information if the field is changed via the form.
+    changed: boolean; // true once the field was changed via the form; sticky until the next seed (dirty = changed, not excluded and value differs from initialValue)
     error: string | null; // contains a string with the message of the last validation error
     errorShow: boolean; // contains the information if the error should be shown. Will switch to true on change event or through form submit
     edits: Array<IFormEditor>;

@@ -1,0 +1,15 @@
+/**
+ * @file Layout of a view's selection bar: one wrapping row, 8px gaps, 12px below; a spacer pushes
+ * the bulk actions to the right.
+ */
+.root {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--herp-space-1);
+    margin-bottom: var(--herp-space-1-5);
+}
+
+.spacer {
+    flex: 1;
+}

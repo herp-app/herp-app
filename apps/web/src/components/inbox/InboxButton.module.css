@@ -1,0 +1,131 @@
+/**
+ * @file Styles of the merged inbox: the bell's open state, the 400px panel (title row, filter chips,
+ * scrolling body), the section titles, the task rows with their Open button and the notification
+ * rows with the unread dot and the delete button that shows on hover or focus.
+ */
+
+.button[data-open] {
+    background-color: var(--herp-color-hover);
+}
+
+.panel {
+    width: 400px;
+    max-width: calc(100vw - var(--herp-space-4));
+    display: flex;
+    flex-direction: column;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1-5) var(--herp-space-2) var(--herp-space-1);
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    padding: 0 var(--herp-space-2) var(--herp-space-1-5);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.count {
+    margin-left: var(--herp-space-0-5);
+    font-weight: var(--herp-text-body-strong-weight);
+}
+
+.scroll {
+    max-height: 480px;
+    overflow: auto;
+    padding-bottom: var(--herp-space-1);
+}
+
+.sectionTitle {
+    padding: var(--herp-space-1-5) var(--herp-space-2) var(--herp-space-0-5);
+}
+
+.sectionHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--herp-size-control-height-small);
+    padding: var(--herp-space-1) var(--herp-space-1) 0 var(--herp-space-2);
+}
+
+.empty {
+    padding: var(--herp-space-1) var(--herp-space-2);
+}
+
+.taskItem {
+    padding-top: var(--herp-space-1);
+    padding-bottom: var(--herp-space-1);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.taskIcon {
+    color: var(--herp-color-primary-text);
+}
+
+.strong {
+    font-weight: var(--herp-text-body-strong-weight);
+}
+
+.line {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.noteItem {
+    padding-right: var(--herp-space-1);
+}
+
+.noteButton {
+    flex: 1;
+    min-width: 0;
+}
+
+.noteStatic {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1-5);
+    padding: var(--herp-space-1) 0 var(--herp-space-1) var(--herp-space-2);
+}
+
+.noteBody {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-0-5);
+}
+
+.dot {
+    flex-shrink: 0;
+    width: var(--herp-size-badge-dot);
+    height: var(--herp-size-badge-dot);
+    border-radius: var(--herp-radius-pill);
+}
+
+.dot[data-unread] {
+    background-color: var(--herp-color-primary-text);
+}
+
+.delete {
+    opacity: 0;
+}
+
+.noteItem:hover .delete,
+.noteItem .delete:focus-visible {
+    opacity: 1;
+}

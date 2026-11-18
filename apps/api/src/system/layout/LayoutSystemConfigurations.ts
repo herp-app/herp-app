@@ -4,10 +4,17 @@ import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
 import type { ILayout } from "./Layout.js";
+import { defaultSidebarRail } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
+import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
 
-/** @file System configurations of the layout module: the shared `layouts` field of forms and displays, and the built-in layouts. */
+/**
+ * @file System configurations of the layout module: the shared `layouts` field of forms and
+ * displays (layout reference plus slot mappings with element, widget, read widget, framing, label
+ * placement and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
+ * columns, sidebar right/left), each with the default sidebar rail (activity section) switched on.
+ */
 
 export default function layoutSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();
@@ -82,9 +89,23 @@ export default function layoutSystemConfiguration () {
                                         type: "FieldWidget"
                                     }
                                 },
+                                // Read widget of the placement: display hosts render
+                                // `displayWidget ?? widget`, form hosts ignore it.
+                                displayWidget: {
+                                    _hid: "Field__reference.6ae7470d707d19213d88095c",
+                                    type: "field",
+                                    fieldType: "reference",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "displayWidget",
+                                    label: "Read widget",
+                                    optional: true,
+                                    reference: {
+                                        type: "FieldWidget"
+                                    }
+                                },
                                 // Per-placement field-design (box) override — wins over
-                                // the view/display `defaultFieldDesign`. Mirrors
-                                // `FieldDesignMode` (none / box / boxWhenLabeled).
+                                // the slot and the host `defaultFieldDesign`. Items
+                                // mirror `FieldDesignMode`.
                                 fieldDesign: {
                                     _hid: "Field__enumeration.70c0000000000000000000cb",
                                     type: "field",
@@ -93,7 +114,19 @@ export default function layoutSystemConfiguration () {
                                     name: "fieldDesign",
                                     label: "Field design",
                                     optional: true,
-                                    items: { none: "No box", box: "Always in a box", boxWhenLabeled: "Box when labelled" },
+                                    items: fieldDesignItems(),
+                                } as IFieldEnumeration,
+                                // Per-placement label-placement proposal — wins over the
+                                // slot and the host `defaultLabelPlacement`.
+                                labelPlacement: {
+                                    _hid: "Field__enumeration.6ae7470d8520a27cee1f86e0",
+                                    type: "field",
+                                    fieldType: "enumeration",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "labelPlacement",
+                                    label: "Label position",
+                                    optional: true,
+                                    items: labelPlacementItems(),
                                 } as IFieldEnumeration,
                                 // Per-placement one-off visibility gate (consumer-side).
                                 // `filter` is a JSON-serialized IFilter; the placement is
@@ -210,8 +243,10 @@ export default function layoutSystemConfiguration () {
                     { slot: { id: "main" } },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
     // Two column layout
@@ -263,8 +298,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
     // Three column layout
@@ -317,8 +354,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
 
@@ -371,8 +410,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
 
@@ -425,7 +466,9 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 }

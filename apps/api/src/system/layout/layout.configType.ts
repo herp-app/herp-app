@@ -6,8 +6,8 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a layout hid from
  * LayoutService and caches it, so outputs carry populated layouts as before. Its slot reloads
  * LayoutService, which rebuilds the embedded layouts with the layouts (LIFECYCLE_OWNERS). No
- * `deleted` rule: the writer leaves a delivered `deleted` alone and compares only the label and the
- * root, and a remove deletes the layout's whole file. The `template` marker of the system layouts
+ * `deleted` rule: the writer leaves a delivered `deleted` alone and compares only the label, the
+ * root and the sidebar rail, and a remove deletes the layout's whole file. The `template` marker of the system layouts
  * is no persisted key; LayoutService keeps the system layouts read-only. LayoutService builds the
  * params of a designer save from these keys (`ConfigTypeRegistry.toParams`). Pure: the schema class
  * and LayoutService are reached lazily.
@@ -30,6 +30,8 @@ export const layoutConfigType = defineConfigType({
         keys: [
             // The region tree: a create writes it when it is truthy; an update writes it as it is sent.
             { key: "root" },
+            // The sidebar rail (enabled, sections): written when the layout carries one.
+            { key: "sidebarRail" },
         ],
         remove: "unlink", changeKind: "keys",
     },

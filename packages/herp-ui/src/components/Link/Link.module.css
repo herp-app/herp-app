@@ -1,0 +1,57 @@
+/**
+ * @file Styles of the herp-ui Link, on top of Text's styles (text style per `data-style`): colour per
+ * `data-link-color`, underline per `data-underline`, the kit's 2px focus ring. As a button it drops
+ * the native button look so it reads like inline text.
+ */
+@layer herp.components {
+    .root {
+        color: var(--herp-color-primary-text);
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+        cursor: pointer;
+    }
+
+    .root:is(button) {
+        display: inline;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: inherit;
+    }
+
+    .root[data-link-color="inherit"] {
+        color: inherit;
+    }
+
+    .root[data-link-color="text"] {
+        color: var(--herp-color-text);
+    }
+
+    .root[data-link-color="muted"] {
+        color: var(--herp-color-text-muted);
+    }
+
+    .root[data-underline="hover"],
+    .root[data-underline="none"] {
+        text-decoration: none;
+    }
+
+    @media (hover: hover) {
+        .root[data-underline="hover"]:hover {
+            text-decoration: underline;
+        }
+    }
+
+    .root:focus-visible {
+        border-radius: var(--herp-radius-sm);
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .root:is(button):disabled {
+        color: var(--herp-color-text-disabled);
+        text-decoration: none;
+        cursor: default;
+    }
+}

@@ -1,0 +1,87 @@
+/**
+ * @file Styles of the herp-ui Switch: a pill track with a round thumb that slides right when
+ * `data-checked` (Base UI); off the track takes the control border colour, on the readable blue.
+ * The label sits to the right in the body text style. Sizes per `data-size` on the root.
+ */
+@layer herp.components {
+    .root {
+        --switch-width: var(--herp-size-switch-width);
+        --switch-height: var(--herp-size-switch-height);
+        --switch-thumb: var(--herp-size-switch-thumb);
+
+        display: inline-flex;
+        align-items: center;
+        gap: var(--herp-space-1);
+        min-height: var(--herp-size-control-height-small);
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+        cursor: pointer;
+    }
+
+    .root[data-size="small"] {
+        --switch-width: var(--herp-size-switch-width-small);
+        --switch-height: var(--herp-size-switch-height-small);
+        --switch-thumb: var(--herp-size-switch-thumb-small);
+    }
+
+    .track {
+        position: relative;
+        box-sizing: border-box;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        width: var(--switch-width);
+        height: var(--switch-height);
+        padding: 0;
+        border-radius: var(--herp-radius-pill);
+        background-color: var(--herp-color-border-control);
+        transition: background-color 120ms ease-out;
+    }
+
+    .track[data-checked] {
+        background-color: var(--herp-color-primary-text);
+    }
+
+    .track:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .thumb {
+        width: var(--switch-thumb);
+        height: var(--switch-thumb);
+        border-radius: var(--herp-radius-round);
+        background-color: var(--herp-color-surface);
+        box-shadow: var(--herp-elevation-1);
+        transform: translateX(calc((var(--switch-height) - var(--switch-thumb)) / 2));
+        transition: transform 120ms ease-out;
+    }
+
+    .thumb[data-checked] {
+        transform: translateX(calc(var(--switch-width) - var(--switch-thumb) - (var(--switch-height) - var(--switch-thumb)) / 2));
+    }
+
+    .root[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .root[data-disabled] .track {
+        opacity: 0.45;
+    }
+
+    .label {
+        min-width: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .track,
+        .thumb {
+            transition: none;
+        }
+    }
+}

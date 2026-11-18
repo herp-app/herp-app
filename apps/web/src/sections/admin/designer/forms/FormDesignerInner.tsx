@@ -1,4 +1,4 @@
-import type { IEntity, IField, IForm, ILayout, ILayoutConfiguration, ISchema, IValues } from 'herp-types';
+import type { FieldDesignMode, IEntity, IField, IForm, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -23,10 +23,12 @@ import {
     fieldPlacementElement,
     placedFieldHid,
     placedEmbeddedHid,
+    placementOverridesFromSlot,
     type EmbeddedLayout,
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
+import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { newPlacementId } from '../_shared/layout/placementId';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
@@ -34,12 +36,22 @@ import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/Document
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
+import { FieldPresentationProvider, toFieldDesign, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
- * @file The editing surface of the form designer. It shows the layout canvas, the field palette and
- * the settings sidebar of one form. It also saves the metadata edits, and an emptied description is
- * saved as null.
+ * @file The form designer's inner shell: loads the form, seeds its placements (with every
+ * per-placement override), wires the palette-drop handler and mounts the layout designer with the
+ * form editor. Form-level metadata edits (incl. the presentation defaults) are held here and
+ * merged into the form FormSync pushes; an emptied description is saved as null.
  */
+
+/** Form-level metadata edits. A cleared presentation default is sent as null: the settings form
+ *  omits an empty value, and an omitted key would keep the stored one. */
+type FormMetadataEdits = Omit<Partial<IForm>, 'description' | 'defaultFieldDesign' | 'defaultLabelPlacement'> & {
+    description?: string | null;
+    defaultFieldDesign?: FieldDesignMode | null;
+    defaultLabelPlacement?: LabelPlacement | null;
+};
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -70,7 +82,7 @@ export function FormDesignerInner({
     // passed to `FormSync`, which owns the single push channel for the
     // form hid — pushing metadata from a second site would clobber the
     // sync's `form:update` (latest-update-wins).
-    const [metadataEdits, setMetadataEdits] = useState<Omit<Partial<IForm>, 'description'> & { description?: string | null }>({});
+    const [metadataEdits, setMetadataEdits] = useState<FormMetadataEdits>({});
     // Header-title / header-action edits. `undefined` = untouched (fall back
     // to the loaded form); a value = explicit edit. Header-action menu refs
     // are always carried as bare hids so `FormSync` pushes clean references
@@ -97,6 +109,9 @@ export function FormDesignerInner({
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
             // An emptied description goes out as null, so the save takes it out of the yml.
             description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
+            // Absent = cleared → null, so the clear reaches the stored form.
+            defaultFieldDesign: toFieldDesign(next.defaultFieldDesign) ?? null,
+            defaultLabelPlacement: toLabelPlacement(next.defaultLabelPlacement) ?? null,
         });
     }, []);
     const handleHeaderTitleChange = useCallback((next: string) => setHeaderTitleEdit(next), []);
@@ -198,6 +213,9 @@ export function FormDesignerInner({
             name: `${form.name}Layout`,
             label: `${form.label} Layout`,
             root: seedRoot,
+            // An own layout of a record page starts with the sidebar rail switched on: the
+            // template's rail, or the default one (activity section).
+            sidebarRail: forkSidebarRail(chosenLayoutRef.current?.sidebarRail, seedRoot, true),
             template: false,
         } as unknown as ILayout;
         pushChange({
@@ -401,26 +419,17 @@ export function FormDesignerInner({
             const field = fieldHid ? fieldsByHid[fieldHid] : undefined;
             const embedded = embeddedHid ? embeddedByHid[embeddedHid] : undefined;
 
-            // Carry the saved `slot.widget` (the per-placement widget override).
-            const widgetRef = (slot as { widget?: unknown }).widget;
-            const widgetHid = typeof widgetRef === 'string'
-                ? widgetRef
-                : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
-                    ? String((widgetRef as { _hid?: unknown })._hid ?? '')
-                    : undefined;
-
-            // Per-placement visibility condition (plain document, JSON-string
-            // filter) — carry it so the designer round-trip doesn't drop it.
-            const condition = (slot as { condition?: unknown }).condition;
-
+            // Carry the saved per-placement overrides — `widget`, the read widget
+            // `displayWidget`, `fieldDesign`, `labelPlacement` and the visibility
+            // `condition` — so the designer round-trip doesn't drop them.
+            // FormSync writes them back through the mirrored wire builder.
             const id = newPlacementId();
             elements.push({
                 id,
                 element: normalized,
                 ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label ?? embedded?.label,
-                ...(widgetHid ? { widget: widgetHid } : {}),
-                ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
+                ...placementOverridesFromSlot(slot),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }
@@ -451,12 +460,16 @@ export function FormDesignerInner({
                 renderElement={(el) => {
                     const fHid = placedFieldHid(el);
                     const eHid = placedEmbeddedHid(el);
+                    // Placement presentation override on top of the slot and the
+                    // form's host boundary (opened by the editor), as at runtime.
                     return (
-                        <FieldChip
-                            placement={el}
-                            field={fHid ? fieldsByHid[fHid] : undefined}
-                            embedded={eHid ? embeddedByHid[eHid] : undefined}
-                        />
+                        <FieldPresentationProvider fieldDesign={el.fieldDesign} labelPlacement={el.labelPlacement}>
+                            <FieldChip
+                                placement={el}
+                                field={fHid ? fieldsByHid[fHid] : undefined}
+                                embedded={eHid ? embeddedByHid[eHid] : undefined}
+                            />
+                        </FieldPresentationProvider>
                     );
                 }}
                 onPaletteDrop={handlePaletteDrop}
@@ -511,6 +524,8 @@ export function FormDesignerInner({
                         name: editedForm.name,
                         bundle: editedForm.bundle,
                         description: editedForm.description,
+                        defaultFieldDesign: toFieldDesign(editedForm.defaultFieldDesign),
+                        defaultLabelPlacement: toLabelPlacement(editedForm.defaultLabelPlacement),
                     }}
                     onMetadataChange={handleMetadataChange}
                     formHid={String(form._hid)}

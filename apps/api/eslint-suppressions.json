@@ -178,11 +178,6 @@
       "count": 1
     }
   },
-  "src/system/layout/Layout.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/system/layout/LayoutSchema.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5

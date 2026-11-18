@@ -11,10 +11,14 @@ import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
+import { fieldDesignItems, labelPlacementItems } from "../layout/presentationItems.js";
 
 /**
- * @file The schema of a form configuration. Its build passes the validation options on (e.g. a build
- * without defaults for a configuration's save-back).
+ * @file The schema of a form configuration: identity, header title, the host presentation defaults
+ * (field design, label placement), entity, layouts, header actions and their order, and the
+ * declared host context. Its build passes the validation options on (e.g. a build without defaults
+ * for a configuration's save-back).
  */
 
 /**
@@ -43,6 +47,30 @@ export default class FormSchema extends Schema {
             name: "headerTitle",
             label: "Header title",
             description: "Optional herp-expression overriding the section header title. Resolved against the form values. Falls back to the label when empty.",
+            optional: true,
+        }));
+
+        // Form-level presentation defaults for every field. A slot's or placement's
+        // setting wins. No defaults: unset resolves in the renderer.
+        this.setField("defaultFieldDesign", new FieldEnumeration({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "defaultFieldDesign",
+            label: "Field design",
+            description: "Default framing for every field in this form. A per-field override in the layout wins.",
+            items: fieldDesignItems(),
+            optional: true,
+        }));
+
+        this.setField("defaultLabelPlacement", new FieldEnumeration({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "defaultLabelPlacement",
+            label: "Label position",
+            description: "Default label position for fields in this form; a slot or placement wins",
+            items: labelPlacementItems(),
             optional: true,
         }));
 

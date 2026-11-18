@@ -11,6 +11,7 @@ import CurrentUserContextPublisher from './app/dataContext/CurrentUserContextPub
 import CurrentTenantContextPublisher from './app/dataContext/CurrentTenantContextPublisher';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
+import { useDocumentTheme } from './ui/themes/useDocumentTheme';
 import { FormLayoutFormInfoProvider } from './components/layout/LayoutFormInfoContext';
 import { TranslationProvider } from './components/translation/Translation';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -24,7 +25,8 @@ import { SystemLogMessagesProvider } from './components/systemLogMessages/System
  * @file The provider stack every web entry renders inside: react-query, session scope, system log
  * messages, the root DataContext with the current user and tenant, theme, date localization,
  * router, translations and form layout info. The desktop app uses the defaults; the mobile entry
- * passes its own theme and a local-only root context (`rootSync={false}`).
+ * passes its own theme and a local-only root context (`rootSync={false}`). The resolved theme's
+ * mode is also set on `<html data-theme>` for herp-ui.
  */
 
 Axios.defaults.withCredentials = true;
@@ -70,6 +72,8 @@ function Initializer(props: InitializerProps) {
     const isInstallPath = typeof window !== "undefined" && window.location.pathname === "/install";
     const rootSync = props.rootSync ?? !isInstallPath;
     const theme = props.theme ?? (darkMode ? herpDarkTheme : herpLightTheme);
+    // herp-ui reads the mode from <html data-theme>; the mobile entry's fixed theme is dark-based.
+    useDocumentTheme(theme.palette.mode);
 
     return (
         <QueryClientProvider client={queryClient}>

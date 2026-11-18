@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import "./index.css";
+import "herp-ui/styles.css";
 import '@fontsource/roboto/300.css';
 import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
@@ -23,6 +24,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useThemeDetector } from './utils/useThemeDetector';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
+import { useDocumentTheme } from './ui/themes/useDocumentTheme';
+
+/**
+ * @file Entry script of the desktop page (`index.html`): loads the global styles (app CSS, herp-ui
+ * tokens, Roboto) and renders either the unauthenticated /install shell or the app inside the
+ * Initializer provider stack.
+ */
 
 /** Minimal shell for /install — bypasses Login, root DataContext (socket sync),
  *  the global TranslationLoader and the token-refresh flow. The install endpoints
@@ -30,9 +38,11 @@ import herpDarkTheme from './ui/themes/herpDark';
 function InstallApp() {
     const darkMode = useThemeDetector();
     const queryClient = React.useMemo(() => new QueryClient(), []);
+    const theme = darkMode ? herpDarkTheme : herpLightTheme;
+    useDocumentTheme(theme.palette.mode);
     return (
         <QueryClientProvider client={queryClient}>
-            <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
+            <ThemeProvider theme={theme}>
                 <BrowserRouter>
                     <InstallSection />
                 </BrowserRouter>

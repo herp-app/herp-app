@@ -1,11 +1,18 @@
 import type { IUser, DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Box, Skeleton, Typography } from '@mui/material';
+import { Avatar, Skeleton, Text } from 'herp-ui';
 import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
-import UserAvatar from '../../../user/UserAvatar';
 import { getHid, isOfType } from '../../../../utils/helper';
 import useContentById from '../../../../utils/useContentById';
+import { assetPreviewUrl } from '../../../assets/assetUtils';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import styles from './FieldReferenceUser.module.css';
+
+/**
+ * @file Display widget of a user reference on herp-ui (Avatar, Text, Skeleton): the user's small
+ * avatar (24px, picture or initial) with the real name beside it, or the avatar alone
+ * (`hideUserName`). A skeleton while the user loads; nothing for a reference that cannot be loaded.
+ */
 
 interface IFieldReferenceUserWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -40,7 +47,7 @@ function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFi
     // (e.g. a dangling reference to a deleted user) resolves to nothing instead
     // of a perpetual skeleton.
     if (value && !reference && !isError) {
-        return <Skeleton variant="rectangular" width="100%" height={10} />;
+        return <Skeleton variant="text" width="60%" />;
     }
 
     return (
@@ -48,10 +55,16 @@ function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFi
             <HtmlComment text="Display Widget: FieldReferenceUser " />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
                 {reference && (
-                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, verticalAlign: 'middle' }}>
-                        <UserAvatar user={reference} />
-                        {!hideUserName && <Typography variant="body2" component="span">{reference.realName}</Typography>}
-                    </Box>
+                    <span className={styles.user}>
+                        <Avatar
+                            size="small"
+                            src={getHid(reference.avatar) ? assetPreviewUrl(getHid(reference.avatar)) : undefined}
+                            alt={hideUserName ? reference.realName : ''}
+                        >
+                            {reference.realName[0]?.toUpperCase()}
+                        </Avatar>
+                        {!hideUserName && <Text variant="body" component="span" noWrap>{reference.realName}</Text>}
+                    </span>
                 )}
             </FieldDisplayLabel>
         </div>

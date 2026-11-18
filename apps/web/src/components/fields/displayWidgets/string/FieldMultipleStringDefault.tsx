@@ -1,8 +1,13 @@
 import type { DisplayLabelMode, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of a multiple string field: all values as one
+ * comma-separated line in the herp-ui body text style.
+ */
 
 interface IFieldMultipleStringDefaultConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -22,9 +27,9 @@ function FieldMultipleStringDefault(props: IFieldsDisplayWidgetProps<Array<strin
         <div>
             <HtmlComment text="Display Widget: FieldMultipleStringDefault " />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                <Typography variant="body1">
+                <Text variant="body1">
                     {items.map((val, index) => val + (index < items.length - 1 ? ', ' : ''))}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

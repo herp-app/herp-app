@@ -4,6 +4,11 @@ import Display from "./Display";
 import useConfiguration from "../../utils/useConfiguration";
 import type { IDisplay, IValues } from "herp-types";
 
+/**
+ * @file Loads a Display configuration by id and renders the given values through it, with the
+ * display's host defaults (field design, label placement); a skeleton while it loads.
+ */
+
 type Props = {
     values: IValues;
     displayId: string;
@@ -24,7 +29,7 @@ export default function DisplayLoader (props: Props) {
     }
 
     return <div>
-            <Display schema={displayConfiguration.entity.fields} values={values} layouts={displayConfiguration.layouts} display={{ _hid: "", fieldDesign: displayConfiguration.defaultFieldDesign }} />
+            <Display schema={displayConfiguration.entity.fields} values={values} layouts={displayConfiguration.layouts} defaultFieldDesign={displayConfiguration.defaultFieldDesign} defaultLabelPlacement={displayConfiguration.defaultLabelPlacement} />
         </div>
 
 }

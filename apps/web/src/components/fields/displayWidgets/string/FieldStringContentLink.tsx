@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { hidType, parseContentType } from 'herp-types';
-import { Link } from '@mui/material';
+import { Link } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { getLabel } from '../../../../utils/helper';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -54,9 +54,7 @@ function FieldStringContentLink(props: IFieldsDisplayWidgetProps<string, IFieldS
                 {hid && (isContent
                     ? <Link
                         component="button"
-                        type="button"
                         underline="hover"
-                        sx={{ textAlign: 'left', cursor: 'pointer' }}
                         onClick={(e) => { e.stopPropagation(); void goToContent(hid); }}
                     >
                         {linkText}

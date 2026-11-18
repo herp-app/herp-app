@@ -1,0 +1,94 @@
+/**
+ * @file Styles of the left menu on herp-ui List parts: entries indented by their depth (centred icons
+ * in icon mode), the group heading as a full-width button (kept in icon mode, centred), nested lists in their own list item, the
+ * compact hover actions of link entries overlaid on the entry's end on hover or keyboard focus (taking
+ * no room otherwise), and the skeleton text line.
+ */
+
+/* Entries of a group sit at the List's own inset; each deeper level steps in by 16px. */
+.button {
+    padding-left: calc(var(--herp-space-1-5) + max(var(--menu-depth, 2) - 2, 0) * var(--herp-space-2));
+}
+
+.button[data-icon-mode] {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+/* No List gap between pill and chevron: the pill's own 8px margin separates them. */
+.row {
+    position: relative;
+    gap: 0;
+}
+
+.actions {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.actionButton,
+.expandButton {
+    width: var(--herp-size-icon-lg);
+    height: var(--herp-size-icon-lg);
+}
+
+.expandButton {
+    margin-right: var(--herp-space-1);
+}
+
+/* Overlaid on the end of the pill (left of the chevron), out of the flow, shown on hover or focus. */
+.hoverActions {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + var(--herp-space-1) + var(--herp-space-0-5));
+    display: none;
+    transform: translateY(-50%);
+}
+
+.row:is(:hover, :focus-within) .hoverActions {
+    display: inline-flex;
+}
+
+/* Only while the actions show does the label make way for them. */
+.row[data-hover-actions]:is(:hover, :focus-within) .button {
+    padding-right: calc(var(--herp-space-1-5) + 2 * var(--herp-size-icon-lg));
+}
+
+.children {
+    list-style: none;
+    margin-bottom: var(--herp-space-2);
+}
+
+.subheaderButton {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.subheaderButton:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+}
+
+/* Icon mode keeps the group titles: centred over the icons, cut with an ellipsis when too long. */
+.subheader[data-icon-mode] {
+    padding-inline: var(--herp-space-0-5);
+}
+
+.subheader[data-icon-mode] .subheaderButton {
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.skeletonText {
+    flex: 1;
+}

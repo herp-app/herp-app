@@ -1,12 +1,20 @@
 import type { IValues } from "herp-types";
-import { useEffect } from "react";
-import { Avatar, Box, MenuItem, Select } from "@mui/material";
-import BusinessIcon from "@mui/icons-material/Business";
+import { useEffect, useState } from "react";
+import { Avatar, Button, Icon, ListItemIcon, ListItemText, Menu, MenuItem } from "herp-ui";
 import { useAtomValue, useSetAtom } from "jotai";
 import { selectedTenantAtom, setSelectedTenantAtom } from "../../app/AppContext";
 import useContent from "../../utils/useContent";
 import { getHid } from "../../utils/helper";
 import { assetPreviewUrl } from "../assets/assetUtils";
+import { useT } from "../translation/Translation";
+import styles from "./TenantSwitcher.module.css";
+
+/**
+ * @file The tenant switcher in the app bar on herp-ui (Button, Menu, Avatar): the current tenant's
+ * name as a small line under the hERP wordmark, the tenants with their logos in a menu with the
+ * current one selected. Keeps the
+ * selection on an available tenant (the first one when none or a gone one is selected).
+ */
 
 interface ITenant extends IValues {
     name: string;
@@ -16,26 +24,18 @@ interface ITenant extends IValues {
 }
 
 /** Square tenant logo, falling back to the generic business icon. */
-function TenantLogo({ tenant, size = 22 }: { tenant?: ITenant; size?: number }) {
+function TenantLogo({ tenant }: { tenant?: ITenant }) {
     const hid = getHid(tenant?.logo);
     return (
-        <Avatar
-            variant="rounded"
-            src={hid ? assetPreviewUrl(hid) : undefined}
-            sx={{
-                width: size,
-                height: size,
-                bgcolor: "transparent",
-                color: "text.secondary",
-                "& img": { objectFit: "contain" },
-            }}
-        >
-            <BusinessIcon fontSize="small" />
+        <Avatar size="small" variant="rounded" src={hid ? assetPreviewUrl(hid) : undefined} alt="">
+            <Icon name="business" size="sm" />
         </Avatar>
     );
 }
 
 export default function TenantSwitcher() {
+    const t = useT();
+    const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     const tenant = useAtomValue(selectedTenantAtom);
     const setTenant = useSetAtom(setSelectedTenantAtom);
     // The tenants entity itself isn't tenant-scoped on the backend, so /content/system/tenants
@@ -48,7 +48,7 @@ export default function TenantSwitcher() {
     // value and scope content fetches to a tenant that no longer exists.
     useEffect(() => {
         if (!tenants?.data || tenants.data.length === 0) return;
-        const available = tenants.data.map(t => getHid(t));
+        const available = tenants.data.map(item => getHid(item));
         if (!tenant || !available.includes(tenant)) {
             setTenant(available[0]);
         }
@@ -56,24 +56,30 @@ export default function TenantSwitcher() {
 
     if (!tenants?.data || tenants.data.length === 0) return null;
 
+    const current = tenants.data.find(t => getHid(t) === tenant);
+    const name = current ? (current.title || current.name) : t("Tenant");
+
     return (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            <Select
+        <>
+            <Button
+                color="inherit"
                 size="small"
-                variant="standard"
-                value={tenant ?? ""}
-                onChange={(e) => setTenant(e.target.value || undefined)}
-                sx={{ minWidth: 120, color: "inherit", "& .MuiSelect-icon": { color: "inherit" } }}
+                className={styles.trigger}
+                endIcon={<Icon name="arrow_drop_down" size="sm" />}
+                aria-haspopup="menu"
+                aria-label={`${t("Tenant")}: ${name}`}
+                onClick={(event) => setAnchorEl(event.currentTarget)}
             >
-                {tenants.data.map(t => (
-                    <MenuItem key={getHid(t)} value={getHid(t)}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                            <TenantLogo tenant={t} size={20} />
-                            {t.title || t.name}
-                        </Box>
+                <span className={styles.name}>{name}</span>
+            </Button>
+            <Menu open={anchorEl !== null} anchorEl={anchorEl} onClose={() => setAnchorEl(null)} aria-label={t("Tenant")}>
+                {tenants.data.map(item => (
+                    <MenuItem key={getHid(item)} selected={getHid(item) === tenant} onClick={() => setTenant(getHid(item) || undefined)}>
+                        <ListItemIcon><TenantLogo tenant={item} /></ListItemIcon>
+                        <ListItemText>{item.title || item.name}</ListItemText>
                     </MenuItem>
                 ))}
-            </Select>
-        </Box>
+            </Menu>
+        </>
     );
 }

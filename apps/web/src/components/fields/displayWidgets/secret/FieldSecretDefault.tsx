@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldSecret, IFieldsDisplayWidgetProps, IFieldWidget, ISecretStatusValue, IValues } from 'herp-types';
 import { isSecretStatusValue } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
@@ -18,7 +18,7 @@ interface IFieldSecretDefaultDisplayWidgetConfiguration extends IValues {
 function FieldSecretDefault(props: IFieldsDisplayWidgetProps<ISecretStatusValue, IFieldSecret, IFieldWidget<IFieldSecretDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
     const status = isSecretStatusValue(value) ? value.$secretStatus : undefined;
 
@@ -26,10 +26,10 @@ function FieldSecretDefault(props: IFieldsDisplayWidgetProps<ISecretStatusValue,
         <div>
             <HtmlComment text="Display Widget: FieldSecretDefault " />
             <FieldDisplayLabel field={field} hasValue={!!status} mode={labelMode} inlineVariant={effectiveVariant}>
-                <Typography variant={effectiveVariant} component="span" color={status === 'unreadable' ? 'error' : undefined}>
+                <Text variant={effectiveVariant} component="span" color={status === 'unreadable' ? 'error' : undefined}>
                     {status === 'set' && <>•••••••• </>}
                     {status === 'unreadable' && <T>Stored, but unreadable</T>}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

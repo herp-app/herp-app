@@ -1,17 +1,23 @@
-import type { IFieldEnumeration } from 'herp-types';
-import { Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import CloseIcon from '@mui/icons-material/Close';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import { useContext, useMemo } from 'react';
-import T from '../../../../../components/translation/Translation';
+import type { IEnumerationItem, IFieldEnumeration, ISchema, IValues } from 'herp-types';
+import { enumerationItems } from 'herp-types';
+import { Button, Icon, IconButton, TextField } from 'herp-ui';
+import { useContext, useMemo, useRef } from 'react';
+import T, { useT } from '../../../../../components/translation/Translation';
+import Form from '../../../../../components/forms/Form';
+import type { FormActionRef } from '../../../../../components/forms/FormAction';
+import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { SortableList } from '../SortableList';
 import { labelToKey } from '../labelToKey';
 import { useFieldUpdater } from '../field/useFieldUpdater';
 import { FieldEditContext } from '../widget/WidgetChooser';
+import styles from './EnumerationItemsEditor.module.css';
 
 /**
- * Inline editor for a `FieldEnumeration`'s `items` map (key → label).
+ * @file Inline editor for a `FieldEnumeration`'s `items`: one row per item with its label (the key
+ * derives from it) and, in a small `<Form>`, its colour (an accent key of the herp palette, shown as
+ * chips and dots) and its icon (the icon picker). Items are written as documents `{ label, color,
+ * icon }`; an item read in the label shorthand becomes a document on the first edit, other fields
+ * of a document (from a list, later extensions) are kept.
  *
  * Rendered by `FieldEdit` outside the property `<Form>` — `items` is
  * intentionally excluded from `ALLOWED_FIELDS_INPUT` because hosting it
@@ -30,7 +36,80 @@ import { FieldEditContext } from '../widget/WidgetChooser';
  * removes / renames don't leave it pointing at a stale key. Empty list
  * clears the default. Matches the kanban column-driver behaviour.
  */
+
+const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
+/** FieldStringIcon — the icon-name picker widget. */
+const ICON_WIDGET = 'FieldWidgetType.67ce1a01b3f4e7a1c0d5e001';
+
+/** The herp accent palette (designer, 2026-11-09: item colours come from the palette only). */
+const ACCENT_ITEMS: Record<string, IEnumerationItem> = {
+    primary: { label: 'Blue', color: 'primary' },
+    secondary: { label: 'Purple', color: 'secondary' },
+    indigo: { label: 'Indigo', color: 'indigo' },
+    teal: { label: 'Teal', color: 'teal' },
+    green: { label: 'Green', color: 'green' },
+    amber: { label: 'Orange', color: 'amber' },
+    red: { label: 'Red', color: 'red' },
+    pink: { label: 'Pink', color: 'pink' },
+    brown: { label: 'Brown', color: 'brown' },
+    grey: { label: 'Grey', color: 'grey' },
+};
+
+/** Fixed hids of the row form's synthetic fields (no record behind them). */
+const ITEM_SCHEMA: ISchema = {
+    color: {
+        _hid: 'Field__enumeration.6af1e0000000000000000001',
+        type: 'field', fieldType: 'enumeration', bundle: BUNDLE,
+        name: 'color', label: 'Color', optional: true,
+        items: ACCENT_ITEMS,
+    } as unknown as ISchema[string],
+    icon: {
+        _hid: 'Field__string.6af1e0000000000000000002',
+        type: 'field', fieldType: 'string', bundle: BUNDLE,
+        name: 'icon', label: 'Icon', optional: true,
+        defaultInputWidget: { widgetType: ICON_WIDGET },
+    } as unknown as ISchema[string],
+};
+
+/** The pickers stay plain widgets, without a Static/Dynamic toggle. */
+const ITEM_OVERRIDES: IFormOverrides = {
+    dataInputByPath: [
+        [/^color$/, { allowDataInput: false }],
+        [/^icon$/, { allowDataInput: false }],
+    ],
+};
+
+type Entry = [string, IEnumerationItem];
+
+/** Colour and icon of one item, in a small Form over a fixed schema. */
+function ItemPresentationForm({ itemKey, item, onChange }: { itemKey: string; item: IEnumerationItem; onChange: (next: { color?: string; icon?: string }) => void }) {
+    const actionRef = useRef<FormActionRef>(null);
+    const values = useMemo<IValues>(() => ({
+        _hid: `__EnumerationItem__${itemKey}` as unknown as IValues['_hid'],
+        color: item.color ?? '',
+        icon: item.icon ?? '',
+    } as unknown as IValues), [itemKey, item.color, item.icon]);
+
+    return <Form
+        hid={`enumerationItem-${itemKey}`}
+        name="enumerationItem"
+        schema={ITEM_SCHEMA}
+        values={values}
+        actionRef={actionRef}
+        overrides={ITEM_OVERRIDES}
+        // Editor-internal: publishes no data context.
+        publishContext={false}
+        onChange={(next) => {
+            const color = typeof next.color === 'string' && next.color ? next.color : undefined;
+            const icon = typeof next.icon === 'string' && next.icon ? next.icon : undefined;
+            if (color === item.color && icon === item.icon) return;
+            onChange({ color, icon });
+        }}
+    />;
+}
+
 export default function EnumerationItemsEditor() {
+    const t = useT();
     const ctx = useContext(FieldEditContext);
     const pushFieldUpdate = useFieldUpdater();
 
@@ -38,19 +117,20 @@ export default function EnumerationItemsEditor() {
         ? (ctx.field as IFieldEnumeration)
         : undefined;
 
-    const items: Record<string, string> = useMemo(() => {
-        const raw = field?.items;
-        if (raw && typeof raw === 'object') return raw as Record<string, string>;
-        return {};
-    }, [field]);
-
-    const entries = useMemo(() => Object.entries(items), [items]);
+    // Both shapes read as documents; a shorthand item becomes a document on the first write.
+    const entries: Entry[] = useMemo(() => Object.entries(enumerationItems(field)), [field]);
 
     if (!field) return null;
 
-    const writeItems = (nextEntries: Array<[string, string]>) => {
-        const nextItems: Record<string, string> = {};
-        for (const [k, v] of nextEntries) nextItems[k] = v;
+    const writeItems = (nextEntries: Entry[]) => {
+        const nextItems: Record<string, IEnumerationItem> = {};
+        for (const [k, item] of nextEntries) {
+            // Cleared colour / icon leave the document, other fields stay.
+            const clean: IEnumerationItem = { ...item };
+            if (!clean.color) delete clean.color;
+            if (!clean.icon) delete clean.icon;
+            nextItems[k] = clean;
+        }
         const firstKey = nextEntries[0]?.[0];
         pushFieldUpdate(field, {
             items: nextItems,
@@ -58,14 +138,12 @@ export default function EnumerationItemsEditor() {
         } as Partial<IFieldEnumeration>);
     };
 
-    const handleReorder = (nextEntries: Array<[string, string]>) => writeItems(nextEntries);
-    const handleRename = (oldKey: string, label: string) => {
-        // Label-only edit on the existing key — key rotation happens on
-        // blur (see handleKeyBlur) so the user can type freely without
-        // the key flickering after each keystroke.
-        writeItems(entries.map(([k, v]): [string, string] => k === oldKey ? [k, label] : [k, v]));
-    };
+    const update = (key: string, patch: Partial<IEnumerationItem>) =>
+        writeItems(entries.map(([k, item]): Entry => k === key ? [k, { ...item, ...patch }] : [k, item]));
+
+    const handleReorder = (nextEntries: Entry[]) => writeItems(nextEntries);
     const handleKeyBlur = (oldKey: string, label: string) => {
+        // Label-only edits keep the key while typing; the key follows the label on blur.
         const candidate = labelToKey(label);
         if (!candidate || candidate === oldKey) return;
         // Avoid collisions with other keys.
@@ -74,7 +152,7 @@ export default function EnumerationItemsEditor() {
         while (entries.some(([k]) => k !== oldKey && k === finalKey)) {
             finalKey = `${candidate}${n++}`;
         }
-        writeItems(entries.map(([k, v]): [string, string] => k === oldKey ? [finalKey, v] : [k, v]));
+        writeItems(entries.map(([k, item]): Entry => k === oldKey ? [finalKey, item] : [k, item]));
     };
     const handleRemove = (key: string) => {
         writeItems(entries.filter(([k]) => k !== key));
@@ -84,71 +162,51 @@ export default function EnumerationItemsEditor() {
         let key = base;
         let n = 2;
         while (entries.some(([k]) => k === key)) key = `${base}${n++}`;
-        writeItems([...entries, [key, 'New item']]);
+        writeItems([...entries, [key, { label: 'New item' }]]);
     };
 
     return (
-        <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography variant="caption" color="text.secondary">
+        <div className={styles.root}>
+            <div className={styles.head}>
+                <span className={styles.hint}>
                     <T>Each entry is one enumeration value. Keys auto-derive from the label; first item is the default.</T>
-                </Typography>
-                <Button size="small" startIcon={<AddIcon />} onClick={handleAdd}>
+                </span>
+                <Button size="small" startIcon={<Icon name="add" size="md" />} onClick={handleAdd}>
                     <T>Add</T>
                 </Button>
-            </Box>
+            </div>
             {entries.length === 0 ? (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                    <T>No items yet.</T>
-                </Typography>
+                <span className={styles.hint}><T>No items yet.</T></span>
             ) : (
-                <Stack spacing={0.75} sx={{ mt: 1 }}>
+                <div className={styles.list}>
                     <SortableList
                         items={entries}
                         getId={([key]) => key}
                         onReorder={handleReorder}
-                        renderItem={([key, label], _i, dragHandleProps, rowProps) => (
-                            <Box
-                                ref={rowProps.ref}
-                                style={rowProps.style}
-                                sx={{
-                                    display: 'flex', alignItems: 'center', gap: 0.5,
-                                    py: 0.5,
-                                }}
-                            >
-                                <Box
-                                    component="span"
-                                    {...dragHandleProps}
-                                    sx={{
-                                        display: 'flex', alignItems: 'center',
-                                        color: 'text.secondary',
-                                        cursor: 'grab',
-                                        '&:active': { cursor: 'grabbing' },
-                                    }}
-                                >
-                                    <DragIndicatorIcon fontSize="small" />
-                                </Box>
-                                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                        renderItem={([key, item], _i, dragHandleProps, rowProps) => (
+                            <div ref={rowProps.ref} style={rowProps.style} className={styles.row}>
+                                <span {...dragHandleProps} className={styles.handle}>
+                                    <Icon name="drag_indicator" size="md" />
+                                </span>
+                                <div className={styles.fields}>
                                     <TextField
-                                        variant="outlined"
                                         size="small"
-                                        fullWidth
-                                        label={<T>Label</T>}
-                                        value={label}
-                                        onChange={(e) => handleRename(key, e.target.value)}
+                                        label={t('Label')}
+                                        value={item.label}
+                                        onValueChange={(label) => update(key, { label })}
                                         onBlur={(e) => handleKeyBlur(key, e.target.value)}
                                         helperText={key}
-                                        FormHelperTextProps={{ sx: { mx: 0.5 } }}
                                     />
-                                </Box>
-                                <IconButton size="small" onClick={() => handleRemove(key)}>
-                                    <CloseIcon fontSize="small" />
+                                    <ItemPresentationForm itemKey={key} item={item} onChange={(patch) => update(key, patch)} />
+                                </div>
+                                <IconButton size="small" aria-label={t('Remove')} onClick={() => handleRemove(key)}>
+                                    <Icon name="close" size="md" />
                                 </IconButton>
-                            </Box>
+                            </div>
                         )}
                     />
-                </Stack>
+                </div>
             )}
-        </Box>
+        </div>
     );
 }

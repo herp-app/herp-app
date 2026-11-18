@@ -30,6 +30,10 @@ export const displayConfigType = defineConfigType({
             { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "headerTitle" },
             // A FieldDesignMode: a create writes every mode sent, so the chosen one is persisted.
             { key: "defaultFieldDesign", onCreate: "defined" },
+            // A LabelPlacement default for the display's fields: a create leaves it out when unset.
+            { key: "defaultLabelPlacement", keepEmpty: "nullOrEmptyString", onCreate: "nullOrEmptyString" },
+            // Opt-in, stored only as true: an update deletes the key for false, a create writes only true.
+            { key: "hideEmptyFields", keepEmpty: "falsy" },
             { key: "entity", reference: true }, { key: "layouts" },
             // The menus of the section header: a list of hids, sent item by item as strings.
             { key: "actions", reference: "each" },

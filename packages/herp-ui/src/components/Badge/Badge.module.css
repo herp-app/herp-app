@@ -1,0 +1,88 @@
+/**
+ * @file Styles of the herp-ui Badge: an inline wrapper holding its child and, on one of the child's
+ * corners (`data-vertical`, `data-horizontal`; default top-right), a pill with the count in the label text style (or an 8px dot), filled per `data-color`,
+ * ringed in the surface colour so it stands off the icon below.
+ */
+@layer herp.components {
+    .root {
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        vertical-align: middle;
+    }
+
+    .badge {
+        --badge-fill: var(--herp-color-error-fill);
+        --badge-on-fill: var(--herp-color-on-error);
+
+        position: absolute;
+        top: 0;
+        right: 0;
+        z-index: 1;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--herp-size-badge);
+        height: var(--herp-size-badge);
+        padding: 0 var(--herp-space-0-5);
+        border-radius: var(--herp-radius-pill);
+        background-color: var(--badge-fill);
+        color: var(--badge-on-fill);
+        outline: 2px solid var(--herp-color-surface);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        white-space: nowrap;
+        transform: translate(30%, -30%);
+        pointer-events: none;
+    }
+
+    .badge[data-color="primary"] {
+        --badge-fill: var(--herp-color-accent-primary-fill);
+        --badge-on-fill: var(--herp-color-accent-primary-on-fill);
+    }
+
+    .badge[data-color="neutral"] {
+        --badge-fill: var(--herp-color-neutral-fill);
+        --badge-on-fill: var(--herp-color-text);
+    }
+
+    .badge[data-variant="dot"] {
+        min-width: var(--herp-size-badge-dot);
+        width: var(--herp-size-badge-dot);
+        height: var(--herp-size-badge-dot);
+        padding: 0;
+        transform: translate(25%, -25%);
+    }
+
+    .badge[data-vertical="bottom"] {
+        top: auto;
+        bottom: 0;
+        transform: translate(30%, 30%);
+    }
+
+    .badge[data-horizontal="left"] {
+        right: auto;
+        left: 0;
+        transform: translate(-30%, -30%);
+    }
+
+    .badge[data-vertical="bottom"][data-horizontal="left"] {
+        transform: translate(-30%, 30%);
+    }
+
+    .badge[data-variant="dot"][data-vertical="bottom"] {
+        transform: translate(25%, 25%);
+    }
+
+    .badge[data-variant="dot"][data-horizontal="left"] {
+        transform: translate(-25%, -25%);
+    }
+
+    .badge[data-variant="dot"][data-vertical="bottom"][data-horizontal="left"] {
+        transform: translate(-25%, 25%);
+    }
+}

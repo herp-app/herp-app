@@ -12,9 +12,11 @@ import useDataContextResolver from '../../app/dataContext/useDataContextResolver
 import HtmlComment from '../../utils/HtmlComment';
 
 /**
- * @file Layout element that shows a record through a display in a dashboard, display or form layout.
- * The record is read under the key the live refresh uses (`/content/<bundle name>/<entity>/<hid>`,
- * taken from the content hid), so a content update shows up at once.
+ * @file Layout element that embeds another Display: resolves the display document and the record
+ * (contentId template against the data context) and renders it as its own display host, with that
+ * display's host defaults; keeps the last good render mounted across re-fetches. The record is read
+ * under the key the live refresh uses (`/content/<bundle name>/<entity>/<hid>`, taken from the
+ * content hid), so a content update shows up at once.
  */
 
 const DisplayCard = styled(Card)(() => ({
@@ -115,7 +117,8 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
                     schema={showDoc.entity.fields}
                     values={showVals}
                     layouts={showDoc.layouts}
-                    display={{ _hid: "", fieldDesign: showDoc.defaultFieldDesign }}
+                    defaultFieldDesign={showDoc.defaultFieldDesign}
+                    defaultLabelPlacement={showDoc.defaultLabelPlacement}
                 />
             )
             : (

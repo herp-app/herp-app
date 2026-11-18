@@ -11,7 +11,7 @@ import { Alert, Box, Button, CircularProgress, CssBaseline } from "@mui/material
 import Config from "../Config";
 import Initializer from "../Initializer";
 import herpMobile from "../ui/themes/herpMobile";
-import { selectedTenantAtom } from "../app/AppContext";
+import { deviceAtom, selectedTenantAtom } from "../app/AppContext";
 import { setUserInfoAtom } from "../components/user/UserContext";
 import { ContentNavigationContext } from "../app/navigation/ContentNavigationContext";
 import useLiveQueryRefresh from "../app/useLiveQueryRefresh";
@@ -36,8 +36,9 @@ import DisplayScreen from "./screens/DisplayScreen";
 /**
  * @file Root of the mobile entry: hands token refresh to the shell, boots the session (media
  * cookie, user info, tenant from `init`, bundle list prefetch), mounts the provider stack with
- * the mobile theme and a local-only root context, and shows one screen (task or display) chosen
- * by the shell. Content
+ * the mobile theme and a local-only root context, marks the device as `mobile` for layout
+ * visibility (`ctx_device`) from the first render on, and shows one screen (task or display)
+ * chosen by the shell. Content
  * links go back to the shell as `navigate`; a workflow job started from the page goes to the shell
  * as `jobFired`, so the phone opens its triggering-device task. The task screen hands its buttons
  * to the shell's native task bar through the bridge.
@@ -76,6 +77,9 @@ type UserInfoResponse = { user: IUser; adminMode?: boolean };
 function MobileSession({ bridge, init }: Props) {
     // The shell's tenant wins over whatever a desktop session left in storage.
     useHydrateAtoms([[selectedTenantAtom, init.tenant]]);
+    // This page is the phone app: layouts below gate on `ctx_device` from their first render on
+    // (again in every fresh session store, which remounts this component).
+    useHydrateAtoms([[deviceAtom, "mobile" as const]]);
     const setTenant = useSetAtom(selectedTenantAtom);
     const setUserInfo = useSetAtom(setUserInfoAtom);
     const [boot, setBoot] = useState<BootState>("loading");

@@ -121,7 +121,7 @@ function FieldKeyValueDefault(
     return (
         <>
             <HtmlComment text="Input Widget: FieldKeyValueDefault" />
-            <OutlinedFieldset
+            <OutlinedFieldset variant="group"
                 id={getHid(field._hid) || undefined}
                 error={errorShow && error ? true : false}
                 required={!field.optional}

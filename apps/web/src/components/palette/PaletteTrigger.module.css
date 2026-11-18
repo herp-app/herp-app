@@ -1,0 +1,47 @@
+/**
+ * @file Styles of the app bar's search trigger: a search-field look on the bar, a tint of the bar's
+ * text colour as its fill (stronger on hover), the text and the shortcut in the bar's text colour.
+ */
+
+.root {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    width: 320px;
+    max-width: 40vw;
+    min-height: var(--herp-size-control-height-small);
+    padding: 0 var(--herp-space-1-5);
+    border: 0;
+    border-radius: var(--herp-radius-sm);
+    background-color: color-mix(in srgb, var(--herp-color-on-bar) 10%, transparent);
+    color: var(--herp-color-on-bar);
+    font-family: var(--herp-font-sans);
+    cursor: pointer;
+}
+
+.root:hover {
+    background-color: color-mix(in srgb, var(--herp-color-on-bar) 18%, transparent);
+}
+
+.root:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+}
+
+.text {
+    flex: 1;
+    overflow: hidden;
+    text-align: start;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--herp-text-body-size);
+    line-height: var(--herp-text-body-line-height);
+}
+
+.kbd {
+    padding: 0 var(--herp-space-0-5);
+    border: 1px solid color-mix(in srgb, var(--herp-color-on-bar) 40%, transparent);
+    border-radius: var(--herp-radius-sm);
+    font-family: inherit;
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+}

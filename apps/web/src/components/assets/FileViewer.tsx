@@ -5,6 +5,7 @@ import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import { Modal } from "../../app/modal/Modal";
 import type { ModalSize } from "../../app/modal/modalStore";
 import { decodeText } from "./assetUtils";
+import { useT } from "../translation/Translation";
 
 /**
  * @file The file viewer in the global modal: one file drawn by the browser's own element for its
@@ -127,6 +128,7 @@ function FileText({ src, contentType, onFailed }: { src: string; contentType?: s
  * download hint instead of a broken element.
  */
 function FileViewer({ open, onClose, src, downloadSrc, filename, label, kind, contentType, size: bytes, embeddedSrc }: FileViewerProps) {
+    const t = useT();
     // Measured media aspect (width/height) — drives the frame width.
     const [mediaAspect, setMediaAspect] = useState<number | undefined>(undefined);
     const [failed, setFailed] = useState(false);
@@ -214,7 +216,7 @@ function FileViewer({ open, onClose, src, downloadSrc, filename, label, kind, co
     };
 
     const downloadAction = (
-        <Tooltip title={`Download ${filename}${bytes ? ` (${Math.ceil(bytes / 1024)} kB)` : ""}`}>
+        <Tooltip title={`${t("Download")} ${filename}${bytes ? ` (${Math.ceil(bytes / 1024)} kB)` : ""}`}>
             <span>
                 <IconButton size="small" onClick={download} disabled={!href}>
                     <DownloadOutlinedIcon fontSize="small" />

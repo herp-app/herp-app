@@ -3,6 +3,13 @@ import type { IUiStateMenu, TimelineOrder } from './IUiState';
 import { atom } from 'jotai';
 import _ from "lodash";
 
+/**
+ * @file Global app UI atoms (ui mode, persona, palette, menus, widths, timeline order, show-empty
+ * fields, widgets, tenant) seeded from and persisted to localStorage, with their action atoms and the
+ * reset of all persisted UI state; plus the unpersisted device kind (phone app or desktop) the
+ * mobile entry sets.
+ */
+
 const localStorageKey = "ui";
 
 const stored: Partial<IUiState> = JSON.parse(
@@ -17,7 +24,10 @@ const defaults: IUiState = {
         menuMode: "normal",
         menuWidth: 300,
         sidebarRightWidth: {},
-        timelineOrder: "oldest-first",
+        sidebarRailCollapsed: {},
+        // Newest first, the comment box on top, as on the boards (designer, 2026-11-17).
+        timelineReadingOrder: "newest-first",
+        showEmptyFields: false,
     },
     widgets: {},
 };
@@ -49,18 +59,36 @@ menuUiAtom.debugLabel = 'App:menuUi';
 export const sidebarRightWidthAtom = atom<{ [key: string]: number }>(initial.ui.sidebarRightWidth);
 sidebarRightWidthAtom.debugLabel = 'App:sidebarRightWidth';
 
+/** The sidebar rails a person collapsed to their strip, by layout hid (see `LayoutSidebarRail`). */
+export const sidebarRailCollapsedAtom = atom<{ [layoutHid: string]: boolean }>(initial.ui.sidebarRailCollapsed);
+sidebarRailCollapsedAtom.debugLabel = 'App:sidebarRailCollapsed';
+
 export const widgetsAtom = atom<{ [key: string]: unknown }>(initial.widgets);
 widgetsAtom.debugLabel = 'App:widgets';
 
 /** Reading order of every timeline (one setting for all of them, set through a
  *  timeline's own settings popover). */
-export const timelineOrderAtom = atom<TimelineOrder>(initial.ui.timelineOrder);
+export const timelineOrderAtom = atom<TimelineOrder>(initial.ui.timelineReadingOrder);
 timelineOrderAtom.debugLabel = 'App:timelineOrder';
+
+/** Show the fields a display hides because they are empty (S7): one per-person switch for every
+ *  display with `hideEmptyFields`, set through the toggle in the display's header. */
+export const showEmptyFieldsAtom = atom<boolean>(initial.ui.showEmptyFields);
+showEmptyFieldsAtom.debugLabel = 'App:showEmptyFields';
 
 /** Hide non-human users (apps, future bot accounts) from user-facing UI lists.
  *  Hardcoded to true for now — wire up to a setting later. */
 export const showOnlyHumanUsersAtom = atom<boolean>(true);
 showOnlyHumanUsersAtom.debugLabel = 'App:showOnlyHumanUsers';
+
+/** The device the page runs on: `mobile` in the phone app (the `/mobile.html` entry), `desktop`
+ *  everywhere else — the normal web app counts as `desktop` in a phone browser too. */
+export type DeviceKind = "mobile" | "desktop";
+
+/** The device the page runs on (see {@link DeviceKind}). Never persisted: the mobile entry hydrates
+ *  it to `mobile` at its first render; layout visibility reads it as the `ctx_device` pseudo field. */
+export const deviceAtom = atom<DeviceKind>("desktop");
+deviceAtom.debugLabel = 'App:device';
 
 /** The tenant that scopes all content fetches and creates. Persisted, so a returning
  *  user keeps their last context. The Axios interceptor mirrors this value into the
@@ -79,7 +107,9 @@ const persistAtom = atom(null, (get) => {
             menuMode: get(menuUiAtom).menuMode,
             menuWidth: get(menuUiAtom).menuWidth,
             sidebarRightWidth: get(sidebarRightWidthAtom),
-            timelineOrder: get(timelineOrderAtom),
+            sidebarRailCollapsed: get(sidebarRailCollapsedAtom),
+            timelineReadingOrder: get(timelineOrderAtom),
+            showEmptyFields: get(showEmptyFieldsAtom),
         },
         widgets: get(widgetsAtom),
         selectedTenant: get(selectedTenantAtom),
@@ -117,11 +147,26 @@ export const setSidebarRightWidthAtom = atom(null, (get, set, payload: { key: st
 });
 setSidebarRightWidthAtom.debugLabel = 'App:setSidebarRightWidth';
 
+export const setSidebarRailCollapsedAtom = atom(null, (get, set, payload: { key: string; collapsed: boolean }) => {
+    const next = { ...get(sidebarRailCollapsedAtom) };
+    if (payload.collapsed) next[payload.key] = true;
+    else delete next[payload.key];
+    set(sidebarRailCollapsedAtom, next);
+    set(persistAtom);
+});
+setSidebarRailCollapsedAtom.debugLabel = 'App:setSidebarRailCollapsed';
+
 export const setTimelineOrderAtom = atom(null, (_get, set, order: TimelineOrder) => {
     set(timelineOrderAtom, order);
     set(persistAtom);
 });
 setTimelineOrderAtom.debugLabel = 'App:setTimelineOrder';
+
+export const setShowEmptyFieldsAtom = atom(null, (_get, set, show: boolean) => {
+    set(showEmptyFieldsAtom, show);
+    set(persistAtom);
+});
+setShowEmptyFieldsAtom.debugLabel = 'App:setShowEmptyFields';
 
 export const setUiModeAtom = atom(null, (_get, set, mode: IUiState["uiMode"]) => {
     set(uiModeAtom, mode);
@@ -139,7 +184,9 @@ export const resetUiStateAtom = atom(null, (_get, set) => {
     set(appMenusAtom, [...defaults.menus]);
     set(menuUiAtom, { menuMode: defaults.ui.menuMode, menuWidth: defaults.ui.menuWidth });
     set(sidebarRightWidthAtom, { ...defaults.ui.sidebarRightWidth });
-    set(timelineOrderAtom, defaults.ui.timelineOrder);
+    set(sidebarRailCollapsedAtom, { ...defaults.ui.sidebarRailCollapsed });
+    set(timelineOrderAtom, defaults.ui.timelineReadingOrder);
+    set(showEmptyFieldsAtom, defaults.ui.showEmptyFields);
     set(widgetsAtom, { ...defaults.widgets });
     set(selectedTenantAtom, undefined);
 });

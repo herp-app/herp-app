@@ -1,0 +1,8 @@
+/**
+ * @file Styles of the card frame of an input widget (document widget, app widgets such as the price
+ * table): the same space above as a composite group, on the ground it sits on.
+ */
+.card {
+    margin-top: var(--herp-space-2);
+    background-color: inherit;
+}

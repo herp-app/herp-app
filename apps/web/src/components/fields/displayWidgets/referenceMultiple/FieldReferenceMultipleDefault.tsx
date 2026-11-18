@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReferenceMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { parseContentType } from 'herp-types';
-import { Box, Chip, Link, Skeleton, Typography } from '@mui/material';
+import { Chip, Link, Skeleton, Text } from 'herp-ui';
 import { useMemo } from 'react';
 import { has } from 'lodash';
 import { getHid } from '../../../../utils/helper';
@@ -17,6 +17,7 @@ import { useT } from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { useReferenceTypeLabel } from '../../inputWidgets/referenceMultiple/ReferenceTypeLabel';
 import { referenceTypeOf } from '../../inputWidgets/referenceMultiple/referenceMultipleTargets';
+import styles from './FieldReferenceMultipleDefault.module.css';
 
 /**
  * @file Default display widget of a reference-multiple field: the linked record's label, resolved
@@ -37,7 +38,7 @@ function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string |
     const t = useT();
     const { goToContent } = useTabNavigate();
     const variant = widget?.configuration?.variant ?? 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     const hid = getHid(value);
@@ -102,19 +103,19 @@ function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string |
             <HtmlComment text="Display Widget: FieldReferenceMultipleDefault " />
             <FieldDisplayLabel field={field} hasValue={!!hid} mode={labelMode} inlineVariant={effectiveVariant}>
                 {hid && (
-                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, maxWidth: '100%', verticalAlign: 'middle' }}>
+                    <span className={styles.root}>
                         {typeLabel && (
                             <Chip
                                 size="small"
                                 variant="outlined"
                                 label={typeLabel}
-                                sx={{ height: 20, fontSize: '0.7rem', flexShrink: 0 }}
+                                className={styles.typeChip}
                             />
                         )}
                         {notice && (
-                            <Typography variant={effectiveVariant} component="span" color="text.secondary">
+                            <Text variant={effectiveVariant} component="span" color="muted">
                                 {notice}
-                            </Typography>
+                            </Text>
                         )}
                         {!notice && (contentRef
                             ? (
@@ -123,18 +124,18 @@ function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string |
                                     type="button"
                                     variant={effectiveVariant}
                                     underline="hover"
-                                    sx={{ textAlign: 'left', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                    className={styles.recordLink}
                                     onClick={(event) => { event.stopPropagation(); void goToContent(hid); }}
                                 >
                                     {text}
                                 </Link>
                             )
                             : (
-                                <Typography variant={effectiveVariant} component="span">
+                                <Text variant={effectiveVariant} component="span">
                                     {text}
-                                </Typography>
+                                </Text>
                             ))}
-                    </Box>
+                    </span>
                 )}
             </FieldDisplayLabel>
         </div>

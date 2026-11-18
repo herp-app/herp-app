@@ -1,7 +1,12 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldEnumeration, IFieldMeasure, IFieldsDisplayWidgetProps, IFieldWidget, IMeasureValue, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of a measure field: amount and unit symbol, in the herp-ui
+ * text style of the configured variant.
+ */
 
 interface IFieldMeasureDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -13,7 +18,7 @@ type MeasureField = IFieldMeasure & { fields?: { unit?: IFieldEnumeration } };
 function FieldMeasureDefault(props: IFieldsDisplayWidgetProps<IMeasureValue, MeasureField, IFieldWidget<IFieldMeasureDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     const hasValue = value !== null && value !== undefined && value.amount !== undefined && value.amount !== null;
@@ -33,9 +38,9 @@ function FieldMeasureDefault(props: IFieldsDisplayWidgetProps<IMeasureValue, Mea
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {hasValue && `${value.amount} ${symbol}`.trim()}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

@@ -1,0 +1,165 @@
+/**
+ * @file Styles of the herp-ui Select's own parts, inside the shared FieldFrame box: the trigger (the
+ * box itself, a button), the value in the input text size with an ellipsis, the dropdown arrow
+ * (hidden when locked), and the popup: paper with elevation 8, at least as wide as the box, items of
+ * the control height with a check column, highlighted in the hover colour and the chosen one in the
+ * readable blue.
+ */
+@layer herp.components {
+    .trigger {
+        width: 100%;
+        margin: 0;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+        text-align: left;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .trigger:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    [data-disabled] .trigger {
+        cursor: default;
+    }
+
+    [data-locked] .trigger {
+        cursor: default;
+    }
+
+    .value {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--herp-text-input-size);
+        line-height: var(--herp-text-body-line-height);
+    }
+
+    .value[data-placeholder],
+    .placeholder {
+        color: var(--herp-color-text-disabled);
+    }
+
+    [data-locked] .value {
+        color: var(--herp-color-text-muted);
+    }
+
+    [data-disabled] .value {
+        color: var(--herp-color-text-disabled);
+    }
+
+    .icon {
+        display: inline-flex;
+        flex-shrink: 0;
+        margin-inline-end: calc(var(--herp-space-0-5) * -1);
+        color: var(--herp-color-text-muted);
+        transition: transform 120ms ease-out;
+    }
+
+    [data-locked] .icon {
+        display: none;
+    }
+
+    .trigger[data-popup-open] .icon {
+        transform: rotate(180deg);
+    }
+
+    /* Popup */
+
+    .positioner {
+        z-index: 1300;
+        outline: 0;
+    }
+
+    .popup {
+        box-sizing: border-box;
+        min-width: var(--anchor-width);
+        max-height: var(--available-height);
+        overflow-y: auto;
+        padding: var(--herp-space-0-5);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        color: var(--herp-color-text);
+        box-shadow: var(--herp-elevation-8);
+        font-family: var(--herp-font-sans);
+        outline: 0;
+        transform-origin: var(--transform-origin);
+        transition: opacity 120ms ease-out, scale 120ms ease-out;
+    }
+
+    .popup[data-starting-style],
+    .popup[data-ending-style] {
+        opacity: 0;
+        scale: 0.97;
+    }
+
+    .list {
+        margin: 0;
+        padding: 0;
+        outline: 0;
+    }
+
+    .item {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1);
+        min-height: var(--herp-size-control-height);
+        padding: 0 var(--herp-space-1-5) 0 var(--herp-space-1);
+        border-radius: var(--herp-radius-sm);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        cursor: pointer;
+        outline: 0;
+        user-select: none;
+    }
+
+    .item[data-highlighted] {
+        background-color: var(--herp-color-hover);
+    }
+
+    .item[data-selected] {
+        color: var(--herp-color-primary-text);
+        font-weight: var(--herp-text-body-strong-weight);
+    }
+
+    .item[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .indicator {
+        display: inline-flex;
+        flex-shrink: 0;
+        width: var(--herp-size-icon-sm);
+    }
+
+    /* Keep the check column when nothing is checked, so labels line up. */
+    .item:not([data-selected]) .indicator {
+        visibility: hidden;
+    }
+
+    .itemIcon {
+        display: inline-flex;
+        flex-shrink: 0;
+        color: var(--herp-color-text-muted);
+    }
+
+    .itemText {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .icon,
+        .popup {
+            transition: none;
+        }
+    }
+}

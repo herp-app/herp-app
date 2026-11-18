@@ -1,10 +1,10 @@
-import { Alert } from "@mui/material";
+import { Alert } from "herp-ui";
 import T from "../translation/Translation";
 
 /**
  * @file Inline hint of a list that sends no request because a context value of its filter has no
  * value here — the view's stalled wait and the reference picker's blocked list show the same text.
- * Neutral on purpose: often nothing is wrong (a form field not filled in yet).
+ * Neutral on purpose: often nothing is wrong (a form field not filled in yet). A herp-ui info Alert.
  */
 
 type Props = {

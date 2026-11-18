@@ -1,0 +1,14 @@
+/**
+ * @file Styles of the colour display: a round 24px swatch in `--swatch-color` with a divider ring.
+ */
+
+.swatch {
+    display: inline-block;
+    width: var(--herp-size-icon-lg);
+    height: var(--herp-size-icon-lg);
+    box-sizing: border-box;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-pill);
+    background-color: var(--swatch-color);
+    vertical-align: middle;
+}

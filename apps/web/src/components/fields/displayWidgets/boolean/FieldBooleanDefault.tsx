@@ -1,10 +1,16 @@
 import type { DisplayLabelMode, IFieldBoolean, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Box } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
-import * as Colors from '@mui/material/colors';
-import Icon from '../../../../ui/Icon';
+import type { CSSProperties } from 'react';
+import { Icon, resolveAccentColor } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
+import { useT } from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import styles from './FieldBooleanDefault.module.css';
+
+/**
+ * @file Default display widget of a boolean field: the configured text and / or icon per state in the
+ * configured colour; without either, the word "Yes" / "No" as the board shows it in read mode (the
+ * input is a switch with the same word).
+ */
 
 interface IFieldBooleanDefaultDisplayConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -16,26 +22,16 @@ interface IFieldBooleanDefaultDisplayConfiguration extends IValues {
     falseColor?: string;
 }
 
-const muiColors = Colors as { [key: string]: { [key: string | number]: string } };
-
-/** Resolve a color config value (hex, palette role, or MUI color name) to a
- *  concrete hex. Returns undefined when unset so the indicator stays neutral. */
-function resolveColorToHex(
-    color: string | undefined,
-    palette: { primary: { main: string }; secondary: { main: string } },
-): string | undefined {
+/** A colour setting as CSS: the fill of its accent (palette roles and MUI names map onto accents), else the value (hex). */
+function colorValue(color: string | undefined): string | undefined {
     if (!color) return undefined;
-    if (color.startsWith('#')) return color;
-    switch (color) {
-        case 'primary': return palette.primary.main;
-        case 'secondary': return palette.secondary.main;
-        default: return muiColors[color]?.[500];
-    }
+    const accent = resolveAccentColor(color);
+    return accent ? `var(--herp-color-accent-${accent}-fill)` : color;
 }
 
 function FieldBooleanDefault(props: IFieldsDisplayWidgetProps<boolean, IFieldBoolean, IFieldWidget<IFieldBooleanDefaultDisplayConfiguration>>) {
     const { value, field, display, widget } = props;
-    const theme = useTheme();
+    const t = useT();
     const config = widget?.configuration;
     const labelMode = resolveDisplayLabel(widget, display);
     const hasValue = value !== undefined && value !== null;
@@ -45,29 +41,19 @@ function FieldBooleanDefault(props: IFieldsDisplayWidgetProps<boolean, IFieldBoo
     const icon = truthy ? config?.trueIcon : config?.falseIcon;
     const color = truthy ? config?.trueColor : config?.falseColor;
 
-    // Icon shows when explicitly configured, or as a generic fallback when
-    // neither text nor icon is set for this state. Color tints only when set.
-    const fallbackIcon = truthy ? 'check_circle' : 'cancel';
-    const iconToShow = icon || (!text ? fallbackIcon : undefined);
-    const tint = resolveColorToHex(color, theme.palette);
+    // Configured text / icon win; with neither, the word of the state.
+    const word = !text && !icon ? (truthy ? t('Yes') : t('No')) : undefined;
+    const tint = colorValue(color);
 
     return (
         <div>
             <HtmlComment text="Display Widget: FieldBooleanDefault" />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                <Box
-                    component="span"
-                    sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 0.5,
-                        verticalAlign: 'middle',
-                        ...(tint ? { color: tint } : {}),
-                    }}
-                >
-                    {iconToShow && <Icon>{iconToShow}</Icon>}
+                <span className={styles.value} style={tint ? { '--boolean-color': tint } as CSSProperties : undefined} data-tinted={tint ? '' : undefined}>
+                    {icon && <Icon name={icon} size="md" />}
                     {text && <span>{text}</span>}
-                </Box>
+                    {word && <span>{word}</span>}
+                </span>
             </FieldDisplayLabel>
         </div>
     );

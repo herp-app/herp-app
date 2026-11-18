@@ -1,0 +1,8 @@
+/**
+ * @file Styles of the FieldStringDefault display widget: the last characters of a value cut at
+ * `maxLength` fade out towards the end (a mask, so the text keeps its own colour).
+ */
+
+.fadeOut {
+    mask-image: linear-gradient(to left, transparent, var(--herp-color-text));
+}

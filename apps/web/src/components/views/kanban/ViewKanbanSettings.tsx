@@ -1,32 +1,32 @@
 import type { IViewKanbanSettings } from "herp-types";
-import { Button, ButtonGroup, Checkbox, FormControlLabel, FormGroup, Menu, MenuItem } from "@mui/material";
+import { Button, Icon, ListItemText, ListSubheader, Menu, MenuItem, MenuSwitchItem } from "herp-ui";
 import { useCallback, useState } from "react";
 import { isOfType } from "../../../utils/helper";
-import T from "../../translation/Translation";
+import { useT } from "../../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { viewSettingsAtom, viewQueryAtom, setViewSettingsAtom, setViewQueryAtom } from "../ViewContext";
-import SettingsIcon from '@mui/icons-material/Settings';
+
+/**
+ * @file The settings of the kanban view on herp-ui: a text button "View" (like Filter, Sort and Select
+ * multiple beside it) opening a menu with "Scroll per column" as a switch and the number of items per
+ * page as a choice (the current one selected).
+ */
+
+const LIMITS = [25, 50, 100, 250, 500];
 
 export function ViewKanbanSettings() {
+    const t = useT();
     const settings = useAtomValue(viewSettingsAtom);
     const query = useAtomValue(viewQueryAtom);
     const setSettings = useSetAtom(setViewSettingsAtom);
     const setQuery = useSetAtom(setViewQueryAtom);
     const scrollColumnsSeparately = settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true;
-    
+
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-    const open = Boolean(anchorEl);
 
-    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-        setAnchorEl(event.currentTarget);
-    };
-    const handleClose = () => {
-        setAnchorEl(null);
-    };
-
-    const onScrollBehaviorChange = useCallback(() => {
-        setSettings({scrollColumnsSeparately: !scrollColumnsSeparately})
-    }, [scrollColumnsSeparately, setSettings]);
+    const onScrollBehaviorChange = useCallback((next: boolean) => {
+        setSettings({scrollColumnsSeparately: next})
+    }, [setSettings]);
 
     const changeLimit = (limit: number) => {
         setQuery({
@@ -35,29 +35,23 @@ export function ViewKanbanSettings() {
         });
     }
 
-
     return <>
-        <Button onClick={handleClick} variant="outlined">
-            <SettingsIcon />
-        </Button>
-        <Menu
-            id="view-settings-menu"
-            anchorEl={anchorEl}
-            open={open}
-            onClose={handleClose}
+        <Button
+            startIcon={<Icon name="tune" size="md" />}
+            aria-haspopup="menu"
+            aria-expanded={anchorEl !== null}
+            onClick={(event) => setAnchorEl(event.currentTarget)}
         >
-            <MenuItem>
-                <FormGroup>
-                    <FormControlLabel control={<Checkbox checked={scrollColumnsSeparately} />} label={<T>Scroll per Column</T>} onChange={onScrollBehaviorChange} />
-                </FormGroup>
-            </MenuItem>
-            <MenuItem>
-                <T>Number of Items:</T>
-                <ButtonGroup>
-                    {[25, 50, 100, 250, 500].map(no => <Button variant={no === query.limit ? "contained" : "outlined"} key={no} onClick={() => changeLimit(no)}>{no}</Button>)}
-                </ButtonGroup>
-            </MenuItem>
+            {t("View settings")}
+        </Button>
+        <Menu open={anchorEl !== null} anchorEl={anchorEl} onClose={() => setAnchorEl(null)} placement="bottom-end" aria-label={t("View settings")}>
+            <MenuSwitchItem checked={scrollColumnsSeparately} onCheckedChange={onScrollBehaviorChange}>
+                <ListItemText>{t("Scroll per Column")}</ListItemText>
+            </MenuSwitchItem>
+            <ListSubheader>{t("Number of Items:")}</ListSubheader>
+            {LIMITS.map(no => <MenuItem key={no} selected={no === query.limit} keepOpen onClick={() => changeLimit(no)}>
+                <ListItemText>{no}</ListItemText>
+            </MenuItem>)}
         </Menu>
-        
     </>
 }

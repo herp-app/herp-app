@@ -16,8 +16,9 @@ import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
  * legacyDisplayParams, legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A few types
  * send more today. A timeline also sends its four counts (timelineParamsWithCounts). On an update, a
  * count or a description that was cleared travels as null. A menu also sends its prefill
- * (menuParamsWithPrefill), and a persona its description (personaParamsWithDescription). The
- * services' specs and configParams.spec check `toParams` against them.
+ * (menuParamsWithPrefill), and a persona its description (personaParamsWithDescription). Display
+ * and form also carry herp-ui's host presentation defaults (field design, label placement, hiding
+ * empty fields). The services' specs and configParams.spec check `toParams` against them.
  */
 
 /**
@@ -180,6 +181,9 @@ export function legacyDisplayParams(values: IDisplay, bundleName: string) {
         description: values.description,
         headerTitle: values.headerTitle,
         defaultFieldDesign: values.defaultFieldDesign,
+        // herp-ui's host presentation defaults; an unset one stays undefined, as toParams leaves it.
+        defaultLabelPlacement: values.defaultLabelPlacement,
+        hideEmptyFields: values.hideEmptyFields,
         entity: values.entity?.toString(),
         layouts: values.layouts,
         actions: values.actions?.map(a => a?.toString()),
@@ -202,6 +206,9 @@ export function legacyFormParams(values: IForm, bundleName: string) {
         label: values.label,
         description: values.description,
         headerTitle: values.headerTitle,
+        // herp-ui's host presentation defaults; an unset one stays undefined, as toParams leaves it.
+        defaultFieldDesign: values.defaultFieldDesign,
+        defaultLabelPlacement: values.defaultLabelPlacement,
         entity: values.entity?.toString(),
         layouts: values.layouts,
         actions: values.actions?.map(a => a?.toString()),
@@ -223,5 +230,7 @@ export function legacyLayoutParams(values: ILayout, bundleName: string) {
         bundleHid: values.bundle.toString(),
         label: values.label,
         root: values.root,
+        // Added with the sidebar rail (2026-11-17): the layout's rail travels like its root.
+        sidebarRail: values.sidebarRail,
     };
 }

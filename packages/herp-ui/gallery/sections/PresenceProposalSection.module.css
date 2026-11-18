@@ -1,0 +1,40 @@
+/**
+ * @file Styles of the presence proposal (idea A): the label line with the avatars at its end, the
+ * ring in the present person's colour around the input box, and the label cell of a left row with
+ * the avatars at its end.
+ */
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+}
+
+.labelLine,
+.rowLabel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+    min-height: var(--herp-size-icon-lg);
+}
+
+.avatars {
+    flex-shrink: 0;
+}
+
+.avatarTrigger {
+    display: inline-flex;
+    border-radius: var(--herp-radius-pill);
+}
+
+.avatarTrigger:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+    outline-offset: 2px;
+}
+
+.ring {
+    border-radius: var(--herp-radius-sm);
+    outline: 2px solid var(--presence-color);
+    outline-offset: 1px;
+}

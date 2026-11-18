@@ -1,18 +1,25 @@
 import type { IFieldEnumeration, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { TextField, InputAdornment } from '@mui/material';
-import  { useState, useMemo } from 'react';
+import { enumerationItem, enumerationItems } from 'herp-types';
+import { Autocomplete, Chip, Icon } from 'herp-ui';
+import { useMemo, type ReactNode } from 'react';
 import { useFormActions } from '../../../forms/formContext/FormContext';
-import Autocomplete from '@mui/material/Autocomplete';
-import Chip from '@mui/material/Chip';
 import { useT } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { enumerationItemText } from '../../enumerationItemText';
+import { enumerationItemColor } from '../../displayWidgets/enumeration/EnumerationChip';
 import { getHid } from '../../../../utils/helper';
+import { useFieldPresentation } from '../../fieldPresentation';
+import styles from '../inputSpacing.module.css';
 
 /**
- * @file Tags input widget of a multiple field of enumeration values.
+ * @file Tags input widget of a multiple field of enumeration values, on herp-ui's Autocomplete: the
+ * chosen values are chips in the box in the colour and with the icon of their item (the colour comes
+ * from the field's items, the widget holds none), the list offers each value as such a chip. Adding
+ * and removing go through the form's multiple-value actions, one value at a time. Honours the label
+ * placement like FieldStringDefault and leaves the field description out in a `strip` wrapper.
  */
 
 type Option = {
@@ -20,140 +27,108 @@ type Option = {
     label: string;
 }
 
-interface IFieldEnumerationTagsWidgetConfiguration extends IValues {
-    colors: {[key: string]: string}
-}
+type IFieldEnumerationTagsWidgetConfiguration = IValues;
+
+/** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormal,
+    dense: styles.spacingDense,
+    none: undefined,
+};
+
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormalLabelled,
+    dense: styles.spacingDenseLabelled,
+    none: undefined,
+};
 
 function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<string>, IFieldMultiple, IFieldWidget<IFieldEnumerationTagsWidgetConfiguration>>) {
     const t = useT();
-    const {  value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, widget, overrides, formConfiguration } = props;
+    const { value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, widget, overrides, formConfiguration } = props;
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : value, [value]);
     const path = props.path ? props.path : [];
-    const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
     const formActions = useFormActions();
-    const overrideProps = getOverrides("TextField", overrides, path);
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
     const disabled = isFieldInputDisabled(field, formConfiguration);
 
-    let adornments: { startAdornment?: any, endAdornment?: any} = {};
-
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
-    }
-
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
-    }
-
-    const addElement = (value: string) => {
-        setNumberOfElements(elementsCount => {
-            formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value });
-            return elementsCount + 1;
-        });
-    };
-
-    const removeElement = (index: number) => {
-        formActions.touched(path);
-        setNumberOfElements(elementsCount => {
-            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
-            return elementsCount - 1;
-        });
-    };
+    // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
+    const { externalLabel, compact } = useFieldPresentation();
+    const label = externalLabel ? undefined : t(field.label);
+    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel;
+    const labelVisible = !!label && !hideLabel;
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     const itemField = field.items as IFieldEnumeration;
-    const options = Object.entries(itemField.items).map(([key, label]) => ({key, label}));
-    const values: Array<Option> = fieldValue.map(key => {
-        const found = options.find(o => o.key === key);
-        if (!found) return {key, label: key};
-        
-        return found;
-    });
-    
+    const options: Option[] = Object.entries(enumerationItems(itemField)).map(([key, item]) => ({ key, label: item.label }));
+    const values: Array<Option> = fieldValue.map(key => options.find(o => o.key === key) ?? { key, label: key });
 
-    const getChipBg = (option: Option): string => {
-        const configured = widget?.configuration?.colors?.[option.key];
-        if (configured) return configured;
-        // Fallback: a color carried on the list item (options.itemsSource).
-        const metaColor = itemField.itemsMeta?.[option.key]?.color;
-        return typeof metaColor === "string" ? metaColor : "";
-    }
+    const colorOf = (option: Option): string | undefined => enumerationItemColor(itemField, option.key);
+    const iconOf = (option: Option): ReactNode => {
+        const icon = enumerationItem(itemField, option.key)?.icon;
+        return typeof icon === "string" && icon !== "" ? <Icon name={icon} size="sm" /> : undefined;
+    };
+    const textOf = (option: Option): string => enumerationItemText(itemField, option.key, t);
+
+    // The Autocomplete reports the whole new list; the form takes one change at a time.
+    const onListChange = (next: Option[]): void => {
+        const nextKeys = next.map((option) => option.key);
+        const removedIndex = fieldValue.findIndex((key) => !nextKeys.includes(key));
+        if (removedIndex >= 0) {
+            formActions.touched(path);
+            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, removedIndex.toString()] });
+            return;
+        }
+        for (const key of nextKeys) {
+            if (!fieldValue.includes(key)) {
+                formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value: key });
+            }
+        }
+    };
+
+    const invalid = !!(errorShow && error);
+    const helperText = invalid && error
+        ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999})
+        : field.description && !compact ? t(field.description) : undefined;
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <Autocomplete
+        <Autocomplete<Option>
             multiple
             id={getHid(field._hid)}
-            options={options}
-            getOptionLabel={(option) => enumerationItemText(itemField, option.key, t)}
-            value={values}
-            disableCloseOnSelect
+            className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
+            label={label}
+            hideLabel={hideLabel}
+            placeholder={textFieldOverrides.props.placeholder}
+            size={compact ? "small" : undefined}
+            required={!field.optional}
             disabled={disabled}
-            renderOption={(props, option, { selected }) => (
-                <li {...props}>
-                  <Chip 
-                    label={enumerationItemText(itemField, option.key, t)}
-                    variant={selected ? "filled" : "outlined"}
-                    sx={{
-                        backgroundColor: selected ? getChipBg(option) : "",
-                        borderColor: !selected ? getChipBg(option) : "",
-                        color: !selected ? getChipBg(option) : "",
-                    }}
-                  />
-                </li>
-              )}
-            renderTags={(value, getTagProps) =>  value.map((option: Option, index: number) => {
-                const { key, ...tagProps } = getTagProps({ index });
-                return <Chip
-                    key={key}
-                    label={enumerationItemText(itemField, option.key, t)}
-                    {...tagProps}
-                    onDelete={disabled ? undefined : () => { removeElement(index)}}
-                    color="default"
-                    sx={{
-                        backgroundColor: getChipBg(option),
-                    }}
-                    size={overrideProps?.size ? overrideProps.size : undefined}
-                />
-            })}
-            renderInput={(params) => (
-                <TextField 
-                    {...params} 
-                    required={field.optional ? false : true} 
-                    error={errorShow && error ? true : false} 
-                    helperText={errorShow && error ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999}) : field.description ? t(field.description) : ""} 
-                    margin="normal" 
-                    label={t(field.label)}  
-                    onBlur={() => { onBlur([...fieldValue]);}}
-                    onFocus={onFocus}
-                    InputProps={{
-                        ...adornments,
-                        ...params.InputProps,
-                        endAdornment: (
-                            <>
-                                {adornments.endAdornment}
-                                {params.InputProps.endAdornment}
-                                <InputAdornment position="end">
-                                    <FieldFocusingUsers focusing={focusingUsers} />
-                                </InputAdornment>
-                            </>
-                        )
-                    }}
-                    {...overrideProps ? overrideProps : {}}
-                />
-            )}
-
-            onChange={(event: any, newValue) => { 
-                if (Array.isArray(newValue)) {
-                    if (newValue.length > fieldValue.length) {
-                        // @ts-ignore
-                        addElement(newValue[newValue.length - 1].key);
-                    }
-                    if (newValue.length <= fieldValue.length) {
-                        // @ts-ignore
-                        removeElement(newValue.length);
-                    }
-                }
-            }}
+            error={invalid}
+            helperText={helperText}
+            options={options}
+            value={values}
+            onChange={onListChange}
+            getOptionLabel={textOf}
+            getOptionKey={(option) => option.key}
+            isOptionEqualToValue={(option, selected) => option.key === selected.key}
+            getOptionColor={colorOf}
+            renderChipIcon={iconOf}
+            renderOption={(option) => <Chip label={textOf(option)} color={colorOf(option)} icon={iconOf(option)} variant={colorOf(option) ? "filled" : "outlined"} />}
+            getRemoveLabel={(text) => t("Remove $value", { "$value": text })}
+            startAdornment={field.options?.prefix}
+            endAdornment={<>
+                {field.options?.suffix}
+                <FieldFocusingUsers focusing={focusingUsers} />
+            </>}
+            onBlur={() => { onBlur([...fieldValue]); }}
+            onFocus={onFocus}
+            noOptionsText={t("No results")}
+            openLabel={t("Show options")}
+            clearLabel={t("Clear")}
+            disableClearable
         />
     </FieldEditedUsersDefaultWrapper>
-    }
+}
+
+// Can drop its own label for a left label row: the container decides.
+FieldMultipleEnumerationTags.labelPlacement = 'inherit' as const;
 
 export default FieldMultipleEnumerationTags;

@@ -1,4 +1,5 @@
 import "../index.css";
+import "herp-ui/styles.css";
 import "@fontsource/roboto/300.css";
 import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
@@ -9,9 +10,9 @@ import { createPageBridge } from "./bridge/pageBridge";
 import { installLinkGuard } from "./bridge/useLinkGuard";
 
 /**
- * @file Entry script of `/mobile.html`: creates the page bridge, installs the link guard, posts
- * `ready`, then loads the mobile app once the shell's `init` arrived (in dev without a shell, the
- * dev shell stands in).
+ * @file Entry script of `/mobile.html`: sets herp-ui's touch density, creates the page bridge,
+ * installs the link guard, posts `ready`, then loads the mobile app once the shell's `init` arrived
+ * (in dev without a shell, the dev shell stands in).
  */
 
 /**
@@ -22,6 +23,10 @@ import { installLinkGuard } from "./bridge/useLinkGuard";
  * The app follows once both the bundle and the shell's `init` are there.
  */
 async function boot(): Promise<void> {
+    // Touch density for herp-ui: taller controls and 16px input text, below which iOS zooms into
+    // a focused input. Set before anything renders, so no control is laid out compact first.
+    document.documentElement.dataset.density = "comfortable";
+
     const bridge = createPageBridge();
     installLinkGuard((url) => {
         bridge.post({ type: "openExternal", url });

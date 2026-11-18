@@ -52,6 +52,7 @@ export * from './IFieldWidgetType.js';
 export * from './fields/index.js';
 export * from './utils/composeEffectiveSchema.js';
 export * from './utils/dynamicSchemaOrder.js';
+export * from './utils/enumerationItems.js';
 export * from './fields/IFieldDynamicDocumentSchema.js';
 export * from './fields/IFieldDynamicDocumentValues.js';
 export * from './fields/IFieldVocabulary.js';

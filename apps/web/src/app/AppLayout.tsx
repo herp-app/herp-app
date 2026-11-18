@@ -4,14 +4,23 @@ import Drawer from '@mui/material/Drawer';
 import type { AppBarProps as MuiAppBarProps } from '@mui/material/AppBar';
 import MuiAppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
-import Typography from '@mui/material/Typography';
+import { Link, Text } from 'herp-ui';
 //@ts-ignore
 import logo from '../assets/logo.svg';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { menuUiAtom, setMenuWidthAtom } from './AppContext';
+import { menuUiAtom, personaAtom, setMenuWidthAtom } from './AppContext';
+import { personaColorValue } from '../components/app/PersonaSwitcher';
+import layoutStyles from './AppLayout.module.css';
+
+/**
+ * @file The desktop app frame: the fixed app bar (logo with the hERP wordmark and the tenant under it,
+ * the bar slots left / centre / right, a line in
+ * the active persona's colour along its bottom), the resizable left drawer with the primary menu, and
+ * the main area with the split tab panels.
+ */
 import { serverAvailabilityAtom, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
 import DrawerResizeDragger from './DrawerResizeDragger';
-import { Box, GlobalStyles, Link } from '@mui/material';
+import { Box, GlobalStyles } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 import SplitContainer from './tabs/SplitContainer';
@@ -41,12 +50,11 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
     shouldForwardProp: (prop) => prop !== 'open',
   })<AppBarProps>(({ theme, open }) => ({
     background: theme.palette.bar.main,
+    // Text and icons on the bar (tenant, inbox, user menu inherit it): dark on the light bar, white on the dark one.
+    color: "var(--herp-color-on-bar)",
     ...(open && {
       width: "100%"
     }),
-    "& img": {
-        height: "35px",
-    }
   }));
 
 
@@ -55,16 +63,19 @@ type AppLayoutProps = {
     barRight?: React.ReactElement;
     barLeft?: React.ReactElement;
     barCenter?: React.ReactElement;
+    /** Under the hERP wordmark next to the logo: the tenant switcher. */
+    barBrand?: React.ReactElement;
 };
 
 export default function AppLayout(props: AppLayoutProps) {
     const menuUi = useAtomValue(menuUiAtom);
+    const persona = useAtomValue(personaAtom);
     const setMenuWidth = useSetAtom(setMenuWidthAtom);
     const { available } = useAtomValue(serverAvailabilityAtom);
     const barOffset = available ? 0 : SERVER_BAR_HEIGHT;
     const menuWidth = menuUi.menuWidth ? menuUi.menuWidth : 300;
     const open = true;
-    const { menuPrimary, barRight, barLeft, barCenter } = props;
+    const { menuPrimary, barRight, barLeft, barCenter, barBrand } = props;
     const navigate = useNavigate();
 
     return (
@@ -114,29 +125,25 @@ export default function AppLayout(props: AppLayoutProps) {
                         }
                     }}
                 >
-                    <Link  
-                        href="/" 
-                        onClick={(e: React.SyntheticEvent) => { e.preventDefault(); navigate("/"); }}
-                        sx={{
-                            display: "flex",
-                            color: "#fff",
-                            mr: 4,
-                        }}
-                    >
-                        <img src={logo} alt="hERP" />
-
-                        <Typography
-                            component="h1"
-                            variant="h6"
+                    {/* Logo, the hERP wordmark and the tenant as a small line under it (board AppBar). */}
+                    <div className={layoutStyles.brand}>
+                        <Link
+                            href="/"
+                            underline="none"
                             color="inherit"
-                            noWrap
-                            sx={{
-                                flexGrow: 1,
-                            }}
+                            aria-label="hERP"
+                            className={layoutStyles.logoLink}
+                            onClick={(e: React.MouseEvent) => { e.preventDefault(); navigate("/"); }}
                         >
-                        </Typography>
-                    </Link>
-                    
+                            <img src={logo} alt="" />
+                        </Link>
+                        <div className={layoutStyles.brandText}>
+                            <Text variant="heading" component="span">hERP</Text>
+                            {barBrand}
+                        </div>
+                    </div>
+                    <span className={layoutStyles.brandDivider} aria-hidden="true" />
+
                     {barLeft}
 
                     <Box flexGrow={1} />
@@ -148,6 +155,12 @@ export default function AppLayout(props: AppLayoutProps) {
                     {barRight}
 
                 </Toolbar>
+                {/* A line in the active persona's colour under the bar (designer, 2026-11-06). */}
+                <span
+                    className={layoutStyles.personaLine}
+                    style={{ '--persona-color': personaColorValue(persona?.color) } as React.CSSProperties}
+                    aria-hidden="true"
+                />
             </AppBar>
 
             <Drawer

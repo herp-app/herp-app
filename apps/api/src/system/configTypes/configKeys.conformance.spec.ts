@@ -259,11 +259,13 @@ const TIMELINE_DOCUMENT: IValues = {
 
 const FORM_DOCUMENT: IValues = {
     _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Edit a parcel', headerTitle: 'A parcel',
+    defaultFieldDesign: 'none', defaultLabelPlacement: 'left',
     entity: PROBE_ENTITY, layouts: PROBE_LAYOUTS, actions: PROBE_ACTIONS, actionLayout: ['save', 'cancel'], contextSchema: PROBE_CONTEXT_SCHEMA,
 };
 
 const DISPLAY_DOCUMENT: IValues = {
     _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Show a parcel', headerTitle: 'A parcel', defaultFieldDesign: 'box',
+    defaultLabelPlacement: 'left', hideEmptyFields: true,
     entity: PROBE_ENTITY, layouts: PROBE_LAYOUTS, actions: PROBE_ACTIONS, contextSchema: PROBE_CONTEXT_SCHEMA,
 };
 
@@ -297,6 +299,7 @@ const WORKFLOW_DOCUMENT: IValues = {
 const LAYOUT_DOCUMENT: IValues = {
     _hid: fixtureHid('Layout', 'layoutDoc'), type: 'layout', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels',
     root: { id: 'root-region', layout: 'stack', elements: [{ slot: { id: 'slot-top' } }, { slot: { id: 'slot-bottom' } }] },
+    sidebarRail: { enabled: true, sections: [{ id: 'timeline', label: 'Activity', icon: 'history' }] },
 };
 
 const VIEW_DOCUMENT: IValues = {
@@ -581,8 +584,16 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
         collapseVisibleBefore: clearedAs('nullOrEmptyString'), collapseVisibleAfter: clearedAs('nullOrEmptyString'),
         deleted: LIVE_ON_CREATE,
     },
-    form: { description: CLEARED_DESCRIPTION, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE },
-    display: { description: CLEARED_DESCRIPTION, defaultFieldDesign: WRITES_DEFINED, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE },
+    // herp-ui's host presentation defaults: a create leaves an unset one out, an update deletes a cleared one;
+    // hideEmptyFields is stored only as true.
+    form: {
+        description: CLEARED_DESCRIPTION, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE,
+        defaultFieldDesign: clearedAs('nullOrEmptyString'), defaultLabelPlacement: clearedAs('nullOrEmptyString'),
+    },
+    display: {
+        description: CLEARED_DESCRIPTION, defaultFieldDesign: WRITES_DEFINED, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE,
+        defaultLabelPlacement: clearedAs('nullOrEmptyString'), hideEmptyFields: { keepEmpty: 'falsy' },
+    },
     dashboard: { description: CLEARED_DESCRIPTION, deleted: LIVE_ON_CREATE },
     menu: { weight: { createDefault: 0 }, action: { createDefault: {} }, prefill: clearedAs('notNonEmptyArray'), deleted: LIVE_ON_CREATE },
     persona: { description: CLEARED_DESCRIPTION, weight: { createDefault: 0 }, deleted: LIVE_ON_CREATE },
@@ -598,6 +609,7 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
         description: clearedAs('nullOrEmptyString'), widgetType: clearedAs('nullOrEmptyString'), forFieldsOf: clearedAs('nullOrEmptyString'),
         configurationSchema: clearedAs('nullOrEmptyString'), exampleConfiguration: clearedAs('nullOrEmptyString'), multiple: clearedAs('nullOrEmptyString'),
         systemOnly: clearedAs('nullOrEmptyString'), source: clearedAs('nullOrEmptyString'), frame: clearedAs('nullOrEmptyString'),
+        labelPlacement: clearedAs('nullOrEmptyString'), ownEmptyState: clearedAs('nullOrEmptyString'),
     },
     counter: { period: clearedAs('nullOrEmptyString'), start: clearedAs('nullOrEmptyString'), kind: clearedAs('nullOrEmptyString'), deleted: LIVE_ON_CREATE },
     view: {

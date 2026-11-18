@@ -1,4 +1,10 @@
 import type { IFieldEnumeration } from 'herp-types';
+import { enumerationItem } from 'herp-types';
+
+/**
+ * @file The label text of one enumeration item, for both item shapes (document or label shorthand),
+ * including its list symbol when present (on the item, or in `itemsMeta` of list-fed fields).
+ */
 
 /**
  * Label text for one enumeration item, including its list symbol when present
@@ -7,8 +13,9 @@ import type { IFieldEnumeration } from 'herp-types';
  * ("Minute (min)", "Euro (€)", "German (Deutsch)").
  */
 export function enumerationItemText(field: IFieldEnumeration, key: string, translate: (text: string) => string): string {
-    const label = translate(field.items?.[key] ?? key);
-    const symbol = field.itemsMeta?.[key]?.symbol;
+    const item = enumerationItem(field, key);
+    const label = translate(item?.label ?? key);
+    const symbol = item?.symbol ?? field.itemsMeta?.[key]?.symbol;
     if (typeof symbol !== 'string' || symbol.length === 0 || symbol === label) {
         return label;
     }

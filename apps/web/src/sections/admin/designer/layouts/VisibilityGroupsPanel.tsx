@@ -1,4 +1,5 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
+import { layoutChildRegions } from 'herp-types/utils';
 import { useMemo, useState } from 'react';
 import { Box, Button, Checkbox, Collapse, FormControlLabel, IconButton, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -25,22 +26,14 @@ import { useLayoutDesignerState, getElementKey, getElementData, ELEMENT_TYPE_LAB
  *  the panel only deals with user-named, multi-member groups. */
 const isAutoGroup = (name: string) => name.startsWith('node:');
 
-function childRegions(key: string, data: any): ILayoutRegion[] {
-    if (key === 'region') return [data];
-    if (key === 'tabs') return (data?.props?.tabs ?? []).map((t: any) => t.region).filter(Boolean);
-    if (key === 'fieldset' || key === 'wrapper' || key === 'collapse' || key === 'fixToTop') {
-        return data?.props?.region ? [data.props.region] : [];
-    }
-    return [];
-}
-
-/** Flatten the layout structure into selectable nodes (stable id + a label). */
+/** Flatten the layout structure into selectable nodes (stable id + a label). The child regions
+ *  come from the shared walker, so every region-bearing element (pageArea included) is covered. */
 function collectNodes(region: ILayoutRegion | undefined, acc: Array<{ id: string; label: string }> = []) {
     for (const el of region?.elements ?? []) {
         const key = getElementKey(el);
         const data = getElementData(el);
         if (key && data?.id) acc.push({ id: data.id, label: `${ELEMENT_TYPE_LABELS[key] ?? key} · ${data.id}` });
-        if (key) for (const cr of childRegions(key, data)) collectNodes(cr, acc);
+        for (const cr of layoutChildRegions(el)) collectNodes(cr, acc);
     }
     return acc;
 }

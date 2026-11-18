@@ -17,6 +17,7 @@ export {
     useFormFieldPaths,
     useFormAllFields,
     useFormErrorCount,
+    useFormDirtyCount,
     useFormSchema,
     useFormSchemaComplete,
     useFormConfiguration,

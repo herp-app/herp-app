@@ -96,7 +96,7 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
         size="xl"
         onApply={apply}
         onClose={handleClose}
-        applyLabel={activeTab === "create" ? t("Create") : activeTab === "edit" ? t("Update") : undefined}
+        applyLabel={activeTab === "create" ? t("Create") : activeTab === "edit" ? t("Save") : undefined}
     >
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>

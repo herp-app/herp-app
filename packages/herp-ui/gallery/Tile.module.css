@@ -1,0 +1,33 @@
+/**
+ * @file Styles of the gallery tiles (Tile.tsx): the auto-filling grid (`data-width` regular / narrow)
+ * and the tile frame; texts and inner layout come from herp-ui's Text and Stack. Token-only like the
+ * kit, but unlayered: the gallery is a consumer of herp-ui, like apps/web, whose CSS Modules stay
+ * outside the kit's layers.
+ */
+
+/* Minimum tile widths are layout sizes, not spacing: a form field per tile, or one icon. */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: var(--herp-space-2);
+}
+
+.grid[data-width="narrow"] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr));
+}
+
+.tile {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    min-width: 0;
+    margin: 0;
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.note {
+    overflow-wrap: anywhere;
+}

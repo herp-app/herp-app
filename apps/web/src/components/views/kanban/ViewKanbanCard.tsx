@@ -1,5 +1,5 @@
 import type { IValues } from "herp-types";
-import { Box, Card, CardContent} from "@mui/material";
+import { Box } from "@mui/material";
 import { useEffect, useRef } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -9,9 +9,15 @@ import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
 import { useKanbanDndState } from "./KanbanDndContext";
 import { getHid } from "../../../utils/helper";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
+import { canOpenInNewTab, isNewTabClick, preventMiddleScroll } from "../../../app/tabs/newTabClick";
+import styles from "./ViewKanbanCard.module.css";
 
 /**
- * @file Card of the kanban view: one draggable item.
+ * @file Card of the kanban view: one draggable item. A click opens it in the edit sidebar; a
+ * Cmd/Ctrl-click or middle click opens its first item action in a new tab. The card is the kit's
+ * card look (1px divider border, 4px corners, no shadow; a light shadow on hover, the readable blue
+ * outline when selected), the drag handle shows on hover.
  */
 
 
@@ -30,6 +36,16 @@ export default function ViewKanbanCard(props: Props) {
     const configuration = useAtomValue(viewConfigAtom);
     const hid = getHid(item._hid);
     const isSelected = selection.isSelected(hid);
+    const { openInNewTab } = useTabNavigate();
+    const firstAction = configuration.viewType.kanban?.itemActions?.[0];
+    const newTabActive = !selection.active && !!firstAction && canOpenInNewTab(firstAction);
+
+    const openFirstActionInNewTab = (e: React.MouseEvent): boolean => {
+        if (!newTabActive || !firstAction || !isNewTabClick(e)) return false;
+        e.stopPropagation();
+        openInNewTab(firstAction, { item: { _hid: hid } });
+        return true;
+    };
 
     // Normal mode: a click opens the card in the edit sidebar (one card at a
     // time, clicking it again closes). Selection mode ("Select multiple" or a
@@ -97,23 +113,17 @@ export default function ViewKanbanCard(props: Props) {
                 mb: 2,
             }}
         >
-            <Card
-                sx={{
-                    opacity: isDragging ? 0 : 1,
-                    position: "relative",
-                    "& .dragger > div": {
-                        opacity: 0,
-                    },
-                    "&:hover .dragger > div": {
-                        opacity: 1,
-                    }
-                }}
+            <div
+                className={styles.card}
+                data-selected={isSelected ? "" : undefined}
+                data-dragging={isDragging ? "" : undefined}
                 onClick={(e) => {
                     e.stopPropagation();
+                    if (e.detail <= 1 && openFirstActionInNewTab(e)) return;
                     cardSelect(hid, e.detail);
                 }}
-                elevation={isSelected ? 8 : 1}
-                style={selection.active && isSelected ? { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main, #1976d2)" } : undefined}
+                onAuxClick={openFirstActionInNewTab}
+                onMouseDown={(e) => preventMiddleScroll(e, newTabActive)}
             >
                 {selection.active && <Box sx={{ position: "absolute", top: 4, left: 4, zIndex: 2 }}>
                     <SelectionControl
@@ -138,14 +148,14 @@ export default function ViewKanbanCard(props: Props) {
                         left: selection.active ? 40 : 0,
                         right: 0,
                     }}
-                    className="dragger"
+                    className={styles.dragger}
                 >
                     <DragBox />
                 </Box>
-                <CardContent sx={{ pl: selection.active ? 5 : undefined }}>
+                <div className={styles.content} data-selection={selection.active ? "" : undefined}>
                     {children}
-                </CardContent>
-            </Card>
+                </div>
+            </div>
         </Box>
     </Box>
 }

@@ -1,0 +1,8 @@
+/**
+ * @file Global stylesheet of herp-ui: declares the cascade layer order and loads the tokens.
+ * Component styles live in each component's CSS Module inside `@layer herp.components`, so any
+ * unlayered app CSS wins over the kit without specificity tricks.
+ */
+@layer herp.tokens, herp.components;
+
+@import "./tokens/tokens.css";

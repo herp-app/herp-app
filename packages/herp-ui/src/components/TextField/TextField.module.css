@@ -1,0 +1,59 @@
+/**
+ * @file Styles of the herp-ui TextField's own parts: the input (or textarea) inside the shared
+ * FieldFrame box (label, box, states and helper text live in FieldFrame.module.css). The field
+ * states arrive as data attributes on the frame root (`data-locked`, `data-disabled`,
+ * `data-multiline`), so the rules here match them as ancestors of the input.
+ */
+@layer herp.components {
+    .control {
+        min-width: 0;
+    }
+
+    /* Input */
+
+    .input {
+        flex: 1;
+        align-self: stretch;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background-color: transparent;
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-input-size);
+        line-height: var(--herp-text-body-line-height);
+        color: var(--herp-color-text);
+        text-overflow: ellipsis;
+    }
+
+    .input::placeholder {
+        color: var(--herp-color-text-disabled);
+        opacity: 1;
+    }
+
+    /* Multiline: a textarea that starts at the top of the box and grows by its corner. */
+    [data-multiline] > .control {
+        align-items: flex-start;
+        padding-block: var(--herp-space-1);
+    }
+
+    [data-multiline] .input {
+        min-height: calc(var(--herp-text-body-line-height) * 2);
+        resize: vertical;
+        text-overflow: clip;
+    }
+
+    [data-locked] .input {
+        color: var(--herp-color-text-muted);
+    }
+
+    [data-disabled] .input {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+
+        /* Safari paints disabled input text with its own fill colour and opacity. */
+        -webkit-text-fill-color: var(--herp-color-text-disabled);
+        opacity: 1;
+    }
+}

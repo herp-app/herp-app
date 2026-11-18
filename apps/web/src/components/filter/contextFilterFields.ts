@@ -1,14 +1,25 @@
-import type { ISchema, IValues } from 'herp-types';
+import type { ISchema, IValues, PresentationMode } from 'herp-types';
+import type { DeviceKind } from '../../app/AppContext';
 
 /**
- * Synthetic "context fields" for visibility conditions.
+ * @file Synthetic "context fields" for visibility conditions.
  *
  * The normal filter schema only exposes the target entity's own fields. These
  * pseudo-fields let a condition match against *app context* values instead —
- * the current user, their roles, and the current time — e.g.
+ * the current user, their roles, the current time, the host's presentation, the
+ * device and the page-area placement — e.g.
  *   - `ctx_currentRoles $in [Admin]`  → only visible for admins
  *   - `ctx_currentHour $gte 12`        → only visible in the afternoon
  *   - `ctx_currentUser $eq <user>`     → only visible for a specific user
+ *   - `ctx_presentation $eq read`      → only visible where the record is read
+ *                                        (a display), not edited or created
+ *   - `ctx_device $ne mobile`          → hidden in the phone app (the
+ *                                        `/mobile.html` entry; the web app in a
+ *                                        phone browser counts as `desktop`)
+ *   - `ctx_pageArea $ne inline`        → inside a page area: hidden where it
+ *                                        renders inline (phone, modal, embedded)
+ *                                        instead of at its page position; unset
+ *                                        outside page areas
  *
  * They are defined entirely client-side (the values are global, not
  * entity-derived) and merged into the loaded filter schema by FieldFilterChips
@@ -112,6 +123,24 @@ const todayBase: AnyField = {
     label: 'Today (date)', bundle: FILTER_BUNDLE, optional: true,
 };
 
+const presentationBase: AnyField = {
+    _hid: '__ctx_presentation', type: 'field', fieldType: 'enumeration', name: 'ctx_presentation',
+    label: 'Presentation', bundle: FILTER_BUNDLE, optional: true,
+    items: { read: 'Read', edit: 'Edit', create: 'Create' },
+};
+
+const deviceBase: AnyField = {
+    _hid: '__ctx_device', type: 'field', fieldType: 'enumeration', name: 'ctx_device',
+    label: 'Device', bundle: FILTER_BUNDLE, optional: true,
+    items: { mobile: 'Phone app', desktop: 'Desktop / browser' },
+};
+
+const pageAreaBase: AnyField = {
+    _hid: '__ctx_pageArea', type: 'field', fieldType: 'enumeration', name: 'ctx_pageArea',
+    label: 'Page area', bundle: FILTER_BUNDLE, optional: true,
+    items: { placed: 'At its page position', inline: 'Inline (no page position)' },
+};
+
 /** Operators offered for a host-context field, by its fieldType. */
 function opsForFieldType(fieldType: string | undefined): string[] {
     switch (fieldType) {
@@ -150,12 +179,34 @@ export function getContextFilterFields(): ISchema {
         ctx_currentWeekday: block('ctx_currentWeekday', 'Context - Current weekday', weekdayBase, ['$in']),
         ctx_now: block('ctx_now', 'Context - Current date & time', nowBase, ['$gt', '$gte', '$lt', '$lte']),
         ctx_today: block('ctx_today', 'Context - Today (date)', todayBase, ['$gt', '$gte', '$lt', '$lte']),
+        ctx_presentation: block('ctx_presentation', 'Context - Presentation', presentationBase, ['$eq', '$ne', '$in']),
+        ctx_device: block('ctx_device', 'Context - Device', deviceBase, ['$eq', '$ne']),
+        ctx_pageArea: block('ctx_pageArea', 'Context - Page area', pageAreaBase, ['$eq', '$ne', '$exists']),
     } as unknown as ISchema;
+}
+
+/** Where a page area's region renders: `placed` = portalled to its page-host
+ *  target (header media, header meta), `inline` = where it sits in the
+ *  layout (record modal, embedded display, nested layout). */
+export type PageAreaPlacement = 'placed' | 'inline';
+
+/** Values for the pseudo-fields that come from the surrounding host rather than
+ *  from the user or the clock. */
+export interface ContextFilterExtras {
+    /** How the enclosing host presents its record (the `presentation` data-context
+     *  key): `read` in a display, `edit` / `create` in a form; unset when no host
+     *  publishes one (e.g. a dashboard or a search form). */
+    presentation?: PresentationMode;
+    /** The device the page runs on (`deviceAtom`): `mobile` in the phone app,
+     *  `desktop` everywhere else. */
+    device?: DeviceKind;
+    /** Placement of the enclosing page area; unset outside page areas. */
+    pageArea?: PageAreaPlacement;
 }
 
 /** The runtime values for the pseudo-fields, merged into the record before mingo
  *  evaluation. Keys must match {@link getContextFilterFields}. */
-export function buildContextFilterValues(user: { _hid?: unknown; roles?: unknown } | undefined): IValues {
+export function buildContextFilterValues(user: { _hid?: unknown; roles?: unknown } | undefined, extra?: ContextFilterExtras): IValues {
     const now = new Date();
     return {
         ctx_currentUser: user?._hid ? String(user._hid) : undefined,
@@ -164,6 +215,9 @@ export function buildContextFilterValues(user: { _hid?: unknown; roles?: unknown
         ctx_currentWeekday: String(now.getDay()),
         ctx_now: now.toISOString(),
         ctx_today: now.toISOString().slice(0, 10),
+        ctx_presentation: extra?.presentation,
+        ctx_device: extra?.device,
+        ctx_pageArea: extra?.pageArea,
     } as unknown as IValues;
 }
 

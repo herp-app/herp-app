@@ -1,0 +1,13 @@
+/**
+ * @file Styles of the "+N empty" note in a layout container's header: it sits in the herp-ui
+ * SectionCard's meta, which gives it the muted caption style; a small gap sets it off from a badge
+ * before it (e.g. a form's error counter).
+ */
+
+.root {
+    white-space: nowrap;
+}
+
+.root:not(:first-child) {
+    margin-inline-start: var(--herp-space-1);
+}

@@ -15,9 +15,11 @@ import ValidationError, { ValidationErrorType } from '../schemas/ValidationError
 import { fieldTypeOf } from 'herp-types';
 
 /**
- * @file The schema of a field widget type config. It builds and checks a widget type, such as the
- * field types it is for, its configuration schema and the entry of an app widget. Its build passes
- * the validation options on, for example a build without defaults when a configuration is saved back.
+ * @file The schema of a field widget type config (code and app-provided). It builds and checks a
+ * widget type: identity, kind, the field types it is for, its configuration schema and example,
+ * flags, frame, label-placement default, own-empty-state flag and the app source, with the
+ * entry-path check of app-provided widgets. Its build passes the validation options on, for example
+ * a build without defaults when a configuration is saved back.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -131,6 +133,29 @@ export default class FieldWidgetTypeSchema extends Schema {
             description: "How the web frames an app-provided input widget: a card with label and description (the document look), an outlined fieldset, or nothing. Default: card for document fields, else fieldset.",
             optional: true,
             items: { card: "Card", fieldset: "Fieldset", none: "None" },
+        }));
+
+        // The type's label-placement default; unset = inherit (the container proposes).
+        // No defaults on either key: a default would rewrite every widget type yml at boot.
+        this.setField("labelPlacement", new FieldEnumeration({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "enumeration",
+            name: "labelPlacement",
+            label: "Label position",
+            description: "Where the label of this widget type sits by default. An instance setting wins.",
+            optional: true,
+            items: { inherit: "From the container (default)", top: "Top", left: "Left" },
+        }));
+
+        this.setField("ownEmptyState", new FieldBoolean({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "boolean",
+            name: "ownEmptyState",
+            label: "Own empty state",
+            description: "The widget draws its own empty state (e.g. a next step); a display hiding empty fields never hides it.",
+            optional: true,
         }));
 
         // Only app-provided widget types (configuration documents) carry a source; the web loads

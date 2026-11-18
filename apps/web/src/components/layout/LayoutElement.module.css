@@ -1,0 +1,61 @@
+/**
+ * @file Styles of the layout slot boxes that are not MUI: the wrapping row of an `inline` slot, the
+ * auto-fit grid of a `grid` slot with `minColumnWidth` (columns of at least `--slot-min-column`,
+ * never wider than the slot), their alignment, and the slot gaps mirroring `GAP_MAP` in LayoutUtils
+ * (MUI spacing unit 8px: none 0, xs 4px, sm 8px, md 16px, lg 24px, xl 32px; unset = sm).
+ */
+
+.inline {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+}
+
+.inline[data-align="center"] {
+    justify-content: center;
+}
+
+.inline[data-align="right"] {
+    justify-content: flex-end;
+}
+
+.autoGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--slot-min-column), 100%), 1fr));
+}
+
+.autoGrid[data-align="left"] {
+    justify-items: start;
+}
+
+.autoGrid[data-align="center"] {
+    justify-items: center;
+}
+
+.autoGrid[data-align="right"] {
+    justify-items: end;
+}
+
+.gapNone {
+    gap: 0;
+}
+
+.gapXs {
+    gap: var(--herp-space-0-5);
+}
+
+.gapSm {
+    gap: var(--herp-space-1);
+}
+
+.gapMd {
+    gap: var(--herp-space-2);
+}
+
+.gapLg {
+    gap: var(--herp-space-3);
+}
+
+.gapXl {
+    gap: var(--herp-space-4);
+}

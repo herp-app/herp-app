@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
-import { Box, Card, CardContent, FormHelperText, Typography, styled } from "@mui/material";
+import { Box, Card, CardContent, FormHelperText, Typography } from "@mui/material";
 import OutlinedFieldset from "../forms/fieldsLayer/OutlinedFieldset";
 import T from "../translation/Translation";
+import styles from "./FieldFrame.module.css";
 
 /**
  * How an input widget is framed in a form: `card` — label, description and a card, the look of
  * the document widget; `fieldset` — the outlined fieldset composite inputs (reference, asset,
- * multiple …) use; `none` — label and description, no frame.
+ * multiple …) use; `none` — label and description, no frame. A card keeps the space above that
+ * composite groups have (FieldFrame.module.css).
  */
 export type FieldFrameMode = "card" | "fieldset" | "none";
 
@@ -21,11 +23,6 @@ interface Props {
     error?: boolean;
     children: ReactNode;
 }
-
-const FrameCard = styled(Card)(() => ({
-    mb: 4,
-    backgroundColor: "inherit",
-}));
 
 /**
  * The frame around an input widget's body. The host draws it — for the document widget and for
@@ -50,12 +47,12 @@ export default function FieldFrame(props: Props) {
     }
     if (mode === "card") {
         return (
-            <FrameCard className="documentWrapper" id={id}>
+            <Card className={`documentWrapper ${styles.card}`} id={id}>
                 <CardContent>
                     {heading}
                     {children}
                 </CardContent>
-            </FrameCard>
+            </Card>
         );
     }
     return (

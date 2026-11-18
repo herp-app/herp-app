@@ -1,19 +1,23 @@
 import type { IFieldBoolean, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { InputAdornment, FormControl, FormLabel, FormControlLabel, FormGroup, Checkbox, FormHelperText } from '@mui/material';
-import React from 'react';
+import { Switch } from 'herp-ui';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import T,  { useT } from '../../../translation/Translation';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { useT } from '../../../translation/Translation';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { getHid } from '../../../../utils/helper';
+import { useFieldPresentation } from '../../fieldPresentation';
+import spacing from '../inputSpacing.module.css';
+import styles from './FieldBooleanDefault.module.css';
 
 /**
- * @file The default checkbox input of a boolean field. A value that is not there (undefined)
- * shows checked only for a real boolean `true` default. The form never seeds an unresolved `{{…}}`
- * default or an empty text (shared generateFieldState), so the box shows unchecked for them; any
- * other non-boolean default ('true' as text, 1) is seeded as itself, so this branch only shows it
- * where no form state was seeded — and unchecked, as it is no boolean. A value cleared on purpose
- * (null) shows unchecked — the form keeps that null instead of filling the default. Either way a
- * checked box would show a value the form never sends. A stored value shows as stored.
+ * @file The default input of a boolean field: a herp-ui Switch with its word ("Yes" / "No") beside
+ * it (designer, 2026-11-06), the field label above it (or in a left label row), the description and the error below. The switch is named by the field label; the
+ * word only repeats its state. A value that is not there (undefined) shows on only for a real
+ * boolean `true` default. The form never seeds an unresolved `{{…}}` default or an empty text
+ * (shared generateFieldState), so the switch shows off for them; any other non-boolean default
+ * ('true' as text, 1) is seeded as itself, so this branch only shows it where no form state was
+ * seeded — and off, as it is no boolean. A value cleared on purpose (null) shows off — the form
+ * keeps that null instead of filling the default. Either way an "on" would show a value the form
+ * never sends. A stored value shows as stored.
  */
 
 interface IFieldBooleanDefaultConfiguration extends IValues {
@@ -22,46 +26,43 @@ interface IFieldBooleanDefaultConfiguration extends IValues {
 
 function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoolean, IFieldWidget<IFieldBooleanDefaultConfiguration>>) {
     const t = useT();
-    const {  value, field, onChange, error, errorShow, onBlur, editedUsers, overrides, path, widget, formConfiguration } = props;
+    const { value, field, onChange, error, errorShow, onBlur, editedUsers, overrides, path, widget, formConfiguration } = props;
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const fieldValue: boolean = value === undefined ? field.defaultValue === true : value === null ? false : value;
-    const overrideProps = getOverrides("TextField", overrides, path);
-    
-    let adornments: { startAdornment?: any, endAdornment?: any} = {};
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
+    const { externalLabel, compact } = useFieldPresentation();
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
-    }
-
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
-    }
+    const label = t(field.label);
+    // The container labels the switch (left row), or the widget / a form override hides the label.
+    const showLabel = !externalLabel && !widget?.configuration?.hideLabel && !textFieldOverrides.props.hideLabel;
+    const invalid = !!(errorShow && error);
+    const helper = invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined;
+    const id = getHid(field._hid);
+    const margin = compact || externalLabel ? 'none' : textFieldOverrides.margin ?? 'normal';
+    const marginClass = margin === 'normal' ? spacing.spacingNormalLabelled : margin === 'dense' ? spacing.spacingDenseLabelled : undefined;
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <FormControl component="fieldset" id={getHid(field._hid)}  error={errorShow && error ? true : false} margin="normal">
-            {field.description && !widget?.configuration?.hideLabel && <FormLabel 
-                component="legend" 
-                required={field.optional ? false : true}>
-                    {overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
-            </FormLabel>}
-            <FormGroup aria-label="position" row>
-            <FormControlLabel
-                value="end"
-                control={<Checkbox 
-                    color="primary" 
-                    disabled={disabled}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => { onChange(!fieldValue); onBlur(!fieldValue) }}
-                    checked={fieldValue}
-                    {...overrides?.props?.CheckBox ? overrides.props.CheckBox : {}}
-                />}
-                label={field.description ? t(field.description) : t(field.label)}
-                labelPlacement="end"
+        <div className={[styles.root, marginClass].filter(Boolean).join(' ')}>
+            {showLabel && <label className={styles.label} htmlFor={id}>
+                {label}
+                {!field.optional && <span aria-hidden="true">{' *'}</span>}
+            </label>}
+            <Switch
+                id={id}
+                aria-label={label}
+                checked={fieldValue}
+                onCheckedChange={(next) => { onChange(next, path); onBlur(next); }}
+                label={fieldValue ? t('Yes') : t('No')}
+                disabled={disabled}
+                required={!field.optional}
+                size={compact ? 'small' : undefined}
             />
-            {/* {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>} */}
-            {errorShow && <FormHelperText>{error ? t(error) : ""}</FormHelperText>}
-            </FormGroup>
-        </FormControl>
-    </FieldEditedUsersDefaultWrapper>   
+            {helper && <p className={styles.helper} data-invalid={invalid ? '' : undefined}>{helper}</p>}
+        </div>
+    </FieldEditedUsersDefaultWrapper>;
 }
+
+// Can drop its own label for a left label row: the container decides.
+FieldBooleanDefault.labelPlacement = 'inherit' as const;
 
 export default FieldBooleanDefault;

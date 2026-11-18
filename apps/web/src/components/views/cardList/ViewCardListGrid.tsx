@@ -8,6 +8,7 @@ import { viewDataAtom, viewConfigAtom, viewDataFetchingAtom } from "../ViewConte
 import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
 import ViewCardListCard from "./ViewCardListCard";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
+import { canOpenInNewTab } from "../../../app/tabs/newTabClick";
 import { getHid } from "../../../utils/helper";
 
 /**
@@ -35,11 +36,12 @@ export default function ViewCardListGrid(props: Props) {
     const data = useAtomValue(viewDataAtom);
     const configuration = useAtomValue(viewConfigAtom);
     const dataFetching = useAtomValue(viewDataFetchingAtom);
-    const { go } = useTabNavigate();
+    const { go, openInNewTab } = useTabNavigate();
 
     const columnsCount = Math.max(1, cardList.columnsCount || 4);
 
-    // Double-clicking a card runs its first item action (like a table row).
+    // Double-clicking a card runs its first item action (like a table row);
+    // a Cmd/Ctrl-click or middle click runs it in a new tab.
     const firstAction = !disableActions ? cardList.itemActions?.[0] : undefined;
 
     // In the designer a cardList can exist before a Display is picked. Guard
@@ -77,12 +79,14 @@ export default function ViewCardListGrid(props: Props) {
                     key={getHid(item._hid)}
                     item={item}
                     onActivate={firstAction ? () => go(firstAction, { _hid: getHid(item._hid) }) : undefined}
+                    onActivateInNewTab={firstAction && canOpenInNewTab(firstAction) ? () => openInNewTab(firstAction, { item: { _hid: getHid(item._hid) } }) : undefined}
                 >
                     <Display
                         schema={configuration.entity.fields}
                         values={item}
                         layouts={cardList.display.layouts}
-                        display={{ _hid: "", fieldDesign: cardList.display?.defaultFieldDesign ?? configuration.defaultFieldDesign }}
+                        defaultFieldDesign={cardList.display?.defaultFieldDesign ?? configuration.defaultFieldDesign}
+                        defaultLabelPlacement={cardList.display?.defaultLabelPlacement}
                         slotOverrides={slotComponents
                             ? Object.fromEntries(Object.entries(slotComponents).map(([id, fn]) => [id, fn(item)]))
                             : undefined}

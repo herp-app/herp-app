@@ -1,21 +1,26 @@
 import type { FieldDesignMode, IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
-import { TableCell, TableRow } from "@mui/material";
+import { TableCell, TableRow } from "herp-ui";
 import React, { useMemo } from "react";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
+import { canOpenInNewTab, isNewTabClick, preventMiddleScroll } from "../../../app/tabs/newTabClick";
 import { useAtomValue } from "jotai";
 import { viewConfigAtom } from "../ViewContext";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
-import ViewTableRowActions from "./ViewTableRowActions";
+import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
 import { getReplaceOverride, getSyntheticColumns } from "./viewColumnComponents";
 import { useResolvedWidget } from "../../../sections/admin/designer/_shared/field/useResolved";
 import { getHid } from "../../../utils/helper";
+import styles from "./ViewTableRow.module.css";
 
 /**
- * @file Row of the table view: one cell per column, rendered through the column's display widget.
+ * @file Row of the table view on herp-ui's TableRow (hover tint, the selected tint in selection mode):
+ * one cell per column, rendered through the column's display widget. A click opens the first row
+ * action in the tab (designer, 2026-11-17; a Cmd/Ctrl-click or a middle click in a new tab); the row
+ * actions sit in the ⋮ menu at the row's end (`ViewKanbanItemActions`).
  */
 
 type Column = IViewTable["columns"][number];
@@ -93,7 +98,7 @@ function ViewTableRow(props: Props) {
     const {view, table, row, disableActions, columnComponents } = props;
     const configuration = useAtomValue(viewConfigAtom);
     const selection = useViewSelection();
-    const {go} = useTabNavigate();
+    const {go, openInNewTab} = useTabNavigate();
     const hid = getHid(row._hid);
     const isSelected = selection.isSelected(hid);
     const leadingColumns = getSyntheticColumns(columnComponents, table.columns, "start");
@@ -111,16 +116,32 @@ function ViewTableRow(props: Props) {
     const resolveEntityKey = (fieldName: string): string => entityKeyByName.get(fieldName) ?? fieldName;
 
     // Selection mode: a row click toggles the entry (the control does too), a
-    // double-click selects and applies it (picker). Otherwise a double-click
-    // runs the first row action.
+    // double-click selects and applies it (picker). Otherwise a click runs the
+    // first row action; a Cmd/Ctrl-click or a middle click opens it in a new tab.
+    const firstAction = table.rowActions?.[0];
+    const openInNewTabOnClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>): boolean => {
+        if (!firstAction || selection.active || !isNewTabClick(e) || !canOpenInNewTab(firstAction)) return false;
+        e.preventDefault();
+        openInNewTab(firstAction, { item: row as { _hid: string } });
+        return true;
+    };
     const onClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
         if (selection.onEntryClick(hid, e.detail)) {
             return;
         }
-        if (e.detail === 2 && table.rowActions) {
-            const menu = table.rowActions[0];
-            go(menu, row as { _hid: string });
+        if (e.detail === 1 && openInNewTabOnClick(e)) {
+            return;
         }
+        // A click on the row opens it with the first row action (designer, 2026-11-17).
+        if (e.detail === 1 && firstAction && !isNewTabClick(e)) {
+            go(firstAction, row as { _hid: string });
+        }
+    }
+    const onAuxClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
+        openInNewTabOnClick(e);
+    }
+    const onMouseDown = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
+        preventMiddleScroll(e, !selection.active && canOpenInNewTab(firstAction));
     }
 
     return <DisplayProvider 
@@ -130,8 +151,12 @@ function ViewTableRow(props: Props) {
 
                     <TableRow
                         hover
+                        className={firstAction && !selection.active ? styles.opens : undefined}
+                        selected={selection.active && isSelected}
                         tabIndex={-1}
                         onClick={onClick}
+                        onAuxClick={onAuxClick}
+                        onMouseDown={onMouseDown}
                     >
                         {selection.active && <TableCell padding="checkbox">
                             <SelectionControl
@@ -173,8 +198,8 @@ function ViewTableRow(props: Props) {
                             </TableCell>;
                         })}
 
-                        {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell>
-                        <ViewTableRowActions
+                        {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell size="small" align="right">
+                        <ViewKanbanItemActions
                                 actions={table.rowActions}
                                 item={row}
                         />

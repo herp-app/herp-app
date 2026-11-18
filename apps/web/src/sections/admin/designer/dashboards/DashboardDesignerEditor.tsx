@@ -29,6 +29,7 @@ import {
     useLayoutDesignerEditable,
 } from '../_shared/layout/LayoutDesigner';
 import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
+import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
 import { PlacementSettings } from '../_shared/layout/PlacementSettings';
 import { DashboardElementsPalette } from './DashboardElementsPalette';
@@ -37,11 +38,12 @@ import DashboardSettingsSidebar from './DashboardSettingsSidebar';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 
 /**
- * Dashboard Designer editor UI. Mirrors `DisplayDesignerEditor` minus the
+ * @file Dashboard Designer editor UI. Mirrors `DisplayDesignerEditor` minus the
  * Fields tab and the FieldEdit sidebar branch (dashboards host no field
  * placements). Single-panel left rail showing the standalone-element
  * palette plus — when a custom layout is editable — the structural
- * `LayoutPaletteItems`.
+ * `LayoutPaletteItems`, page areas included (a dashboard page offers the
+ * header and rail targets like a display page).
  *
  * Sidebar dispatch (top-to-bottom):
  *   1. `selectedPath` (LayoutDesigner) → `LayoutDesignerSettings`
@@ -136,6 +138,7 @@ export function DashboardDesignerEditor({
                                 <ViewQuiltIcon fontSize="small" />
                             </IconButton>
                         </Tooltip>
+                        <PageAreaPreviewToggle />
                         <Tooltip title="Advanced mode">
                             <IconButton
                                 size="small"

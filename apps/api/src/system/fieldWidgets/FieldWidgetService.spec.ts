@@ -16,7 +16,8 @@ import { legacyFieldWidgetParams } from "../../../test/configTypes/legacyDesigne
  * @file Unit tests of FieldWidgetService: loading, creating and updating field widgets (each of a
  * widget type, for a field), and the `ensureFieldWidget` params of a create and an update, built
  * through the registered FieldWidget descriptor (ConfigTypeRegistry.toParams). The params must
- * equal legacyFieldWidgetParams, key order included.
+ * equal legacyFieldWidgetParams, key order included. A code type with a schema accepts the injected
+ * `labelPlacement` option, a schemaless code type keeps its raw configuration untouched.
  */
 
 // @ts-ignore
@@ -234,6 +235,41 @@ describe("FieldWidget App Tests", () => {
         } catch (e) {
             expect(e instanceof Error).toBeTruthy();
         }
+    });
+
+
+    it("should keep configuration.labelPlacement on a code type that has a schema", async () => {
+        const fieldWidgetService = FieldWidgetService.getInstance();
+        await fieldWidgetService.init();
+
+        const textareaType = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById("FieldWidgetType.61b9e2a62bc24cb4aa9440e7");
+        expect(textareaType?.effectiveConfigurationSchema).toHaveProperty("labelPlacement");
+
+        const widget = await fieldWidgetService.createFieldWidget({
+            ...ConfigurationGenerator.fieldWidgets.stringMultiline(field1["_hid"].toString()),
+            name: "leftLabelledTextarea",
+            configuration: { labelPlacement: "left", autoResize: false },
+        });
+
+        expect(widget.values.configuration).toMatchObject({ labelPlacement: "left", autoResize: false });
+    });
+
+    it("should leave the raw configuration of a schemaless code type untouched", async () => {
+        const fieldWidgetService = FieldWidgetService.getInstance();
+        await fieldWidgetService.init();
+
+        const colorTypeHid = "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003";
+        expect(FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(colorTypeHid)?.effectiveConfigurationSchema).toBeUndefined();
+
+        const configuration = { hideLabel: true, labelPlacement: "left", swatches: ["#ffffff"] };
+        const widget = await fieldWidgetService.createFieldWidget({
+            ...ConfigurationGenerator.fieldWidgets.stringMultiline(field1["_hid"].toString()),
+            name: "plainColor",
+            widgetType: colorTypeHid,
+            configuration,
+        });
+
+        expect(widget.values.configuration).toEqual(configuration);
     });
 
 

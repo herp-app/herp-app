@@ -5,10 +5,11 @@ import { render, screen } from "../../../../../test/util/test-utils";
 import FieldBooleanDefault from "./FieldBooleanDefault";
 
 /**
- * @file Spec of what the default boolean checkbox shows. A value that is not there (undefined)
- * shows checked only for a real boolean `true` default; an unresolved `{{…}}` default, an empty
- * text or any other non-boolean default shows unchecked, because a checked box would show a value
- * that is not a boolean `true` the form sends. A value cleared on purpose (null) shows unchecked,
+ * @file Spec of what the default boolean switch (herp-ui Switch, named by the field label) shows. A
+ * value that is not there (undefined) shows on only for a real boolean `true` default; an
+ * unresolved `{{…}}` default, an empty text or any other non-boolean default shows off, because an
+ * "on" would show a value that is not a boolean `true` the form sends. A value cleared on purpose
+ * (null) shows off,
  * and a stored value shows as stored, whatever the default.
  */
 
@@ -34,10 +35,10 @@ const WIDGET: IFieldWidget = {
 };
 
 /**
- * The checkbox of a field `Active` with `defaultValue`, rendered with `value`. The default is
+ * The switch of a field `Active` with `defaultValue`, rendered with `value`, as its checked state. The default is
  * whatever raw data can carry — not only a boolean — so the field is typed as such data.
  */
-function renderBox(value: boolean | null | undefined, defaultValue: unknown): HTMLInputElement {
+function renderBox(value: boolean | null | undefined, defaultValue: unknown): { checked: boolean } {
     const field = {
         _hid: FIELD_HID,
         type: "field",
@@ -70,7 +71,8 @@ function renderBox(value: boolean | null | undefined, defaultValue: unknown): HT
         formConfiguration: { mode: FormValidationModes.edit },
     } as Props;
     render(<FieldBooleanDefault {...props} />);
-    return screen.getByLabelText("Active") as HTMLInputElement;
+    const control = screen.getByRole("switch", { name: "Active" });
+    return { checked: control.getAttribute("aria-checked") === "true" };
 }
 
 describe("FieldBooleanDefault", () => {

@@ -1,7 +1,12 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of a number field: the value with the field's prefix and
+ * suffix, in the herp-ui text style of the configured variant.
+ */
 
 interface IFieldNumberDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -12,7 +17,7 @@ function FieldNumberDefault(props: IFieldsDisplayWidgetProps<string, IFieldNumbe
     const { value, field, display, widget } = props;
 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     return (
@@ -24,11 +29,11 @@ function FieldNumberDefault(props: IFieldsDisplayWidgetProps<string, IFieldNumbe
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {field?.options?.prefix && field.options.prefix}
                     {value !== undefined && value !== null ? String(value) : ''}
                     {field?.options?.suffix && field.options.suffix}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

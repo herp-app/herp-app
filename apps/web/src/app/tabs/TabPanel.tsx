@@ -12,6 +12,7 @@ import generateTemporaryHid from "../../utils/generateTemporaryHid";
 import { getLabel } from "../../utils/helper";
 import type { ITab } from "./ITab";
 import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
+import { TabPanelRailProvider } from "../../ui/section/PageAreaTargetContext";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
@@ -22,7 +23,8 @@ import { useT } from "../../components/translation/Translation";
  * resolved from its menu. The contentId is the record of the current entry. It is
  * not the record that a list and detail view shows beside its list. Inactive tabs
  * stay mounted but hidden, so their form state survives. The panel is also the
- * portal target of its sections.
+ * portal target of its sections. Each tab marks its content as tab-panel content,
+ * so its page hosts give their rail page area a right sidebar.
  */
 
 type Props = {
@@ -214,17 +216,19 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
             }}
         >
             <SectionPortalProvider container={isActive ? portalContainer : null}>
-                <TabIdProvider tabId={tab.id}>
-                    <DataContextProvider
-                        contextName={`tab-${tab.id}`}
-                        parent
-                        initialData={initialData}
-                    >
-                        <TabContentBridge tab={tab} />
-                        <TabLabelResolver tab={tab} />
-                        <Routing />
-                    </DataContextProvider>
-                </TabIdProvider>
+                <TabPanelRailProvider>
+                    <TabIdProvider tabId={tab.id}>
+                        <DataContextProvider
+                            contextName={`tab-${tab.id}`}
+                            parent
+                            initialData={initialData}
+                        >
+                            <TabContentBridge tab={tab} />
+                            <TabLabelResolver tab={tab} />
+                            <Routing />
+                        </DataContextProvider>
+                    </TabIdProvider>
+                </TabPanelRailProvider>
             </SectionPortalProvider>
         </Box>
     );

@@ -1,0 +1,6 @@
+/**
+ * @file Styles of the delete confirmation: the record's name in the strong body weight.
+ */
+.label {
+    font-weight: var(--herp-text-body-strong-weight);
+}

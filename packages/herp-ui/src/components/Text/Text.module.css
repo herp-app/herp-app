@@ -1,0 +1,108 @@
+/**
+ * @file Styles of the herp-ui Text: one of the six text styles per `data-style` (no attribute: the
+ * surrounding font, variant `inherit`), a role colour per `data-color`, one-line truncation per
+ * `data-no-wrap` and `data-align`. The root never has a margin.
+ */
+@layer herp.components {
+    .root {
+        margin: 0;
+        font: inherit;
+        color: inherit;
+    }
+
+    .root[data-style] {
+        font-family: var(--herp-font-sans);
+    }
+
+    .root[data-style="title"] {
+        font-size: var(--herp-text-title-size);
+        line-height: var(--herp-text-title-line-height);
+        font-weight: var(--herp-text-title-weight);
+        letter-spacing: var(--herp-text-title-letter-spacing);
+    }
+
+    .root[data-style="heading"] {
+        font-size: var(--herp-text-heading-size);
+        line-height: var(--herp-text-heading-line-height);
+        font-weight: var(--herp-text-heading-weight);
+        letter-spacing: var(--herp-text-heading-letter-spacing);
+    }
+
+    .root[data-style="body"] {
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+
+    .root[data-style="bodyStrong"] {
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    }
+
+    .root[data-style="label"] {
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+    }
+
+    .root[data-style="caption"] {
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .root[data-color="text"] {
+        color: var(--herp-color-text);
+    }
+
+    .root[data-color="muted"] {
+        color: var(--herp-color-text-muted);
+    }
+
+    .root[data-color="disabled"] {
+        color: var(--herp-color-text-disabled);
+    }
+
+    .root[data-color="primary"] {
+        color: var(--herp-color-primary-text);
+    }
+
+    .root[data-color="error"] {
+        color: var(--herp-color-error-text);
+    }
+
+    .root[data-color="warning"] {
+        color: var(--herp-color-warning-text);
+    }
+
+    .root[data-color="success"] {
+        color: var(--herp-color-success-text);
+    }
+
+    .root[data-no-wrap] {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .root[data-align="left"] {
+        text-align: left;
+    }
+
+    .root[data-align="center"] {
+        text-align: center;
+    }
+
+    .root[data-align="right"] {
+        text-align: right;
+    }
+
+    .root[data-align="justify"] {
+        text-align: justify;
+    }
+}

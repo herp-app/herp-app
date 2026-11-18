@@ -1,0 +1,185 @@
+/**
+ * @file Styles of the herp-ui Chip: a pill (24px small, 32px medium) in the label text style. Each
+ * accent key sets `--chip-fill` (text) and `--chip-tint` (ground); `filled` paints the tint behind
+ * text in the fill colour, `outlined` a 1px control border. A picked hex colour (`data-picked`) gets
+ * its tint and a dot in that colour, the text stays the normal text colour. A clickable chip shows the
+ * hover colour, `data-selected` the kit's selected look. The remove button is a small round button.
+ */
+@layer herp.components {
+    .root {
+        --chip-fill: var(--herp-color-text);
+        --chip-tint: var(--herp-color-neutral-fill);
+
+        box-sizing: border-box;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        max-width: 100%;
+        height: var(--herp-size-chip);
+        margin: 0;
+        padding: 0 var(--herp-space-1);
+        border: 1px solid transparent;
+        border-radius: var(--herp-radius-pill);
+        background-color: var(--chip-tint);
+        color: var(--chip-fill);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+
+    .root[data-size="medium"] {
+        height: var(--herp-size-control-height-small);
+        padding: 0 var(--herp-space-1-5);
+    }
+
+    .root[data-accent="primary"] {
+        --chip-fill: var(--herp-color-accent-primary-fill);
+        --chip-tint: var(--herp-color-accent-primary-tint);
+    }
+
+    .root[data-accent="secondary"] {
+        --chip-fill: var(--herp-color-accent-secondary-fill);
+        --chip-tint: var(--herp-color-accent-secondary-tint);
+    }
+
+    .root[data-accent="indigo"] {
+        --chip-fill: var(--herp-color-accent-indigo-fill);
+        --chip-tint: var(--herp-color-accent-indigo-tint);
+    }
+
+    .root[data-accent="teal"] {
+        --chip-fill: var(--herp-color-accent-teal-fill);
+        --chip-tint: var(--herp-color-accent-teal-tint);
+    }
+
+    .root[data-accent="green"] {
+        --chip-fill: var(--herp-color-accent-green-fill);
+        --chip-tint: var(--herp-color-accent-green-tint);
+    }
+
+    .root[data-accent="amber"] {
+        --chip-fill: var(--herp-color-accent-amber-fill);
+        --chip-tint: var(--herp-color-accent-amber-tint);
+    }
+
+    .root[data-accent="red"] {
+        --chip-fill: var(--herp-color-accent-red-fill);
+        --chip-tint: var(--herp-color-accent-red-tint);
+    }
+
+    .root[data-accent="pink"] {
+        --chip-fill: var(--herp-color-accent-pink-fill);
+        --chip-tint: var(--herp-color-accent-pink-tint);
+    }
+
+    .root[data-accent="brown"] {
+        --chip-fill: var(--herp-color-accent-brown-fill);
+        --chip-tint: var(--herp-color-accent-brown-tint);
+    }
+
+    .root[data-accent="grey"] {
+        --chip-fill: var(--herp-color-accent-grey-fill);
+        --chip-tint: var(--herp-color-accent-grey-tint);
+    }
+
+    .root[data-picked] {
+        --chip-fill: var(--herp-color-text);
+    }
+
+    .root[data-variant="outlined"] {
+        border-color: var(--herp-color-border-control);
+        background-color: transparent;
+    }
+
+    .root[data-variant="outlined"]:not([data-accent], [data-picked]) {
+        color: var(--herp-color-text);
+    }
+
+    .root[data-clickable] {
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    @media (hover: hover) {
+        .root[data-clickable]:hover:not([data-disabled], [data-selected]) {
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .root[data-clickable]:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    /* The kit's selected look (as Menu and List): tint, accent text, weight 500. The outlined
+       selector is listed so it wins over the outlined chip's own text colour above. */
+    .root[data-selected],
+    .root[data-variant="outlined"][data-selected] {
+        border-color: transparent;
+        background-color: var(--herp-color-selected-tint);
+        color: var(--herp-color-primary-text);
+        font-weight: var(--herp-text-body-strong-weight);
+    }
+
+    .root[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .avatar,
+    .icon {
+        display: inline-flex;
+        flex-shrink: 0;
+        margin-left: calc(var(--herp-space-0-5) * -1);
+    }
+
+    .dot {
+        flex-shrink: 0;
+        width: var(--herp-size-badge-dot);
+        height: var(--herp-size-badge-dot);
+        border-radius: var(--herp-radius-round);
+        background-color: var(--chip-dot);
+    }
+
+    .label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .delete {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-icon-sm);
+        height: var(--herp-size-icon-sm);
+        margin-right: calc(var(--herp-space-0-5) * -1);
+        padding: 0;
+        border: 0;
+        border-radius: var(--herp-radius-round);
+        background-color: transparent;
+        color: inherit;
+        opacity: 0.7;
+        cursor: pointer;
+    }
+
+    @media (hover: hover) {
+        .delete:hover:not([data-disabled]) {
+            opacity: 1;
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .delete:focus-visible {
+        opacity: 1;
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 1px;
+    }
+}

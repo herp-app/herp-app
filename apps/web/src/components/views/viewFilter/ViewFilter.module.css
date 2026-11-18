@@ -1,0 +1,29 @@
+/**
+ * @file Styles of the view filter bar: one wrapping row starting with the search (the focus: it takes
+ * the free room up to 560px), then the active filter chip, the filter buttons and the host's
+ * controls; the filter button's open state and the space around the opened filter form.
+ */
+
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--herp-space-1);
+}
+
+.activeFilter {
+    max-width: 240px;
+}
+
+.search {
+    flex: 1 1 280px;
+    max-width: 560px;
+}
+
+.filterButton[data-open] {
+    background-color: var(--herp-color-selected-tint);
+}
+
+.form {
+    padding: var(--herp-space-2) 0;
+}

@@ -1,62 +1,50 @@
-import { Box } from "@mui/material";
-import { Typography } from "@mui/material";
+import { PageHeader } from "herp-ui";
 import React, { useEffect, useRef } from "react"
 import MenuBreadcrumb from "../../components/menus/MenuBreadcrumb";
-import { styled } from "@mui/material/styles";
 import { useSectionPortal } from "./SectionPortalContext";
 import { useEmbeddedSection } from "./EmbeddedSection";
+import styles from "./SectionHeader.module.css";
 
 /**
- * @file Header of a page section: breadcrumb, title, subtitle and the action row (incl. the
- * portal target for actions published from below). Embedded in another page it leaves the
- * breadcrumb out and uses a smaller title.
+ * @file Page header of a section on the herp-ui PageHeader: breadcrumb, an optional avatar left of
+ * the title (also the `headerMedia` page-area target), title and subtitle with an optional meta line
+ * under them (the `headerMeta` page-area target), and the actions on the right next to the panel's
+ * portal space for section header actions. Embedded in another page it leaves the breadcrumb out and
+ * uses the small header (heading style, `h2`). The frame (padding, page background; no line below)
+ * is the app's.
  */
-
-const HeaderRoot = styled("div")(({theme}) => ({
-    width: "100%",
-    padding: theme.spacing(2),
-    paddingTop: theme.spacing(1.5),
-    paddingBottom: theme.spacing(1.5),
-    background: theme.palette.background.default,
-    borderBottom: "1px solid",
-    borderBottomColor: theme.palette.divider,
-}))
 
 type Props = {
     title: string;
     subtitle?: string;
     actions?: React.ReactNode;
+    /** Rendered after the actions' portal space, before `actions`. */
     actionsLeft?: React.ReactNode;
     /** Rendered left of the title block — an entity's face (e.g. an app icon). */
     avatar?: React.ReactNode;
+    /** Rendered under the title and subtitle — e.g. a record's key chips. */
+    meta?: React.ReactNode;
 }
 
 export default function SectionHeader (props: Props) {
-    const { title, subtitle, actions, actionsLeft, avatar } = props;
+    const { title, subtitle, actions, actionsLeft, avatar, meta } = props;
     const embedded = useEmbeddedSection();
 
-    return <HeaderRoot>
-        {!embedded && <MenuBreadcrumb />}
-
-        <Box display="flex">
-            <Box flexGrow={1} display="flex" alignItems="center" gap={1}>
-                {avatar}
-                <Box>
-                    <Typography variant={embedded ? "h6" : "h4"} component={embedded ? "h2" : "h1"} sx={embedded ? undefined : {fontSize: "1.75rem"}}>
-                        {title}
-                    </Typography>
-                    {subtitle && <Typography variant="subtitle2" gutterBottom>
-                        {subtitle}
-                    </Typography>}
-                </Box>
-                {actionsLeft}
-            </Box>
-            <Box display="flex" alignSelf="flex-end">
-                <PortalSpace />
-                {actions}
-            </Box>
-        </Box>
-    </HeaderRoot>
+    return <PageHeader
+        className={styles.root}
+        breadcrumb={embedded ? undefined : <MenuBreadcrumb />}
+        media={avatar}
+        title={title}
+        titleComponent={embedded ? "h2" : "h1"}
+        size={embedded ? "small" : "medium"}
+        subtitle={subtitle}
+        meta={meta}
+        actions={<>
+            {actionsLeft}
+            <PortalSpace />
+            {actions}
+        </>}
+    />;
 }
 
 function PortalSpace () {
