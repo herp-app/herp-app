@@ -8,6 +8,12 @@ import BundleService from "../bundles/BundleService.js";
 import ContentService from "../content/ContentService.js";
 import FilterService from "../filters/FilterService.js";
 
+/**
+ * @file Unit tests of TimelineService: the merged, paged feed (source selection, plug-in limit and
+ * filter, herp-expressions, the cursor) and the count of a timeline's events, which asks each
+ * source for its total and loads no entries.
+ */
+
 describe("TimelineService.getTimeline", () => {
 
     afterEach(() => jest.restoreAllMocks());
@@ -115,5 +121,91 @@ describe("TimelineService.getTimeline", () => {
             versions: false, comments: true, plugins: [], pageSize: 3, before: page1.nextBefore,
         });
         expect(commentMock).toHaveBeenLastCalledWith({ parent: { $eq: "Content__his__order.1" }, createdAt: { $lt: new Date(page1.nextBefore!) } });
+    });
+});
+
+describe("TimelineService.countTimeline", () => {
+
+    afterEach(() => jest.restoreAllMocks());
+
+    const PARENT = "Content__his__order.1";
+
+    /** Mocks the lookups of a plug-in source (entity his/order) and returns the getHids spy. */
+    const mockPluginSource = (total: number) => {
+        jest.spyOn(EntityService.getInstance(), "getEntityById").mockReturnValue({ bundle: "Bundle.1", name: "order" } as unknown as ReturnType<EntityService["getEntityById"]>);
+        jest.spyOn(BundleService.getInstance(), "getBundleById").mockReturnValue({ name: "his" } as unknown as ReturnType<BundleService["getBundleById"]>);
+        jest.spyOn(ContentService.getInstance(), "getContentSchemaByName").mockReturnValue({} as unknown as ReturnType<ContentService["getContentSchemaByName"]>);
+        // Passthrough filter builder so the merged filter object reaches the assertion verbatim.
+        jest.spyOn(FilterService.getInstance(), "getFilterSchema").mockReturnValue({ build: (x: unknown) => x } as unknown as ReturnType<FilterService["getFilterSchema"]>);
+        return jest.spyOn(ContentService.getInstance(), "getHids").mockResolvedValue({ data: [], length: total });
+    };
+
+    it("sums the totals of versions and comments for the parent, without listing them", async () => {
+        const versionList = jest.spyOn(VersionService.getInstance(), "list");
+        const commentList = jest.spyOn(CommentService.getInstance(), "list");
+        const versionCount = jest.spyOn(VersionService.getInstance(), "count").mockResolvedValue(4);
+        const commentCount = jest.spyOn(CommentService.getInstance(), "count").mockResolvedValue(3);
+
+        const count = await TimelineService.getInstance().countTimeline(PARENT, { versions: true, comments: true, plugins: [] });
+
+        expect(count).toBe(7);
+        expect(versionCount).toHaveBeenCalledWith({ parent: { $eq: PARENT } });
+        expect(commentCount).toHaveBeenCalledWith({ parent: { $eq: PARENT } });
+        expect(versionList).not.toHaveBeenCalled();
+        expect(commentList).not.toHaveBeenCalled();
+    });
+
+    it("omits a source that is not requested and counts 0 without sources", async () => {
+        const versionCount = jest.spyOn(VersionService.getInstance(), "count").mockResolvedValue(4);
+        const commentCount = jest.spyOn(CommentService.getInstance(), "count").mockResolvedValue(3);
+
+        const onlyComments = await TimelineService.getInstance().countTimeline(PARENT, { versions: false, comments: true, plugins: [] });
+        const nothing = await TimelineService.getInstance().countTimeline(PARENT, { versions: false, comments: false, plugins: [] });
+
+        expect([onlyComments, nothing]).toEqual([3, 0]);
+        expect(versionCount).not.toHaveBeenCalled();
+        expect(commentCount).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts a plug-in source by the feed's query (parent link, configured filter, caller scope) without loading documents", async () => {
+        const hidsMock = mockPluginSource(12);
+        const getMock = jest.spyOn(ContentService.getInstance(), "get");
+
+        const count = await TimelineService.getInstance().countTimeline(PARENT, {
+            versions: false, comments: false,
+            plugins: [{
+                entity: "Entity.1", parentReferenceField: "parent", datetimeField: "createdAt",
+                filter: JSON.stringify({ fields: { status: { $eq: "open" } } }),
+            }] as unknown as never,
+            pluginAccess: { "Entity.1": { scope: { owner: { $eq: "User.1" } }, project: (values) => values } },
+            // The page cursor of the feed is no part of the count.
+            before: "2026-05-10T00:00:00.000Z",
+        });
+
+        expect(count).toBe(12);
+        expect(getMock).not.toHaveBeenCalled();
+        expect(hidsMock).toHaveBeenCalledWith("his", "order", {
+            limit: 1,
+            filter: { _hid: "", fields: { $and: [
+                { parent: { $eq: PARENT }, status: { $eq: "open" } },
+                { owner: { $eq: "User.1" } },
+            ] } },
+        });
+    });
+
+    it("caps a plug-in source at its hard limit and skips an incomplete source", async () => {
+        const hidsMock = mockPluginSource(12);
+
+        const count = await TimelineService.getInstance().countTimeline(PARENT, {
+            versions: false, comments: false,
+            plugins: [
+                { entity: "Entity.1", parentReferenceField: "parent", datetimeField: "createdAt", limit: 5 },
+                { entity: "Entity.1", parentReferenceField: "parent", datetimeField: "createdAt", limit: 20 },
+                { entity: "Entity.1", parentReferenceField: "parent" }, // no datetimeField: skipped
+            ] as unknown as never,
+        });
+
+        expect(count).toBe(5 + 12);
+        expect(hidsMock).toHaveBeenCalledTimes(2);
     });
 });

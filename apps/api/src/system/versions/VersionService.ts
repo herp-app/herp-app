@@ -320,6 +320,17 @@ class VersionService {
     }
 
     /**
+     * The number of light-history records matching a generic filter (see {@link list}), without
+     * loading them.
+     */
+    public async count(filterFields: IFilter["fields"] = {}): Promise<number> {
+        const schema = ContentService.getInstance().getContentSchemaByName(VERSION_BUNDLE, VERSION_ENTITY);
+        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: filterFields });
+        const result = await ContentService.getInstance().getHids(VERSION_BUNDLE, VERSION_ENTITY, { limit: 1, filter });
+        return result.length;
+    }
+
+    /**
      * Reconstruct the full content state at a given version from its snapshot.
      * Without `versionHid` the most recent snapshot is returned. Returns
      * undefined when no snapshot exists (e.g. the entity opted out).

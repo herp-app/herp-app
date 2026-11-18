@@ -26,7 +26,7 @@ import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Timeline resolver: config CRUD on timeline documents and the permission-filtered feed of a
- * record, gated on the content of the timeline's target entity (config reads on read, create or
+ * record (and the count of its events), gated on the content of the timeline's target entity (config reads on read, create or
  * update, the feed on read). A designer update hands the counts and the description it clears on
  * to the service as null.
  */
@@ -154,6 +154,20 @@ class TimelineResolver {
         if (!fetch) return { entries: [], hasMore: false };
         const pageSize = typeof config.values.pageSize === "number" ? config.values.pageSize : undefined;
         return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, before: args.before, pageSize });
+    }
+
+    /**
+     * The number of events of a specific timeline for a content document, without loading them
+     * (a count badge). Same config lookup and per-source permission filtering as the feed: no
+     * config, no parent or no readable feed counts 0. Rows hidden from the caller only by the
+     * per-row projection still count (see TimelineService.countTimeline).
+     */
+    public async getTimelineCount(args: { user: User; timelineId: string; parentHid: string }): Promise<number> {
+        const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
+        if (!config || !args.parentHid) return 0;
+        const fetch = await this._buildFetch(args.user, config.values.target, config.values.sources as ITimelineSources | undefined, args.parentHid);
+        if (!fetch) return 0;
+        return TimelineService.getInstance().countTimeline(args.parentHid, fetch);
     }
 
     /**

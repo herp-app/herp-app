@@ -7,6 +7,11 @@ import type { IFilter } from "../filters/Filter.js";
 import type { IComment as ICommentBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 
+/**
+ * @file Comment persistence (permission-less): create, list, count, read, update and delete the
+ * comments of content documents, with the content-change events and the timeline refresh signal.
+ */
+
 const COMMENT_BUNDLE = "system";
 const COMMENT_ENTITY = "comments";
 
@@ -133,6 +138,13 @@ class CommentService {
             sort: { createdAt: 1 },
         });
         return result.data.map((c) => c.cloneValues() as IComment);
+    }
+
+    /** The number of comments matching a generic filter (see {@link list}), without loading them. */
+    public async count(filterFields: IFilter["fields"] = {}): Promise<number> {
+        const filter = FilterService.getInstance().getFilterSchema(this._schema()).build({ _hid: "", fields: filterFields });
+        const result = await ContentService.getInstance().getHids(COMMENT_BUNDLE, COMMENT_ENTITY, { limit: 1, filter });
+        return result.length;
     }
 
     /** A single comment by id (used by the resolver for author checks). */
