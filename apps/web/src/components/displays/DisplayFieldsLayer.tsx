@@ -5,12 +5,15 @@
  * fields through the field presentation cascade (host `FieldPresentationBoundary`, slot and placement
  * `FieldPresentationProvider`s, read with `useFieldPresentation`). Each field
  * reports whether its value is empty (`isEmptyValue`), so a top-level layer that hides empty fields
- * can drop them; nested layers never hide.
+ * can drop them; nested layers never hide. Stacked without a layout, the fields see no page-area
+ * targets, like inside a `Layout`: a layout nested in a field never renders into the page header or
+ * the page's sidebar rail.
  */
 
 import React from "react";
 import Layout, { type ILayoutHostElement } from "../layout/Layout";
 import FieldDisplay from "../fields/FieldDisplay";
+import { PageAreaTargetProvider } from "../../ui/section/PageAreaTargetContext";
 import { get } from "lodash";
 import isEmptyValue from "../../utils/isEmptyValue";
 import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
@@ -67,7 +70,7 @@ export default function DisplayFieldsLayer (props: Props) {
         {/* Without a layout the fields stack; a layer hiding empty fields still goes through the
             dispatcher, whose layout-less branch drops them. */}
         {(layouts || hideEmptyFields) && <Layout configuration={layouts ?? []} elements={fields} slotOverrides={slotOverrides} host="display" hideEmpty={hideEmptyFields} />}
-        {!layouts && !hideEmptyFields && fields.map(field => field.component)}
+        {!layouts && !hideEmptyFields && <PageAreaTargetProvider value={null}>{fields.map(field => field.component)}</PageAreaTargetProvider>}
     </>
 
 }
