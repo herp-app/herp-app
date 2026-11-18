@@ -6,7 +6,7 @@ import { useT } from "../translation/Translation";
 import useContentById from "../../utils/useContentById";
 import { useDateTimeFormat } from "../../utils/dateFormats";
 import { isHidOrTempId } from "../../utils/helper";
-import useSystemEvents from "../../utils/socket/useSystemEvents";
+import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 import styles from "./RecordInfo.module.css";
 
 /**
@@ -14,7 +14,8 @@ import styles from "./RecordInfo.module.css";
  * at <date> · <user>", "Created at <date> · <user>") read from its system fields (herp-types
  * `RECORD_META_FIELDS`: value keys and the translated field labels). Entity-agnostic. It is the
  * fixed footer of the sidebar rail: `useRecordInfo` tells whether a record has anything to show
- * (so the rail knows whether it has a footer), `RecordInfo` draws the lines.
+ * (so the rail knows whether it has a footer), `RecordInfo` draws the lines. It reads the users
+ * quietly, so a role that may not read users gets no 403 in the system log bar.
  */
 
 /** A user reference as stored on a record: a hid, or the populated user. */
@@ -50,22 +51,20 @@ export function recordInfoOf(record: IValues | undefined): RecordInfoData | unde
 /**
  * The record info of the record with `recordHid`, loaded through the record's own query (shared
  * with the page that shows it); `undefined` without a record, while loading, when the record may
- * not be read and when it carries no dates. Reloaded when the record is updated.
+ * not be read and when it carries no dates. An update of the record reloads the query through the
+ * app's live refresh (`useLiveQueryRefresh`), so this hook needs no listener of its own.
  */
 export function useRecordInfo(recordHid: string | undefined): RecordInfoData | undefined {
     const hid = recordHid && isHidOrTempId(recordHid) ? recordHid : undefined;
-    const { data, refetch } = useContentById<IValues>(hid, undefined, { retry: false });
-    // A save of the record (also from a form on the same page) moves its "updated" line.
-    useSystemEvents(["content"], ["update"], (event) => {
-        if (hid && event.payload?.content === hid) refetch();
-    });
+    const { data } = useContentById<IValues>(hid, undefined, { retry: false });
     return hid ? recordInfoOf(data) : undefined;
 }
 
 function useUserName(ref: unknown): string {
     const populated = typeof ref === "object" && ref !== null ? (ref as Exclude<UserRef, string | undefined>) : undefined;
     const hid = typeof ref === "string" ? ref : undefined;
-    const { data: user } = useContentById<IUser>(hid, undefined, { staleTime: 1000 * 60 * 5, retry: false });
+    // Quiet: a role that may not read users sees no name, and no 403 in the system log bar.
+    const { data: user } = useContentById<IUser>(hid, undefined, { staleTime: 1000 * 60 * 5, retry: false, meta: QUIET_FORBIDDEN.meta });
     const resolved = populated ?? user;
     return resolved?.realName || resolved?.username || "";
 }
