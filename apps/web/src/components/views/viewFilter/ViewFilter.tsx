@@ -11,7 +11,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import {
     viewQueryAtom, setViewQueryAtom, viewConfigAtom, viewUserFiltersAtom,
     activeFilterLabelAtom, setActiveFilterLabelAtom, addViewUserFilterAtom, removeViewUserFilterAtom,
-    viewResolvedBaseFilterAtom,
+    viewResolvedBaseFilterAtom, viewRequestPathAtom,
 } from "../ViewContext";
 import useConfiguration from "../../../utils/useConfiguration";
 import { getHid } from "../../../utils/helper";
@@ -19,7 +19,8 @@ import { getHid } from "../../../utils/helper";
 /**
  * @file The filter bar of a view. It has a full text search, a filter form that opens and closes
  * and a menu of saved and predefined filters. The host can add more controls, like sort,
- * selection and pagination. In a narrow column the bar wraps.
+ * selection and pagination. In a narrow column the bar wraps. The scoped filter schema of a pinned
+ * source record is a sibling endpoint of the view's request path, so it carries the bundle name.
  */
 
 type Props = {
@@ -73,9 +74,12 @@ export default function ViewFilter(props: Props) {
         return undefined;
     }, [config, resolvedBase]);
 
+    // A sibling of the list endpoint: `content/<bundle name>/<entity>` (see contentPathOf). A view
+    // with static rows has no path and no scoped offer.
+    const requestPath = useAtomValue(viewRequestPathAtom);
     const { data: scopedFilterSchema } = useConfiguration<IFilter>(
-        scopeSource && config?.entity
-            ? `/content/${config.entity.bundle}/${config.entity.name}/filter-schema?source=${scopeSource}`
+        scopeSource && requestPath
+            ? `/${requestPath}/filter-schema?source=${scopeSource}`
             : undefined,
         // The scoped offer must mirror the record as it is NOW — but a filter
         // bar remounts on every view→edit→back, so a half-minute is fresh enough.

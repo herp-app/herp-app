@@ -5,10 +5,13 @@ import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
 import ContextWaitHint from "../../../../views/ContextWaitHint";
 import useConfiguration from "../../../../../utils/useConfiguration";
+import useBundleDirectory from "../../../../../utils/useBundleDirectory";
+import { contentPathOf } from "../../../../../utils/bundleDirectory";
 
 /**
  * @file Select tab of the reference modal: the configured view in selection mode, scoped by the
  * resolved reference filter — or, while that filter cannot resolve, the reason instead of the list.
+ * The view loads under the bundle name (`contentPathOf`) and waits until it is known.
  */
 
 type Props = {
@@ -34,6 +37,9 @@ type Props = {
 export default function ReferenceSelectionView (props: Props) {
     const { viewId, onSelectionChange, onSelectionApply, selected, selection, referenceFilter, referenceFilterError, referenceFilterWaitsFor} = props;
     const {data: configuration} = useConfiguration<IView>('/views/' + viewId)
+    const { nameOf } = useBundleDirectory();
+    // Empty until the bundle name is known. The view mounts only then, so it loads once.
+    const requestPath = useMemo(() => contentPathOf(configuration?.entity, nameOf), [configuration?.entity, nameOf]);
     // ViewProvider takes the base filter JSON-serialized; the values arrive
     // already resolved (see FieldReferenceViewForm), so nothing is dropped as
     // an unresolved expression on the way.
@@ -51,7 +57,7 @@ export default function ReferenceSelectionView (props: Props) {
     return <>
 
         {/* LOADING FORM SCREEN */}
-        {(!configuration) && <Grid container spacing={3}>
+        {(!configuration || !requestPath) && <Grid container spacing={3}>
             {Array.from(Array(42).keys()).map(item => <Grid key={item} item xs={4}>
                 <Skeleton variant="rectangular" width="100%" height={30} />
             </Grid>
@@ -59,13 +65,13 @@ export default function ReferenceSelectionView (props: Props) {
         </Grid>}
 
         {/* DISPLAY FORM */}
-        {configuration && <DialogContent dividers={true}>
+        {configuration && requestPath && <DialogContent dividers={true}>
             <ViewProvider
                 configuration={configuration}
                 selection={selection ?? { max: 1 }}
                 selected={selected ?? []}
                 onSelectionApply={onSelectionApply}
-                requestPath={`content/${configuration.entity.bundle}/${configuration.entity.name}`}
+                requestPath={requestPath}
                 baseFilter={baseFilter}
             >
                 <View

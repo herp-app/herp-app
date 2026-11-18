@@ -1,9 +1,10 @@
 import type { FieldDesignMode, IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get } from 'lodash';
 import useConfiguration from '../../../../utils/useConfiguration';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import { useHistory } from '../_shared/history/HistoryProvider';
 import LayoutDesigner from '../_shared/layout/LayoutDesigner';
 import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
@@ -33,7 +34,8 @@ import { FieldDesignContext } from '../../../../components/fields/displayWidgets
 
 /**
  * @file The display designer's inner shell: loads the display, builds its placements and mounts
- * the layout designer with the display editor, plus the designer data scope its pills read.
+ * the layout designer with the display editor, plus the designer data scope its pills read. The
+ * `contentId` of that scope is typed with the entity's content type, built from the bundle name.
  */
 
 const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
@@ -417,14 +419,17 @@ export function DisplayDesignerInner({
  *  - `contentId`: schema = synthetic `{ contentId: FieldReference }` so
  *    the picker can offer the `contentId:/contentId` path; values =
  *    `{ contentId: previewContentId }`. The reference type is built from
- *    the entity (`Content__<bundle>__<entity>`) so type-narrowed reference
- *    pickers downstream match against it.
+ *    the entity (`Content__<bundle name>__<entity>`) so type-narrowed
+ *    reference pickers downstream match against it. While the bundle name
+ *    is not known it is the generic `Content`.
  *
  * Sits inside `<DataContextProvider contextName="displayDesignerScope">`
  * so its writes land on the inner instance and don't leak into the outer
  * page-navigation context.
+ *
+ * Exported for its spec.
  */
-function DisplayDesignerScopePublisher({
+export function DisplayDesignerScopePublisher({
     entityFields,
     entityBundle,
     entityName,
@@ -442,16 +447,13 @@ function DisplayDesignerScopePublisher({
     const [setContentIdContext, setContentIdValues] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentIdContext = useDataContextClear("contentId");
 
-    const contentReferenceType = useMemo(() => {
-        if (!entityName) return 'Content';
-        const bundleStr = typeof entityBundle === 'string'
-            ? entityBundle
-            : entityBundle && typeof entityBundle === 'object' && '_hid' in (entityBundle as object)
-                ? String((entityBundle as { _hid?: unknown })._hid ?? '')
-                : '';
-        if (!bundleStr) return 'Content';
-        return contentTypeOf(bundleStr, entityName);
-    }, [entityBundle, entityName]);
+    // The entity keeps its bundle as a hid, a content type carries the bundle name. Without a known
+    // name the picker narrows to any content, never to a type with the hid in it.
+    const { strictNameOf } = useBundleDirectory();
+    const contentReferenceType = useMemo(
+        () => entityContentTypeOf({ bundle: entityBundle, name: entityName }, strictNameOf) ?? 'Content',
+        [entityBundle, entityName, strictNameOf],
+    );
 
     const contentIdSchema = useMemo<ISchema>(() => ({
         contentId: {

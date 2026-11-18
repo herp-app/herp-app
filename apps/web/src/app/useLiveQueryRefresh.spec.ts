@@ -7,7 +7,8 @@ import useLiveQueryRefresh, { configFamiliesOf, contentQueryKeyOf } from "./useL
  * @file Unit tests of the live refresh: a content event's hid maps to the key prefix
  * `useContentById` caches the record under, anything else maps to nothing; a config event refetches
  * the query families of exactly its type's CONFIG_TYPES row, pinned here against the lists the hook
- * once spelled out by hand, in that order, and only for a create, update or delete. An `app:state`
+ * once spelled out by hand, in that order, and only for a create, update or delete. A bundle event
+ * refetches the bundle list, because the web turns bundle hids into names with it. An `app:state`
  * event refreshes the queries of the app it names through `refreshAppQueries`.
  */
 
@@ -37,6 +38,7 @@ const FIELD_CONSUMERS = ["/entities", "/fields", "/forms", "/displays", "/views"
 
 /** The types that refetch anything; every other row of the table refetches nothing. */
 const REFETCHING: Record<string, ReadonlyArray<string>> = {
+    bundle: ["/bundles"],
     display: ["/displays"],
     view: ["/views"],
     form: ["/forms"],
@@ -85,7 +87,8 @@ describe("configFamiliesOf", () => {
 
     it("reads the type from the first element only", () => {
         expect(configFamiliesOf(["app", "App.6ad1f91a263e2425334ab833"])).toEqual(["/fieldWidgets/types"]);
-        expect(configFamiliesOf(["bundle", "form"])).toEqual([]);
+        expect(configFamiliesOf(["bundle", "form"])).toEqual(["/bundles"]);
+        expect(configFamiliesOf(["bundle", "ordermanagement", "Bundle.6179165c20b32aa362bfba11"])).toEqual(["/bundles"]);
     });
 });
 
@@ -93,6 +96,7 @@ describe("useLiveQueryRefresh", () => {
     const CACHED = [
         "/entities", "/fields/Field__string.1", "/forms/Form.1", "/displays", "/displays/Display.1", "/displaysOther",
         "/views/View.1", "/layouts", "/layouts/embedded/LayoutEmbedded.1", "/fieldWidgets", "/fieldWidgets/types",
+        "/bundles",
     ];
 
     function deliver(source: string[], action: string, payload?: IEventLog["payload"]): void {
@@ -116,6 +120,10 @@ describe("useLiveQueryRefresh", () => {
         expect(refetchedBy(["display", "masterdata", "a"], "update")).toEqual([["/displays", "/displays/Display.1"]]);
         expect(refetchedBy(["layout", "masterdata", "a"], "update")).toEqual([["/layouts", "/layouts/embedded/LayoutEmbedded.1"]]);
         expect(refetchedBy(["app", "App.1"], "update")).toEqual([["/fieldWidgets/types"]]);
+    });
+
+    it.each(["create", "update", "delete"])("refetches the bundle list on a bundle %s", (action) => {
+        expect(refetchedBy(["bundle", "ordermanagement", "Bundle.6179165c20b32aa362bfba11"], action)).toEqual([["/bundles"]]);
     });
 
     it.each(["create", "update", "delete"])("refetches the families of a field %s in the table's order", (action) => {

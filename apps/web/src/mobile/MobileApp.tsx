@@ -24,6 +24,9 @@ import SystemLogMessagesBar from "../components/systemLogMessages/SystemLogMessa
 import SystemLogMessagesInterceptor from "../components/systemLogMessages/SystemLogMessagesInterceptor";
 import T, { TranslationLoader } from "../components/translation/Translation";
 import { getFreshAccessToken, setAccessToken, setRefreshHandler } from "../utils/tokenManager";
+import { prefetchConfiguration } from "../utils/useConfiguration";
+import { QUIET_FORBIDDEN } from "../utils/quietStatuses";
+import { BUNDLE_LIST_PATH } from "../utils/bundleDirectory";
 import { createMobileRefreshHandler, postMediaCookie } from "./auth/createMobileRefreshHandler";
 import useMobileLifecycle from "./useMobileLifecycle";
 import { FiredJobSinkContext, type FiredJobSink } from "../components/workflowTasks/useRegisterFiredJob";
@@ -32,8 +35,9 @@ import DisplayScreen from "./screens/DisplayScreen";
 
 /**
  * @file Root of the mobile entry: hands token refresh to the shell, boots the session (media
- * cookie, user info, tenant from `init`), mounts the provider stack with the mobile theme and a
- * local-only root context, and shows one screen (task or display) chosen by the shell. Content
+ * cookie, user info, tenant from `init`, bundle list prefetch), mounts the provider stack with
+ * the mobile theme and a local-only root context, and shows one screen (task or display) chosen
+ * by the shell. Content
  * links go back to the shell as `navigate`; a workflow job started from the page goes to the shell
  * as `jobFired`, so the phone opens its triggering-device task. The task screen hands its buttons
  * to the shell's native task bar through the bridge.
@@ -92,6 +96,9 @@ function MobileSession({ bridge, init }: Props) {
                 setUserInfo({ user: response.data.user, adminMode: response.data.adminMode });
                 // A user switch against the stored `lastUser` resets the UI state, tenant included.
                 setTenant(init.tenant);
+                // After the user info, because a user switch clears the query cache. Screens
+                // wait for the bundle list to build content paths with the bundle name.
+                void prefetchConfiguration(BUNDLE_LIST_PATH, QUIET_FORBIDDEN);
                 setBoot("ready");
             } catch {
                 if (!cancelled) setBoot("failed");

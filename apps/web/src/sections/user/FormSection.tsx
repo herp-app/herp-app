@@ -25,7 +25,9 @@ import useConfiguration from "../../utils/useConfiguration";
 import useContentById, { isNotFoundError } from "../../utils/useContentById";
 import LoadingButton from '@mui/lab/LoadingButton';
 import { getSchemaValidation } from "../../components/forms/SchemaValidator";
-import { getBundleName, getHid } from "../../utils/helper";
+import { getHid } from "../../utils/helper";
+import useBundleDirectory from "../../utils/useBundleDirectory";
+import { contentPathOf } from "../../utils/bundleDirectory";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { getEntityFormOverrides } from "./entityFormOverrides";
@@ -39,8 +41,12 @@ import { refetchSettled } from "../../utils/refetchSettled";
  * Back", the form's own actions, prefill, out-of-sync reload and read-only states. Embedded in
  * another page (a list + detail pane) it leaves "Save & Back" out — back would leave that page.
  * The reload after a save waits for a fetch that really finished, also when a live refresh
- * cancels it, so the form re-seeds from the saved values.
+ * cancels it, so the form re-seeds from the saved values. A save goes to the bundle name of the
+ * entity (`contentPathOf`), so the page shows the form once that name is known.
  */
+
+/** The answer of the api to a value the schema refuses. */
+type ValidationErrorAnswer = { name: string; type: string; path: FieldPath; message: string; schemaName: string; errorText: string };
 
 type Props = {
     form: {
@@ -101,6 +107,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);
     const actionRef = useRef<FormActionRef>(null);
     const {data: loadedValues, refetch: reloadValues, remove: removeValues, error: loadError } = useContentById(contentId ? contentId.toString() : undefined, undefined);
+    const { nameOf } = useBundleDirectory();
+    // Empty until the bundle name is known. The form shows only then, so a save never goes out
+    // under the bundle hid.
+    const contentPath = useMemo(() => contentPathOf(configuration?.entity, nameOf), [configuration?.entity, nameOf]);
 
     const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
     const [saving, setSaving] = useState(false);
@@ -151,8 +161,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         const validator = getSchemaValidation(configuration.entity.fields as ISchema, {mode: FormValidationModes.edit, forceOptional: true});
         try {
             return validator.validateSync(merged) as IValues;
-        } catch (e: any) {
-            console.log("The prefill data is not valid", e.message);
+        } catch (e) {
+            console.log("The prefill data is not valid", e instanceof Error ? e.message : e);
             return {_hid: ""};
         }
     }, [searchParams, contextPrefill, configuration, contentId])
@@ -309,10 +319,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             </Alert>}
 
             {/* LOADING FORM SCREEN */}
-            {!loadError && (!configuration || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
+            {!loadError && (!configuration || !contentPath || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
 
             {/* DISPLAY FORM */}
-            {configuration && ((contentId && loadedValues) || contentId === undefined) && <div>
+            {configuration && contentPath && ((contentId && loadedValues) || contentId === undefined) && <div>
                     {updateForbidden && (
                         <Alert severity="info" sx={{ mb: 2 }}>{readonlyReason}</Alert>
                     )}
@@ -330,14 +340,14 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         actionRef={actionRef}
                         values={{...prefilledValues, ...loadedValues}}
                         onSubmit={async (values, dispatch) => {
-                            let valuesToSend: any = {
+                            const valuesToSend: Partial<IValues> = {
                                 ...values,
-                            }
+                            };
                             delete valuesToSend._hid;
                             try {
                                 // Create Content
                                 if (!contentId) {
-                                   const result = await Axios.post<IValues>(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}`, valuesToSend);
+                                   const result = await Axios.post<IValues>(`${Config.backend_uri}/${contentPath}`, valuesToSend);
                                     addMessage({
                                         id: randomId(),
                                         title: t(configuration.entity.label),
@@ -387,7 +397,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     justSavedRef.current = true;
                                     setTimeout(() => { justSavedRef.current = false; }, 5000);
 
-                                    await Axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
+                                    await Axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
 
                                     addMessage({
                                         id: randomId(),
@@ -402,9 +412,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     // The save was the user's own action — reload is the immediate consequence.
                                     await triggerReload();
                                 }
-                            } catch (e: any) {
-                                if (e.response.data.name === "ValidationError") {
-                                    const validationError: {name: string, type: string, path: FieldPath, message: string, schemaName: string, errorText: string} = e.response.data;
+                            } catch (e) {
+                                const answer = (e as { response?: { data?: Partial<ValidationErrorAnswer> } }).response?.data;
+                                if (answer?.name === "ValidationError") {
+                                    const validationError = answer as ValidationErrorAnswer;
                                     dispatch({
                                         type: "SHOW_ERROR", 
                                         fieldPath: validationError.path,

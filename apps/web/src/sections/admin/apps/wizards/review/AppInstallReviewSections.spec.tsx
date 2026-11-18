@@ -31,8 +31,12 @@ const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders() };
 const respond = (data: unknown): AxiosResponse<unknown> => ({ data, status: 200, statusText: "", headers: {}, config });
 
 beforeEach(() => {
-    // The name of a bundle the app extends but does not ship is looked up.
-    vi.spyOn(Axios, "get").mockImplementation((async () => respond({ name: "masterdata" })) as unknown as typeof Axios.get);
+    // The name of a bundle the app extends but does not ship is looked up: by its hid or in the
+    // bundle list.
+    const foreignBundle = { _hid: FOREIGN_BUNDLE_HID, type: "bundle", name: "masterdata", label: "Master data" };
+    vi.spyOn(Axios, "get").mockImplementation((async (url: string) => respond(
+        url.endsWith("/bundles") ? [foreignBundle] : foreignBundle,
+    )) as unknown as typeof Axios.get);
 });
 
 afterEach(() => {

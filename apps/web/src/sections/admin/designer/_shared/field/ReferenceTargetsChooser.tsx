@@ -1,18 +1,18 @@
-import type { IBundle, IEntity, IFieldsInputWidgetProps, IListResponse, ISchema, IValues } from 'herp-types';
+import type { IEntity, IFieldsInputWidgetProps, IListResponse, ISchema, IValues } from 'herp-types';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import useBundleDirectory from '../../../../../utils/useBundleDirectory';
+import { unwrapList } from '../../../../../utils/bundleDirectory';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import {
-    bundleNamesByHid,
     entityHidsToReferences,
     normalizeReferences,
     referencesToEntityHids,
     sameReferences,
-    unwrapList,
 } from './referenceTargets';
 
 /**
@@ -27,7 +27,7 @@ import {
  * entity" — the helper text says so.
  *
  * Entries no known entity stands for are kept and listed below the picker, so editable data
- * never disappears through the editor.
+ * never disappears through the editor. The bundle names come from the bundle directory.
  */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -39,14 +39,15 @@ function ReferenceTargetsChooser(props: IFieldsInputWidgetProps<unknown>) {
     const references = useMemo(() => normalizeReferences(value), [value]);
 
     const entitiesQuery = useConfiguration<IEntity[] | IListResponse<IEntity>>('/entities');
-    const bundlesQuery = useConfiguration<IBundle[] | IListResponse<IBundle>>('/bundles');
     const entities = useMemo(() => unwrapList(entitiesQuery.data), [entitiesQuery.data]);
-    const bundleNameByHid = useMemo(() => bundleNamesByHid(unwrapList(bundlesQuery.data)), [bundlesQuery.data]);
-    const loaded = entitiesQuery.data !== undefined && bundlesQuery.data !== undefined;
+    // The entities keep their bundle as a hid, the stored types carry the bundle name. The strict
+    // lookup of the bundle directory gives the name and never a hid.
+    const { ready: bundlesReady, strictNameOf } = useBundleDirectory();
+    const loaded = entitiesQuery.data !== undefined && bundlesReady;
 
     const { unmatched } = useMemo(
-        () => referencesToEntityHids(references, entities, bundleNameByHid),
-        [references, entities, bundleNameByHid],
+        () => referencesToEntityHids(references, entities, strictNameOf),
+        [references, entities, strictNameOf],
     );
 
     // Suppress the nested form's Save button — changes flow through onChange.
@@ -80,19 +81,21 @@ function ReferenceTargetsChooser(props: IFieldsInputWidgetProps<unknown>) {
     // round-trips through `value` must not re-seed what the admin is editing.
     const [initialValues, setInitialValues] = useState<IValues | undefined>(undefined);
     if (loaded && initialValues === undefined) {
-        const { entityHids } = referencesToEntityHids(references, entities, bundleNameByHid);
+        const { entityHids } = referencesToEntityHids(references, entities, strictNameOf);
         setInitialValues({ _hid: '', entities: entityHids });
     }
 
     const handleChange = useCallback((next: IValues) => {
         const picked = Array.isArray(next.entities) ? next.entities : [];
-        const nextReferences = entityHidsToReferences(picked, entities, bundleNameByHid, references);
+        const nextReferences = entityHidsToReferences(picked, entities, strictNameOf, references);
         if (sameReferences(nextReferences, references)) return;
         onChange(nextReferences);
-    }, [entities, bundleNameByHid, references, onChange]);
+    }, [entities, strictNameOf, references, onChange]);
 
     if (!initialValues) {
-        if (entitiesQuery.isError || bundlesQuery.isError) {
+        // A failed bundle list shows in the system log, and a forbidden one makes the directory
+        // ready without names. So only the entities can fail here.
+        if (entitiesQuery.isError) {
             return (
                 <Typography variant="caption" color="error">
                     <T>The entities could not be loaded.</T>

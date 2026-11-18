@@ -23,9 +23,12 @@ import { Modal } from '../../../../app/modal/Modal';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useT } from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import { BUNDLE_LIST_PATH, unwrapList } from '../../../../utils/bundleDirectory';
+import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 
 /**
  * @file `MenuQuickCreate`: compact form that creates one menu entry with a pre-bound link target.
+ * Its target picker groups the targets under the bundle labels of the shared bundle list.
  */
 
 const BUNDLE_SYSTEM = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -281,16 +284,17 @@ export default function MenuQuickCreate({
 
     // Group the target list by bundle, surfacing the active bundle (the one
     // persisted by the sticky bundle picker, see ACTIVE_BUNDLE_STORAGE_KEY)
-    // first so its entries are immediately reachable. Bundle labels come
-    // from /bundles; resources carry their bundle as a bare hid (the list
-    // endpoints exclude bundle from population).
+    // first so its entries are immediately reachable. Resources carry their
+    // bundle as a bare hid (the list endpoints exclude bundle from population).
+    // The bundle labels come from the shared bundle list of the bundle
+    // directory, read quietly like every reader of it.
     const { data: bundlesData } = useConfiguration<IBundle[] | IListResponse<IBundle>>(
-        (open && targetEditable) ? '/bundles' : undefined,
+        (open && targetEditable) ? BUNDLE_LIST_PATH : undefined,
+        QUIET_FORBIDDEN,
     );
     const bundleLabelByHid = useMemo<Record<string, string>>(() => {
-        const list = Array.isArray(bundlesData) ? bundlesData : bundlesData?.data ?? [];
         const out: Record<string, string> = {};
-        for (const b of list) out[String(b._hid)] = b.label || b.name;
+        for (const b of unwrapList(bundlesData)) out[String(b._hid)] = b.label || b.name;
         return out;
     }, [bundlesData]);
     const activeBundleHid = useMemo(

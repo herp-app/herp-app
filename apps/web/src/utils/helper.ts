@@ -1,5 +1,5 @@
 import { colors } from "@mui/material";
-import type { HerpId, IBundle, IValues } from "herp-types";
+import type { HerpId, IValues } from "herp-types";
 import { getHid, isHid, parseContentType } from "herp-types";
 import _ from "lodash";
 import * as Colors from '@mui/material/colors';
@@ -7,7 +7,7 @@ import * as Colors from '@mui/material/colors';
 /**
  * @file Shared web helpers: type checks, labels of documents, hid helpers (the web entry point of
  * the herp-types hid module: `getHid`, `isHidOrTempId`, `parseContentType`), deep omit/iterate, colors
- * and checksums.
+ * and checksums. The bundle name of an entity comes from `utils/bundleDirectory`, not from here.
  */
 
 /**
@@ -166,11 +166,6 @@ export function isHidOrTempId(value: unknown): value is string {
     return isHid(value);
 }
 
-
-export function getBundleName (object: string | IBundle): string {
-    return isOfType<IBundle>(object, "_hid") ? object.name
-            : object.toString();
-}
 
 /**
  * Parses a content type string like "Content__bundle__entity" into its parts.

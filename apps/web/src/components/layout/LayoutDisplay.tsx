@@ -1,15 +1,20 @@
 import type { IElementDisplayVariant, IDisplay, IValues } from 'herp-types';
+import { parseContentHid } from 'herp-types';
 import { Box, Card, CardContent, Grid, Skeleton, styled } from '@mui/material';
 import { hasExpressions } from 'herp-expressions';
 import { useMemo, useRef } from 'react';
 import Display from '../displays/Display';
 import useConfiguration from '../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../utils/helper';
+import useBundleDirectory from '../../utils/useBundleDirectory';
+import { contentPathOf } from '../../utils/bundleDirectory';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../utils/HtmlComment';
 
 /**
  * @file Layout element that shows a record through a display in a dashboard, display or form layout.
+ * The record is read under the key the live refresh uses (`/content/<bundle name>/<entity>/<hid>`,
+ * taken from the content hid), so a content update shows up at once.
  */
 
 const DisplayCard = styled(Card)(() => ({
@@ -24,7 +29,9 @@ const DisplayCard = styled(Card)(() => ({
  *   - `contentId` → optional herp-expressions template, resolved against the
  *     surrounding data-context chain (`formValues`, `contentValues`, …) before
  *     fetching the content record.
- *   - The resolved content arrives at `/content/<bundle>/<entity>/<hid>`.
+ *   - The resolved content arrives at `/content/<bundle>/<entity>/<hid>`. A content hid
+ *     names its bundle and entity itself. Only a temp id of the designer takes them from the
+ *     display's entity, with the bundle name from the bundle list.
  *
  * **Stability invariants** (critical for the canvas-typing experience):
  *
@@ -69,9 +76,16 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
     const { data: displayDoc } = useConfiguration<IDisplay>(
         isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined,
     );
-    const contentPath = displayDoc && isHidOrTempId(contentId)
-        ? `/content/${displayDoc.entity.bundle}/${displayDoc.entity.name}/${contentId}`
-        : undefined;
+    const { nameOf } = useBundleDirectory();
+    const contentPath = useMemo(() => {
+        if (!displayDoc || !isHidOrTempId(contentId)) return undefined;
+        // The same key as useContentById and the live refresh (contentQueryKeyOf).
+        const ref = parseContentHid(contentId);
+        if (ref) return `/content/${ref.bundle}/${ref.entity}/${contentId}`;
+        // A temp id has no type. It waits until the bundle name is known.
+        const listPath = contentPathOf(displayDoc.entity, nameOf);
+        return listPath ? `/${listPath}/${contentId}` : undefined;
+    }, [displayDoc, contentId, nameOf]);
     const { data: contentValues } = useConfiguration<IValues>(contentPath);
 
     // Keep the last-good doc+values so we can hold Display mounted across

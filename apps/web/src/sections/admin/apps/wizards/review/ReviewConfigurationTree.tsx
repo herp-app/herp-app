@@ -1,10 +1,9 @@
-import type { ConfigChangeKind, IBundle } from "herp-types";
+import type { ConfigChangeKind } from "herp-types";
 import { useState } from "react";
 import { Box, Chip, Collapse, List, ListItem, ListItemButton, ListItemText, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../../../components/translation/Translation";
-import { isHidOrTempId } from "../../../../../utils/helper";
-import useConfiguration from "../../../../../utils/useConfiguration";
+import useBundleDirectory from "../../../../../utils/useBundleDirectory";
 import {
     type ChangeMap, type IConfigurationBundle, CHANGE_CHIP, changeSummary, configurationDetail, configurationLabel,
     kindOf, orderByChange, typeSummary,
@@ -12,7 +11,8 @@ import {
 
 /**
  * @file The section of the install review with the configuration the app delivers, as a tree: one
- * node per bundle, which opens to the objects of the bundle with their kind of change.
+ * node per bundle, which opens to the objects of the bundle with their kind of change. The name of
+ * a bundle the app does not ship comes from the bundle directory.
  */
 
 /**
@@ -33,12 +33,10 @@ function ConfigurationBundleNode({ bundle, changes }: { bundle: IConfigurationBu
 
     const ordered = orderByChange(bundle.configurations, kinds);
 
-    // A bundle the app only extends comes without its config, so its name is looked up. When
-    // the app ships the bundle itself, the hook gets no path and reads nothing.
-    const { data: existingBundle } = useConfiguration<IBundle>(
-        !bundle.name && isHidOrTempId(bundle.hid) ? `/bundles/${bundle.hid}` : undefined,
-    );
-    const name = bundle.name ?? existingBundle?.name ?? bundle.hid;
+    // A bundle the app only extends comes without its config, so its name is looked up in the
+    // bundle directory. When the app ships the bundle itself, it carries its name.
+    const { strictNameOf } = useBundleDirectory();
+    const name = bundle.name ?? strictNameOf(bundle.hid) ?? bundle.hid;
 
     return (
         <Box>

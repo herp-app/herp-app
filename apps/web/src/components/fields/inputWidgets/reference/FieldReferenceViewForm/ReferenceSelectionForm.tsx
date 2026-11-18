@@ -1,19 +1,29 @@
 import type { FormActionRef } from "../../../../forms/FormAction";
 import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
-import type { FieldPath, IEntity, IForm } from "herp-types";
+import type { FieldPath, IEntity, IForm, IValues } from "herp-types";
 import { FormValidationModes } from "herp-types";
-import { forwardRef, useRef  } from "react";
+import { forwardRef, useMemo, useRef } from "react";
 import axios from "axios";
 import Config from "../../../../../Config";
 import { Alert, DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
 import { useT } from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
-import { getBundleName } from "../../../../../utils/helper";
+import useBundleDirectory from "../../../../../utils/useBundleDirectory";
+import { contentPathOf } from "../../../../../utils/bundleDirectory";
 import useContentById, { isNotFoundError } from "../../../../../utils/useContentById";
 import { useSystemLogMessage } from "../../../../systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../../../systemLogMessages/utils";
 import { useRevealOnce } from "../../../../forms/SensitiveValueRevealDialog";
+
+/**
+ * @file Create and edit tab of the reference modal: the configured form, saved under the
+ * bundle name of its entity (`contentPathOf`). The form shows once that name is known, so a save
+ * never goes out under the bundle hid.
+ */
+
+/** The answer of the api to a value the schema refuses. */
+type ValidationErrorAnswer = { name: string; type: string; path: FieldPath; message: string; schemaName: string; errorText: string };
 
 type Props = {
     formId: string;
@@ -37,6 +47,9 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
     // only a few levels, so deep widgets arrive as hid strings and render as the plain default.
     const entity: IEntity | undefined = configuration && typeof configuration.entity === "object" ? configuration.entity : undefined;
     const {data: loadedValues, error: loadError} = useContentById(contentId);
+    const { nameOf } = useBundleDirectory();
+    // Empty until the bundle name is known. The form shows only then.
+    const contentPath = useMemo(() => contentPathOf(configuration?.entity, nameOf), [configuration?.entity, nameOf]);
     const { reveal, revealDialog } = useRevealOnce();
 
     const collaborationId = !configuration ? undefined
@@ -53,7 +66,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
         </Alert></DialogContent>}
 
         {/* LOADING FORM SCREEN */}
-        {!loadError && (!configuration || !entity || !((contentId && loadedValues) || contentId === undefined)) && <Grid container spacing={3}>
+        {!loadError && (!configuration || !entity || !contentPath || !((contentId && loadedValues) || contentId === undefined)) && <Grid container spacing={3}>
             {Array.from(Array(10).keys()).map(item => <Grid key={item} item xs={6}>
                 <Skeleton variant="rectangular" width="100%" height={50} />
             </Grid>
@@ -62,7 +75,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
 
 
         {/* DISPLAY FORM */}
-        {configuration && entity && ((contentId && loadedValues) || contentId === undefined)&& <>
+        {configuration && entity && contentPath && ((contentId && loadedValues) || contentId === undefined) && <>
         
             <DialogContent dividers={true}>
                     <Form
@@ -79,15 +92,15 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                         // resolve against THIS form and update while typing.
                         contextKey="formValues"
                         onSubmit={async (values, dispatch) => {
-                            let valuesToSend: any = {
+                            const valuesToSend: Partial<IValues> = {
                                 ...values,
-                            }
+                            };
                             delete valuesToSend._hid;
 
                             try {
                                  // Create Content
                                  if (!contentId) {
-                                    const result = await axios.post(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}`, valuesToSend);
+                                    const result = await axios.post(`${Config.backend_uri}/${contentPath}`, valuesToSend);
                                     // Show values the server reveals this one time (a generated api-key secret) before
                                     // selecting the new record ends this create tab.
                                     await reveal(result.data, entity.fields, entity.label);
@@ -108,7 +121,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
 
                                 // update content
                                 if (contentId) {
-                                    const result = await axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
+                                    const result = await axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
@@ -123,9 +136,10 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                                         timestamp: new Date().toISOString(),
                                     });
                                 }
-                            } catch (e: any) {
-                                if (e.response.data.name === "ValidationError") {
-                                    const validationError: {name: string, type: string, path: FieldPath, message: string, schemaName: string, errorText: string} = e.response.data;
+                            } catch (e) {
+                                const answer = (e as { response?: { data?: Partial<ValidationErrorAnswer> } }).response?.data;
+                                if (answer?.name === "ValidationError") {
+                                    const validationError = answer as ValidationErrorAnswer;
                                     dispatch({
                                         type: "SHOW_ERROR", 
                                         fieldPath: validationError.path,

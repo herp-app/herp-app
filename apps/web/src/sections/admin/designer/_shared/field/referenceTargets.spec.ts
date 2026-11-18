@@ -1,21 +1,20 @@
 import type { IBundle, IEntity } from "herp-types";
+import type { BundleNameLookup } from "../../../../../utils/bundleDirectory";
 import { describe, expect, it } from "vitest";
+import { bundleNameOf, bundleNamesByHid, entityContentTypeOf, unwrapList } from "../../../../../utils/bundleDirectory";
 import {
     acceptsAnyEntity,
-    bundleNamesByHid,
-    entityContentType,
     entityHidsToReferences,
     normalizeReferences,
     referencesToEntityHids,
     sameReferences,
-    unwrapList,
 } from "./referenceTargets";
 
 /**
  * @file Specs for the field editor's `references` conversion of a referenceMultiple: picked Entity
  * hids <-> stored content types (`Content__<bundle>__<entity>`), the empty = any entity rule,
  * that nothing stored gets lost on the way through the picker, and that an entity whose bundle is
- * not known yields no type.
+ * not known yields no type. The bundle name lookup is the strict one of the bundle directory.
  */
 
 const bundles: IBundle[] = [
@@ -23,6 +22,7 @@ const bundles: IBundle[] = [
     { _hid: "Bundle.bbb", type: "bundle", name: "sales", label: "Sales" },
 ];
 const bundleNameByHid = bundleNamesByHid(bundles);
+const nameOf: BundleNameLookup = (bundle) => bundleNameOf(bundle, bundleNameByHid);
 
 function entity(hid: string, bundle: string | IBundle, name: string): IEntity {
     return { _hid: hid, type: "entity", bundle, name, label: name, fields: {} };
@@ -48,18 +48,19 @@ describe("acceptsAnyEntity", () => {
     });
 });
 
-describe("entityContentType", () => {
+describe("entityContentTypeOf with the bundle list", () => {
     it("builds Content__<bundleName>__<entityName> from a bundle hid", () => {
-        expect(entityContentType(customers, bundleNameByHid)).toBe("Content__crm__customers");
+        expect(entityContentTypeOf(customers, nameOf)).toBe("Content__crm__customers");
     });
 
     it("reads the bundle name of a populated bundle", () => {
-        expect(entityContentType(inquiries, bundleNameByHid)).toBe("Content__sales__inquiries");
+        expect(entityContentTypeOf(inquiries, nameOf)).toBe("Content__sales__inquiries");
     });
 
     it("gives no type when the bundle name is not known, instead of using the bundle hid", () => {
-        expect(entityContentType(orphan, bundleNameByHid)).toBeUndefined();
-        expect(entityContentType(entity("Entity.x2", "toString", "things"), bundleNameByHid)).toBeUndefined();
+        expect(entityContentTypeOf(orphan, nameOf)).toBeUndefined();
+        // A hid of another type is no bundle name either.
+        expect(entityContentTypeOf(entity("Entity.x2", "Entity.c1", "things"), nameOf)).toBeUndefined();
     });
 });
 
@@ -89,7 +90,7 @@ describe("referencesToEntityHids", () => {
         const result = referencesToEntityHids(
             [{ type: "Content__sales__orders" }, { type: "Content__crm__customers" }],
             entities,
-            bundleNameByHid,
+            nameOf,
         );
         expect(result.entityHids).toEqual(["Entity.o1", "Entity.c1"]);
         expect(result.unmatched).toEqual([]);
@@ -99,7 +100,7 @@ describe("referencesToEntityHids", () => {
         const result = referencesToEntityHids(
             [{ type: "Content__crm__customers" }, { type: "Content__gone__things", path: "a" }],
             entities,
-            bundleNameByHid,
+            nameOf,
         );
         expect(result.entityHids).toEqual(["Entity.c1"]);
         expect(result.unmatched).toEqual([{ type: "Content__gone__things", path: "a" }]);
@@ -107,26 +108,26 @@ describe("referencesToEntityHids", () => {
 
     it("matches no entry to an entity whose bundle is not known", () => {
         const stored = [{ type: "Content__Bundle.zzz__things" }, { type: "Content__crm__customers" }];
-        const result = referencesToEntityHids(stored, [...entities, orphan], bundleNameByHid);
+        const result = referencesToEntityHids(stored, [...entities, orphan], nameOf);
         expect(result.entityHids).toEqual(["Entity.c1"]);
         expect(result.unmatched).toEqual([{ type: "Content__Bundle.zzz__things" }]);
     });
 
     it("gives an empty selection for an empty list (any entity)", () => {
-        expect(referencesToEntityHids([], entities, bundleNameByHid)).toEqual({ entityHids: [], unmatched: [] });
+        expect(referencesToEntityHids([], entities, nameOf)).toEqual({ entityHids: [], unmatched: [] });
     });
 });
 
 describe("entityHidsToReferences", () => {
     it("maps picked entity hids to content types", () => {
-        expect(entityHidsToReferences(["Entity.c1", "Entity.i1"], entities, bundleNameByHid, [])).toEqual([
+        expect(entityHidsToReferences(["Entity.c1", "Entity.i1"], entities, nameOf, [])).toEqual([
             { type: "Content__crm__customers" },
             { type: "Content__sales__inquiries" },
         ]);
     });
 
     it("gives an empty list when nothing is picked — any content entity", () => {
-        const next = entityHidsToReferences([], entities, bundleNameByHid, [{ type: "Content__crm__customers" }]);
+        const next = entityHidsToReferences([], entities, nameOf, [{ type: "Content__crm__customers" }]);
         expect(next).toEqual([]);
         expect(acceptsAnyEntity(next)).toBe(true);
     });
@@ -135,26 +136,26 @@ describe("entityHidsToReferences", () => {
         expect(entityHidsToReferences(
             [{ _hid: "Entity.o1" }, "", null, "Entity.unknown"],
             entities,
-            bundleNameByHid,
+            nameOf,
             [],
         )).toEqual([{ type: "Content__sales__orders" }]);
     });
 
     it("writes no type for a picked entity whose bundle is not known", () => {
-        expect(entityHidsToReferences(["Entity.x1", "Entity.o1"], [...entities, orphan], bundleNameByHid, [])).toEqual([
+        expect(entityHidsToReferences(["Entity.x1", "Entity.o1"], [...entities, orphan], nameOf, [])).toEqual([
             { type: "Content__sales__orders" },
         ]);
     });
 
     it("counts an entity picked twice once", () => {
-        expect(entityHidsToReferences(["Entity.c1", "Entity.c1"], entities, bundleNameByHid, [])).toEqual([
+        expect(entityHidsToReferences(["Entity.c1", "Entity.c1"], entities, nameOf, [])).toEqual([
             { type: "Content__crm__customers" },
         ]);
     });
 
     it("keeps the path of an entry that stays picked", () => {
         const previous = [{ type: "Content__sales__orders", path: "customer" }];
-        expect(entityHidsToReferences(["Entity.o1", "Entity.c1"], entities, bundleNameByHid, previous)).toEqual([
+        expect(entityHidsToReferences(["Entity.o1", "Entity.c1"], entities, nameOf, previous)).toEqual([
             { type: "Content__sales__orders", path: "customer" },
             { type: "Content__crm__customers" },
         ]);
@@ -162,7 +163,7 @@ describe("entityHidsToReferences", () => {
 
     it("carries unmatched stored entries along unchanged", () => {
         const previous = [{ type: "Content__gone__things" }, { type: "Content__crm__customers" }];
-        expect(entityHidsToReferences(["Entity.o1"], entities, bundleNameByHid, previous)).toEqual([
+        expect(entityHidsToReferences(["Entity.o1"], entities, nameOf, previous)).toEqual([
             { type: "Content__sales__orders" },
             { type: "Content__gone__things" },
         ]);
@@ -170,8 +171,8 @@ describe("entityHidsToReferences", () => {
 
     it("round-trips a stored list unchanged", () => {
         const stored = [{ type: "Content__crm__customers" }, { type: "Content__sales__orders", path: "x" }];
-        const { entityHids } = referencesToEntityHids(stored, entities, bundleNameByHid);
-        const next = entityHidsToReferences(entityHids, entities, bundleNameByHid, stored);
+        const { entityHids } = referencesToEntityHids(stored, entities, nameOf);
+        const next = entityHidsToReferences(entityHids, entities, nameOf, stored);
         expect(sameReferences(next, stored)).toBe(true);
     });
 });

@@ -1,10 +1,11 @@
 import type { IEntity } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getBundleName, isHidOrTempId } from '../../../../../utils/helper';
+import { isHidOrTempId } from '../../../../../utils/helper';
+import useBundleDirectory from '../../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import { useElementPlacerStateOptional } from './ElementPlacer';
 import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
@@ -12,6 +13,7 @@ import type { PlacedField } from './placedField';
 
 /**
  * @file "Visibility" editor of a single placement: an inline condition over the host content type.
+ * The type carries the bundle name of the host entity.
  */
 
 /**
@@ -26,11 +28,13 @@ export function PlacementVisibilitySection({ placementId }: { placementId?: stri
     const { data: entity } = useConfiguration<IEntity>(
         !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
-    const contentType = useMemo<string | undefined>(() => {
-        if (fixedContentType) return fixedContentType;
-        if (!entity?.name || !entity?.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [fixedContentType, entity]);
+    // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
+    // type while the bundle list loads or when the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const contentType = useMemo<string | undefined>(
+        () => fixedContentType || entityContentTypeOf(entity, strictNameOf),
+        [fixedContentType, entity, strictNameOf],
+    );
 
     const placement = placementId
         ? placer?.state.elements.find((e) => e.id === placementId)

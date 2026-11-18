@@ -1,5 +1,4 @@
 import type { FieldDesignMode, IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import {
     Box,
     Button,
@@ -13,7 +12,9 @@ import {
 } from '@mui/material';
 import { useCallback, useMemo } from 'react';
 import T, { useT } from '../../../../components/translation/Translation';
-import { getBundleName, getHid } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import ViewSettingsSidebar from './ViewSettingsSidebar';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { DefaultSortSetting } from './viewSidebar/DefaultSortSetting';
@@ -32,7 +33,7 @@ import { ActionsList } from './viewSidebar/ActionsList';
 /**
  * @file Right sidebar of the view designer: view type, the type's own bindings (table columns,
  * kanban, card list, list and detail), block settings, actions, filters and metadata (the editors
- * live in `viewSidebar/`).
+ * live in `viewSidebar/`). The filter editors get the entity's content type with the bundle name.
  */
 
 type ViewKind = 'table' | 'kanban' | 'cardList' | 'listDetail';
@@ -100,11 +101,13 @@ function RootPanel({
     onMetadataChange,
 }: ViewSidebarProps) {
     const t = useT();
-    const filterContentType = useMemo<string | undefined>(() => {
-        const entity = view.entity;
-        if (!entity || !entity.name || !entity.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [view.entity]);
+    // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
+    // type while the bundle list loads or when the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const filterContentType = useMemo<string | undefined>(
+        () => entityContentTypeOf(view.entity, strictNameOf),
+        [view.entity, strictNameOf],
+    );
     const kind: ViewKind | undefined = view.viewType?.table
         ? 'table'
         : view.viewType?.kanban

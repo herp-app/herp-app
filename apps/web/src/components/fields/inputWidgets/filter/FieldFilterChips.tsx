@@ -1,4 +1,4 @@
-import type { IBundle, IEntity, IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
+import type { IEntity, IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
 import { hidPattern } from "herp-types";
 import { useMemo, useRef, useState } from "react";
 import { Box, Chip, IconButton } from "@mui/material";
@@ -11,6 +11,8 @@ import useDataContextResolver from "../../../../app/dataContext/useDataContextRe
 import T, { useT } from "../../../translation/Translation";
 import { getHid, parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
+import useBundleDirectory from "../../../../utils/useBundleDirectory";
+import { contentPathOf } from "../../../../utils/bundleDirectory";
 import HtmlComment from "../../../../utils/HtmlComment";
 import { isFieldInputDisabled } from "../../FieldUtils";
 import FieldFrame from "../../FieldFrame";
@@ -19,7 +21,7 @@ import FieldFrame from "../../FieldFrame";
  * @file Input widget of a filter field. It shows the conditions of the filter as chips in an
  * outlined fieldset with the field's label (hidden with `hideLabel`) and description, like the other
  * composite inputs, and edits the whole filter in a dialog. The filter schema is a content type or
- * the hid of an entity.
+ * the hid of an entity. For an entity, the bundle directory gives the bundle name of its path.
  */
 
 /** The shape of an Entity hid, the second form a filter schema can take. */
@@ -66,18 +68,20 @@ function FieldFilterChips(props: Props) {
     if (resolvedSchema) lastGoodSchema.current = resolvedSchema;
     const schemaValue = resolvedSchema ?? lastGoodSchema.current;
 
-    // The resolved value is either a `Content__b__e` content type, or an Entity
-    // hid that we resolve to its bundle/entity names (bundle excluded from the
-    // entity populate, so fetched separately).
+    // The resolved value is either a `Content__b__e` content type, which names the
+    // bundle already, or an Entity hid. The entity keeps its bundle as a hid, so
+    // the bundle directory gives the name of its content path. The path stays
+    // empty until the directory knows it, and carries the hid only when the
+    // bundle list is forbidden (the api accepts both).
     const parsedContentType = schemaValue ? parseContentType(schemaValue) : undefined;
     const resolvedEntityHid = !parsedContentType && schemaValue !== undefined && ENTITY_HID_PATTERN.test(schemaValue) ? schemaValue : undefined;
     const { data: resolvedEntity } = useConfiguration<IEntity>(resolvedEntityHid ? `/entities/${resolvedEntityHid}` : undefined);
-    const resolvedBundleHid = resolvedEntity ? getHid(resolvedEntity.bundle) : undefined;
-    const { data: resolvedBundle } = useConfiguration<IBundle>(resolvedBundleHid ? `/bundles/${resolvedBundleHid}` : undefined);
+    const { nameOf } = useBundleDirectory();
+    const entityContentPath = resolvedEntity ? contentPathOf(resolvedEntity, nameOf) : "";
 
-    const contentType = parsedContentType
-        ?? (resolvedEntity && resolvedBundle ? { bundle: resolvedBundle.name, entity: resolvedEntity.name } : undefined);
-    const filterSchemaPath = contentType ? `/content/${contentType.bundle}/${contentType.entity}/filter-schema` : undefined;
+    const filterSchemaPath = parsedContentType
+        ? `/content/${parsedContentType.bundle}/${parsedContentType.entity}/filter-schema`
+        : entityContentPath ? `/${entityContentPath}/filter-schema` : undefined;
     const {data: loadedFilterSchema} = useConfiguration<IFilter>(filterSchemaPath);
 
     const filter: IFilter | undefined = useMemo(() => {

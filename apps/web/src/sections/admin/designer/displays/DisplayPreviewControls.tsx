@@ -1,4 +1,4 @@
-import type { IBundle, IEntity, IValues } from 'herp-types';
+import type { IEntity, IValues } from 'herp-types';
 import {
     Box,
     Button,
@@ -17,12 +17,19 @@ import { useEffect, useMemo, useState } from 'react';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
 import { Modal } from '../../../../app/modal/Modal';
-import { getBundleName, getLabel } from '../../../../utils/helper';
+import { getLabel } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { contentPathOf } from '../../../../utils/bundleDirectory';
 import {
     useDisplayPreview,
     useDisplayPreviewActions,
     type DisplayPreviewMode,
 } from './DisplayPreviewContext';
+
+/**
+ * @file Header controls of the display designer preview: the structure / preview toggle and the
+ * content picker. The picker lists the entity's records under the bundle name.
+ */
 
 /**
  * Header controls for the DisplayDesigner preview:
@@ -113,9 +120,9 @@ export function DisplayPreviewControls({ entity }: { entity: IEntity }) {
 }
 
 /**
- * Modal listing all contents for an entity. Loads `/content/<bundle>/<entity>`
+ * Modal listing all contents for an entity. Loads `/content/<bundle name>/<entity>`
  * and renders a searchable list. Clicking an entry passes its `_hid` to
- * `onSelect` and closes.
+ * `onSelect` and closes. It asks for nothing until the bundle list is there.
  */
 function DisplayContentPickerModal({
     open, entity, currentContentId, onClose, onSelect,
@@ -127,15 +134,17 @@ function DisplayContentPickerModal({
     onSelect: (contentId: string | undefined) => void;
 }) {
     const [search, setSearch] = useState('');
-    const bundleName = useMemo<string>(() => {
-        return getBundleName(entity.bundle as string | IBundle);
-    }, [entity.bundle]);
+    // The entity keeps its bundle as a hid, but records are addressed by the bundle name.
+    const { ready, nameOf } = useBundleDirectory();
+    const bundleName = useMemo<string>(() => nameOf(entity.bundle) ?? '', [nameOf, entity.bundle]);
     const path = useMemo<string | undefined>(() => {
-        if (!bundleName || !entity.name) return undefined;
-        return `/content/${bundleName}/${entity.name}`;
-    }, [bundleName, entity.name]);
+        const contentPath = contentPathOf({ bundle: entity.bundle, name: entity.name }, nameOf);
+        return contentPath ? `/${contentPath}` : undefined;
+    }, [nameOf, entity.bundle, entity.name]);
 
-    const { data: list, isFetching } = useContent<IValues>(open ? path : undefined);
+    const { data: list, isFetching: listFetching } = useContent<IValues>(open ? path : undefined);
+    // Without the bundle list there is no path yet, which still counts as loading.
+    const isFetching = listFetching || !ready;
     const visible = useMemo<IValues[]>(() => {
         const arr = list?.data ?? [];
         if (!search) return arr;

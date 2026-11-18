@@ -1,5 +1,4 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import AddIcon from '@mui/icons-material/Add';
@@ -8,7 +7,9 @@ import T from '../../../../components/translation/Translation';
 import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getBundleName, isHidOrTempId } from '../../../../utils/helper';
+import { isHidOrTempId } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
@@ -26,7 +27,8 @@ import _ from 'lodash';
 
 /**
  * @file Settings sidebar of the layout designer: the settings of the selected region, slot, heading,
- * tabs, fieldset or wrapper, and a node's visibility condition.
+ * tabs, fieldset or wrapper, and a node's visibility condition. The condition uses the host
+ * entity's content type with the bundle name.
  */
 
 const GAP_OPTIONS: LayoutGapSize[] = ['none', 'xs', 'sm', 'md', 'lg', 'xl'];
@@ -505,11 +507,13 @@ function NodeVisibilitySection({ nodeId }: { nodeId: string | undefined }) {
         !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
 
-    const contentType = useMemo<string | undefined>(() => {
-        if (fixedContentType) return fixedContentType;
-        if (!entity?.name || !entity?.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [fixedContentType, entity]);
+    // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
+    // type while the bundle list loads or when the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const contentType = useMemo<string | undefined>(
+        () => fixedContentType || entityContentTypeOf(entity, strictNameOf),
+        [fixedContentType, entity, strictNameOf],
+    );
 
     if (!placer || !contentType || !nodeId) return null;
 

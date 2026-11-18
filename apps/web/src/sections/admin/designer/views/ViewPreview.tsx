@@ -5,13 +5,16 @@ import T from '../../../../components/translation/Translation';
 import View from '../../../../components/views/View';
 import { ViewProvider } from '../../../../components/views/ViewContext';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getBundleName, getHid } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { contentPathOf } from '../../../../utils/bundleDirectory';
+import { getHid } from '../../../../utils/helper';
 import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionActions';
 
 /**
  * @file Live preview of the edited view in the view designer. It renders the runtime view
  * of every view type, also list and detail, in its own scoped provider. The action and
- * display hids of the unsaved view are swapped for their menus and displays.
+ * display hids of the unsaved view are swapped for their menus and displays. The records load
+ * from `content/<bundle name>/<entity>`, so the preview waits for the bundle list.
  */
 
 /**
@@ -50,6 +53,10 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
         () => withPickedDisplays(allMenus ? populateActionMenus(view, allMenus) : view, cardDisplay, listDisplay),
         [view, allMenus, cardDisplay, listDisplay],
     );
+    // The entity keeps its bundle as a hid, but records are addressed by the bundle name.
+    // The path stays empty until the bundle list is there.
+    const { nameOf } = useBundleDirectory();
+    const requestPath = useMemo(() => contentPathOf(view.entity, nameOf), [view.entity, nameOf]);
 
     if (!view.viewType?.table && !view.viewType?.kanban && !view.viewType?.cardList && !view.viewType?.listDetail) {
         return (
@@ -69,7 +76,8 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
             </Box>
         );
     }
-    const requestPath = `content/${getBundleName(view.entity.bundle)}/${view.entity.name}`;
+    // Mount the provider only once the path is final, so the list loads once under the bundle name.
+    if (!requestPath) return null;
     return (
         <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <ScopedSectionActions anchorSx={{ px: 1 }}>

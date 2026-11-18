@@ -1,5 +1,5 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
-import type { ITimeline, ITimelineEntry, IEntity, IBundle, ISchema, IValues, LayoutField } from "herp-types";
+import type { ITimeline, ITimelineEntry, IEntity, ISchema, IValues, LayoutField } from "herp-types";
 import { Box, MenuItem, Paper, Select, Typography } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
@@ -23,7 +23,9 @@ import SectionHeader from "../../../../ui/section/SectionHeader";
 import { Button } from "@mui/material";
 import useConfiguration from "../../../../utils/useConfiguration";
 import useContent from "../../../../utils/useContent";
-import { getHid, isHidOrTempId, getBundleName, getLabel } from "../../../../utils/helper";
+import { getHid, isHidOrTempId, getLabel } from "../../../../utils/helper";
+import useBundleDirectory from "../../../../utils/useBundleDirectory";
+import { contentPathOf } from "../../../../utils/bundleDirectory";
 import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { useSystemLogMessage } from "../../../../components/systemLogMessages/SystemLogMessagesContext";
@@ -32,6 +34,7 @@ import { randomId } from "../../../../components/systemLogMessages/utils";
 /**
  * @file Admin designer for timeline configurations. Imports FormProvider from the formContext
  * Provider module directly, which keeps the production build free of a circular chunk dependency.
+ * The preview lists records of the target entity under the bundle name from the bundle directory.
  */
 
 const PREVIEW_FORM_HID = generateTemporaryHid("Form");
@@ -244,9 +247,9 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
  * Left pane preview. Loads example records of the target entity for the content
  * switcher, then renders the runtime LayoutTimeline against the chosen record
  * (its `_hid` supplied via a minimal form context) using the in-progress config
- * + preview feed handed down from the designer.
+ * + preview feed handed down from the designer. Exported for its spec.
  */
-function TimelinePreview({ hid, timeline, contentId, onContentIdChange, configOverride, feedOverride, invalid }: {
+export function TimelinePreview({ hid, timeline, contentId, onContentIdChange, configOverride, feedOverride, invalid }: {
     hid: string;
     timeline: ITimeline;
     contentId: string;
@@ -260,11 +263,11 @@ function TimelinePreview({ hid, timeline, contentId, onContentIdChange, configOv
 
     const targetHid = getHid(timeline.target);
     const { data: entity } = useConfiguration<IEntity>(isHidOrTempId(targetHid) ? `/entities/${targetHid}` : undefined);
-    const bundleHid = entity ? getHid(entity.bundle) : "";
-    const { data: bundle } = useConfiguration<IBundle>(isHidOrTempId(bundleHid) ? `/bundles/${bundleHid}` : undefined);
-
-    const bundleName = bundle ? getBundleName(bundle) : "";
-    const listPath = bundleName && entity?.name ? `/content/${bundleName}/${entity.name}` : undefined;
+    // The entity keeps its bundle as a hid. The bundle directory gives the bundle name of the
+    // list path, which stays empty until the name is known.
+    const { nameOf } = useBundleDirectory();
+    const contentPath = entity ? contentPathOf(entity, nameOf) : "";
+    const listPath = contentPath ? `/${contentPath}` : undefined;
     const { data: list, isFetching } = useContent<IValues>(listPath);
 
     const records = useMemo(() => list?.data ?? [], [list]);

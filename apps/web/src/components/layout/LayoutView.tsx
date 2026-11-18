@@ -1,16 +1,20 @@
 import type { IElementViewVariant, IView } from 'herp-types';
 import { Box, Grid, Skeleton } from '@mui/material';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { ViewProvider } from '../views/ViewContext';
 import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../utils/helper';
+import useBundleDirectory from '../../utils/useBundleDirectory';
+import { contentPathOf } from '../../utils/bundleDirectory';
 import HtmlComment from '../../utils/HtmlComment';
 import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
 
 /**
  * @file Layout element that embeds a view (table, kanban, …) in a dashboard,
- * display or form layout.
+ * display or form layout. The view loads its records under the bundle name
+ * (`contentPathOf`), so it hears the content events of its entity. It shows
+ * the skeleton until the bundle name is known.
  */
 
 /**
@@ -45,12 +49,15 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
     if (!viewHid) lastGoodRef.current = null;
 
     const showDoc = viewDoc ?? lastGoodRef.current ?? undefined;
+    const { nameOf } = useBundleDirectory();
+    // Empty until the bundle name is known. The view mounts only then, so it loads once.
+    const requestPath = useMemo(() => contentPathOf(showDoc?.entity, nameOf), [showDoc?.entity, nameOf]);
 
     if (!viewHid) return null;
 
     const marker = <HtmlComment text={`ELEMENT: LayoutView: ${viewHid}`} />;
 
-    if (!showDoc) {
+    if (!showDoc || !requestPath) {
         return (
             <Grid container spacing={1}>
                 {marker}
@@ -63,7 +70,6 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
         );
     }
 
-    const requestPath = `content/${showDoc.entity.bundle}/${showDoc.entity.name}`;
     const initialQuery = variant.filterOverride
         ? (variant.filterOverride as unknown as Parameters<typeof ViewProvider>[0]['query'])
         : undefined;

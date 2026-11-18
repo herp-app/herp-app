@@ -1,5 +1,4 @@
 import type { IEntity, ILayoutSlotElement } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
@@ -8,12 +7,14 @@ import { renderStandaloneSettings } from './standaloneElements';
 import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getBundleName, isHidOrTempId } from '../../../../../utils/helper';
+import { isHidOrTempId } from '../../../../../utils/helper';
+import useBundleDirectory from '../../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import T from '../../../../../components/translation/Translation';
 
 /**
  * @file Right-sidebar settings of a non-field placement: the per-variant panel plus the shared
- * Visibility section.
+ * Visibility section. Its filter uses the host entity's content type with the bundle name.
  */
 
 /**
@@ -44,11 +45,13 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
     const { data: entity } = useConfiguration<IEntity>(
         !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
-    const contentType = useMemo<string | undefined>(() => {
-        if (fixedContentType) return fixedContentType;
-        if (!entity?.name || !entity?.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [fixedContentType, entity]);
+    // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
+    // type while the bundle list loads or when the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const contentType = useMemo<string | undefined>(
+        () => fixedContentType || entityContentTypeOf(entity, strictNameOf),
+        [fixedContentType, entity, strictNameOf],
+    );
 
     // Defer the element dispatch by one animation frame so the settings-form's
     // own re-render (e.g. the Lexical pill editor) commits before the canvas

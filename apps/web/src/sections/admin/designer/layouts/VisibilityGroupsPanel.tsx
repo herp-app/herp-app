@@ -1,5 +1,4 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import { useMemo, useState } from 'react';
 import { Box, Button, Checkbox, Collapse, FormControlLabel, IconButton, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -8,7 +7,9 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getBundleName, isHidOrTempId } from '../../../../utils/helper';
+import { isHidOrTempId } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
@@ -16,7 +17,8 @@ import { useLayoutDesignerState, getElementKey, getElementData, ELEMENT_TYPE_LAB
 
 /**
  * @file Designer panel for visibility groups: named groups of layout nodes that share one
- * visibility filter, stored on the layout config's `visibilityGroups`.
+ * visibility filter, stored on the layout config's `visibilityGroups`. The filter uses the host
+ * entity's content type with the bundle name.
  */
 
 /** Per-node auto-groups (`node:<id>`) are managed by the node Visibility section;
@@ -57,11 +59,13 @@ export function VisibilityGroupsPanel() {
     const { data: entity } = useConfiguration<IEntity>(
         !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
-    const contentType = useMemo<string | undefined>(() => {
-        if (fixedContentType) return fixedContentType;
-        if (!entity?.name || !entity?.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [fixedContentType, entity]);
+    // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
+    // type while the bundle list loads or when the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const contentType = useMemo<string | undefined>(
+        () => fixedContentType || entityContentTypeOf(entity, strictNameOf),
+        [fixedContentType, entity, strictNameOf],
+    );
 
     const nodes = useMemo(() => collectNodes(root), [root]);
     const [expanded, setExpanded] = useState<string | null>(null);

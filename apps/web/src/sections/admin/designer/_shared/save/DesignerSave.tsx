@@ -9,11 +9,13 @@ import React, {
 } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import Axios from 'axios';
-import type { IField, IFieldWidget, IValues, IFieldMigrationDecision } from 'herp-types';
+import type { IBundle, IField, IFieldWidget, IListResponse, IValues, IFieldMigrationDecision } from 'herp-types';
 import { toDecision, type DraftFieldMigration } from './fieldMigration/types';
 import Config from '../../../../../Config';
 import { queryClient } from '../../../../../Initializer';
 import { getLabel } from '../../../../../utils/helper';
+import { BUNDLE_LIST_PATH, bundleNameOf, bundleNamesByHid, contentPathOf, unwrapList } from '../../../../../utils/bundleDirectory';
+import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 import { useFieldResolver } from '../field/FieldResolver';
 import type { DesignerStoreApi } from '../field/DesignerStore';
 import {
@@ -31,7 +33,9 @@ import {
 /**
  * @file DesignerSave: the save boundary of every designer. It collects the
  * pending changes, saves them to the API in dependency order and rewrites
- * tempHids to the real hids.
+ * tempHids to the real hids. Before a save it drops the "new required field"
+ * question for an entity without records. It counts them under the bundle name
+ * from the bundle list.
  */
 
 // ── Internal store shape ──────────────────────────────────────────────
@@ -114,8 +118,10 @@ export interface SaveOptions {
  * One count, only when such a draft is present, and only when the caller said which entity this is.
  * Any failure keeps the drafts: being asked needlessly is a nuisance, not being asked silently
  * leaves records short of a value they are supposed to have.
+ *
+ * Exported for its spec.
  */
-async function withoutEmptyEntityCreates(
+export async function withoutEmptyEntityCreates(
     drafts: Array<DraftFieldMigration>,
     options?: SaveOptions,
 ): Promise<Array<DraftFieldMigration>> {
@@ -131,15 +137,23 @@ async function withoutEmptyEntityCreates(
     }
 
     try {
-        const bundle = await Axios.get<{ name?: string }>(`${Config.backend_uri}/bundles/${bundleHid}`);
-        const bundleName = bundle.data?.name;
-        if (!bundleName) {
+        // The entity keeps its bundle as a hid, and the bundle list gives its name. It is the
+        // cached list the login prefetched. A 403 throws and keeps the drafts. No retries, so a
+        // failing list does not hold the save up.
+        const bundles = await queryClient.fetchQuery<IBundle[] | IListResponse<IBundle>>({
+            queryKey: [BUNDLE_LIST_PATH],
+            staleTime: Infinity,
+            meta: QUIET_FORBIDDEN.meta,
+        });
+        const namesByHid = bundleNamesByHid(unwrapList(bundles));
+        const contentPath = contentPathOf({ bundle: bundleHid, name: entityName }, (bundle) => bundleNameOf(bundle, namesByHid));
+        if (!contentPath) {
             return drafts;
         }
 
         // limit=1 because only the count is wanted — `length` is a countDocuments, not the page size.
         const content = await Axios.get<{ length?: number }>(
-            `${Config.backend_uri}/content/${bundleName}/${entityName}?limit=1`,
+            `${Config.backend_uri}/${contentPath}?limit=1`,
         );
         if ((content.data?.length ?? 0) > 0) {
             return drafts;

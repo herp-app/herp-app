@@ -1,4 +1,4 @@
-import type { IBundle, IEntity, IMenu, ISchema, ITimeline, ITimelineEntry, IValues } from "herp-types";
+import type { IEntity, IMenu, ISchema, ITimeline, ITimelineEntry, IValues } from "herp-types";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useAtomValue } from "jotai";
@@ -17,6 +17,7 @@ import CommentInput from "./CommentInput";
 import TimelineSettings from "./TimelineSettings";
 import { timelineOrderAtom } from "../../app/AppContext";
 import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
+import useBundleDirectory from "../../utils/useBundleDirectory";
 
 /**
  * @file The timeline layout element: the aggregated, collapsible activity feed of the host record
@@ -331,15 +332,18 @@ function TimelineActions({ actions, item }: { actions?: IMenu[]; item: IValues }
 /** Refetches the feed when a record of a configured plug-in entity changes.
  *  Plug-in entries are separate documents, so their content events carry their
  *  own hid (not the parent's) and the parent-scoped listener misses them. This
- *  resolves the plug-in entity's bundle/name and subscribes to its content
- *  events (`["content", <bundle>, <entity>]`). Renders nothing. A source whose
- *  entity the user holds no content right on (a quiet 403) is not in the feed
- *  either: no subscription then. */
+ *  resolves the plug-in entity's bundle name and entity name and subscribes to
+ *  its content events (`["content", <bundle name>, <entity>]`). Renders nothing.
+ *  A source whose entity the user holds no content right on (a quiet 403) is not
+ *  in the feed either: no subscription then.
+ *
+ *  The entity keeps its bundle as a hid, but content events carry the bundle
+ *  name. The bundle directory gives the name. Its strict lookup never hands a
+ *  hid back, so without the right to read the bundle list nothing subscribes. */
 function PluginChangeListener({ entityHid, onChange }: { entityHid: string; onChange: () => void }) {
     const { data: entity } = useConfiguration<IEntity>(isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined, QUIET_FORBIDDEN);
-    const bundleHid = entity ? getHid(entity.bundle) : "";
-    const { data: bundle } = useConfiguration<IBundle>(isHidOrTempId(bundleHid) ? `/bundles/${bundleHid}` : undefined, QUIET_FORBIDDEN);
-    const bundleName = bundle?.name ?? "";
+    const { strictNameOf } = useBundleDirectory();
+    const bundleName = strictNameOf(entity?.bundle) ?? "";
     const entityName = entity?.name ?? "";
     useSystemEvents(["content", bundleName, entityName], ["create", "update", "delete"], () => {
         if (bundleName && entityName) onChange();

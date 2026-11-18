@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import type { IBundle } from "herp-types";
-import { entityBundleFilterJson, unwrapConfigList } from "./WorkflowEntityReferenceWidget";
+import { entityBundleFilterJson } from "./WorkflowEntityReferenceWidget";
+
+/**
+ * @file Spec of the bundle filter of the workflow entity picker. The sibling bundle NAME becomes a
+ * hid `$eq` filter. Unwrapping the bundle list is tested with the bundle directory.
+ */
 
 // ── Fixtures ───────────────────────────────────────────────────────────────
 
@@ -17,23 +22,6 @@ function createBundle(overrides: Partial<IBundle> = {}): IBundle {
 const salesBundle = createBundle();
 const stockBundle = createBundle({ _hid: "Bundle.000000000000000000000002", name: "stock", label: "Stock" });
 const bundles: IBundle[] = [salesBundle, stockBundle];
-
-// ── unwrapConfigList ───────────────────────────────────────────────────────
-
-describe("unwrapConfigList", () => {
-    it("passes raw arrays through", () => {
-        expect(unwrapConfigList([salesBundle])).toEqual([salesBundle]);
-    });
-
-    it("unwraps IListResponse envelopes", () => {
-        expect(unwrapConfigList({ data: [salesBundle], length: 1 })).toEqual([salesBundle]);
-    });
-
-    it("returns [] for undefined/null", () => {
-        expect(unwrapConfigList<IBundle>(undefined)).toEqual([]);
-        expect(unwrapConfigList<IBundle>(null)).toEqual([]);
-    });
-});
 
 // ── entityBundleFilterJson ─────────────────────────────────────────────────
 

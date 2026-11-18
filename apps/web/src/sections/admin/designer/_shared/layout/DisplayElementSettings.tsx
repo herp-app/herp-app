@@ -1,5 +1,4 @@
 import type { IDisplay, IElementDisplayVariant, ISchema, IValues } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
@@ -8,13 +7,16 @@ import type { IFormOverrides } from '../../../../../components/forms/FormInterfa
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../../../../utils/helper';
+import useBundleDirectory from '../../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
 import DisplayChooser from '../../displays/DisplayChooser';
 
 /**
  * @file Settings panel of the `display` slot-element variant: the picked Display and the record it
- * shows (a reference to the display's content type, or a context pill).
+ * shows (a reference to the display's content type, or a context pill). The content type carries
+ * the bundle name. Until it is known the picker allows any content.
  */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -24,17 +26,18 @@ const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
  *
  * Schema:
  *   - displayReference: FieldReference → Display
- *   - contentId: FieldReference → Content__<bundle>__<entity> of the picked
- *     display. Always a reference (never a bare string) so the
+ *   - contentId: FieldReference → Content__<bundle name>__<entity> of the
+ *     picked display. Always a reference (never a bare string) so the
  *     `isDataCompatible` gate in the pill picker matches against the right
  *     target shape, and so the user can either:
  *       - pick a hardcoded content record (regular reference UI), or
  *       - drop in a `{{context(<key>:<path>)}}` template that resolves to a
  *         hid at runtime (DataInput pill).
- *     When no display is picked yet (or the loaded Display doc isn't back
- *     from the network), the reference type falls back to the generic
- *     `Content` wildcard — pills can still be inserted; the value just
- *     can't be type-narrowed yet.
+ *     When no display is picked yet, the loaded Display doc isn't back
+ *     from the network, or the bundle name is not known (the bundle list
+ *     loads or does not hold the bundle), the reference type falls back to
+ *     the generic `Content` wildcard. Pills can still be inserted. The value
+ *     just can't be narrowed to a type yet.
  *   - wrapper: enumeration card / plain / none
  *
  * **Stable field _hids**: regenerating them on every render would unmount /
@@ -62,15 +65,14 @@ export function DisplayElementSettings({
         isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined,
     );
 
-    // `Content__<bundle>__<entity>` is the herp content-type identifier
-    // every Content record carries as its `_hid` prefix.
-    const contentReferenceType = useMemo(() => {
-        if (!displayDoc?.entity) return 'Content';
-        const bundle = typeof displayDoc.entity.bundle === 'string'
-            ? displayDoc.entity.bundle
-            : getHid(displayDoc.entity.bundle as Parameters<typeof getHid>[0]);
-        return contentTypeOf(bundle, displayDoc.entity.name);
-    }, [displayDoc?.entity]);
+    // `Content__<bundle name>__<entity>` is the herp content-type identifier
+    // every Content record carries as its `_hid` prefix. The entity keeps its
+    // bundle as a hid, so the name comes from the bundle list.
+    const { strictNameOf } = useBundleDirectory();
+    const contentReferenceType = useMemo(
+        () => entityContentTypeOf(displayDoc?.entity, strictNameOf) ?? 'Content',
+        [displayDoc?.entity, strictNameOf],
+    );
 
     // Stable hids — see header note.
     const idsRef = useRef<{ contentId: string; wrapper: string } | null>(null);
