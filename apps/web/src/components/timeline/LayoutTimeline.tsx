@@ -205,7 +205,7 @@ export function monthGroups(items: RenderItem[]): Array<{ key: string; label: st
         const label = valid ? date.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
         groups.push({ key: `${key}:${groups.length}`, label, items: [item] });
     }
-    return groups.map((group) => ({ ...group, key: group.key }));
+    return groups;
 }
 
 /** The collapsed list in reading order: chronological as built, or mirrored for

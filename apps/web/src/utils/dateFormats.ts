@@ -4,12 +4,14 @@ import { useT } from "../components/translation/Translation";
 import { userAtom } from "../components/user/UserContext";
 
 /**
- * Locale-dependent date formats, taken from the translation strings the same
+ * @file Locale-dependent date formats, taken from the translation strings the same
  * way `decimalSeparator` is: a translation sets `dateInputFormat`
  * (date-fns tokens, e.g. `dd.MM.yyyy`, `MM/dd/yyyy`, `yyyy-MM-dd`) and
  * `dateTimeFormat` (e.g. `dd.MM.yyyy HH:mm`); an untranslated key falls back
  * to the German defaults below. The picker mask is DERIVED from the input
- * format so the two can never disagree.
+ * format so the two can never disagree. The herp-ui DatePicker gets a locale
+ * whose day, month and year order is the one of the input format
+ * (`dateOrderOfFormat`, `datePickerLocale`), so its segments follow the translation.
  */
 export const DATE_INPUT_FORMAT_KEY = "dateInputFormat";
 export const DATE_TIME_FORMAT_KEY = "dateTimeFormat";

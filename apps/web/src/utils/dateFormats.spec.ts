@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { datePickerLocale, dateOrderOfFormat, isCompleteInput, maskForFormat, withSeconds } from "./dateFormats";
 
+/**
+ * @file Specs of the date format helpers: the picker mask from the input format, a complete input,
+ * seconds added to a date-time format, the day, month and year order of an input format, and the
+ * DatePicker locale of that order.
+ */
+
 describe("dateFormats", () => {
     it("derives the picker mask from the input format", () => {
         expect(maskForFormat("dd.MM.yyyy")).toBe("__.__.____");

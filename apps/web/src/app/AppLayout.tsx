@@ -11,19 +11,18 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { menuUiAtom, personaAtom, setMenuWidthAtom } from './AppContext';
 import { personaColorValue } from '../components/app/PersonaSwitcher';
 import layoutStyles from './AppLayout.module.css';
-
-/**
- * @file The desktop app frame: the fixed app bar (logo with the hERP wordmark and the tenant under it,
- * the bar slots left / centre / right, a line in
- * the active persona's colour along its bottom), the resizable left drawer with the primary menu, and
- * the main area with the split tab panels.
- */
 import { serverAvailabilityAtom, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
 import DrawerResizeDragger from './DrawerResizeDragger';
 import { Box, GlobalStyles } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 import SplitContainer from './tabs/SplitContainer';
+
+/**
+ * @file The desktop app frame: the fixed app bar (logo with the hERP wordmark and the tenant under
+ * it, the bar slots left / centre / right, a line in the active persona's colour along its bottom),
+ * the resizable left drawer with the primary menu, and the main area with the split tab panels.
+ */
 
 const toolbarHeight = 60;
 

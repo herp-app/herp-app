@@ -18,8 +18,6 @@ type Props = {
     title: string;
     subtitle?: string;
     actions?: React.ReactNode;
-    /** Rendered after the actions' portal space, before `actions`. */
-    actionsLeft?: React.ReactNode;
     /** Rendered left of the title block — an entity's face (e.g. an app icon). */
     avatar?: React.ReactNode;
     /** Rendered under the title and subtitle — e.g. a record's key chips. */
@@ -27,7 +25,7 @@ type Props = {
 }
 
 export default function SectionHeader (props: Props) {
-    const { title, subtitle, actions, actionsLeft, avatar, meta } = props;
+    const { title, subtitle, actions, avatar, meta } = props;
     const embedded = useEmbeddedSection();
 
     return <PageHeader
@@ -40,7 +38,6 @@ export default function SectionHeader (props: Props) {
         subtitle={subtitle}
         meta={meta}
         actions={<>
-            {actionsLeft}
             <PortalSpace />
             {actions}
         </>}
