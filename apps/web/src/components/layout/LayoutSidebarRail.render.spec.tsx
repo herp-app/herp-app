@@ -11,9 +11,10 @@ import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/P
  * and the host offers its place; a section shows the placements mapped to its slot id and is left
  * out without any (and, holding only timelines, without a record); a section of timelines carries
  * their event count; the record's created / updated lines are the footer; a rail with neither
- * renders nothing; one section is open at a time; collapsing shows the strip and is remembered per
- * layout; the host's disabled state reaches the sections; a nested layout has no rail. Plus the
- * width limits.
+ * renders nothing; one section is open at a time, but a section with fields stays mounted (hidden)
+ * while closed or collapsed, so its fields stay registered; collapsing shows the strip and is
+ * remembered per layout; the host's disabled state reaches the sections; a nested layout has no
+ * rail. Plus the width limits.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -113,10 +114,12 @@ describe('LayoutSidebarRail', () => {
         expect(place).toContainElement(screen.getByTestId('timeline'));
         expect(screen.getByTestId('timeline')).toHaveTextContent(TIMELINE_HID);
         expect(screen.getByLabelText('3 entries')).toHaveTextContent('3');
-        // Only one section is open at a time.
-        expect(screen.queryByTestId('note')).toBeNull();
+        // Only one section is open at a time; the closed one with a field stays mounted, hidden.
+        expect(screen.getByTestId('note').closest('[hidden]')).not.toBeNull();
         act(() => { fireEvent.click(screen.getByText('Notes')); });
         expect(place).toContainElement(screen.getByTestId('note'));
+        expect(screen.getByTestId('note').closest('[hidden]')).toBeNull();
+        // A closed section without fields (the timeline) is unmounted.
         expect(screen.queryByTestId('timeline')).toBeNull();
     });
 
@@ -165,6 +168,17 @@ describe('LayoutSidebarRail', () => {
         expect(place.querySelector('aside')).toHaveAttribute('data-collapsed');
         act(() => { fireEvent.click(screen.getByLabelText('Expand sidebar')); });
         expect(place.querySelector('aside')).not.toHaveAttribute('data-collapsed');
+    });
+
+    it('keeps a section with fields mounted while collapsed, the timeline not', () => {
+        renderLayout(layoutOf(RAIL));
+        const note = screen.getByTestId('note');
+        act(() => { fireEvent.click(screen.getByLabelText('Collapse sidebar')); });
+        expect(screen.getByTestId('note')).toBe(note);
+        expect(screen.queryByTestId('timeline')).toBeNull();
+        act(() => { fireEvent.click(screen.getByLabelText('Expand sidebar')); });
+        // The same element: it did not mount again.
+        expect(screen.getByTestId('note')).toBe(note);
     });
 
     it('disables the controls of its sections together with the host', () => {

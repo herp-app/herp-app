@@ -29,6 +29,16 @@
         padding-top: var(--herp-space-0-5);
     }
 
+    /* Toolbar, sections and footer: no box of their own, they lay out in the rail's column. Hidden
+       while the rail is collapsed, so the sections stay in the tree. */
+    .body {
+        display: contents;
+    }
+
+    .body[hidden] {
+        display: none;
+    }
+
     .toolbar {
         display: flex;
         flex-shrink: 0;

@@ -15,7 +15,10 @@ import styles from "./SidebarRail.module.css";
  * one column; a section's own buttons, e.g. the reading order, belong in its content) and a body that
  * fills the rail and scrolls — and a fixed footer (e.g. created / updated). Collapsed, it is a 48px
  * strip: the expand button and one button per section, its icon carrying the count as a badge; a
- * click opens the rail on that section. The width comes from the app's resizable sidebar.
+ * click opens the rail on that section. A closed section's content is unmounted unless the section
+ * is kept mounted (`keepMounted`): then it stays in the tree, hidden, also while the rail is
+ * collapsed, and does not mount again when the rail opens. The width comes from the app's
+ * resizable sidebar.
  */
 
 /** One section of the rail: a header and its content. */
@@ -33,6 +36,9 @@ export interface SidebarRailSection {
     countLabel?: string;
     /** The section's content. */
     children?: React.ReactNode;
+    /** Keep the content mounted (hidden) while the section is closed or the rail collapsed, e.g. for
+     *  form fields that must stay registered; default unmounted, so a closed section loads nothing. */
+    keepMounted?: boolean;
 }
 
 export interface SidebarRailProps extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
@@ -84,73 +90,77 @@ export const SidebarRail = React.forwardRef<HTMLElement, SidebarRailProps>(funct
         onOpenSectionChange?.(id);
     };
 
-    if (collapsed) {
-        return (
-            <aside {...asideProps} ref={ref} className={cx(styles.root, className)} data-collapsed="">
-                {onCollapse !== undefined && (
-                    <Tooltip title={expandLabel ?? ""} placement="left">
-                        <IconButton onClick={() => onCollapse(false)} aria-label={expandLabel}><Icon name="first_page" size="md" /></IconButton>
+    // Collapsed, the strip shows and the sections stay in the tree, hidden: a kept-mounted section
+    // keeps its content mounted, and nothing mounts again when the rail opens. No section is open
+    // while collapsed, so the content of the other sections is not loaded.
+    const strip = collapsed ? (
+        <>
+            {onCollapse !== undefined && (
+                <Tooltip title={expandLabel ?? ""} placement="left">
+                    <IconButton onClick={() => onCollapse(false)} aria-label={expandLabel}><Icon name="first_page" size="md" /></IconButton>
+                </Tooltip>
+            )}
+            {sections.map((section) => {
+                const countText = section.countLabel ?? (section.count !== undefined ? String(section.count) : undefined);
+                return (
+                    <Tooltip key={section.id} title={countText !== undefined ? <>{section.title} · {countText}</> : section.title} placement="left">
+                        {/* The count sits on its icon as a badge, so it reads as that section's number
+                            even with several sections on the strip (designer, 2026-11-17). */}
+                        <button
+                            type="button"
+                            className={styles.stripItem}
+                            onClick={() => {
+                                setOpen(section.id);
+                                onCollapse?.(false);
+                            }}
+                        >
+                            <Badge badgeContent={section.count} color="neutral" max={99}>
+                                <span className={styles.stripIcon}><Icon name={section.icon ?? "view_sidebar"} size="md" /></span>
+                            </Badge>
+                        </button>
                     </Tooltip>
-                )}
-                {sections.map((section) => {
-                    const countText = section.countLabel ?? (section.count !== undefined ? String(section.count) : undefined);
-                    return (
-                        <Tooltip key={section.id} title={countText !== undefined ? <>{section.title} · {countText}</> : section.title} placement="left">
-                            {/* The count sits on its icon as a badge, so it reads as that section's number
-                                even with several sections on the strip (designer, 2026-11-17). */}
-                            <button
-                                type="button"
-                                className={styles.stripItem}
-                                onClick={() => {
-                                    setOpen(section.id);
-                                    onCollapse?.(false);
-                                }}
-                            >
-                                <Badge badgeContent={section.count} color="neutral" max={99}>
-                                    <span className={styles.stripIcon}><Icon name={section.icon ?? "view_sidebar"} size="md" /></span>
-                                </Badge>
-                            </button>
-                        </Tooltip>
-                    );
-                })}
-            </aside>
-        );
-    }
+                );
+            })}
+        </>
+    ) : null;
 
     return (
-        <aside {...asideProps} ref={ref} className={cx(styles.root, className)}>
-            {onCollapse !== undefined && (
-                <div className={styles.toolbar}>
-                    <Tooltip title={collapseLabel ?? ""} placement="left">
-                        <IconButton size="small" onClick={() => onCollapse(true)} aria-label={collapseLabel}><Icon name="last_page" size="md" /></IconButton>
-                    </Tooltip>
-                </div>
-            )}
-            <Accordion.Root
-                className={styles.sections}
-                value={open !== null ? [open] : []}
-                onValueChange={(value: string[]) => setOpen(value[0] ?? null)}
-            >
-                {sections.map((section) => {
-                    const countText = section.countLabel ?? (section.count !== undefined ? String(section.count) : undefined);
-                    return (
-                        <Accordion.Item key={section.id} value={section.id} className={styles.section}>
-                            <Accordion.Header className={styles.header}>
-                                <Accordion.Trigger className={styles.trigger}>
-                                    <Icon name={section.icon ?? "view_sidebar"} size="sm" className={styles.icon} />
-                                    <span className={styles.title}>{section.title}</span>
-                                    {/* Only the number shows; the title says what is counted (designer, 2026-11-17).
-                                        The count label names it for screen readers. */}
-                                    {section.count !== undefined && <span className={styles.count} aria-label={countText}>{section.count}</span>}
-                                    <Icon name="expand_more" size="md" className={styles.chevron} />
-                                </Accordion.Trigger>
-                            </Accordion.Header>
-                            <Accordion.Panel className={styles.panel}>{section.children}</Accordion.Panel>
-                        </Accordion.Item>
-                    );
-                })}
-            </Accordion.Root>
-            {hasContent(footer) && <div className={styles.footer}>{footer}</div>}
+        <aside {...asideProps} ref={ref} className={cx(styles.root, className)} data-collapsed={collapsed ? "" : undefined}>
+            {strip}
+            <div className={styles.body} hidden={collapsed}>
+                {onCollapse !== undefined && (
+                    <div className={styles.toolbar}>
+                        <Tooltip title={collapseLabel ?? ""} placement="left">
+                            <IconButton size="small" onClick={() => onCollapse(true)} aria-label={collapseLabel}><Icon name="last_page" size="md" /></IconButton>
+                        </Tooltip>
+                    </div>
+                )}
+                <Accordion.Root
+                    className={styles.sections}
+                    value={!collapsed && open !== null ? [open] : []}
+                    onValueChange={(value: string[]) => setOpen(value[0] ?? null)}
+                >
+                    {sections.map((section) => {
+                        const countText = section.countLabel ?? (section.count !== undefined ? String(section.count) : undefined);
+                        return (
+                            <Accordion.Item key={section.id} value={section.id} className={styles.section}>
+                                <Accordion.Header className={styles.header}>
+                                    <Accordion.Trigger className={styles.trigger}>
+                                        <Icon name={section.icon ?? "view_sidebar"} size="sm" className={styles.icon} />
+                                        <span className={styles.title}>{section.title}</span>
+                                        {/* Only the number shows; the title says what is counted (designer, 2026-11-17).
+                                            The count label names it for screen readers. */}
+                                        {section.count !== undefined && <span className={styles.count} aria-label={countText}>{section.count}</span>}
+                                        <Icon name="expand_more" size="md" className={styles.chevron} />
+                                    </Accordion.Trigger>
+                                </Accordion.Header>
+                                <Accordion.Panel className={styles.panel} keepMounted={section.keepMounted === true}>{section.children}</Accordion.Panel>
+                            </Accordion.Item>
+                        );
+                    })}
+                </Accordion.Root>
+                {hasContent(footer) && <div className={styles.footer}>{footer}</div>}
+            </div>
         </aside>
     );
 });

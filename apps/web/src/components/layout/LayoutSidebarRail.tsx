@@ -23,13 +23,17 @@ import styles from './LayoutSidebarRail.module.css';
  * @file The sidebar rail of a layout (`ILayout.sidebarRail`) on the herp-ui SidebarRail: the column
  * right of the page, beside the page header, over the full height of the tab. It is part of the
  * layout — rendered by `Layout` and portalled into the place its page host offers, so form atoms,
- * display state and data context reach it — and only where the layout is the main layout of a tab
- * (a host that offers the place); embedded and referenced layouts have no rail.
+ * display state and data context reach it — and only where a page host offers the place: the page
+ * of a tab and the detail pane of a list + detail view (both sit in the tab panel; in a narrow pane
+ * the rail is the strip and opens over it). Layouts nested in a page (embedded, referenced, a record
+ * modal) have no rail.
  *
  * Body: the rail's sections as an accordion, one open at a time. A section is a slot; it shows the
  * placements the host mapped to its id (timeline, embedded app widget, fields, …) and is left out
  * while it has none, while a visibility group hides it, and — holding only timelines — without a
- * record. A section holding timelines carries their event count. Footer: the record's created /
+ * record. A section holding timelines carries their event count. A section holding fields stays
+ * mounted while it is closed or the rail collapsed, so its fields stay registered (validation
+ * errors, the "+N empty" count); the others load only while open. Footer: the record's created /
  * updated lines, always, when the page has a record. A rail with neither renders nothing.
  *
  * Per person and layout the rail remembers its width (drag the left edge or use the arrow keys on
@@ -88,6 +92,12 @@ function timelinesOf(slots: ReadonlyArray<ILayoutSlotMapping>, slotId: string): 
     return { hids, only: placements.length > 0 && hids.length === placements.length };
 }
 
+/** Whether the slot `slotId` holds a field placement: such a section stays mounted while it is closed
+ *  or the rail collapsed, so its fields stay registered (validation errors, the "+N empty" count). */
+function holdsFields(slots: ReadonlyArray<ILayoutSlotMapping>, slotId: string): boolean {
+    return slots.some((slot) => slot.slotId === slotId && !!slot.element?.field);
+}
+
 type Props = {
     /** Hid of the layout: the key the rail's width and collapsed state are remembered under. */
     layoutHid: string;
@@ -117,7 +127,7 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         const timelines = timelinesOf(slots, section.id);
         // A timeline needs a record: a section of timelines only has nothing to show on a create form.
         if (timelines.only && !hasRecord) return [];
-        return [{ section, timelines }];
+        return [{ section, timelines, keepMounted: holdsFields(slots, section.id) }];
     }), [sidebarRail.sections, slotMap, emptiedSlots, visibility, slots, hasRecord]);
 
     // Width and collapsed state, per person and layout.
@@ -178,6 +188,8 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
 type VisibleSection = {
     section: NonNullable<ILayoutSidebarRail['sections']>[number];
     timelines: { hids: string[]; only: boolean };
+    /** The section holds fields: its content stays mounted while closed or collapsed. */
+    keepMounted: boolean;
 };
 
 type RailSectionsProps = {
@@ -199,7 +211,7 @@ function RailSections({ sections, slotMap, disabled, openSection, onOpenSectionC
     const reportCount = useCallback((id: string, count: number | undefined) => {
         setCounts((current) => (current[id] === count ? current : { ...current, [id]: count }));
     }, []);
-    const kitSections: SidebarRailSection[] = sections.map(({ section, timelines }) => {
+    const kitSections: SidebarRailSection[] = sections.map(({ section, timelines, keepMounted }) => {
         const count = timelines.hids.length > 0 ? counts[section.id] : undefined;
         return {
             id: section.id,
@@ -207,6 +219,7 @@ function RailSections({ sections, slotMap, disabled, openSection, onOpenSectionC
             icon: section.icon || undefined,
             count,
             countLabel: count !== undefined ? t('$count entries', { '$count': count }) : undefined,
+            keepMounted,
             children: (
                 <fieldset disabled={!!disabled} className={styles.body} data-padded={timelines.only ? undefined : ''}>
                     <LayoutSlotBox data={{ id: section.id }}>{slotMap.get(section.id) ?? null}</LayoutSlotBox>
