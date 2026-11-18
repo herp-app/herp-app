@@ -1,8 +1,8 @@
 /**
- * @file Styles of the layout slot boxes that are not MUI: the wrapping row of an `inline` slot, the
- * auto-fit grid of a `grid` slot with `minColumnWidth` (columns of at least `--slot-min-column`,
- * never wider than the slot), their alignment, and the slot gaps mirroring `GAP_MAP` in LayoutUtils
- * (MUI spacing unit 8px: none 0, xs 4px, sm 8px, md 16px, lg 24px, xl 32px; unset = sm).
+ * @file Styles of the layout slot boxes: the wrapping row of an `inline` slot, the auto-fit grid of a
+ * `grid` slot with `minColumnWidth` (columns of at least `--slot-min-column`, never wider than the
+ * slot), the grid by columns (`--slot-columns`), the aligned stack, and their alignment. The gaps
+ * are classes of LayoutGap.module.css.
  */
 
 .inline {
@@ -36,26 +36,38 @@
     justify-items: end;
 }
 
-.gapNone {
-    gap: 0;
+/* A grid by columns: each column is `<span>fr`, handed over as `--slot-columns`. */
+.columns {
+    display: grid;
+    grid-template-columns: var(--slot-columns);
 }
 
-.gapXs {
-    gap: var(--herp-space-0-5);
+.columns[data-align="left"] {
+    justify-items: start;
 }
 
-.gapSm {
-    gap: var(--herp-space-1);
+.columns[data-align="center"] {
+    justify-items: center;
 }
 
-.gapMd {
-    gap: var(--herp-space-2);
+.columns[data-align="right"] {
+    justify-items: end;
 }
 
-.gapLg {
-    gap: var(--herp-space-3);
+/* An aligned stack: a flex column shrinks its children to their width and aligns them. */
+.alignedStack {
+    display: flex;
+    flex-direction: column;
 }
 
-.gapXl {
-    gap: var(--herp-space-4);
+.alignedStack[data-align="left"] {
+    align-items: flex-start;
+}
+
+.alignedStack[data-align="center"] {
+    align-items: center;
+}
+
+.alignedStack[data-align="right"] {
+    align-items: flex-end;
 }

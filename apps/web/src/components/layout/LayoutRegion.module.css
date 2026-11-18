@@ -1,0 +1,14 @@
+/**
+ * @file Styles of a layout region: a grid whose columns come in as `--region-columns`, or a stack.
+ * The gap is a class of LayoutGap.module.css.
+ */
+
+.grid {
+    display: grid;
+    grid-template-columns: var(--region-columns);
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+}

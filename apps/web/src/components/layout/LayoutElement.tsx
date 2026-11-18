@@ -1,12 +1,12 @@
 import type { ILayoutElement, ILayoutSlotData, LabelPlacement, LayoutGapSize } from 'herp-types';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 import LayoutRegion from './LayoutRegion';
 import LayoutTabs from './LayoutTabs';
 import LayoutFieldset from './LayoutFieldset';
 import LayoutWrapper from './LayoutWrapper';
 import LayoutFixToTop from './LayoutFixToTop';
-import { getGap } from './LayoutUtils';
+import { gapClassOf } from './LayoutUtils';
 import LayoutCollapse from './LayoutCollapse';
 import LayoutPageArea from './LayoutPageArea';
 import { useLayoutVisibilityContext } from './LayoutVisibility';
@@ -37,18 +37,9 @@ function getElementEntry(element: ILayoutElement): [string, any] | null {
     return [key, (element as any)[key]];
 }
 
-/** Slot gap classes, mirroring `GAP_MAP` (unset → `sm`, like `getGap`). */
-const GAP_CLASS: Record<LayoutGapSize, string> = {
-    none: styles.gapNone,
-    xs: styles.gapXs,
-    sm: styles.gapSm,
-    md: styles.gapMd,
-    lg: styles.gapLg,
-    xl: styles.gapXl,
-};
-
+/** The class of a slot box with its gap (an unset gap is `sm`). */
 function slotClassName(base: string, gap: LayoutGapSize | undefined): string {
-    return [base, (gap && GAP_CLASS[gap]) || styles.gapSm].join(' ');
+    return `${base} ${gapClassOf(gap)}`;
 }
 
 /** The CSS-Module box of a slot (`inline` row, auto-fit grid of `minColumnWidth`). */
@@ -83,9 +74,11 @@ export function slotPresentationProposal(
     return labelPlacement ? { labelPlacement } : undefined;
 }
 
-/** The box of a slot. The legacy branches (grid by columns, aligned stack, plain stack) are kept
- *  as they were; `inline` and the auto-fit grid of `minColumnWidth` are CSS Modules. Every branch
- *  carries `data-slot`, so a container (a `strip` wrapper) can address the slot's items. */
+/** The box of a slot: a plain div styled by a CSS Module, never a MUI box, so a slot costs no style
+ *  work on a render. The `inline` row and the auto-fit grid of `minColumnWidth` come from
+ *  `slotModuleBox` (the designer canvas draws them too); the grid by columns gets its columns as
+ *  `--slot-columns`, an aligned stack is a flex column, and a plain stack is a bare div. Every
+ *  branch carries `data-slot`, so a container (a `strip` wrapper) can address the slot's items. */
 function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; children: ReactNode }): ReactElement {
     const align = data.align;
     const moduleBox = slotModuleBox(data);
@@ -97,22 +90,18 @@ function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; childr
         );
     }
     if (data.layout === 'grid' && data.columns) {
-        return <Box data-slot="" sx={{
-            display: 'grid',
-            gridTemplateColumns: data.columns.map((c) => `${c.span}fr`).join(' '),
-            gap: getGap(data.gap),
-            ...(align ? { justifyItems: align === 'center' ? 'center' : align === 'right' ? 'end' : 'start' } : {}),
-        }}>{children}</Box>;
+        const columns = data.columns.map((c) => `${c.span}fr`).join(' ');
+        return (
+            <div className={slotClassName(styles.columns, data.gap)} data-slot="" data-slot-layout="columns" data-align={align} style={{ '--slot-columns': columns } as CSSProperties}>
+                {children}
+            </div>
+        );
     }
     // Horizontal alignment: a flex column shrinks children to content
     // width and aligns them on the cross axis. Only applied when set, so
     // the default keeps full-width stacked children.
     if (align) {
-        return <Box data-slot="" sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
-        }}>{children}</Box>;
+        return <div className={styles.alignedStack} data-slot="" data-slot-layout="alignedStack" data-align={align}>{children}</div>;
     }
     return <div data-slot="">{children}</div>;
 }

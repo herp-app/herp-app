@@ -5,9 +5,10 @@ import LayoutElement from "./LayoutElement";
 import { FieldPresentationBoundary, useFieldPresentation } from "../fields/fieldPresentation";
 
 /**
- * @file Render specs of the slot box: the new `inline` row and the auto-fit grid of `minColumnWidth`
- * (CSS Modules, `--slot-min-column`), the legacy branches (grid by columns, aligned stack, plain
- * stack) unchanged, and the slot's presentation proposal to the fields inside it.
+ * @file Render specs of the slot box: every box is a plain div styled by a CSS Module, no MUI box
+ * (the `inline` row, the auto-fit grid of `minColumnWidth` with `--slot-min-column`, the grid by
+ * columns with `--slot-columns`, the aligned stack, the plain stack without any class), and the
+ * slot's presentation proposal to the fields inside it.
  */
 
 /** Prints the field presentation a slot's content sees. */
@@ -42,20 +43,24 @@ describe("LayoutElement: slot box", () => {
         expect(box.style.getPropertyValue("--slot-min-column")).toBe("120px");
     });
 
-    it("keeps the legacy grid by columns", () => {
-        renderSlot({ layout: "grid", columns: [{ span: 4 }, { span: 8 }] });
+    it("renders a grid by columns as a CSS Module grid with its columns as a variable", () => {
+        renderSlot({ layout: "grid", columns: [{ span: 4 }, { span: 8 }], align: "right" });
         const box = boxOf();
-        expect(box.getAttribute("data-slot-layout")).toBeNull();
-        expect(getComputedStyle(box).display).toBe("grid");
-        expect(getComputedStyle(box).gridTemplateColumns).toBe("4fr 8fr");
+        expect(box.tagName).toBe("DIV");
+        expect(box.getAttribute("data-slot-layout")).toBe("columns");
+        expect(box.getAttribute("data-align")).toBe("right");
+        expect(box.style.getPropertyValue("--slot-columns")).toBe("4fr 8fr");
+        expect(box.className).not.toMatch(/Mui|css-/);
     });
 
-    it("keeps the legacy aligned stack", () => {
+    it("renders an aligned stack as a CSS Module flex column", () => {
         renderSlot({ align: "center" });
         const box = boxOf();
-        expect(box.getAttribute("data-slot-layout")).toBeNull();
-        expect(getComputedStyle(box).display).toBe("flex");
-        expect(getComputedStyle(box).alignItems).toBe("center");
+        expect(box.tagName).toBe("DIV");
+        expect(box.getAttribute("data-slot-layout")).toBe("alignedStack");
+        expect(box.getAttribute("data-align")).toBe("center");
+        expect(box.className).not.toBe("");
+        expect(box.className).not.toMatch(/Mui|css-/);
     });
 
     it("keeps the legacy plain stack as a bare div", () => {
