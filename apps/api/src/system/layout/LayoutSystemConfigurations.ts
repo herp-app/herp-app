@@ -4,6 +4,7 @@ import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
 import type { ILayout } from "./Layout.js";
+import { defaultSidebarRail } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
 import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
@@ -12,7 +13,7 @@ import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
  * @file System configurations of the layout module: the shared `layouts` field of forms and
  * displays (layout reference plus slot mappings with element, widget, read widget, framing, label
  * placement and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
- * columns, sidebar right/left).
+ * columns, sidebar right/left), each with the default sidebar rail (activity section) switched on.
  */
 
 export default function layoutSystemConfiguration () {
@@ -242,8 +243,10 @@ export default function layoutSystemConfiguration () {
                     { slot: { id: "main" } },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
     // Two column layout
@@ -295,8 +298,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
     // Three column layout
@@ -349,8 +354,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
 
@@ -403,8 +410,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
 
@@ -457,7 +466,9 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 }

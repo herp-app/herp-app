@@ -1,12 +1,12 @@
 import type { ILayout as ILayoutBase, Hid } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
-import type { IFieldWidget, ILayoutRegion, ILayoutConfiguration as ILayoutConfigurationBase, LabelPlacement } from "herp-types";
+import type { IFieldWidget, ILayoutRegion, ILayoutSidebarRail, ILayoutConfiguration as ILayoutConfigurationBase, LabelPlacement } from "herp-types";
 import BaseCollection from "../fields/BaseCollection.js";
 import LayoutSchema from "./LayoutSchema.js";
 
 /**
- * @file The layout document (`Layout`, a BaseCollection over the region tree) and the api-side
+ * @file The layout document (`Layout`, a BaseCollection over the region tree and the sidebar rail) and the api-side
  * layout configuration shape hosts (forms, displays, dashboards) carry in their `layouts` field.
  */
 
@@ -19,6 +19,8 @@ export interface ILayout extends IValues {
     name: string;
     label: string;
     root: ILayoutRegion;
+    /** The layout's sidebar rail (sections as slots); unset = no rail. */
+    sidebarRail?: ILayoutSidebarRail;
 }
 
 export interface ILayoutConfiguration extends OverrideKeys<ILayoutConfigurationBase, {

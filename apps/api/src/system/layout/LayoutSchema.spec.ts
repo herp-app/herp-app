@@ -7,8 +7,8 @@ import ValidationError from "../schemas/ValidationError.js";
 /**
  * @file Unit tests for the layout schema: valid and invalid layouts, nested blocks, updates of an
  * existing layout; the detail-page keys (root page areas, fieldset icon/description, strip wrapper,
- * slot presentation keys) round-trip strictly, the page-area rule and the slot-only `inline` layout
- * are enforced, and an update takes the sent elements and tabs as they are, so cleared or shifted
+ * slot presentation keys) and the sidebar rail round-trip strictly, the page-area rule, the
+ * sidebar-rail rule and the slot-only `inline` layout are enforced, and an update takes the sent elements and tabs as they are, so cleared or shifted
  * keys never survive.
  */
 
@@ -198,7 +198,6 @@ describe("LayoutSchema Tests", () => {
         layout: "stack",
         gap: "md",
         elements: [
-            { pageArea: { id: "area-rail", props: { area: "rail", label: "Details", icon: "info", region: region("rail-region", [{ slot: { id: "slot-rail" } }]) } } },
             { pageArea: { id: "area-media", props: { area: "headerMedia", region: region("media-region", [{ slot: { id: "slot-media" } }]) } } },
             { pageArea: { id: "area-meta", props: { area: "headerMeta", region: region("meta-region", [{ slot: { id: "slot-meta", layout: "inline", gap: "sm" } }]) } } },
             {
@@ -244,6 +243,37 @@ describe("LayoutSchema Tests", () => {
         expect(schema.build(detailPage).cloneValues()).toEqual(detailPage);
     });
 
+    const withRail = (sections: Array<{ id: string; label: string; icon?: string }>, enabled = true): ILayout =>
+        ({ ...detailPage, sidebarRail: { enabled, sections } });
+
+    it("should round-trip the sidebar rail strictly", async () => {
+        const layout = withRail([{ id: "timeline", label: "Activity", icon: "history" }, { id: "documents", label: "Documents" }]);
+        expect(schema.build(layout).cloneValues()).toEqual(layout);
+        const disabled = withRail([{ id: "timeline", label: "Activity" }], false);
+        expect(schema.build(disabled).cloneValues()).toEqual(disabled);
+    });
+
+    it("should refuse the old rail page area", async () => {
+        const rail = { pageArea: { id: "area-rail", props: { area: "rail", region: region("rail-region", [{ slot: { id: "slot-rail" } }]) } } } as unknown as ILayoutElement;
+        expect(() => schema.build(withRoot(region("root-region", [rail])))).toThrow();
+    });
+
+    it.each<[string, Array<{ id: string; label: string }>, string, string]>([
+        ["without an id", [{ id: "timeline", label: "A" }, { id: "", label: "B" }], "1", "not allowed to be empty"],
+        ["used twice", [{ id: "timeline", label: "A" }, { id: "timeline", label: "B" }], "1", 'Sidebar rail section "timeline" is used more than once'],
+        ["with the id of a slot of the tree", [{ id: "slot-facts", label: "A" }], "0", 'has the id of a slot of the layout'],
+    ])("should refuse a sidebar rail section %s", (_kind, sections, index, message) => {
+        const error = buildError(withRail(sections));
+        expect(error.path).toEqual(["sidebarRail", "sections", index, "id"]);
+        expect(error.message).toContain(message);
+    });
+
+    it("should replace the sidebar rail sections on update", async () => {
+        const previous = withRail([{ id: "timeline", label: "Activity", icon: "history" }, { id: "documents", label: "Documents", icon: "attach_file" }]);
+        const next = withRail([{ id: "documents", label: "Files" }]);
+        expect(schema.build(next, previous).cloneValues().sidebarRail).toEqual({ enabled: true, sections: [{ id: "documents", label: "Files" }] });
+    });
+
     /** Builds and returns the thrown ValidationError (fails when nothing is thrown). */
     const buildError = (layout: ILayout): ValidationError => {
         try {
@@ -255,7 +285,7 @@ describe("LayoutSchema Tests", () => {
         throw new Error("expected the layout to be refused");
     };
 
-    const nestedRail: ILayoutElement = { pageArea: { id: "nested-rail", props: { area: "rail", region: region("nested-region", [{ slot: { id: "slot-x" } }]) } } };
+    const nestedRail: ILayoutElement = { pageArea: { id: "nested-rail", props: { area: "headerMedia", region: region("nested-region", [{ slot: { id: "slot-x" } }]) } } };
 
     it.each<[string, ILayoutElement, string[]]>([
         ["fieldset", { fieldset: { id: "f", props: { label: "F", region: region("f-region", [nestedRail]) } } }, ["fieldset", "props", "region"]],
@@ -269,10 +299,10 @@ describe("LayoutSchema Tests", () => {
     });
 
     it("should refuse a second page area of the same kind", async () => {
-        const rail = (id: string): ILayoutElement => ({ pageArea: { id, props: { area: "rail", region: region(`${id}-region`, [{ slot: { id: `${id}-slot` } }]) } } });
+        const rail = (id: string): ILayoutElement => ({ pageArea: { id, props: { area: "headerMedia", region: region(`${id}-region`, [{ slot: { id: `${id}-slot` } }]) } } });
         const error = buildError(withRoot(region("root-region", [rail("rail-one"), rail("rail-two")])));
         expect(error.path).toEqual(["root", "elements", "1"]);
-        expect(error.message).toContain('Page area "rail" is used more than once');
+        expect(error.message).toContain('Page area "headerMedia" is used more than once');
     });
 
     it("should refuse the slot-only inline layout on a region", async () => {

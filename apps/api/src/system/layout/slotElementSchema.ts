@@ -203,18 +203,6 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                     } as IFieldString,
                 },
             } as IFieldDocument,
-            // Created / updated (date and user) of the rendered record, from its
-            // system fields; entity-agnostic.
-            recordInfo: {
-                type: "field", fieldType: "document", bundle: B, optional: true,
-                name: "elementRecordInfo", label: "Record info",
-                fields: {
-                    title: {
-                        type: "field", fieldType: "string", bundle: B, optional: true,
-                        name: "title", label: "Title",
-                    } as IFieldString,
-                },
-            } as IFieldDocument,
             // "Used in" list of the rendered record (generic usage lookup).
             usages: {
                 type: "field", fieldType: "document", bundle: B, optional: true,

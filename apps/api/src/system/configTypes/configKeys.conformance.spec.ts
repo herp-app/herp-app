@@ -299,6 +299,7 @@ const WORKFLOW_DOCUMENT: IValues = {
 const LAYOUT_DOCUMENT: IValues = {
     _hid: fixtureHid('Layout', 'layoutDoc'), type: 'layout', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels',
     root: { id: 'root-region', layout: 'stack', elements: [{ slot: { id: 'slot-top' } }, { slot: { id: 'slot-bottom' } }] },
+    sidebarRail: { enabled: true, sections: [{ id: 'timeline', label: 'Activity', icon: 'history' }] },
 };
 
 const VIEW_DOCUMENT: IValues = {

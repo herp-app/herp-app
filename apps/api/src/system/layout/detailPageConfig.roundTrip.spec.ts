@@ -120,13 +120,13 @@ describe("Detail-page config round trip", () => {
                 id: "root-region",
                 layout: "stack",
                 elements: [
-                    { pageArea: { id: "area-rail", props: { area: "rail", label: "Details", icon: "info", region: region("rail-region", [{ slot: { id: "slot-rail" } }]) } } },
                     { pageArea: { id: "area-media", props: { area: "headerMedia", region: region("media-region", [{ slot: { id: "slot-media" } }]) } } },
                     { pageArea: { id: "area-meta", props: { area: "headerMeta", region: region("meta-region", [{ slot: { id: "slot-meta", layout: "inline" } }]) } } },
                     { wrapper: { id: "wrapper-facts", props: { variant: "strip", labelPlacement: "inherit", region: region("facts-region", [{ slot: { id: "slot-facts", layout: "grid", fieldDesign: "none", labelPlacement: "left", minColumnWidth: 120 } }]) } } },
                     { fieldset: { id: "fieldset-contact", props: { label: "Contact", icon: "contact_mail", description: "How to reach the customer", region: region("contact-region", [{ slot: { id: "slot-contact" } }]) } } },
                 ],
             },
+            sidebarRail: { enabled: true, sections: [{ id: "timeline", label: "Activity", icon: "history" }, { id: "documents", label: "Documents" }] },
         });
 
         it("writes, reads back and rebuilds a detail-page layout unchanged", async () => {
@@ -137,6 +137,7 @@ describe("Detail-page config round trip", () => {
             const rebuilt = new LayoutSchema().build(written as unknown as ILayout).cloneValues();
             expect(rebuilt).toEqual(created.cloneValues());
             expect(rebuilt.root).toEqual(fixture.root);
+            expect(rebuilt.sidebarRail).toEqual(fixture.sidebarRail);
             expect(await adapter.changeKind("ensureLayout", lastParams())).toBe("unchanged");
         });
 

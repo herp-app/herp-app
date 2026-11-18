@@ -12,7 +12,7 @@ import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
-import { fieldsetSettingsSchema, pageAreaSettingsSchema, slotSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
+import { fieldsetSettingsSchema, pageAreaSettingsSchema, sidebarRailSettingsSchema, slotSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
 
 /**
  * @file Resolver of layouts and embedded layouts: lists, reads, creates and updates them and
@@ -211,14 +211,16 @@ class LayoutResolver {
      * <Form> builds itself from the backend definition instead of hand-coded
      * controls: the merged `fieldset` element and the `wrapper` (props minus
      * region), the `pageArea` (props minus region and the palette-fixed area),
-     * and the structural `slot`'s presentation keys.
+     * the structural `slot`'s presentation keys, and the layout's `sidebarRail`
+     * (enabled, sections).
      */
-    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema; pageArea: ISchema; slot: ISchema }> {
+    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema; pageArea: ISchema; slot: ISchema; sidebarRail: ISchema }> {
         return {
             fieldset: await populateSchemaWidgets(fieldsetSettingsSchema()),
             wrapper: await populateSchemaWidgets(wrapperSettingsSchema()),
             pageArea: await populateSchemaWidgets(pageAreaSettingsSchema()),
             slot: await populateSchemaWidgets(slotSettingsSchema()),
+            sidebarRail: await populateSchemaWidgets(sidebarRailSettingsSchema()),
         };
     }
 }
