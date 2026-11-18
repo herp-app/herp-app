@@ -121,15 +121,16 @@ describe("AppInstallWizard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
         // One switch per optional sidecar, at the default of the manifest. A required one has none.
-        const samba = await screen.findByRole("checkbox", { name: "Samba" }) as HTMLInputElement;
-        const extra = screen.getByRole("checkbox", { name: "Extra" }) as HTMLInputElement;
-        expect(samba.checked).toBe(false);
-        expect(extra.checked).toBe(true);
-        expect(screen.queryByRole("checkbox", { name: "Gotenberg" })).toBeNull();
+        // The switch is a herp-ui Switch: role `switch`, its state in `aria-checked`.
+        const samba = await screen.findByRole("switch", { name: "Samba" });
+        const extra = screen.getByRole("switch", { name: "Extra" });
+        expect(samba.getAttribute("aria-checked")).toBe("false");
+        expect(extra.getAttribute("aria-checked")).toBe("true");
+        expect(screen.queryByRole("switch", { name: "Gotenberg" })).toBeNull();
         expect(screen.getByText("Sidecars")).toBeTruthy();
 
         fireEvent.click(samba);
-        await waitFor(() => expect(samba.checked).toBe(true));
+        await waitFor(() => expect(samba.getAttribute("aria-checked")).toBe("true"));
         fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
         expect(await screen.findByText("Review loaded")).toBeTruthy();
@@ -169,7 +170,7 @@ describe("AppInstallWizard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
         expect(await screen.findByText("Review loaded")).toBeTruthy();
-        expect(screen.queryByRole("checkbox", { name: "Samba" })).toBeNull();
+        expect(screen.queryByRole("switch", { name: "Samba" })).toBeNull();
         expect(screen.queryByText("Sidecars")).toBeNull();
         expect(screen.getByTestId("review-managed").textContent).toBe("false");
     });

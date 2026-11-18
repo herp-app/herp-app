@@ -78,24 +78,26 @@ const dialog = (open: boolean, handlers: Handlers) => (
 
 const renderDialog = (handlers: Handlers = {}) => render(dialog(true, handlers));
 
-const checkbox = (name: string): HTMLInputElement => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+/** The switch of an optional sidecar: a herp-ui Switch, so role `switch` with its state in `aria-checked`. */
+const sidecarSwitch = (name: string): HTMLElement => screen.getByRole("switch", { name });
+const isOn = (name: string): boolean => sidecarSwitch(name).getAttribute("aria-checked") === "true";
 
 describe("AppManageSidecars", () => {
     it("shows a switch per optional sidecar at the stored choice or else at the default", async () => {
         renderDialog();
 
-        await waitFor(() => expect(checkbox("Samba").checked).toBe(true));
-        expect(checkbox("Extra").checked).toBe(true);
-        expect(screen.queryByRole("checkbox", { name: "Gotenberg" })).toBeNull();
+        await waitFor(() => expect(isOn("Samba")).toBe(true));
+        expect(isOn("Extra")).toBe(true);
+        expect(screen.queryByRole("switch", { name: "Gotenberg" })).toBeNull();
     });
 
     it("saves the choice with PUT and says that a redeploy applies it", async () => {
         const onChanged = vi.fn<() => void>();
         renderDialog({ onChanged });
-        await waitFor(() => expect(checkbox("Extra").checked).toBe(true));
+        await waitFor(() => expect(isOn("Extra")).toBe(true));
 
-        fireEvent.click(checkbox("Extra"));
-        await waitFor(() => expect(checkbox("Extra").checked).toBe(false));
+        fireEvent.click(sidecarSwitch("Extra"));
+        await waitFor(() => expect(isOn("Extra")).toBe(false));
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         await waitFor(() => expect(puts).toHaveLength(1));
@@ -109,7 +111,7 @@ describe("AppManageSidecars", () => {
         const onClose = vi.fn<() => void>();
         const onRedeploy = vi.fn<() => Promise<void>>(async () => undefined);
         renderDialog({ onClose, onRedeploy });
-        await waitFor(() => expect(checkbox("Samba").checked).toBe(true));
+        await waitFor(() => expect(isOn("Samba")).toBe(true));
 
         fireEvent.click(screen.getByRole("button", { name: "Save & redeploy" }));
 
@@ -121,7 +123,7 @@ describe("AppManageSidecars", () => {
     it("shows the reason of a refused choice", async () => {
         refusal = { message: "This app has no sidecar \"samba\"." };
         renderDialog();
-        await waitFor(() => expect(checkbox("Samba").checked).toBe(true));
+        await waitFor(() => expect(isOn("Samba")).toBe(true));
 
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -132,7 +134,7 @@ describe("AppManageSidecars", () => {
     it("forgets the saved message when it closes, so it opens again clean", async () => {
         const onClose = vi.fn<() => void>();
         const { rerender } = renderDialog({ onClose });
-        await waitFor(() => expect(checkbox("Samba").checked).toBe(true));
+        await waitFor(() => expect(isOn("Samba")).toBe(true));
 
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
         expect(await screen.findByText("Saved. The choice takes effect at the next redeploy.")).toBeTruthy();
@@ -142,7 +144,7 @@ describe("AppManageSidecars", () => {
         rerender(dialog(false, { onClose }));
         rerender(dialog(true, { onClose }));
 
-        await waitFor(() => expect(checkbox("Samba").checked).toBe(true));
+        await waitFor(() => expect(isOn("Samba")).toBe(true));
         expect(screen.queryByText("Saved. The choice takes effect at the next redeploy.")).toBeNull();
     });
 });
