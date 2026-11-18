@@ -186,8 +186,8 @@ export function getContextFilterFields(): ISchema {
 }
 
 /** Where a page area's region renders: `placed` = portalled to its page-host
- *  target (rail, header media, header meta), `inline` = where it sits in the
- *  layout (phone, record modal, embedded display, nested layout). */
+ *  target (header media, header meta), `inline` = where it sits in the
+ *  layout (record modal, embedded display, nested layout). */
 export type PageAreaPlacement = 'placed' | 'inline';
 
 /** Values for the pseudo-fields that come from the surrounding host rather than

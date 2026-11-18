@@ -7,9 +7,8 @@ import DashboardSection from './DashboardSection';
 
 /**
  * @file Render specs of the dashboard page as a page host: inside a tab panel a dashboard layout's
- * rail page area lands in the page's right sidebar (the resizable `SidebarRight`, opened because it
- * shows something) and its meta area in the page header, like on a display page; without a tab
- * panel around the dashboard there is no sidebar and the rail renders inline.
+ * sidebar rail sits right of the page (in the place the section offers) and its meta area in the
+ * page header, like on a display page; without a tab panel around the dashboard there is no rail.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -20,13 +19,15 @@ vi.mock('../../components/translation/Translation', () => ({
 }));
 
 // The code widgets of the system dashboards pull in the admin cards; no dashboard here has any.
+// The code widget of the rail section `notes`.
 vi.mock('../../components/dashboards/dashboardSlotOverrides', () => ({
-    dashboardSlotOverridesOf: () => undefined,
+    dashboardSlotOverridesOf: () => ({ notes: <span>Rail content</span> }),
 }));
 
 const DASHBOARD_HID = 'Dashboard.6a1f00000000000000000040';
 
-/** A dashboard whose layout holds a heading in the main flow, one in the rail and one in the header meta line. */
+/** A dashboard whose layout holds a heading in the main flow and one in the header meta line, and a
+ *  sidebar rail with the section `notes`. */
 const configuration = {
     _hid: DASHBOARD_HID,
     type: 'dashboard',
@@ -41,14 +42,12 @@ const configuration = {
                 layout: 'stack',
                 elements: [
                     { heading: { id: 'main', props: { text: 'Main heading', level: 3 } } },
-                    { pageArea: { id: 'rail', props: { area: 'rail', region: { id: 'railRegion', layout: 'stack', elements: [
-                        { heading: { id: 'railHeading', props: { text: 'Rail heading', level: 3 } } },
-                    ] } } } },
                     { pageArea: { id: 'meta', props: { area: 'headerMeta', region: { id: 'metaRegion', layout: 'stack', elements: [
                         { heading: { id: 'metaHeading', props: { text: 'Meta heading', level: 4 } } },
                     ] } } } },
                 ],
             },
+            sidebarRail: { enabled: true, sections: [{ id: 'notes', label: 'Notes', icon: 'notes' }] },
         },
         slots: [],
     }] as unknown as ILayoutConfiguration[],
@@ -60,25 +59,24 @@ vi.mock('../../utils/useConfiguration', () => ({
 
 const DASHBOARD = { name: 'board', _hid: DASHBOARD_HID, type: 'dashboard' as const, bundle: '', label: 'Board' };
 
-/** The right sidebar (MUI drawer paper of `SidebarRight`) an element sits in, if any. */
-const sidebarOf = (element: HTMLElement) => element.closest('.MuiDrawer-paper');
+/** The sidebar rail (the kit's `aside`) an element sits in, if any. */
+const railOf = (element: HTMLElement) => element.closest('aside');
 
-describe('DashboardSection page areas', () => {
-    it('puts the rail into the page sidebar and the meta area into the page header', async () => {
+describe('DashboardSection page areas and sidebar rail', () => {
+    it('puts the rail right of the page and the meta area into the page header', async () => {
         render(<TabPanelRailProvider><DashboardSection dashboard={DASHBOARD} /></TabPanelRailProvider>);
 
-        await waitFor(() => expect(sidebarOf(screen.getByText('Rail heading'))).toBeTruthy());
-        expect(sidebarOf(screen.getByText('Main heading'))).toBeNull();
-        expect(sidebarOf(screen.getByText('Meta heading'))).toBeNull();
-        // The sidebar opens because the rail shows something (persistent drawer: open = visible).
-        await waitFor(() => expect(sidebarOf(screen.getByText('Rail heading'))).toBeVisible());
+        await waitFor(() => expect(railOf(screen.getByText('Rail content'))).toBeTruthy());
+        expect(screen.getByText('Notes')).toBeInTheDocument();
+        expect(railOf(screen.getByText('Main heading'))).toBeNull();
+        expect(railOf(screen.getByText('Meta heading'))).toBeNull();
     });
 
-    it('renders the rail inline without a tab panel', () => {
+    it('renders no rail without a tab panel', () => {
         const { container } = render(<DashboardSection dashboard={DASHBOARD} />);
 
-        expect(container).toContainElement(screen.getByText('Rail heading'));
-        expect(sidebarOf(screen.getByText('Rail heading'))).toBeNull();
-        expect(container.querySelector('.MuiDrawer-paper')).toBeNull();
+        expect(screen.queryByText('Rail content')).toBeNull();
+        expect(container.querySelector('aside')).toBeNull();
+        expect(screen.getByText('Main heading')).toBeInTheDocument();
     });
 });

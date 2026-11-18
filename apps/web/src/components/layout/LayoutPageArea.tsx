@@ -11,18 +11,17 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
 import styles from './LayoutPageArea.module.css';
 
 /**
- * @file Layout element `pageArea`: a region the page host shows at a fixed page position (`rail`
- * on the right of the tab panel, `headerMedia` / `headerMeta` in the page header). At the layout's
+ * @file Layout element `pageArea`: a region the page host shows at a fixed page position
+ * (`headerMedia` / `headerMeta` in the page header). At the layout's
  * root level, with a target offered by the page host, the region is portalled into that target —
  * still a child of the layout in the React tree, so form atoms, display state and data context
- * reach it. Without a target (phone, record modal, embedded display, kanban card, nested layout,
+ * reach it. Without a target (record modal, embedded display, kanban card, nested layout,
  * or not at the root level) it renders inline where it sits. The visibility rules of the nodes in
  * its region see that placement as the `ctx_pageArea` pseudo field (`placed` / `inline`); `Layout`
  * applies the same placement to the placement conditions of the slots inside it. The page area's
  * own visibility-group membership is evaluated outside that scope, without `ctx_pageArea`. A placed
  * page area whose region shows nothing under those rules stays mounted but out of its target, so an
- * "inline only" rail leaves the page's sidebar closed and an empty `headerMeta` still counts as
- * `:empty`. That check knows the layout's rules, not the widgets: a slot with content counts as
+ * empty `headerMeta` still counts as `:empty`. That check knows the layout's rules, not the widgets: a slot with content counts as
  * showing even if its widget draws nothing. `label` and `icon` wait for the kit.
  */
 
@@ -132,7 +131,7 @@ export default function LayoutPageArea({ data, slotMap, atRoot }: Props): ReactE
         </LayoutVisibilityProvider>
     );
     if (placement === 'inline' || !scope) return content;
-    // Nothing to show: no node in the target, or the rail would open empty.
+    // Nothing to show: no node in the target, so the target still counts as empty.
     const target = regionShowsAnything(region, slotMap, regionVisibility, emptiedSlots) ? scope[area] ?? null : null;
     return <PageAreaPortal target={target} area={area} disabled={scope?.disabled}>{content}</PageAreaPortal>;
 }

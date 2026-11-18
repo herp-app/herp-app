@@ -24,6 +24,7 @@ const defaults: IUiState = {
         menuMode: "normal",
         menuWidth: 300,
         sidebarRightWidth: {},
+        sidebarRailCollapsed: {},
         // Newest first, the comment box on top, as on the boards (designer, 2026-11-17).
         timelineReadingOrder: "newest-first",
         showEmptyFields: false,
@@ -57,6 +58,10 @@ menuUiAtom.debugLabel = 'App:menuUi';
 
 export const sidebarRightWidthAtom = atom<{ [key: string]: number }>(initial.ui.sidebarRightWidth);
 sidebarRightWidthAtom.debugLabel = 'App:sidebarRightWidth';
+
+/** The sidebar rails a person collapsed to their strip, by layout hid (see `LayoutSidebarRail`). */
+export const sidebarRailCollapsedAtom = atom<{ [layoutHid: string]: boolean }>(initial.ui.sidebarRailCollapsed);
+sidebarRailCollapsedAtom.debugLabel = 'App:sidebarRailCollapsed';
 
 export const widgetsAtom = atom<{ [key: string]: unknown }>(initial.widgets);
 widgetsAtom.debugLabel = 'App:widgets';
@@ -102,6 +107,7 @@ const persistAtom = atom(null, (get) => {
             menuMode: get(menuUiAtom).menuMode,
             menuWidth: get(menuUiAtom).menuWidth,
             sidebarRightWidth: get(sidebarRightWidthAtom),
+            sidebarRailCollapsed: get(sidebarRailCollapsedAtom),
             timelineReadingOrder: get(timelineOrderAtom),
             showEmptyFields: get(showEmptyFieldsAtom),
         },
@@ -141,6 +147,15 @@ export const setSidebarRightWidthAtom = atom(null, (get, set, payload: { key: st
 });
 setSidebarRightWidthAtom.debugLabel = 'App:setSidebarRightWidth';
 
+export const setSidebarRailCollapsedAtom = atom(null, (get, set, payload: { key: string; collapsed: boolean }) => {
+    const next = { ...get(sidebarRailCollapsedAtom) };
+    if (payload.collapsed) next[payload.key] = true;
+    else delete next[payload.key];
+    set(sidebarRailCollapsedAtom, next);
+    set(persistAtom);
+});
+setSidebarRailCollapsedAtom.debugLabel = 'App:setSidebarRailCollapsed';
+
 export const setTimelineOrderAtom = atom(null, (_get, set, order: TimelineOrder) => {
     set(timelineOrderAtom, order);
     set(persistAtom);
@@ -169,6 +184,7 @@ export const resetUiStateAtom = atom(null, (_get, set) => {
     set(appMenusAtom, [...defaults.menus]);
     set(menuUiAtom, { menuMode: defaults.ui.menuMode, menuWidth: defaults.ui.menuWidth });
     set(sidebarRightWidthAtom, { ...defaults.ui.sidebarRightWidth });
+    set(sidebarRailCollapsedAtom, { ...defaults.ui.sidebarRailCollapsed });
     set(timelineOrderAtom, defaults.ui.timelineReadingOrder);
     set(showEmptyFieldsAtom, defaults.ui.showEmptyFields);
     set(widgetsAtom, { ...defaults.widgets });

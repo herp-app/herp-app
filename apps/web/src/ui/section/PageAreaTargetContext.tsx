@@ -1,16 +1,15 @@
 import type { PageAreaKind } from 'herp-types';
 import type { ReactElement, ReactNode } from 'react';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import styles from './PageAreaTargets.module.css';
 
 /**
- * @file Targets of the page areas (layout element `pageArea`): the DOM elements a page host offers
- * for a layout's `rail`, `headerMedia` and `headerMeta` areas. A page host (form, display or
- * dashboard section) offers its header targets and — inside a tab panel (`TabPanelRailProvider`) —
- * a rail target in its own right sidebar (`PageHostRail`, the resizable `SidebarRight`), and
- * provides the set to its layout (`PageAreaTargetProvider`). Without a provider (phone, record
- * modal, embedded display, kanban card) a layout renders its page areas inline where they sit in
- * the tree.
+ * @file Targets a page host (form, display or dashboard section) offers its layout: the DOM elements
+ * for the layout's `headerMedia` and `headerMeta` page areas (layout element `pageArea`) and — inside
+ * a tab panel (`TabPanelRailProvider`) — the place of the layout's sidebar rail, beside the whole
+ * page. The host provides the set to its layout (`PageAreaTargetProvider`). Without a provider
+ * (record modal, embedded display, kanban card) a layout renders its page areas inline where they
+ * sit in the tree and no sidebar rail.
  */
 
 /**
@@ -18,16 +17,18 @@ import styles from './PageAreaTargets.module.css';
  * target (the page area renders inline); `null` = the target exists but is not attached right now
  * (inactive tab, ref not set yet) — the page area stays mounted, detached from the DOM.
  * `disabled` switches off every control inside the portalled page areas (a record the user may
- * not update), like the host's own disabled fieldset does for the inline content.
+ * not update), like the host's own disabled fieldset does for the inline content. `sidebarRail` is
+ * the place of the layout's sidebar rail, with the same absent / `null` meaning.
  */
 export type PageAreaTargets = Partial<Record<PageAreaKind, HTMLElement | null>> & {
     disabled?: boolean;
+    sidebarRail?: HTMLElement | null;
 };
 
-/** Whether the page hosts below sit in a tab panel, where a page gets a right sidebar for its rail. */
+/** Whether the page hosts below sit in a tab panel, where a page offers the place of a sidebar rail. */
 const TabPanelRailContext = createContext<boolean>(false);
 
-/** Marks the content of a tab panel's tab: its page hosts offer a rail target in a right sidebar. */
+/** Marks the content of a tab panel's tab: its page hosts offer the place of a sidebar rail. */
 export function TabPanelRailProvider({ children }: { children: ReactNode }): ReactElement {
     return <TabPanelRailContext.Provider value>{children}</TabPanelRailContext.Provider>;
 }
@@ -59,52 +60,31 @@ export type PageHostTargets = {
     headerMedia: ReactElement;
     /** The `headerMeta` target; render it in the page header's meta slot. */
     headerMeta: ReactElement;
-    /** The `rail` target, or `null` outside a tab panel (the rail then renders inline); render it
-     *  as the content of the host's right sidebar (`PageHostRail`). */
-    rail: ReactElement | null;
-    /** Whether a rail page area currently shows anything in the rail target — the sidebar opens
-     *  only then. */
-    railOpen: boolean;
+    /** The place of the layout's sidebar rail, or `null` outside a tab panel (no rail then); hand
+     *  it to the host's `Section` as `rail`, which puts it right of the whole page. */
+    sidebarRail: ReactElement | null;
 };
 
-/** Tracks whether `element` has child nodes (portalled page areas come and go). */
-function useHasChildren(element: HTMLElement | null): boolean {
-    const [hasChildren, setHasChildren] = useState(false);
-    useEffect(() => {
-        if (!element) {
-            setHasChildren(false);
-            return;
-        }
-        const update = () => setHasChildren(element.childNodes.length > 0);
-        update();
-        const observer = new MutationObserver(update);
-        observer.observe(element, { childList: true });
-        return () => observer.disconnect();
-    }, [element]);
-    return hasChildren;
-}
-
 /**
- * The page-area targets of a page host: its header targets and, inside a tab panel, its rail target
- * (all attached through callback refs, so the targets update once they mount). `targets` and the
- * target elements are stable until one of the elements or `disabled` changes.
+ * The targets of a page host: its header targets and, inside a tab panel, the place of the sidebar
+ * rail (all attached through callback refs, so the targets update once they mount). `targets` and
+ * the target elements are stable until one of the elements or `disabled` changes.
  */
 export function usePageHostTargets({ disabled }: { disabled?: boolean }): PageHostTargets {
     const [media, setMedia] = useState<HTMLDivElement | null>(null);
     const [meta, setMeta] = useState<HTMLDivElement | null>(null);
     const [railElement, setRailElement] = useState<HTMLDivElement | null>(null);
     const inTabPanel = useTabPanelRail();
-    const railOpen = useHasChildren(inTabPanel ? railElement : null);
     const targets = useMemo<PageAreaTargets>(
-        // Outside a tab panel the rail key stays absent, so the rail page area renders inline.
-        () => ({ ...(inTabPanel ? { rail: railElement } : {}), headerMedia: media, headerMeta: meta, disabled }),
+        // Outside a tab panel the rail key stays absent, so the layout renders no sidebar rail.
+        () => ({ ...(inTabPanel ? { sidebarRail: railElement } : {}), headerMedia: media, headerMeta: meta, disabled }),
         [inTabPanel, railElement, media, meta, disabled],
     );
     const headerMedia = useMemo(() => <div ref={setMedia} className={styles.headerMedia} />, []);
     const headerMeta = useMemo(() => <div ref={setMeta} className={styles.headerMeta} />, []);
-    const rail = useMemo(() => (inTabPanel ? <div ref={setRailElement} className={styles.rail} /> : null), [inTabPanel]);
+    const sidebarRail = useMemo(() => (inTabPanel ? <div ref={setRailElement} className={styles.sidebarRail} /> : null), [inTabPanel]);
     return useMemo(
-        () => ({ targets, headerMedia, headerMeta, rail, railOpen }),
-        [targets, headerMedia, headerMeta, rail, railOpen],
+        () => ({ targets, headerMedia, headerMeta, sidebarRail }),
+        [targets, headerMedia, headerMeta, sidebarRail],
     );
 }

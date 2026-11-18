@@ -16,8 +16,8 @@ import { PageAreaTargetProvider, TabPanelRailProvider, usePageHostTargets, type 
  * visibility groups and placement conditions inside a page area see `placed` / `inline` (nested
  * regions and a page area below the root level too, and a not yet attached target counts as
  * placed), while the rest of the layout and the page area's own group membership see it unset. A
- * placed page area whose region shows nothing stays out of its target and leaves the page's rail
- * closed, for rules on slots, placements and containers and for hidden empty fields.
+ * placed page area whose region shows nothing stays out of its target, for rules on slots,
+ * placements and containers and for hidden empty fields.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -51,12 +51,12 @@ function makeTarget(): HTMLElement {
     return target;
 }
 
-/** A `rail` page area holding the slot `slotId`. */
+/** A `headerMedia` page area holding the slot `slotId` (named after the area it once tested). */
 function railArea(id: string, slotId: string): ILayoutElement {
     return {
         pageArea: {
             id,
-            props: { area: 'rail', region: { id: `${id}Region`, layout: 'stack', elements: [{ slot: { id: slotId } }] } },
+            props: { area: 'headerMedia', region: { id: `${id}Region`, layout: 'stack', elements: [{ slot: { id: slotId } }] } },
         },
     };
 }
@@ -120,14 +120,12 @@ function renderLayout(configuration: LayoutField, scope: PageAreaTargets | null,
     };
 }
 
-/** A page host in a tab panel, as the real ones wire it: its rail target and the state its sidebar
- *  opens by. */
+/** A page host, as the real ones wire it: its header-media target. */
 function RailHost({ configuration }: { configuration: LayoutField }): ReactElement {
     const host = usePageHostTargets({});
     return (
         <>
-            <span data-testid="railOpen">{String(host.railOpen)}</span>
-            <div data-testid="railHost">{host.rail}</div>
+            <div data-testid="railHost">{host.headerMedia}</div>
             <PageAreaTargetProvider value={host.targets}>
                 <Layout configuration={configuration} elements={hostElements()} host="display" />
             </PageAreaTargetProvider>
@@ -139,10 +137,10 @@ function renderRailHost(configuration: LayoutField) {
     return render(<TabPanelRailProvider><RailHost configuration={configuration} /></TabPanelRailProvider>);
 }
 
-/** The rail target `RailHost` renders. */
+/** The target `RailHost` renders. */
 function railTarget(): Element {
     const target = screen.getByTestId('railHost').firstElementChild;
-    if (!target) throw new Error('no rail target');
+    if (!target) throw new Error('no target');
     return target;
 }
 
@@ -159,11 +157,11 @@ describe('LayoutPageArea', () => {
 
     it('portals into the target of its area', () => {
         const rail = makeTarget();
-        renderLayout(layoutOf(ROOT_WITH_RAIL), { rail });
+        renderLayout(layoutOf(ROOT_WITH_RAIL), { headerMedia: rail });
         const side = screen.getByTestId('side');
         expect(rail).toContainElement(side);
         expect(screen.getByTestId('host')).not.toContainElement(side);
-        expect(rail.querySelector('[data-page-area="rail"]')).not.toBeNull();
+        expect(rail.querySelector('[data-page-area="headerMedia"]')).not.toBeNull();
         // The rest of the layout stays in place.
         expect(screen.getByTestId('host')).toContainElement(screen.getByTestId('main'));
     });
@@ -176,7 +174,7 @@ describe('LayoutPageArea', () => {
         const rail = makeTarget();
         render(
             <HostContext.Provider value="host value">
-                <PageAreaTargetProvider value={{ rail }}>
+                <PageAreaTargetProvider value={{ headerMedia: rail }}>
                     <Layout configuration={layoutOf(ROOT_WITH_RAIL)} elements={hostElements(<Reader />)} host="display" />
                 </PageAreaTargetProvider>
             </HostContext.Provider>,
@@ -197,7 +195,7 @@ describe('LayoutPageArea', () => {
                 host="display"
             />
         );
-        renderLayout(layoutOf([{ slot: { id: 'main' } }]), { rail }, hostElements(undefined, inner));
+        renderLayout(layoutOf([{ slot: { id: 'main' } }]), { headerMedia: rail }, hostElements(undefined, inner));
         expect(screen.getByTestId('host')).toContainElement(screen.getByTestId('innerSide'));
         expect(rail).toBeEmptyDOMElement();
     });
@@ -205,7 +203,7 @@ describe('LayoutPageArea', () => {
     it('renders a page area below the root level inline', () => {
         const rail = makeTarget();
         const nested: ILayoutElement[] = [{ region: { id: 'inner', layout: 'stack', elements: [railArea('rail1', 'side')] } }];
-        renderLayout(layoutOf(nested), { rail });
+        renderLayout(layoutOf(nested), { headerMedia: rail });
         expect(screen.getByTestId('host')).toContainElement(screen.getByTestId('side'));
         expect(rail).toBeEmptyDOMElement();
     });
@@ -217,37 +215,37 @@ describe('LayoutPageArea', () => {
             return <input data-testid="probe" />;
         }
         const rail = makeTarget();
-        const { rerenderWith } = renderLayout(layoutOf(ROOT_WITH_RAIL), { rail: null }, hostElements(<Probe />));
+        const { rerenderWith } = renderLayout(layoutOf(ROOT_WITH_RAIL), { headerMedia: null }, hostElements(<Probe />));
         expect(screen.queryByTestId('probe')).toBeNull();
         expect(mounted).toHaveBeenCalledTimes(1);
 
-        rerenderWith({ rail });
+        rerenderWith({ headerMedia: rail });
         expect(rail).toContainElement(screen.getByTestId('probe'));
 
-        rerenderWith({ rail: null });
+        rerenderWith({ headerMedia: null });
         expect(screen.queryByTestId('probe')).toBeNull();
 
-        rerenderWith({ rail });
+        rerenderWith({ headerMedia: rail });
         expect(rail).toContainElement(screen.getByTestId('probe'));
         expect(mounted).toHaveBeenCalledTimes(1);
     });
 
     it('disables its controls together with the host', () => {
         const rail = makeTarget();
-        renderLayout(layoutOf(ROOT_WITH_RAIL), { rail, disabled: true }, hostElements(<input data-testid="sideInput" />));
+        renderLayout(layoutOf(ROOT_WITH_RAIL), { headerMedia: rail, disabled: true }, hostElements(<input data-testid="sideInput" />));
         expect(screen.getByTestId('sideInput')).toBeDisabled();
     });
 
     it('keeps its controls enabled on an enabled host', () => {
         const rail = makeTarget();
-        renderLayout(layoutOf(ROOT_WITH_RAIL), { rail }, hostElements(<input data-testid="sideInput" />));
+        renderLayout(layoutOf(ROOT_WITH_RAIL), { headerMedia: rail }, hostElements(<input data-testid="sideInput" />));
         expect(screen.getByTestId('sideInput')).toBeEnabled();
     });
 
     it('leaves no node in its target when a visibility group hides it', () => {
         const rail = makeTarget();
         const hidden = JSON.stringify({ fields: { ctx_presentation: { $eq: 'read' } } });
-        renderLayout(layoutOf(ROOT_WITH_RAIL, { visibilityGroups: [{ name: 'g', filter: hidden, members: ['rail1'] }] }), { rail });
+        renderLayout(layoutOf(ROOT_WITH_RAIL, { visibilityGroups: [{ name: 'g', filter: hidden, members: ['rail1'] }] }), { headerMedia: rail });
         expect(rail).toBeEmptyDOMElement();
         expect(screen.queryByTestId('side')).toBeNull();
     });
@@ -257,7 +255,7 @@ describe('LayoutPageArea: a placed region that shows nothing', () => {
     const hidden = JSON.stringify({ fields: { ctx_pageArea: { $eq: 'inline' } } });
     /** A rail page area with these elements. */
     const railWith = (...elements: ILayoutElement[]): ILayoutElement => ({
-        pageArea: { id: 'rail1', props: { area: 'rail', region: { id: 'railRegion', layout: 'stack', elements } } },
+        pageArea: { id: 'rail1', props: { area: 'headerMedia', region: { id: 'railRegion', layout: 'stack', elements } } },
     });
     const sideSlot: ILayoutElement = { slot: { id: 'side' } };
     const hideSide = { visibilityGroups: [{ name: 'g', filter: hidden, members: ['side'] }] };
@@ -274,38 +272,38 @@ describe('LayoutPageArea: a placed region that shows nothing', () => {
             { tabs: { id: 't', props: { tabs: [{ id: 'a', label: 'A', region: { id: 'tr', layout: 'stack', elements: [sideSlot] } }] } } },
         ];
         const rail = makeTarget();
-        renderLayout(layoutOf([railWith(...containers)], hideSide), { rail });
+        renderLayout(layoutOf([railWith(...containers)], hideSide), { headerMedia: rail });
         expect(rail).toBeEmptyDOMElement();
     });
 
     it('stays in its target while one slot still shows', () => {
         const rail = makeTarget();
         const configuration = layoutOf([railWith(sideSlot, { slot: { id: 'main' } })], hideSide);
-        renderLayout(configuration, { rail });
+        renderLayout(configuration, { headerMedia: rail });
         expect(rail).toContainElement(screen.getByTestId('main'));
     });
 
     it('stays in its target for a heading', () => {
         const rail = makeTarget();
         const heading: ILayoutElement = { heading: { id: 'h', props: { text: 'Title', level: 2 } } };
-        renderLayout(layoutOf([railWith(sideSlot, heading)], hideSide), { rail });
+        renderLayout(layoutOf([railWith(sideSlot, heading)], hideSide), { headerMedia: rail });
         expect(rail).toHaveTextContent('Title');
     });
 
     it('sees a page area nested in it as inline', () => {
         const rail = makeTarget();
         const nested = areaOf('headerMeta', 'nested1', 'side');
-        renderLayout(layoutOf([railWith(nested)], hideSide), { rail, headerMeta: makeTarget() });
+        renderLayout(layoutOf([railWith(nested)], hideSide), { headerMedia: rail, headerMeta: makeTarget() });
         expect(rail).toContainElement(screen.getByTestId('side'));
     });
 
     it('re-attaches the same node when something shows again', () => {
         const rail = makeTarget();
-        const { rerenderWith } = renderLayout(layoutOf(ROOT_WITH_RAIL), { rail });
+        const { rerenderWith } = renderLayout(layoutOf(ROOT_WITH_RAIL), { headerMedia: rail });
         const node = rail.firstChild;
         expect(node).not.toBeNull();
 
-        const scope = { rail };
+        const scope = { headerMedia: rail };
         rerenderWith(scope, layoutOf(ROOT_WITH_RAIL, hideSide));
         expect(rail).toBeEmptyDOMElement();
 
@@ -316,14 +314,14 @@ describe('LayoutPageArea: a placed region that shows nothing', () => {
 
     it('counts a hidden empty field as nothing', () => {
         const rail = makeTarget();
-        renderLayout(layoutOf(ROOT_WITH_RAIL), { rail }, emptySide, true);
+        renderLayout(layoutOf(ROOT_WITH_RAIL), { headerMedia: rail }, emptySide, true);
         expect(rail).toBeEmptyDOMElement();
     });
 
     it('stays in its target for a fieldset showing the "+N empty" of its hidden fields', () => {
         const rail = makeTarget();
         const fieldset: ILayoutElement = { fieldset: { id: 'f', props: { label: 'F', region: { id: 'fr', layout: 'stack', elements: [sideSlot] } } } };
-        renderLayout(layoutOf([railWith(fieldset)]), { rail }, emptySide, true);
+        renderLayout(layoutOf([railWith(fieldset)]), { headerMedia: rail }, emptySide, true);
         expect(rail).toContainElement(screen.getByTestId('empty-fields-count'));
     });
 });
@@ -337,7 +335,7 @@ describe('LayoutPageArea: ctx_pageArea', () => {
         ['visibility group', (filter) => ({ visibilityGroups: group(filter, 'side') })],
         ['placement condition', (filter) => ({ conditions: { side: { filter } } })],
     ];
-    const AREAS: PageAreaKind[] = ['rail', 'headerMeta'];
+    const AREAS: PageAreaKind[] = ['headerMedia', 'headerMeta'];
 
     describe.each(gatedBy)('%s inside a page area', (_kind, gate) => {
         it.each(AREAS)('$eq inline hides it placed in %s and shows it inline', (area) => {
@@ -370,7 +368,7 @@ describe('LayoutPageArea: ctx_pageArea', () => {
                 useEffect(() => { mounted(); }, []);
                 return <input data-testid="probe" />;
             }
-            renderLayout(layoutOf(ROOT_WITH_RAIL, gate(rule('$eq', 'placed'))), { rail: null }, hostElements(<Probe />));
+            renderLayout(layoutOf(ROOT_WITH_RAIL, gate(rule('$eq', 'placed'))), { headerMedia: null }, hostElements(<Probe />));
             expect(mounted).toHaveBeenCalledTimes(1);
         });
 
@@ -379,40 +377,38 @@ describe('LayoutPageArea: ctx_pageArea', () => {
                 pageArea: {
                     id: 'rail1',
                     props: {
-                        area: 'rail',
+                        area: 'headerMedia',
                         region: { id: 'railRegion', layout: 'stack', elements: [{ region: { id: 'inner', layout: 'stack', elements: [{ slot: { id: 'side' } }] } }] },
                     },
                 },
             };
             const rail = makeTarget();
-            renderLayout(layoutOf([nested], gate(rule('$eq', 'inline'))), { rail });
+            renderLayout(layoutOf([nested], gate(rule('$eq', 'inline'))), { headerMedia: rail });
             expect(screen.queryByTestId('side')).toBeNull();
             expect(rail).toBeEmptyDOMElement();
         });
 
-        it('$eq inline leaves a placed rail closed', async () => {
+        it('$eq inline leaves the target of a real page host empty', async () => {
             renderRailHost(layoutOf(ROOT_WITH_RAIL, gate(rule('$eq', 'inline'))));
             await act(async () => {});
             expect(railTarget()).toBeEmptyDOMElement();
-            expect(screen.getByTestId('railOpen')).toHaveTextContent('false');
         });
 
-        it('$eq placed opens a placed rail', async () => {
+        it('$eq placed fills the target of a real page host', async () => {
             renderRailHost(layoutOf(ROOT_WITH_RAIL, gate(rule('$eq', 'placed'))));
-            await waitFor(() => expect(screen.getByTestId('railOpen')).toHaveTextContent('true'));
-            expect(railTarget()).toContainElement(screen.getByTestId('side'));
+            await waitFor(() => expect(railTarget()).toContainElement(screen.getByTestId('side')));
         });
 
         it('sees inline in a page area below the root level, even with a target', () => {
             const nested: ILayoutElement[] = [{ region: { id: 'inner', layout: 'stack', elements: [railArea('rail1', 'side')] } }];
-            renderLayout(layoutOf(nested, gate(rule('$eq', 'inline'))), { rail: makeTarget() });
+            renderLayout(layoutOf(nested, gate(rule('$eq', 'inline'))), { headerMedia: makeTarget() });
             expect(screen.getByTestId('host')).toContainElement(screen.getByTestId('side'));
         });
 
         it('leaves a rule without ctx_pageArea alone', () => {
             const notMobile = JSON.stringify({ fields: { ctx_device: { $ne: 'mobile' } } });
             const rail = makeTarget();
-            renderLayout(layoutOf(ROOT_WITH_RAIL, gate(notMobile)), { rail });
+            renderLayout(layoutOf(ROOT_WITH_RAIL, gate(notMobile)), { headerMedia: rail });
             expect(rail).toContainElement(screen.getByTestId('side'));
         });
     });
@@ -422,21 +418,21 @@ describe('LayoutPageArea: ctx_pageArea', () => {
             ['visibility group', (filter: string): Parameters<typeof layoutOf>[1] => ({ visibilityGroups: group(filter, 'main') })],
             ['placement condition', (filter: string): Parameters<typeof layoutOf>[1] => ({ conditions: { main: { filter } } })],
         ])('a %s on a sibling slot sees it unset', (_kind, gate) => {
-            const present = renderLayout(layoutOf(ROOT_WITH_RAIL, gate(exists(true))), { rail: makeTarget() });
+            const present = renderLayout(layoutOf(ROOT_WITH_RAIL, gate(exists(true))), { headerMedia: makeTarget() });
             expect(screen.queryByTestId('main')).toBeNull();
             present.unmount();
 
-            renderLayout(layoutOf(ROOT_WITH_RAIL, gate(exists(false))), { rail: makeTarget() });
+            renderLayout(layoutOf(ROOT_WITH_RAIL, gate(exists(false))), { headerMedia: makeTarget() });
             expect(screen.getByTestId('host')).toContainElement(screen.getByTestId('main'));
         });
 
         it('the rail itself is gated outside its own scope: its group sees ctx_pageArea unset', () => {
             const rail = makeTarget();
-            const absent = renderLayout(layoutOf(ROOT_WITH_RAIL, { visibilityGroups: group(exists(false), 'rail1') }), { rail });
+            const absent = renderLayout(layoutOf(ROOT_WITH_RAIL, { visibilityGroups: group(exists(false), 'rail1') }), { headerMedia: rail });
             expect(rail).toContainElement(screen.getByTestId('side'));
             absent.unmount();
 
-            renderLayout(layoutOf(ROOT_WITH_RAIL, { visibilityGroups: group(rule('$eq', 'placed'), 'rail1') }), { rail });
+            renderLayout(layoutOf(ROOT_WITH_RAIL, { visibilityGroups: group(rule('$eq', 'placed'), 'rail1') }), { headerMedia: rail });
             expect(rail).toBeEmptyDOMElement();
             expect(screen.queryByTestId('side')).toBeNull();
         });
@@ -450,7 +446,7 @@ describe('LayoutPageArea: ctx_pageArea', () => {
                     host="display"
                 />
             );
-            renderLayout(layoutOf(ROOT_WITH_RAIL), { rail }, hostElements(inner));
+            renderLayout(layoutOf(ROOT_WITH_RAIL), { headerMedia: rail }, hostElements(inner));
             expect(rail).toContainElement(screen.getByTestId('innerMain'));
         });
     });

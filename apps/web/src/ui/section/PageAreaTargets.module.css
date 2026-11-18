@@ -1,15 +1,21 @@
 /**
- * @file Plain targets of the page areas: in a page header (`headerMedia` left of the title,
- * `headerMeta` under it) and in the page's right sidebar (`rail`). A header target without a page
- * area portalled into it takes no space, so a page without page areas renders exactly as before.
- * Their look comes with the kit.
+ * @file Plain targets a page host offers its layout: in the page header (`headerMedia` left of the
+ * title, `headerMeta` under it) and the place of the layout's sidebar rail right of the page. A
+ * target nothing is portalled into takes no space, so a page without page areas and without a rail
+ * renders exactly as before.
  */
 
-.headerMedia:empty,
-.headerMeta:empty {
-    display: none;
+/* The rail fills the height of the tab; its width is the rail's own (see LayoutSidebarRail). */
+.sidebarRail {
+    position: relative;
+    display: flex;
+    flex: none;
+    height: 100%;
+    min-height: 0;
 }
 
-.rail {
-    container-type: inline-size;
+.headerMedia:empty,
+.headerMeta:empty,
+.sidebarRail:empty {
+    display: none;
 }

@@ -12,7 +12,6 @@ import LayoutMessage from './LayoutMessage';
 import LayoutTimeline from '../timeline/LayoutTimeline';
 import LayoutVersions from '../versions/LayoutVersions';
 import LayoutUsages from '../usages/LayoutUsages';
-import LayoutRecordInfo from '../recordInfo/LayoutRecordInfo';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -23,6 +22,7 @@ import useOwnEmptyStateWidgetTypes from '../fields/useOwnEmptyStateWidgetTypes';
 import LayoutEmptyFieldReporter from './LayoutEmptyFieldReporter';
 import { LayoutSlotStateContext } from './LayoutSlotState';
 import { LayoutPageAreaScope, pageAreaPlacement } from './LayoutPageArea';
+import LayoutSidebarRail from './LayoutSidebarRail';
 import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
 import type { PageAreaPlacement } from '../filter/contextFilterFields';
 
@@ -31,7 +31,7 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * the layout renderer, resolving each slot mapping to its element renderer (fields with their
  * per-placement widget — the read widget `displayWidget` first on display hosts — field-design and
  * label-placement overrides, embedded layouts, text, displays, views, badges, messages, timelines,
- * versions, usages, record info) under the layout's visibility rules. Non-field content and code-supplied slot
+ * versions, usages) under the layout's visibility rules. Non-field content and code-supplied slot
  * overrides get a presentation boundary, so the host's field design and label placement never leak
  * into them (they keep the enclosing field's framing, as before). Field placements keep their
  * element props referentially stable, so a layout re-render does not defeat `React.memo` on the
@@ -39,7 +39,9 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * fields: their placements are dropped (unless the widget type draws its own empty state), each
  * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
  * The page areas at the layout's root level go to the page-area targets of the page host above;
- * every layout below (nested, embedded) gets none, so its page areas render inline. The placement
+ * every layout below (nested, embedded) gets none, so its page areas render inline. The same host
+ * offers the place of the layout's sidebar rail (`sidebarRail`, enabled): the rail renders there,
+ * its sections showing the placements mapped to their slot ids; a layout below has no rail. The placement
  * conditions of the slots inside a page area are evaluated with that page area's placement as the
  * `ctx_pageArea` pseudo field (`placed` / `inline`), like the structural nodes of its region; every
  * other placement without it.
@@ -223,11 +225,6 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         if (!usages) return undefined;
         return <LayoutUsages title={usages.title} />;
     },
-    recordInfo: ({ slot }) => {
-        const recordInfo = slot.element.recordInfo;
-        if (!recordInfo) return undefined;
-        return <LayoutRecordInfo title={recordInfo.title} />;
-    },
 };
 
 /** How the dispatcher treats empty fields: `hiding` drops them, `ownEmpty` lists the widget types
@@ -368,6 +365,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     // After the `for`-removal each form/display carries exactly one layouts
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
+    const sidebarRail = config.layout.sidebarRail;
     const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, ownEmpty }, pageAreaSlots);
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
@@ -383,6 +381,16 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
                 <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty }}>
                     <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
                     <LayoutRegion region={root} slotMap={slotMap} root />
+                    {sidebarRail?.enabled === true && pageTargets?.sidebarRail !== undefined && (
+                        <LayoutSidebarRail
+                            layoutHid={getHid(config.layout._hid)}
+                            sidebarRail={sidebarRail}
+                            slots={config.slots}
+                            slotMap={slotMap}
+                            target={pageTargets.sidebarRail}
+                            disabled={pageTargets.disabled}
+                        />
+                    )}
                 </LayoutSlotStateContext.Provider>
             </LayoutVisibilityProvider>
         </LayoutPageAreaScope>

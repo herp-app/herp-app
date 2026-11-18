@@ -1,5 +1,6 @@
 import type { IBundle, IEntity, IMenu, ISchema, ITimeline, ITimelineEntry, IValues } from "herp-types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { ActivityGroup, Button, Icon, Skeleton, Text } from "herp-ui";
 import T from "../translation/Translation";
@@ -9,7 +10,7 @@ import useConfiguration from "../../utils/useConfiguration";
 import { getHid, isHidOrTempId } from "../../utils/helper";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { useT } from "../translation/Translation";
-import { useTimeline, useHostRecordHid } from "./useTimeline";
+import { timelineCountKey, useTimeline, useHostRecordHid } from "./useTimeline";
 import { resolveChangeField, type ResolveChangeField } from "./fieldChanges";
 import TimelineEntry from "./TimelineRows";
 import CommentInput from "./CommentInput";
@@ -21,7 +22,8 @@ import styles from "./LayoutTimeline.module.css";
 /**
  * @file The timeline layout element: the aggregated, collapsible activity feed of the host record
  * on herp-ui (ActivityGroup per month, ActivityItems, the board's look), with its composer and the
- * timeline's actions (acting on the host record), and the listeners that keep it live.
+ * timeline's actions (acting on the host record), and the listeners that keep it live (each update
+ * of the feed also refreshes the timeline's event count of the sidebar rail).
  */
 
 /**
@@ -50,7 +52,14 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     );
     const config = configOverride ?? fetchedConfig;
     // Skip the network feed when a preview feed is supplied.
-    const { data: fetchedFeed, isLoading, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useTimeline(configurationId, !feedOverride);
+    const { data: fetchedFeed, isLoading, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, dataUpdatedAt } = useTimeline(configurationId, !feedOverride);
+    // Every update of the feed (also one by a plug-in source's change) refreshes the timeline's
+    // event count, which the sidebar rail shows on the section holding this timeline.
+    const queryClient = useQueryClient();
+    useEffect(() => {
+        if (!dataUpdatedAt || feedOverride) return;
+        queryClient.invalidateQueries({ queryKey: timelineCountKey(configurationId, parentHid) });
+    }, [dataUpdatedAt, feedOverride, queryClient, configurationId, parentHid]);
     // Flatten the loaded pages (each newest-first, older pages appended).
     const fetchedEntries = fetchedFeed ? fetchedFeed.pages.flatMap((p) => p.data) : [];
     const feedEntries = feedOverride ?? fetchedEntries;
