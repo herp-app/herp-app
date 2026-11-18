@@ -17,7 +17,7 @@ import type { FieldPath, HerpId, IValues } from "./general.js";
 /**
  * The record meta system fields every content record carries (created / updated, date and user):
  * hid, value key and label. The api builds their field definitions from it; the web reads the
- * values and the (translated) labels from it, e.g. the `recordInfo` layout element.
+ * values and the (translated) labels from it, e.g. the footer of the sidebar rail.
  */
 export const RECORD_META_FIELDS = {
     createdBy: { _hid: "Field__reference.6075957b7867c07d94d7c841", name: "createdBy", label: "Created by" },

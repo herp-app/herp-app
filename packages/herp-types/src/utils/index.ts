@@ -2,7 +2,8 @@
  * @file Barrel of `herp-types/utils`: the shared runtime helpers (field state, schema runner, app
  * caller, tenant and user-token headers, hids, file references, permission schema and the
  * acting-app allow-list, mobile bridge and QR parsers, task delivery/scanner helpers, random ids,
- * default labels, label-placement resolution, the layout page-area rule, enumeration items in both
+ * default labels, label-placement resolution, the layout page-area rule, the sidebar rail helpers
+ * and rule, enumeration items in both
  * shapes, stable stringify).
  */
 export { generateFieldState } from "./generateFieldState.js";
@@ -21,6 +22,8 @@ export { DEFAULT_LABEL_FIELDS, defaultLabelOf } from "./defaultLabel.js";
 export { resolveLabelPlacement } from "./labelPlacement.js";
 export type { ResolveLabelPlacementArgs } from "./labelPlacement.js";
 export { canPlacePageArea, layoutChildRegions, pageAreaViolations } from "./layoutPageAreas.js";
+export { freeSidebarRailSectionId, layoutSlotRegion, layoutTreeSlotIds, sidebarRailSlotIds, sidebarRailViolations } from "./layoutSidebarRail.js";
+export type { SidebarRailViolation } from "./layoutSidebarRail.js";
 export { enumerationItem, enumerationItemLabel, enumerationItems, toEnumerationItem } from "./enumerationItems.js";
 export type { EnumerationItemsHolder } from "./enumerationItems.js";
 export type { PageAreaViolation } from "./layoutPageAreas.js";

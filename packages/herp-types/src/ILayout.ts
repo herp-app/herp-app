@@ -3,8 +3,9 @@ import type { FieldDesignMode, IFieldWidget, LabelPlacement, WidgetLabelPlacemen
 
 /**
  * @file The layout contracts. A reusable layout is a tree of regions and element blocks (fieldsets,
- * tabs, wrappers, fixToTop and root-only page areas). The place that uses a layout maps its slots to
- * fields or standalone elements, and adds visibility rules.
+ * tabs, wrappers, fixToTop and root-only page areas) plus its optional sidebar rail (`sidebarRail`:
+ * sections beside the page, each a slot). The place that uses a layout maps its slots to fields or
+ * standalone elements, and adds visibility rules.
  */
 
 // ── Conditional visibility ────────────────────────────────────────────
@@ -177,14 +178,14 @@ export interface ILayoutWrapperData {
 }
 
 /** Every page-area kind: the page target a root-level `pageArea` element portals
- *  its region into (`rail` = right rail of the tab panel, `headerMedia` /
- *  `headerMeta` = the page header). */
-export const PAGE_AREAS = ["rail", "headerMedia", "headerMeta"] as const;
+ *  its region into (`headerMedia` / `headerMeta` = the page header). The right rail is no page
+ *  area: it is the layout's own {@link ILayoutSidebarRail}. */
+export const PAGE_AREAS = ["headerMedia", "headerMeta"] as const;
 export type PageAreaKind = (typeof PAGE_AREAS)[number];
 
 /**
  * A page area: a root-level block whose single region renders at a page target
- * (rail, header media, header meta line) when the host provides one, and inline
+ * (header media, header meta line) when the host provides one, and inline
  * in place otherwise (phone, record modal, embedded display, kanban card). At
  * most one per `area`, and only directly in the layout root (see
  * `pageAreaViolations` in `herp-types/utils`). Its region holds any elements.
@@ -193,7 +194,7 @@ export interface ILayoutPageAreaData {
     id: string;
     props: {
         area: PageAreaKind;
-        /** Optional label of the target (e.g. the rail's title). */
+        /** Optional label of the target. */
         label?: string;
         /** Optional icon (name) of the target. */
         icon?: string;
@@ -214,6 +215,46 @@ export type ILayoutElement =
     | { fixToTop: ILayoutFixToTopData }
     | { pageArea: ILayoutPageAreaData };
 
+// ── Sidebar rail ──────────────────────────────────────────────────────
+
+/**
+ * One section of a layout's sidebar rail: an accordion entry with a label and an icon. The section
+ * is a slot: its `id` is the slot id the place that uses the layout maps placements to (a timeline,
+ * an embedded app widget, fields, any other slot element), stacked. Its id is unique among the
+ * sections and the slots of the layout tree (see `sidebarRailViolations` in `herp-types/utils`).
+ */
+export interface ILayoutSidebarRailSection {
+    /** Stable id of the section and id of its slot. */
+    id: string;
+    /** Title of the section (translated by the renderer). */
+    label: string;
+    /** Icon (name) before the title and on the collapsed strip. */
+    icon?: string;
+}
+
+/**
+ * The sidebar rail of a layout: the column right of the page (beside the page header, the full
+ * height of the tab) with its sections as an accordion and the record's created / updated lines as
+ * a fixed footer. It is rendered only where the layout is the main layout of a tab, never where the
+ * layout is embedded or referenced. A disabled rail keeps its sections (and the placements mapped
+ * to them), it is only not rendered.
+ */
+export interface ILayoutSidebarRail {
+    /** Whether the rail is rendered. */
+    enabled?: boolean;
+    /** The sections, in order. */
+    sections?: Array<ILayoutSidebarRailSection>;
+}
+
+/** Slot id (and section id) of the activity section every new rail starts with. */
+export const SIDEBAR_RAIL_TIMELINE_SLOT = "timeline";
+
+/** The rail a layout gets when the rail is switched on for the first time: one "Activity" section
+ *  for the record's timeline, so every page starts with the same rail. */
+export function defaultSidebarRail(enabled = true): ILayoutSidebarRail {
+    return { enabled, sections: [{ id: SIDEBAR_RAIL_TIMELINE_SLOT, label: "Activity", icon: "history" }] };
+}
+
 // ── Root document ─────────────────────────────────────────────────────
 export interface ILayout extends IValues {
     type: "layout";
@@ -222,6 +263,8 @@ export interface ILayout extends IValues {
     label: string;
     template?: boolean;
     root: ILayoutRegion;
+    /** The layout's sidebar rail (see {@link ILayoutSidebarRail}); unset = no rail. */
+    sidebarRail?: ILayoutSidebarRail;
 }
 
 // ── Slot-Mapping (used where a layout is consumed) ───────────────────
@@ -343,16 +386,6 @@ export interface IElementUsagesVariant {
     title?: string;
 }
 
-/**
- * Who created and who last updated the record currently rendered, as two short
- * lines ("Updated <date> · <user>", "Created <date> · <user>") read from its
- * system fields createdAt / createdBy / updatedAt / updatedBy. Entity-agnostic.
- */
-export interface IElementRecordInfoVariant {
-    /** Optional heading above the lines (literal or herp-expression). */
-    title?: string;
-}
-
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
@@ -364,7 +397,6 @@ export interface ILayoutSlotElement {
     message?: IElementMessageVariant;
     versions?: IElementVersionsVariant;
     usages?: IElementUsagesVariant;
-    recordInfo?: IElementRecordInfoVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -432,7 +464,6 @@ export function slotElementVariantKey(
     if (element.message) return "message";
     if (element.versions) return "versions";
     if (element.usages) return "usages";
-    if (element.recordInfo) return "recordInfo";
     return undefined;
 }
 

@@ -22,7 +22,7 @@ describe("layoutChildRegions", () => {
         assert.deepEqual(layoutChildRegions({ wrapper: { id: "w", props: { region: inner } } }), [inner]);
         assert.deepEqual(layoutChildRegions({ collapse: { id: "c", props: { title: "C", region: inner } } }), [inner]);
         assert.deepEqual(layoutChildRegions({ fixToTop: { id: "x", props: { region: inner } } }), [inner]);
-        assert.deepEqual(layoutChildRegions({ pageArea: { id: "p", props: { area: "rail", region: inner } } }), [inner]);
+        assert.deepEqual(layoutChildRegions({ pageArea: { id: "p", props: { area: "headerMedia", region: inner } } }), [inner]);
         const second = region("second");
         assert.deepEqual(layoutChildRegions({ tabs: { id: "t", props: { tabs: [{ id: "a", label: "A", region: inner }, { id: "b", label: "B", region: second }] } } }), [inner, second]);
         assert.deepEqual(layoutChildRegions(slot("s")), []);
@@ -32,12 +32,12 @@ describe("layoutChildRegions", () => {
 
 describe("pageAreaViolations", () => {
     it("accepts one page area of each kind at the root", () => {
-        const root = region("root", [pageArea("rail", "rail", [slot("a")]), pageArea("media", "headerMedia"), pageArea("meta", "headerMeta"), slot("b")]);
+        const root = region("root", [pageArea("media", "headerMedia", [slot("a")]), pageArea("meta", "headerMeta"), slot("b")]);
         assert.deepEqual(pageAreaViolations(root), []);
     });
 
     it("reports page areas nested in a fieldset, wrapper, region, collapse or fixToTop", () => {
-        const nested = pageArea("nested", "rail");
+        const nested = pageArea("nested", "headerMedia");
         const blocks: Array<[ILayoutElement, Array<string | number>]> = [
             [{ fieldset: { id: "f", props: { label: "F", region: region("r", [nested]) } } }, ["fieldset", "props", "region"]],
             [{ wrapper: { id: "w", props: { region: region("r", [nested]) } } }, ["wrapper", "props", "region"]],
@@ -49,7 +49,7 @@ describe("pageAreaViolations", () => {
         for (const [block, segments] of blocks) {
             const violations = pageAreaViolations(region("root", [slot("s"), block]));
             const expectedPath = ["root", "elements", 1, ...segments, "elements", 0];
-            assert.deepEqual(violations, [{ path: expectedPath, id: "nested", area: "rail", reason: "nested" }]);
+            assert.deepEqual(violations, [{ path: expectedPath, id: "nested", area: "headerMedia", reason: "nested" }]);
         }
     });
 
@@ -64,22 +64,22 @@ describe("pageAreaViolations", () => {
     });
 
     it("reports the second page area of the same kind as duplicate", () => {
-        const root = region("root", [pageArea("one", "rail"), slot("s"), pageArea("two", "rail")]);
-        assert.deepEqual(pageAreaViolations(root), [{ path: ["root", "elements", 2], id: "two", area: "rail", reason: "duplicate" }]);
+        const root = region("root", [pageArea("one", "headerMedia"), slot("s"), pageArea("two", "headerMedia")]);
+        assert.deepEqual(pageAreaViolations(root), [{ path: ["root", "elements", 2], id: "two", area: "headerMedia", reason: "duplicate" }]);
     });
 });
 
 describe("canPlacePageArea", () => {
-    const root = region("root", [pageArea("rail", "rail"), slot("s")]);
+    const root = region("root", [pageArea("media", "headerMedia"), slot("s")]);
 
     it("only allows drops directly into the root", () => {
-        assert.equal(canPlacePageArea(root, "headerMedia", true), true);
-        assert.equal(canPlacePageArea(root, "headerMedia", false), false);
+        assert.equal(canPlacePageArea(root, "headerMeta", true), true);
+        assert.equal(canPlacePageArea(root, "headerMeta", false), false);
     });
 
     it("refuses a second page area of a kind unless it is the one being moved", () => {
-        assert.equal(canPlacePageArea(root, "rail", true), false);
-        assert.equal(canPlacePageArea(root, "rail", true, "rail"), true);
-        assert.equal(canPlacePageArea(root, "rail", true, "other"), false);
+        assert.equal(canPlacePageArea(root, "headerMedia", true), false);
+        assert.equal(canPlacePageArea(root, "headerMedia", true, "media"), true);
+        assert.equal(canPlacePageArea(root, "headerMedia", true, "other"), false);
     });
 });
