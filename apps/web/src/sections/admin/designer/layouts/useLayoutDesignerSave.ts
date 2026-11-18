@@ -40,6 +40,8 @@ export default function useLayoutDesignerSave(onComplete?: () => void, onCreated
             bundle: state.bundle,
             ...(state.template ? { template: true } : {}),
             root,
+            // Sent whenever the layout has one: an update keeps the stored value of an omitted key.
+            ...(state.sidebarRail ? { sidebarRail: state.sidebarRail } : {}),
         };
 
         try {

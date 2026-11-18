@@ -16,6 +16,7 @@ import {
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
+import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DashboardDesignerEditor } from './DashboardDesignerEditor';
@@ -160,6 +161,9 @@ export function DashboardDesignerInner({
             name: `${dashboard.name}Layout`,
             label: `${dashboard.label} Layout`,
             root: seedRoot,
+            // A dashboard's own layout starts without a rail (the template's sections are kept,
+            // switched off).
+            sidebarRail: forkSidebarRail(chosenLayoutRef.current?.sidebarRail, seedRoot, false),
             template: false,
         } as unknown as ILayout;
         pushChange({

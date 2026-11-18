@@ -9,7 +9,6 @@ import LabelIcon from '@mui/icons-material/Label';
 import AnnouncementIcon from '@mui/icons-material/Announcement';
 import HistoryIcon from '@mui/icons-material/History';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import UpdateIcon from '@mui/icons-material/Update';
 import { LayoutElementDraggable } from '../field/FieldDraggables';
 import { TextElementSettings } from './TextElementSettings';
 import { DisplayElementSettings } from './DisplayElementSettings';
@@ -39,7 +38,7 @@ import { getHid, isHidOrTempId } from '../../../../../utils/helper';
  * reads this registry, so adding an element is one entry here plus its herp-types
  * variant arm and its runtime renderer (Layout.tsx). No more 3× wiring.
  */
-export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'recordInfo';
+export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages';
 
 interface StandaloneElementDef {
     kind: StandaloneKind;
@@ -163,18 +162,6 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         placeholder: 'Used in — references to this record',
         isConfigured: (el) => !!el.usages,
         renderCanvas: (el) => <ElementCanvasCard Icon={AccountTreeIcon} label={el.usages?.title || 'Used in'} kind="usages" />,
-    },
-    {
-        kind: 'recordInfo',
-        label: 'Record info',
-        description: 'Who created and last updated this record, and when',
-        Icon: UpdateIcon,
-        empty: () => ({ recordInfo: { title: '' } }),
-        renderSettings: (el, update) =>
-            el.recordInfo ? <TitleElementSettings heading="Record Info Element" value={el.recordInfo} onChange={(next) => update({ recordInfo: next })} /> : null,
-        placeholder: 'Record info — created / updated',
-        isConfigured: (el) => !!el.recordInfo,
-        renderCanvas: (el) => <ElementCanvasCard Icon={UpdateIcon} label={el.recordInfo?.title || 'Record info'} kind="recordInfo" />,
     },
 ];
 

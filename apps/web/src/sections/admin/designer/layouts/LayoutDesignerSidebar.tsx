@@ -12,7 +12,6 @@ import WebAssetIcon from '@mui/icons-material/WebAsset';
 import VerticalAlignTopIcon from '@mui/icons-material/VerticalAlignTop';
 import TitleIcon from '@mui/icons-material/Title';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
-import ViewSidebarIcon from '@mui/icons-material/ViewSidebar';
 import WallpaperIcon from '@mui/icons-material/Wallpaper';
 import SubtitlesIcon from '@mui/icons-material/Subtitles';
 import T from '../../../../components/translation/Translation';
@@ -21,17 +20,20 @@ import Form from '../../../../components/forms/Form';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
+    isSidebarRailPath,
     rootPageAreaKinds,
     type LayoutElementType,
 } from './LayoutDesignerContext';
+import SidebarRailSettings from './SidebarRailSettings';
 import LayoutDesignerElementSettings from './LayoutDesignerElementSettings';
 import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import styles from './LayoutDesignerSidebar.module.css';
 
 /**
- * @file Sidebars of the layout designer: the palette of layout elements (incl. the three root-only
+ * @file Sidebars of the layout designer: the palette of layout elements (incl. the two root-only
  * page areas, disabled once placed), the legacy palette sidebar with its header toggles, the
- * general layout settings and the selected element's settings.
+ * general layout settings (with the sidebar rail's), the sidebar rail's settings when the rail is
+ * selected on the canvas, and the selected element's settings.
  */
 
 // ── Draggable palette item ────────────────────────────────────────────
@@ -55,9 +57,8 @@ export const PALETTE_ITEMS: IPaletteItem[] = [
     { type: 'fieldset', icon: <CropFreeIcon />, label: 'Fieldset', description: 'Wraps a region with a label; collapsible + bordered/card variants' },
     { type: 'wrapper', icon: <WebAssetIcon />, label: 'Wrapper', description: 'Visually groups a region (card / paper / outlined)' },
     { type: 'fixToTop', icon: <VerticalAlignTopIcon />, label: 'Fix to Top', description: 'Pins a region to the top on scroll' },
-    { type: 'pageArea', pageArea: 'rail', icon: <ViewSidebarIcon />, label: 'Rail', description: 'Page area on the right of the tab panel (root only); stays inline on phones and in modals' },
-    { type: 'pageArea', pageArea: 'headerMedia', icon: <WallpaperIcon />, label: 'Header media', description: 'Page area beside the page title (root only); stays inline on phones and in modals' },
-    { type: 'pageArea', pageArea: 'headerMeta', icon: <SubtitlesIcon />, label: 'Header meta line', description: 'Page area under the page title (root only); stays inline on phones and in modals' },
+    { type: 'pageArea', pageArea: 'headerMedia', icon: <WallpaperIcon />, label: 'Header media', description: 'Page area beside the page title (root only); stays inline in modals and embedded pages' },
+    { type: 'pageArea', pageArea: 'headerMeta', icon: <SubtitlesIcon />, label: 'Header meta line', description: 'Page area under the page title (root only); stays inline in modals and embedded pages' },
 ];
 
 export { type IPaletteItem };
@@ -208,6 +209,8 @@ function LayoutDesignerGeneralSettings() {
                 onChange={handleChange}
                 actionRef={actionRef}
             />
+            <Divider sx={{ my: 2 }} />
+            <SidebarRailSettings />
         </Box>
     );
 }
@@ -219,6 +222,10 @@ export default function LayoutDesignerSidebar() {
 
     if (!selectedPath) {
         return <LayoutDesignerGeneralSettings />;
+    }
+    // The rail selected on the canvas: its settings (also in the form, display and dashboard designers).
+    if (isSidebarRailPath(selectedPath)) {
+        return <SidebarRailSettings />;
     }
 
     return (

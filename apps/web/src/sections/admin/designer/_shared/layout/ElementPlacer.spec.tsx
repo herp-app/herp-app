@@ -67,7 +67,7 @@ const ROOT_WITH_RAIL: ILayoutRegion = {
     layout: 'stack',
     elements: [
         { slot: { id: 'main' } },
-        { pageArea: { id: 'rail-1', props: { area: 'rail', region: { id: 'rail-region', layout: 'stack', elements: [{ slot: { id: 'side' } }] } } } },
+        { pageArea: { id: 'rail-1', props: { area: 'headerMedia', region: { id: 'rail-region', layout: 'stack', elements: [{ slot: { id: 'side' } }] } } } },
     ],
 };
 
@@ -82,7 +82,7 @@ const ROOT_WITH_RAIL_RENAMED: ILayoutRegion = {
     ...ROOT_WITH_RAIL,
     elements: [
         ROOT_WITH_RAIL.elements[0],
-        { pageArea: { id: 'rail-1', props: { area: 'rail', region: { id: 'rail-region', layout: 'stack', elements: [{ slot: { id: 'aside' } }] } } } },
+        { pageArea: { id: 'rail-1', props: { area: 'headerMedia', region: { id: 'rail-region', layout: 'stack', elements: [{ slot: { id: 'aside' } }] } } } },
     ],
 };
 

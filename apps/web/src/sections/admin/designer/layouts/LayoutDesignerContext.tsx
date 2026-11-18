@@ -1,4 +1,4 @@
-import type { ILayoutRegion, ILayoutElement, ILayoutPageAreaData, ISchema, LayoutGridSpan, PageAreaKind } from 'herp-types';
+import type { ILayoutRegion, ILayoutElement, ILayoutPageAreaData, ILayoutSidebarRail, ISchema, LayoutGridSpan, PageAreaKind } from 'herp-types';
 import { canPlacePageArea } from 'herp-types/utils';
 import React, { useContext, useEffect, useMemo } from 'react';
 import { produce } from 'immer';
@@ -8,8 +8,9 @@ import { createScopedReducerStore } from '../_shared/history/createScopedReducer
 import { useHistory } from '../_shared/history/HistoryProvider';
 
 /**
- * @file State of the layout designer: the layout tree, its reducer (element add / move / update,
- * with the page-area guard — a `pageArea` only directly in the root, each area once), the
+ * @file State of the layout designer: the layout tree and the layout's sidebar rail, its reducer
+ * (element add / move / update, with the page-area guard — a `pageArea` only directly in the root,
+ * each area once — and the sidebar rail update), the
  * session-only UI flags (selection, advanced mode, page-area preview), the history bridge, and the
  * tree helpers every designer walker shares (ids, default elements, type labels).
  */
@@ -23,6 +24,8 @@ export type ElementPath = (string | number)[];
 
 export interface ILayoutDesignerState {
     root: ILayoutRegion;
+    /** The layout's sidebar rail (enabled, sections as slots); unset = the layout has none yet. */
+    sidebarRail?: ILayoutSidebarRail;
     name: string;
     label: string;
     bundle: string;
@@ -48,6 +51,7 @@ export type LayoutDesignerAction =
     | { type: 'REGION_UPDATE'; path: ElementPath; region: Partial<ILayoutRegion> }
     // Root operations
     | { type: 'ROOT_UPDATE'; root: Partial<ILayoutRegion> }
+    | { type: 'SIDEBAR_RAIL_UPDATE'; sidebarRail: ILayoutSidebarRail }
     | { type: 'META_UPDATE'; name?: string; label?: string; bundle?: string; template?: boolean }
     // UI (no history)
     | { type: 'SELECT'; path: ElementPath }
@@ -77,6 +81,7 @@ const getCoalesceKey = (action: LayoutDesignerAction): string | null => {
         case 'ELEMENT_UPDATE': return `ELEMENT_UPDATE:${action.path.join('.')}`;
         case 'REGION_UPDATE': return `REGION_UPDATE:${action.path.join('.')}`;
         case 'ROOT_UPDATE': return 'ROOT_UPDATE';
+        case 'SIDEBAR_RAIL_UPDATE': return 'SIDEBAR_RAIL_UPDATE';
         case 'META_UPDATE': return 'META_UPDATE';
         default: return null;
     }
@@ -113,6 +118,14 @@ export function redistributeColumns(count: number): Array<{ span: LayoutGridSpan
     return Array.from({ length: count }, (_, i) => ({
         span: (i < remainder ? base + 1 : base) as LayoutGridSpan,
     }));
+}
+
+/** The path the designers select the layout's sidebar rail with (its settings, not a tree element). */
+export const SIDEBAR_RAIL_PATH: ElementPath = ['sidebarRail'];
+
+/** Whether a path selects the layout's sidebar rail. */
+export function isSidebarRailPath(path: ElementPath | undefined): boolean {
+    return !!path && path.length === 1 && path[0] === 'sidebarRail';
 }
 
 /** Whether a region path points at the layout root (`['root']`). */
@@ -179,6 +192,8 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
                 break;
             }
             case 'ELEMENT_REMOVE': {
+                // Only elements of the tree can be removed (the sidebar rail is switched off instead).
+                if (action.path[0] !== 'root') break;
                 const arrPath = parentElementsPath(action.path);
                 const idx = elementIndex(action.path);
                 const elements = getByPath(draft, arrPath) as ILayoutElement[];
@@ -234,6 +249,10 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
             }
             case 'ROOT_UPDATE': {
                 Object.assign(draft.root, action.root);
+                break;
+            }
+            case 'SIDEBAR_RAIL_UPDATE': {
+                draft.sidebarRail = action.sidebarRail;
                 break;
             }
             case 'META_UPDATE': {
@@ -336,6 +355,7 @@ const MODULE_ID = 'layout';
 interface LayoutDesignerProviderProps {
     children: React.ReactNode;
     root: ILayoutRegion;
+    sidebarRail?: ILayoutSidebarRail;
     name: string;
     label: string;
     bundle: string;
@@ -400,6 +420,7 @@ export function normalizeLayoutCollapse(region: ILayoutRegion): ILayoutRegion {
 function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
     const initialState: ILayoutDesignerState = {
         root: normalizeLayoutCollapse(props.root),
+        sidebarRail: props.sidebarRail,
         name: props.name,
         label: props.label,
         bundle: props.bundle,
@@ -689,7 +710,7 @@ export function createDefaultElement(
                 pageArea: {
                     id: id('pageArea'),
                     props: {
-                        area: options?.pageArea ?? 'rail',
+                        area: options?.pageArea ?? 'headerMedia',
                         region: { id: id('region'), layout: 'stack', gap: 'sm', elements: [] },
                     },
                 },
@@ -712,7 +733,6 @@ export const ELEMENT_TYPE_LABELS: Record<LayoutElementType, string> = {
 
 /** Human-readable names of the page areas (palette, canvas caption, settings). */
 export const PAGE_AREA_LABELS: Record<PageAreaKind, string> = {
-    rail: 'Rail',
     headerMedia: 'Header media',
     headerMeta: 'Header meta line',
 };

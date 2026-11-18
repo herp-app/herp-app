@@ -596,7 +596,7 @@ function DocumentLayoutEditor({
                 <Box sx={{ display: 'flex', flexGrow: 1, minWidth: 0 }}>
                     <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                         <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                            <LayoutDesignerCanvas />
+                            <LayoutDesignerCanvas sidebarRail={false} />
                         </Box>
                     </Box>
 

@@ -22,7 +22,7 @@ import {
  */
 
 const rail = (id: string, elements: ILayoutElement[] = []): ILayoutElement => ({
-    pageArea: { id, props: { area: 'rail', region: { id: `${id}-region`, layout: 'stack', elements } } },
+    pageArea: { id, props: { area: 'headerMedia', region: { id: `${id}-region`, layout: 'stack', elements } } },
 });
 
 const headerMeta = (id: string): ILayoutElement => ({
@@ -44,7 +44,7 @@ describe('LayoutDesignerContext page areas', () => {
         it('adds a page area directly to the root', () => {
             const state = stateOf(rootOf([{ slot: { id: 'main' } }]));
             const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: rail('rail-1'), index: 0 });
-            expect(rootPageAreaKinds(next.root)).toEqual(new Set(['rail']));
+            expect(rootPageAreaKinds(next.root)).toEqual(new Set(['headerMedia']));
         });
 
         it('refuses a page area off the root without touching the state', () => {
@@ -66,7 +66,7 @@ describe('LayoutDesignerContext page areas', () => {
         it('allows a page area of another area next to an existing one', () => {
             const state = stateOf(rootOf([rail('rail-1')]));
             const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: headerMeta('meta-1') });
-            expect(rootPageAreaKinds(next.root)).toEqual(new Set(['rail', 'headerMeta']));
+            expect(rootPageAreaKinds(next.root)).toEqual(new Set(['headerMedia', 'headerMeta']));
         });
 
         it('lets any element into a page area region', () => {

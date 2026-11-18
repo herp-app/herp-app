@@ -1,6 +1,7 @@
 import type { ILayoutRegion, ILayoutSlotData, IVisibilityGroup } from 'herp-types';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { produce } from 'immer';
+import { layoutSlotRegion } from 'herp-types/utils';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Box } from '@mui/material';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
@@ -32,8 +33,8 @@ import { usePlacerRegistryRef } from './useDesignerDnd';
  * exposes its dispatch + onPaletteDrop callback via `ElementPlacerExtensionContext`
  * so the shared DnD hook can route placer drops without a bridge.
  *
- * Slot remapping: when the layout root changes (e.g. user adds/removes slots),
- * placer state is rebalanced via `remapSlotAssignments`.
+ * Slot remapping: when the layout's slots change (e.g. user adds/removes slots or sections of
+ * the sidebar rail, which are slots too), placer state is rebalanced via `remapSlotAssignments`.
  */
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -371,7 +372,11 @@ function ElementPlacerInner<T extends IPlacedElement>({
         };
     }, [history, instanceId, rawDispatch, getCurrentState]);
 
-    const { root: layoutRoot } = useLayoutDesignerState();
+    // The slots of the layout: those of its tree and one per section of its sidebar rail (in
+    // front, so the fallback slot for placements whose slot vanished stays one of the page). A rail
+    // that is switched off keeps its slots, so its placements stay where they are.
+    const { root: treeRoot, sidebarRail } = useLayoutDesignerState();
+    const layoutRoot = useMemo(() => layoutSlotRegion(treeRoot, sidebarRail), [treeRoot, sidebarRail]);
 
     // Track previous root so slot renames can be detected (path-stable id changes)
     // and migrated explicitly, instead of treating them as delete + add (which

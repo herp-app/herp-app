@@ -38,15 +38,17 @@ import {
     type PageAreaTargets,
 } from '../../../../ui/section/PageAreaTargetContext';
 import _ from 'lodash';
+import CanvasSidebarRail from './CanvasSidebarRail';
 import styles from './LayoutDesignerCanvas.module.css';
 
 /**
  * @file Canvas of the layout designer: the layout tree as droppable regions and draggable
  * elements (regions, tabs, fieldsets, wrappers, fixToTop, page areas, headings, slots — slots
- * render through the consumer's slot renderer). Page areas have two views, switched by the
- * session-only preview toggle: view A shows them inline where they sit in the tree; view B
- * leaves a placeholder in place and portals their frame into a page preview (header media and
- * meta line at the top, rail on the right).
+ * render through the consumer's slot renderer), with the layout's sidebar rail as a column right
+ * of the root (`CanvasSidebarRail`). Page areas have two views, switched by the session-only
+ * preview toggle: view A shows them inline where they sit in the tree; view B leaves a
+ * placeholder in place and portals their frame into a page preview (header media and meta line
+ * at the top).
  */
 
 // ── Slot Render Context (pluggable by consumers) ─────────────────────
@@ -386,13 +388,12 @@ function CanvasPageArea({ data, path }: { data: ILayoutPageAreaData; path: Eleme
 }
 
 /** View B of the canvas: a page preview with the targets of the root page areas (header media
- *  beside a title placeholder and the meta line, the rail right of the main content). */
+ *  beside a title placeholder and the meta line). */
 function CanvasPageFrame({ children, onTargets }: {
     children: React.ReactNode;
     onTargets: {
         setMedia: (el: HTMLDivElement | null) => void;
         setMeta: (el: HTMLDivElement | null) => void;
-        setRail: (el: HTMLDivElement | null) => void;
     };
 }) {
     return (
@@ -403,7 +404,6 @@ function CanvasPageFrame({ children, onTargets }: {
                 <div ref={onTargets.setMeta} className={styles.pageFrameMeta} />
             </div>
             <div className={styles.pageFrameMain}>{children}</div>
-            <div ref={onTargets.setRail} className={styles.pageFrameRail} />
         </div>
     );
 }
@@ -594,7 +594,11 @@ function CanvasElement({ element, path, index }: {
 
 // ── Main Canvas Export ────────────────────────────────────────────────
 
-export default function LayoutDesignerCanvas() {
+export default function LayoutDesignerCanvas({ sidebarRail = true }: {
+    /** Show the layout's sidebar rail beside the root. Off for layouts that are only ever embedded
+     *  (the sub-layout of a document field): they never render a rail. */
+    sidebarRail?: boolean;
+} = {}) {
     const { root, selectedPath, pageAreaPreview } = useLayoutDesignerState();
     const dispatch = useLayoutDesignerDispatch();
 
@@ -604,12 +608,11 @@ export default function LayoutDesignerCanvas() {
     const preview = !!pageAreaPreview && hasPageAreas;
     const [media, setMedia] = useState<HTMLDivElement | null>(null);
     const [meta, setMeta] = useState<HTMLDivElement | null>(null);
-    const [rail, setRail] = useState<HTMLDivElement | null>(null);
     const targets = useMemo<PageAreaTargets>(
-        () => ({ headerMedia: media, headerMeta: meta, rail }),
-        [media, meta, rail],
+        () => ({ headerMedia: media, headerMeta: meta }),
+        [media, meta],
     );
-    const frameTargets = useMemo(() => ({ setMedia, setMeta, setRail }), []);
+    const frameTargets = useMemo(() => ({ setMedia, setMeta }), []);
     // Optional — `LayoutDesigner` is also used standalone (no
     // SelectionProvider). When mounted inside Form/Display designer it
     // clears the field selection on canvas click-away too, so a click
@@ -632,33 +635,40 @@ export default function LayoutDesignerCanvas() {
             onClick={handleCanvasClickAway}
             sx={{ p: 2, height: '100%', overflow: 'auto' }}
         >
-            <Box
-                onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path: ['root'] }); }}
-                sx={{
-                    border: '2px solid',
-                    borderColor: selectedPath?.length === 1 && selectedPath[0] === 'root' ? 'primary.main' : 'divider',
-                    borderRadius: 2,
-                    p: 2,
-                    bgcolor: 'background.default',
-                    minHeight: 200,
-                    cursor: 'pointer',
-                }}
-            >
-                <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
-                    Root ({root.layout}{root.gap ? `, gap: ${root.gap}` : ''})
-                </Typography>
-                {/* Explicit `null` in view A: the designer itself runs inside a tab panel
-                    and page host, whose runtime targets must never receive canvas content. */}
-                <PageAreaTargetProvider value={preview ? targets : null}>
-                    {preview ? (
-                        <CanvasPageFrame onTargets={frameTargets}>
+            {/* The page: the layout root and, right of it, the layout's sidebar rail. */}
+            <div className={styles.page}>
+                <Box
+                    onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path: ['root'] }); }}
+                    sx={{
+                        border: '2px solid',
+                        borderColor: selectedPath?.length === 1 && selectedPath[0] === 'root' ? 'primary.main' : 'divider',
+                        borderRadius: 2,
+                        p: 2,
+                        bgcolor: 'background.default',
+                        minHeight: 200,
+                        cursor: 'pointer',
+                        flex: '1 1 0',
+                        minWidth: 0,
+                    }}
+                >
+                    <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
+                        Root ({root.layout}{root.gap ? `, gap: ${root.gap}` : ''})
+                    </Typography>
+                    {/* Explicit `null` in view A: the designer itself runs inside a tab panel
+                        and page host, whose runtime targets must never receive canvas content. */}
+                    <PageAreaTargetProvider value={preview ? targets : null}>
+                        {preview ? (
+                            <CanvasPageFrame onTargets={frameTargets}>
+                                <DroppableRegion region={root} path={['root']} />
+                            </CanvasPageFrame>
+                        ) : (
                             <DroppableRegion region={root} path={['root']} />
-                        </CanvasPageFrame>
-                    ) : (
-                        <DroppableRegion region={root} path={['root']} />
-                    )}
-                </PageAreaTargetProvider>
-            </Box>
+                        )}
+                    </PageAreaTargetProvider>
+                </Box>
+                {/* The rail's slots render runtime previews: they get no page targets either. */}
+                {sidebarRail && <PageAreaTargetProvider value={null}><CanvasSidebarRail /></PageAreaTargetProvider>}
+            </div>
         </Box>
         </TranslationProvider>
     );

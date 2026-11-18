@@ -34,7 +34,7 @@ describe('normalizeLayoutRoot', () => {
             id: 'root',
             layout: 'stack',
             elements: [
-                { pageArea: { id: 'rail-1', props: { area: 'rail', region: pageAreaRegion } } },
+                { pageArea: { id: 'rail-1', props: { area: 'headerMedia', region: pageAreaRegion } } },
                 { pageArea: { id: 'meta-1', props: { area: 'headerMeta', region: bareRegion('meta-region') } } },
             ],
         };

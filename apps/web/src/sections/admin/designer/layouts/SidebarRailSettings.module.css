@@ -1,0 +1,13 @@
+/**
+ * @file Styles of the sidebar rail settings in the designer sidebar: the caption above the form.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}
+
+.caption {
+    text-transform: uppercase;
+}

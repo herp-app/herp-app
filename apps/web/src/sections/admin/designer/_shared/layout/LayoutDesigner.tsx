@@ -98,6 +98,7 @@ export default function LayoutDesigner({
             <LayoutDesignerProvider
                 key={hid ?? '__new'}
                 root={initial?.root ?? EMPTY_ROOT}
+                sidebarRail={initial?.sidebarRail}
                 name={initial?.name ?? ''}
                 label={initial?.label ?? ''}
                 bundle={initial?.bundle ?? ''}
@@ -193,7 +194,7 @@ function DesignerDndShellInner({ children }: { children: React.ReactNode }) {
  * schema toggles do not trigger pushes (deps list intentionally excludes them).
  */
 export function LayoutDesignerSync({ isNew, initialHid }: { isNew: boolean; initialHid?: string }) {
-    const { root, name, label, bundle } = useLayoutDesignerState();
+    const { root, sidebarRail, name, label, bundle } = useLayoutDesignerState();
     const { pushChange } = useDesignerSave();
     const tempHidRef = useRef<TempHid>(
         (isNew ? newTempHid('layout') : '') as TempHid,
@@ -209,13 +210,14 @@ export function LayoutDesignerSync({ isNew, initialHid }: { isNew: boolean; init
         // it required and a missing key here would silently slip through
         // the API's update-mode validation only to be rejected by the
         // create-mode validation when the yml is re-loaded on app restart.
-        const data = { root: normalizeLayoutRoot(root), name, label, bundle };
+        // The sidebar rail travels whenever the layout has one (an update keeps an omitted key).
+        const data = { root: normalizeLayoutRoot(root), name, label, bundle, ...(sidebarRail ? { sidebarRail } : {}) };
         if (isNew) {
             pushChange({ type: 'layout', op: { kind: 'create', tempHid: tempHidRef.current, data } });
         } else if (initialHid) {
             pushChange({ type: 'layout', op: { kind: 'update', hid: initialHid, data } });
         }
-    }, [root, name, label, bundle, isNew, initialHid, pushChange]);
+    }, [root, sidebarRail, name, label, bundle, isNew, initialHid, pushChange]);
 
     return null;
 }

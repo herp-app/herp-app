@@ -10,7 +10,7 @@ import {
 /**
  * @file Header toggle of the designer canvas between the two views of the page areas: view A
  * shows them inline where they sit in the layout tree (for editing), view B previews them at
- * their page position (rail on the right, header areas at the top). Session only — never saved
+ * their page position (the header areas at the top). Session only — never saved
  * in the config. Shown only while the layout root holds a page area.
  */
 export function PageAreaPreviewToggle() {

@@ -600,57 +600,12 @@ function nonEmptyString(value: unknown): string | undefined {
 }
 
 /**
- * Settings of a page area. The area itself is fixed by the palette item it came from (shown
- * read-only); `label` and `icon` (from `/layouts/element-schemas` → `pageArea`) apply to the rail
- * only, which will show them in its chrome. The nested region is preserved on each change.
+ * Settings of a page area: the area itself, fixed by the palette item it came from (shown
+ * read-only). The header areas have no further settings.
  */
-function PageAreaSettings({ data, path }: { data: ILayoutPageAreaData; path: ElementPath }) {
-    const dispatch = useLayoutDesignerDispatch();
-    const actionRef = useRef<FormActionRef>(null);
-    const { data: elementSchemas } = useConfiguration<{ pageArea: ISchema }>('/layouts/element-schemas');
-    const { area, label, icon } = data.props;
-
-    const initialValues = useMemo<IValues>(() => ({
-        _hid: '__PageAreaSettings__' as unknown as IValues['_hid'],
-        ...(label !== undefined ? { label } : {}),
-        ...(icon !== undefined ? { icon } : {}),
-    } as unknown as IValues), [label, icon]);
-
-    return (
-        <>
-            <Chip label={`Area: ${PAGE_AREA_LABELS[area] ?? area}`} size="small" variant="outlined" />
-            {area === 'rail' && elementSchemas?.pageArea && (
-                <Form
-                    hid={'pageAreaSettings'}
-                    name="pageAreaSettings"
-                    schema={elementSchemas.pageArea}
-                    values={initialValues}
-                    actionRef={actionRef}
-                    publishContext={false}
-                    onChange={(next) => {
-                        const { label: _label, icon: _icon, ...kept } = data.props;
-                        const nextLabel = nonEmptyString(next.label);
-                        const nextIcon = nonEmptyString(next.icon);
-                        dispatch({
-                            type: 'ELEMENT_UPDATE',
-                            path,
-                            // area and region stay out of the settings schema → preserved via `kept`.
-                            element: {
-                                pageArea: {
-                                    ...data,
-                                    props: {
-                                        ...kept,
-                                        ...(nextLabel !== undefined ? { label: nextLabel } : {}),
-                                        ...(nextIcon !== undefined ? { icon: nextIcon } : {}),
-                                    },
-                                },
-                            },
-                        });
-                    }}
-                />
-            )}
-        </>
-    );
+function PageAreaSettings({ data }: { data: ILayoutPageAreaData }) {
+    const { area } = data.props;
+    return <Chip label={`Area: ${PAGE_AREA_LABELS[area] ?? area}`} size="small" variant="outlined" />;
 }
 
 // ── Node visibility (structural conditional visibility) ───────────────
@@ -754,7 +709,7 @@ export default function LayoutDesignerElementSettings() {
             {elementKey === 'tabs' && <TabsSettings data={elementData} path={selectedPath} />}
             {elementKey === 'fieldset' && <FieldsetSettings data={elementData} path={selectedPath} />}
             {elementKey === 'wrapper' && <WrapperSettings data={elementData} path={selectedPath} />}
-            {elementKey === 'pageArea' && <PageAreaSettings data={elementData} path={selectedPath} />}
+            {elementKey === 'pageArea' && <PageAreaSettings data={elementData} />}
 
             {/* Region settings for container elements */}
             {elementKey === 'region' && (

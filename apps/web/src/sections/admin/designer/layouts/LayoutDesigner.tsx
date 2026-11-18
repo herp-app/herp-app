@@ -1,4 +1,4 @@
-import type { ILayoutRegion, ISchema, PageAreaKind } from 'herp-types';
+import type { ILayoutRegion, ILayoutSidebarRail, ISchema, PageAreaKind } from 'herp-types';
 import { useCallback, useRef, useState } from 'react';
 import {
     DndContext,
@@ -73,6 +73,7 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
         bundle: string;
         template?: boolean;
         root: ILayoutRegion;
+        sidebarRail?: ILayoutSidebarRail;
     }>(contentId ? `/layouts/${contentId}` : undefined);
 
     const { data: schemaResponse } = useConfiguration<{ schema: ISchema }>('/layouts/schema');
@@ -129,6 +130,7 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
             <LayoutDesignerProvider
                 key={reloadKey}
                 root={layoutData.root}
+                sidebarRail={layoutData.sidebarRail}
                 name={layoutData.name}
                 label={layoutData.label}
                 bundle={layoutData.bundle}

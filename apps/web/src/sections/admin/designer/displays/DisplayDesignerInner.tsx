@@ -19,6 +19,7 @@ import {
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
+import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { newPlacementId } from '../_shared/layout/placementId';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
@@ -194,6 +195,9 @@ export function DisplayDesignerInner({
             name: `${display.name}Layout`,
             label: `${display.label} Layout`,
             root: seedRoot,
+            // An own layout of a record page starts with the sidebar rail switched on: the
+            // template's rail, or the default one (activity section).
+            sidebarRail: forkSidebarRail(chosenLayoutRef.current?.sidebarRail, seedRoot, true),
             template: false,
         } as unknown as ILayout;
         pushChange({
