@@ -157,6 +157,9 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     borderRadius: 1,
                     bgcolor: 'background.paper',
                     '--baseBg': 'transparent',
+                    // The editor paints its selects and popups in a fixed white `--basePageBg`, also in
+                    // dark mode: the kit's colour of floating surfaces follows the theme.
+                    '--basePageBg': 'var(--herp-color-surface-raised)',
                     '& .mdxeditor-toolbar': {
                         backgroundColor: 'background.default',
                         borderBottom: 1,
