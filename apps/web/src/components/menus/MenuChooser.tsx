@@ -293,7 +293,7 @@ function PersonaSection({
                 }}
             >
                 {persona.icon && <Icon>{persona.icon}</Icon>}
-                <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                <Typography variant="caption" sx={{ fontWeight: 500 }}>
                     <T>{persona.label}</T>
                 </Typography>
             </Box>

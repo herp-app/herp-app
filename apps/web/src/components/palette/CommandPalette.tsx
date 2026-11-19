@@ -282,10 +282,10 @@ export default function CommandPalette() {
                                 sx={{
                                     bgcolor: (theme) => theme.palette.mode === "dark" ? "rgba(0,0,0,0.28)" : theme.palette.grey[200],
                                     lineHeight: "30px",
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                    textTransform: "uppercase",
-                                    letterSpacing: 0.6,
+                                    // The kit label style (12px, 500), sentence case.
+                                    fontSize: "var(--herp-text-label-size)",
+                                    fontWeight: "var(--herp-text-label-weight)",
+                                    letterSpacing: "var(--herp-text-label-letter-spacing)",
                                     color: "text.secondary",
                                 }}
                             ><T>{group}</T></ListSubheader>,

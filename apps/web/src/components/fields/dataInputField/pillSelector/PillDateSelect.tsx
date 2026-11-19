@@ -60,7 +60,7 @@ export default function PillDateSelect(props: PillSelectorProps) {
                 <TreeItem
                     key={group}
                     nodeId={group}
-                    label={<Typography variant="body2" sx={{ fontWeight: 600 }}>{group}</Typography>}
+                    label={<Typography variant="body2" sx={{ fontWeight: 500 }}>{group}</Typography>}
                 >
                     {filtered.filter(o => o.group === group).map(({ label, type }) => (
                         <TreeItem

@@ -167,7 +167,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                     <li key={params.key}>
                         <Typography
                             variant="caption"
-                            sx={{ px: 2, py: 0.5, color: 'text.secondary', fontWeight: 600, display: 'block' }}
+                            sx={{ px: 2, py: 0.5, color: 'text.secondary', fontWeight: 500, display: 'block' }}
                         >
                             {params.group ? <ReferenceTypeLabel type={params.group} /> : null}
                         </Typography>
