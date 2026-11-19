@@ -1,5 +1,5 @@
 import React from "react";
-import { Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSwitchItem, Tooltip } from "herp-ui";
+import { Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSegmentedItem, MenuSwitchItem, Tooltip } from "herp-ui";
 import Logout from "./Logout";
 import T, { useT } from "../../components/translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -13,12 +13,14 @@ import {
     markBrowserNotificationsPrompted,
     requestBrowserNotificationPermission,
 } from "../notifications/browserNotifications";
-import { setColorModePreference, useThemeDetector } from "../../utils/useThemeDetector";
+import { setColorModePreference, useColorModePreference, type ColorModePreference } from "../../utils/useThemeDetector";
 
 /**
  * @file The user menu in the app bar on herp-ui (IconButton, Tooltip, Menu): account, connect phone,
- * logs, the dark mode and browser notifications switches (MenuSwitchItem: the row toggles, the menu
- * stays open) and sign out. Dark mode is the person's own choice, kept per browser (useThemeDetector). The inbox (tasks and notifications) sits before it, in the app bar.
+ * logs, the appearance (MenuSegmentedItem: light, dark or system, the default that follows the
+ * operating system), the browser notifications switch (MenuSwitchItem) and sign out. Both keep the
+ * menu open. The appearance is the person's own choice, kept per browser (useThemeDetector). The
+ * inbox (tasks and notifications) sits before it, in the app bar.
  */
 
 const UserMenu = () => {
@@ -30,7 +32,7 @@ const UserMenu = () => {
     const { goCustom } = useTabNavigate();
     const browserEnabled = useAtomValue(browserNotificationsEnabledAtom);
     const setBrowserEnabled = useSetAtom(browserNotificationsEnabledAtom);
-    const darkMode = useThemeDetector();
+    const colorMode = useColorModePreference();
 
     // Toggle native OS notifications. Enabling requests permission (this click is
     // the required user gesture); also marks the one-time prompt as answered.
@@ -82,10 +84,17 @@ const UserMenu = () => {
             <ListItemIcon><Icon name="receipt_long" size="md" /></ListItemIcon>
             <ListItemText><T>Logs</T></ListItemText>
           </MenuItem>
-          <MenuSwitchItem checked={darkMode} onCheckedChange={(on) => setColorModePreference(on ? "dark" : "light")}>
-            <ListItemIcon><Icon name="dark_mode" size="md" /></ListItemIcon>
-            <ListItemText><T>Dark mode</T></ListItemText>
-          </MenuSwitchItem>
+          <MenuSegmentedItem<ColorModePreference>
+            icon="brightness_medium"
+            label={t("Appearance")}
+            value={colorMode}
+            onValueChange={setColorModePreference}
+            options={[
+                { value: "light", icon: "light_mode", label: t("Light") },
+                { value: "dark", icon: "dark_mode", label: t("Dark") },
+                { value: "system", icon: "desktop_windows", label: t("System") },
+            ]}
+          />
           {browserNotificationsSupported() && (
             <MenuSwitchItem checked={browserEnabled} onCheckedChange={() => { void toggleBrowserNotifications(); }}>
               <ListItemIcon><Icon name="notifications_active" size="md" /></ListItemIcon>
