@@ -2,17 +2,17 @@ import type { IUser, DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidget
 // MUI AvatarGroup until UserAvatar renders the herp-ui Avatar (its children are MUI Avatars).
 import { AvatarGroup } from '@mui/material';
 import { Skeleton } from 'herp-ui';
-
-/**
- * @file Display widget of a multiple user reference: the users' avatars in a group (at most
- * `maxAvatars`), a herp-ui Skeleton while they load.
- */
 import { useEffect, useState } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import UserAvatar from '../../../user/UserAvatar';
 import { isOfType } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Display widget of a multiple user reference: the users' avatars in a group (at most
+ * `maxAvatars`), a herp-ui Skeleton while they load.
+ */
 
 interface IFieldReferenceUsersWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;

@@ -6,6 +6,13 @@ import type { IFieldDateOnly, IFieldsInputWidgetProps, IFieldWidget, IFormState,
 
 import FieldDateOnlyDefault, { toDateOnly, toLocalDate } from './FieldDateOnlyDefault';
 
+/**
+ * @file Specs of the date-only input: the day helpers round-trip a local day, and the widget shows
+ * the stored day in its segments, keeps a half-typed date to itself, commits the day once the year
+ * is complete, clears the value when every segment is deleted, and shows the stored day again on
+ * leaving the field with a half-typed date.
+ */
+
 vi.mock('../../../translation/Translation', () => ({
     default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     t: (input: string) => input,
