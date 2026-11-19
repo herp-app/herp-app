@@ -7,6 +7,8 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import SidebarRight from '../../../../../ui/SidebarRight';
 import {
     LayoutDesignerProvider,
+    LayoutDesignerEditableContext,
+    useLayoutDesignerEditable,
     useLayoutDesignerState,
     ELEMENT_TYPE_LABELS,
     type LayoutElementType,
@@ -26,9 +28,13 @@ import type { ElementPlacerDndExtension } from './ElementPlacer';
 export { LayoutDesignerCanvas, LayoutDesignerBottomBar };
 export { LayoutDesignerPaletteSidebar as LayoutDesignerPalette };
 export { LayoutDesignerSidebar as LayoutDesignerSettings };
+// The editable mode lives in LayoutDesignerContext (a leaf); re-exported for the designer editors.
+export { useLayoutDesignerEditable };
 
 /**
- * New-architecture LayoutDesigner.
+ * @file The layout designer shell: loads the layout and its schema, provides the designer state,
+ * the editable mode and one DnD world for layout and placer drags, and mirrors the layout into the
+ * outer DesignerSave.
  *
  * Composition:
  *   <LayoutDesignerProvider>
@@ -111,15 +117,6 @@ export default function LayoutDesigner({
             </LayoutDesignerProvider>
         </LayoutDesignerEditableContext.Provider>
     );
-}
-
-// Editable mode is read by descendants (palette, sync, drop handlers) via
-// context — saves threading a prop through every level.
-const LayoutDesignerEditableContext = React.createContext<boolean>(true);
-
-/** Whether the surrounding `<LayoutDesigner>` allows structural edits. */
-export function useLayoutDesignerEditable(): boolean {
-    return React.useContext(LayoutDesignerEditableContext);
 }
 
 // ── DnD shell ─────────────────────────────────────────────────────────

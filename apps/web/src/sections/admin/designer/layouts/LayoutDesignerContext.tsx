@@ -3,7 +3,6 @@ import { canPlacePageArea } from 'herp-types/utils';
 import React, { useContext, useEffect, useMemo } from 'react';
 import { produce } from 'immer';
 import _ from 'lodash';
-import { buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
 import { createScopedReducerStore } from '../_shared/history/createScopedReducerStore';
 import { useHistory } from '../_shared/history/HistoryProvider';
 
@@ -11,8 +10,9 @@ import { useHistory } from '../_shared/history/HistoryProvider';
  * @file State of the layout designer: the layout tree and the layout's sidebar rail, its reducer
  * (element add / move / update, with the page-area guard — a `pageArea` only directly in the root,
  * each area once — and the sidebar rail update), the
- * session-only UI flags (selection, advanced mode, page-area preview), the history bridge, and the
- * tree helpers every designer walker shares (ids, default elements, type labels).
+ * session-only UI flags (selection, advanced mode, page-area preview), the history bridge, the
+ * editable-mode context of the designer shell, and the tree helpers every designer walker shares
+ * (ids, default elements, type labels).
  */
 
 // ── Types ─────────────────────────────────────────────────────────────
@@ -66,13 +66,6 @@ export type LayoutDesignerAction =
 export const NON_HISTORY_ACTIONS = new Set<LayoutDesignerAction['type']>([
     'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'TOGGLE_PAGE_AREA_PREVIEW', 'UNDO', 'REDO',
 ]);
-
-// Fields preserved from current state when undoing/redoing
-const PRESERVE_ON_UNDO_REDO: (keyof ILayoutDesignerState)[] = [
-    'selectedPath',
-    'layoutSchema',
-    'pageAreaPreview',
-];
 
 // Coalescing: repeated UPDATE actions on the same target merge into the last history entry,
 // so text-field edits + rapid slider tweaks don't flood the undo stack.
@@ -286,25 +279,6 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
     });
 };
 
-// ── History ───────────────────────────────────────────────────────────
-// Re-export IHistoryState shape for consumers that still import it here
-// (ElementPlacer / FormDesigner — migrated later in this phase). The shared
-// type from utils/jotai has additional optional coalesce fields but is
-// structurally compatible.
-
-export type IHistoryState<S> = IHistoryStateShared<S>;
-
-export const MAX_HISTORY = 50;
-
-/** Legacy history reducer, exported for ElementPlacer/FormDesigner which still wrap it.
- *  After those are migrated to createHistoryAtomStore this can be removed. */
-export const historyReducer = buildHistoryReducer<ILayoutDesignerState, LayoutDesignerAction>({
-    innerReducer,
-    nonHistoryActions: NON_HISTORY_ACTIONS,
-    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
-    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
-});
-
 // ── Contexts (embeddable API) ────────────────────────────────────────
 //
 // Uses use-context-selector's createContext for state (enables fine-grained
@@ -333,6 +307,16 @@ export const LayoutDispatchContext = React.createContext<(action: LayoutDesigner
 
 const useLayoutDesignerState = (): ILayoutDesignerContextState => useContext(LayoutStateContext);
 const useLayoutDesignerDispatch = () => useContext(LayoutDispatchContext);
+
+// Editable mode: the `<LayoutDesigner>` shell provides it, descendants (palette, sync, drop
+// handlers, the canvas rail) read it. It lives here, in a leaf module, so the canvas does not
+// import the shell (that closed an import cycle through ElementPlacer).
+export const LayoutDesignerEditableContext = React.createContext<boolean>(true);
+
+/** Whether the surrounding `<LayoutDesigner>` allows structural edits. */
+export function useLayoutDesignerEditable(): boolean {
+    return useContext(LayoutDesignerEditableContext);
+}
 
 // ── Standalone Store + Provider ──────────────────────────────────────
 //

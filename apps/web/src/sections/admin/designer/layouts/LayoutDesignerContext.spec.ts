@@ -6,12 +6,10 @@ import {
     canPlaceElement,
     collectExistingIds,
     createDefaultElement,
-    historyReducer,
     innerReducer,
     normalizeLayoutCollapse,
     rootPageAreaKinds,
     type ILayoutDesignerState,
-    type IHistoryState,
 } from './LayoutDesignerContext';
 
 /**
@@ -21,7 +19,7 @@ import {
  * grid columns, and the id / collapse walkers reach the content of page areas.
  */
 
-const rail = (id: string, elements: ILayoutElement[] = []): ILayoutElement => ({
+const media = (id: string, elements: ILayoutElement[] = []): ILayoutElement => ({
     pageArea: { id, props: { area: 'headerMedia', region: { id: `${id}-region`, layout: 'stack', elements } } },
 });
 
@@ -43,7 +41,7 @@ describe('LayoutDesignerContext page areas', () => {
     describe('ELEMENT_ADD guard', () => {
         it('adds a page area directly to the root', () => {
             const state = stateOf(rootOf([{ slot: { id: 'main' } }]));
-            const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: rail('rail-1'), index: 0 });
+            const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: media('media-1'), index: 0 });
             expect(rootPageAreaKinds(next.root)).toEqual(new Set(['headerMedia']));
         });
 
@@ -52,25 +50,25 @@ describe('LayoutDesignerContext page areas', () => {
             const next = innerReducer(state, {
                 type: 'ELEMENT_ADD',
                 parentPath: ['root', 'elements', 0, 'fieldset', 'props', 'region'],
-                element: rail('rail-1'),
+                element: media('media-1'),
             });
             expect(next).toBe(state);
         });
 
         it('refuses a second page area of the same area', () => {
-            const state = stateOf(rootOf([rail('rail-1')]));
-            const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: rail('rail-2') });
+            const state = stateOf(rootOf([media('media-1')]));
+            const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: media('media-2') });
             expect(next).toBe(state);
         });
 
         it('allows a page area of another area next to an existing one', () => {
-            const state = stateOf(rootOf([rail('rail-1')]));
+            const state = stateOf(rootOf([media('media-1')]));
             const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: headerMeta('meta-1') });
             expect(rootPageAreaKinds(next.root)).toEqual(new Set(['headerMedia', 'headerMeta']));
         });
 
         it('lets any element into a page area region', () => {
-            const state = stateOf(rootOf([rail('rail-1')]));
+            const state = stateOf(rootOf([media('media-1')]));
             const next = innerReducer(state, {
                 type: 'ELEMENT_ADD',
                 parentPath: ['root', 'elements', 0, 'pageArea', 'props', 'region'],
@@ -83,13 +81,13 @@ describe('LayoutDesignerContext page areas', () => {
 
     describe('ELEMENT_MOVE guard', () => {
         it('moves a page area within the root', () => {
-            const state = stateOf(rootOf([{ slot: { id: 'main' } }, rail('rail-1')]));
+            const state = stateOf(rootOf([{ slot: { id: 'main' } }, media('media-1')]));
             const next = innerReducer(state, { type: 'ELEMENT_MOVE', fromPath: ['root', 'elements', 1], toParentPath: ['root'], toIndex: 0 });
             expect(next.root.elements.map((el) => Object.keys(el)[0])).toEqual(['pageArea', 'slot']);
         });
 
         it('refuses moving a page area into a nested region', () => {
-            const state = stateOf(rootOf([fieldset('fs-1'), rail('rail-1')]));
+            const state = stateOf(rootOf([fieldset('fs-1'), media('media-1')]));
             const next = innerReducer(state, {
                 type: 'ELEMENT_MOVE',
                 fromPath: ['root', 'elements', 1],
@@ -100,7 +98,7 @@ describe('LayoutDesignerContext page areas', () => {
         });
 
         it('moves ordinary elements out of a page area', () => {
-            const state = stateOf(rootOf([rail('rail-1', [{ slot: { id: 'side' } }])]));
+            const state = stateOf(rootOf([media('media-1', [{ slot: { id: 'side' } }])]));
             const next = innerReducer(state, {
                 type: 'ELEMENT_MOVE',
                 fromPath: ['root', 'elements', 0, 'pageArea', 'props', 'region', 'elements', 0],
@@ -112,14 +110,14 @@ describe('LayoutDesignerContext page areas', () => {
     });
 
     it('canPlaceElement only restricts page areas', () => {
-        const root = rootOf([rail('rail-1'), fieldset('fs-1')]);
+        const root = rootOf([media('media-1'), fieldset('fs-1')]);
         const nested = ['root', 'elements', 1, 'fieldset', 'props', 'region'];
         expect(canPlaceElement(root, fieldset('fs-2'), nested)).toBe(true);
         expect(canPlaceElement(root, headerMeta('meta-1'), nested)).toBe(false);
         expect(canPlaceElement(root, headerMeta('meta-1'), ['root'])).toBe(true);
-        expect(canPlaceElement(root, rail('rail-2'), ['root'])).toBe(false);
+        expect(canPlaceElement(root, media('media-2'), ['root'])).toBe(false);
         // The moved page area does not block itself.
-        expect(canPlaceElement(root, rail('rail-1'), ['root'], ['root', 'elements', 0])).toBe(true);
+        expect(canPlaceElement(root, media('media-1'), ['root'], ['root', 'elements', 0])).toBe(true);
     });
 
     describe('page-area preview toggle', () => {
@@ -127,37 +125,32 @@ describe('LayoutDesignerContext page areas', () => {
             expect(NON_HISTORY_ACTIONS.has('TOGGLE_PAGE_AREA_PREVIEW')).toBe(true);
         });
 
-        it('flips the session flag without a history entry and survives undo', () => {
-            const initial: IHistoryState<ILayoutDesignerState> = { past: [], present: stateOf(rootOf([rail('rail-1')])), future: [] };
-            const toggled = historyReducer(initial, { type: 'TOGGLE_PAGE_AREA_PREVIEW' });
-            expect(toggled.present.pageAreaPreview).toBe(true);
-            expect(toggled.past).toHaveLength(0);
-
-            const edited = historyReducer(toggled, { type: 'ELEMENT_ADD', parentPath: ['root'], element: { slot: { id: 'main' } } });
-            expect(edited.past).toHaveLength(1);
-            const undone = historyReducer(edited, { type: 'UNDO' });
-            expect(undone.present.root.elements).toHaveLength(1);
-            expect(undone.present.pageAreaPreview).toBe(true);
+        // That it survives the central undo is covered in ElementPlacer.spec.
+        it('flips the session flag', () => {
+            const state = stateOf(rootOf([media('media-1')]));
+            const toggled = innerReducer(state, { type: 'TOGGLE_PAGE_AREA_PREVIEW' });
+            expect(toggled.pageAreaPreview).toBe(true);
+            expect(innerReducer(toggled, { type: 'TOGGLE_PAGE_AREA_PREVIEW' }).pageAreaPreview).toBe(false);
         });
     });
 
     it('adjustGridColumns does not count root page areas as columns', () => {
         const state = stateOf(rootOf([{ slot: { id: 'a' } }, { slot: { id: 'b' } }], { layout: 'grid', columns: [{ span: 12 }] }));
-        const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: rail('rail-1') });
+        const next = innerReducer(state, { type: 'ELEMENT_ADD', parentPath: ['root'], element: media('media-1') });
         expect(next.root.columns).toEqual([{ span: 6 }, { span: 6 }]);
 
-        const draft = { root: rootOf([rail('rail-1'), { slot: { id: 'a' } }], { layout: 'grid', columns: [{ span: 6 }, { span: 6 }] }) };
+        const draft = { root: rootOf([media('media-1'), { slot: { id: 'a' } }], { layout: 'grid', columns: [{ span: 6 }, { span: 6 }] }) };
         adjustGridColumns(draft, ['root']);
         expect(draft.root.columns).toEqual([{ span: 12 }]);
     });
 
     it('collectExistingIds walks into page areas', () => {
-        const ids = collectExistingIds(rootOf([rail('rail-1', [{ slot: { id: 'side' } }])]));
-        expect(ids).toEqual(new Set(['root', 'rail-1', 'rail-1-region', 'side']));
+        const ids = collectExistingIds(rootOf([media('media-1', [{ slot: { id: 'side' } }])]));
+        expect(ids).toEqual(new Set(['root', 'media-1', 'media-1-region', 'side']));
     });
 
     it('createDefaultElement builds a page area of the requested area with collision-free ids', () => {
-        const root = rootOf([rail('pageArea-1')]);
+        const root = rootOf([media('pageArea-1')]);
         const element = createDefaultElement('pageArea', { pageArea: 'headerMedia', root });
         expect(element).toEqual({
             pageArea: {
@@ -171,7 +164,7 @@ describe('LayoutDesignerContext page areas', () => {
         const collapse: ILayoutElement = {
             collapse: { id: 'c-1', props: { title: 'More', region: { id: 'c-1-region', layout: 'stack', elements: [] } } },
         };
-        const normalized = normalizeLayoutCollapse(rootOf([rail('rail-1', [collapse])]));
+        const normalized = normalizeLayoutCollapse(rootOf([media('media-1', [collapse])]));
         const area = normalized.elements[0];
         expect('pageArea' in area && Object.keys(area.pageArea.props.region.elements[0])).toEqual(['fieldset']);
     });

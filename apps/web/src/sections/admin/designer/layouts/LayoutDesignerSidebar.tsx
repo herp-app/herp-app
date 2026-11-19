@@ -1,4 +1,4 @@
-import type { ISchema, IValues, PageAreaKind } from 'herp-types';
+import type { HerpId, ISchema, IValues, PageAreaKind } from 'herp-types';
 import { useCallback, useMemo, useRef } from 'react';
 import { Box, Divider, Typography, IconButton, Tooltip } from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
@@ -63,7 +63,7 @@ export const PALETTE_ITEMS: IPaletteItem[] = [
 
 export { type IPaletteItem };
 
-/** Stable React key of a palette item (two region items and three page-area items share a type). */
+/** Stable React key of a palette item (two region items and two page-area items share a type). */
 export function paletteItemKey(item: IPaletteItem): string {
     return `${item.type}-${item.regionLayout ?? item.pageArea ?? ''}`;
 }
@@ -115,7 +115,7 @@ export function PaletteItem({ item }: { item: IPaletteItem }) {
 
     if (!placed) return card;
     return (
-        <Tooltip title="Already placed" placement="right">
+        <Tooltip title={<T>Already placed</T>} placement="right">
             <div className={styles.placed} aria-disabled="true">{card}</div>
         </Tooltip>
     );
@@ -162,7 +162,7 @@ export function LayoutDesignerPaletteSidebar() {
 
 // ── General Layout Settings (shown when no element selected) ─────────
 
-function LayoutDesignerGeneralSettings() {
+function LayoutDesignerGeneralSettings({ sidebarRail }: { sidebarRail: boolean }) {
     const { name, label, bundle, _hid, layoutSchema } = useLayoutDesignerState();
     const dispatch = useLayoutDesignerDispatch();
     const actionRef = useRef<FormActionRef>(null);
@@ -204,24 +204,31 @@ function LayoutDesignerGeneralSettings() {
             <Form
                 schema={schemaForForm}
                 name="layoutGeneralSettings"
-                hid={_hid as any}
+                hid={(_hid ?? '') as HerpId}
                 values={values}
                 onChange={handleChange}
                 actionRef={actionRef}
             />
-            <Divider sx={{ my: 2 }} />
-            <SidebarRailSettings />
+            {sidebarRail && <>
+                <Divider sx={{ my: 2 }} />
+                <SidebarRailSettings />
+            </>}
         </Box>
     );
 }
 
 // ── Right Sidebar: Element Settings ──────────────────────────────────
 
-export default function LayoutDesignerSidebar() {
+/**
+ * The settings of the selected element, or the layout's settings when nothing is selected.
+ * `sidebarRail={false}` for a layout whose canvas draws no rail (an embedded document layout):
+ * its settings then leave the rail out.
+ */
+export default function LayoutDesignerSidebar({ sidebarRail = true }: { sidebarRail?: boolean } = {}) {
     const { selectedPath } = useLayoutDesignerState();
 
     if (!selectedPath) {
-        return <LayoutDesignerGeneralSettings />;
+        return <LayoutDesignerGeneralSettings sidebarRail={sidebarRail} />;
     }
     // The rail selected on the canvas: its settings (also in the form, display and dashboard designers).
     if (isSidebarRailPath(selectedPath)) {

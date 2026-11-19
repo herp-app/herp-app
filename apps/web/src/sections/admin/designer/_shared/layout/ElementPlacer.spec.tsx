@@ -61,28 +61,28 @@ const ROOT_THREE_WITH_INSERT: ILayoutRegion = {
     ],
 };
 
-/** A rail page area holding slot `side`, after the `main` slot. */
-const ROOT_WITH_RAIL: ILayoutRegion = {
+/** A header media page area holding slot `side`, after the `main` slot. */
+const ROOT_WITH_MEDIA: ILayoutRegion = {
     id: 'root',
     layout: 'stack',
     elements: [
         { slot: { id: 'main' } },
-        { pageArea: { id: 'rail-1', props: { area: 'headerMedia', region: { id: 'rail-region', layout: 'stack', elements: [{ slot: { id: 'side' } }] } } } },
+        { pageArea: { id: 'media-1', props: { area: 'headerMedia', region: { id: 'media-region', layout: 'stack', elements: [{ slot: { id: 'side' } }] } } } },
     ],
 };
 
-/** The same layout with the rail moved before `main` (the `side` slot's path shifts). */
-const ROOT_WITH_RAIL_FIRST: ILayoutRegion = {
-    ...ROOT_WITH_RAIL,
-    elements: [ROOT_WITH_RAIL.elements[1], ROOT_WITH_RAIL.elements[0]],
+/** The same layout with the header media moved before `main` (the `side` slot's path shifts). */
+const ROOT_WITH_MEDIA_FIRST: ILayoutRegion = {
+    ...ROOT_WITH_MEDIA,
+    elements: [ROOT_WITH_MEDIA.elements[1], ROOT_WITH_MEDIA.elements[0]],
 };
 
-/** The same layout with the slot inside the rail renamed `side` → `aside`. */
-const ROOT_WITH_RAIL_RENAMED: ILayoutRegion = {
-    ...ROOT_WITH_RAIL,
+/** The same layout with the slot inside the header media renamed `side` → `aside`. */
+const ROOT_WITH_MEDIA_RENAMED: ILayoutRegion = {
+    ...ROOT_WITH_MEDIA,
     elements: [
-        ROOT_WITH_RAIL.elements[0],
-        { pageArea: { id: 'rail-1', props: { area: 'headerMedia', region: { id: 'rail-region', layout: 'stack', elements: [{ slot: { id: 'aside' } }] } } } },
+        ROOT_WITH_MEDIA.elements[0],
+        { pageArea: { id: 'media-1', props: { area: 'headerMedia', region: { id: 'media-region', layout: 'stack', elements: [{ slot: { id: 'aside' } }] } } } },
     ],
 };
 
@@ -179,13 +179,13 @@ describe('ElementPlacer', () => {
     });
 
     it('a slot inside a page area keeps its placements when the page area moves', () => {
-        const { placerDispatch, layoutDispatch, getState } = setup(ROOT_WITH_RAIL);
+        const { placerDispatch, layoutDispatch, getState } = setup(ROOT_WITH_MEDIA);
         placerDispatch({ type: 'PLACED_SET', element: { id: 'e1', label: 'A' } });
         placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'side', elementId: 'e1' });
 
         // REMAP_SLOTS must find `side` inside the page area; a walker without the
         // pageArea branch would drop it onto `main` (the last slot it sees).
-        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_WITH_RAIL_FIRST });
+        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_WITH_MEDIA_FIRST });
 
         const s = getState();
         expect(s.slotAssignments.side).toEqual(['e1']);
@@ -193,11 +193,11 @@ describe('ElementPlacer', () => {
     });
 
     it('renaming a slot inside a page area moves its placements to the new id', () => {
-        const { placerDispatch, layoutDispatch, getState } = setup(ROOT_WITH_RAIL);
+        const { placerDispatch, layoutDispatch, getState } = setup(ROOT_WITH_MEDIA);
         placerDispatch({ type: 'PLACED_SET', element: { id: 'e1', label: 'A' } });
         placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'side', elementId: 'e1' });
 
-        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_WITH_RAIL_RENAMED });
+        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_WITH_MEDIA_RENAMED });
 
         const s = getState();
         expect(s.slotAssignments.aside).toEqual(['e1']);
@@ -205,7 +205,7 @@ describe('ElementPlacer', () => {
     });
 
     it('the page-area preview flag is session state: no history entry, kept on undo', () => {
-        const { layoutDispatch, getLayoutState, undo } = setup(ROOT_WITH_RAIL);
+        const { layoutDispatch, getLayoutState, undo } = setup(ROOT_WITH_MEDIA);
         layoutDispatch({ type: 'TOGGLE_PAGE_AREA_PREVIEW' });
         expect(getLayoutState().pageAreaPreview).toBe(true);
 

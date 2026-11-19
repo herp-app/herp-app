@@ -5,10 +5,11 @@ import {
     isSidebarRailPath,
     SIDEBAR_RAIL_PATH,
     useLayoutDesignerDispatch,
+    useLayoutDesignerEditable,
     useLayoutDesignerState,
 } from './LayoutDesignerContext';
 import { CanvasSlotContext } from './LayoutDesignerCanvas';
-import { useLayoutDesignerEditable } from '../_shared/layout/LayoutDesigner';
+import { useT } from '../../../../components/translation/Translation';
 import styles from './CanvasSidebarRail.module.css';
 
 /**
@@ -24,6 +25,7 @@ export default function CanvasSidebarRail(): ReactElement | null {
     const dispatch = useLayoutDesignerDispatch();
     const slotRenderer = useContext(CanvasSlotContext);
     const editable = useLayoutDesignerEditable();
+    const t = useT();
     const enabled = sidebarRail?.enabled === true;
     const selected = isSidebarRailPath(selectedPath);
     const select = editable
@@ -40,7 +42,7 @@ export default function CanvasSidebarRail(): ReactElement | null {
                 onClick={select}
             >
                 <Icon name="view_sidebar" size="sm" />
-                <span className={styles.offLabel}>Sidebar rail · off</span>
+                <span className={styles.offLabel}>{t('Sidebar rail · off')}</span>
             </button>
         );
     }
@@ -49,15 +51,15 @@ export default function CanvasSidebarRail(): ReactElement | null {
     return (
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div className={styles.root} data-selected={selected ? '' : undefined} data-editable={editable ? '' : undefined} onClick={select}>
-            <Text variant="caption" color="muted" component="div" className={styles.caption}>Sidebar rail</Text>
+            <Text variant="caption" color="muted" component="div" className={styles.caption}>{t('Sidebar rail')}</Text>
             {sections.length === 0 && (
-                <Text variant="caption" color="muted" component="div" className={styles.empty}>No sections yet</Text>
+                <Text variant="caption" color="muted" component="div" className={styles.empty}>{t('No sections yet')}</Text>
             )}
             {sections.map((section) => (
                 <div key={section.id} className={styles.section}>
                     <div className={styles.header}>
                         <Icon name={section.icon || 'view_sidebar'} size="sm" className={styles.icon} />
-                        <Text variant="bodyStrong" component="span" className={styles.title}>{section.label}</Text>
+                        <Text variant="bodyStrong" component="span" className={styles.title}>{t(section.label)}</Text>
                     </div>
                     <div className={styles.slot}>
                         {slotRenderer
@@ -67,7 +69,7 @@ export default function CanvasSidebarRail(): ReactElement | null {
                 </div>
             ))}
             <Text variant="caption" color="muted" component="div" className={styles.footer}>
-                Updated / created · always shown for a record
+                {t('Updated / created · always shown for a record')}
             </Text>
         </div>
     );

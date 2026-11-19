@@ -5,6 +5,12 @@ import { useLayoutDesignerState } from './LayoutDesignerContext';
 import { useT } from '../../../../components/translation/Translation';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 
+/**
+ * @file Save of the standalone layout designer: sends the layout (name, label, bundle, template
+ * flag, the normalized root and its sidebar rail) to the layouts endpoint, creating or updating it,
+ * and reports the status and the errors of the save.
+ */
+
 export type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
 
 interface SaveState {
@@ -54,9 +60,9 @@ export default function useLayoutDesignerSave(onComplete?: () => void, onCreated
                     onCreated?.(res.data._hid);
                 }
             }
-        } catch (e: any) {
-            const msg = e?.response?.data?.message ?? e?.message ?? 'Unknown error';
-            errors.push(msg);
+        } catch (e: unknown) {
+            const failure = e as { response?: { data?: { message?: string } }; message?: string } | undefined;
+            errors.push(failure?.response?.data?.message ?? failure?.message ?? 'Unknown error');
         }
 
         if (errors.length > 0) {

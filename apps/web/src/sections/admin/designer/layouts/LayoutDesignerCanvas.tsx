@@ -28,7 +28,7 @@ import {
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { LayoutWrapperRaw } from '../../../../components/layout/LayoutWrapper';
 import { useSelectionOptional } from '../_shared/SelectionContext';
-import { TranslationProvider } from '../../../../components/translation/Translation';
+import T, { TranslationProvider, useT } from '../../../../components/translation/Translation';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
@@ -48,13 +48,9 @@ import styles from './LayoutDesignerCanvas.module.css';
  * of the root (`CanvasSidebarRail`). Page areas have two views, switched by the session-only
  * preview toggle: view A shows them inline where they sit in the tree; view B leaves a
  * placeholder in place and portals their frame into a page preview (header media and meta line
- * at the top).
- */
-
-/**
- * @file The canvas of the layout designer: renders the layout tree with drop zones, drag handles
- * and selection. Grid regions use the same column shares as the live layout, and tabs show their
- * icons and open the default tab like the live layout does.
+ * at the top). Drop zones, drag handles and selection on every element; grid regions use the same
+ * column shares as the live layout, and tabs show their icons and open the default tab like the
+ * live layout does.
  */
 
 // ── Slot Render Context (pluggable by consumers) ─────────────────────
@@ -373,8 +369,9 @@ function isRootChildPath(path: ElementPath): boolean {
  */
 function CanvasPageArea({ data, path }: { data: ILayoutPageAreaData; path: ElementPath }) {
     const targets = usePageAreaTargets();
+    const t = useT();
     const { area, label, region } = data.props;
-    const caption = `Page area · ${label || PAGE_AREA_LABELS[area] || area}`;
+    const caption = `${t('Page area')} · ${t(label || PAGE_AREA_LABELS[area] || area)}`;
     const frame = (
         <div className={styles.pageArea} data-page-area={area}>
             <div className={styles.pageAreaCaption}>{caption}</div>
@@ -406,7 +403,7 @@ function CanvasPageFrame({ children, onTargets }: {
         <div className={styles.pageFrame}>
             <div ref={onTargets.setMedia} className={styles.pageFrameMedia} />
             <div className={styles.pageFrameHeader}>
-                <div className={styles.pageFrameTitle}>Page title</div>
+                <div className={styles.pageFrameTitle}><T>Page title</T></div>
                 <div ref={onTargets.setMeta} className={styles.pageFrameMeta} />
             </div>
             <div className={styles.pageFrameMain}>{children}</div>
