@@ -18,6 +18,9 @@ import AppInstallWizard from "./AppInstallWizard";
  * review asks which of them run, with the real <Form>. The review shows that choice, and the install
  * POST sends it. Without optional sidecars there is no such step and the POST has no body. The
  * review is told whether herp runs the app, so it does not promise sidecars that never start.
+ * When the app asks for permissions for the default user role, the review step has a switch for
+ * them, with the real <Form>, on by default. Switched off, the install POST says so. Without such
+ * permissions there is no switch.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -173,5 +176,67 @@ describe("AppInstallWizard", () => {
         expect(screen.queryByRole("switch", { name: "Samba" })).toBeNull();
         expect(screen.queryByText("Sidecars")).toBeNull();
         expect(screen.getByTestId("review-managed").textContent).toBe("false");
+    });
+
+    describe("the permissions for the default user role", () => {
+        const USERS = { label: "Products", type: "allow", schema: "Content__masterdata", actions: ["all"] };
+
+        const toReview = async () => {
+            fireEvent.click(screen.getByRole("button", { name: "Install" }));
+            fireEvent.click(screen.getByRole("button", { name: "Next" }));
+            expect(await screen.findByText("Review loaded")).toBeTruthy();
+        };
+
+        it("are granted by default: the switch is on and the install sends no body", async () => {
+            review = { ...REVIEW, userRolePermissions: [USERS] } as unknown as IAppReviewData;
+            renderWizard();
+            await toReview();
+
+            const grant = await screen.findByRole("switch", { name: "Give every user these permissions" });
+            expect(grant.getAttribute("aria-checked")).toBe("true");
+
+            fireEvent.click(screen.getByRole("button", { name: "Run installation" }));
+
+            await waitFor(() => expect(posts).toHaveLength(1));
+            expect(posts[0].body).toBeUndefined();
+        });
+
+        it("are not granted when the operator switches them off", async () => {
+            review = { ...REVIEW, userRolePermissions: [USERS] } as unknown as IAppReviewData;
+            renderWizard();
+            await toReview();
+
+            const grant = await screen.findByRole("switch", { name: "Give every user these permissions" });
+            fireEvent.click(grant);
+            await waitFor(() => expect(grant.getAttribute("aria-checked")).toBe("false"));
+            fireEvent.click(screen.getByRole("button", { name: "Run installation" }));
+
+            await waitFor(() => expect(posts).toHaveLength(1));
+            expect(posts[0].body).toEqual({ userRolePermissions: false });
+        });
+
+        it("travel next to the choice of sidecars", async () => {
+            review = { ...REVIEW, sidecars: [SAMBA], userRolePermissions: [USERS] } as unknown as IAppReviewData;
+            renderWizard(undefined, { ...APP, managed: true });
+
+            fireEvent.click(screen.getByRole("button", { name: "Install" }));
+            fireEvent.click(screen.getByRole("button", { name: "Next" }));
+            await screen.findByRole("switch", { name: "Samba" });
+            fireEvent.click(screen.getByRole("button", { name: "Next" }));
+            expect(await screen.findByText("Review loaded")).toBeTruthy();
+
+            fireEvent.click(await screen.findByRole("switch", { name: "Give every user these permissions" }));
+            fireEvent.click(screen.getByRole("button", { name: "Run installation" }));
+
+            await waitFor(() => expect(posts).toHaveLength(1));
+            expect(posts[0].body).toEqual({ sidecars: { samba: false }, userRolePermissions: false });
+        });
+
+        it("have no switch when the app asks for none", async () => {
+            renderWizard();
+            await toReview();
+
+            expect(screen.queryByRole("switch", { name: "Give every user these permissions" })).toBeNull();
+        });
     });
 });

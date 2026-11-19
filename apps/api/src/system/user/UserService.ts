@@ -2,7 +2,7 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type { IRole } from './Role.js';
 import type { IUser } from './User.js';
 import type { IPairingStatus } from 'herp-types';
-import { hidHex, isHidHex, toHid, typeMemberOf } from 'herp-types';
+import { DEFAULT_USER_ROLE_HID, DEFAULT_USER_ROLE_TITLE, hidHex, isHidHex, toHid, typeMemberOf } from 'herp-types';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ContentSchema from '../content/ContentSchema.js';
 import ContentService from '../content/ContentService.js';
@@ -23,7 +23,8 @@ import Resolver from "../resolver/Resolver.js";
 import { apiKeySecretOf } from "../secrets/apiKeySecrets.js";
 
 /**
- * @file User and session service: user and role creation, the user cache, api-key lookup (including
+ * @file User and session service: user and role creation, the default user role (found by its
+ * fixed hid, permissions added to it), the user cache, api-key lookup (including
  * whether a key may be used through the herp Cloud tunnel, and the key an app holds, which the core
  * signs its calls to the app with), and the device sessions behind every
  * login — access and refresh tokens, the device whitelist (`userDevicesLoggedIn`), refresh-token
@@ -430,9 +431,60 @@ class UserService {
     }
 
 
+    /**
+     * The default user role of this installation: the role of the fixed hid every new installation
+     * creates (DEFAULT_USER_ROLE_HID), or on an installation older than that hid the system role
+     * titled "User". Undefined when there is neither.
+     */
+    public async getDefaultUserRole(): Promise<Role | undefined> {
+        const byHid: IValues | null | undefined = await MongoAdapter.getInstance().findDocumentById(rolesCollectionName, DEFAULT_USER_ROLE_HID);
+        if (byHid) {
+            return this.getRoleByData(byHid);
+        }
+        const filter = FilterService.getInstance().getFilterSchema(this._roleSchema).build({
+            fields: { type: { $eq: "system" }, title: { $eq: DEFAULT_USER_ROLE_TITLE } },
+        });
+        const older: Array<IValues> = await MongoAdapter.getInstance().findDocuments(rolesCollectionName, this._roleSchema, { filter });
+        return older.length ? this.getRoleByData(older[0]) : undefined;
+    }
+
+    /**
+     * Adds permissions to the default user role, the ones it does not have yet. Nothing is taken
+     * away and nothing is granted twice, so what an operator changed on the role stays.
+     *
+     * @returns `granted` when something was added, `unchanged` when the role had all of it,
+     *          `noRole` when this installation has no default user role
+     */
+    public async grantDefaultUserRolePermissions(permissions: IRole["permissions"]): Promise<"granted" | "unchanged" | "noRole"> {
+        const role = await this.getDefaultUserRole();
+        if (!role) {
+            return "noRole";
+        }
+        const signature = (permission: IRole["permissions"][number]): string => JSON.stringify([
+            permission.type, permission.schema, permission.actions, permission.fields ?? null, permission.filter ?? null,
+        ]);
+        const present = new Set((role.permissions ?? []).map(signature));
+        const missing = permissions.filter((permission) => !present.has(signature(permission)));
+        if (missing.length === 0) {
+            return "unchanged";
+        }
+
+        const roleId = String(role.values._hid);
+        const updated = this._roleSchema.build({ ...role.values, permissions: [...(role.permissions ?? []), ...missing], updatedAt: new Date() });
+        await ContentService.getInstance().update(roleId, updated);
+        // As in setAppRolePermissions: roles are read through the Resolver, whose cache only an
+        // event invalidates, and this write sends none.
+        Resolver.invalidate(roleId);
+        this.clearUserCache();
+        return "granted";
+    }
+
+
     public async createRole(data: IRole, creatorUserId: string) {
         const date = new Date();
         const newRole = this._roleSchema.build({
+            // Only the installation names a hid: the default user role gets the one every instance shares.
+            ...(data._hid ? { _hid: String(data._hid) } : {}),
             title: data.title,
             type: data.type,
             permissions: data.permissions,

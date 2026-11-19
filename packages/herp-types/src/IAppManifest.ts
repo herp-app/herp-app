@@ -219,6 +219,14 @@ export interface IAppManifest {
     version: string;
     /** Permissions the app needs, each flagged required (default) or optional. */
     permissions?: Array<IAppManifestPermission>;
+    /**
+     * What every user gets on the content this app brings: permissions the first install adds to
+     * the default user role (DEFAULT_USER_ROLE_HID). Only `allow` entries on the app's own content
+     * are taken, `Content__<own bundle>` or one of its entities. The operator sees them in the
+     * install review and may switch the grant off there. An update grants nothing: what the role
+     * holds after the install is the operator's.
+     */
+    userRolePermissions?: Array<Omit<IPermission, "_hid">>;
     /** Where the shipped configuration, migrations and release notes live. */
     paths?: IAppManifestPaths;
     /**

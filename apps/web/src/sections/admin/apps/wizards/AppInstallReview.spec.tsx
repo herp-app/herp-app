@@ -11,7 +11,8 @@ import AppInstallReview from "./AppInstallReview";
  * the install wizard passes the choice of optional sidecars, the review also says which of them
  * run. The update wizard passes the stored choice the update keeps. Without a choice an optional
  * sidecar says its default. For an app herp does not run, the review lists no sidecars and only says
- * that they are not started.
+ * that they are not started. And of the permissions the app asks for the default user role: an
+ * install lists them under a heading of their own, an update does not, since it grants none.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -70,5 +71,28 @@ describe("AppInstallReview sidecars", () => {
         expect(screen.getByText("herp does not run this app, so it starts none of its sidecars.")).toBeTruthy();
         expect(screen.queryByText("Gotenberg")).toBeNull();
         expect(screen.queryByText("Off by default")).toBeNull();
+    });
+});
+
+describe("AppInstallReview permissions for the default user role", () => {
+    const USERS = { label: "Products", type: "allow", schema: "Content__masterdata", actions: ["all"] };
+    const renderWith = (extra: Record<string, unknown>) => render(
+        <QueryClientProvider client={queryClient}>
+            <AppInstallReview data={{ configurations: [], migrations: [], permissions: [], userRolePermissions: [USERS], ...extra } as unknown as IAppReviewData} />
+        </QueryClientProvider>,
+    );
+
+    it("lists what every user gets on an install", () => {
+        renderWith({});
+
+        expect(screen.getByText("Every user gets these permissions")).toBeTruthy();
+        expect(screen.getByText("masterdata")).toBeTruthy();
+        expect(screen.getByText("all")).toBeTruthy();
+    });
+
+    it("lists nothing on an update, which grants none", () => {
+        renderWith({ version: "1.1.0", installedVersion: "1.0.0", migrations: [{ bundle: "masterdata", version: "1.1.0", label: "m", operations: [] }] });
+
+        expect(screen.queryByText("Every user gets these permissions")).toBeNull();
     });
 });

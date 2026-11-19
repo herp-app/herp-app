@@ -65,6 +65,11 @@ export type { IAppInstallation } from './package/consent.js';
 export interface IAppInstallOptions {
     /** The choice for the optional sidecars, by name. A sidecar without an entry follows its default. */
     sidecars?: Record<string, boolean>;
+    /**
+     * `false`: the default user role does not get the permissions the app asks for it
+     * (`userRolePermissions`). Left out or true, a first install grants them.
+     */
+    userRolePermissions?: boolean;
 }
 
 /** How often the core looks for new versions of managed apps, when the configuration names no time. */

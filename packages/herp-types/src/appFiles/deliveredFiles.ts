@@ -2,7 +2,7 @@ import * as yaml from 'js-yaml';
 import type { IAppInstallationData } from "../IApp.js";
 import type { IAppMigration } from "../IMigration.js";
 import type { IAppRelease } from "../IAppRelease.js";
-import type { IAppManifest } from "../IAppManifest.js";
+import type { IAppManifest, IAppManifestPermission } from "../IAppManifest.js";
 import type { AppDirectoryReader, IAppFile } from "./appFile.js";
 import { DEFAULT_PATHS, MANIFEST_FILE } from "./appFile.js";
 import { sidecarBlockOf } from "./manifestSidecars.js";
@@ -12,7 +12,8 @@ import { assertNoAliasBomb } from "./yamlAliasGuard.js";
 /**
  * @file What an app delivers at install, read from its folders.
  * `installationDataFromManifest` is the entry. It collects the configurations,
- * migrations and release notes and adds what the manifest itself declares.
+ * migrations and release notes and adds what the manifest itself declares (its permissions,
+ * what it gives the default user role, its asks).
  * The three parsers for the folders are here too.
  */
 
@@ -70,17 +71,22 @@ export function installationDataFromManifest(
         }
     }
 
+    // A permission as the core's install validation takes it: the manifest-only `required` flag
+    // and any other key are left out, since the validation rejects unknown keys on an entry.
+    const plainPermission = (permission: IAppManifestPermission): NonNullable<IAppInstallationData["permissions"]>[number] => ({
+        label: permission.label,
+        type: permission.type,
+        schema: permission.schema,
+        actions: permission.actions,
+        ...(permission.fields ? { fields: permission.fields } : {}),
+        ...(permission.filter !== undefined ? { filter: permission.filter } : {}),
+    });
+
     return {
-        // Strip the manifest-only `required` flag before it reaches the core's install validation,
-        // which rejects unknown keys on a permission entry.
-        permissions: manifest.permissions?.map((permission) => ({
-            label: permission.label,
-            type: permission.type,
-            schema: permission.schema,
-            actions: permission.actions,
-            ...(permission.fields ? { fields: permission.fields } : {}),
-            ...(permission.filter !== undefined ? { filter: permission.filter } : {}),
-        })),
+        permissions: manifest.permissions?.map(plainPermission),
+        // What every user gets on the app's content. Inside the consented payload, and only when
+        // the manifest has some, so the digest of every app without them stays what it was.
+        ...(manifest.userRolePermissions?.length ? { userRolePermissions: manifest.userRolePermissions.map(plainPermission) } : {}),
         configurations: [...(manifest.configurations ?? []), ...area('config', parseConfigurations)],
         migrations,
         releases: [...(manifest.releases ?? []), ...area('releases', parseReleases)],

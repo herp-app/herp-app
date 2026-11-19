@@ -304,6 +304,11 @@ export interface IAppInstallationData {
         }
     >,
     permissions?: Array<Omit<IPermission, "_hid">>;
+    /**
+     * The manifest's userRolePermissions, inside the consented payload; present only when it has
+     * some. The first install adds them to the default user role.
+     */
+    userRolePermissions?: Array<Omit<IPermission, "_hid">>;
     /** Ensure migrations the app ships; the core applies them via MigrationService at install. */
     migrations?: Array<IAppMigration>;
     /**

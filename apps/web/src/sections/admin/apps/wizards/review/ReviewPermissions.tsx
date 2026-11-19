@@ -4,8 +4,9 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../../../components/translation/Translation";
 
 /**
- * @file The section of the install review with the permissions the app asks for: one table row
- * per permission with its type, its schema and its actions.
+ * @file A section of the install review with permissions: one table row per permission with its
+ * type, its schema and its actions. Used for the permissions the app asks for itself, and under
+ * another title for what it gives every user (the default user role).
  */
 
 /**
@@ -26,14 +27,21 @@ function SchemaChips({ schema }: { schema?: string }) {
     );
 }
 
-export default function ReviewPermissions({ permissions }: { permissions: NonNullable<IAppReviewData["permissions"]> }) {
+export default function ReviewPermissions({ permissions, title, hint }: {
+    permissions: NonNullable<IAppReviewData["permissions"]>;
+    /** The translated title of the section. Without one it is the permissions of the app itself. */
+    title?: string;
+    /** A translated line below the title that says what the permissions are for. */
+    hint?: string;
+}) {
     const t = useT();
     if (permissions.length === 0) {
         return null;
     }
     return (
         <Box>
-            <Typography variant="subtitle2" gutterBottom>{t("Following permissions")}</Typography>
+            <Typography variant="subtitle2" gutterBottom>{title ?? t("Following permissions")}</Typography>
+            {hint && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>{hint}</Typography>}
             <TableContainer>
                 <Table size="small">
                     <TableHead>

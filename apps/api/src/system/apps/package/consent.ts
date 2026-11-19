@@ -19,6 +19,11 @@ export interface IAppInstallation {
         name: string;
     }>;
     permissions: Array<IPermission>;
+    /**
+     * What the first install adds to the default user role. Present only when the package has
+     * some, so a package without them gives the same checksum as before this field existed.
+     */
+    userRolePermissions?: Array<IPermission>;
     migrations?: Array<IAppMigration>;
     /** All release notes the app ships. The core picks the range it needs. */
     releases?: Array<IAppRelease>;

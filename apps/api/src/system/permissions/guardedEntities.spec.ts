@@ -22,6 +22,7 @@ import {
     viewerOf,
 } from "./guardedEntities.js";
 import ValidationError from "../schemas/ValidationError.js";
+import { DEFAULT_USER_ROLE_HID } from "herp-types";
 import PermissionError from "./PermissionError.js";
 import { redactHistoryChanges } from "./guardedHistory.js";
 import { GUARDED_OWNER_FIELDS, GUARDED_TYPES, ownerFieldOf } from "./guardedTypes.js";
@@ -35,6 +36,7 @@ import { sensitiveValuePaths, stripSensitive } from "../utils/sensitiveValues.js
  * deeper with no record in it is kept whole and unwalked, also a list of 130,000 items down there,
  * which the check for a record used to spread onto the stack. For an administrator that list is
  * checked through the credential walk, since projectOutbound leaves an administrator's read as it is.
+ * And the default user role, the role every instance has under one hid: nobody deletes it.
  */
 
 const ALICE = "Content__system__users.6ace02129dfd2ab0d4abfe30";
@@ -291,5 +293,26 @@ describe("guardedEntities: an app acting as the user", () => {
         expect(readOnlyFields(users, delegatedAlice, {_hid: ALICE}, USER_FIELDS)).toEqual(USER_FIELDS.slice(1));
         // Unguarded types are not judged here.
         expect(mayWrite(undefined, delegatedAlice, "create")).toBe(true);
+    });
+});
+
+
+describe("guardedEntities: the default user role", () => {
+    const roles = ruleFor("system", "roles");
+
+    it("is deleted by nobody, an administrator included, and is still changed by the privileged", () => {
+        const stored = { _hid: DEFAULT_USER_ROLE_HID, title: "User", type: "system" };
+        expect(mayWrite(roles, admin, "delete", stored)).toBe(false);
+        expect(() => assertWrite(roles, admin, "delete", stored)).toThrow(PermissionError);
+        expect(mayWrite(roles, admin, "update", stored)).toBe(true);
+    });
+
+    it("is also the system role titled User of an installation older than the fixed hid", () => {
+        expect(mayWrite(roles, admin, "delete", { _hid: ROLE, title: "User", type: "system" })).toBe(false);
+    });
+
+    it("leaves every other role deletable by the privileged", () => {
+        expect(mayWrite(roles, admin, "delete", { _hid: ROLE, title: "Sales", type: "custom" })).toBe(true);
+        expect(mayWrite(roles, admin, "delete", { _hid: ROLE, title: "User", type: "custom" })).toBe(true);
     });
 });
