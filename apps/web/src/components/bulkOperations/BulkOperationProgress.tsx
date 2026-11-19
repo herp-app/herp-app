@@ -1,6 +1,7 @@
 import type { IBulkOperationRun } from "herp-types";
+import { CircularProgress, LinearProgress } from "herp-ui";
 import { useEffect, useRef } from "react";
-import { Alert, Box, CircularProgress, LinearProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, Stack, Typography } from "@mui/material";
 import { useSharedDocument } from "../../utils/useSharedDocument";
 import { useT } from "../translation/Translation";
 
@@ -44,7 +45,7 @@ export default function BulkOperationProgress({ runId, onFinished }: Props) {
 
     return <Stack spacing={2}>
         <Box>
-            <LinearProgress variant="determinate" value={percent} color={failed > 0 ? "warning" : "primary"} sx={{ height: 10, borderRadius: 1 }} />
+            <LinearProgress variant="determinate" value={percent} color={failed > 0 ? "warning" : "primary"} />
             <Typography variant="body2" sx={{ mt: 1 }}>
                 {deleting
                     ? t("$done of $total entries deleted", { "$done": done, "$total": total })

@@ -1,11 +1,12 @@
 import type { IWorkflowTaskButton, IWorkflowTaskWire } from "herp-types";
+import { CircularProgress } from "herp-ui";
 import type { FormCloseRef } from "../../components/forms/formHelper/FormWindowCloseHandler";
 import type { PageBridge } from "../bridge/pageBridge";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Alert, Box, Button, Typography } from "@mui/material";
 import Form from "../../components/forms/Form";
 import T from "../../components/translation/Translation";
 import { workflowTaskFormConfig } from "../../components/workflowTasks/workflowTaskForm";
@@ -14,6 +15,7 @@ import TaskDisplayBody from "../../components/workflowTasks/TaskDisplayBody";
 import TaskCaptureFiles from "../../components/workflowTasks/TaskCaptureFiles";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import useShellTaskBar from "../bridge/useShellTaskBar";
+import placement from "../../ui/loadingIndicators/progressPlacement.module.css";
 
 /**
  * @file Mobile task screen: one workflow user task — a `form` task with its form and live
@@ -139,7 +141,7 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
     if (!task) {
         return (
             <ScreenFrame>
-                <CircularProgress sx={{ display: "block", mx: "auto", mt: 6 }} />
+                <CircularProgress className={`${placement.centered} ${placement.spaceTop6}`} />
             </ScreenFrame>
         );
     }

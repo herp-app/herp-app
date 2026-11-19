@@ -1,7 +1,15 @@
 import type { IAssetType, IFilter, IValues, IView } from "herp-types";
+import { LinearProgress } from "herp-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    Box, Button, ButtonGroup, IconButton, LinearProgress, Menu, MenuItem, Tooltip, Typography,
+    Box,
+    Button,
+    ButtonGroup,
+    IconButton,
+    Menu,
+    MenuItem,
+    Tooltip,
+    Typography,
 } from "@mui/material";
 import SettingsIcon from "@mui/icons-material/Settings";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
@@ -247,7 +255,7 @@ function AssetBrowserInner({
                 </Box>
             )}
             {uploadError && <Typography variant="caption" color="error">{t(uploadError)}</Typography>}
-            {fetching && activeUploads.length === 0 && <LinearProgress sx={{ height: 2 }} />}
+            {fetching && activeUploads.length === 0 && <LinearProgress />}
 
             {/* Tile grid. */}
             <Box

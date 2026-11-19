@@ -1,8 +1,18 @@
 import type { IValues } from "herp-types";
+import { LinearProgress } from "herp-ui";
 import { useRef, useState } from "react";
 import {
-    Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-    Divider, IconButton, LinearProgress, Tooltip, Typography,
+    Box,
+    Button,
+    Chip,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    Divider,
+    IconButton,
+    Tooltip,
+    Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";

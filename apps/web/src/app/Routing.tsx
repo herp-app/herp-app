@@ -1,5 +1,5 @@
-import { CircularProgress } from '@mui/material';
 import ComponentSelector from './ComponentSelector';
+import { CircularProgress } from "herp-ui";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../components/menus/MenuContext";
 

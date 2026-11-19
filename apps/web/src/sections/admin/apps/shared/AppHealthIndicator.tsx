@@ -1,5 +1,6 @@
 import type { IAppHealthStatus } from "herp-types";
-import { Box, CircularProgress, IconButton, Tooltip, Typography } from "@mui/material";
+import { CircularProgress } from "herp-ui";
+import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import useConfiguration from "../../../../utils/useConfiguration";
 import { useT } from "../../../../components/translation/Translation";

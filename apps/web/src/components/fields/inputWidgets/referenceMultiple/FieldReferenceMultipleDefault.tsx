@@ -1,7 +1,8 @@
 import type { FilterOptionsState } from '@mui/material';
+import { CircularProgress } from "herp-ui";
 import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import type { ReferenceCandidate } from './referenceMultipleTargets';
-import { TextField, InputAdornment, CircularProgress, Typography, Chip } from '@mui/material';
+import { TextField, InputAdornment, Typography, Chip } from '@mui/material';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo, useRef, useState } from 'react';

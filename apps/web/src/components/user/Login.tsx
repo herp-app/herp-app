@@ -1,4 +1,5 @@
 import type { IUser } from "herp-types";
+import { CircularProgress } from "herp-ui";
 import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import Button from '@mui/material/Button';
@@ -10,7 +11,7 @@ import Input from '@mui/material/Input';
 import InputLabel from '@mui/material/InputLabel';
 import PaperMui from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import { Box, CircularProgress} from "@mui/material";
+import { Box } from "@mui/material";
 //@ts-ignore
 import logo from '../../assets/logo-wt.svg';
 import Config from "../../Config";
@@ -23,6 +24,7 @@ import { initialAuthPromise, login, offTokenInvalidListener, offTokenRefreshList
 import { prefetchConfiguration } from "../../utils/useConfiguration";
 import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 import { BUNDLE_LIST_PATH } from "../../utils/bundleDirectory";
+import placement from "../../ui/loadingIndicators/progressPlacement.module.css";
 
 /**
  * @file The login gate: it waits for the first token refresh, shows the sign-in form without a
@@ -130,13 +132,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
     const memoizedChildren = useMemo(() => children, [children]);
 
     const spinner = (
-        <CircularProgress size={48} sx={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            marginTop: "-12px",
-            marginLeft: "-12px",
-        }} />
+        <CircularProgress size={48} className={placement.overlayCenter} />
     );
 
     // Initial token-refresh in flight — don't flash the LoginForm before we know if the user is signed in.
@@ -258,13 +254,7 @@ function LoginForm() {
                     mt: 1
                 }}
             >
-                {isLoading && <CircularProgress size={24} sx={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    marginTop: "-12px",
-                    marginLeft: "-12px",
-                }} />}
+                {isLoading && <CircularProgress size={24} className={placement.overlayCenter} />}
                 Sign in
             </Button>
             </Form>

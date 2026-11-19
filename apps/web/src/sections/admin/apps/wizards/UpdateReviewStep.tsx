@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Alert, Box, Button, CircularProgress, Stack } from "@mui/material";
+import { CircularProgress } from "herp-ui";
+import { Alert, Box, Button, Stack } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import { useT } from "../../../../components/translation/Translation";
 import { messageOf } from "../shared/appErrors";

@@ -1,7 +1,8 @@
 import type { ISchema, IValues } from "herp-types";
+import { CircularProgress } from "herp-ui";
 import { useEffect, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";

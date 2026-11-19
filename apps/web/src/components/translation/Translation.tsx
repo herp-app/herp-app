@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useContext } from 'react';
+import { CircularProgress } from "herp-ui";
 import Axios from 'axios';
 import Config from '../../Config';
-import { CircularProgress } from '@mui/material';
 import { useAtomValue } from 'jotai';
 import { translateText } from 'herp-expressions';
 import { userAtom } from '../user/UserContext';
+import placement from "../../ui/loadingIndicators/progressPlacement.module.css";
 
 let translation: {[key: string]: string} = {};
 let selectedCountryCode = "en";
@@ -117,7 +118,7 @@ export function TranslationLoader(props: {
     }, [effectiveCountryCode, props.customLoader]);
 
     if (!loaded) {
-        return <CircularProgress size={60} sx={{ml: "auto", mr: "auto"}} />;
+        return <CircularProgress size={60} className={placement.centered} />;
     }
 
     return props.children

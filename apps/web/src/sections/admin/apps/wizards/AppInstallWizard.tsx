@@ -1,8 +1,9 @@
 import type { IApp, IAppInstallationResponse, IAppReviewData } from "herp-types";
+import { CircularProgress } from "herp-ui";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Collapse, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Collapse, Stack, Typography } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import InstallDesktopIcon from "@mui/icons-material/InstallDesktop";
 import Config from "../../../../Config";

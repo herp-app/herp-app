@@ -1,4 +1,4 @@
-import { LinearProgress } from "@mui/material";
+import { LinearProgress } from "herp-ui";
 
 export default function LoadingConfiguration() {
 

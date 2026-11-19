@@ -1,6 +1,7 @@
 import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { CircularProgress } from "herp-ui";
 import { parseContentType } from 'herp-types';
-import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress, Button } from '@mui/material';
+import { InputAdornment, FormGroup, FormHelperText, Typography, Button } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
 import { Box } from '@mui/system';

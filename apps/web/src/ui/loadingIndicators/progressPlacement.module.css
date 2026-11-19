@@ -1,0 +1,31 @@
+/**
+ * @file Placements of herp-ui progress indicators that MUI did with `sx`: centred in its block,
+ * centred on top of its positioned parent (a button while it signs in), a ring around a 34px icon,
+ * and the space above a page-level spinner (48px or 96px).
+ */
+.centered {
+    display: flex;
+    margin-inline: auto;
+}
+
+.overlayCenter {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.aroundIcon {
+    position: absolute;
+    z-index: 1;
+    top: calc(-1 * var(--herp-size-hairline));
+    left: calc(-1 * var(--herp-size-hairline));
+}
+
+.spaceTop6 {
+    margin-top: calc(6 * var(--herp-space-1));
+}
+
+.spaceTop12 {
+    margin-top: calc(12 * var(--herp-space-1));
+}

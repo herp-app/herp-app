@@ -1,8 +1,9 @@
 import type { FormActionRef } from "../components/forms/FormAction";
+import { CircularProgress } from "herp-ui";
 import type { ISchema } from "herp-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Paper, Step, StepLabel, Stepper, Typography } from "@mui/material";
+import { Alert, Box, Button, Paper, Step, StepLabel, Stepper, Typography } from "@mui/material";
 import Config from "../Config";
 import Form from "../components/forms/Form";
 import generateTemporaryHid from "../utils/generateTemporaryHid";
@@ -240,7 +241,7 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
                             disabled={saving}
                             onClick={() => { setSaving(true); actionRef.current?.saved(() => setSaving(false)); }}
                         >
-                            {saving ? <CircularProgress size={20} sx={{ color: "white" }} /> : t("Install")}
+                            {saving ? <CircularProgress size={20} color="inherit" /> : t("Install")}
                         </Button>
                     </Box>
                 </>

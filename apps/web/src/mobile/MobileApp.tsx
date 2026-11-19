@@ -1,4 +1,5 @@
 import type { IUser, IWorkflowTaskButton } from "herp-types";
+import { CircularProgress } from "herp-ui";
 import type { FormCloseRef } from "../components/forms/formHelper/FormWindowCloseHandler";
 import type { ContentNavigationOverride } from "../app/navigation/ContentNavigationContext";
 import type { MobileInit, PageBridge } from "./bridge/pageBridge";
@@ -7,7 +8,7 @@ import { isHid } from "herp-types";
 import { useSetAtom } from "jotai";
 import { useHydrateAtoms } from "jotai/utils";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, CssBaseline } from "@mui/material";
+import { Alert, Box, Button, CssBaseline } from "@mui/material";
 import Config from "../Config";
 import Initializer from "../Initializer";
 import herpMobile from "../ui/themes/herpMobile";
@@ -32,6 +33,7 @@ import useMobileLifecycle from "./useMobileLifecycle";
 import { FiredJobSinkContext, type FiredJobSink } from "../components/workflowTasks/useRegisterFiredJob";
 import TaskScreen from "./screens/TaskScreen";
 import DisplayScreen from "./screens/DisplayScreen";
+import placement from "../ui/loadingIndicators/progressPlacement.module.css";
 
 /**
  * @file Root of the mobile entry: hands token refresh to the shell, boots the session (media
@@ -136,7 +138,7 @@ function MobileSession({ bridge, init }: Props) {
             <TenantHeaderInterceptor />
             <SystemLogMessagesInterceptor />
             <ServerAvailabilityBar />
-            {boot === "loading" && <CircularProgress sx={{ display: "block", mx: "auto", mt: 12 }} />}
+            {boot === "loading" && <CircularProgress className={`${placement.centered} ${placement.spaceTop12}`} />}
             {boot === "failed" && (
                 <Box sx={{ p: 2, pt: "calc(16px + env(safe-area-inset-top))" }}>
                     <Alert

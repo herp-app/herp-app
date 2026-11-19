@@ -1,9 +1,10 @@
 import type { ICoreUpdateReview, ICoreUpdateStatus } from "herp-types";
+import { CircularProgress } from "herp-ui";
 import { CORE_APP_HID } from "herp-types";
 import { useEffect, useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Stack, Typography } from "@mui/material";
 import UpgradeIcon from "@mui/icons-material/Upgrade";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";

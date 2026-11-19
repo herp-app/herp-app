@@ -1,6 +1,9 @@
 import {
-    Box, Button, LinearProgress, Typography,
+    Box,
+    Button,
+    Typography,
 } from '@mui/material';
+import { LinearProgress } from "herp-ui";
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';

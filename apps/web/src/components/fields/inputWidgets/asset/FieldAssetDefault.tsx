@@ -1,7 +1,12 @@
 import type { IAssetType, IFieldAsset, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
+import { LinearProgress } from "herp-ui";
 import { useCallback, useRef, useState } from "react";
 import {
-    Box, FormHelperText, IconButton, LinearProgress, Tooltip, Typography,
+    Box,
+    FormHelperText,
+    IconButton,
+    Tooltip,
+    Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
