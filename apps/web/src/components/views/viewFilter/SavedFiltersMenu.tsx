@@ -11,6 +11,12 @@ import FilterListIcon from "@mui/icons-material/FilterList";
 import TuneIcon from "@mui/icons-material/Tune";
 import T, { useT } from "../../translation/Translation";
 
+/**
+ * @file The menu of the view filter bar's "Filter" button: "Set conditions" (shows or hides the
+ * conditions form), the predefined and the user's saved filters to apply, and saving or deleting a
+ * user filter. Still MUI (Popover, List, Dialog, icons); it moves to herp-ui as a whole.
+ */
+
 /** Section header with a leading filter icon, so it reads distinctly from the
  *  list items below it. */
 const SUBHEADER_SX = { display: "flex", alignItems: "center", gap: 0.5, lineHeight: 2.4 } as const;

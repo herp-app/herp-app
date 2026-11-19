@@ -9,20 +9,13 @@ import useNotificationContent from "./useNotificationContent";
 
 /**
  * @file A notification as a toast (MUI Alert, not yet on herp-ui): title, excerpt, actions or a link
- * to its source, a delete button and the unread dot; hidden after `removeAfter`. The logic is shared
- * with the inbox rows through useNotificationContent.
+ * to its source, a delete button and the unread dot; hidden after `removeAfter`, marked read on hover.
+ * The logic is shared with the inbox rows through useNotificationContent.
  */
 
-type Props = {
-    /** Where the message is rendered. In the toast bar, hovering marks it read;
-     *  in the popover the read state is handled on open, not per-hover. */
-    variant?: "toast" | "history";
-} & INotificationInstance;
-
-export default function NotificationMessage(props: Props) {
+export default function NotificationMessage(props: INotificationInstance) {
     const {id, severity, title, actions, hidden, closed} = props;
     const removeAfter = props.removeAfter ? props.removeAfter : 8000;
-    const variant = props.variant ?? "toast";
     const { unread, titleReplace, excerpt, dateLabel, hasSource, close, deleteSelf, hide, markReadNow, openSource } =
         useNotificationContent(props);
 
@@ -41,10 +34,9 @@ export default function NotificationMessage(props: Props) {
         }
     }, [hide, removeAfter]);
 
-    // In the toast bar, hovering a notification marks it read (the popover marks
-    // read on open instead, so no hover-read there).
+    // Hovering a toast marks it read (in the inbox, opening a row does).
     const onMouseEnter = () => {
-        if (variant === "toast") markReadNow();
+        markReadNow();
     };
 
     const onMessageClick = (e: React.MouseEvent) => {
