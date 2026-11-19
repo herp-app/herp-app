@@ -133,6 +133,9 @@ export const herpTokens = {
                 onSecondary: "#ffffff",
                 surface: "#ffffff",
                 surfacePaper: "#f6f9fb",
+                /** Floating surfaces (menus, popovers, pickers, dialogs): above the page; in the dark
+                 * theme a step lighter than `surface`, where a shadow alone does not show (designer, 2026-11-19). */
+                surfaceRaised: "#ffffff",
                 bar: "#b0bec5",
                 onBar: "rgba(0, 0, 0, 0.87)",
                 text: "rgba(0, 0, 0, 0.87)",
@@ -208,6 +211,7 @@ export const herpTokens = {
                 onSecondary: "#ffffff",
                 surface: "#1c1b22",
                 surfacePaper: "#24232b",
+                surfaceRaised: "#2e2d36",
                 bar: "#263238",
                 onBar: "#ffffff",
                 text: "rgba(255, 255, 255, 0.9)",
