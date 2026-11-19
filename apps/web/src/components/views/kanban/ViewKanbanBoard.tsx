@@ -135,6 +135,7 @@ export default function ViewKanbanBoard(props: Props) {
                                 <ViewKanbanCard
                                     item={item}
                                     column={column.name}
+                                    hasActions={!!kanban.itemActions && kanban.itemActions.length > 0 && !disableActions}
                                 >
                                             <Display schema={configuration.entity.fields} values={item} layouts={kanban.cardDisplay.layouts} defaultLabelPlacement={kanban.cardDisplay?.defaultLabelPlacement} />
                                             {kanban.itemActions && kanban.itemActions.length > 0 && !disableActions && <Box
