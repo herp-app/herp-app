@@ -19,9 +19,12 @@ const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 export default function adminDashboardConfiguration() {
     const sysConf = SystemConfigurationService.getInstance();
 
-    // Layout: a 3-column grid. Config tiles (onboarding, latest changes) are fieldset "card"
-    // wrappers so they carry a title; the code-owned tiles are bare slots — their override
-    // component brings its own card. Longer tiles are collapsible.
+    // Layout: three independent columns (designer, 2026-11-19): each column is a stack, so a card
+    // sits right under the one above it whatever its height (no row gaps, the Pinterest look).
+    // The slots are spread so the columns come out about equally long: the long tiles
+    // (onboarding, apps) open the first two columns. Config tiles are fieldset "card" wrappers so
+    // they carry a title; the code-owned tiles are bare slots — their override component brings
+    // its own card. Longer tiles are collapsible.
     sysConf.setConfiguration({
         configuration: {
             _hid: ADMIN_DASHBOARD_LAYOUT_HID,
@@ -35,18 +38,46 @@ export default function adminDashboardConfiguration() {
                 columns: [{ span: 4 }, { span: 4 }, { span: 4 }],
                 gap: 'md',
                 elements: [
-                    // Onboarding tile — bare slot, overridden by a web widget (its cross-links
-                    // target web-side admin menus, which the config `menuLink` cannot reach).
-                    { slot: { id: 'onboarding' } },
-                    // Code tiles — bare slots, overridden by web widgets.
-                    { slot: { id: 'installKpi' } },
-                    { slot: { id: 'systemVersion' } },
-                    { slot: { id: 'servicesHealth' } },
-                    { slot: { id: 'appUpdates' } },
-                    { slot: { id: 'openTasks' } },
-                    { slot: { id: 'workflowJobs' } },
-                    { slot: { id: 'latestLogs' } },
-                    { slot: { id: 'notificationBroadcast' } },
+                    {
+                        region: {
+                            id: 'column-1',
+                            layout: 'stack',
+                            gap: 'md',
+                            elements: [
+                                // Onboarding tile — bare slot, overridden by a web widget (its
+                                // cross-links target web-side admin menus, which the config
+                                // `menuLink` cannot reach).
+                                { slot: { id: 'onboarding' } },
+                                { slot: { id: 'openTasks' } },
+                                { slot: { id: 'notificationBroadcast' } },
+                            ],
+                        },
+                    },
+                    {
+                        region: {
+                            id: 'column-2',
+                            layout: 'stack',
+                            gap: 'md',
+                            elements: [
+                                // Code tiles — bare slots, overridden by web widgets.
+                                { slot: { id: 'installKpi' } },
+                                { slot: { id: 'servicesHealth' } },
+                                { slot: { id: 'workflowJobs' } },
+                            ],
+                        },
+                    },
+                    {
+                        region: {
+                            id: 'column-3',
+                            layout: 'stack',
+                            gap: 'md',
+                            elements: [
+                                { slot: { id: 'systemVersion' } },
+                                { slot: { id: 'appUpdates' } },
+                                { slot: { id: 'latestLogs' } },
+                            ],
+                        },
+                    },
                 ],
             },
         },
