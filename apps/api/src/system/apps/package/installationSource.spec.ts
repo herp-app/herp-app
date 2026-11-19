@@ -10,7 +10,8 @@ import { readFromEndpoint, readFromImage } from './installationSource.js';
  * goes: both sources keep `actAsUser: true` inside the consented payload, drop an explicit `false`
  * (so it hashes like a package that never mentions it), and refuse anything that is not a boolean.
  * The sidecars and volumes ride inside the payload too, only when there are some, and an endpoint
- * answer is held to the same sidecar rules as a manifest.
+ * answer is held to the same sidecar rules as a manifest. The permissions ride along the same way:
+ * a package that asks for none carries no key at all, so both sources hash to the same consent.
  */
 describe('reading what an app would install', () => {
 
@@ -114,6 +115,28 @@ describe('reading what an app would install', () => {
             const plain = (await readFromImage(runtime, IMAGE)).data;
             expect(plain).not.toHaveProperty('sidecars');
             expect(plain).not.toHaveProperty('volumes');
+        });
+
+        // The two sources have to agree key for key, or the consent an app recorded in one
+        // environment is worthless in the next: an install over the endpoint and a reconcile out
+        // of the image hash the same package to two digests, and the update refuses itself.
+        it('carries the permissions only when the manifest asks for some, like the endpoint answer', async () => {
+            const runtime = new FakeContainerRuntime();
+            const permission = { label: 'Shipments', type: 'allow', schema: 'Content__shipping', actions: ['read'] };
+
+            packageImage(runtime, { permissions: [permission] });
+            expect((await readFromImage(runtime, IMAGE)).data.permissions).toEqual([permission]);
+
+            packageImage(runtime);
+            const fromImage = (await readFromImage(runtime, IMAGE)).data;
+            expect(fromImage).not.toHaveProperty('permissions');
+
+            // What the SDK sends for an app that ships no permissions: every other area is an
+            // array, this one key is simply absent.
+            jest.spyOn(Axios, 'get').mockResolvedValue({ data: { configurations: [], migrations: [], releases: [] } });
+            const fromEndpoint = (await readFromEndpoint('127.0.0.1', 6100)).data;
+
+            expect(fromImage).toEqual(fromEndpoint);
         });
     });
 });
