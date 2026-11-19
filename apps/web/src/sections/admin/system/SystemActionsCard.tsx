@@ -34,6 +34,12 @@ const formatUptime = (seconds: number): string => {
     return [days ? `${days}d` : "", hours ? `${hours}h` : "", `${minutes}m`].filter(Boolean).join(" ");
 };
 
+// An action row: explanation left, button right. When the card gets too narrow the button wraps
+// under the text instead of squeezing its label onto two lines.
+const ACTION_ROW = { display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: 2, rowGap: 1 } as const;
+const ACTION_TEXT = { color: "text.secondary", flex: "1 1 14rem" } as const;
+const ACTION_BUTTON = { flexShrink: 0, whiteSpace: "nowrap" } as const;
+
 const messageOf = (e: unknown, fallback: string): string => {
     if (Axios.isAxiosError(e)) {
         return (e.response?.data as { message?: string })?.message ?? e.message;
@@ -132,11 +138,11 @@ const SystemActionsCard = () => {
                 <Divider sx={{ mb: 2 }} />
 
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
-                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                    <Box sx={ACTION_ROW}>
+                        <Typography variant="body2" sx={ACTION_TEXT}>
                             {t("Re-read the configuration files and rebuild the registries — for yml changed outside herp.")}
                         </Typography>
-                        <LoadingButton size="small" loading={reloading} startIcon={<SyncIcon />} onClick={reloadConfiguration}>
+                        <LoadingButton size="small" sx={ACTION_BUTTON} loading={reloading} startIcon={<SyncIcon />} onClick={reloadConfiguration}>
                             {t("Reload configuration")}
                         </LoadingButton>
                     </Box>
@@ -144,12 +150,13 @@ const SystemActionsCard = () => {
 
                     {version?.managed && (
                         <>
-                            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
-                                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                            <Box sx={ACTION_ROW}>
+                                <Typography variant="body2" sx={ACTION_TEXT}>
                                     {t("Restart the core container. herp is briefly unavailable; the page reconnects.")}
                                 </Typography>
                                 <Button
                                     size="small"
+                                    sx={ACTION_BUTTON}
                                     color="warning"
                                     startIcon={<RestartAltIcon />}
                                     disabled={restartPhase === "restarting"}

@@ -129,9 +129,11 @@ const SystemSearchCard = () => {
                     </Select>
                 </FormControl>
 
-                <Box sx={{ display: "flex", gap: 1.5, mb: result ? 2 : 0 }}>
+                {/* The buttons wrap under each other on a narrow card instead of breaking their labels. */}
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: result ? 2 : 0 }}>
                     <LoadingButton
                         size="small"
+                        sx={{ whiteSpace: "nowrap" }}
                         variant="outlined"
                         loading={busy === "reindex"}
                         disabled={busy !== undefined}
@@ -143,6 +145,7 @@ const SystemSearchCard = () => {
                     <LoadingButton
                         size="small"
                         variant="outlined"
+                        sx={{ whiteSpace: "nowrap" }}
                         color="warning"
                         loading={busy === "repair"}
                         disabled={busy !== undefined}
