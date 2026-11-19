@@ -103,7 +103,7 @@ describe("timeline entry actions with the real MenuAction", () => {
         expect(go).toHaveBeenLastCalledWith(DELETE, MAIL, { prefill: { _hid: "" } });
         // Past the menu's exit transition: a closed menu would have unmounted the dialog by now.
         await act(async () => { await new Promise((resolve) => setTimeout(resolve, 500)); });
-        expect(screen.getByText("Do you want to delete %label%?")).toBeDefined();
+        expect(screen.getByText("Delete entry?")).toBeDefined();
         expect(screen.getByText("Delete mail")).toBeDefined();
     });
 });
