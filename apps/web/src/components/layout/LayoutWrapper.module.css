@@ -4,7 +4,8 @@
  * with the cell padding; the cells draw 1px divider lines just outside their end and bottom edges and
  * the strip clips at its padding box, so a line that would double the frame (last cell of a row, last
  * row) disappears under it, in any slot layout and when the cells wrap onto several lines. While
- * reading (`data-mode="read"`) the values take the strong weight.
+ * reading (`data-mode="read"`) the values take the strong weight; while editing the inputs sit at the
+ * cell's bottom, so a label that wraps onto two lines does not push its input out of the row.
  */
 
 .strip {
@@ -44,4 +45,11 @@
 /* Values read in the strong weight; the labels already carry it. */
 .strip[data-mode="read"] [data-slot] > * * {
     font-weight: var(--herp-text-body-strong-weight);
+}
+
+/* Editing: the inputs of a row line up at the bottom, whatever their label's length. */
+.strip:not([data-mode="read"]) [data-slot] > * {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
 }
