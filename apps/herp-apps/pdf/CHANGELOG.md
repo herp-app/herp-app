@@ -1,5 +1,26 @@
 # herp-app-pdf
 
+## 0.4.0
+
+### Minor Changes
+
+- 40ec775: 🎨 The document preview is built on herp-ui and looks like the rest of herp.
+  🎨 The widget imports herp-ui instead of MUI and styles its own parts with a CSS Module (herp-widget 1.4.0); MUI and Emotion are gone from the app's dependencies. A spec keeps MUI and Emotion out of the widget sources.
+
+### Patch Changes
+
+- Updated dependencies [8c139d1]
+- Updated dependencies [1933813]
+- Updated dependencies [75a2814]
+- Updated dependencies [92f9773]
+- Updated dependencies [75a2814]
+- Updated dependencies [cd35744]
+- Updated dependencies [6759d10]
+  - herp-types@0.2.0
+  - herp-widget@1.1.0
+  - herp-app@1.3.2
+  - herp-connect@1.2.2
+
 ## 0.3.1
 
 ### Patch Changes

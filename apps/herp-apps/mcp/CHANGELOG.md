@@ -1,5 +1,19 @@
 # herp-app-mcp
 
+## 1.2.5
+
+### Patch Changes
+
+- Updated dependencies [8c139d1]
+- Updated dependencies [1933813]
+- Updated dependencies [75a2814]
+- Updated dependencies [92f9773]
+- Updated dependencies [75a2814]
+- Updated dependencies [6759d10]
+  - herp-types@0.2.0
+  - herp-app@1.3.2
+  - herp-connect@1.2.2
+
 ## 1.2.4
 
 ### Patch Changes

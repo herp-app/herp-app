@@ -1,5 +1,21 @@
 # herp-types
 
+## 0.2.0
+
+### Minor Changes
+
+- 8c139d1: 🎨 `isColorValue` now takes the ten herp-ui colours (`COLOR_ACCENT_NAMES`), the semantic names (`COLOR_SEMANTIC_NAMES`: `info`, `success`, `warning`, `error`) and `#rrggbb`. MUI colour names are no longer valid. `COLOR_THEME_ROLES` and `COLOR_PALETTE_NAMES` are gone.
+  🔁 New `toColorValue` turns an older MUI colour name into its herp-ui colour (`LEGACY_COLOR_ALIASES`, deprecated). Call it before `isColorValue` wherever stored values are read or written.
+- 1933813: 🧩 New types `IEnumerationItem` (`label`, optional `color` and `icon`, open for more item fields) and `EnumerationItemInput` (an item document or the label alone). `IFieldEnumeration.items` is now `{ [key: string]: EnumerationItemInput }` instead of `{ [key: string]: string }`. This breaks code that reads an item as text.
+  📚 New helpers in `herp-types/utils`: `toEnumerationItem`, `enumerationItems`, `enumerationItem`, `enumerationItemLabel` and the type `EnumerationItemsHolder`. They read items in both shapes. Use them instead of `items[key]`.
+- 75a2814: 🗑️ The field design is removed: `FieldDesignMode`, `FIELD_DESIGN_MODES`, `defaultFieldDesign` on `IDisplay`, `IForm` and `IView`, `fieldDesign` on a layout slot, a slot mapping and `IFieldsDisplayDefaultConfiguration`.
+- 75a2814: 🗑️ Removed `ownEmptyState` from `IFieldWidgetType`.
+- 6759d10: 🗑️ `WidgetFrame` is `card | fieldset`; the value `none` is removed.
+
+### Patch Changes
+
+- 92f9773: ✨ `INotificationInstance.type` carries the type of a persisted notification (e.g. `mention`), so the web can tell a mention from any other notification that has an author.
+
 ## 0.1.1
 
 ### Patch Changes

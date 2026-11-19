@@ -1,5 +1,44 @@
 # api
 
+## 0.14.0
+
+### Minor Changes
+
+-   8c139d1: 🎨 A colour now looks the same everywhere. Chips, tags, dots, swatches and persona colours all show the herp-ui colours. Vocabulary tags are herp-ui chips now, like the tags of a choice field.
+    🎨 The colour picker offers the ten herp-ui colours (Blue, Purple, Indigo, Teal, Green, Orange, Red, Pink, Brown, Grey) and a free hex. The 21 MUI colours are gone from it. The items of a choice field use the same picker now, so an item can have a hex colour too.
+    ✅ Every stored colour is checked. Allowed are a herp-ui colour, one of `info`, `success`, `warning`, `error`, or a hex `#rrggbb`. This now also applies to persona colours, badge colours in layouts, the true and false colours of the boolean display and the item colours of a choice field. Before, these took any text.
+    🔁 Older MUI colour names (`blue`, `orange`, `deepOrange`, `blueGrey`, …) still work. herp turns them into the herp-ui colour they already looked like (`orange` becomes `amber`, `blueGrey` becomes `grey`) and stores that on the next save. This rewrite is deprecated and will be removed after the migration.
+    🎨 The built-in persona "Administration" is `red` now instead of `deepOrange`. It looks the same as before.
+    🧩 `apps/web/src/utils/colorValue.ts` has `cssColorOf` (the token colour for swatches, dots, icons and lines) and `chipColorOf` (the value for herp-ui chips and avatars). Both check the value with `isColorValue`. `resolveColorToHex`, `contrastText` and `resolvePersonaColor` are gone. The boolean display, the colour display, the item marker, the enumeration chip, the layout badge, the persona switcher, the menu chooser and the menu designer use the helpers. A web spec checks that herp-types and the herp-ui kit name the same ten colours and map the older names the same way.
+    ✅ `FieldString` with `format: "color"` turns an older MUI name into its herp-ui colour in every mode, also on load, and refuses a value that is no colour on create and update. `FieldEnumeration` checks item colours with `isColorValue` (Joi) and serves them in their current form. The system field `color`, the badge colour and `trueColor` / `falseColor` of the boolean display have `format: "color"` now. `VocabularyResolver` stores an older name as its herp-ui colour.
+-   1933813: 🏷️ Values of a choice field can now show as chips in the colour and with the icon of their item. The Tags widgets do this, and the new "Tag" display shows one value as a chip. The dropdown of a choice field shows each item with a dot or its icon in the item's colour.
+    🎨 In the field designer every item of a choice field (enumeration) now has a label, a colour (from the colour picker) and an icon. Before, an item was only its label.
+    ⚠️ The core now gives every item of a choice field as a document (`{ label, color, icon, … }`), also the items that come from a list. Before, an item was its label as text. An app that still reads an item as text shows "[object Object]". Update the ordermanagement app and the AI app together with this core.
+    ⚠️ The "colors" option of the Tags widgets (input and display) is gone. Set the colour on the items of the field instead. A configuration that still has "colors" loads, but its tags show without colour.
+    🎨 The user type field has a colour per type: Human, App and Technical show in their own colours.
+    🧩 `FieldEnumeration` takes an item as a document or as the label alone (Joi accepts both) and serves every item as a document in `getDefinition`. A list-fed enumeration takes the whole list item without its key, so `symbol`, `active`, `factor` and the other item fields reach the client. The label alone stays valid in ymls and code.
+    🏷️ New display widget type `DisplayEnumerationTag` (`tagDisplay`) with the web widget `FieldEnumerationTag`. New in the web: `EnumerationChip` and `EnumerationItemMarker`. The tags widget types no longer have a `colors` map, the colour comes from the item or from `itemsMeta`.
+    📚 Read enumeration items only with `enumerationItem`, `enumerationItems` and `enumerationItemLabel` from `herp-types/utils`. They take both shapes.
+-   75a2814: 🧹 Values in displays, lists and cards are no longer framed in a grey box. A value shows plainly under or beside its label, as the new detail pages do.
+    🗑️ The field design is gone. Displays, forms and views no longer have the setting "Field design" (`defaultFieldDesign`), and slots and field placements no longer have `fieldDesign`. The designers do not offer it any more. A configuration that still has the key loads; the key is ignored and left out on the next save.
+    🗑️ Removed: `FieldDesignMode`, `FIELD_DESIGN_MODES` and every `fieldDesign` / `defaultFieldDesign` key in herp-types, the core schemas, the config types and the built-in layouts and displays. The web presentation cascade (`fieldPresentation.tsx`) carries only the label placement and `compact`; `FieldDisplayLabel` never draws a box (`data-field-box` is gone). The system fields of the placement and slot field design are gone with it.
+-   75a2814: 🗑️ The widget type setting "Own empty state" (`ownEmptyState`) is gone. No widget type used it. A display that hides empty fields now hides every empty field, also one placed with a widget given only by its id (before, such a field always showed).
+    🗑️ Removed: `ownEmptyState` on the widget type (schema, `FieldWidgetType`, config type key) and the web hook `useOwnEmptyStateWidgetTypes`, so a display hiding empty fields no longer asks for the widget type list. `Layout` drops an empty field placement without looking at its widget.
+-   6759d10: 🗑️ The widget frame "None" is gone. Composite inputs have no visible frame any more, so "None" looked the same as "Fieldset". App widget types and their instances offer only "Card" and "Fieldset", and the backwards-reference list has no frame option at all; use "Hide label" for a list without a label. A backwards-reference list that still has `frame: none` loads, the key is ignored. An app widget type or instance with `frame: none` is refused; remove the line.
+    🗑️ `WidgetFrame` and the web's `FieldFrameMode` are `card | fieldset`. `FieldFrame` draws a card or the fieldset (any other mode gets the fieldset) and takes a `variant` for the fieldset. The document widget with `disableCard` now sits in a group fieldset with a heading instead of a bare box.
+
+### Patch Changes
+
+-   26dc65a: 🐛 A document field laid out by its own layout now keeps the settings of each placed sub-field: label position, visibility condition, widget and read widget. Before, the designer offered them, but the save dropped label position, visibility and read widget, and the page ignored all of them.
+    🐛 The layout slots of the document widget types (`documentDefault` input and display) accept the same per-placement overrides as the `layouts` slots of forms and displays, built by the new shared `buildSlotOverrideFields`. The web document widgets hand the whole slot mappings to the layout, and the embedded layout editor reads and writes them through `placementOverridesFromSlot` / `placementToSlotMapping`.
+-   Updated dependencies [8c139d1]
+-   Updated dependencies [1933813]
+-   Updated dependencies [75a2814]
+-   Updated dependencies [92f9773]
+-   Updated dependencies [75a2814]
+-   Updated dependencies [6759d10]
+    -   herp-types@0.2.0
+
 ## 0.13.0
 
 ### Minor Changes

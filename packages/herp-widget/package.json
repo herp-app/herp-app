@@ -1,6 +1,6 @@
 {
   "name": "herp-widget",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "type": "module",
   "description": "SDK for field widgets an app ships as ESM bundles: the runtime contract the herp web app provides, the shared-module list, an app API client and a Vite build preset.",
   "files": [
@@ -46,7 +46,7 @@
     "@mui/material": "^5",
     "@tanstack/react-query": "^4",
     "@vitejs/plugin-react": "^5",
-    "herp-ui": "^0.1",
+    "herp-ui": "workspace:^0.1.0",
     "react": "^18",
     "vite": "^7"
   },

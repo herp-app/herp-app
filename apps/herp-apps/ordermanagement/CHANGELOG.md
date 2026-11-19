@@ -1,5 +1,22 @@
 # herp-app-ordermanagement
 
+## 0.2.6
+
+### Patch Changes
+
+- 1933813: 🩹 The price table shows the name of the unit again with herp 0.14.0 or newer. That core gives the items of a choice field as documents, and the price table showed "Price per [object Object]". It now reads the label in both shapes, so it also works with an older core.
+- Updated dependencies [8c139d1]
+- Updated dependencies [1933813]
+- Updated dependencies [75a2814]
+- Updated dependencies [92f9773]
+- Updated dependencies [75a2814]
+- Updated dependencies [cd35744]
+- Updated dependencies [6759d10]
+  - herp-types@0.2.0
+  - herp-widget@1.1.0
+  - herp-app@1.3.2
+  - herp-connect@1.2.2
+
 ## 0.2.5
 
 ### Patch Changes

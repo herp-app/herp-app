@@ -1,5 +1,22 @@
 # herp-app-backup
 
+## 1.0.10
+
+### Patch Changes
+
+- 1933813: 🎨 The tag colours of job status, client metrics and storage health now sit on the items of their fields. The tags look the same as before.
+  ⚠️ This version needs herp 0.14.0 or newer. An older core refuses its field configuration, because it only knows items as text.
+- 75a2814: 🧹 The displays of the app no longer carry the removed field design (`defaultFieldDesign`). They look the same.
+- Updated dependencies [8c139d1]
+- Updated dependencies [1933813]
+- Updated dependencies [75a2814]
+- Updated dependencies [92f9773]
+- Updated dependencies [75a2814]
+- Updated dependencies [6759d10]
+  - herp-types@0.2.0
+  - herp-app@1.3.2
+  - herp-connect@1.2.2
+
 ## 1.0.9
 
 ### Patch Changes
