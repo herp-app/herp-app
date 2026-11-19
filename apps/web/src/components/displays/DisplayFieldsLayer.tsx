@@ -17,6 +17,7 @@ import { PageAreaTargetProvider } from "../../ui/section/PageAreaTargetContext";
 import { get } from "lodash";
 import isEmptyValue from "../../utils/isEmptyValue";
 import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
+import { FieldRowList } from "herp-ui";
 
 type Props = {
     schema: ISchema;
@@ -70,7 +71,7 @@ export default function DisplayFieldsLayer (props: Props) {
         {/* Without a layout the fields stack; a layer hiding empty fields still goes through the
             dispatcher, whose layout-less branch drops them. */}
         {(layouts || hideEmptyFields) && <Layout configuration={layouts ?? []} elements={fields} slotOverrides={slotOverrides} host="display" hideEmpty={hideEmptyFields} />}
-        {!layouts && !hideEmptyFields && <PageAreaTargetProvider value={null}>{fields.map(field => field.component)}</PageAreaTargetProvider>}
+        {!layouts && !hideEmptyFields && <PageAreaTargetProvider value={null}><FieldRowList>{fields.map(field => field.component)}</FieldRowList></PageAreaTargetProvider>}
     </>
 
 }

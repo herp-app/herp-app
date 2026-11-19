@@ -1,6 +1,7 @@
 import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
+import { FieldRowList } from 'herp-ui';
 import { layoutChildRegions } from 'herp-types/utils';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
@@ -350,9 +351,12 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
             : elements;
         return <PageAreaTargetProvider value={null}>
             <HtmlComment text="LAYOUT: no-configuration (raw elements)" />
-            {shown.map((el) => (
-                <React.Fragment key={el.key}>{el.component}</React.Fragment>
-            ))}
+            {/* The fields stack; the list draws the lines between their rows. */}
+            <FieldRowList>
+                {shown.map((el) => (
+                    <React.Fragment key={el.key}>{el.component}</React.Fragment>
+                ))}
+            </FieldRowList>
         </PageAreaTargetProvider>;
     }
 
