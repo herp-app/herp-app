@@ -1,5 +1,5 @@
 # A conversation: its dates, how many mails, whether it is assigned, the records its mails are linked
-# to, its category and assignees, and the timeline of its mails. Its actions answer the
+# to, its category and assignees (in a card of three columns), and the timeline of its mails. Its actions answer the
 # latest mail, link records to every mail and edit the category and assignees. Its mailboxes are not
 # shown: as references they would load the mailbox records with their IMAP login into the browser.
 _hid: Display.6adbdc503837a14989bc7e50
@@ -15,37 +15,37 @@ actions:
   - Menu.6ae3a06e58e2ee957d79120d
   - Menu.6af57614b8800ead47551f32
 layouts:
-  - layout: Layout.70866b7a6a08f4edbfecbce8
+  - layout: Layout.6afee638e2e6f3f9fd36538b
     slots:
-      - slotId: main
+      - slotId: facts
         element:
           field:
             fieldReference: Field__date.6adbdc4dd06091c38f1d64a3
-      - slotId: main
+      - slotId: facts
         element:
           field:
             fieldReference: Field__date.6adbdc4d98548469b12b5955
-      - slotId: main
+      - slotId: facts
         element:
           field:
             fieldReference: Field__number.6ae9e944473ddfca126f2101
-      - slotId: main
+      - slotId: facts
         element:
           field:
             fieldReference: Field__enumeration.6af576124907c419454e5e3e
-      - slotId: main
+      - slotId: facts
         element:
           field:
             fieldReference: Field__multiple.6af57612641ff2bbc3c4163b
-      - slotId: main
+      - slotId: facts
         element:
           field:
             fieldReference: Field__vocabulary.6af5761216c8565655de40b6
-      - slotId: main
+      - slotId: facts
         element:
           field:
             fieldReference: Field__multiple.6af576121140cdc81a12c310
-      - slotId: main
+      - slotId: timeline
         element:
           timeline:
             timelineReference: Timeline.6adbdc50ae8e408e7a4905d2

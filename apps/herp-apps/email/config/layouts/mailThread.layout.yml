@@ -1,0 +1,37 @@
+# A conversation in full: its facts (dates, number of mails, assignment, linked records, category,
+# assignees) in a card fieldset of three columns, like the article variant shows its groups, and the
+# timeline of its mails below it.
+_hid: Layout.6afee638e2e6f3f9fd36538b
+type: layout
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadLayout
+label: Conversation
+description: The facts of the conversation in a card of three columns, its mails in a timeline below
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - fieldset:
+        id: fieldset-facts
+        props:
+          label: Conversation
+          icon: forum
+          variant: card
+          collapsible: true
+          defaultOpen: true
+          region:
+            id: region-facts
+            layout: stack
+            gap: sm
+            elements:
+              - slot:
+                  id: facts
+                  layout: grid
+                  columns:
+                    - span: 4
+                    - span: 4
+                    - span: 4
+                  gap: sm
+    - slot:
+        id: timeline
