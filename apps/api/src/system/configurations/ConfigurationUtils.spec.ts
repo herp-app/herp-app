@@ -4,6 +4,13 @@ import ConfigurationDAO from './ConfigurationDAO.js';
 import { rebuildRegistry, setConfiguration } from './ConfigurationUtils.js';
 
 /**
+ * @file Specs of the two helpers every config service loads with: `rebuildRegistry`, which empties
+ * a registry before its rebuild and restores it when the rebuild fails, and `setConfiguration`,
+ * where a configuration file replaces the system seed it overrides instead of merging into it, also
+ * when both carry placements under different stable ids.
+ */
+
+/**
  * What every config service's `reload()` is built on. The two properties that matter are that the
  * registry is emptied before the rebuild — `init()` pushes the system-seeded configurations
  * unconditionally, so without it each would be present twice — and that a failed rebuild leaves the
@@ -124,5 +131,39 @@ describe('setConfiguration', () => {
         expect(list[0].values.label).toBe("Home (his)");
         expect(list[0].values.name).toBe("dashboardHome");
         expect(list[0].values.slots).toEqual([{ slotId: "interesting-orders" }]);
+    });
+
+    // The seeds carry fixed placement ids, a file that overrides one carries the ids its instance
+    // made. The file is found by the hid of the configuration, never by its placements, so
+    // differing ids add nothing: the placements are the file's alone.
+    it('takes the placements of the file alone when the seed has the same ones under other stable ids', async () => {
+        const withIds = new Schema("Dashboard").load({
+            name: field("string"),
+            label: field("string"),
+            slots: field("multiple", {
+                options: { stableItemIds: true },
+                items: field("document", { fields: { slotId: field("string") } }),
+            }),
+        });
+        const seed = new Schema("Dashboard").load(withIds.getDefinition()).protectFields(["name"]).build({
+            _hid: "Dashboard.6b0000000000000000000401",
+            name: "dashboardHome",
+            label: "Home",
+            slots: [{ _hid: "Item.aaaaaaaaaaaaaaaaaaaaaaaa", slotId: "left" }, { _hid: "Item.bbbbbbbbbbbbbbbbbbbbbbbb", slotId: "latest-changes" }],
+        });
+        const list = [seed];
+        const fileSlots = [{ _hid: "Item.cccccccccccccccccccccccc", slotId: "left" }, { _hid: "Item.dddddddddddddddddddddddd", slotId: "interesting-orders" }];
+
+        await setConfiguration(
+            { _hid: "Dashboard.6b0000000000000000000401", name: "dashboardHome", label: "Home (his)", slots: fileSlots },
+            withIds,
+            list,
+            (item) => String(item._hid) === "Dashboard.6b0000000000000000000401",
+        );
+
+        expect(list).toHaveLength(1);
+        expect(list[0].values.slots).toEqual(fileSlots);
+        // The file has every id, so nothing is generated and nothing is written back.
+        expect(ConfigurationDAO.getInstance().set).not.toHaveBeenCalled();
     });
 });

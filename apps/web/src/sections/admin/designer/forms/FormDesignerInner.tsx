@@ -30,7 +30,7 @@ import {
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
-import { newPlacementId } from '../_shared/layout/placementId';
+import { newPlacementId, newPlacementItemHid } from '../_shared/layout/placementId';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
@@ -39,8 +39,9 @@ import { HostContextPublisher } from '../../../../app/dataContext/HostContextPub
 import { FieldPresentationProvider, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
- * @file The form designer's inner shell: loads the form, seeds its placements (with every
- * per-placement override), wires the palette-drop handler and mounts the layout designer with the
+ * @file The form designer's inner shell: loads the form, seeds its placements (with their stable
+ * id and every per-placement override), wires the palette-drop handler (a new placement gets its
+ * stable id there) and mounts the layout designer with the
  * form editor. Form-level metadata edits (incl. the presentation defaults) are held here and
  * merged into the form FormSync pushes; an emptied description is saved as null.
  */
@@ -287,6 +288,7 @@ export function FormDesignerInner({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
+                    itemHid: newPlacementItemHid(),
                     element: embeddedLayoutPlacementElement(embeddedHid),
                     label: activeData.label as string | undefined,
                 },
@@ -307,6 +309,7 @@ export function FormDesignerInner({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
+                    itemHid: newPlacementItemHid(),
                     element: emptyStandaloneElement(layoutKind),
                 },
             } as ElementPlacerAction);
@@ -343,6 +346,7 @@ export function FormDesignerInner({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
+                    itemHid: newPlacementItemHid(),
                     element: fieldPlacementElement(tempHid),
                     fieldName: newField.name,
                     label: newField.label,
@@ -373,6 +377,7 @@ export function FormDesignerInner({
             type: 'PLACED_SET',
             element: {
                 id,
+                itemHid: newPlacementItemHid(),
                 element: fieldPlacementElement(droppedHid),
                 ...(droppedFieldName ? { fieldName: droppedFieldName } : {}),
                 ...(droppedLabel ? { label: droppedLabel } : {}),

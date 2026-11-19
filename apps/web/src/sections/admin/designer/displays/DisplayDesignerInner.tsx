@@ -22,7 +22,7 @@ import {
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
-import { newPlacementId } from '../_shared/layout/placementId';
+import { newPlacementId, newPlacementItemHid } from '../_shared/layout/placementId';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
@@ -35,7 +35,8 @@ import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { FieldPresentationProvider, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
- * @file The display designer's inner shell: loads the display, builds its placements and mounts
+ * @file The display designer's inner shell: loads the display, builds its placements (each with
+ * its stable id; a new one gets it on the drop) and mounts
  * the layout designer with the display editor, plus the designer data scope its pills read. The
  * `contentId` of that scope is typed with the entity's content type, built from the bundle name.
  * Display-level metadata edits (incl. the presentation defaults and `hideEmptyFields`) are held
@@ -255,6 +256,7 @@ export function DisplayDesignerInner({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
+                    itemHid: newPlacementItemHid(),
                     element: emptyStandaloneElement(layoutKind),
                 },
             });
@@ -271,6 +273,7 @@ export function DisplayDesignerInner({
             type: 'PLACED_SET',
             element: {
                 id,
+                itemHid: newPlacementItemHid(),
                 element: fieldPlacementElement(fieldHid),
                 ...(fieldName ? { fieldName } : {}),
                 ...(label ? { label } : {}),

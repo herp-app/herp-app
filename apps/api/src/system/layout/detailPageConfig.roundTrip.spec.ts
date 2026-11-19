@@ -31,7 +31,7 @@ import HerpId from "../utils/idProvider/IdProvider.js";
  * their service, read back and rebuilt unchanged; cleared keys are deleted from the yml, a cleared
  * value and an absent key are the same state, and configs without the new keys are written
  * byte for byte as before. The field design is gone: a display keeps it neither as host default nor
- * on a placement.
+ * on a placement. Every written placement carries its stable id (`Item.<24 hex>`).
  */
 
 const BUNDLE_NAME = "myBundle";
@@ -39,6 +39,21 @@ const BUNDLE_HID = "Bundle.60225c7f7b6d3248e45a5f00";
 
 function readYaml(filePath: string): Record<string, unknown> {
     return yaml.load(Fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
+}
+
+type WrittenLayouts = Array<{ slots?: Array<Record<string, unknown>> }>;
+
+/** The stable ids of the placements of written layouts, in their order. */
+function slotIdsOf(layouts: unknown): Array<string> {
+    return (layouts as WrittenLayouts).flatMap((layout) => (layout.slots ?? []).map((slot) => String(slot._hid)));
+}
+
+/** Written layouts without the stable ids of their placements, to compare with a fixture that has none. */
+function withoutSlotIds(layouts: unknown): unknown {
+    return (layouts as WrittenLayouts).map((layout) => ({
+        ...layout,
+        ...(layout.slots ? { slots: layout.slots.map(({ _hid: _id, ...slot }) => slot) } : {}),
+    }));
 }
 
 describe("Detail-page config round trip", () => {
@@ -190,7 +205,8 @@ describe("Detail-page config round trip", () => {
 
             const written = readYaml(configPath("displays", "detailDisplay", "display"));
             expect(written).toMatchObject({ defaultLabelPlacement: "left", hideEmptyFields: true });
-            expect(written.layouts).toEqual(fixture.layouts);
+            expect(withoutSlotIds(written.layouts)).toEqual(fixture.layouts);
+            expect(slotIdsOf(written.layouts).every((id) => /^Item\.[0-9a-f]{24}$/.test(id))).toBe(true);
             expect(new DisplaySchema().build(written as unknown as IDisplay).cloneValues()).toEqual(created.cloneValues());
             expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
         });
@@ -272,7 +288,9 @@ describe("Detail-page config round trip", () => {
 
             const written = readYaml(configPath("forms", "detailForm", "form"));
             expect(written).toMatchObject({ defaultLabelPlacement: "left" });
-            expect(written.layouts).toEqual(fixture.layouts);
+            expect(withoutSlotIds(written.layouts)).toEqual(fixture.layouts);
+            expect(slotIdsOf(written.layouts)).toHaveLength(1);
+            expect(slotIdsOf(written.layouts)[0]).toMatch(/^Item\.[0-9a-f]{24}$/);
             expect(new FormSchema().build(written as unknown as IForm).cloneValues()).toEqual(created.cloneValues());
             expect(await adapter.changeKind("ensureForm", lastParams())).toBe("unchanged");
         });

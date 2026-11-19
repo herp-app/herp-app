@@ -1,7 +1,8 @@
-import { randomUuid } from "herp-types/utils";
+import { newItemHid, randomUuid } from "herp-types/utils";
 
 /**
- * @file Creates collision-free ids for placed layout elements.
+ * @file Creates the ids of placed layout elements: the designer-local placement id, and the stable
+ * id a new placement is saved under.
  */
 
 /**
@@ -15,4 +16,13 @@ import { randomUuid } from "herp-types/utils";
  */
 export function newPlacementId(): string {
     return `placed-${randomUuid()}`;
+}
+
+/**
+ * The stable id of a new placement (`Item.<24 hex>`, `PlacedField.itemHid`), in the shape the API
+ * mints for a placement saved without one. Made once when the placement is created, so the first
+ * save and every later one name the same placement.
+ */
+export function newPlacementItemHid(): string {
+    return newItemHid();
 }

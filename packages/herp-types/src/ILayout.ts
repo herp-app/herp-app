@@ -434,6 +434,13 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
  * before. `null` resets.
  */
 export interface ILayoutSlotMapping {
+    /**
+     * Stable id of the placement (`Item.<24 hex>`). The API gives one to a placement saved without
+     * it and pairs an update with the previous state by it, a delivery tells the placements of
+     * several parties apart by it. The designers keep it from load to save; a hand-written yml may
+     * leave it out.
+     */
+    _hid?: string;
     slotId: string;
     element: ILayoutSlotElement;
     /** Per-placement widget override: a FieldWidget hid, or the populated widget

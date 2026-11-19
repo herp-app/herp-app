@@ -14,7 +14,7 @@ import {
     computeSlotRenames,
     remapSlotAssignments,
 } from './elementPlacerReducer';
-import { newPlacementId } from './placementId';
+import { newPlacementId, newPlacementItemHid } from './placementId';
 import { createScopedReducerStore } from '../history/createScopedReducerStore';
 import { useHistory, useHistoryFlags } from '../history/HistoryProvider';
 import { usePlacerRegistryRef } from './useDesignerDnd';
@@ -434,7 +434,8 @@ function ElementPlacerInner<T extends IPlacedElement>({
                 }
                 const id = newPlacementId();
                 const { type: _t, ...rest } = activeData;
-                const element = { id, ...(rest as object) } as unknown as T;
+                // A new placement gets its stable id here; a host that saves none (a widget's slots) drops it.
+                const element = { id, itemHid: newPlacementItemHid(), ...(rest as object) } as unknown as T;
                 wrappedDispatch({ type: 'PLACED_SET', element } as ElementPlacerAction<T>);
                 wrappedDispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index } as ElementPlacerAction<T>);
             },

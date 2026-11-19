@@ -11,7 +11,7 @@ import { toLabelPlacement } from '../../../../../components/fields/fieldPresenta
 /**
  * @file The designer's placement record (`PlacedField`) and its variant accessors and
  * constructors (target hid, placement elements, reference rotation), plus the one mapping between a
- * placement's per-placement overrides and the slot mapping on the wire: the seed reader
+ * placement's stable id and per-placement overrides and the slot mapping on the wire: the seed reader
  * (`placementOverridesFromSlot`), the writer (`placementToSlotMapping`, unset overrides as null) and
  * the loaded-slot normalizer (`normalizeLoadedSlotMapping`) that mirrors the writer exactly, and the
  * host-level builders on top (`buildPlacementSlotMappings`, `normalizeLoadedHostLayouts`), so a
@@ -51,6 +51,11 @@ export interface PlacedField extends IPlacedElement {
     /** Per-placement inline visibility condition. Identical to
      *  `slot.condition` on the wire. */
     condition?: ILayoutCondition;
+    /** Stable id of the placement (`slot._hid` on the wire, `Item.<24 hex>`): read from the saved
+     *  slot, made when a placement is created (`newPlacementItemHid`), never changed after. The API
+     *  pairs an update with the previous state by it and the core merges app deliveries by it. Not
+     *  the designer-local `id`, which is only valid in this editor session. */
+    itemHid?: string;
 }
 
 export interface EmbeddedLayout {
@@ -151,6 +156,9 @@ export function rotateRefInElement(element: ILayoutSlotElement, newHid: string):
 /** The per-placement override keys a slot mapping carries next to `element`. */
 export type PlacementOverrides = Pick<PlacedField, 'widget' | 'displayWidget' | 'labelPlacement' | 'condition'>;
 
+/** What a placement takes over from its saved slot mapping: the overrides and the stable id. */
+export type PlacementSlotKeys = PlacementOverrides & Pick<PlacedField, 'itemHid'>;
+
 /** Bare hid of a widget reference (hid string or depth-1-populated widget), or
  *  `undefined` when unset or empty. */
 export function widgetRefHid(ref: unknown): string | undefined {
@@ -164,13 +172,15 @@ export function widgetRefHid(ref: unknown): string | undefined {
 /** A loaded or live slot mapping, loosely typed (the API populates references to depth 1). */
 type LooseSlotMapping = Partial<Record<keyof ILayoutSlotMapping, unknown>>;
 
-/** Seed side: the overrides of a saved slot mapping, only the keys that are set. */
-export function placementOverridesFromSlot(slot: LooseSlotMapping): PlacementOverrides {
+/** Seed side: the stable id and the overrides of a saved slot mapping, only the keys that are set. */
+export function placementOverridesFromSlot(slot: LooseSlotMapping): PlacementSlotKeys {
+    const itemHid = typeof slot._hid === 'string' && slot._hid ? slot._hid : undefined;
     const widget = widgetRefHid(slot.widget);
     const displayWidget = widgetRefHid(slot.displayWidget);
     const labelPlacement = toLabelPlacement(slot.labelPlacement);
     const condition = slot.condition ? slot.condition as ILayoutCondition : undefined;
     return {
+        ...(itemHid ? { itemHid } : {}),
         ...(widget ? { widget } : {}),
         ...(displayWidget ? { displayWidget } : {}),
         ...(labelPlacement ? { labelPlacement } : {}),
@@ -178,11 +188,12 @@ export function placementOverridesFromSlot(slot: LooseSlotMapping): PlacementOve
     };
 }
 
-/** Write side: one slot mapping per placement. Unset overrides go as null, never omitted
- *  (see ILayoutSlotMapping): the API keeps an omitted key's previous value per array index,
- *  so after a reorder a placement would inherit whatever sat there before. */
+/** Write side: one slot mapping per placement, with its stable id when it has one. Unset overrides
+ *  go as null, never omitted (see ILayoutSlotMapping): the API keeps an omitted key's previous
+ *  value, so a placement saved without its id would inherit whatever sat at its position before. */
 export function placementToSlotMapping(slotId: string, el: PlacedField): ILayoutSlotMapping {
     return {
+        ...(el.itemHid ? { _hid: el.itemHid } : {}),
         slotId,
         element: el.element,
         widget: el.widget ?? null,
