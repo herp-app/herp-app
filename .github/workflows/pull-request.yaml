@@ -106,6 +106,7 @@ jobs:
         run: |
           pnpm install
           pnpm run lint
+          pnpm run lint:css
           pnpm --filter api run test:lint-rules
         env:
           CI: true
