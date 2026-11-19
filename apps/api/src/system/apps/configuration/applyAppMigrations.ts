@@ -89,6 +89,9 @@ export function selectMigrations(
 const ALLOWED_DATA_ACTIONS = new Set([
     'addField', 'removeField', 'renameField', 'changeFieldType', 'setDefault',
     'renameEntity', 'removeEntity',
+    // The one way an entry leaves a list a delivery only adds to (a placement, an action, a column,
+    // an enum item) — an app ships it when it stops delivering the entry.
+    'removeConfigurationListEntry',
 ]);
 
 function isAllowedServiceAction(action: string): boolean {

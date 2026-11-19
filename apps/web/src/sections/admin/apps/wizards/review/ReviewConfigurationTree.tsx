@@ -5,14 +5,15 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../../../components/translation/Translation";
 import useBundleDirectory from "../../../../../utils/useBundleDirectory";
 import {
-    type ChangeMap, type IConfigurationBundle, CHANGE_CHIP, changeSummary, configurationDetail, configurationLabel,
-    kindOf, orderByChange, typeSummary,
+    type ChangeMap, type IConfigurationBundle, changeChipOf, changeSummary, configurationDetail, configurationLabel,
+    dockDetail, kindOf, orderByChange, typeSummary,
 } from "./reviewConfiguration";
 
 /**
  * @file The section of the install review with the configuration the app delivers, as a tree: one
  * node per bundle, which opens to the objects of the bundle with their kind of change. The name of
- * a bundle the app does not ship comes from the bundle directory.
+ * a bundle the app does not ship comes from the bundle directory. An object of another party the app
+ * only adds entries to (a dock) says so, with what is added.
  */
 
 /**
@@ -22,7 +23,7 @@ import {
  * The node starts open when some, but not all, of its objects are new or changed. On an update
  * these are the few objects the operator wants to see.
  */
-function ConfigurationBundleNode({ bundle, changes }: { bundle: IConfigurationBundle; changes: ChangeMap }) {
+function ConfigurationBundleNode({ bundle, changes, docked }: { bundle: IConfigurationBundle; changes: ChangeMap; docked: Set<string> }) {
     const t = useT();
 
     const kinds = bundle.configurations.map((configuration) => kindOf(changes, configuration));
@@ -60,7 +61,9 @@ function ConfigurationBundleNode({ bundle, changes }: { bundle: IConfigurationBu
                 <List dense disablePadding sx={{ pl: 4 }}>
                     {ordered.map(({ configuration, kind, index }) => {
                         const label = configurationLabel(configuration);
-                        const chip = kind ? CHANGE_CHIP[kind] : undefined;
+                        // A dock belongs to another party: the app only adds entries to it.
+                        const dock = docked.has(String(configuration._hid ?? ""));
+                        const chip = kind ? changeChipOf(kind, dock) : undefined;
                         const unchanged = kind === "unchanged";
                         return (
                             <ListItem
@@ -79,7 +82,7 @@ function ConfigurationBundleNode({ bundle, changes }: { bundle: IConfigurationBu
                             >
                                 <ListItemText
                                     primary={label}
-                                    secondary={configurationDetail(configuration, label)}
+                                    secondary={dock ? dockDetail(configuration, t) : configurationDetail(configuration, label)}
                                     primaryTypographyProps={{ variant: "body2" }}
                                     secondaryTypographyProps={{ variant: "caption" }}
                                 />
@@ -92,7 +95,7 @@ function ConfigurationBundleNode({ bundle, changes }: { bundle: IConfigurationBu
     );
 }
 
-export default function ReviewConfigurationTree({ bundles, changes }: { bundles: Array<IConfigurationBundle>; changes: ChangeMap }) {
+export default function ReviewConfigurationTree({ bundles, changes, docked }: { bundles: Array<IConfigurationBundle>; changes: ChangeMap; docked: Set<string> }) {
     const t = useT();
     if (bundles.length === 0) {
         return null;
@@ -109,7 +112,7 @@ export default function ReviewConfigurationTree({ bundles, changes }: { bundles:
             )}
             <List dense disablePadding>
                 {bundles.map((bundle) => (
-                    <ConfigurationBundleNode key={bundle.hid} bundle={bundle} changes={changes} />
+                    <ConfigurationBundleNode key={bundle.hid} bundle={bundle} changes={changes} docked={docked} />
                 ))}
             </List>
         </Box>

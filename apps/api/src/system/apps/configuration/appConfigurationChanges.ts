@@ -13,6 +13,9 @@ import { appConfigurationGroups, type ServiceConfiguration } from './appConfigur
  *
  * The alternative would be to make the app author maintain per-version operation lists by hand.
  * That is the thing this whole delivery model exists to avoid, so the answer is worked out here.
+ *
+ * An object in a bundle the app does not own is a dock: the app only adds entries to it. It is
+ * marked as such, so the review can say "adds to" instead of "changes".
  */
 
 /** An operation is stronger than another if it says more about what will happen. */
@@ -32,11 +35,14 @@ const stronger = (a: ConfigChangeKind, b: ConfigChangeKind): ConfigChangeKind =>
  */
 export async function appConfigurationChanges(
     configurations: Array<ServiceConfiguration>,
+    /** The bundle hid of the app's manifest: its own bundle, every other one it only docks into. */
+    ownBundle: string,
     /** The executor to ask. Injectable so a test can point one at a temporary configuration tree. */
     executor: MigrationExecutor = MigrationService.getInstance().executor,
 ): Promise<Array<IConfigChange>> {
-    const { groups } = await appConfigurationGroups(configurations);
+    const { groups } = await appConfigurationGroups(configurations, ownBundle);
     const changes = new Map<string, ConfigChangeKind>();
+    const docked = new Set<string>();
 
     for (const group of groups) {
         const kinds = await executor.classifyOperations(group.operations);
@@ -46,6 +52,9 @@ export async function appConfigurationChanges(
         for (const configuration of group.configurations) {
             if (configuration.type === 'entity' && configuration.name) {
                 entityHidByName.set(String(configuration.name), String(configuration._hid));
+            }
+            if (!group.owned) {
+                docked.add(String(configuration._hid ?? ''));
             }
         }
 
@@ -63,10 +72,13 @@ export async function appConfigurationChanges(
 
     // Shipped objects an operation never mentioned would silently vanish from the review; they are
     // reported as unknown, which is what they are.
-    return configurations.map((configuration) => ({
-        hid: String(configuration._hid ?? ''),
-        kind: changes.get(String(configuration._hid ?? '')) ?? 'unknown',
-    }));
+    return configurations.map((configuration) => {
+        const hid = String(configuration._hid ?? '');
+        const kind = changes.get(hid) ?? 'unknown';
+        // A dock never creates what it docks into: the object is another party's and is there already,
+        // or the install is refused before it. What a dock would add reads as an update.
+        return docked.has(hid) ? { hid, kind: kind === 'create' ? 'update' : kind, dock: true } : { hid, kind };
+    });
 }
 
 

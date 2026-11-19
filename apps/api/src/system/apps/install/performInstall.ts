@@ -189,7 +189,7 @@ async function validateDelivery(
     }
 
     const declaredSettings = declaredSettingsSchema(manifest?.settings, app);
-    await validateAppConfigurations(installation.configurations);
+    await validateAppConfigurations(installation.configurations, app.bundle);
     // A fresh install runs no migration, but the files are checked anyway. So an app author
     // learns about a broken migration at the first install, not at the update of a customer.
     await validateAppMigrations(installation.migrations, installation.configurations);
@@ -231,7 +231,7 @@ async function applyDelivery(app: App, installation: IAppInstallation, targetVer
     try {
         installRun.setStep(appHid, 'configuration', 'running');
         await applyAppConfigurations(
-            app.name,
+            app,
             installation.configurations,
             (event) => installRun.operation(appHid, event),
         );

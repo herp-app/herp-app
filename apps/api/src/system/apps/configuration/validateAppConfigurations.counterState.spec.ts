@@ -144,11 +144,11 @@ describe('validateAppConfigurations — a counter that holds numbers without a d
     });
 
     it('accepts a name without state, and refuses it from its first draw on', async () => {
-        await expect(validateAppConfigurations([BUNDLE, counter('trackingNumber')])).resolves.toBeUndefined();
+        await expect(validateAppConfigurations([BUNDLE, counter('trackingNumber')], BUNDLE_HID)).resolves.toBeUndefined();
 
         await counters.next('trackingNumber');
 
-        await expect(validateAppConfigurations([BUNDLE, counter('trackingNumber')])).rejects.toThrow('counter "trackingNumber" already holds state in this installation');
+        await expect(validateAppConfigurations([BUNDLE, counter('trackingNumber')], BUNDLE_HID)).rejects.toThrow('counter "trackingNumber" already holds state in this installation');
     });
 
     it('refuses a name drawn for a record of another tenant: the state is global, the check reads all of it', async () => {
@@ -160,6 +160,6 @@ describe('validateAppConfigurations — a counter that holds numbers without a d
         expect(prepared?.indices).toEqual({ receiptNumber: 1 });
         expect(await state('receiptNumber')).not.toHaveProperty('tenant');
 
-        await expect(validateAppConfigurations([BUNDLE, counter('receiptNumber')])).rejects.toThrow('counter "receiptNumber" already holds state in this installation');
+        await expect(validateAppConfigurations([BUNDLE, counter('receiptNumber')], BUNDLE_HID)).rejects.toThrow('counter "receiptNumber" already holds state in this installation');
     });
 });

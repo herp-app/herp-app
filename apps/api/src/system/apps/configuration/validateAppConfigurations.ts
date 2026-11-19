@@ -12,6 +12,9 @@ import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js
 import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
 import { errorMessage } from '../../utils/errorMessage.js';
+import { duplicateSlotIds, isConfigurationListShaped, mergeConfigurationList, configurationListEntryIdentities, type ConfigurationListKind } from '../../configTypes/configurationListMerge.js';
+import { fieldListsOf } from '../../migrations/configOperations/fieldDelivery.js';
+import { ownedBundlesOf } from './appConfigurationGroups.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: types an app may
@@ -24,6 +27,12 @@ import { errorMessage } from '../../utils/errorMessage.js';
  * A delivered type, name or hid is shown escaped, and every problem is one line of the message — a
  * line break a schema or a name clash carries into it from a delivered value is escaped too — so none
  * can forge another entry.
+ *
+ * What an app delivers into a bundle that is not its own (appConfigurationGroups) is a dock and held
+ * to rules of its own instead of its type's schema: its target exists on this instance and is the
+ * object the dock names, has a list to add to, the dock carries nothing but what it adds, takes no
+ * key somebody else holds and places only what the app delivers in a bundle of its own. Dock or own,
+ * two placements of one layout never share a stable id.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
@@ -127,6 +136,161 @@ function collectReferences(value: unknown, into: Set<string>): void {
     }
 }
 
+/** The keys of a dock that only name its target. */
+const DOCK_IDENTITY_KEYS: ReadonlySet<string> = new Set(['_hid', 'type', 'bundle', 'name']);
+
+/**
+ * The lists a dock can add entries to, by key: those of the target's field type for a field, the
+ * keys whose rule says `merge` for a registered document type. None for a type without a list.
+ */
+function dockListsOf(configuration: ServiceConfiguration, target: Record<string, unknown> | undefined): Readonly<Record<string, ConfigurationListKind>> {
+    if (configuration.type === 'field') {
+        return fieldListsOf(String(target?.fieldType ?? configuration.fieldType ?? ''));
+    }
+    const descriptor = ConfigTypeRegistry.getInstance().get(String(configuration.type));
+    if (!descriptor || descriptor.persistence.kind !== 'migration') {
+        return {};
+    }
+    const lists: Record<string, ConfigurationListKind> = {};
+    for (const rule of descriptor.persistence.keys) {
+        if (rule.merge) {
+            lists[rule.key] = rule.merge;
+        }
+    }
+    return lists;
+}
+
+/**
+ * What is wrong with a dock: a configuration delivered into a bundle that is not the app's own.
+ *
+ * A dock only adds entries to an object another party delivers — fields to an entity, list entries
+ * to a document or a field — so it is checked against this instance instead of its type's schema.
+ * The writers add whatever they are told: this is the place that knows whose things these are.
+ * Applied unchecked, a dock into a missing target fails half-way through the install, one under a
+ * taken key flips that key between two apps on every update, and one that places an object of
+ * somebody else changes a placement it does not own.
+ *
+ * @param ownDelivered the hids the app delivers in bundles of its own — all a dock may place
+ */
+function dockProblems(
+    configuration: ServiceConfiguration,
+    installed: ReadonlyArray<Record<string, unknown>>,
+    ownDelivered: ReadonlySet<string>,
+): Array<string> {
+    const type = schemaTypeOf(configuration);
+    const hid = String(configuration._hid ?? '');
+    const target = installed.find((existing) => String(existing._hid) === hid);
+    const isEntity = type === 'entity';
+    const lists = isEntity ? {} : dockListsOf(configuration, target);
+    const listKeys = isEntity ? ['fields'] : Object.keys(lists);
+    const fieldTypeLabel = type === 'field' ? `${escaped(target?.fieldType ?? configuration.fieldType ?? '')} field` : type;
+
+    if (listKeys.length === 0) {
+        return [
+            `${describe(configuration)}: bundle ${escaped(configuration.bundle)} is not the app's own, so the app can only add `
+            + `entries to what is there — and a ${fieldTypeLabel} has no list to add to. Deliver it in a bundle of the app`,
+        ];
+    }
+    if (!target) {
+        return [`${describe(configuration)} is docked into, but this instance does not have it (${escaped(hid)}) — install the app that delivers it first`];
+    }
+    if (target.type !== type || String(target.name) !== String(configuration.name) || String(target.bundle) !== String(configuration.bundle)) {
+        return [
+            `${describe(configuration)}: ${escaped(hid)} is ${escaped(target.type)} ${JSON.stringify(String(target.name))} of bundle `
+            + `${escaped(target.bundle)} on this instance, not what the dock names`,
+        ];
+    }
+
+    const problems: Array<string> = [];
+    const allowed = new Set([...DOCK_IDENTITY_KEYS, ...listKeys, ...(type === 'field' ? ['fieldType'] : [])]);
+    const extra = Object.keys(configuration).filter((key) => !allowed.has(key));
+    if (extra.length) {
+        problems.push(
+            `${describe(configuration)}: a dock carries only what it adds (${listKeys.join(', ')}) — ${extra.map(escaped).join(', ')} `
+            + `belong${extra.length === 1 ? 's' : ''} to the ${type} itself, which is another party's`,
+        );
+    }
+
+    const notDelivered: Array<string> = [];
+    if (isEntity) {
+        const docked = _.isPlainObject(configuration.fields) ? configuration.fields as Record<string, unknown> : {};
+        const present = _.isPlainObject(target.fields) ? target.fields as Record<string, unknown> : {};
+        for (const [key, fieldHid] of Object.entries(docked)) {
+            if (Object.hasOwn(present, key) && String(present[key]) !== String(fieldHid)) {
+                problems.push(
+                    `${describe(configuration)}: key ${JSON.stringify(key)} already holds ${escaped(present[key])} — a dock never re-points `
+                    + `a field somebody else docked. Dock it under a key of its own`,
+                );
+            } else if (!ownDelivered.has(String(fieldHid))) {
+                notDelivered.push(String(fieldHid));
+            }
+        }
+    }
+
+    for (const [key, kind] of Object.entries(lists)) {
+        const value: unknown = configuration[key];
+        if (value === undefined) {
+            continue;
+        }
+        if (!isConfigurationListShaped(kind, value)) {
+            problems.push(`${describe(configuration)}: ${key} is not the list a ${type} holds under it`);
+            continue;
+        }
+        if (kind === 'keyedMap') {
+            const present = _.isPlainObject(target[key]) ? target[key] as Record<string, unknown> : {};
+            for (const [item, itemValue] of Object.entries(value as Record<string, unknown>)) {
+                if (Object.hasOwn(present, item) && !_.isEqual(present[item], itemValue)) {
+                    problems.push(`${describe(configuration)}: item ${JSON.stringify(item)} of ${key} is there already with another value — a dock adds items and never changes one`);
+                }
+            }
+        } else {
+            notDelivered.push(...configurationListEntryIdentities(kind, value).filter((identity) => !ownDelivered.has(identity)));
+        }
+        try {
+            mergeConfigurationList(kind, target[key], value, 'dock');
+        } catch (e) {
+            problems.push(`${describe(configuration)}: ${errorMessage(e)}`);
+        }
+    }
+
+    if (notDelivered.length) {
+        problems.push(
+            `${describe(configuration)} places ${[...new Set(notDelivered)].map(escaped).join(', ')}, which the app does not deliver in a bundle of `
+            + `its own — a dock places only what its app delivers`,
+        );
+    }
+    return problems;
+}
+
+/**
+ * A docked document or field with the dock's entries merged in, built through its schema: an entry
+ * of the wrong shape is found here instead of in the form it would break. Only a target that builds
+ * by itself is held to it — what was wrong before is not the dock's to answer for.
+ */
+function dockedBuildProblems(configuration: ServiceConfiguration, installed: ReadonlyArray<Record<string, unknown>>): Array<string> {
+    const target = installed.find((existing) => String(existing._hid) === String(configuration._hid));
+    if (!target || configuration.type === 'entity') {
+        return [];
+    }
+    try {
+        buildThroughSchema(_.cloneDeep(target) as ServiceConfiguration);
+    } catch {
+        return [];
+    }
+    const merged: Record<string, unknown> = _.cloneDeep(target);
+    for (const [key, kind] of Object.entries(dockListsOf(configuration, target))) {
+        if (isConfigurationListShaped(kind, configuration[key])) {
+            merged[key] = mergeConfigurationList(kind, merged[key], configuration[key], 'dock');
+        }
+    }
+    try {
+        buildThroughSchema(merged as ServiceConfiguration);
+        return [];
+    } catch (e) {
+        return [`${describe(configuration)}: with the docked entries the ${escaped(configuration.type)} is invalid: ${errorMessage(e)}`];
+    }
+}
+
 /**
  * Validate the configuration an app delivers, before anything is written.
  *
@@ -146,13 +310,20 @@ function collectReferences(value: unknown, into: Set<string>): void {
  * Everything is checked so one call reports every problem — fixing an app one error per attempt
  * is a guessing game. Any finding aborts the installation before the first write: a half-written
  * bundle is worse than one that was never installed.
+ *
+ * @param ownBundle the bundle hid of the app's manifest; what is delivered into any bundle but this
+ *                  one and those whose bundle config the delivery ships is a dock
  */
-export async function validateAppConfigurations(configurations?: Array<ServiceConfiguration>): Promise<void> {
+export async function validateAppConfigurations(configurations: Array<ServiceConfiguration> | undefined, ownBundle: string): Promise<void> {
     if (!configurations?.length) {
         return;
     }
 
     const problems: Array<string> = [];
+    const ownedBundles = ownedBundlesOf(configurations, ownBundle);
+    /** Delivered into a bundle that is not the app's own: it adds to an object of another party. */
+    const isDock = (configuration: ServiceConfiguration): boolean =>
+        configuration.type !== 'bundle' && Boolean(configuration.bundle) && !ownedBundles.has(String(configuration.bundle));
 
     // Refused outright, and left out of every other check: what such a document would build to or
     // point at is beside the point.
@@ -211,7 +382,7 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
     // write. A type that does not build is reported like any other configuration and not registered.
     const deliveredWidgetTypes: Array<IFieldWidgetType> = [];
     for (const configuration of configurations) {
-        if (configuration.type !== 'fieldWidgetType') {
+        if (configuration.type !== 'fieldWidgetType' || isDock(configuration)) {
             continue;
         }
         try {
@@ -224,7 +395,8 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
 
     await FieldWidgetTypeService.getInstance().withPendingTypes(deliveredWidgetTypes, async () => {
         for (const configuration of configurations) {
-            if (configuration.type === 'fieldWidgetType') {
+            // A dock is no whole document: it is checked against its target below.
+            if (configuration.type === 'fieldWidgetType' || isDock(configuration)) {
                 continue;
             }
             try {
@@ -240,6 +412,30 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
     const installed = await ConfigurationDAO.getInstance().getAll();
     problems.push(...globalNameClashes(configurations, installed));
     problems.push(...await stateOnlyNameClashes(configurations, installed));
+
+    // A placement is known by its stable id: two of one layout sharing one — a copied yml entry —
+    // would be taken for the same placement by the next merge, which then drops one of them.
+    for (const configuration of configurations) {
+        for (const [key, kind] of Object.entries(dockListsOf(configuration, undefined))) {
+            const twice = kind === 'slotList' ? duplicateSlotIds(configuration[key]) : [];
+            if (twice.length) {
+                problems.push(`${describe(configuration)}: ${key} holds the placement id ${twice.map(escaped).join(', ')} twice in one layout — give the copy an id of its own`);
+            }
+        }
+    }
+
+    // Docks: what the app adds to objects of another party. Only what it delivers in a bundle of
+    // its own may be placed there.
+    const ownDelivered = new Set<string>();
+    for (const configuration of configurations) {
+        if (!isDock(configuration) && typeof configuration._hid === 'string') {
+            ownDelivered.add(configuration._hid);
+        }
+    }
+    for (const configuration of configurations.filter(isDock)) {
+        const found = dockProblems(configuration, installed, ownDelivered);
+        problems.push(...found.length ? found : dockedBuildProblems(configuration, installed));
+    }
 
     // What the app brings along and what this instance already has on disk.
     const delivered = new Set<string>();

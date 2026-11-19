@@ -11,7 +11,9 @@ import { bundleToEnsureOperations } from './bundleToEnsureOperations.js';
 /**
  * @file Spec of bundleToEnsureOperations: round-trips (the captured operations applied through MigrationExecutor
  * and a ConfigMigrationAdapter, as an installation applies them), emit order, docks that never delete
- * foreign fields, the fail-loud rule for unmapped types and the types a capture skips.
+ * foreign fields, the fail-loud rule for unmapped types and the types a capture skips. And a delivery:
+ * an owner's operations are marked so lists merge, a dock emits no bundle and no entity and only
+ * adds entries to what another party delivers.
  */
 
 /** A config yml as read back. */
@@ -73,6 +75,107 @@ async function applyOps(tmpDir: string, ops: Array<IMigrationOperation>) {
     executor.registerAdapter(new ConfigMigrationAdapter(tmpDir));
     await executor.applyOperations(ops);
 }
+
+
+describe('bundleToEnsureOperations — a delivery', () => {
+    let tmpDir: string;
+
+    const MD_HID = 'Bundle.c00000000000000000000001';
+    const PRODUCT_HID = 'Entity.c00000000000000000000002';
+    const TITLE_HID = 'Field__string.c0000000000000000003';
+    const HIS_HID = 'Field__string.c0000000000000000004';
+    const PRODUCT_FORM_HID = 'Form.c00000000000000000000005';
+    const LAYOUT = 'Layout.c00000000000000000000006';
+    const PRICE_HID = 'Field__document.f0000000000000000007';
+
+    const slot = (slotId: string, field: string): ConfigYaml => ({ slotId, element: { field: { fieldReference: field } } });
+
+    /** masterdata as its owner delivers it. */
+    const masterdata = (): Array<IValues> => [
+        { _hid: MD_HID, type: 'bundle', name: 'masterdata', label: 'Masterdata' },
+        { _hid: PRODUCT_HID, type: 'entity', bundle: MD_HID, name: 'product', label: 'Product', fields: { title: TITLE_HID } },
+        { _hid: TITLE_HID, type: 'field', bundle: MD_HID, name: 'title', fieldType: 'string', label: 'Title' },
+        { _hid: PRODUCT_FORM_HID, type: 'form', bundle: MD_HID, name: 'productForm', label: 'Product', entity: PRODUCT_HID, layouts: [{ layout: LAYOUT, slots: [slot('top', TITLE_HID)] }] },
+    ];
+
+    /** What another app docks into masterdata; its price field lives in its own bundle. */
+    const docks = (): Array<IValues> => [
+        { _hid: PRODUCT_HID, type: 'entity', bundle: MD_HID, name: 'product', fields: { price: PRICE_HID } },
+        { _hid: PRODUCT_FORM_HID, type: 'form', bundle: MD_HID, name: 'productForm', layouts: [{ layout: LAYOUT, slots: [slot('price-data', PRICE_HID)] }] },
+    ];
+
+    const priceField = (): Array<IValues> => [
+        { _hid: BUNDLE_HID, type: 'bundle', name: 'testbundle', label: 'Test Bundle' },
+        { _hid: PRICE_HID, type: 'field', bundle: BUNDLE_HID, name: 'price', fieldType: 'document', label: 'Price', fields: {} },
+    ];
+
+    beforeEach(async () => {
+        tmpDir = await Fs.promises.mkdtemp(Path.join(os.tmpdir(), 'herp-delivery-capture-'));
+    });
+
+    afterEach(async () => {
+        await Fs.promises.rm(tmpDir, { recursive: true, force: true });
+    });
+
+
+    it('emits the same operations without a delivery as before, with none of them marked', () => {
+        const ops = bundleToEnsureOperations(sourceConfigs(), 'testbundle', BUNDLE_HID);
+        expect(ops.every((op) => op.params.delivery === undefined)).toBe(true);
+    });
+
+    it('marks the fields and documents of an owner, not its bundle, entities and docks', () => {
+        const ops = bundleToEnsureOperations(sourceConfigs(), 'testbundle', BUNDLE_HID, { delivery: 'owner' });
+        const marked = ops.filter((op) => op.params.delivery === 'owner').map((op) => op.action);
+        expect([...new Set(marked)].sort()).toEqual(['ensureField', 'ensureForm', 'ensureMenu', 'ensureView']);
+        expect(ops.filter((op) => ['ensureBundle', 'ensureEntity', 'ensureFieldInEntity'].includes(op.action)).every((op) => op.params.delivery === undefined)).toBe(true);
+    });
+
+    it('emits only docks for a dock: no bundle, no entity, every other operation marked', () => {
+        const ops = bundleToEnsureOperations(docks(), 'masterdata', MD_HID, { delivery: 'dock' });
+        expect(ops.map((op) => [op.action, op.params.delivery])).toEqual([['ensureFieldInEntity', undefined], ['ensureForm', 'dock']]);
+    });
+
+    it('docks into the entity and form of another party and keeps them the owner\'s', async () => {
+        await applyOps(tmpDir, bundleToEnsureOperations(masterdata(), 'masterdata', MD_HID, { delivery: 'owner' }));
+        await applyOps(tmpDir, bundleToEnsureOperations(priceField(), 'testbundle', BUNDLE_HID, { delivery: 'owner' }));
+        await applyOps(tmpDir, bundleToEnsureOperations(docks(), 'masterdata', MD_HID, { delivery: 'dock' }));
+
+        const product = readConfig(tmpDir, 'product.entity.yml');
+        expect(product.fields).toEqual({ title: TITLE_HID, price: PRICE_HID });
+        expect(product.label).toBe('Product');
+        const form = readConfig(tmpDir, 'productForm.form.yml');
+        expect(form.label).toBe('Product');
+        expect(form.layouts).toEqual([{ layout: LAYOUT, slots: [slot('top', TITLE_HID), slot('price-data', PRICE_HID)] }]);
+    });
+
+    it('keeps what was docked and what the instance added when the owner delivers again', async () => {
+        await applyOps(tmpDir, bundleToEnsureOperations(masterdata(), 'masterdata', MD_HID, { delivery: 'owner' }));
+        await applyOps(tmpDir, bundleToEnsureOperations(priceField(), 'testbundle', BUNDLE_HID, { delivery: 'owner' }));
+        await applyOps(tmpDir, bundleToEnsureOperations(docks(), 'masterdata', MD_HID, { delivery: 'dock' }));
+
+        // The instance places a field of its own into the delivered form.
+        const formPath = findYaml(tmpDir, 'productForm.form.yml') as string;
+        const stored = readConfig(tmpDir, 'productForm.form.yml');
+        (stored.layouts as Array<{ slots: Array<ConfigYaml> }>)[0].slots.push(slot('top', HIS_HID));
+        await writeYaml(formPath, stored);
+
+        await applyOps(tmpDir, bundleToEnsureOperations(masterdata(), 'masterdata', MD_HID, { delivery: 'owner' }));
+
+        expect(readConfig(tmpDir, 'product.entity.yml').fields).toEqual({ title: TITLE_HID, price: PRICE_HID });
+        expect(readConfig(tmpDir, 'productForm.form.yml').layouts).toEqual([{
+            layout: LAYOUT, slots: [slot('top', TITLE_HID), slot('price-data', PRICE_HID), slot('top', HIS_HID)],
+        }]);
+    });
+
+    it('fails a dock into an entity that is not there, and creates nothing', async () => {
+        await applyOps(tmpDir, bundleToEnsureOperations(priceField(), 'testbundle', BUNDLE_HID, { delivery: 'owner' }));
+        await writeYaml(Path.join(tmpDir, 'masterdata', 'masterdata.bundle.yml'), { _hid: MD_HID, type: 'bundle', name: 'masterdata', label: 'Masterdata' });
+
+        await expect(applyOps(tmpDir, bundleToEnsureOperations(docks(), 'masterdata', MD_HID, { delivery: 'dock' }))).rejects.toThrow(/product/);
+        expect(findYaml(tmpDir, 'product.entity.yml')).toBeNull();
+        expect(findYaml(tmpDir, 'productForm.form.yml')).toBeNull();
+    });
+});
 
 
 describe('bundleToEnsureOperations', () => {

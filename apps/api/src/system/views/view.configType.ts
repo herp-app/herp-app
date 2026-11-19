@@ -7,8 +7,9 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * ViewService and caches it, so outputs carry populated views as before. ViewService keeps its
  * hand-written designer params builders: a create sends only the description and the entity, an
  * update every key (a description it held before and lost in the build as null), and its actions
- * are a list of menu references, which `toParams` would not build alike. Pure: the schema class and
- * ViewService are reached lazily.
+ * are a list of menu references, which `toParams` would not build alike. The lists inside `viewType`
+ * (columns, row actions) and `actions` are configuration lists a delivery merges additively (configurationListMerge). Pure:
+ * the schema class and ViewService are reached lazily.
  */
 
 export const viewConfigType = defineConfigType({
@@ -28,7 +29,9 @@ export const viewConfigType = defineConfigType({
         keys: [
             // A description cleared in the designer (null or "") deletes the key on an update.
             { key: "description", keepEmpty: "nullOrEmptyString" },
-            { key: "entity", reference: true }, { key: "viewType" }, { key: "actions" },
+            // The columns and row actions inside the view type and the header actions are lists: a
+            // delivery merges its own entries in and keeps the ones of the instance.
+            { key: "entity", reference: true }, { key: "viewType", merge: "viewType" }, { key: "actions", merge: "refList" },
             // A filter or sort cleared in the designer (any falsy value) deletes the key on an update.
             { key: "defaultFilter", keepEmpty: "falsy" },
             { key: "defaultSort", keepEmpty: "falsy" },

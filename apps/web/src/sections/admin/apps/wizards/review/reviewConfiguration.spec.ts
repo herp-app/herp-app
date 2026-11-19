@@ -1,14 +1,16 @@
 import type { IMigrationOperation } from "herp-types";
 import { describe, expect, it } from "vitest";
 import {
-    type AppConfiguration, changeSummary, configurationDetail, configurationLabel, groupByBundle, kindOf,
-    operationSummary, orderByChange, typeSummary,
+    type AppConfiguration, changeChipOf, changeSummary, configurationDetail, configurationLabel, dockDetail, dockedHidsOf,
+    groupByBundle, kindOf, operationSummary, orderByChange, typeSummary,
 } from "./reviewConfiguration";
 
 /**
  * @file Spec of the pure helpers of the install review: the groups of the delivered configuration
  * by bundle, the summaries of a bundle, the label and second line of one object, the order of
- * the objects by their kind of change, and the short text of a migration operation.
+ * the objects by their kind of change, and the short text of a migration operation. And docks, the
+ * objects of another party the app only adds entries to: which hids they are, their chip and the
+ * line that says what is added.
  */
 
 const configuration = (values: Record<string, unknown>): AppConfiguration => values as unknown as AppConfiguration;
@@ -96,5 +98,30 @@ describe("operationSummary", () => {
         expect(operationSummary(operation({ entity: "parcel", name: "weight" }))).toBe("parcel · weight");
         expect(operationSummary(operation({ entity: "parcel", field: "weight", key: "unit" }))).toBe("parcel · weight · unit");
         expect(operationSummary(operation({}))).toBe("");
+    });
+});
+
+describe("docks", () => {
+    const ENTITY_DOCK = configuration({ _hid: "Entity.6af000000000000000000006", type: "entity", bundle: OTHER_BUNDLE_HID, name: "product", fields: { priceTable: "Field__document.6af000000000000000000007", taxScheme: "Field__enumeration.6af000000000000000000008" } });
+    const FORM_DOCK = configuration({ _hid: "Form.6af000000000000000000009", type: "form", bundle: OTHER_BUNDLE_HID, name: "productForm", layouts: [{ layout: "Layout.6af00000000000000000000a", slots: [] }] });
+
+    it("reads the docked hids from the changes of the core", () => {
+        const docked = dockedHidsOf([
+            { hid: String(ENTITY._hid), kind: "create" },
+            { hid: String(ENTITY_DOCK._hid), kind: "update", dock: true },
+        ]);
+        expect([...docked]).toEqual([ENTITY_DOCK._hid]);
+    });
+
+    it("says of a dock that it adds entries, and keeps the chips of every other object", () => {
+        expect(changeChipOf("update", true).label).toBe("adds entries");
+        expect(changeChipOf("unchanged", true).label).toBe("unchanged");
+        expect(changeChipOf("update", false).label).toBe("changed");
+        expect(changeChipOf("create", false).label).toBe("new");
+    });
+
+    it("names the fields docked into an entity and the lists a document gets entries in", () => {
+        expect(dockDetail(ENTITY_DOCK, translate)).toBe("Docks fields: priceTable, taxScheme");
+        expect(dockDetail(FORM_DOCK, translate)).toBe("Adds entries to: layouts");
     });
 });

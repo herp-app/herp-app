@@ -9,6 +9,8 @@ import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } from './types.js';
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 import { fieldTypeOf } from 'herp-types';
+import { deliveryModeOf, missingDockTarget } from '../../configTypes/keyRules.js';
+import { deliveredFieldParams } from './fieldDelivery.js';
 
 /**
  * @file Shared helpers of the config migration writers: bundle and entity lookup, the entity and
@@ -20,11 +22,12 @@ import { fieldTypeOf } from 'herp-types';
  * Operation params a field writer never copies into a field yml: the ones it maps or resolves
  * itself, and `_sourcePath` — the migration file the executor hands every operation (so a
  * `databaseScript` finds its module), which says where an operation came from and is no part of
- * the field. The change detector skips the same keys, so it never reports what is not written.
+ * the field — like `delivery`, which says how an operation of a delivery is applied. The change
+ * detector skips the same keys, so it never reports what is not written.
  */
 export const FIELD_EXCLUDE_KEYS: ReadonlySet<string> = new Set([
     'entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label',
-    'optional', 'default', '_hid', 'type', '_sourcePath',
+    'optional', 'default', '_hid', 'type', '_sourcePath', 'delivery',
 ]);
 
 
@@ -134,13 +137,19 @@ export async function ensureStandaloneField(
         { type: 'field', _hid: params._hid as string },
     );
 
+    const delivery = deliveryModeOf(params);
     if (existingField) {
         const data = existingField.data;
-        if (fieldType !== undefined) { data.fieldType = fieldType; }
-        if (label !== undefined) { data.label = label; }
-        if (params.optional !== undefined) { data.optional = params.optional; }
-        if (params.default !== undefined) { data.defaultValue = params.default; }
-        for (const [key, value] of Object.entries(params)) {
+        // A delivery merges the field's lists and keeps the keys that belong to the instance; a
+        // dock writes its list entries only (fieldDelivery).
+        const sent = delivery ? deliveredFieldParams(data, params, delivery) : params;
+        if (delivery !== 'dock') {
+            if (fieldType !== undefined) { data.fieldType = fieldType; }
+            if (label !== undefined) { data.label = label; }
+        }
+        if (sent.optional !== undefined) { data.optional = sent.optional; }
+        if (sent.default !== undefined) { data.defaultValue = sent.default; }
+        for (const [key, value] of Object.entries(sent)) {
             if (!FIELD_EXCLUDE_KEYS.has(key)) {
                 data[key] = value;
             }
@@ -158,6 +167,10 @@ export async function ensureStandaloneField(
         );
         consoleLog(`Updated field "${fieldName}"`);
         return;
+    }
+
+    if (delivery === 'dock') {
+        throw new Error(missingDockTarget('Field', `${fieldName} (${String(params._hid)})`, bundleName));
     }
 
     // The hid missed, but the NAME may still be taken: the file below is written by name, and in a

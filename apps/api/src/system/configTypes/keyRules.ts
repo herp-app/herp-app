@@ -1,11 +1,13 @@
 import type { IMigrationOperationParams } from 'herp-types';
+import { isConfigurationListShaped, mergeConfigurationList, type DeliveryMode, type ConfigurationListKind } from './configurationListMerge.js';
 
 /**
  * @file How a configuration type writes each persisted key: the per-type quirks of the
  * `ensure<Type>` operations, kept as data. A rule says when an update deletes a key instead
  * of writing it, when a create leaves a key out, which default a create fills in and how a designer
- * save builds the key's param (a hid reference, or a list of them, as strings). Pure: the generic
- * operations and the registry evaluate it.
+ * save builds the key's param (a hid reference, or a list of them, as strings), and whether the key
+ * holds a configuration list a delivery merges additively instead of writing it. Pure: the generic operations and
+ * the registry evaluate it.
  */
 
 /**
@@ -62,6 +64,53 @@ export interface IConfigKeyRule {
     reference?: true | 'each';
     /** Designer params: never part of a designer save (`deleted` is set by the remove operation). */
     param?: false;
+    /**
+     * The key holds a configuration list several parties add to (placements, actions, view columns). An operation
+     * of a delivery (`delivery` param) merges the delivered entries into it (configurationListMerge); any other
+     * ensure, such as a designer save, writes the key as sent.
+     */
+    merge?: ConfigurationListKind;
+}
+
+/** The `delivery` param of an operation: who delivers it, when a delivery does. */
+export function deliveryModeOf(params: IMigrationOperationParams): DeliveryMode | undefined {
+    return params.delivery === 'owner' || params.delivery === 'dock' ? params.delivery : undefined;
+}
+
+/**
+ * Why a dock fails on a document that is not there: a dock adds to a document of another party and
+ * never creates it.
+ */
+export function missingDockTarget(noun: string, name: string, bundle: string): string {
+    return `${noun} "${name}" does not exist in bundle "${bundle}" — a dock only adds to a document `
+        + `another party delivers and never creates it. Install the app that delivers it first`;
+}
+
+/**
+ * The params a delivery amounts to over the stored document, for the writers and the change
+ * detection alike: each list key holds the stored list with the delivered entries merged in. A
+ * dock sends nothing else — its label and every other key are dropped, so none of the document's
+ * own keys is written or compared.
+ */
+export function deliveredParams(
+    rules: ReadonlyArray<IConfigKeyRule>,
+    stored: Readonly<Record<string, unknown>>,
+    params: IMigrationOperationParams,
+    delivery: DeliveryMode,
+): IMigrationOperationParams {
+    const effective: IMigrationOperationParams = { ...params };
+    if (delivery === 'dock') {
+        delete effective.label;
+    }
+    for (const rule of rules) {
+        const value = params[rule.key];
+        if (rule.merge && isConfigurationListShaped(rule.merge, value)) {
+            effective[rule.key] = mergeConfigurationList(rule.merge, stored[rule.key], value, delivery);
+        } else if (delivery === 'dock') {
+            delete effective[rule.key];
+        }
+    }
+    return effective;
 }
 
 /** What an update does with one key: leave it alone, write the param, or delete the key. */

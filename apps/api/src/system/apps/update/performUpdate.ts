@@ -111,7 +111,7 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         (event) => updateRun.operation(appHid, event),
     ));
     await runStep(appHid, 'configuration', () => applyAppConfigurations(
-        app.name,
+        app,
         installation.configurations,
         (event) => updateRun.operation(appHid, event),
     ));
@@ -182,7 +182,7 @@ function assertConsented(service: AppService, app: App, installation: IAppInstal
  */
 async function validateUpdate(service: AppService, app: App, installation: IAppInstallation, sidecarBlock: ISidecarBlock, email: string): Promise<void> {
     const appHid = app._hid.toString();
-    await validateAppConfigurations(installation.configurations);
+    await validateAppConfigurations(installation.configurations, app.bundle);
     // The target of a migration must exist today or come with this package. Else the migrations,
     // which run before the configuration, would fail halfway.
     await validateAppMigrations(installation.migrations, installation.configurations);

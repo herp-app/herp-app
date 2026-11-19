@@ -6,8 +6,9 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * from its herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a dashboard hid
  * from DashboardService and caches it, so outputs carry populated dashboards (the target of a menu
  * action) as before. DashboardService builds the params of a designer save from these keys
- * (`ConfigTypeRegistry.toParams`), so they are the one list of what a dashboard save sends. Pure:
- * the schema class and DashboardService are reached lazily.
+ * (`ConfigTypeRegistry.toParams`), so they are the one list of what a dashboard save sends. `layouts`
+ * is a configuration list a delivery merges additively (configurationListMerge). Pure: the schema class and DashboardService
+ * are reached lazily.
  */
 
 export const dashboardConfigType = defineConfigType({
@@ -27,7 +28,9 @@ export const dashboardConfigType = defineConfigType({
         keys: [
             // A create writes each when it is truthy; an update writes each value sent as it is, but deletes
             // the description for a cleared one (null or ""), so a description cleared in the designer leaves the yml.
-            { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "layouts" },
+            { key: "description", keepEmpty: "nullOrEmptyString" },
+            // The placements are a configuration list: a delivery merges its own in and keeps the ones of the instance.
+            { key: "layouts", merge: "slotList" },
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.
             { key: "deleted", onCreate: "omit", param: false },
         ],

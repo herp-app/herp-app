@@ -635,8 +635,9 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
  * themselves (its type, label, optional and default); one a probe asks for that no writer maps is named
  * with its reason in notPassedThrough of the row as well. A field save sending one beyond its document, but
  * its type, fails: it changes what the writer does, as `entity` takes the field to an entity's map.
+ * `delivery` says how an operation of a delivery is applied (lists merge, a dock writes nothing else).
  */
-const NOT_PASSED_THROUGH = ['_hid', '_sourcePath', 'bundle', 'bundleHid', 'default', 'entity', 'fieldType', 'label', 'name', 'optional', 'type'];
+const NOT_PASSED_THROUGH = ['_hid', '_sourcePath', 'bundle', 'bundleHid', 'default', 'delivery', 'entity', 'fieldType', 'label', 'name', 'optional', 'type'];
 
 
 /**
@@ -668,6 +669,7 @@ const ALL_ACTIONS = [
     'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureFieldWidget', 'removeFieldWidget',
     'ensureTimeline', 'removeTimeline', 'ensureWorkflow', 'removeWorkflow', 'ensureTranslation', 'removeTranslation',
     'ensureCounter', 'removeCounter',
+    'removeConfigurationListEntry',
     'script', 'databaseScript',
 ] as const satisfies ReadonlyArray<MigrationAction>;
 

@@ -1,10 +1,11 @@
-import type { ConfigChangeKind, IAppInstallationData, IMigrationOperation, IValues } from "herp-types";
+import type { ConfigChangeKind, IAppInstallationData, IConfigChange, IMigrationOperation, IValues } from "herp-types";
 import { getLabel } from "../../../../../utils/helper";
 
 /**
  * @file Pure helpers of the install review: the delivered configuration grouped by bundle, the
  * kinds of change with their chips and order, the summaries of a bundle, the label of one object
- * and the short text of a migration operation.
+ * and the short text of a migration operation. A dock is an object of another party the app only
+ * adds entries to: it gets a chip of its own and a line that says what is added.
  */
 
 /** One object of the configuration an app delivers. */
@@ -55,6 +56,31 @@ export const CHANGE_CHIP: Record<ConfigChangeKind, { label: string; color: "succ
     update: { label: "changed", color: "warning", variant: "filled" },
     unchanged: { label: "unchanged", color: "default", variant: "outlined" },
     unknown: { label: "unknown", color: "default", variant: "outlined" },
+};
+
+/** The chip of a dock that still has entries to add; any other dock shows the chip of its kind. */
+const DOCK_ADDS_CHIP = { label: "adds entries", color: "warning", variant: "filled" } as const;
+
+/** The chip of one object: of its kind of change, or "adds entries" for a dock that adds some. */
+export const changeChipOf = (kind: ConfigChangeKind, dock: boolean): (typeof CHANGE_CHIP)[ConfigChangeKind] =>
+    (dock && kind === "update" ? DOCK_ADDS_CHIP : CHANGE_CHIP[kind]);
+
+/** The hids of the docks: the objects of another party the app only adds entries to. */
+export const dockedHidsOf = (changes: Array<IConfigChange>): Set<string> =>
+    new Set(changes.filter((change) => change.dock).map((change) => change.hid));
+
+/** The keys of a dock that only name its target; every other key is a list it adds entries to. */
+const DOCK_IDENTITY_KEYS = new Set(["_hid", "type", "bundle", "name", "fieldType"]);
+
+/**
+ * The second line of a dock: the fields it docks into an entity by their keys, or the lists of
+ * a document it adds entries to.
+ */
+export const dockDetail = (configuration: AppConfiguration, t: (text: string) => string): string => {
+    if (configuration.type === "entity") {
+        return `${t("Docks fields")}: ${Object.keys((configuration.fields ?? {}) as Record<string, unknown>).join(", ")}`;
+    }
+    return `${t("Adds entries to")}: ${Object.keys(configuration).filter((key) => !DOCK_IDENTITY_KEYS.has(key)).join(", ")}`;
 };
 
 /** The order of the kinds in a list: new and changed objects come first. */

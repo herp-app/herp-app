@@ -60,6 +60,6 @@ export async function getUpdateInfo(service: AppService, id: string) {
         installedVersion,
         // Most of what a package delivers is already installed. This tells the operator what
         // really changes.
-        changes: await appConfigurationChanges(result.configurations ?? []),
+        changes: await appConfigurationChanges(result.configurations ?? [], app.bundle),
     };
 }

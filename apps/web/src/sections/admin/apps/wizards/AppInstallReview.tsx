@@ -9,7 +9,7 @@ import ReviewPermissions from "./review/ReviewPermissions";
 import ReviewPorts from "./review/ReviewPorts";
 import ReviewSidecars from "./review/ReviewSidecars";
 import ReviewWorkflowNodes from "./review/ReviewWorkflowNodes";
-import { type ChangeMap, groupByBundle } from "./review/reviewConfiguration";
+import { type ChangeMap, dockedHidsOf, groupByBundle } from "./review/reviewConfiguration";
 
 /**
  * @file Review of what an app install or update applies, shown by both wizards before the operator
@@ -41,6 +41,7 @@ export default function AppInstallReview({ data, nodes = [], sidecarChoice, mana
     const sidecars = data.sidecars ?? [];
     const configurationBundles = groupByBundle(data.configurations ?? []);
     const changes: ChangeMap = new Map((data.changes ?? []).map((change) => [change.hid, change.kind]));
+    const docked = dockedHidsOf(data.changes ?? []);
 
     const deliversNothing = releases.length === 0
         && permissions.length === 0
@@ -70,7 +71,7 @@ export default function AppInstallReview({ data, nodes = [], sidecarChoice, mana
             <ReviewPorts ingress={ingress} />
             <ReviewSidecars sidecars={sidecars} sidecarChoice={sidecarChoice} managed={managed} />
             <ReviewWorkflowNodes nodes={nodes} />
-            <ReviewConfigurationTree bundles={configurationBundles} changes={changes} />
+            <ReviewConfigurationTree bundles={configurationBundles} changes={changes} docked={docked} />
             <ReviewMigrations migrations={migrations} />
         </Stack>
     );

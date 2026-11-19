@@ -1,5 +1,6 @@
 import type { IMigrationOperation, IMigrationOperationParams } from 'herp-types';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import type { DeliveryMode } from '../configTypes/configurationListMerge.js';
 
 /**
  * @file Capture a bundle's configuration as `ensure*` migration operations: the inverse of the
@@ -14,7 +15,10 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
  *   or to export a bundle as an app.
  * - apps/configuration/appConfigurationGroups.ts: the configurations an app ships, as operations
  *   per bundle. Installing, updating and re-applying an app run them (applyAppConfigurations); the
- *   install/update review lists what they would change (appConfigurationChanges).
+ *   install/update review lists what they would change (appConfigurationChanges). They ask for a
+ *   delivery: as the `owner` of the bundle, whose field and document operations are marked so their
+ *   lists merge additively, or as a `dock` into the bundle of another party, which emits no bundle
+ *   and no entity and only adds entries (fields into entities, list entries into documents).
  */
 
 /** A raw parsed config object. Kept structural so both herp-types' and the api's `IValues` fit. */
@@ -33,12 +37,25 @@ const SPECIAL_STEP_TYPES: ReadonlyArray<string> = ['bundle', 'entity', 'field'];
  */
 const NEVER_CAPTURED_KEYS = new Set<string>(['type', '_sourcePath']);
 
+/** How a capture is applied; without a delivery every operation replaces what it is sent, as before. */
+export interface ICaptureOptions {
+    /**
+     * `owner`: the bundle is the deliverer's own. Its field and document operations carry
+     * `delivery: 'owner'`, so the writers merge their lists and keep the keys of the instance.
+     * `dock`: the bundle belongs to another party. No bundle and no entity is written; fields are
+     * docked into the entities and the other operations carry `delivery: 'dock'`, so only list
+     * entries are added and nothing is created.
+     */
+    delivery?: DeliveryMode;
+}
+
 /**
  * Turn a raw config object into ensure-op params: drop the never-captured keys and the excluded
  * ones, remap the stored bundle HID to the bundle NAME the writers expect, and pass the hid as
- * `bundleHid` so the generic writers skip the lookup.
+ * `bundleHid` so the generic writers skip the lookup. A delivery is named in the params when the
+ * operation is one the writers apply by it.
  */
-function storedConfigToParams(config: ConfigObject, bundleName: string, bundleHid: string, omitKeys: Array<string>): IMigrationOperationParams {
+function storedConfigToParams(config: ConfigObject, bundleName: string, bundleHid: string, omitKeys: Array<string>, delivery?: DeliveryMode): IMigrationOperationParams {
     const params: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(config)) {
         if (NEVER_CAPTURED_KEYS.has(key) || omitKeys.includes(key)) {
@@ -48,6 +65,9 @@ function storedConfigToParams(config: ConfigObject, bundleName: string, bundleHi
     }
     params.bundle = bundleName;
     params.bundleHid = bundleHid;
+    if (delivery) {
+        params.delivery = delivery;
+    }
     return params as IMigrationOperationParams;
 }
 
@@ -70,8 +90,11 @@ function storedConfigToParams(config: ConfigObject, bundleName: string, bundleHi
  *                      the bundle's own config
  * @param bundleName    the bundle NAME (op params + folder layout use the name)
  * @param bundleHid     the bundle hid (kept as the on-disk `bundle` key)
+ * @param options       how the capture is applied (a delivery as owner or as dock)
  */
-export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bundleName: string, bundleHid: string): Array<IMigrationOperation> {
+export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bundleName: string, bundleHid: string, options: ICaptureOptions = {}): Array<IMigrationOperation> {
+    const { delivery } = options;
+    const dock = delivery === 'dock';
     const ops: Array<IMigrationOperation> = [];
     const byType = (type: string): Array<ConfigObject> => configObjects.filter((config) => config.type === type);
     const registry = ConfigTypeRegistry.getInstance();
@@ -98,22 +121,23 @@ export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bun
         }
     }
 
-    // 1. bundle
+    // 1. bundle — never for a dock: the bundle is another party's
     const bundleConfig = configObjects.find((config) => config.type === 'bundle' && String(config._hid) === bundleHid)
         ?? configObjects.find((config) => config.type === 'bundle');
-    if (bundleConfig) {
+    if (bundleConfig && !dock) {
         ops.push({ action: 'ensureBundle', params: storedConfigToParams(bundleConfig, bundleName, bundleHid, ['bundle']) });
     }
 
-    // 2. entities (without their fields map — the docks below rebuild it additively)
+    // 2. entities (without their fields map — the docks below rebuild it additively). A dock never
+    // writes the entity itself: its label and settings are the owner's, and a missing one is not created.
     const entities = byType('entity');
-    for (const entity of entities) {
+    for (const entity of dock ? [] : entities) {
         ops.push({ action: 'ensureEntity', params: storedConfigToParams(entity, bundleName, bundleHid, ['fields', 'bundle']) });
     }
 
-    // 3. fields — standalone, creating the field files
+    // 3. fields — standalone, creating the field files (a dock only adds list entries to them)
     for (const field of byType('field')) {
-        ops.push({ action: 'ensureField', params: storedConfigToParams(field, bundleName, bundleHid, ['bundle']) });
+        ops.push({ action: 'ensureField', params: storedConfigToParams(field, bundleName, bundleHid, ['bundle'], delivery) });
     }
 
     // 4. dock each field into its entity/entities by hid (additive, preserves foreign fields)
@@ -133,7 +157,7 @@ export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bun
     // 5. document types, in dependency-friendly order (their descriptors' positions)
     for (const { type, action } of docTypes) {
         for (const config of byType(type)) {
-            ops.push({ action, params: storedConfigToParams(config, bundleName, bundleHid, ['bundle']) });
+            ops.push({ action, params: storedConfigToParams(config, bundleName, bundleHid, ['bundle'], delivery) });
         }
     }
 

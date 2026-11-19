@@ -6,7 +6,7 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
  * @file What a migration operation changed, as config events: one `[type, bundle, name, hid?]`
  * announcement per changed configuration object, which MigrationService emits after a run. A
  * document of a type registered in ConfigTypeRegistry is named by its descriptor's identity param,
- * any other one by its `name`.
+ * any other one by its `name`. A removed list entry announces the document that held it.
  */
 
 /** One announcement: which object changed, where it lives, and how. */
@@ -73,6 +73,12 @@ export function configEvents(operation: IMigrationOperation): Array<IConfigEvent
     const action: IConfigEvent['action'] = operation.action.startsWith('remove') ? 'delete'
         : operation.action.startsWith('create') || operation.action.startsWith('add') ? 'create'
             : 'update';
+
+    // A list entry removed: the document that holds the list changed, named by the operation.
+    if (operation.action === 'removeConfigurationListEntry') {
+        const configType = asString(params.configType);
+        return configType ? [{ source: path(configType, bundle, asString(params.name), hid), action: 'update', hid }] : [];
+    }
 
     // A field inside an entity: the field itself, and the entity that lists it.
     if (FIELD_IN_ENTITY_ACTIONS.has(operation.action)) {

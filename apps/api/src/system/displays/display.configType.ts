@@ -6,8 +6,8 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a display hid from
  * DisplayService and caches it, so outputs carry populated displays as before. DisplayService
  * builds the params of a designer save from these keys (`ConfigTypeRegistry.toParams`), so they are
- * the one list of what a display save sends. Pure: the schema class and DisplayService are reached
- * lazily.
+ * the one list of what a display save sends. `layouts` and `actions` are configuration lists a delivery merges
+ * additively (configurationListMerge). Pure: the schema class and DisplayService are reached lazily.
  */
 
 export const displayConfigType = defineConfigType({
@@ -32,9 +32,10 @@ export const displayConfigType = defineConfigType({
             { key: "defaultLabelPlacement", keepEmpty: "nullOrEmptyString", onCreate: "nullOrEmptyString" },
             // Opt-in, stored only as true: an update deletes the key for false, a create writes only true.
             { key: "hideEmptyFields", keepEmpty: "falsy" },
-            { key: "entity", reference: true }, { key: "layouts" },
-            // The menus of the section header: a list of hids, sent item by item as strings.
-            { key: "actions", reference: "each" },
+            // The placements are a configuration list: a delivery merges its own in and keeps the ones of the instance.
+            { key: "entity", reference: true }, { key: "layouts", merge: "slotList" },
+            // The menus of the section header: a list of hids, sent item by item as strings. A delivery merges it too.
+            { key: "actions", reference: "each", merge: "refList" },
             // Written only when it declares a key; an update deletes the key when it is cleared.
             { key: "contextSchema", keepEmpty: "noKeys", onCreate: "noKeys" },
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.

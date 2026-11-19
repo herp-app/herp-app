@@ -14,7 +14,7 @@ import CounterService from '../../counters/CounterService.js';
 import { counterConfigType } from '../../counters/counter.configType.js';
 import { appOwnedHid } from '../model/appOwnedHid.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
-import { validateAppConfigurations } from './validateAppConfigurations.js';
+import { validateAppConfigurations as validateDelivery } from './validateAppConfigurations.js';
 
 /**
  * @file Specs for validateAppConfigurations with app-provided field widget types: a widget delivered
@@ -46,6 +46,9 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  */
 
 type Delivered = NonNullable<IAppInstallationData['configurations']>[number];
+
+/** The validation as the app owning BUNDLE_HID meets it: every delivery here is into its own bundle. */
+const validateAppConfigurations = (configurations?: Array<Delivered>): Promise<void> => validateDelivery(configurations, BUNDLE_HID);
 
 const BUNDLE_HID = 'Bundle.60225c7f7b6d3248e45a5f00';
 const APP_HID = 'App.aa0000000000000000000001';

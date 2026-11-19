@@ -7,6 +7,8 @@ import _ from 'lodash';
 import type { ConfigOperationContext, EntityConfig, FieldConfig } from './types.js';
 import { findBundleHid, findEntity, writeEntityBack, ensureStandaloneField, addFieldToEntity, FIELD_EXCLUDE_KEYS } from './helpers.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
+import { deliveryModeOf } from '../../configTypes/keyRules.js';
+import { deliveredFieldParams } from './fieldDelivery.js';
 
 /**
  * @file The field migration operations — ensureField, ensureFieldInEntity, addField, removeField,
@@ -33,6 +35,13 @@ export async function fieldChangeKind(ctx: ConfigOperationContext, params: IMigr
         if (!existing) { return 'create'; }
 
         const data = existing.data as Record<string, unknown>;
+
+        // A delivery is compared by what it would write (fieldDelivery): the lists with its
+        // entries merged in, without the keys of the instance, and for a dock nothing else.
+        const delivery = deliveryModeOf(params);
+        if (delivery) {
+            params = deliveredFieldParams(data, params, delivery);
+        }
 
         // Check known mapped fields
         if (params.fieldType !== undefined && !_.isEqual(data.fieldType, params.fieldType)) { return 'update'; }
