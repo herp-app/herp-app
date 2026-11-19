@@ -75,6 +75,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
                 value={fieldValue}
                 acceptData={field}
                 label={hideLabel ? "" : t(field.label)}
+                ariaLabel={t(field.label)}
                 helperText={helperText}
                 expressions={field.expressions}
                 error={errorShow && !!error}

@@ -2,6 +2,11 @@ import type { IField } from "herp-types";
 import { render, waitFor } from "../../../../test/util/test-utils";
 import DataInput from "./DataInput";
 
+/**
+ * @file Render specs of the data input: it takes no input while disabled, and its editor has an
+ * accessible name, from its label or, while the label is hidden, from `ariaLabel`.
+ */
+
 // Translated as is: the real hook reports every unknown string to the backend.
 vi.mock("../../translation/Translation", () => ({
     default: ({ children }: { children: string }) => <>{children}</>,
@@ -31,5 +36,15 @@ describe("DataInput", () => {
 
         rerender(<DataInput label="Title" value="Hello" acceptData={field} onChange={() => undefined} disabled={false} />);
         await waitFor(() => expect(editorOf(container).getAttribute("contenteditable")).toBe("true"));
+    });
+
+    // A contenteditable is no labelable element, so a <label htmlFor> never names it.
+    it("names its editor by its label, or by the given name while the label is hidden", async () => {
+        const { container, rerender } = render(<DataInput label="Title" value="" acceptData={field} onChange={() => undefined} />);
+        await waitFor(() => expect(editorOf(container).getAttribute("aria-label")).toBe("Title"));
+
+        // Hidden label (a left label row labels the field): the name comes from `ariaLabel`.
+        rerender(<DataInput label="" ariaLabel="Title" value="" acceptData={field} onChange={() => undefined} />);
+        await waitFor(() => expect(editorOf(container).getAttribute("aria-label")).toBe("Title"));
     });
 });

@@ -8,6 +8,9 @@ import { setShowEmptyFieldsAtom, showEmptyFieldsAtom } from "../../app/AppContex
 /**
  * @file Header toggle of a display page that hides empty fields (S7): shows or hides those fields
  * again. Bound to the one per-person `showEmptyFields` switch, so the choice holds for every display.
+ * A toggle button: one name, its state only in `aria-pressed`; the tooltip and the icon say what a
+ * click does. Still MUI: it sits beside the MUI header actions (`HeaderActions`) and moves to
+ * herp-ui together with them.
  */
 
 export default function ShowEmptyFieldsToggle() {
@@ -15,10 +18,9 @@ export default function ShowEmptyFieldsToggle() {
     const showEmpty = useAtomValue(showEmptyFieldsAtom);
     const setShowEmpty = useSetAtom(setShowEmptyFieldsAtom);
     const toggle = useCallback(() => setShowEmpty(!showEmpty), [setShowEmpty, showEmpty]);
-    const label = t(showEmpty ? "Hide empty fields" : "Show empty fields");
     return (
-        <Tooltip title={label}>
-            <IconButton aria-label={label} aria-pressed={showEmpty} onClick={toggle}>
+        <Tooltip title={t(showEmpty ? "Hide empty fields" : "Show empty fields")}>
+            <IconButton aria-label={t("Show empty fields")} aria-pressed={showEmpty} onClick={toggle}>
                 <Icon>{showEmpty ? "visibility_off" : "visibility"}</Icon>
             </IconButton>
         </Tooltip>

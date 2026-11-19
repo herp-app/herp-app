@@ -34,6 +34,12 @@ import lexicalToHerpStringifier from './utils/lexicalToHerpStringifier';
 import herpStringToLexical from './utils/herpStringToLexical';
 import { camelCase } from 'lodash';
 
+/**
+ * @file The data input: a Lexical editor for a herp string with expression pills (context values,
+ * mentions, menu links, translations) inserted through a slash menu, in an outlined MUI frame with
+ * label and helper text. Its editor is named by its label, or by `ariaLabel` while the label is hidden.
+ */
+
 const ContentEditable = styled(ContentEditableUnstyled)(({theme}) => ({
     borderColor: "rgba(255, 255, 255, 0.23)",
     borderStyle: "solid",
@@ -76,6 +82,8 @@ type DataInputProps = {
     onFocus?: () => void;
     value?: string;
     label: string;
+    /** The editor's accessible name while `label` is hidden (empty), e.g. under a left label row. */
+    ariaLabel?: string;
     helperText?: string;
     acceptData: ISchema | IField;
     placeholder?: string;
@@ -87,7 +95,7 @@ type DataInputProps = {
     scope?: IDataInputScope;
 };
 
-export default function DataInput({onChange, value, label, helperText, acceptData, placeholder, expressions, error, required, disabled, endAdornment, scope}: DataInputProps) {
+export default function DataInput({onChange, value, label, ariaLabel, helperText, acceptData, placeholder, expressions, error, required, disabled, endAdornment, scope}: DataInputProps) {
     const initialConfig = {
         namespace: 'MyEditor',
         theme: {},
@@ -162,7 +170,8 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
                         contentEditable={<>
                                 <InputLabel shrink={true} htmlFor={camelCase(label)}>{label}</InputLabel>
                                 <Box sx={{ position: "relative", display: "flex", alignItems: "center" }}>
-                                    <ContentEditable id={camelCase(label)} style={{ flex: 1 }} />
+                                    {/* A contenteditable is no labelable element: <label htmlFor> never names it, aria-label does. */}
+                                    <ContentEditable id={camelCase(label)} ariaLabel={label || ariaLabel || undefined} style={{ flex: 1 }} />
                                     {endAdornment}
                                     <Outline label={label} notched={true} />
                                 </Box>
