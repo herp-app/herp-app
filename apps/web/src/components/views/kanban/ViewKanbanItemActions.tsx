@@ -9,9 +9,11 @@ import { useDataContextById } from "../../../app/dataContext/DataContext";
 /**
  * @file The ⋮ menu of an entry's actions on herp-ui (kanban card, list + detail entry, table row): an
  * icon button opening a Menu with one item per action (its icon and label). Choosing an item closes
- * the menu (so it never stays open behind the delete confirmation); the delete confirmation of this
- * entry's menu is rendered beside the menu (the delete context is shared by the whole view). Clicks
- * inside never reach the card or row underneath (the menu's portal still bubbles in React).
+ * the menu (so it never stays open behind the delete confirmation), but a workflow item keeps it
+ * open, so its run status stays in view (as in the timeline's menu); the delete confirmation of this
+ * entry's menu is rendered beside the menu (the delete context is shared by the whole view). Clicks,
+ * double-clicks and middle clicks inside never reach the card or row underneath (the menu's portal
+ * still bubbles in React).
  */
 
 type Props = {
@@ -44,7 +46,11 @@ export default function ViewKanbanItemActions(props: Props) {
 
     const handleClose = () => setAnchorEl(null);
 
-    return <span onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+    return <span
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onAuxClick={(event) => event.stopPropagation()}
+    >
         <Tooltip title={t("Actions")}>
             <IconButton
                 aria-label={t("Actions")}
@@ -85,6 +91,9 @@ type RowActionItemProps = {
 const RowActionItem = (props: RowActionItemProps) => {
     const t = useT();
     const {action, item, onClose, onDeleteRequested} = props;
+    // A workflow item keeps the menu open: its run status and its tooltip (running, failed, why it
+    // is locked) are only shown in the item.
+    const keepOpen = Boolean(action.action?.workflow);
     const beforeOnClick = () => {
         if (action.action?.delete) onDeleteRequested?.();
         onClose?.();
@@ -96,7 +105,7 @@ const RowActionItem = (props: RowActionItemProps) => {
             withDeleteDialog={false}
             beforeOnClick={beforeOnClick}
         >
-            <MenuItem onClick={onClose}>
+            <MenuItem keepOpen={keepOpen} onClick={keepOpen ? undefined : onClose}>
                 <ListItemIcon>{action.icon ? <Icon name={action.icon} size="md" /> : null}</ListItemIcon>
                 <ListItemText>{t(action.label)}</ListItemText>
             </MenuItem>

@@ -14,13 +14,15 @@ import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
 import { getReplaceOverride, getSyntheticColumns } from "./viewColumnComponents";
 import { useResolvedWidget } from "../../../sections/admin/designer/_shared/field/useResolved";
 import { getHid } from "../../../utils/helper";
+import { isOwnEntryClick } from "../entryClick";
 import styles from "./ViewTableRow.module.css";
 
 /**
  * @file Row of the table view on herp-ui's TableRow (hover tint, the selected tint in selection mode):
  * one cell per column, rendered through the column's display widget. A click opens the first row
- * action in the tab (designer, 2026-11-17; a Cmd/Ctrl-click or a middle click in a new tab); the row
- * actions sit in the ⋮ menu at the row's end (`ViewKanbanItemActions`).
+ * action in the tab (designer, 2026-11-17; a Cmd/Ctrl-click or a middle click in a new tab), but not
+ * a click on a control in a cell or one that ends a text selection; the row actions sit in the ⋮
+ * menu at the row's end (`ViewKanbanItemActions`).
  */
 
 type Column = IViewTable["columns"][number];
@@ -121,7 +123,12 @@ function ViewTableRow(props: Props) {
         openInNewTab(firstAction, { item: row as { _hid: string } });
         return true;
     };
+    // Clicks from a control in a cell, from a dialog a cell renders, or that end a text selection
+    // (copying) are not the row's.
     const onClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
+        if (!isOwnEntryClick(e)) {
+            return;
+        }
         if (selection.onEntryClick(hid, e.detail)) {
             return;
         }
@@ -134,7 +141,7 @@ function ViewTableRow(props: Props) {
         }
     }
     const onAuxClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
-        openInNewTabOnClick(e);
+        if (isOwnEntryClick(e)) openInNewTabOnClick(e);
     }
     const onMouseDown = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
         preventMiddleScroll(e, !selection.active && canOpenInNewTab(firstAction));
