@@ -59,10 +59,9 @@ export default function FieldDocumentDefault (props: Props) {
             ? layoutRef as ILayout
             : scopedLayout ?? fetchedLayout ?? undefined;
         if (!layoutObj?.root) return undefined;
-        return [{
-            layout: layoutObj,
-            slots: wLayout.slots.map(s => ({ slotId: s.slotId, element: s.element })),
-        }];
+        // The whole slot mappings: their per-placement overrides (label placement, visibility,
+        // widget) apply as in every other layout.
+        return [{ layout: layoutObj, slots: wLayout.slots }];
     }, [wLayout, layoutRef, scopedLayout, fetchedLayout]);
 
     // The same frame the host draws around app-provided widgets: a card, or a group with a heading

@@ -58,10 +58,9 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
             ? layoutRef as ILayout
             : scopedLayout ?? fetchedLayout ?? undefined;
         if (!layoutObj?.root) return undefined;
-        return [{
-            layout: layoutObj,
-            slots: wLayout.slots.map((s) => ({ slotId: s.slotId, element: s.element })),
-        }];
+        // The whole slot mappings: their per-placement overrides (label placement, visibility,
+        // widget, read widget) apply as in every other layout.
+        return [{ layout: layoutObj, slots: wLayout.slots }];
     }, [wLayout, layoutRef, scopedLayout, fetchedLayout]);
 
     if (typeof value !== 'object' || value === null) {

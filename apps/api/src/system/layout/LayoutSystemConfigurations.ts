@@ -7,12 +7,12 @@ import type { ILayout } from "./Layout.js";
 import { defaultSidebarRail } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
-import { labelPlacementItems } from "./presentationItems.js";
+import { buildSlotOverrideFields } from "./slotOverrideSchema.js";
 
 /**
  * @file System configurations of the layout module: the shared `layouts` field of forms and
- * displays (layout reference plus slot mappings with element, widget, read widget, framing, label
- * placement and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
+ * displays (layout reference plus slot mappings with element, widget, read widget, label placement
+ * and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
  * columns, sidebar right/left), each with the default sidebar rail (activity section) switched on.
  */
 
@@ -89,67 +89,14 @@ export default function layoutSystemConfiguration () {
                                         type: "FieldWidget"
                                     }
                                 },
-                                // Read widget of the placement: display hosts render
-                                // `displayWidget ?? widget`, form hosts ignore it.
-                                displayWidget: {
-                                    _hid: "Field__reference.6ae7470d707d19213d88095c",
-                                    type: "field",
-                                    fieldType: "reference",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "displayWidget",
-                                    label: "Read widget",
-                                    optional: true,
-                                    reference: {
-                                        type: "FieldWidget"
-                                    }
-                                },
-                                // Per-placement label-placement proposal — wins over the
-                                // slot and the host `defaultLabelPlacement`.
-                                labelPlacement: {
-                                    _hid: "Field__enumeration.6ae7470d8520a27cee1f86e0",
-                                    type: "field",
-                                    fieldType: "enumeration",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "labelPlacement",
-                                    label: "Label position",
-                                    optional: true,
-                                    items: labelPlacementItems(),
-                                } as IFieldEnumeration,
-                                // Per-placement one-off visibility gate (consumer-side).
-                                // `filter` is a JSON-serialized IFilter; the placement is
-                                // hidden when it evaluates false. Shared/structural
-                                // visibility uses the config-level `visibilityGroups`.
-                                condition: {
-                                    _hid: "Field__document.70c0000000000000000000c1",
-                                    type: "field",
-                                    fieldType: "document",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "condition",
-                                    label: "Visibility condition",
-                                    optional: true,
-                                    fields: {
-                                        filter: {
-                                            _hid: "Field__string.70c0000000000000000000c2",
-                                            type: "field",
-                                            fieldType: "string",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "filter",
-                                            label: "Filter",
-                                            description: "JSON-serialized IFilter; placement hidden when false.",
-                                            optional: true,
-                                        } as IFieldString,
-                                        source: {
-                                            _hid: "Field__enumeration.70c0000000000000000000c3",
-                                            type: "field",
-                                            fieldType: "enumeration",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "source",
-                                            label: "Source",
-                                            optional: true,
-                                            items: { content: "Content", form: "Form", user: "User" },
-                                        } as IFieldEnumeration,
-                                    },
-                                } as IFieldDocument,
+                                // Read widget, label placement and visibility condition of the placement.
+                                ...buildSlotOverrideFields({
+                                    displayWidget: "Field__reference.6ae7470d707d19213d88095c",
+                                    labelPlacement: "Field__enumeration.6ae7470d8520a27cee1f86e0",
+                                    condition: "Field__document.70c0000000000000000000c1",
+                                    conditionFilter: "Field__string.70c0000000000000000000c2",
+                                    conditionSource: "Field__enumeration.70c0000000000000000000c3",
+                                }),
                             }
                         } as IFieldDocument,
                     } as IFieldMultiple,
