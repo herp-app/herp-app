@@ -11,9 +11,8 @@ import SectionHeader from "../../ui/section/SectionHeader";
 import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
 import { useRef } from "react";
-import SaveIcon from '@mui/icons-material/Save';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { Alert, AlertTitle, Tooltip } from "@mui/material";
+import { Alert, AlertTitle } from "@mui/material";
+import { Button, Icon, Tooltip } from "herp-ui";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useOwnDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
@@ -23,7 +22,6 @@ import { useSearchParams } from "react-router-dom";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById, { isNotFoundError } from "../../utils/useContentById";
-import LoadingButton from '@mui/lab/LoadingButton';
 import { getSchemaValidation } from "../../components/forms/SchemaValidator";
 import { getHid } from "../../utils/helper";
 import useBundleDirectory from "../../utils/useBundleDirectory";
@@ -46,7 +44,9 @@ import { refetchSettled } from "../../utils/refetchSettled";
  * from the saved values. A save goes to the bundle name of the entity (`contentPathOf`), so the
  * page shows the form once that name is known. The page header offers the layout's page areas
  * their targets (header media and meta), and the layout's sidebar rail sits right of the whole
- * page; all disabled together with the form when the record may not be updated.
+ * page; all disabled together with the form when the record may not be updated. The save buttons
+ * are herp-ui Buttons (busy while saving, focusable while disabled so the tooltip gives the reason);
+ * the warnings are still MUI Alerts.
  */
 
 /** The answer of the api to a value the schema refuses. */
@@ -239,10 +239,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // sortable header-action layout, so they are rendered as named tokens.
     const saveButton = (
         <Tooltip key="save" title={updateForbidden ? readonlyReason : ""}>
-            <span>
-        <LoadingButton
-            startIcon={<SaveIcon />}
+        <Button
+            startIcon={<Icon name="save" size="md" />}
             disabled={isOutOfSync || updateForbidden}
+            focusableWhenDisabled
             onClick={() => {
                 if (actionRef.current) {
                     setSaving(true);
@@ -252,20 +252,18 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                 }
             }}
             loading={saving}
-            loadingPosition="start"
         >
             {isOutOfSync ? t("Reload required") : t("Save")}
-        </LoadingButton>
-            </span>
+        </Button>
         </Tooltip>
     );
     const saveBackButton = (
         <Tooltip key="saveBack" title={updateForbidden ? readonlyReason : ""}>
-            <span>
-        <LoadingButton
-            startIcon={<SaveIcon />}
-            endIcon={<ArrowBackIcon />}
+        <Button
+            startIcon={<Icon name="save" size="md" />}
+            endIcon={<Icon name="arrow_back" size="md" />}
             disabled={isOutOfSync || updateForbidden}
+            focusableWhenDisabled
             onClick={() => {
                 if (actionRef.current) {
                     setSaving(true);
@@ -281,11 +279,9 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                 }
             }}
             loading={saving}
-            loadingPosition="start"
         >
             {t("Save & Back")}
-        </LoadingButton>
-            </span>
+        </Button>
         </Tooltip>
     );
 
