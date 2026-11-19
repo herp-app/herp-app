@@ -130,9 +130,9 @@ export default class FieldWidgetTypeSchema extends Schema {
             fieldType: "enumeration",
             name: "frame",
             label: "Frame",
-            description: "How the web frames an app-provided input widget: a card with label and description (the document look), an outlined fieldset, or nothing. Default: card for document fields, else fieldset.",
+            description: "How the web frames an app-provided input widget: a card with label and description (the document look), or a fieldset (the label above the widget, no visible frame). Default: card for document fields, else fieldset.",
             optional: true,
-            items: { card: "Card", fieldset: "Fieldset", none: "None" },
+            items: { card: "Card", fieldset: "Fieldset" },
         }));
 
         // The type's label-placement default; unset = inherit (the container proposes).

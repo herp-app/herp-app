@@ -15,7 +15,7 @@ import widgetPreset from "./widgetTypes/widgetPresets.js";
  */
 
 
-export type WidgetFrame = "card" | "fieldset" | "none";
+export type WidgetFrame = "card" | "fieldset";
 
 export interface IFieldWidgetType extends IValues {
     type: "fieldWidgetType";
@@ -36,8 +36,8 @@ export interface IFieldWidgetType extends IValues {
     source?: IFieldWidgetTypeSource;
     /**
      * The frame the web draws around an app-provided input widget: `card` (label, description
-     * and a card, the document look), `fieldset` (the outlined fieldset composite inputs use) or
-     * `none`. Without it: `card` for document fields, else `fieldset`. A widget instance may
+     * and a card, the document look) or `fieldset` (the label above the widget, no visible frame,
+     * like composite inputs). Without it: `card` for document fields, else `fieldset`. A widget instance may
      * override it (`configuration.frame`, injected into every app type's configuration schema).
      */
     frame?: WidgetFrame;

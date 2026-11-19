@@ -6,8 +6,9 @@ import { AppWidgetLoadError, type LoadedAppWidget } from "./loadAppWidgetModule"
 import { useAppWidgetType } from "./useAppWidgetType";
 
 /**
- * @file Specs of AppWidgetInput: the loaded app widget in the host's frame, and the default
- * widget with a notice when the type is unknown, its app unavailable or its bundle broken.
+ * @file Specs of AppWidgetInput: the loaded app widget in the host's frame (a card or a fieldset;
+ * a former `none` gets the fieldset), and the default widget with a notice when the type is
+ * unknown, its app unavailable or its bundle broken.
  */
 
 vi.mock("./useAppWidgetType", () => ({ useAppWidgetType: vi.fn() }));
@@ -68,7 +69,7 @@ describe("<AppWidgetInput>", () => {
         expect(screen.queryByTestId("default-widget")).toBeNull();
     });
 
-    it("frames the loaded widget with the field's label: a fieldset by default, a card for a document field, nothing when configured", async () => {
+    it("frames the loaded widget with the field's label: a fieldset by default, a card for a document field, a fieldset for a former `none`", async () => {
         typeRecord({ available: true });
         const loader = loaderOf(LoadedWidget);
         const { unmount } = render(<AppWidgetInput hid={HID} loader={loader} {...widgetProps()} />);
@@ -85,11 +86,11 @@ describe("<AppWidgetInput>", () => {
         unmountCard();
 
         const props = widgetProps();
-        const bare = { ...props, widget: { ...props.widget, configuration: { frame: "none", hideLabel: true } } } as unknown as Props;
-        render(<AppWidgetInput hid={HID} loader={loader} {...bare} />);
+        const former = { ...props, widget: { ...props.widget, configuration: { frame: "none", hideLabel: true } } } as unknown as Props;
+        render(<AppWidgetInput hid={HID} loader={loader} {...former} />);
         await screen.findByTestId("loaded-widget");
         expect(screen.queryByText("Price")).toBeNull();
-        expect(document.querySelector("fieldset")).toBeNull();
+        expect(document.querySelector("fieldset")).not.toBeNull();
         expect(document.querySelector(".documentWrapper")).toBeNull();
     });
 

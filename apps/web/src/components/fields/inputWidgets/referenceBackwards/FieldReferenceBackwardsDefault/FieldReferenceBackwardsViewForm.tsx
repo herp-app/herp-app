@@ -45,8 +45,6 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
     editForm?: string;
     labelField?: string;
     hideLabel?: boolean;
-    /** The outlined fieldset (default) or no frame at all — the label then sits as a caption unless hidden. */
-    frame?: "fieldset" | "none";
     /** Each referenced record as a plain row (default) or as a card. */
     itemDesign?: "plain" | "card";
     /** Hides the select-from-list action — the widget then offers only create/edit. */
@@ -212,7 +210,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     return <div>
         <HtmlComment text="Input Widget: FieldReferenceBackwardsViewForm" />
         <FieldFrame
-            mode={widget?.configuration.frame === "none" ? "none" : "fieldset"}
+            mode="fieldset"
             id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}

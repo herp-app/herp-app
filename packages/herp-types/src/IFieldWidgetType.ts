@@ -4,7 +4,7 @@ import type { WidgetLabelPlacement } from "./IFields.js";
 
 /**
  * @file Shared widget-type contracts: the registry record `GET /api/fieldWidgets/types` serves
- * (incl. the type's label-placement default) and an app widget's source.
+ * (incl. the type's frame and label-placement default) and an app widget's source.
  */
 
 /**
@@ -46,9 +46,9 @@ export interface IFieldWidgetTypeRecord extends IValues {
     source?: IFieldWidgetTypeResolvedSource;
     /**
      * The frame the web draws around an app-provided input widget: `card` (label, description and
-     * a card, the document look), `fieldset` (the outlined fieldset of composite inputs) or
-     * `none`. Unset: `card` for document fields, else `fieldset`. An instance may override it
-     * with `configuration.frame`.
+     * a card, the document look) or `fieldset` (the label above the widget, no visible frame, like
+     * composite inputs). Unset: `card` for document fields, else `fieldset`. An instance may
+     * override it with `configuration.frame`.
      */
     frame?: WidgetFrame;
     /**
@@ -58,4 +58,4 @@ export interface IFieldWidgetTypeRecord extends IValues {
     labelPlacement?: WidgetLabelPlacement;
 }
 
-export type WidgetFrame = "card" | "fieldset" | "none";
+export type WidgetFrame = "card" | "fieldset";

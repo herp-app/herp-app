@@ -12,7 +12,8 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file The widget type registry: its code types and the configured types apps ship, loaded side by
- * side, their shared instance options (incl. label placement, on the effective schema only), the
+ * side, their shared instance options (incl. label placement, on the effective schema only; the
+ * frame is a card or a fieldset, `none` is gone), the
  * refusal of a document reusing a code hid, pending types and reload — and that the built-in config
  * type reaches all of it: a hid of either half resolves through ConfigTypeRegistry, pending types
  * with it for as long as they are pending, and its runtime's reload rebuilds the configured half only.
@@ -21,6 +22,7 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 const APP_HID = "App.aa0000000000000000000001";
 const PRICE_TYPE_HID = "FieldWidgetType.aa0000000000000000000010";
 const MULTILINE_TYPE_HID = "FieldWidgetType.61b9e2a62bc24cb4aa9440e7"; // a built-in (code) widget type
+const BACKWARDS_LIST_TYPE_HID = "FieldWidgetType.62bab7138aa7ae27d6c61e85"; // the built-in backwards-reference list
 
 /** An app-provided widget type as an app ships it in its config folder. */
 function appWidgetType(overrides: Partial<IFieldWidgetType> = {}): IFieldWidgetType {
@@ -107,7 +109,7 @@ describe("FieldWidgetType App Tests", () => {
         it("merges hideLabel, frame and labelPlacement into an input type's schema and displayLabel and labelPlacement into a display type's, keeping the type's own options", () => {
             const input = withSharedOptions("input", { providerApp: { type: "field", bundle: "b", fieldType: "string", name: "providerApp", label: "Provider" } });
             expect(Object.keys(input)).toEqual(["hideLabel", "frame", "labelPlacement", "providerApp"]);
-            expect((input.frame as { items?: Record<string, string> }).items).toEqual({ card: "Card", fieldset: "Fieldset", none: "None" });
+            expect((input.frame as { items?: Record<string, string> }).items).toEqual({ card: "Card", fieldset: "Fieldset" });
             expect((input.labelPlacement as { items?: Record<string, string> }).items).toEqual({ top: "Top", left: "Left" });
             expect(Object.keys(withSharedOptions("display", undefined))).toEqual(["displayLabel", "labelPlacement"]);
             // A type that names an option itself keeps its definition.
@@ -129,6 +131,18 @@ describe("FieldWidgetType App Tests", () => {
             expect(withSchema?.effectiveConfigurationSchema).toEqual({ labelPlacement: expect.anything(), ...withSchema?.configurationSchema });
             const schemaless = builtIns.find((type) => type.configurationSchema === undefined);
             expect(schemaless?.effectiveConfigurationSchema).toBeUndefined();
+        });
+
+        it("has no `none` frame: a type refuses it, and the backwards-reference list has no frame option", async () => {
+            const schema = new FieldWidgetTypeSchema();
+            expect(() => schema.build(appWidgetType({ frame: "none" } as unknown as Partial<IFieldWidgetType>))).toThrow(ValidationError);
+            expect(schema.build(appWidgetType({ frame: "fieldset" })).values.frame).toBe("fieldset");
+
+            const service = FieldWidgetTypeService.getInstance();
+            await service.init();
+            const backwardsList = service.getFieldWidgetTypeById(BACKWARDS_LIST_TYPE_HID);
+            expect(backwardsList.name).toBe("referenceBackwardsInputDefault");
+            expect(Object.keys(backwardsList.configurationSchema ?? {})).not.toContain("frame");
         });
     });
 

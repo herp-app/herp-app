@@ -1,6 +1,12 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
 
+/**
+ * @file The built-in input widget type of a backwards reference: the list of referencing records,
+ * which can select, create and edit them. The list always sits in a fieldset with the field's label
+ * (hidden with `hideLabel`); each record shows as a plain row or as a card.
+ */
+
 const InputReferenceBackwardsDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.62bab7138aa7ae27d6c61e85",
     type: "fieldWidgetType",
@@ -12,16 +18,6 @@ const InputReferenceBackwardsDefault: IFieldWidgetType = {
     multiple: true,
     configurationSchema: {
         hideLabel: widgetPreset.hideLabel,
-        frame: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "enumeration",
-            name: "frame",
-            label: "Frame",
-            description: "How the list is framed: the outlined fieldset (default) or nothing — the label then sits as a caption unless hidden.",
-            items: { fieldset: "Outlined fieldset", none: "No frame" },
-            optional: true,
-        },
         itemDesign: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

@@ -15,9 +15,9 @@ const framePreset: IFieldEnumeration = {
     fieldType: "enumeration",
     name: "frame",
     label: "Frame",
-    description: "How the field is framed: a card with label and description, an outlined fieldset, or nothing. Unset: the widget type's default.",
+    description: "How the field is framed: a card with label and description, or a fieldset (the label above the widget, no visible frame). Unset: the widget type's default.",
     optional: true,
-    items: { card: "Card", fieldset: "Fieldset", none: "None" },
+    items: { card: "Card", fieldset: "Fieldset" },
 };
 
 /**

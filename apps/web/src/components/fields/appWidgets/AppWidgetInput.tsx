@@ -29,7 +29,7 @@ interface SharedInputOptions {
 /**
  * Renders the input widget of an app-provided widget type, or the field's default widget with a
  * notice when the app cannot serve it. The props reach the loaded component unchanged; the frame
- * around it (card, fieldset or none — with the field's label and description) is the host's:
+ * around it (card or fieldset — with the field's label and description) is the host's:
  * the instance's `frame`, else the widget type's, else a card for a document field and a
  * fieldset for any other. A widget draws no frame of its own.
  */

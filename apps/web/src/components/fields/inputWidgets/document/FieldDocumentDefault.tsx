@@ -9,8 +9,8 @@ import FieldFrame from '../../FieldFrame';
 import { getHid } from '../../../../utils/helper';
 
 /**
- * @file Default input widget of a document field: its sub-fields in a field frame, optionally laid out
- * by a configured layout.
+ * @file Default input widget of a document field: its sub-fields in a card, or in a group with a
+ * heading when the card is disabled, optionally laid out by a configured layout.
  */
 
 interface IFieldDocumentDefaultConfiguration extends IValues {
@@ -65,9 +65,11 @@ export default function FieldDocumentDefault (props: Props) {
         }];
     }, [wLayout, layoutRef, scopedLayout, fetchedLayout]);
 
-    // The same frame the host draws around app-provided widgets: a card, or none when configured.
+    // The same frame the host draws around app-provided widgets: a card, or a group with a heading
+    // (no visible frame) when the card is disabled.
     return <FieldFrame
-        mode={widget?.configuration?.disableCard ? "none" : "card"}
+        mode={widget?.configuration?.disableCard ? "fieldset" : "card"}
+        variant="group"
         label={widget?.configuration?.hideLabel ? undefined : field.label}
         description={field.description}
     >
