@@ -1,11 +1,12 @@
+/// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
  * @file Spec that the file icon of an asset tile without a preview grows with the tile (60% of
- * `--thumb-size`), so a large tile shows no tiny icon. jsdom computes no sizes, so the spec reads
- * the rule from the CSS Module.
+ * `--thumb-size`), so a large tile shows no tiny icon. jsdom computes no sizes and Vitest hands the
+ * web no CSS text, so the spec reads the CSS Module from disk (Node types for this file only).
  */
 
 /** The declarations of the `.fileIcon` rule. */
