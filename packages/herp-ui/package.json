@@ -33,7 +33,8 @@
     "build": "pnpm run tokens && vite build && tsc -p tsconfig.build.json",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "check:imports": "tsx scripts/check-imports.ts"
+    "check:imports": "tsx scripts/check-imports.ts",
+    "lint": "pnpm run check:imports && stylelint --allow-empty-input \"src/**/*.css\" \"gallery/**/*.css\""
   },
   "peerDependencies": {
     "react": "^18 || ^19",
@@ -50,6 +51,7 @@
     "@types/react": "18.3.1",
     "@types/react-dom": "18.0.6",
     "@vitejs/plugin-react": "^5.0.4",
+    "jsdom": "^28.1.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tsx": "^4.20.6",

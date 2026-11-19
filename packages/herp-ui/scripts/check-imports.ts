@@ -8,18 +8,19 @@ import ts from "typescript";
  * apps/web, the herp apps and every package except herp-ui and reports
  * - every import of Base UI or React Aria Components: only herp-ui wraps them, so a later library
  *   swap stays inside the kit;
- * - every MUI import inside a path of `MUI_FREE_PATHS`.
+ * - every MUI or Emotion import inside a path of `MUI_FREE_PATHS`.
  * It also walks herp-ui's own `src/` and `gallery/` and reports every MUI or Emotion import there:
  * the kit replaces MUI, so it never depends on it.
  * Imports are read with TypeScript's pre-processor, so static imports, `export … from`, `import type`,
  * dynamic `import()` and `require()` count, while comments and strings do not. Exits with 1 and a
- * `file:line` list on violations, 0 otherwise.
+ * `file:line` list on violations, 0 otherwise. The rules of one file are `importViolations` (specs in
+ * src/checkImports.spec.ts); `pnpm --filter herp-ui lint` runs this guard and the kit's CSS lint.
  */
 
 /**
- * Repo-relative folders (or files) that finished the MUI sweep. Every `@mui/…` import below them is
- * a violation, so MUI cannot creep back into an area once it has moved to herp-ui. Add an area here
- * in the same change that removes its last MUI import.
+ * Repo-relative folders (or files) that finished the MUI sweep. Every `@mui/…` or `@emotion/…`
+ * import below them is a violation, so MUI cannot creep back into an area once it has moved to
+ * herp-ui. Add an area here in the same change that removes its last MUI import.
  */
 export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/dashboards",
@@ -49,7 +50,7 @@ const SKIPPED_DIRECTORIES = new Set(["node_modules", "lib", "build"]);
 
 const SOURCE_EXTENSION = /\.(?:[cm]?[jt]sx?)$/;
 
-interface Violation {
+export interface Violation {
     file: string;
     line: number;
     specifier: string;
@@ -57,7 +58,7 @@ interface Violation {
 }
 
 /** Which rules apply to a file: herp-ui's own rule, or the consumer rules (plus `MUI_FREE_PATHS`). */
-type FileRules = { kit: true } | { kit: false; muiFree: boolean };
+export type FileRules = { kit: true } | { kit: false; muiFree: boolean };
 
 /** The consumer source roots: apps/web/src, apps/herp-apps/<app>/src, packages/<pkg>/src but herp-ui. */
 function sourceRoots(): string[] {
@@ -119,7 +120,11 @@ function lineAt(text: string, offset: number): number {
 }
 
 function checkFile(file: string, rules: FileRules): Violation[] {
-    const text = readFileSync(Path.join(REPO_ROOT, file), "utf8");
+    return importViolations(file, readFileSync(Path.join(REPO_ROOT, file), "utf8"), rules);
+}
+
+/** The forbidden imports of one file's source text under the given rules (pure, for the specs). */
+export function importViolations(file: string, text: string, rules: FileRules): Violation[] {
     const { importedFiles } = ts.preProcessFile(text, true, true);
     const violations: Violation[] = [];
     for (const { fileName: specifier, pos } of importedFiles) {
@@ -132,7 +137,8 @@ function checkFile(file: string, rules: FileRules): Violation[] {
         const kitPackage = KIT_ONLY_PACKAGES.find((name) => isPackageOrSubpath(specifier, name));
         if (kitPackage) {
             violations.push({ file, line: lineAt(text, pos), specifier, reason: `only herp-ui may import ${kitPackage}; use the herp-ui component` });
-        } else if (rules.muiFree && specifier.startsWith(MUI_SCOPE)) {
+        } else if (rules.muiFree && KIT_FORBIDDEN_SCOPES.some((scope) => specifier.startsWith(scope))) {
+            // Emotion is MUI's styling base: a MUI-free area takes neither.
             violations.push({ file, line: lineAt(text, pos), specifier, reason: "this area is MUI-free (MUI_FREE_PATHS); use herp-ui" });
         }
     }
