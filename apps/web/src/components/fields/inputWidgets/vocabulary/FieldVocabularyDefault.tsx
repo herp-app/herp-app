@@ -1,19 +1,40 @@
 import type { IFieldsInputWidgetProps, IFieldVocabulary, IFieldWidget, IValues } from 'herp-types';
-import { Autocomplete, TextField, createFilterOptions } from '@mui/material';
-import { useMemo } from 'react';
+import { Autocomplete } from 'herp-ui';
+import { useMemo, useState } from 'react';
 import { useT } from '../../../translation/Translation';
 import HtmlComment from '../../../../utils/HtmlComment';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { isFieldInputDisabled } from '../../FieldUtils';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { getHid } from '../../../../utils/helper';
+import { useFieldPresentation } from '../../fieldPresentation';
 import { useVocabularyTerms, type IVocabularyOption } from './useVocabularyTerms';
+import styles from '../inputSpacing.module.css';
+
+/**
+ * @file Input widget of a vocabulary field (a shared value list) on herp-ui's Autocomplete: the
+ * label above the box like every kit field (no floating MUI label, designer 2026-11-19), and "add"
+ * folded into the same control as a last option "Add „typed“" while the list may be extended.
+ */
 
 interface IConfiguration extends IValues {
     /** Wording of the entry that creates a new value. */
     addLabel?: string;
 }
 
-const filter = createFilterOptions<IVocabularyOption>();
+/** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormal,
+    dense: styles.spacingDense,
+    none: undefined,
+};
+
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormalLabelled,
+    dense: styles.spacingDenseLabelled,
+    none: undefined,
+};
 
 /**
  * Picker for a shared value list, with "add" folded into the same control.
@@ -28,9 +49,18 @@ function FieldVocabularyDefault(
 ) {
     const t = useT();
     const {
-        field, path, value, onChange, onBlur, onFocus,
+        field, value, onChange, onBlur, onFocus, overrides,
         error, errorShow, focusingUsers, editedUsers, widget, formConfiguration,
     } = props;
+    const path = props.path ? props.path : [];
+    const [typed, setTyped] = useState("");
+
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
+    const { externalLabel, compact } = useFieldPresentation();
+    const label = externalLabel ? undefined : t(field.label);
+    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel;
+    const labelVisible = !!label && !hideLabel;
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     const selectedKeys = useMemo(() => (value ? [value] : []), [value]);
     const { options, mayExtend, creating, createError, clearCreateError, createTerm } = useVocabularyTerms({
@@ -46,68 +76,58 @@ function FieldVocabularyDefault(
             ?? { key: value, label: value };
     }, [options, value]);
 
+    // While the list may be extended, a typed text that is no term yet becomes the last option.
+    const shownOptions = useMemo<IVocabularyOption[]>(() => {
+        const text = typed.trim();
+        const exists = options.some(option => option.label.toLowerCase() === text.toLowerCase());
+        return mayExtend && text && !exists && text !== selected?.label
+            ? [...options, { key: `__create__${text}`, label: text, create: true }]
+            : options;
+    }, [options, typed, mayExtend, selected]);
+
+    const invalid = !!createError || !!(errorShow && error);
+    const helperText = createError ?? (errorShow && error ? t(error) : undefined);
+    const addLabel = widget?.configuration?.addLabel ? t(widget.configuration.addLabel) : t('Add');
+
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             <HtmlComment text="Input Widget: FieldVocabularyDefault" />
-            <Autocomplete<IVocabularyOption, false, false, false>
-                value={selected}
-                options={options}
-                loading={creating}
+            <Autocomplete<IVocabularyOption>
+                id={getHid(field._hid)}
+                className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
+                label={label}
+                hideLabel={hideLabel}
+                size={compact ? "small" : undefined}
+                required={!field.optional}
                 disabled={isFieldInputDisabled(field, formConfiguration)}
-                onFocus={onFocus}
-                onBlur={() => onBlur(value, path)}
+                error={invalid}
+                helperText={helperText}
+                options={shownOptions}
+                value={selected}
+                loading={creating}
                 getOptionLabel={(option) => option.label}
+                getOptionKey={(option) => option.key}
                 isOptionEqualToValue={(option, chosen) => option.key === chosen.key}
-                onChange={(_event, chosen) => {
+                // The "add" entry always shows; the terms filter by the typed text.
+                filterOptions={(option, query) => option.create === true || option.label.toLowerCase().includes(query.trim().toLowerCase())}
+                renderOption={(option) => option.create ? `${addLabel} „${option.label}“` : option.label}
+                onInputChange={(text) => setTyped(text)}
+                onChange={(chosen) => {
                     if (chosen?.create) {
-                        return void createTerm(chosen.label).then(key => {
+                        void createTerm(chosen.label).then(key => {
                             if (key) onChange(key, path);
                         });
+                        return;
                     }
                     clearCreateError();
-                    if (!chosen) return onChange(null, path);
-                    onChange(chosen.key, path);
+                    onChange(chosen ? chosen.key : null, path);
                 }}
-                filterOptions={(available, params) => {
-                    const filtered = filter(available, params);
-                    const typed = params.inputValue.trim();
-                    const exists = available.some(option => option.label.toLowerCase() === typed.toLowerCase());
-                    if (mayExtend && typed && !exists) {
-                        filtered.push({
-                            key: `__create__${typed}`,
-                            label: typed,
-                            create: true,
-                        });
-                    }
-                    return filtered;
-                }}
-                renderOption={(optionProps, option) => (
-                    <li {...optionProps} key={option.key}>
-                        {option.create
-                            ? `${widget?.configuration?.addLabel || t('Add')} "${option.label}"`
-                            : option.label}
-                    </li>
-                )}
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label={t(field.label)}
-                        size="small"
-                        margin="normal"
-                        required={!field.optional}
-                        error={!!createError || (errorShow && !!error)}
-                        helperText={createError ?? (errorShow && error ? error : undefined)}
-                        InputProps={{
-                            ...params.InputProps,
-                            endAdornment: (
-                                <>
-                                    <FieldFocusingUsers focusing={focusingUsers} />
-                                    {params.InputProps.endAdornment}
-                                </>
-                            ),
-                        }}
-                    />
-                )}
+                endAdornment={<FieldFocusingUsers focusing={focusingUsers} />}
+                onFocus={onFocus}
+                onBlur={() => onBlur(value, path)}
+                noOptionsText={t("No results")}
+                openLabel={t("Show options")}
+                clearLabel={t("Clear")}
             />
         </FieldEditedUsersDefaultWrapper>
     );
