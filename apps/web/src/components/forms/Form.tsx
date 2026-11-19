@@ -3,7 +3,8 @@ import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
 import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LabelPlacement, LayoutField, PresentationMode } from "herp-types"
 import { isHidOfType } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
-import React, { useEffect, useMemo } from "react"
+import React, { useEffect, useMemo, useRef } from "react"
+import isEqual from "lodash/isEqual"
 import { FormValidationModes } from "herp-types"
 import { presentation } from "herp-context"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
@@ -88,11 +89,18 @@ type Props = {
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true, hostPresentation} = props;
+    const { schema, name, hid, layouts, values: valuesProp, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true, hostPresentation} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
     const clearContext = useDataContextClear(contextKey ? contextKey : "formValues");
+
+    // A host may pass a new but equal `values` object on every render (FormSection does, and a tab
+    // switch renders it again). Keep the last one while the content is the same: otherwise the start
+    // values below are published again over the user's unsaved change in `formValues`.
+    const stableValues = useRef(valuesProp);
+    if (!isEqual(stableValues.current, valuesProp)) stableValues.current = valuesProp;
+    const values = stableValues.current;
 
     // Publish the form's config-declared `contextSchema` as `hostContext`, so it
     // works wherever a content form is rendered (section, modal, reference
