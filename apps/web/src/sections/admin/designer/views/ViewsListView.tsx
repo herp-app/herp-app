@@ -1,5 +1,6 @@
 import type { IView } from 'herp-types';
-import { Box, Button, Card, CardActionArea, CardContent, Chip, Typography } from '@mui/material';
+import { Button } from "herp-ui";
+import { Box, Card, CardActionArea, CardContent, Chip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';

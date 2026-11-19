@@ -1,9 +1,8 @@
 import type { IValues } from "herp-types";
-import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import type { ResourceType } from "../save/references";
 import { useState } from "react";
-import { Button, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Typography } from "@mui/material";
 import Axios from "axios";
 import Config from "../../../../../Config";
 import { useT } from "../../../../../components/translation/Translation";
@@ -78,9 +77,9 @@ function RemoveFieldDialogInner({ parentType, parentHid, parentValues, fieldKey,
         </DialogContent>
         <DialogActions>
             <Button onClick={onClose}>{t("Cancel")}</Button>
-            <LoadingButton color="error" variant="contained" loading={busy} onClick={() => { void remove(); }}>
+            <Button color="error" variant="contained" loading={busy} onClick={() => { void remove(); }}>
                 {t("Remove")}
-            </LoadingButton>
+            </Button>
         </DialogActions>
     </>;
 }

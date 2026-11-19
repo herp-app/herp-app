@@ -1,4 +1,5 @@
-import { IconButton, Tooltip } from '@mui/material';
+import { Tooltip } from '@mui/material';
+import { IconButton } from "herp-ui";
 import ViewSidebarIcon from '@mui/icons-material/ViewSidebar';
 import { useCallback } from 'react';
 import { useT } from '../../../../../components/translation/Translation';

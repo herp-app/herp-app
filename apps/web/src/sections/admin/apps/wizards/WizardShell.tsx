@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { ButtonProps } from "@mui/material";
-import { Box, Button, Step, StepLabel, Stepper } from "@mui/material";
+import { Button, type ButtonProps } from "herp-ui";
+import { Box, Step, StepLabel, Stepper } from "@mui/material";
 import { Modal } from "../../../../app/modal/Modal";
 import { useT } from "../../../../components/translation/Translation";
 

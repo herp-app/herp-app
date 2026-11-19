@@ -1,16 +1,14 @@
 import type { IApp, IAppTask, IAppTaskResponse } from "herp-types";
-import { CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, LinearProgress } from "herp-ui";
+import { Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, LinearProgress } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Box,
-    Button,
     Collapse,
     ListItem,
     Typography,
 } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import { ChevronRight } from "@mui/icons-material";
 import Config from "../../../../Config";
 import T from "../../../../components/translation/Translation";
@@ -180,9 +178,9 @@ export default function AppManageTask({ task, app }: { task: IAppTask; app: IApp
                     <Button onClick={() => setConfirmOpen(false)} autoFocus>
                         Cancel
                     </Button>
-                    <LoadingButton loading={starting} onClick={runTask}>
+                    <Button loading={starting} onClick={runTask}>
                         {task.confirmDialogButtonText ?? "Start"}
-                    </LoadingButton>
+                    </Button>
                 </DialogActions>
             </Dialog>
         </ListItem>

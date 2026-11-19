@@ -1,5 +1,6 @@
 import type { IEntity, IField, IValues } from "herp-types";
-import { Box, Button, Chip } from "@mui/material";
+import { Button } from "herp-ui";
+import { Box, Chip } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
 import { useState } from "react";

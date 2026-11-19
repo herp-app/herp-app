@@ -1,10 +1,8 @@
 import type { IField, IFieldWidget, ISchema, IListResponse } from 'herp-types';
-import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import {
     Box,
-    Button,
-    IconButton,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -23,6 +21,7 @@ import { useFieldUpdater } from '../field/useFieldUpdater';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { WidgetConfigurator } from './WidgetConfigurator';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * @file The widget chooser for the variants of a block widget. Each variant shows its default widget
@@ -204,7 +203,7 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                             if (isOverridden) setEditTarget({ hidOverride: overrideHid, isDefault: false });
                             else setWarnOpen(true);
                         }}
-                        sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
+                        className={`${btn.startAligned} ${btn.grow}`}
                     >
                         {buttonLabel}
                     </Button>

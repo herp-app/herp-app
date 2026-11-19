@@ -1,7 +1,7 @@
 import type { IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
+import { Button } from "herp-ui";
 import {
     Box,
-    Button,
     Chip,
     FormControlLabel,
     Stack,

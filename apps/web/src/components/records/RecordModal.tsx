@@ -1,7 +1,7 @@
 import type { IDisplay, IEntity } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, IconButton } from "herp-ui";
 import { parseContentHid } from "herp-types";
-import { Box, IconButton, Tooltip } from "@mui/material";
+import { Box, Tooltip } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { Modal } from "../../app/modal/Modal";
 import { DataContextProvider } from "../../app/dataContext/DataContext";

@@ -1,12 +1,11 @@
 import type { ChipProps } from "@mui/material";
-import { Alert, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import type { ISecretStoreStatus, SecretKeyringState } from "herp-types";
 import { useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Box,
-    Button,
     Card,
     CardContent,
     CardHeader,

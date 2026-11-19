@@ -1,6 +1,7 @@
 import type { FormActionRef } from '../../../../components/forms/FormAction';
+import { Button, IconButton } from "herp-ui";
 import type { ISchema, IValues } from 'herp-types';
-import { Box, Button, IconButton, MenuItem, TextField, Tooltip } from '@mui/material';
+import { Box, MenuItem, TextField, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import { useMemo, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfig
 import Form from '../../../../components/forms/Form';
 import { buildCreateSchema } from '../_shared/buildCreateSchema';
 import DisplayDesigner from './DisplayDesigner';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 interface PickableDisplay { _hid: IValues['_hid']; label?: string; name?: string }
 
@@ -95,15 +97,14 @@ export default function DisplayChooser({
                     <IconButton
                         size="small"
                         disabled={!currentHid}
-                        onClick={() => setEditHid(currentHid)}
-                        sx={{ mt: 0.5 }}
+                        onClick={() => setEditHid(currentHid)} className={outer.mt05}
                     >
                         <EditIcon fontSize="small" />
                     </IconButton>
                 </span>
             </Tooltip>
             <Tooltip title={t('Create a new display')}>
-                <IconButton size="small" onClick={() => setCreateOpen(true)} sx={{ mt: 0.5 }}>
+                <IconButton size="small" onClick={() => setCreateOpen(true)} className={outer.mt05}>
                     <AddIcon fontSize="small" />
                 </IconButton>
             </Tooltip>

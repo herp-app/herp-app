@@ -1,4 +1,5 @@
-import { Box, Typography, Chip, Paper, IconButton } from '@mui/material';
+import { Box, Typography, Chip, Paper } from '@mui/material';
+import { IconButton } from "herp-ui";
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import { useSystemLogMessagesState, useSystemLogMessage } from './SystemLogMessagesContext';
 import T from '../translation/Translation';

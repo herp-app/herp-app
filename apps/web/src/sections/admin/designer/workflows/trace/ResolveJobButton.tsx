@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
-import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton } from "herp-ui";
 import { useCallback, useState } from 'react';
-import { Button, IconButton, Tooltip, Typography } from '@mui/material';
+import { Tooltip, Typography } from '@mui/material';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
 import Axios from 'axios';
 import Config from '../../../../../Config';
@@ -57,7 +57,7 @@ export default function ResolveJobButton({ jobId, onResolved, compact = false }:
     return <>
         {compact
             ? <Tooltip title={<T>Resolve: the records this run left behind were checked</T>}>
-                <IconButton size="small" edge="end" color="warning" onClick={open}>
+                <IconButton size="small" color="warning" onClick={open}>
                     <TaskAltIcon fontSize="small" />
                 </IconButton>
             </Tooltip>

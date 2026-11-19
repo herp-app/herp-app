@@ -1,8 +1,9 @@
 import type { ISchema, IValues } from "herp-types";
+import { Button } from "herp-ui";
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
-import { Box, Button, Skeleton, Typography } from "@mui/material";
+import { Box, Skeleton, Typography } from "@mui/material";
 import Config from "../../../Config";
 import Form from "../../../components/forms/Form";
 import type { FormActionRef } from "../../../components/forms/FormAction";

@@ -1,6 +1,7 @@
 import type { IEntryRow } from './entryModel';
+import { IconButton } from "herp-ui";
 import type { CSSProperties, HTMLAttributes } from 'react';
-import { Box, Chip, IconButton, ListItemButton, ListItemText, Stack, Tooltip } from '@mui/material';
+import { Box, Chip, ListItemButton, ListItemText, Stack, Tooltip } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import { useT } from '../../../translation/Translation';

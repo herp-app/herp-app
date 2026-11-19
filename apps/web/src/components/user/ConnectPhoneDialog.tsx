@@ -1,10 +1,10 @@
 import type { IPairingStatus, IPairingTokenRequest, IPairingTokenResponse, ISchema, IValues } from "herp-types";
-import { Alert, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import type { FormActionRef } from "../forms/FormAction";
 import type { IFormOverrides } from "../forms/FormInterfaces";
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { Box, Button, Skeleton, Typography } from "@mui/material";
+import { Box, Skeleton, Typography } from "@mui/material";
 import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
 import Form from "../forms/Form";

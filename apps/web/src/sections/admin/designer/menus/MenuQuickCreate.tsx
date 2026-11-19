@@ -1,8 +1,8 @@
 import type { IBundle, IListResponse, IMenu, IPersona, ISchema, IValues } from 'herp-types';
+import { Button } from "herp-ui";
 import { CONFIG_TYPES } from 'herp-types';
 import {
     Box,
-    Button,
     FormControlLabel,
     ListSubheader,
     MenuItem,
@@ -25,6 +25,7 @@ import { useT } from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 import { BUNDLE_LIST_PATH, unwrapList } from '../../../../utils/bundleDirectory';
 import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
+import btn from "../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * @file `MenuQuickCreate`: compact form that creates one menu entry with a pre-bound link target.
@@ -549,7 +550,7 @@ export default function MenuQuickCreate({
                                     size="small"
                                     fullWidth
                                     onClick={() => setExistingChooserOpen(true)}
-                                    sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
+                                    className={btn.startAligned}
                                     endIcon={<ChevronRightIcon fontSize="small" />}
                                 >
                                     <Typography
@@ -643,7 +644,7 @@ export default function MenuQuickCreate({
                                     size="small"
                                     fullWidth
                                     onClick={() => setChooserOpen(true)}
-                                    sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
+                                    className={btn.startAligned}
                                     endIcon={<ChevronRightIcon fontSize="small" />}
                                 >
                                     <Typography

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert } from "herp-ui";
+import { Alert, Button } from "herp-ui";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -14,11 +14,11 @@ import {
     Select,
     Typography,
 } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import SyncIcon from "@mui/icons-material/Sync";
 import HealingIcon from "@mui/icons-material/Healing";
 import Config from "../../../Config";
 import { useT } from "../../../components/translation/Translation";
+import outer from "../../../ui/spacing/outerSpacing.module.css";
 
 interface SearchType {
     type: string;
@@ -131,9 +131,8 @@ const SystemSearchCard = () => {
 
                 {/* The buttons wrap under each other on a narrow card instead of breaking their labels. */}
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: result ? 2 : 0 }}>
-                    <LoadingButton
-                        size="small"
-                        sx={{ whiteSpace: "nowrap" }}
+                    <Button
+                        size="small" className={outer.noWrap}
                         variant="outlined"
                         loading={busy === "reindex"}
                         disabled={busy !== undefined}
@@ -141,11 +140,10 @@ const SystemSearchCard = () => {
                         onClick={reindex}
                     >
                         {t("Reindex")}
-                    </LoadingButton>
-                    <LoadingButton
+                    </Button>
+                    <Button
                         size="small"
-                        variant="outlined"
-                        sx={{ whiteSpace: "nowrap" }}
+                        variant="outlined" className={outer.noWrap}
                         color="warning"
                         loading={busy === "repair"}
                         disabled={busy !== undefined}
@@ -153,7 +151,7 @@ const SystemSearchCard = () => {
                         onClick={repair}
                     >
                         {t("Repair drift")}
-                    </LoadingButton>
+                    </Button>
                 </Box>
 
                 {result && (

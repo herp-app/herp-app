@@ -1,6 +1,7 @@
 import type { IAssetViewerInternal } from "herp-types";
+import { IconButton } from "herp-ui";
 import { useEffect, useState } from "react";
-import { Box, IconButton, Tooltip, Typography } from "@mui/material";
+import { Box, Tooltip, Typography } from "@mui/material";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import { Modal } from "../../app/modal/Modal";
 import type { ModalSize } from "../../app/modal/modalStore";

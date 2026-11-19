@@ -1,6 +1,7 @@
 import type { ILayoutRegion } from 'herp-types';
+import { Button } from "herp-ui";
 import { useMemo } from 'react';
-import { Box, Button, Card, CardActionArea, CardContent, Typography } from '@mui/material';
+import { Box, Card, CardActionArea, CardContent, Typography } from '@mui/material';
 import LockIcon from '@mui/icons-material/Lock';
 import AddIcon from '@mui/icons-material/Add';
 import Section from '../../../../ui/section/Section';

@@ -1,4 +1,5 @@
 import type { FieldPath, HerpId, IEntity, IFieldsInputWidgetProps, ILayout, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import { Button } from "herp-ui";
 import type { FormActionRef } from "../../../components/forms/FormAction";
 import { referencedContent } from "herp-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,7 +14,6 @@ import Form from "../../../components/forms/Form";
 import { useDataContextById, DataContextProvider } from "../../../app/dataContext/DataContext";
 import { ConfigContext } from "../../../app/dataContext/ConfigContext";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useT } from "../../../components/translation/Translation";
@@ -176,7 +176,7 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
             subtitle="Edit the entity"
             actions={
                 <>
-                    <LoadingButton
+                    <Button
                         startIcon={<SaveIcon />}
                         onClick={() => { 
                             if (actionRef.current) { 
@@ -192,10 +192,9 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
                             }
                         }}
                         loading={saving}
-                        loadingPosition="start"
                     >
                         {contentId ? t("Update") : t("Save")}
-                    </LoadingButton>
+                    </Button>
                 </>
             }
         />

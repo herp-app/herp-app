@@ -1,5 +1,4 @@
-import { Button } from "@mui/material";
-import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import T from "../../translation/Translation";
 import { useFormDirtyCount, useFormPresence, useFormUser } from "../formContext/FormContext";

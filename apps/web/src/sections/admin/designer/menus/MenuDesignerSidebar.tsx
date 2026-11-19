@@ -1,4 +1,5 @@
-import { Box, Divider, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Divider, Tooltip, Typography } from '@mui/material';
+import { IconButton } from "herp-ui";
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';

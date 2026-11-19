@@ -1,9 +1,8 @@
 import type { IField, IFieldWidget, IView } from 'herp-types';
+import { Button, IconButton } from "herp-ui";
 import {
     Box,
-    Button,
     FormControlLabel,
-    IconButton,
     Popover,
     Stack,
     Switch,
@@ -18,6 +17,7 @@ import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import { SortableList } from '../../_shared/SortableList';
 import { WidgetConfigurator } from '../../_shared/widget/WidgetConfigurator';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * Table columns editor — list each column with a sortable toggle + remove
@@ -202,7 +202,7 @@ export function TableColumnsEditor({
                             <Button
                                 key={String(f._hid)}
                                 size="small"
-                                sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
+                                className={btn.startAligned}
                                 onClick={() => {
                                     handleAdd(String(f._hid));
                                     setAddAnchor(null);

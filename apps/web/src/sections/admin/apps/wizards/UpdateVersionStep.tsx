@@ -1,6 +1,5 @@
-import { Box, Button, Chip, Stack, Typography } from "@mui/material";
-import { Alert } from "herp-ui";
-import { LoadingButton } from "@mui/lab";
+import { Box, Chip, Stack, Typography } from "@mui/material";
+import { Alert, Button } from "herp-ui";
 import { useT } from "../../../../components/translation/Translation";
 
 /**
@@ -54,9 +53,9 @@ export default function UpdateVersionStep({
 
             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                 {onCheck ? (
-                    <LoadingButton loading={checking} onClick={onCheck}>
+                    <Button loading={checking} onClick={onCheck}>
                         {t("Check for a new version")}
-                    </LoadingButton>
+                    </Button>
                 ) : <Box />}
                 <Button variant="contained" disabled={!pendingVersion} onClick={onNext}>
                     {t("Next")}

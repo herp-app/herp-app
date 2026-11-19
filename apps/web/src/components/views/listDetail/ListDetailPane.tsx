@@ -1,7 +1,7 @@
 import type { IEntity, IMenu, IMenuAction, IMenuLink, IViewListDetail } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, IconButton } from "herp-ui";
 import { useQuery } from "@tanstack/react-query";
-import { Box, IconButton, Tooltip } from "@mui/material";
+import { Box, Tooltip } from "@mui/material";
 import { useAtomValue } from "jotai";
 import { DataContextProvider } from "../../../app/dataContext/DataContext";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";

@@ -1,5 +1,5 @@
 import type { ILayoutRegion, ILayoutSidebarRail, ISchema, PageAreaKind } from 'herp-types';
-import { Alert } from "herp-ui";
+import { Alert, Button, IconButton } from "herp-ui";
 import { useCallback, useRef, useState } from 'react';
 import {
     DndContext,
@@ -13,7 +13,7 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { Box, Button, Chip, IconButton, Tooltip, styled } from '@mui/material';
+import { Box, Chip, Tooltip, styled } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
@@ -359,7 +359,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                             </IconButton>
                         </Tooltip>
                         <DesignerHistoryButtons />
-                        <Button onClick={save} variant="contained" sx={{ ml: 1 }}>
+                        <Button onClick={save} variant="contained" className={outer.ml1}>
                             <T>Save</T>
                         </Button>
                     </Box>

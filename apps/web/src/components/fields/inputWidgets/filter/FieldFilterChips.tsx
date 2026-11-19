@@ -1,7 +1,8 @@
 import type { IEntity, IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
+import { IconButton } from "herp-ui";
 import { hidPattern } from "herp-types";
 import { useMemo, useRef, useState } from "react";
-import { Box, Chip, IconButton } from "@mui/material";
+import { Box, Chip } from "@mui/material";
 import { Modal } from "../../../../app/modal/Modal";
 import { Edit } from "@mui/icons-material";
 import FilterWidget from "../../../filter/FilterWidget";

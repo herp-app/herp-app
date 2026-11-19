@@ -1,5 +1,5 @@
 import type { ChipProps } from "@mui/material";
-import { Alert, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import type {
     CloudConnectEntitlementState, CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectClaimRequest,
     ICloudConnectStatus, ICloudConnectTunnelRequest, ISchema, IValues,
@@ -14,7 +14,6 @@ import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Box,
-    Button,
     Card,
     CardContent,
     CardHeader,
@@ -24,7 +23,6 @@ import {
     Tooltip,
     Typography,
 } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import CloudOffIcon from "@mui/icons-material/CloudOff";
 import CloudSyncIcon from "@mui/icons-material/CloudSync";
 import LinkIcon from "@mui/icons-material/Link";
@@ -419,7 +417,7 @@ const SystemCloudCard = () => {
                             onSubmit={submitPairing}
                         />
                         <Box sx={{ mt: 1 }}>
-                            <LoadingButton
+                            <Button
                                 size="small"
                                 variant="contained"
                                 startIcon={<LinkIcon />}
@@ -428,7 +426,7 @@ const SystemCloudCard = () => {
                                 onClick={pair}
                             >
                                 {t("Pair")}
-                            </LoadingButton>
+                            </Button>
                         </Box>
                         <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
                             {t("herp Cloud receives the number of active users of this installation with every refresh.")}
@@ -439,7 +437,7 @@ const SystemCloudCard = () => {
                 {(actions?.reconnect || actions?.disconnect) && (
                     <Box sx={{ display: "flex", gap: 1.5, mt: 2 }}>
                         {actions.reconnect && (
-                            <LoadingButton
+                            <Button
                                 size="small"
                                 variant="outlined"
                                 startIcon={<CloudSyncIcon />}
@@ -448,10 +446,10 @@ const SystemCloudCard = () => {
                                 onClick={reconnect}
                             >
                                 {t("Reconnect")}
-                            </LoadingButton>
+                            </Button>
                         )}
                         {actions.disconnect && (
-                            <LoadingButton
+                            <Button
                                 size="small"
                                 color="error"
                                 startIcon={<CloudOffIcon />}
@@ -460,7 +458,7 @@ const SystemCloudCard = () => {
                                 onClick={() => setConfirmDisconnect(true)}
                             >
                                 {t("Disconnect")}
-                            </LoadingButton>
+                            </Button>
                         )}
                     </Box>
                 )}

@@ -1,5 +1,6 @@
 import type { IView, IViewTableBlockSettings, IValues, IEntity, ISavedViewFilter } from 'herp-types';
-import { Box, Button, Typography } from '@mui/material';
+import { Button } from "herp-ui";
+import { Box, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import { useCallback, useMemo, useState } from 'react';
 import { queryClient } from '../../../../Initializer';
@@ -18,6 +19,7 @@ import ViewSidebar from './ViewSidebar';
 import ViewTypeChooser, { ViewTypeTileGrid } from './ViewTypeChooser';
 import type { ViewTypeKind } from './ViewTypeTilePreview';
 import { appendKanbanFieldsToEntity, buildKanbanFields } from './kanbanFieldFactory';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Inner part of the view designer. It has the live preview of the view and the
@@ -331,8 +333,7 @@ export function ViewDesignerInner({
                             variant="contained"
                             startIcon={<SaveIcon />}
                             disabled={!hasChanges}
-                            onClick={() => setSaveModalOpen(true)}
-                            sx={{ ml: 1 }}
+                            onClick={() => setSaveModalOpen(true)} className={outer.ml1}
                         >
                             <T>Save</T>
                             {hasChanges && (

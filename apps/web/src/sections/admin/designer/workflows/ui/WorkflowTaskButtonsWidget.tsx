@@ -1,7 +1,8 @@
 import type { IFieldsInputWidgetProps, IWorkflowTaskButton } from 'herp-types';
+import { IconButton } from "herp-ui";
 import { WORKFLOW_TASK_ACKNOWLEDGE_LABEL, WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from 'herp-types';
 import { useCallback, useMemo } from 'react';
-import { Box, IconButton, MenuItem, Paper, Switch, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, MenuItem, Paper, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';

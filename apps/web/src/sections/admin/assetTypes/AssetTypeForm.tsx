@@ -1,7 +1,7 @@
 import type { FormActionRef } from "../../../components/forms/FormAction";
+import { Button } from "herp-ui";
 import type { FieldPath, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from "herp-types";
 import { useRef, useState } from "react";
-import { LoadingButton } from "@mui/lab";
 import SaveIcon from "@mui/icons-material/Save";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import Axios from "axios";
@@ -100,7 +100,7 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
             title={contentId ? "Edit Asset Type" : "New Asset Type"}
             subtitle="Allowed files, viewer, versioning and constraints."
             actions={
-                <LoadingButton
+                <Button
                     startIcon={<SaveIcon />}
                     onClick={() => {
                         if (actionRef.current) {
@@ -116,10 +116,9 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
                         }
                     }}
                     loading={saving}
-                    loadingPosition="start"
                 >
                     {contentId ? t("Update") : t("Save")}
-                </LoadingButton>
+                </Button>
             }
         />
         <SectionContent>

@@ -1,6 +1,7 @@
 import type { IApp } from "herp-types";
+import { Button } from "herp-ui";
 import { useCallback, useState } from "react";
-import { Box, Button, Divider, Tooltip, Typography } from "@mui/material";
+import { Box, Divider, Tooltip, Typography } from "@mui/material";
 import PublicIcon from "@mui/icons-material/Public";
 import T, { useT } from "../../../../../components/translation/Translation";
 import AppManagePublicApi from "./AppManagePublicApi";

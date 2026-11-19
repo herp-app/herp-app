@@ -1,6 +1,7 @@
 import type { HerpId, ISchema, IValues, PageAreaKind } from 'herp-types';
+import { IconButton } from "herp-ui";
 import { useCallback, useMemo, useRef } from 'react';
-import { Box, Divider, Typography, IconButton, Tooltip } from '@mui/material';
+import { Box, Divider, Typography, Tooltip } from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
 import TuneIcon from '@mui/icons-material/Tune';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';

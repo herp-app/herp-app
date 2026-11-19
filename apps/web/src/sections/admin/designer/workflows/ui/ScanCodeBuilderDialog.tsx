@@ -1,8 +1,8 @@
 import type { ISchema, IValues } from 'herp-types';
-import { Alert } from "herp-ui";
+import { Alert, Button } from "herp-ui";
 import type { FormError } from '../../../../../components/forms/FormAction';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DownloadIcon from '@mui/icons-material/Download';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';

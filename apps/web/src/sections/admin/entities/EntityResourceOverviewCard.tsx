@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Box, Card, CardContent, CardHeader, Divider, IconButton, List, ListItem, ListItemText, Typography } from "@mui/material";
+import { IconButton } from "herp-ui";
+import { Box, Card, CardContent, CardHeader, Divider, List, ListItem, ListItemText, Typography } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import React from "react";
@@ -73,7 +74,7 @@ export default function EntityResourceOverviewCard<T>(props: Props<T>) {
         <Box sx={{ display: "flex" }}>
             {renderEditButton(item)}
             {onDeleteItem && (
-                <IconButton edge="end" aria-label="delete" color="error" onClick={() => onDeleteItem(item)}>
+                <IconButton aria-label="delete" color="error" onClick={() => onDeleteItem(item)}>
                     <DeleteOutlineIcon />
                 </IconButton>
             )}

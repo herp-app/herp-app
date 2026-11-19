@@ -1,9 +1,8 @@
 import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
-import { Alert, Dialog, DialogContent, DialogTitle } from "herp-ui";
+import { Alert, Button, Dialog, DialogContent, DialogTitle } from "herp-ui";
 import { useCallback, useMemo, useState } from "react";
 import {
     Box,
-    Button,
     Chip,
     List,
     ListItemButton,

@@ -1,11 +1,9 @@
 import type { IField, IFieldsInputWidgetProps, IFieldWidget, IListResponse, IValues } from 'herp-types';
-import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import type { ComponentType } from 'react';
 import {
     Box,
-    Button,
-    IconButton,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -22,6 +20,7 @@ import { useDesignerSave } from '../save/DesignerSave';
 import { useResolvedField, useResolvedWidget } from '../field/useResolved';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator, type WidgetMode } from './WidgetConfigurator';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * @file The widget chooser for the items of a multiple field. It shows the default widget of the
@@ -168,7 +167,7 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
                                 if (isOverridden) setEditTarget({ override: true, hidOverride: overrideHid });
                                 else setWarnOpen(true);
                             }}
-                            sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
+                            className={`${btn.startAligned} ${btn.grow}`}
                         >
                             {buttonLabel}
                         </Button>

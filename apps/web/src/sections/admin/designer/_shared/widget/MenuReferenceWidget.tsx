@@ -1,5 +1,6 @@
 import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IMenu } from 'herp-types';
-import { Box, Button, IconButton, InputAdornment, TextField } from '@mui/material';
+import { Button, IconButton } from "herp-ui";
+import { Box, InputAdornment, TextField } from '@mui/material';
 import ClearIcon from '@mui/icons-material/Clear';
 import React from 'react';
 import useConfiguration from '../../../../../utils/useConfiguration';

@@ -1,10 +1,8 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
-import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import {
     Box,
-    Button,
-    IconButton,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -26,6 +24,7 @@ import type { PlacedField } from '../layout/placedField';
 import { useResolvedWidget } from '../field/useResolved';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator } from './WidgetConfigurator';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * @file The widget chooser of a field settings panel, one per role (input or display). It shows the
@@ -176,7 +175,7 @@ function WidgetChooser(props: Props) {
                     <T>{caption}</T>
                 </Typography>
                 <Button variant="outlined" size="small" startIcon={<LockIcon />} disabled
-                    sx={{ textTransform: 'none', justifyContent: 'flex-start', width: '100%' }}>
+                    fullWidth className={btn.startAligned}>
                     <T>Managed by parent multiple field</T>
                 </Button>
             </Box>
@@ -235,7 +234,7 @@ function WidgetChooser(props: Props) {
                                 else if (canOverride) setWarnOpen(true);
                                 else setEditTarget({ hidOverride: undefined, isDefault: true });
                             }}
-                            sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
+                            className={`${btn.startAligned} ${btn.grow}`}
                         >
                             {buttonLabel}
                         </Button>

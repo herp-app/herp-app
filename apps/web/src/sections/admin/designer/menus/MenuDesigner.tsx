@@ -1,5 +1,6 @@
 import type { IMenu, IPersona, ISchema } from 'herp-types';
-import { Box, Button } from '@mui/material';
+import { Button } from "herp-ui";
+import { Box } from '@mui/material';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
     DndContext,

@@ -1,11 +1,14 @@
 import type { IValues } from "herp-types";
+import { Button } from "herp-ui";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Button, Chip, Stack, Step, StepContent, StepLabel, Stepper, Typography } from "@mui/material";
+import { Box, Chip, Stack, Step, StepContent, StepLabel, Stepper, Typography } from "@mui/material";
 import Icon from "../../../ui/Icon";
 import { getHid } from "../../../utils/helper";
 import { AdminCard, AdminMenuLink, ListSkeleton } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
+import btn from "../../../ui/buttons/buttonLayout.module.css";
+import outer from "../../../ui/spacing/outerSpacing.module.css";
 
 /** The system bundle — its built-in bundle/entities/forms/views/menus must not
  *  count as user progress, so completion looks only at non-system records. */
@@ -97,7 +100,7 @@ export default function AdminOnboardingCard() {
                             </Step>
                         ))}
                     </Stepper>
-                    <Button size="small" color="inherit" onClick={dismiss} sx={{ mt: 1, textTransform: "none", color: "text.secondary" }}>
+                    <Button size="small" color="inherit" onClick={dismiss} className={`${outer.mt1} ${btn.muted}`}>
                         {t("Skip onboarding")}
                     </Button>
                 </>
@@ -119,7 +122,7 @@ export default function AdminOnboardingCard() {
                         ))}
                     </Stack>
                     {!allDone && (
-                        <Button size="small" color="inherit" onClick={resume} sx={{ mt: 1.5, textTransform: "none", color: "text.secondary" }}>
+                        <Button size="small" color="inherit" onClick={resume} className={`${outer.mt1} ${btn.muted}`}>
                             {t("Show setup steps")}
                         </Button>
                     )}

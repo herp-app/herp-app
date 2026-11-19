@@ -1,12 +1,12 @@
 import type { IApp } from "herp-types";
+import { Button } from "herp-ui";
 import type { ReactNode } from "react";
 import type { SvgIconComponent } from "@mui/icons-material";
 import type { PortsResponse } from "./AppManagePorts";
 import { useCallback, useMemo, useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Button, Chip, Divider, List, ListItem, Stack, Tooltip, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Box, Chip, Divider, List, ListItem, Stack, Tooltip, Typography } from "@mui/material";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import StopIcon from "@mui/icons-material/Stop";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
@@ -199,7 +199,7 @@ export default function LifecycleContainer({ app, onChanged, onError }: {
             <Box sx={{ display: "flex", gap: 1, mt: 2, flexWrap: "wrap" }}>
                 {CONTAINER_ACTIONS.map(({ action, label, icon: ActionIcon, color, tooltip, fits }) => {
                     const actionButton = (
-                        <LoadingButton
+                        <Button
                             key={action}
                             variant="outlined"
                             size="small"
@@ -210,7 +210,7 @@ export default function LifecycleContainer({ app, onChanged, onError }: {
                             onClick={() => runAction(action)}
                         >
                             {t(label)}
-                        </LoadingButton>
+                        </Button>
                     );
                     return tooltip
                         ? <Tooltip key={action} title={<T>{tooltip}</T>}><span>{actionButton}</span></Tooltip>

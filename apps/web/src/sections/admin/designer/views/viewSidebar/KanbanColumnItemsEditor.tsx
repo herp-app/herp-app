@@ -1,6 +1,7 @@
 import type { EnumerationItemsHolder, IEnumerationItem, IField, IView } from 'herp-types';
+import { Button, IconButton } from "herp-ui";
 import { enumerationItems } from 'herp-types';
-import { Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Box, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';

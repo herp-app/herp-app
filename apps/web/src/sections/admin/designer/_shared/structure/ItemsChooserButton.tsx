@@ -1,5 +1,6 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation } from 'herp-types';
-import { Box, Button, List, ListItemButton, ListItemText, Typography } from '@mui/material';
+import { Button } from "herp-ui";
+import { Box, List, ListItemButton, ListItemText, Typography } from '@mui/material';
 import CategoryIcon from '@mui/icons-material/Category';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import { useContext, useMemo, useState } from 'react';
@@ -9,6 +10,7 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { useChange, useDesignerSave } from '../save/DesignerSave';
 import FieldEdit from '../field/FieldEdit';
 import { FieldEditContext } from '../widget/WidgetChooser';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * Button + dialog for editing a FieldMultiple's items: a fieldType picker
@@ -111,7 +113,7 @@ function ItemsChooserButton() {
                     size="small"
                     startIcon={<ListAltIcon />}
                     onClick={() => setOpen(true)}
-                    sx={{ textTransform: 'none', justifyContent: 'flex-start', width: '100%' }}
+                    fullWidth className={btn.startAligned}
                 >
                     <T>Select Item Field</T>
                     {currentTypeInfo && (
@@ -168,7 +170,7 @@ function ItemsFieldTypePicker({
                 size="small"
                 startIcon={<CategoryIcon />}
                 onClick={() => setOpen(true)}
-                sx={{ textTransform: 'none', justifyContent: 'flex-start', width: '100%' }}
+                fullWidth className={btn.startAligned}
             >
                 {current?.label ?? items.fieldType}
             </Button>

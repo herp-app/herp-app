@@ -1,8 +1,6 @@
 import type { IField } from "herp-types";
-import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { useT, t as translateText } from "../../../../../components/translation/Translation";
 import { useSystemLogMessage } from "../../../../../components/systemLogMessages/SystemLogMessagesContext";
@@ -96,9 +94,9 @@ function FieldEditHostInner({ fieldHid, onClose, onSaved, entityName, entityBund
         </DialogContent>
         <DialogActions>
             <Button onClick={onClose}>{t("Cancel")}</Button>
-            <LoadingButton variant="contained" loading={saving} disabled={changes.length === 0} onClick={() => { void save(); }}>
+            <Button variant="contained" loading={saving} disabled={changes.length === 0} onClick={() => { void save(); }}>
                 {t("Save")}
-            </LoadingButton>
+            </Button>
         </DialogActions>
     </>;
 }

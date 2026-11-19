@@ -1,5 +1,6 @@
 import type { IEntity, IField, ILayout, IValues } from 'herp-types';
-import { Box, Button, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton } from "herp-ui";
+import { Box, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
 import SaveIcon from '@mui/icons-material/Save';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -40,6 +41,7 @@ import DisplaySettingsSidebar, { type DisplayMetadata } from './DisplaySettingsS
 import { FieldPresentationBoundary } from '../../../../components/fields/fieldPresentation';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 import { get } from 'lodash';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Display Designer editor UI. Mirrors `FormDesignerEditor` — Section header
@@ -212,8 +214,7 @@ export function DisplayDesignerEditor({
                             variant="contained"
                             startIcon={<SaveIcon />}
                             disabled={!hasChanges}
-                            onClick={() => setSaveModalOpen(true)}
-                            sx={{ ml: 1 }}
+                            onClick={() => setSaveModalOpen(true)} className={outer.ml1}
                         >
                             Save
                             {hasChanges && (

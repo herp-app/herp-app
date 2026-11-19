@@ -2,7 +2,8 @@ import type {
     IEntity, ILayoutFieldsetData, ILayoutPageAreaData, ILayoutRegion, ILayoutSlotData, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode,
     LayoutSlotLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues,
 } from 'herp-types';
-import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Button, IconButton } from "herp-ui";
+import { Box, Chip, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -30,6 +31,7 @@ import {
     nextId,
 } from './LayoutDesignerContext';
 import _ from 'lodash';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Settings sidebar of the layout designer: the settings of the selected region, slot (incl.
@@ -736,8 +738,7 @@ export default function LayoutDesignerElementSettings() {
                 size="small"
                 color="error"
                 startIcon={<DeleteOutlineIcon />}
-                onClick={() => dispatch({ type: 'ELEMENT_REMOVE', path: selectedPath })}
-                sx={{ mt: 1 }}
+                onClick={() => dispatch({ type: 'ELEMENT_REMOVE', path: selectedPath })} className={outer.mt1}
             >
                 <T>Remove Element</T>
             </Button>

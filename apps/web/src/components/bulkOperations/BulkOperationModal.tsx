@@ -1,9 +1,8 @@
 import type { BulkOperationAction, IBulkDryRunResult, IBulkOperationRun, IBulkOperationStartResponse, ISchema } from "herp-types";
-import { Alert, CircularProgress } from "herp-ui";
+import { Alert, Button, CircularProgress } from "herp-ui";
 import { useCallback, useEffect, useState } from "react";
 import Axios from "axios";
-import { Box, Button, Stack, Step, StepLabel, Stepper, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Box, Stack, Step, StepLabel, Stepper, Typography } from "@mui/material";
 import { useAtomValue, useSetAtom } from "jotai";
 import Config from "../../Config";
 import useConfiguration from "../../utils/useConfiguration";
@@ -201,7 +200,7 @@ export default function BulkOperationModal({ open, action, onClose }: Props) {
                     {deleting
                         ? <Button onClick={close}>{t("Cancel")}</Button>
                         : <Button onClick={() => setPhase("operations")}>{t("Back")}</Button>}
-                    <LoadingButton
+                    <Button
                         variant="contained"
                         color={deleting ? "error" : "warning"}
                         loading={starting}
@@ -209,7 +208,7 @@ export default function BulkOperationModal({ open, action, onClose }: Props) {
                         onClick={apply}
                     >
                         {deleting ? t("Delete permanently") : t("Apply permanently")}
-                    </LoadingButton>
+                    </Button>
                 </Box>
             </Stack>}
 

@@ -1,5 +1,5 @@
 import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
-import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { fieldTypeOf, parseContentType } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     Box,
-    Button,
     Chip,
     Divider,
     List,
@@ -42,6 +41,7 @@ import { DataContextProvider } from '../../../../../app/dataContext/DataContext'
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { usePublishContext } from '../../../../../app/dataContext/usePublishContext';
 import { contentId, contentValues, currentUser, documentValues, hostContext, referencedContent, type ContextContract } from 'herp-context';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * @file `WidgetConfigurator`: chooses and configures the input or display widget of a field in the
@@ -1021,7 +1021,7 @@ export function WidgetConfigurator({
                                     size="small"
                                     color="inherit"
                                     onClick={() => setResetConfirmOpen(true)}
-                                    sx={{ color: 'text.secondary' }}
+                                    className={btn.muted}
                                 >
                                     <T>Use default layout</T>
                                 </Button>

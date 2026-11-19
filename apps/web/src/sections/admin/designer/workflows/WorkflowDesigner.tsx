@@ -1,9 +1,10 @@
 import type { Connection, ConnectionLineComponentProps, Edge, Node, NodeDragHandler, OnConnect, OnConnectEnd, OnEdgesChange, OnNodesChange, ReactFlowInstance } from 'reactflow';
+import { Button } from "herp-ui";
 import type { IListResponse, IWorkflow } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowGhostData, WorkflowNodeData } from './workflowTypes';
 import type { ConnectionDropState } from './ui/ConnectionLine';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Button, Chip, styled } from '@mui/material';
+import { Box, Chip, styled } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import ReactFlow, { Background, ControlButton, Controls, getRectOfNodes, getTransformForBounds } from 'reactflow';
 import { toPng } from 'html-to-image';
@@ -57,6 +58,7 @@ import WorkflowContextPublisher from './WorkflowContextPublisher';
 import WorkflowSync from './WorkflowSync';
 import { WorkflowTraceProvider } from './trace/WorkflowTraceContext';
 import { WorkflowHidProvider } from './WorkflowHidContext';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The workflow designer page: loads the workflow and the node-type descriptors, then
@@ -516,8 +518,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                         variant="contained"
                         startIcon={<SaveIcon />}
                         disabled={!hasChanges || traceMode}
-                        onClick={() => setSaveModalOpen(true)}
-                        sx={{ ml: 1 }}
+                        onClick={() => setSaveModalOpen(true)} className={outer.ml1}
                     >
                         <T>Save</T>
                     </Button>

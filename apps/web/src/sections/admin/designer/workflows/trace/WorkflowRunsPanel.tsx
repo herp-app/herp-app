@@ -1,8 +1,15 @@
 import type { IListResponse } from 'herp-types';
+import { IconButton } from "herp-ui";
 import type { IWorkflowJobRecord, WorkflowJobStatus } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
 import {
-    Box, Chip, IconButton, List, ListItemButton, ListItemText, Tooltip, Typography,
+    Box,
+    Chip,
+    List,
+    ListItemButton,
+    ListItemText,
+    Tooltip,
+    Typography,
 } from '@mui/material';
 import CancelIcon from '@mui/icons-material/Cancel';
 import ErrorIcon from '@mui/icons-material/Error';
@@ -143,7 +150,6 @@ export default function WorkflowRunsPanel() {
                                 <span>
                                     <IconButton
                                         size="small"
-                                        edge="end"
                                         disabled={cancelling === job._id}
                                         onClick={(event) => {
                                             event.stopPropagation();

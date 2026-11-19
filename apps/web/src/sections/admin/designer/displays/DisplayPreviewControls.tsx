@@ -1,7 +1,7 @@
 import type { IEntity, IValues } from 'herp-types';
+import { Button } from "herp-ui";
 import {
     Box,
-    Button,
     Chip,
     List,
     ListItemButton,

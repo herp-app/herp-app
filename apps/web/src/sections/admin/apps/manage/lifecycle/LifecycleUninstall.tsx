@@ -1,13 +1,11 @@
 import type { IApp } from "herp-types";
-import { Alert, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import {
     Box,
-    Button,
     Tooltip,
 } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Config from "../../../../../Config";
 import T, { useT } from "../../../../../components/translation/Translation";
@@ -60,7 +58,7 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
             {app.installed ? (
                 <Tooltip title={<T>Removes the container, the handed-over credentials, the app user with its role and every api key. The delivered configuration, its migrations and all data stay — and so does this record, ready for a reinstall.</T>}>
                     <span>
-                        <LoadingButton
+                        <Button
                             variant="outlined"
                             color="error"
                             size="small"
@@ -69,7 +67,7 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
                             onClick={() => setConfirming("uninstall")}
                         >
                             {t("Uninstall app")}
-                        </LoadingButton>
+                        </Button>
                     </span>
                 </Tooltip>
             ) : (

@@ -1,10 +1,9 @@
 import type { IApp, ISchema, IValues } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, Button } from "herp-ui";
 import type { FormActionRef } from "../../../../../components/forms/FormAction";
 import { useMemo, useRef, useState } from "react";
 import Axios from "axios";
 import { Box, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import Config from "../../../../../Config";
 import Form from "../../../../../components/forms/Form";
 import { Modal } from "../../../../../app/modal/Modal";
@@ -114,7 +113,7 @@ export default function AppManagePublicApi({
                 />
 
                 <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, mt: 2 }}>
-                    <LoadingButton
+                    <Button
                         variant="outlined"
                         color="error"
                         loading={busy === "remove"}
@@ -122,15 +121,15 @@ export default function AppManagePublicApi({
                         onClick={remove}
                     >
                         {t("Take away")}
-                    </LoadingButton>
-                    <LoadingButton
+                    </Button>
+                    <Button
                         variant="contained"
                         loading={busy === "save"}
                         disabled={busy !== undefined}
                         onClick={save}
                     >
                         {t("Save")}
-                    </LoadingButton>
+                    </Button>
                 </Box>
             </Box>
         </Modal>

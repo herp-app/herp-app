@@ -1,7 +1,7 @@
 import type { IFilter, ISchema, IValues, IView } from "herp-types";
-import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton } from "herp-ui";
 import { useEffect, useState } from "react";
-import { Button, IconButton, Tooltip, Typography } from "@mui/material";
+import { Tooltip, Typography } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Axios from "axios";
 import Section from "../../../ui/section/Section";

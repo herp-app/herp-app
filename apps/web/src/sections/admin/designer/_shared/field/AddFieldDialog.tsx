@@ -1,10 +1,8 @@
 import type { ISchema, IValues } from "herp-types";
-import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import type { FormActionRef } from "../../../../../components/forms/FormAction";
 import type { ResourceType } from "../save/references";
 import { useMemo, useRef, useState } from "react";
-import { Button } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import Form from "../../../../../components/forms/Form";
 import { useT, t as translateText } from "../../../../../components/translation/Translation";
 import { useSystemLogMessage } from "../../../../../components/systemLogMessages/SystemLogMessagesContext";
@@ -151,13 +149,13 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
         </DialogContent>
         <DialogActions>
             <Button onClick={onClose}>{t("Cancel")}</Button>
-            <LoadingButton
+            <Button
                 variant="contained"
                 loading={saving}
                 onClick={() => actionRef.current?.saved(() => undefined)}
             >
                 {t("Add")}
-            </LoadingButton>
+            </Button>
         </DialogActions>
     </>;
 }

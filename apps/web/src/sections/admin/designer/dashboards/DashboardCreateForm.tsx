@@ -1,6 +1,6 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
+import { Button } from "herp-ui";
 import type { ISchema, IValues } from "herp-types";
-import { Button } from "@mui/material";
 import { useRef } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";

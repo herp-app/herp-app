@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Box, Button } from "@mui/material";
+import { Button } from "herp-ui";
+import { Box } from "@mui/material";
 import CategoryIcon from "@mui/icons-material/Category";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";

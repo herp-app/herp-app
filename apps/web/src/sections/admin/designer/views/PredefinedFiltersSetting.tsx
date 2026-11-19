@@ -1,5 +1,6 @@
 import type { ISavedViewFilter } from 'herp-types';
-import { Box, Button, IconButton, TextField, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton } from "herp-ui";
+import { Box, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import T from '../../../../components/translation/Translation';

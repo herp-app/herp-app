@@ -1,4 +1,5 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
+import { Button } from "herp-ui";
 import type { ITimeline, ITimelineEntry, IEntity, ISchema, IValues, LayoutField } from "herp-types";
 import { Box, MenuItem, Paper, Select, Typography } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,7 +21,6 @@ import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfig
 import Section from "../../../../ui/section/Section";
 import SectionContent from "../../../../ui/section/SectionContent";
 import SectionHeader from "../../../../ui/section/SectionHeader";
-import { Button } from "@mui/material";
 import useConfiguration from "../../../../utils/useConfiguration";
 import useContent from "../../../../utils/useContent";
 import { getHid, isHidOrTempId, getLabel } from "../../../../utils/helper";

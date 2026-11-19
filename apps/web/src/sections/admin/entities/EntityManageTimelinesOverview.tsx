@@ -1,5 +1,5 @@
 import type { ITimeline, IEntity } from "herp-types";
-import { Button } from "@mui/material";
+import { Button } from "herp-ui";
 import ViewTimelineOutlinedIcon from "@mui/icons-material/ViewTimelineOutlined";
 import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";

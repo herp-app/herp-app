@@ -1,10 +1,9 @@
 import type { IApp, IAppInstallationResponse, IAppReviewData } from "herp-types";
-import { Alert, CircularProgress } from "herp-ui";
+import { Alert, Button, CircularProgress } from "herp-ui";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Box, Button, Collapse, Stack, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Box, Collapse, Stack, Typography } from "@mui/material";
 import InstallDesktopIcon from "@mui/icons-material/InstallDesktop";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -189,9 +188,9 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                     )}
                     <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                         <Button onClick={() => setStep(step - 1)}>{t("Back")}</Button>
-                        <LoadingButton variant="contained" disabled={!installData || isFetching} onClick={execute}>
+                        <Button variant="contained" disabled={!installData || isFetching} onClick={execute}>
                             {t("Run installation")}
-                        </LoadingButton>
+                        </Button>
                     </Box>
                 </Stack>
             )}
