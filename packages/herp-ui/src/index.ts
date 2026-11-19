@@ -51,7 +51,7 @@ export {
     type ListProps,
     type ListSubheaderProps,
 } from "./components/List/List";
-export { Menu, MenuItem, MenuSwitchItem, type MenuItemProps, type MenuProps, type MenuSwitchItemProps } from "./components/Menu/Menu";
+export { Menu, MenuItem, MenuSegmentedItem, MenuSwitchItem, type MenuItemProps, type MenuProps, type MenuSegmentedItemProps, type MenuSegmentedOption, type MenuSwitchItemProps } from "./components/Menu/Menu";
 export { PageHeader, type PageHeaderProps } from "./components/PageHeader/PageHeader";
 export { Popover, type PopoverProps } from "./components/Popover/Popover";
 export { SectionCard, type SectionCardProps } from "./components/SectionCard/SectionCard";

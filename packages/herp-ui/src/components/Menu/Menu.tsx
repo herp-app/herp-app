@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { cx } from "../../utils/cx";
-import type { TooltipPlacement } from "../Tooltip/Tooltip";
+import { Icon } from "../Icon/Icon";
+import { ListItemIcon } from "../List/List";
+import { Tooltip, type TooltipPlacement } from "../Tooltip/Tooltip";
 import styles from "./Menu.module.css";
 
 /**
@@ -13,6 +15,9 @@ import styles from "./Menu.module.css";
  * are the 4px of buttons; `selected` uses the kit's selected look. MenuSwitchItem is an on / off
  * setting inside a menu (Base UI CheckboxItem, role menuitemcheckbox): the whole row toggles, a switch
  * track at its end shows the state, and the menu stays open (a departure from MUI, see PROTOCOL.md).
+ * MenuSegmentedItem is a choice of a few options in one row (Base UI RadioGroup / RadioItem, role
+ * menuitemradio): an optional icon and a label, then the options as icon segments; the menu stays
+ * open (see PROTOCOL.md).
  */
 
 export interface MenuProps {
@@ -151,3 +156,66 @@ export const MenuSwitchItem = React.forwardRef<HTMLDivElement, MenuSwitchItemPro
 });
 
 MenuSwitchItem.displayName = "MenuSwitchItem";
+
+/** One choice of a MenuSegmentedItem. */
+export interface MenuSegmentedOption<V extends string> {
+    /** The value reported when this segment is chosen. */
+    value: V;
+    /** Material Icons ligature in snake_case, e.g. `light_mode`. */
+    icon: string;
+    /** Name of the choice, already translated: the segment's accessible name, tooltip and typeahead text. */
+    label: string;
+}
+
+export interface MenuSegmentedItemProps<V extends string> {
+    /** The row's label, already translated, e.g. "Appearance"; it also names the group. */
+    label: string;
+    /** Material Icons ligature for the row's leading icon, so the label lines up with icon items. */
+    icon?: string;
+    /** The current choice. */
+    value: V;
+    /** Called with the chosen value (click, Enter or Space on a segment). */
+    onValueChange: (value: V) => void;
+    /** The choices, shown as icon segments in this order; two to four read best. */
+    options: ReadonlyArray<MenuSegmentedOption<V>>;
+    /** Greys the row out and skips its segments in keyboard navigation. */
+    disabled?: boolean;
+    className?: string;
+}
+
+function MenuSegmentedItemInner<V extends string>(props: MenuSegmentedItemProps<V>, ref: React.ForwardedRef<HTMLDivElement>) {
+    const { label, icon, value, onValueChange, options, disabled = false, className } = props;
+    const labelId = React.useId();
+    return (
+        <div ref={ref} className={cx(styles.segmentedRow, className)} data-disabled={disabled ? "" : undefined}>
+            {icon && <ListItemIcon><Icon name={icon} size="md" /></ListItemIcon>}
+            <span id={labelId} className={styles.segmentedLabel}>{label}</span>
+            <BaseMenu.RadioGroup
+                className={styles.segmented}
+                aria-labelledby={labelId}
+                value={value}
+                onValueChange={(next: V) => onValueChange(next)}
+                disabled={disabled}
+            >
+                {options.map((option) => (
+                    <Tooltip key={option.value} title={option.label}>
+                        <BaseMenu.RadioItem value={option.value} label={option.label} aria-label={option.label} className={styles.segment}>
+                            <Icon name={option.icon} size="md" />
+                        </BaseMenu.RadioItem>
+                    </Tooltip>
+                ))}
+            </BaseMenu.RadioGroup>
+        </div>
+    );
+}
+
+/**
+ * A choice of a few options inside a menu, as one row: the label, then the options as icon segments
+ * (Base UI Menu RadioGroup / RadioItem, role menuitemradio). The chosen segment is tinted, the menu
+ * stays open, arrow keys move through the segments like through the other items.
+ */
+export const MenuSegmentedItem = React.forwardRef(MenuSegmentedItemInner) as (<V extends string>(
+    props: MenuSegmentedItemProps<V> & { ref?: React.Ref<HTMLDivElement> },
+) => React.ReactElement) & { displayName?: string };
+
+MenuSegmentedItem.displayName = "MenuSegmentedItem";

@@ -2,12 +2,14 @@
 import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Menu, MenuItem, MenuSwitchItem } from "./Menu";
+import { Menu, MenuItem, MenuSegmentedItem, MenuSwitchItem } from "./Menu";
 
 /**
  * @file Specs of the herp-ui Menu's MUI shape: closed renders nothing, open renders the items at the
  * anchor, choosing an item calls its `onClick` and then `onClose`, a disabled item does neither; a
- * MenuSwitchItem is a menuitemcheckbox that reports the new state and keeps the menu open.
+ * MenuSwitchItem is a menuitemcheckbox that reports the new state and keeps the menu open; a
+ * MenuSegmentedItem is a labelled group of menuitemradio segments that reports the chosen value and
+ * keeps the menu open.
  * Rendered with react-dom into jsdom (no Testing Library).
  */
 
@@ -92,6 +94,36 @@ describe("Menu", () => {
         expect(item.getAttribute("aria-checked")).toBe("false");
         React.act(() => item.click());
         expect(onChange).toHaveBeenCalledWith(true);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("chooses a segment of a segmented item and keeps the menu open", () => {
+        const onChange = vi.fn();
+        const onClose = vi.fn();
+        React.act(() => {
+            root.render(
+                <Menu open anchorEl={anchor} onClose={onClose} aria-label="Account">
+                    <MenuSegmentedItem
+                        label="Appearance"
+                        value="system"
+                        onValueChange={onChange}
+                        options={[
+                            { value: "light", icon: "light_mode", label: "Light" },
+                            { value: "dark", icon: "dark_mode", label: "Dark" },
+                            { value: "system", icon: "desktop_windows", label: "System" },
+                        ]}
+                    />
+                </Menu>,
+            );
+        });
+        const group = document.querySelector<HTMLElement>("[role='group']");
+        const labelId = group?.getAttribute("aria-labelledby");
+        expect(labelId ? document.getElementById(labelId)?.textContent : null).toBe("Appearance");
+        const segments = Array.from(document.querySelectorAll<HTMLElement>("[role='menuitemradio']"));
+        expect(segments.map((segment) => segment.getAttribute("aria-label"))).toEqual(["Light", "Dark", "System"]);
+        expect(segments.map((segment) => segment.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+        React.act(() => segments[1].click());
+        expect(onChange).toHaveBeenCalledWith("dark");
         expect(onClose).not.toHaveBeenCalled();
     });
 });

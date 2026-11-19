@@ -1,12 +1,13 @@
 import * as React from "react";
-import { Avatar, Button, Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSwitchItem, Popover, Stack, Switch, Text, Tooltip } from "../../src";
+import { Avatar, Button, Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSegmentedItem, MenuSwitchItem, Popover, Stack, Switch, Text, Tooltip } from "../../src";
 import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./MenuSection.module.css";
 
 /**
  * @file Gallery section of the herp-ui Menu and Popover in MUI's controlled shape (`open`, `anchorEl`,
  * `onClose`): an actions menu with icons, a divider, a disabled and a link item; a tenant menu with
- * the current choice selected; the user menu with MenuSwitchItems (dark mode, a disabled one); and a
+ * the current choice selected; the user menu with a MenuSegmentedItem (appearance: light, dark,
+ * system), MenuSwitchItems (one disabled) and a disabled segmented row; and a
  * Popover with free content. Open them with a click.
  */
 
@@ -67,11 +68,23 @@ function TenantMenuTile() {
     );
 }
 
+const APPEARANCE = [
+    { value: "light", icon: "light_mode", label: "Light" },
+    { value: "dark", icon: "dark_mode", label: "Dark" },
+    { value: "system", icon: "desktop_windows", label: "System" },
+] as const;
+
+const DENSITY = [
+    { value: "compact", icon: "density_small", label: "Compact" },
+    { value: "normal", icon: "density_medium", label: "Normal" },
+] as const;
+
 function UserMenuTile() {
     const [anchorEl, open, close] = useAnchor();
-    const [dark, setDark] = React.useState(false);
+    const [appearance, setAppearance] = React.useState<"light" | "dark" | "system">("system");
+    const [notify, setNotify] = React.useState(true);
     return (
-        <Tile name="User menu with a switch">
+        <Tile name="User menu with segments and a switch" note={`Appearance: ${appearance}`}>
             <Tooltip title="Account">
                 <IconButton size="large" onClick={open}><Avatar color="indigo">JH</Avatar></IconButton>
             </Tooltip>
@@ -80,14 +93,22 @@ function UserMenuTile() {
                     <ListItemIcon><Icon name="person_outline" size="md" /></ListItemIcon>
                     <ListItemText primary="Johannes Hoffmann" secondary="Profile" />
                 </MenuItem>
-                <MenuSwitchItem checked={dark} onCheckedChange={setDark}>
-                    <ListItemIcon><Icon name="dark_mode" size="md" /></ListItemIcon>
-                    <ListItemText>Dark mode</ListItemText>
+                <MenuSegmentedItem
+                    icon="brightness_medium"
+                    label="Appearance"
+                    value={appearance}
+                    onValueChange={setAppearance}
+                    options={APPEARANCE}
+                />
+                <MenuSwitchItem checked={notify} onCheckedChange={setNotify}>
+                    <ListItemIcon><Icon name="notifications_active" size="md" /></ListItemIcon>
+                    <ListItemText>Browser notifications</ListItemText>
                 </MenuSwitchItem>
                 <MenuSwitchItem checked={false} onCheckedChange={() => undefined} disabled>
-                    <ListItemIcon><Icon name="notifications_active" size="md" /></ListItemIcon>
-                    <ListItemText primary="Browser notifications" secondary="Not supported here" />
+                    <ListItemIcon><Icon name="sync" size="md" /></ListItemIcon>
+                    <ListItemText primary="Sync in background" secondary="Not supported here" />
                 </MenuSwitchItem>
+                <MenuSegmentedItem icon="text_fields" label="Density" value="normal" onValueChange={() => undefined} options={DENSITY} disabled />
                 <Divider />
                 <MenuItem>
                     <ListItemIcon><Icon name="logout" size="md" /></ListItemIcon>
