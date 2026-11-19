@@ -9,6 +9,7 @@ import {
     FactCell,
     FactStrip,
     FieldRow,
+    FieldRowList,
     Icon,
     IconButton,
     Link,
@@ -26,7 +27,7 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./DetailPageSection.module.css";
 
 /**
- * @file Gallery section of the detail page parts (SectionCard, FieldRow, FactStrip / FactCell,
+ * @file Gallery section of the detail page parts (SectionCard, FieldRow in a FieldRowList, FactStrip / FactCell,
  * SidebarRail) put together as the variant page of the board "PROPOSED · Variant detail": header,
  * key-facts strip, three columns of section cards with label | value rows, and the SidebarRail with
  * two sections (Activity, a sample Documents; only one open at a time), its collapsed strip and the
@@ -139,7 +140,8 @@ function SectionCardSample({ section, editing, showEmpty }: { section: Section; 
             collapseLabel={`Collapse ${section.title}`}
             expandLabel={`Expand ${section.title}`}
         >
-            {visible.map((field, index) => {
+            <FieldRowList>
+            {visible.map((field) => {
                 const id = `${idPrefix}${field.label.replace(/\W+/g, "-")}`;
                 return (
                     <FieldRow
@@ -147,7 +149,6 @@ function SectionCardSample({ section, editing, showEmpty }: { section: Section; 
                         label={field.label}
                         required={editing && field.required}
                         htmlFor={editing && field.kind !== "action" ? id : undefined}
-                        disableDivider={index === 0}
                     >
                         {editing && field.kind !== "action"
                             ? <TextField id={id} size="small" hideLabel label={field.label} defaultValue={field.value ?? ""} placeholder="Not set" />
@@ -156,10 +157,11 @@ function SectionCardSample({ section, editing, showEmpty }: { section: Section; 
                 );
             })}
             {allEmpty && (
-                <FieldRow label={`All ${empties} fields empty`} labelPlacement="left" disableDivider>
+                <FieldRow label={`All ${empties} fields empty`} labelPlacement="left">
                     <Stack direction="row" justifyContent="flex-end"><Button size="small">Add</Button></Stack>
                 </FieldRow>
             )}
+            </FieldRowList>
         </SectionCard>
     );
 }
@@ -236,10 +238,10 @@ function RailSample() {
 
 function SectionCardStates() {
     const rows = (
-        <>
-            <FieldRow label="Width" disableDivider>57 mm</FieldRow>
+        <FieldRowList>
+            <FieldRow label="Width">57 mm</FieldRow>
             <FieldRow label="Height">52 mm</FieldRow>
-        </>
+        </FieldRowList>
     );
     return (
         <TileGroup title="SectionCard: variants and folding">
@@ -268,9 +270,11 @@ function SectionCardStates() {
             </TileGrid>
             <Tile name="A full-width card (ultra-wide screen): the label column stops at 240px, the value stays close to its label">
                 <SectionCard icon="list" title="Totals" className={styles.fullWidth}>
-                    <FieldRow label="Net total" disableDivider>0 €</FieldRow>
-                    <FieldRow label="Tax per rate">19 % · 0 €</FieldRow>
-                    <FieldRow label="Gross total">0 €</FieldRow>
+                    <FieldRowList>
+                        <FieldRow label="Net total">0 €</FieldRow>
+                        <FieldRow label="Tax per rate">19 % · 0 €</FieldRow>
+                        <FieldRow label="Gross total">0 €</FieldRow>
+                    </FieldRowList>
                 </SectionCard>
             </Tile>
         </TileGroup>
@@ -327,9 +331,11 @@ function CompactEntry({ number, status, statusColor, title, chips, facts }: {
                     {chips.map((chip) => <Chip key={chip} label={chip} variant="outlined" size="small" />)}
                 </Stack>
             )}
-            {facts.map(([label, value], index) => (
-                <FieldRow key={label} label={label} disableDivider={index === 0}>{value}</FieldRow>
-            ))}
+            <FieldRowList>
+                {facts.map(([label, value]) => (
+                    <FieldRow key={label} label={label}>{value}</FieldRow>
+                ))}
+            </FieldRowList>
         </Stack>
     );
 }
@@ -421,12 +427,16 @@ function CustomerPageSample() {
                     </div>
                     <div className={styles.related}>
                         <SectionCard icon="request_quote" title="Latest inquiries" collapsible collapseLabel="Collapse Latest inquiries" expandLabel="Expand Latest inquiries">
-                            <FieldRow label={<Link href="#detail" underline="hover">A-26-0412</Link>} disableDivider>Labels for charging cables</FieldRow>
-                            <FieldRow label={<Link href="#detail" underline="hover">A-26-0388</Link>}>Door signs, 3 sizes</FieldRow>
+                            <FieldRowList>
+                                <FieldRow label={<Link href="#detail" underline="hover">A-26-0412</Link>}>Labels for charging cables</FieldRow>
+                                <FieldRow label={<Link href="#detail" underline="hover">A-26-0388</Link>}>Door signs, 3 sizes</FieldRow>
+                            </FieldRowList>
                         </SectionCard>
                         <SectionCard icon="receipt_long" title="Latest orders" collapsible collapseLabel="Collapse Latest orders" expandLabel="Expand Latest orders">
-                            <FieldRow label={<Link href="#detail" underline="hover">24078362</Link>} disableDivider><StatusChip label="Done" color="grey" /></FieldRow>
-                            <FieldRow label={<Link href="#detail" underline="hover">24078301</Link>}><StatusChip label="On hold" color="red" /></FieldRow>
+                            <FieldRowList>
+                                <FieldRow label={<Link href="#detail" underline="hover">24078362</Link>}><StatusChip label="Done" color="grey" /></FieldRow>
+                                <FieldRow label={<Link href="#detail" underline="hover">24078301</Link>}><StatusChip label="On hold" color="red" /></FieldRow>
+                            </FieldRowList>
                         </SectionCard>
                     </div>
                 </div>
@@ -496,10 +506,12 @@ export function DetailPageSection() {
                                 {sections.map((section) => <SectionCardSample key={section.title} section={section} editing={editing} showEmpty={showEmpty} />)}
                                 {editing && index === 2 && (
                                     <SectionCard icon="info" title="Record">
-                                        <FieldRow label="Protected from sync" disableDivider>
-                                            <Switch label="No" aria-label="Protected from sync" />
-                                        </FieldRow>
-                                        <FieldRow label="Updated">19.10.2026, 12:54</FieldRow>
+                                        <FieldRowList>
+                                            <FieldRow label="Protected from sync">
+                                                <Switch label="No" aria-label="Protected from sync" />
+                                            </FieldRow>
+                                            <FieldRow label="Updated">19.10.2026, 12:54</FieldRow>
+                                        </FieldRowList>
                                     </SectionCard>
                                 )}
                             </Stack>

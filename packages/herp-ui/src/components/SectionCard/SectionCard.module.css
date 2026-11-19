@@ -3,7 +3,7 @@
  * small inset padding), a rule above (`bordered`) or no frame (`section`); a 32px header row with a
  * 16px muted icon, the title in bodyStrong (a button when the title folds the section), the meta in
  * caption and a round 32px chevron (a single custom toggle icon turns while open); the
- * description in caption; the content hides the divider of the row directly under the header; the
+ * description in caption; the content clips at its top edge, so no line shows under the header; the
  * folding panel follows Base UI's `--collapsible-panel-height` and leaves room for focus rings at the sides.
  */
 @layer herp.components {
@@ -135,11 +135,11 @@
     }
 
     /*
-     * A FieldRow draws its divider just outside its top edge, so only the lines between rows should
-     * show. The content clips at its own top edge: the divider of whatever row sits first (also after
-     * hidden empty fields, or nested in slots) falls outside and is cut, while everything inside the
-     * content (a notice's border, an input) stays whole. Sides and bottom stay open by a spacing step,
-     * so focus rings are not cut.
+     * The content clips at its own top edge, so nothing drawn just above its first item (a line a
+     * FieldRowList draws above a following row, when lists are nested) shows under the header, while
+     * everything inside the content (a notice's border, an input) stays whole. Sides and bottom stay
+     * open by a spacing step, so focus rings are not cut. The lines between rows come from the
+     * FieldRowList (handover 10.1), never above its first row.
      */
     .content {
         display: flex;

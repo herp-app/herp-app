@@ -100,6 +100,7 @@ export { contrastTextColor, parseHexColor, tintColor } from "./utils/color";
 export { Button, type ButtonProps } from "./components/Button/Button";
 export { FactCell, FactStrip, type FactCellProps, type FactStripProps } from "./components/FactStrip/FactStrip";
 export { FieldRow, type FieldRowProps } from "./components/FieldRow/FieldRow";
+export { FieldRowList, type FieldRowListProps } from "./components/FieldRowList/FieldRowList";
 export { Grid, type GridElement, type GridProps, type GridSpacing, type GridSpan } from "./components/Grid/Grid";
 export { Icon, type IconProps } from "./components/Icon/Icon";
 export { IconButton, type IconButtonProps } from "./components/IconButton/IconButton";
