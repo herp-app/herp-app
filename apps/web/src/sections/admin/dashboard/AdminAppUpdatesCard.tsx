@@ -1,6 +1,7 @@
 import type { IApp } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Chip, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
+import { StatusChip } from "herp-ui";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
 import { APP_UPDATES_QUERY_KEY } from "../apps/shared/appQueries";
@@ -44,7 +45,7 @@ export default function AdminAppUpdatesCard() {
                         {updates.map((u) => (
                             <Box key={u.appHid} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
                                 <Typography variant="body2" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>{labelOf(u.appHid)}</Typography>
-                                <Chip size="small" color="warning" label={u.version} />
+                                <StatusChip color="amber" label={u.version} />
                             </Box>
                         ))}
                     </Box>

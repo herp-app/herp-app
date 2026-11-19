@@ -1,7 +1,7 @@
 import type { IApp, IAppHealthStatus } from "herp-types";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import Axios from "axios";
-import { Box, Tooltip, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import Config from "../../../Config";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
@@ -9,7 +9,9 @@ import { APP_HEALTH_STALE_TIME, appHealthQueryKey } from "../apps/shared/appQuer
 import { getHid } from "../../../utils/helper";
 
 /**
- * @file The apps card of the admin dashboard: how many apps are healthy, with a dot per app. The
+ * @file The apps card of the admin dashboard: how many apps are reachable, with a dot per app (green
+ * reachable, grey not reachable: the probe cannot tell a stopped app from a broken one; the reason
+ * stands beside it, designer 2026-11-19). The
  * health probes share their query key with the app page and the apps table, so the global
  * `app:state` refresh updates this card too.
  */
@@ -20,7 +22,7 @@ const APPS_MENU = "Menu.61361807e9326b85feae18e2";
 
 /**
  * How many registered apps are online, with one dot per app. Each app is asked for its health
- * (`/apps/:id/health`), and the header counts the answers as "N/M healthy". A link opens the
+ * (`/apps/:id/health`), and the header counts the answers as "N/M reachable". A link opens the
  * apps list.
  */
 export default function AdminAppsCard() {
@@ -57,18 +59,21 @@ export default function AdminAppsCard() {
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                         {settled < total
                             ? t("Checking $count apps…", { "$count": total })
-                            : t("$count of $total healthy", { "$count": online, "$total": total })}
+                            : t("$count of $total reachable", { "$count": online, "$total": total })}
                     </Typography>
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
                         {list.map((app, i) => {
                             const probe = probes[i];
-                            const color = probe?.isLoading ? "warning.main" : probe?.data?.online ? "success.main" : "error.main";
+                            // Reachable green; not reachable (the probe cannot tell why) a neutral grey, not an alarm red.
+                            const color = probe?.isLoading ? "var(--herp-color-divider)" : probe?.data?.online ? "var(--herp-color-success)" : "var(--herp-color-text-disabled)";
                             const reason = !probe?.data?.online && probe?.data?.message ? probe.data.message : undefined;
                             return (
                                 <Box key={String(app._hid)} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-                                    <Tooltip title={reason ?? ""}><Box component="span" sx={{ display: "inline-flex" }}><StatusDot color={color} /></Box></Tooltip>
-                                    <Typography variant="body2" noWrap>{app.label || app.name}</Typography>
-                                    {app.version && <Typography variant="caption" color="text.secondary">{`v${app.version}`}</Typography>}
+                                    <StatusDot color={color} />
+                                    <Typography variant="body2" noWrap sx={{ flexShrink: 0 }}>{app.label || app.name}</Typography>
+                                    {app.version && <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>{`v${app.version}`}</Typography>}
+                                    {/* Why it is not reachable, in the room beside it (no tooltip). */}
+                                    {reason && <Typography variant="caption" color="text.secondary" noWrap sx={{ ml: "auto", minWidth: 0 }}>{reason}</Typography>}
                                 </Box>
                             );
                         })}
