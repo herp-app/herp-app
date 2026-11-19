@@ -154,7 +154,7 @@ function ViewTableRow(props: Props) {
 
                     <TableRow
                         hover
-                        className={firstAction && !selection.active ? styles.opens : undefined}
+                        className={firstAction && !selection.active ? `${styles.row} ${styles.opens}` : styles.row}
                         selected={selection.active && isSelected}
                         tabIndex={-1}
                         onClick={onClick}
