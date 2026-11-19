@@ -1,0 +1,8 @@
+/**
+ * @file Styles of a placement that may report itself empty: shown it adds no box of its own; hidden
+ * (the `hidden` attribute) it stays mounted without taking room.
+ */
+
+.root:not([hidden]) {
+    display: contents;
+}

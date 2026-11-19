@@ -1,7 +1,9 @@
 import type { IElementViewVariant, IView } from 'herp-types';
 import { Box, Grid, Skeleton } from '@mui/material';
-import { useMemo, useRef } from 'react';
-import { ViewProvider } from '../views/ViewContext';
+import { useEffect, useMemo, useRef } from 'react';
+import { useAtomValue } from 'jotai';
+import { ViewProvider, viewDataAtom, viewDataFetchingAtom, viewQueryAtom } from '../views/ViewContext';
+import { useLayoutEmptyContent } from './LayoutEmptyContent';
 import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../utils/helper';
@@ -14,8 +16,45 @@ import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
  * @file Layout element that embeds a view (table, kanban, …) in a dashboard,
  * display or form layout. The view loads its records under the bundle name
  * (`contentPathOf`), so it hears the content events of its entity. It shows
- * the skeleton until the bundle name is known.
+ * the skeleton until the bundle name is known. Once loaded without any entry (and without a filter or
+ * search of the viewer's own) it reports itself empty to its layout, which hides it where the layout
+ * hides its empty fields (`LayoutEmptyContent`).
  */
+
+/** Whether a query value (filter, search) is set to something. */
+function isSet(value: unknown): boolean {
+    if (value === undefined || value === null || value === '') return false;
+    if (typeof value === 'object') return Object.keys(value as object).length > 0;
+    return true;
+}
+
+/** How long a view must stay without entries before it counts as empty (ms). */
+const EMPTY_SETTLE_MS = 300;
+
+/** Reports to the layout whether the view has loaded without entries; renders nothing. Mounted
+ *  inside the view's provider, so it reads this placement's own data. */
+function ViewEmptyReporter({ placementFiltered }: { placementFiltered: boolean }): null {
+    const emptyContent = useLayoutEmptyContent();
+    const data = useAtomValue(viewDataAtom);
+    const fetching = useAtomValue(viewDataFetchingAtom);
+    const query = useAtomValue(viewQueryAtom) as Record<string, unknown>;
+    // A list narrowed by the viewer is not empty, it just matches nothing right now.
+    const narrowed = !placementFiltered && (isSet(query.filter) || isSet(query.search));
+    const empty = !fetching && !narrowed && !!data && data.length === 0 && data.data.length === 0;
+    const setEmpty = emptyContent?.setEmpty;
+    useEffect(() => {
+        if (!setEmpty) return undefined;
+        if (!empty) {
+            setEmpty(false);
+            return undefined;
+        }
+        // "Empty" has to last a moment: right after mounting the view has no rows yet and has not
+        // started loading, and the card must not close and reopen for that.
+        const timer = window.setTimeout(() => setEmpty(true), EMPTY_SETTLE_MS);
+        return () => window.clearTimeout(timer);
+    }, [empty, setEmpty]);
+    return null;
+}
 
 /**
  * Renderer for `slot.element = { view: { viewReference, filterOverride? } }`.
@@ -84,6 +123,7 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
                 above the view's own element container. */}
             <ScopedSectionActions>
                 <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery} baseFilter={variant.defaultFilter}>
+                    <ViewEmptyReporter placementFiltered={!!variant.filterOverride} />
                     <View view={showDoc} disableActions={false} />
                 </ViewProvider>
             </ScopedSectionActions>

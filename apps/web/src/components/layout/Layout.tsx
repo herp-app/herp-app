@@ -1,5 +1,5 @@
 import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { layoutChildRegions } from 'herp-types/utils';
 import LayoutRegion from './LayoutRegion';
@@ -22,6 +22,7 @@ import LayoutEmptyFieldReporter from './LayoutEmptyFieldReporter';
 import { LayoutSlotStateContext } from './LayoutSlotState';
 import { LayoutPageAreaScope, pageAreaPlacement } from './LayoutPageArea';
 import LayoutSidebarRail from './LayoutSidebarRail';
+import { LayoutEmptyContent } from './LayoutEmptyContent';
 import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
 import type { PageAreaPlacement } from '../filter/contextFilterFields';
 
@@ -37,6 +38,7 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * field components. A display host may hide its empty
  * fields: their placements are dropped, each
  * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
+ * An embedded view counts the same way once it reports that it has no entries (`LayoutEmptyContent`).
  * The page areas at the layout's root level go to the page-area targets of the page host above;
  * every layout below (nested, embedded) gets none, so its page areas render inline. The same host
  * offers the place of the layout's sidebar rail (`sidebarRail`, enabled): the rail renders there,
@@ -193,7 +195,16 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
 /** How the dispatcher treats empty fields: `hiding` drops them. */
 type EmptyFieldHiding = {
     hiding: boolean;
+    /** Keys of the non-field placements that report themselves empty (see `LayoutEmptyContent`). */
+    emptyContent: ReadonlySet<string>;
+    /** Report sink of those placements. */
+    onReportEmptyContent: (placementKey: string, empty: boolean) => void;
 };
+
+/** The non-field placements that can tell whether they have anything to show. */
+const REPORTS_EMPTY: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['view']);
+
+const NO_EMPTY_CONTENT: ReadonlySet<string> = new Set<string>();
 
 const NO_PAGE_AREA_SLOTS: ReadonlyMap<string, PageAreaPlacement> = new Map();
 
@@ -274,14 +285,26 @@ function buildSlotMap(
                 continue;
             }
         }
-        otherSlots.add(slot.slotId);
+        const placementKey = `${slot.slotId}-${i}`;
+        // Content that reports itself empty counts like a hidden empty field while the host
+        // hides those; it stays mounted (hidden) so it keeps watching its data.
+        const contentEmpty = REPORTS_EMPTY.has(kind) && empty.emptyContent.has(placementKey);
+        if (contentEmpty && empty.hiding) emptyDropSlots.add(slot.slotId);
+        else otherSlots.add(slot.slotId);
         const renderer = LAYOUT_ELEMENT_RENDERERS[kind];
         const node = renderer({ slot, hostElements, host });
         if (!node) continue;
         // Non-field content (timelines, embedded views/displays, badges, …) starts from the
         // system label defaults instead of the host's.
-        const content = kind === 'field' ? node : <FieldPresentationBoundary>{node}</FieldPresentationBoundary>;
-        const keyed = <React.Fragment key={`${slot.slotId}-${i}`}>{content}</React.Fragment>;
+        let content = kind === 'field' ? node : <FieldPresentationBoundary>{node}</FieldPresentationBoundary>;
+        if (REPORTS_EMPTY.has(kind)) {
+            content = (
+                <LayoutEmptyContent placementKey={placementKey} hiding={empty.hiding} empty={contentEmpty} onReport={empty.onReportEmptyContent}>
+                    {content}
+                </LayoutEmptyContent>
+            );
+        }
+        const keyed = <React.Fragment key={placementKey}>{content}</React.Fragment>;
         push(slot.slotId, keyed);
     }
 
@@ -305,6 +328,17 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     // viewer switched them back on.
     const showEmpty = useAtomValue(showEmptyFieldsAtom);
     const hidingEmpty = hideEmpty === true && !showEmpty && host === 'display';
+    // The non-field placements (embedded views) that reported they have nothing to show.
+    const [emptyContent, setEmptyContent] = useState<ReadonlySet<string>>(NO_EMPTY_CONTENT);
+    const onReportEmptyContent = useCallback((placementKey: string, empty: boolean) => {
+        setEmptyContent((current) => {
+            if (current.has(placementKey) === empty) return current;
+            const next = new Set(current);
+            if (empty) next.add(placementKey);
+            else next.delete(placementKey);
+            return next;
+        });
+    }, []);
     // The page host's targets serve this layout only; layouts nested below render inline.
     const pageTargets = usePageAreaTargets();
     const layoutRoot = config?.layout?.root;
@@ -326,7 +360,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
     const sidebarRail = config.layout.sidebarRail;
-    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty }, pageAreaSlots);
+    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, emptyContent, onReportEmptyContent }, pageAreaSlots);
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
         for (const [slotId, node] of Object.entries(slotOverrides)) {
