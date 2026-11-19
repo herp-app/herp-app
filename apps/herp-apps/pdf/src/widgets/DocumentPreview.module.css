@@ -1,0 +1,19 @@
+/**
+ * @file Styles of the documentPreview widget: the spinner centred while the document renders, and
+ * the sheet in a scrolling box (its own styles, grey backdrop included, stay in a shadow root).
+ */
+.loading {
+    display: flex;
+    justify-content: center;
+    padding-block: var(--herp-space-4);
+}
+
+.sheet {
+    max-height: 70vh;
+    overflow: auto;
+}
+
+/* The shadow root's ":host { display: block }" would beat the hidden attribute; this rule beats it. */
+.sheet[hidden] {
+    display: none;
+}
