@@ -1,5 +1,5 @@
 import type { IApp, IAppTask, IAppTaskResponse } from "herp-types";
-import { CircularProgress, LinearProgress } from "herp-ui";
+import { CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, LinearProgress } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,11 +7,6 @@ import {
     Box,
     Button,
     Collapse,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
     ListItem,
     Typography,
 } from "@mui/material";
@@ -167,8 +162,7 @@ export default function AppManageTask({ task, app }: { task: IAppTask; app: IApp
                 </Box>
             </Modal>
 
-            <Dialog
-                open={confirmOpen}
+            <Dialog role="alertdialog"                 open={confirmOpen}
                 onClose={() => setConfirmOpen(false)}
                 aria-labelledby="task-run-confirm-title"
                 aria-describedby="task-run-confirm-description"

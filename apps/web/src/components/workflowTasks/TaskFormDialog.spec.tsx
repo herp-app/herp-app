@@ -108,7 +108,8 @@ describe("TaskFormDialog — display task", () => {
     it("closing through the close button never acknowledges", () => {
         const store = renderDialog(DISPLAY_TASK);
 
-        fireEvent.click(screen.getByTestId("CloseIcon").closest("button") as HTMLElement);
+        // The kit dialog's close button in the title.
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
         expect(store.get(activeWorkflowTaskAtom)).toBeUndefined();
         expect(store.get(workflowTasksAtom)).toHaveLength(1);

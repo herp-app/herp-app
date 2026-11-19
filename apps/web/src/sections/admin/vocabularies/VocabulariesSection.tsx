@@ -1,13 +1,10 @@
 import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, Dialog, DialogContent, DialogTitle } from "herp-ui";
 import { useCallback, useMemo, useState } from "react";
 import {
     Box,
     Button,
     Chip,
-    Dialog,
-    DialogContent,
-    DialogTitle,
     List,
     ListItemButton,
     ListItemText,
@@ -24,7 +21,7 @@ import Form from "../../../components/forms/Form";
 import LoadingConfiguration from "../../../ui/loadingIndicators/LoadingConfiguration";
 import useConfiguration from "../../../utils/useConfiguration";
 import Config from "../../../Config";
-import T, { useT } from "../../../components/translation/Translation";
+import T, { useT, t as translateText } from "../../../components/translation/Translation";
 import { useSystemLogMessage } from "../../../components/systemLogMessages/SystemLogMessagesContext";
 import { clientMessage } from "../../../components/systemLogMessages/utils";
 import VocabularyTerms from "./VocabularyTerms";
@@ -177,7 +174,7 @@ export default function VocabulariesSection() {
                 </Box>
             </Box>
 
-            <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="sm">
+            <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="sm" closeText={translateText("Close")}>
                 <DialogTitle><T>New vocabulary</T></DialogTitle>
                 <DialogContent>
                     <Stack spacing={2} sx={{ pt: 1 }}>

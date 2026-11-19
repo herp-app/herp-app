@@ -1,5 +1,5 @@
 import type { ChipProps } from "@mui/material";
-import { Alert } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import type {
     CloudConnectEntitlementState, CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectClaimRequest,
     ICloudConnectStatus, ICloudConnectTunnelRequest, ISchema, IValues,
@@ -19,11 +19,6 @@ import {
     CardContent,
     CardHeader,
     Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
     Divider,
     Skeleton,
     Tooltip,
@@ -477,7 +472,7 @@ const SystemCloudCard = () => {
                 )}
             </CardContent>
 
-            <Dialog open={confirmDisconnect} onClose={() => setConfirmDisconnect(false)} maxWidth="xs">
+            <Dialog role="alertdialog" open={confirmDisconnect} onClose={() => setConfirmDisconnect(false)} maxWidth="xs">
                 <DialogTitle>{t("Disconnect from herp Cloud?")}</DialogTitle>
                 <DialogContent>
                     <DialogContentText>

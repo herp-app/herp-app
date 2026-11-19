@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
+import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { useCallback, useState } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton, Tooltip, Typography } from '@mui/material';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
 import Axios from 'axios';
 import Config from '../../../../../Config';
@@ -64,7 +65,7 @@ export default function ResolveJobButton({ jobId, onResolved, compact = false }:
                 <T>Resolve</T>
             </Button>}
         {/* Portal clicks still bubble through React: keep them away from the list row. */}
-        <Dialog open={confirm} onClose={() => setConfirm(false)} onClick={(event) => event.stopPropagation()}>
+        <Dialog role="alertdialog" open={confirm} onClose={() => setConfirm(false)} onClick={(event) => event.stopPropagation()}>
             <DialogTitle><T>Resolve this run</T></DialogTitle>
             <DialogContent>
                 <Typography variant="body2">

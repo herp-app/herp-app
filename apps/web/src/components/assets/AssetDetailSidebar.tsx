@@ -1,14 +1,10 @@
 import type { IValues } from "herp-types";
-import { LinearProgress } from "herp-ui";
+import { Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress } from "herp-ui";
 import { useRef, useState } from "react";
 import {
     Box,
     Button,
     Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     Divider,
     IconButton,
     Tooltip,
@@ -159,7 +155,7 @@ function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDe
                 }}
             />
 
-            <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
+            <Dialog role="alertdialog" open={confirmDelete} onClose={() => setConfirmDelete(false)}>
                 <DialogTitle><T>Delete asset</T></DialogTitle>
                 <DialogContent>
                     <Typography variant="body2">

@@ -1,8 +1,12 @@
 import type { IField, IFieldWidget, ISchema, IListResponse } from 'herp-types';
+import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import {
-    Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    IconButton, Tooltip, Typography,
+    Box,
+    Button,
+    IconButton,
+    Tooltip,
+    Typography,
 } from '@mui/material';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
@@ -220,7 +224,7 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                 )}
             </Box>
 
-            <Dialog open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
+            <Dialog role="alertdialog" open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
                 <DialogTitle><T>Edit the variant's default widget?</T></DialogTitle>
                 <DialogContent>
                     <DialogContentText>

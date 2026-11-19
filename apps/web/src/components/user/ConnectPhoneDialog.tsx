@@ -1,14 +1,14 @@
 import type { IPairingStatus, IPairingTokenRequest, IPairingTokenResponse, ISchema, IValues } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import type { FormActionRef } from "../forms/FormAction";
 import type { IFormOverrides } from "../forms/FormInterfaces";
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Skeleton, Typography } from "@mui/material";
+import { Box, Button, Skeleton, Typography } from "@mui/material";
 import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
 import Form from "../forms/Form";
-import T from "../translation/Translation";
+import T, { t as translateText } from "../translation/Translation";
 import generateTemporaryHid from "../../utils/generateTemporaryHid";
 import { buildConnectionString, checkConnection } from "./connectionString";
 import outer from "../../ui/spacing/outerSpacing.module.css";
@@ -228,7 +228,7 @@ export default function ConnectPhoneDialog(props: Props) {
     }, []);
 
     return (
-        <Dialog open={true} onClose={onClose} maxWidth="xs" fullWidth>
+        <Dialog open={true} onClose={onClose} maxWidth="xs" fullWidth closeText={translateText("Close")}>
             <DialogTitle><T>Connect phone</T></DialogTitle>
             <DialogContent>
                 {step.kind === "confirm" && <>

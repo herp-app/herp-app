@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, CircularProgress } from "herp-ui";
+import { Alert, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -8,11 +8,6 @@ import {
     Card,
     CardContent,
     CardHeader,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
     Divider,
     Typography,
 } from "@mui/material";
@@ -185,7 +180,7 @@ const SystemActionsCard = () => {
                 </Box>
             </CardContent>
 
-            <Dialog open={confirmRestart} onClose={() => setConfirmRestart(false)}>
+            <Dialog role="alertdialog" open={confirmRestart} onClose={() => setConfirmRestart(false)}>
                 <DialogTitle>{t("Restart herp?")}</DialogTitle>
                 <DialogContent>
                     <DialogContentText>

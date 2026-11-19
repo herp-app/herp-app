@@ -1,7 +1,8 @@
 import type { IValues } from "herp-types";
+import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import type { ResourceType } from "../save/references";
 import { useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
+import { Button, Typography } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import Axios from "axios";
 import Config from "../../../../../Config";
@@ -34,7 +35,7 @@ export interface RemoveFieldDialogProps {
 export default function RemoveFieldDialog({ open, ...rest }: RemoveFieldDialogProps) {
     if (!open) return null;
     return (
-        <Dialog open={open} onClose={rest.onClose} maxWidth="xs" fullWidth>
+        <Dialog role="alertdialog" open={open} onClose={rest.onClose} maxWidth="xs" fullWidth>
             <DesignerSave>
                 <RemoveFieldDialogInner {...rest} />
             </DesignerSave>

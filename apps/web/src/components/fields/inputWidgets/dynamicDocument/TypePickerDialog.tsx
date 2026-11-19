@@ -1,6 +1,8 @@
 import type { IFieldTypeInformation } from 'herp-types';
-import { Dialog, DialogContent, DialogTitle, List, ListItemButton, ListItemText, Typography } from '@mui/material';
-import T from '../../../translation/Translation';
+import { Dialog, DialogContent, DialogTitle } from "herp-ui";
+import { List, ListItemButton, ListItemText, Typography } from '@mui/material';
+import T, { t as translateText } from '../../../translation/Translation';
+import styles from "./TypePickerDialog.module.css";
 
 interface Props {
     open: boolean;
@@ -17,9 +19,9 @@ interface Props {
 /** Picker for the field type of a new entry, fed by `/fields/types`. */
 function TypePickerDialog({ open, title, types, loading, loadError, onPick, onClose }: Props) {
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth closeText={translateText("Close")}>
             <DialogTitle>{title}</DialogTitle>
-            <DialogContent dividers sx={{ p: 0 }}>
+            <DialogContent dividers className={styles.flush}>
                 {loadError && (
                     <Typography variant="body2" color="error" sx={{ p: 2 }}>
                         <T>The field types could not be loaded.</T>

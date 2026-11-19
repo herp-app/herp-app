@@ -1,13 +1,12 @@
 import React from "react";
-import { Alert } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import type { IWorkflowTaskButton, IWorkflowTaskFileWire, WorkflowTaskDialogSize } from "herp-types";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import type { DialogProps } from "@mui/material";
-import { Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { Box, Typography } from "@mui/material";
 import Form from "../forms/Form";
-import T from "../translation/Translation";
+import T, { t as translateText } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
 import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
@@ -117,13 +116,9 @@ export default function TaskFormDialog() {
     if (!task || !taskHid) return null;
 
     return (
-        <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close}>
-            <DialogTitle sx={{ pr: 6 }}>
-                {task.title}
-                <IconButton onClick={close} sx={{ position: "absolute", right: 8, top: 8 }} size="small">
-                    <CloseIcon fontSize="small" />
-                </IconButton>
-            </DialogTitle>
+        <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close} closeText={translateText("Close")}>
+            {/* The kit dialog's close button sits in the title (it calls onClose). */}
+            <DialogTitle>{task.title}</DialogTitle>
             <DialogContent ref={setContentElement}>
                 {task.description && (
                     <Typography color="text.secondary" sx={{ mb: 1 }}>{task.description}</Typography>

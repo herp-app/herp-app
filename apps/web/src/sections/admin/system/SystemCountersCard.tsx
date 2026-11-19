@@ -1,5 +1,5 @@
 import type { ICounterCompactionResult, ICounterInfo, IListResponse, ISchema, IValues } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { useMemo, useRef, useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,10 +10,6 @@ import {
     CardContent,
     CardHeader,
     Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     IconButton,
     Table,
     TableBody,
@@ -189,7 +185,7 @@ const SystemCountersCard = () => {
                 )}
             </CardContent>
 
-            <Dialog open={compacting !== undefined} onClose={() => !busy && setCompacting(undefined)} maxWidth="xs">
+            <Dialog role="alertdialog" open={compacting !== undefined} onClose={() => !busy && setCompacting(undefined)} maxWidth="xs">
                 <DialogTitle>{t("Renumber from 1")}</DialogTitle>
                 <DialogContent>
                     <Typography variant="body2">

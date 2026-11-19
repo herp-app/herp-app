@@ -1,0 +1,6 @@
+/**
+ * @file Layout of the type picker dialog: its list runs edge to edge between the dividers.
+ */
+.flush {
+    padding: 0;
+}

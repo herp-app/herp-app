@@ -315,13 +315,13 @@ describe("SystemCloudCard", () => {
         renderCard();
 
         fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
-        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+        fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
         // Gone, not only closing: while it fades out, the dialog's own button is the one in reach.
-        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
         expect(api.callsTo("delete", "/api/cloud/claim")).toHaveLength(0);
 
         fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Disconnect" }));
+        fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disconnect" }));
 
         await waitFor(() => expect(api.callsTo("delete", "/api/cloud/claim")).toHaveLength(1));
         expect(await screen.findByText("Not paired")).toBeTruthy();
@@ -335,7 +335,7 @@ describe("SystemCloudCard", () => {
         renderCard();
 
         fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
-        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Disconnect" }));
+        fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disconnect" }));
 
         expect(within(await screen.findByRole("alert")).getByText("herp Cloud did not answer; the pairing is kept.")).toBeTruthy();
         expect(screen.getByText("acme.cloud.herp.app")).toBeTruthy();

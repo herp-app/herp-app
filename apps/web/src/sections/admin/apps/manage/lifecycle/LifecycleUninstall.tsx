@@ -1,15 +1,10 @@
 import type { IApp } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import {
     Box,
     Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
     Tooltip,
 } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
@@ -124,7 +119,7 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
                 </Box>
             </Modal>
 
-            <Dialog open={confirming !== undefined} onClose={() => setConfirming(undefined)}>
+            <Dialog role="alertdialog" open={confirming !== undefined} onClose={() => setConfirming(undefined)}>
                 <DialogTitle>
                     {confirming === "uninstall" ? t("Uninstall this app?") : t("Remove this app?")}
                 </DialogTitle>

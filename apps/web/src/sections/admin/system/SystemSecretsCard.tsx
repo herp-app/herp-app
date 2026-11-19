@@ -1,5 +1,5 @@
 import type { ChipProps } from "@mui/material";
-import { Alert } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import type { ISecretStoreStatus, SecretKeyringState } from "herp-types";
 import { useState } from "react";
 import Axios from "axios";
@@ -11,11 +11,6 @@ import {
     CardContent,
     CardHeader,
     Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
     Typography,
 } from "@mui/material";
 import Config from "../../../Config";
@@ -145,7 +140,7 @@ const SystemSecretsCard = () => {
                 </Box>
             </CardContent>
 
-            <Dialog open={confirming} onClose={() => setConfirming(false)}>
+            <Dialog role="alertdialog" open={confirming} onClose={() => setConfirming(false)}>
                 <DialogTitle>{t("Recovery kit kept safe?")}</DialogTitle>
                 <DialogContent>
                     <DialogContentText>

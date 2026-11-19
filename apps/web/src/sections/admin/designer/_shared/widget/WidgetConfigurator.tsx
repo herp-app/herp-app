@@ -1,12 +1,19 @@
 import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
+import { Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { fieldTypeOf, parseContentType } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-    Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-    Divider, List, ListItemButton, ListItemText, Typography,
+    Box,
+    Button,
+    Chip,
+    Divider,
+    List,
+    ListItemButton,
+    ListItemText,
+    Typography,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
@@ -891,7 +898,7 @@ export function WidgetConfigurator({
                 {/* "Use default layout" confirm — the toggle drops the slot
                     mapping entirely; make it explicit so a misclick doesn't
                     erase a complex layout. */}
-                <Dialog open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} maxWidth="xs">
+                <Dialog role="alertdialog" open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} maxWidth="xs">
                     <DialogTitle><T>Discard custom layout?</T></DialogTitle>
                     <DialogContent>
                         <Typography variant="body2">

@@ -1,9 +1,13 @@
 import type { IField, IFieldsInputWidgetProps, IFieldWidget, IListResponse, IValues } from 'herp-types';
+import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import type { ComponentType } from 'react';
 import {
-    Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    IconButton, Tooltip, Typography,
+    Box,
+    Button,
+    IconButton,
+    Tooltip,
+    Typography,
 } from '@mui/material';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import AltRouteIcon from '@mui/icons-material/AltRoute';
@@ -180,7 +184,7 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
             </Box>
 
             {/* Default state → edit the item's shared default or override here. */}
-            <Dialog open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
+            <Dialog role="alertdialog" open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
                 <DialogTitle><T>Edit the item default, or override here?</T></DialogTitle>
                 <DialogContent>
                     <DialogContentText>

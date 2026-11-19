@@ -1,8 +1,12 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
+import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import {
-    Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    IconButton, Tooltip, Typography,
+    Box,
+    Button,
+    IconButton,
+    Tooltip,
+    Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import LockIcon from '@mui/icons-material/Lock';
@@ -255,7 +259,7 @@ function WidgetChooser(props: Props) {
 
             {/* "Edit default" confirmation — editing the default changes every
                 placement, so offer overriding here instead. */}
-            <Dialog open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
+            <Dialog role="alertdialog" open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
                 <DialogTitle><T>Edit the default widget?</T></DialogTitle>
                 <DialogContent>
                     <DialogContentText>
