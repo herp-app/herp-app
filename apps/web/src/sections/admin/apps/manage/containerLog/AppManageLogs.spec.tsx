@@ -12,7 +12,8 @@ import AppManageLogs from "./AppManageLogs";
  * the log is empty only after a read landed. A refusal shows one line and stays out of the
  * system-log bar. Lines, Live and the filter are form fields: a new tail reads again, live asks
  * every 3 seconds for the lines since the last one and adds only the newer ones, without building
- * the lines it already shows again, and the filter works in the browser.
+ * the lines it already shows again, and the filter works in the browser. Live is a herp-ui Switch
+ * and the tail a herp-ui Select, which opens on a full press.
  */
 
 vi.mock("../../../../../components/translation/Translation", () => ({
@@ -56,6 +57,20 @@ afterEach(() => {
 
 const logCalls = () => calls.filter((call) => call.url.endsWith(`/apps/${APP_ID}/logs`));
 
+/** A full press: the herp-ui Select (Base UI) opens and picks on it, not on a mousedown or click alone as MUI did. */
+const press = async (element: HTMLElement): Promise<void> => {
+    await act(async () => {
+        fireEvent.pointerDown(element);
+        fireEvent.mouseDown(element);
+        fireEvent.pointerUp(element);
+        fireEvent.mouseUp(element);
+        fireEvent.click(element);
+    });
+};
+
+/** The Live switch (a herp-ui Switch, named by the field's label). */
+const liveSwitch = () => screen.getByRole("switch", { name: /Live/ });
+
 describe("AppManageLogs", () => {
     it("reads the last 200 lines when it opens and marks the stderr lines", async () => {
         render(<AppManageLogs app={APP} />);
@@ -88,8 +103,8 @@ describe("AppManageLogs", () => {
         let land: (value: AxiosResponse<IListResponse<IAppLogLine>>) => void = () => undefined;
         answer = () => new Promise((resolve) => { land = resolve; });
 
-        fireEvent.mouseDown(screen.getByRole("combobox"));
-        fireEvent.click(within(await screen.findByRole("listbox")).getByRole("option", { name: "1000" }));
+        await press(screen.getByRole("combobox"));
+        await press(within(await screen.findByRole("listbox")).getByRole("option", { name: "1000" }));
 
         expect(await screen.findByText("Loading…")).toBeTruthy();
         expect(screen.getByText(/started on port 6100/)).toBeTruthy();
@@ -113,7 +128,7 @@ describe("AppManageLogs", () => {
         const newest: IAppLogLine = { stream: "stdout", time: "2026-11-15T10:01:00.000000000Z", line: "rendered invoice" };
         answer = async (params) => respond(list(params.since ? [many[199], newest] : many));
 
-        fireEvent.click(screen.getByLabelText(/Live/));
+        fireEvent.click(liveSwitch());
         await act(async () => {
             await vi.advanceTimersByTimeAsync(3000);
         });
@@ -146,8 +161,8 @@ describe("AppManageLogs", () => {
         render(<AppManageLogs app={APP} />);
         await screen.findByText(/started on port 6100/);
 
-        fireEvent.mouseDown(screen.getByRole("combobox"));
-        fireEvent.click(within(await screen.findByRole("listbox")).getByRole("option", { name: "1000" }));
+        await press(screen.getByRole("combobox"));
+        await press(within(await screen.findByRole("listbox")).getByRole("option", { name: "1000" }));
 
         await waitFor(() => expect(logCalls().map((call) => call.params)).toEqual([{ tail: 200 }, { tail: 1000 }]));
     });
@@ -168,7 +183,7 @@ describe("AppManageLogs", () => {
         // Docker sends the line of the since time again.
         answer = async (params) => respond(list(params.since ? [BOOM, LATER] : [STARTED, BOOM]));
 
-        fireEvent.click(screen.getByLabelText(/Live/));
+        fireEvent.click(liveSwitch());
         await act(async () => {
             await vi.advanceTimersByTimeAsync(3000);
         });
@@ -178,7 +193,7 @@ describe("AppManageLogs", () => {
         expect(logCalls()[1].params).toEqual({ tail: 200, since: BOOM.time });
 
         // Live off: no more polls.
-        fireEvent.click(screen.getByLabelText(/Live/));
+        fireEvent.click(liveSwitch());
         const asked = logCalls().length;
         await act(async () => {
             await vi.advanceTimersByTimeAsync(6000);

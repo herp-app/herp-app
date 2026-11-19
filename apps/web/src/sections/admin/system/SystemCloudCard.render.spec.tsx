@@ -123,6 +123,11 @@ async function inputOf(label: RegExp): Promise<HTMLInputElement> {
     return await screen.findByLabelText(label) as HTMLInputElement;
 }
 
+/** A boolean field: a herp-ui Switch, named by the field's label, its state in `aria-checked`. */
+async function switchOf(label: RegExp): Promise<HTMLElement> {
+    return await screen.findByRole("switch", { name: label });
+}
+
 describe("SystemCloudCard", () => {
     it("renders nothing where Cloud Connect is off: no route, or the web app's page answering the unknown path", async () => {
         const off = renderCard();
@@ -245,7 +250,7 @@ describe("SystemCloudCard", () => {
 
         expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
-        expect((await inputOf(/Reachable from outside/)).checked).toBe(true);
+        expect((await switchOf(/Reachable from outside/)).getAttribute("aria-checked")).toBe("true");
     });
 
     it("switches the tunnel off at the operator's word and says why it is down", async () => {
@@ -254,11 +259,11 @@ describe("SystemCloudCard", () => {
             .on("put", "/api/cloud/tunnel", { status: 200, data: off });
         renderCard();
 
-        fireEvent.click(await inputOf(/Reachable from outside/));
+        fireEvent.click(await switchOf(/Reachable from outside/));
 
         await waitFor(() => expect(api.callsTo("put", "/api/cloud/tunnel")).toEqual([expect.objectContaining({ body: { enabled: false } })]));
         expect(await screen.findByText("Switched off")).toBeTruthy();
-        expect((await inputOf(/Reachable from outside/)).checked).toBe(false);
+        expect((await switchOf(/Reachable from outside/)).getAttribute("aria-checked")).toBe("false");
     });
 
     it("shows a viewer who does not manage Cloud Connect the state and no actions", async () => {
@@ -268,7 +273,7 @@ describe("SystemCloudCard", () => {
         expect(await screen.findByText("Stopped")).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
-        expect(screen.queryByLabelText(/Reachable from outside/)).toBeNull();
+        expect(screen.queryByRole("switch", { name: /Reachable from outside/ })).toBeNull();
         paired.unmount();
         queryClient.clear();
 
