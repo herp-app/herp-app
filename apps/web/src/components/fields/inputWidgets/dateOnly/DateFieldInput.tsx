@@ -12,8 +12,8 @@ import styles from '../inputSpacing.module.css';
 
 /**
  * @file The herp-ui DatePicker as the date and date-only fields use it, built like
- * FieldStringDefault: label, required mark, description or error, presence avatars in the end
- * adornment, the label placement (a left label row labels it) and the compact `strip` size, the
+ * FieldStringDefault: label, required mark, description or error, the field's prefix and suffix,
+ * presence avatars in the end adornment, the label placement (a left label row labels it) and the compact `strip` size, the
  * form override's hidden label and margin. The value is an ISO date ("2024-03-07" or null); the
  * picker reports only complete dates, so the widgets need no mask checks. The segment order follows
  * the translated `dateInputFormat` (useDatePickerLocale).
@@ -76,6 +76,10 @@ export default function DateFieldInput(props: Props) {
         onBlur={onBlur}
         locale={locale}
         chooseYearLabel={t("Choose year")}
-        endAdornment={<FieldFocusingUsers focusing={focusingUsers} />}
+        startAdornment={field.options?.prefix}
+        endAdornment={<>
+            {field.options?.suffix}
+            <FieldFocusingUsers focusing={focusingUsers} />
+        </>}
     />;
 }

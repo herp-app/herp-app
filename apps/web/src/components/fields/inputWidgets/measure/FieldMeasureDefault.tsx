@@ -178,7 +178,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
             <Menu open={unitMenuAnchor !== null} anchorEl={unitMenuAnchor} onClose={() => setUnitMenuAnchor(null)} aria-label={t("Unit")} placement="bottom-end">
                 {unitKeys.map((key) => (
                     <MenuItem key={key} selected={key === unit} onClick={() => { changeUnit(key); }}>
-                        {unitField ? enumerationItemText(unitField, key, t) : key}
+                        {unitField ? enumerationItemText(unitField, key, t, { translateSymbol: true }) : key}
                     </MenuItem>
                 ))}
             </Menu>

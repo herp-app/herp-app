@@ -1,6 +1,7 @@
 /**
  * @file Styles of the asset preview tile: a square of `--thumb-size` with a divider frame and the
- * input corners on the page surface, the image contained in it (a muted file icon without one), the
+ * input corners on the page surface, the image contained in it (a muted file icon at 60% of the tile
+ * without one), the
  * uppercase file-type flag in `--thumb-flag` over the top-right corner, the filename below.
  */
 
@@ -41,7 +42,9 @@
     object-fit: contain;
 }
 
+/* Grows with the tile (the kit Icon is a 1em box), so a large tile shows no tiny icon. */
 .fileIcon {
+    font-size: calc(var(--thumb-size) * 0.6);
     color: var(--herp-color-text-muted);
 }
 

@@ -24,9 +24,8 @@ vi.mock('../../../forms/fieldsLayer/FieldEditedUsersDefault', () => ({
     default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('../../enumerationItemText', () => ({
-    enumerationItemText: (_field: unknown, key: string) => key,
-}));
+const itemText = vi.hoisted(() => vi.fn((_field: unknown, key: string) => key));
+vi.mock('../../enumerationItemText', () => ({ enumerationItemText: itemText }));
 
 type MeasureField = IFieldMeasure & { fields?: { unit?: IFieldEnumeration } };
 type Props = IFieldsInputWidgetProps<IMeasureValue, MeasureField, IFieldWidget<IValues>>;
@@ -169,5 +168,11 @@ describe('FieldMeasureDefault', () => {
         fireEvent.click(screen.getByRole('menuitem', { name: 'min' }));
         expect(input.value).toBe('120');
         expect(onChange).toHaveBeenLastCalledWith({ amount: 120, unit: 'min' }, ['duration']);
+    });
+
+    it('names the units in its menu with their translated symbols, as the field shows them', () => {
+        renderWidget({ amount: 1, unit: 'h' });
+        fireEvent.click(screen.getByRole('button', { name: 'Unit' }));
+        expect(itemText).toHaveBeenCalledWith(UNIT_FIELD, 'min', expect.any(Function), { translateSymbol: true });
     });
 });

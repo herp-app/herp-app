@@ -10,12 +10,20 @@ import { enumerationItem } from 'herp-types';
  * Label text for one enumeration item, including its list symbol when present
  * (itemsMeta comes from `options.itemsSource` lists). Emoji symbols (flags)
  * read as a prefix ("🇩🇪 Germany"); everything else as a parenthesized suffix
- * ("Minute (min)", "Euro (€)", "German (Deutsch)").
+ * ("Minute (min)", "Euro (€)", "German (Deutsch)"). The symbol stays as it is (a currency sign,
+ * a language's own name); `translateSymbol` translates it too, for the measure units that the
+ * field shows translated ("Stück (Stk)").
  */
-export function enumerationItemText(field: IFieldEnumeration, key: string, translate: (text: string) => string): string {
+export function enumerationItemText(
+    field: IFieldEnumeration,
+    key: string,
+    translate: (text: string) => string,
+    options: { translateSymbol?: boolean } = {},
+): string {
     const item = enumerationItem(field, key);
     const label = translate(item?.label ?? key);
-    const symbol = item?.symbol ?? field.itemsMeta?.[key]?.symbol;
+    const rawSymbol = item?.symbol ?? field.itemsMeta?.[key]?.symbol;
+    const symbol = options.translateSymbol && typeof rawSymbol === 'string' && rawSymbol.length > 0 ? translate(rawSymbol) : rawSymbol;
     if (typeof symbol !== 'string' || symbol.length === 0 || symbol === label) {
         return label;
     }

@@ -77,8 +77,13 @@ function FieldReferenceUser(props: UserReferenceProps) {
         return { ...rawOptions, data: rawOptions.data.filter(isHumanUser) };
     }, [rawOptions, showOnlyHumanUsers, userTypes]);
 
-    // Match value with options to set the fieldValue as full IUser object
+    // Match value with options to set the fieldValue as full IUser object. An empty value (cleared,
+    // or reset by the form) empties it too, so the box and a later blur never bring the old user back.
     React.useEffect(() => {
+        if (value === null || value === undefined || value === "") {
+            setFieldValue([]);
+            return;
+        }
         if (!isMultiple && options && value && !Array.isArray(value)) {
             const foundOption = options.data.find(item => getHid(item) === value);
             setFieldValue(foundOption ? [foundOption] : []);
