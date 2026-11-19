@@ -1,0 +1,16 @@
+/**
+ * @file Layout of the comment composer: the editor, under it the hint on the left and the "Comment"
+ * button on the right.
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+}

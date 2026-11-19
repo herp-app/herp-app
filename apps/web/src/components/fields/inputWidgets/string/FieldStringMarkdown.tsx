@@ -51,6 +51,10 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, formConfiguration } = props;
+    // `compact` (widget configuration): one line without label and toolbar until focused, then the
+    // full editor (the timeline's comment box, designer 2026-11-19); `placeholder` shows while empty.
+    const widgetConfiguration = (props.widget?.configuration ?? {}) as { compact?: boolean; placeholder?: string };
+    const compact = widgetConfiguration.compact === true;
     const fieldValue = (value === null || value === undefined) ? '' : String(value);
     const path = props.path ? props.path : [];
     const editorRef = useRef<MDXEditorMethods>(null);
@@ -122,7 +126,7 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                 above its label so the row of stacked fields keeps a
                 consistent rhythm and the label stays clear of any
                 preceding field's helperText / focus ring. */}
-            <Box sx={{ display: 'flex', position: 'relative', mt: 2, mb: 0.5 }}>
+            {!compact && <Box sx={{ display: 'flex', position: 'relative', mt: 2, mb: 0.5 }}>
                 <InputLabel
                     id={`${field.name}-label`}
                     required={!field.optional}
@@ -139,7 +143,7 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     <T>{field.label}</T>
                 </InputLabel>
                 <FieldFocusingUsers focusing={focusingUsers} />
-            </Box>
+            </Box>}
             <Box
                 // MDXEditor ships built-in dark-mode variables under the
                 // `.dark-theme` selector. Add the class when MUI is in
@@ -162,6 +166,10 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     '& .mdxeditor-rich-text-editor': {
                         minHeight: 120,
                     },
+                    ...(compact ? {
+                        '&:not(:focus-within) .mdxeditor-toolbar': { display: 'none' },
+                        '&:not(:focus-within) .mdxeditor-rich-text-editor': { minHeight: 0 },
+                    } : {}),
                 }}
                 onFocusCapture={onFocus}
             >
@@ -173,6 +181,7 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     plugins={plugins}
                     readOnly={disabled}
                     contentEditableClassName="mdxeditor-rich-text-editor"
+                    placeholder={widgetConfiguration.placeholder ? t(widgetConfiguration.placeholder) : undefined}
                 />
             </Box>
             {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
