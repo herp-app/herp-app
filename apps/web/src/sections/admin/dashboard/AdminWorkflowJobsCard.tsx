@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Box, Chip, Typography } from "@mui/material";
-import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton } from "./AdminCard";
+import { Box, Typography } from "@mui/material";
+import { StatusChip } from "herp-ui";
+import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
 
 interface IJob { _id: string; workflowName?: string; status: string }
@@ -10,9 +11,9 @@ const WORKFLOWS_MENU = "Menu.61361db26c193604aec008c6";
 const Q = { staleTime: 30_000, retry: false as const, refetchOnWindowFocus: false } as const;
 
 /**
- * Workflow jobs — a quick-info tile: how many jobs are running vs. failed, plus
- * a short list of the failed ones (the ones that need attention). No filter or
- * pagination, like the home dashboard's short lists.
+ * Workflow jobs — a quick-info tile: how many jobs are running vs. failed (tinted status chips),
+ * plus a short list of the failed ones, each marked by a red dot rather than red text (designer,
+ * 2026-11-19). No filter or pagination, like the home dashboard's short lists.
  */
 export default function AdminWorkflowJobsCard() {
     const t = useT();
@@ -33,17 +34,18 @@ export default function AdminWorkflowJobsCard() {
             {running.isLoading || failed.isLoading ? <ListSkeleton rows={2} /> : (
                 <>
                     <Box sx={{ display: "flex", gap: 1, mb: failedCount > 0 ? 1 : 0, flexWrap: "wrap" }}>
-                        <Chip size="small" color={runningCount ? "info" : "default"} label={t("$count running", { "$count": runningCount ?? 0 })} />
-                        <Chip size="small" color={failedCount ? "error" : "default"} label={t("$count failed", { "$count": failedCount })} />
+                        <StatusChip color={runningCount ? "primary" : "grey"} label={t("$count running", { "$count": runningCount ?? 0 })} />
+                        <StatusChip color={failedCount ? "red" : "grey"} label={t("$count failed", { "$count": failedCount })} />
                     </Box>
                     {failedCount === 0 ? (
                         <EmptyLine text="No failed jobs." />
                     ) : (
                         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
                             {failedJobs.map((job) => (
-                                <Typography key={job._id} variant="body2" noWrap color="error.main">
-                                    {job.workflowName || job._id}
-                                </Typography>
+                                <Box key={job._id} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+                                    <StatusDot color="var(--herp-color-error)" />
+                                    <Typography variant="body2" noWrap>{job.workflowName || job._id}</Typography>
+                                </Box>
                             ))}
                         </Box>
                     )}
