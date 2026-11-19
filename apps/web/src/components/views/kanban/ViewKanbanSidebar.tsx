@@ -90,6 +90,7 @@ export default function ViewKanbanSidebar (props: Props) {
                         />
                     </Box>
                     <Form
+                        appliesOnChange
                         hid={configuration._hid}
                         name={configuration.name}
                         schema={entity.fields}

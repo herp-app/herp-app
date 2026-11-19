@@ -3,7 +3,7 @@ import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
 import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LabelPlacement, LayoutField, PresentationMode } from "herp-types"
 import { isHidOfType } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
-import React, { useEffect, useMemo, useRef } from "react"
+import React, { useContext, useEffect, useMemo, useRef } from "react"
 import isEqual from "lodash/isEqual"
 import { FormValidationModes } from "herp-types"
 import { presentation } from "herp-context"
@@ -28,6 +28,7 @@ import { SharedDocumentVersionProvider } from "../../utils/sharedDocumentVersion
 import { FormComputeBarrierProvider } from "./formContext/FormComputeBarrier"
 import { FieldReadOnlyContext } from "./fieldsLayer/FieldReadOnlyContext"
 import { FieldPresentationBoundary } from "../fields/fieldPresentation"
+import { AppliesOnChangeContext, resolveAppliesOnChange } from "./appliesOnChange"
 
 /**
  * @file A form: seeds its field state from the values or the schema defaults (expressions resolved
@@ -35,7 +36,8 @@ import { FieldPresentationBoundary } from "../fields/fieldPresentation"
  * `hostContext` and its presentation mode (`edit` / `create`, none for search) as `presentation`,
  * and renders the fields with the submit action inside the presentation boundary of the form's
  * host default (label placement). Its close guard is armed for a collaboration
- * session or a host that closes it through the close ref.
+ * session or a host that closes it through the close ref. It tells its widgets whether a change
+ * applies at once or is saved later (`appliesOnChange`, see appliesOnChange.tsx).
  */
 
 type Props = {
@@ -84,13 +86,19 @@ type Props = {
      *  designer preview that renders one field of another host, so the field shows the label
      *  placement that host, slot and placement propose. */
     hostPresentation?: { labelPlacement?: LabelPlacement };
+    /** Whether a change takes effect at once (a boolean then shows as a switch) or is saved later
+     *  (a checkbox). Unset: later with an `onSubmit`, else the enclosing form's way, else at once.
+     *  Set it where that guess is wrong, e.g. an autosaving form or a preview of a record form. */
+    appliesOnChange?: boolean;
 }
 
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values: valuesProp, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true, hostPresentation} = props;
+    const { schema, name, hid, layouts, values: valuesProp, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true, hostPresentation, appliesOnChange: appliesOnChangeProp} = props;
     const user = useAtomValue(userAtom);
+    const enclosingAppliesOnChange = useContext(AppliesOnChangeContext);
+    const appliesOnChange = resolveAppliesOnChange({ explicit: appliesOnChangeProp, hasSubmit: !!onSubmit, enclosing: enclosingAppliesOnChange });
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
     const clearContext = useDataContextClear(contextKey ? contextKey : "formValues");
@@ -189,11 +197,13 @@ export default function Form(props: Props) {
                 {/* A form of its own — say, a record edited from a read-only field's widget — does not
                     inherit that field's lock (FieldReadOnlyContext): the lock is per form. */}
                 <FieldReadOnlyContext.Provider value={false}>
-                    {/* Host boundary: the form's own presentation defaults; nothing of an enclosing
-                        host or field (e.g. a left label row around this form) leaks in. */}
-                    <FieldPresentationBoundary labelPlacement={hostPresentation?.labelPlacement ?? formConfig?.defaultLabelPlacement}>
-                        <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
-                    </FieldPresentationBoundary>
+                    <AppliesOnChangeContext.Provider value={appliesOnChange}>
+                        {/* Host boundary: the form's own presentation defaults; nothing of an enclosing
+                            host or field (e.g. a left label row around this form) leaks in. */}
+                        <FieldPresentationBoundary labelPlacement={hostPresentation?.labelPlacement ?? formConfig?.defaultLabelPlacement}>
+                            <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
+                        </FieldPresentationBoundary>
+                    </AppliesOnChangeContext.Provider>
                 </FieldReadOnlyContext.Provider>
                 <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
             </FormComputeBarrierProvider>

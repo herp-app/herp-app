@@ -60,6 +60,7 @@ export default function FieldMigrationDecisionRow({ draft, onChange }: Props) {
         <Box sx={{ py: 1.5, borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>
             <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{header}</Typography>
             <Form
+                appliesOnChange={false}
                 name="fieldMigrationDecision"
                 hid={formHid}
                 schema={schema}

@@ -2,10 +2,12 @@ import type { IField, IFieldBoolean, IFieldWidget } from "herp-types";
 import { FormValidationModes } from "herp-types";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "../../../../../test/util/test-utils";
+import { AppliesOnChangeContext } from "../../../forms/appliesOnChange";
 import FieldBooleanDefault from "./FieldBooleanDefault";
 
 /**
- * @file Spec of what the default boolean switch (herp-ui Switch, named by the field label) shows. A
+ * @file Spec of the default boolean input: a herp-ui Checkbox in a form that saves later, a Switch
+ * (with its "Yes" / "No") in a form that applies a change at once, both named by the field label. A
  * value that is not there (undefined) shows on only for a real boolean `true` default; an
  * unresolved `{{…}}` default, an empty text or any other non-boolean default shows off, because an
  * "on" would show a value that is not a boolean `true` the form sends. A value cleared on purpose
@@ -38,7 +40,7 @@ const WIDGET: IFieldWidget = {
  * The switch of a field `Active` with `defaultValue`, rendered with `value`, as its checked state. The default is
  * whatever raw data can carry — not only a boolean — so the field is typed as such data.
  */
-function renderBox(value: boolean | null | undefined, defaultValue: unknown): { checked: boolean } {
+function renderBox(value: boolean | null | undefined, defaultValue: unknown, appliesOnChange?: boolean): { checked: boolean; role: string } {
     const field = {
         _hid: FIELD_HID,
         type: "field",
@@ -70,12 +72,26 @@ function renderBox(value: boolean | null | undefined, defaultValue: unknown): { 
         widget: WIDGET,
         formConfiguration: { mode: FormValidationModes.edit },
     } as Props;
-    render(<FieldBooleanDefault {...props} />);
-    const control = screen.getByRole("switch", { name: "Active" });
-    return { checked: control.getAttribute("aria-checked") === "true" };
+    render(appliesOnChange === undefined
+        ? <FieldBooleanDefault {...props} />
+        : <AppliesOnChangeContext.Provider value={appliesOnChange}><FieldBooleanDefault {...props} /></AppliesOnChangeContext.Provider>);
+    const control = screen.getByRole(appliesOnChange ? "switch" : "checkbox", { name: "Active" });
+    return { checked: control.getAttribute("aria-checked") === "true", role: control.getAttribute("role") ?? "" };
 }
 
 describe("FieldBooleanDefault", () => {
+    it("is a checkbox in a form that saves later", () => {
+        expect(renderBox(true, undefined, false)).toEqual({ checked: true, role: "checkbox" });
+    });
+
+    it("is a checkbox outside any form", () => {
+        expect(renderBox(false, undefined)).toEqual({ checked: false, role: "checkbox" });
+    });
+
+    it("is a switch in a form that applies a change at once", () => {
+        expect(renderBox(true, undefined, true)).toEqual({ checked: true, role: "switch" });
+    });
+
     it("shows a value that is not there checked for a real true default", () => {
         expect(renderBox(undefined, true).checked).toBe(true);
     });

@@ -133,6 +133,7 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
 
     return (
         <Form
+            appliesOnChange={false}
             hostPresentation={hostPresentation}
             hid="preview"
             name="fieldPreview"

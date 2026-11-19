@@ -662,6 +662,7 @@ export default function MenuQuickCreate({
                             </Box>
                         )}
                         <Form
+                            appliesOnChange={false}
                             hid="menuQuickCreate"
                             name="menuQuickCreate"
                             schema={schema}
