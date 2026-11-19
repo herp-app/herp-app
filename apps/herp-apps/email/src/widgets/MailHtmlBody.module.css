@@ -1,0 +1,25 @@
+/**
+ * @file Styles of the mailHtmlBody widget: the parts take the full width, the mail sits on white in
+ * a framed box (a mail is drawn for white, like in a mail client, in both themes), and the small
+ * buttons under it ("…" for the quoted text, "Load images") stay compact.
+ */
+.fullWidth {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.frame {
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+
+    /* stylelint-disable-next-line color-named -- the mail is drawn for white, in both themes */
+    background-color: white;
+}
+
+.frameContent {
+    display: block;
+    width: 100%;
+    border: 0;
+}

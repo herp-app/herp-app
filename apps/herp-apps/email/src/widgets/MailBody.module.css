@@ -1,0 +1,8 @@
+/**
+ * @file Styles of the mailBody widget: the mail's plain text with its line breaks, long words and
+ * links broken anywhere so they never widen the page.
+ */
+.text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

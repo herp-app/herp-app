@@ -507,18 +507,9 @@ importers:
         specifier: ^0.35.3
         version: 0.35.3(@types/node@24.10.9)
     devDependencies:
-      '@emotion/react':
-        specifier: ^11.10.0
-        version: 11.14.0(@types/react@18.3.1)(react@18.3.1)
-      '@emotion/styled':
-        specifier: ^11.10.0
-        version: 11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1)
       '@jest/globals':
         specifier: ^30.4.1
         version: 30.4.1
-      '@mui/material':
-        specifier: ^5.18.0
-        version: 5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@types/html-to-text':
         specifier: 9.0.4
         version: 9.0.4
@@ -540,6 +531,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^5.0.4
         version: 5.1.2(vite@7.3.1(@types/node@24.10.9)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      herp-ui:
+        specifier: workspace:*
+        version: link:../../../packages/herp-ui
       jest:
         specifier: ^30.2.0
         version: 30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3))

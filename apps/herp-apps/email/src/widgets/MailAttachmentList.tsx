@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Chip, CircularProgress, Stack } from "@mui/material";
+import { Alert, Chip, CircularProgress, Stack } from "herp-ui";
 import { useAppApi, useMergedDataContext, useOpenFile, useT, type DisplayWidgetProps } from "herp-widget";
 import { hostMail, type IHostMail } from "./hostMail.js";
 
@@ -11,6 +11,7 @@ import { hostMail, type IHostMail } from "./hostMail.js";
  * can show is previewed, anything else downloaded. The fetched list belongs to
  * one mail: another mail in the same place starts the chips over. A mail
  * gone from its mail server (the app answers 410) says so in the user's language.
+ * Built on herp-ui, the host's component kit.
  */
 
 /** One attachment as the app lists it. */
@@ -93,7 +94,7 @@ function AttachmentChips({ value, mail }: { value: string | null | undefined; ma
 
     return (
         <Stack spacing={1}>
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+            <Stack direction="row" spacing={1} flexWrap="wrap">
                 {chips.map((chip, position) => (
                     <Chip
                         key={`${position}:${chip.name}`}

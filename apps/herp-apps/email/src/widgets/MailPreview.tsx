@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Alert, Button, CircularProgress, Stack, Text } from "herp-ui";
 import { T, useAppApi, useFormAllFields, type InputWidgetProps } from "herp-widget";
 import { parseOverrides, serializeOverrides } from "./overrides.js";
+import styles from "./MailPreview.module.css";
 
 /**
  * @file The `mailPreview` input widget of the ask-user step: shows an e-mail as
@@ -262,18 +263,18 @@ export default function MailPreview(props: Props) {
                 </Alert>
             )}
             {!error && preview === null && (
-                <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress size={28} /></Box>
+                <div className={styles.loading}><CircularProgress size={28} /></div>
             )}
             {preview && (
-                <Typography variant="subtitle2">
+                <Text variant="subtitle2">
                     <T>Subject</T>: {preview.subject}
-                </Typography>
+                </Text>
             )}
-            <Box ref={hostRef} sx={{ maxHeight: "70vh", overflow: "auto", display: preview === null ? "none" : "block", border: 1, borderColor: "divider", p: 2 }} />
+            <div ref={hostRef} className={styles.mail} hidden={preview === null} />
             {edited && (
-                <Box>
+                <div>
                     <Button size="small" onClick={reset}><T>Reset edited texts</T></Button>
-                </Box>
+                </div>
             )}
         </Stack>
     );
