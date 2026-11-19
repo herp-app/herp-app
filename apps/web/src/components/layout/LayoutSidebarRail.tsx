@@ -9,6 +9,7 @@ import { useLayoutVisibilityContext } from './LayoutVisibility';
 import { useLayoutSlotState } from './LayoutSlotState';
 import { useT } from '../translation/Translation';
 import RecordInfo, { useRecordInfo } from '../recordInfo/RecordInfo';
+import { MenuButtonFullWidthContext } from '../fields/displayWidgets/string/FieldStringMarkdown';
 import { useHostRecordHid, useTimelineCount } from '../timeline/useTimeline';
 import { getHid, isHidOrTempId } from '../../utils/helper';
 import {
@@ -31,7 +32,8 @@ import styles from './LayoutSidebarRail.module.css';
  * Body: the rail's sections as an accordion, one open at a time. A section is a slot; it shows the
  * placements the host mapped to its id (timeline, embedded app widget, fields, …) and is left out
  * while it has none, while a visibility group hides it, and — holding only timelines — without a
- * record. A section holding timelines carries their event count. A section holding fields stays
+ * record. A section holding timelines carries their event count; menu buttons in a section take
+ * its full width. A section holding fields stays
  * mounted while it is closed or the rail collapsed, so its fields stay registered (validation
  * errors, the "+N empty" count); the others load only while open. Footer: the record's created /
  * updated lines, always, when the page has a record. A rail with neither renders nothing.
@@ -222,7 +224,10 @@ function RailSections({ sections, slotMap, disabled, openSection, onOpenSectionC
             keepMounted,
             children: (
                 <fieldset disabled={!!disabled} className={styles.body} data-padded={timelines.only ? undefined : ''}>
-                    <LayoutSlotBox data={{ id: section.id }}>{slotMap.get(section.id) ?? null}</LayoutSlotBox>
+                    {/* Menu buttons in a section (e.g. the workflows of "Actions") stack at full width. */}
+                    <MenuButtonFullWidthContext.Provider value>
+                        <LayoutSlotBox data={{ id: section.id }}>{slotMap.get(section.id) ?? null}</LayoutSlotBox>
+                    </MenuButtonFullWidthContext.Provider>
                 </fieldset>
             ),
         };
