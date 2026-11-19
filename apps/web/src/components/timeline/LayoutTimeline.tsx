@@ -24,7 +24,8 @@ import styles from "./LayoutTimeline.module.css";
  * @file The timeline layout element: the aggregated, collapsible activity feed of the host record
  * on herp-ui (ActivityGroup per month, ActivityItems, the board's look), with its composer and the
  * timeline's actions (acting on the host record), and the listeners that keep it live (each update
- * of the feed also refreshes the timeline's event count of the sidebar rail).
+ * of the feed also refreshes the timeline's event count of the sidebar rail). The timeline settings
+ * (gear) sit at the end of the first month's line (designer, 2026-11-19).
  */
 
 /**
@@ -129,9 +130,10 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
     return (
         <div className={styles.root}>
-            <div className={styles.settings}>
+            {/* Without entries there is no month line to carry the settings: they keep a row of their own. */}
+            {entries.length === 0 && <div className={styles.settings}>
                 <TimelineSettings />
-            </div>
+            </div>}
             {/* Plug-in records are separate documents — their content events carry
                 their own hid, not the parent's, so the parent-scoped listener above
                 misses them. One listener per plug-in source refetches on changes to
@@ -157,8 +159,14 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                 {!feedOverride && hasNextPage && !newestFirst && (
                     <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
                 )}
-                {monthGroups(items).map((group) => (
-                    <ActivityGroup key={group.key} label={group.label}>
+                {monthGroups(items).map((group, index) => (
+                    <ActivityGroup
+                        key={group.key}
+                        // The settings sit at the end of the first month's line, beside the entries they steer.
+                        label={index === 0
+                            ? <span className={styles.groupLabelWithSettings}>{group.label}<TimelineSettings /></span>
+                            : group.label}
+                    >
                         {group.items.map((item) => (
                             "collapsed" in item
                                 ? <CollapsedGroup

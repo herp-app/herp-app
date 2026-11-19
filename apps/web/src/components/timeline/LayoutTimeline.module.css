@@ -13,6 +13,14 @@
     justify-content: flex-end;
 }
 
+/* The first month's line: the month on the left, the settings gear on the right. */
+.groupLabelWithSettings {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+}
+
 .loading {
     display: flex;
     flex-direction: column;
