@@ -69,7 +69,9 @@ export function chipColorAttributes(color: string | undefined, style?: React.CSS
     picked: string | undefined;
     style: React.CSSProperties | undefined;
 } {
-    const accent = !color || color === "default" ? undefined : SEMANTIC[color] ?? resolveAccentColor(color);
+    // Own keys only: a name an object inherits ("toString") is no semantic colour.
+    const semantic = color && Object.hasOwn(SEMANTIC, color) ? SEMANTIC[color] : undefined;
+    const accent = !color || color === "default" ? undefined : semantic ?? resolveAccentColor(color);
     const picked = color && color !== "default" && accent === undefined && parseHexColor(color) ? color : undefined;
     return {
         accent,

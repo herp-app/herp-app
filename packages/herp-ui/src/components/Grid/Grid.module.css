@@ -1,7 +1,8 @@
 /**
  * @file Styles of the herp-ui Grid: a container is a 12-column CSS grid with a token gap per
  * `data-spacing`; an item spans `--herp-grid-<breakpoint>` columns, each breakpoint falling back to
- * the next smaller one and finally to the full row. Breakpoints are MUI's (600 / 900 / 1200 / 1536px).
+ * the next smaller one and finally to the full row; the children of a container do not inherit the
+ * spans of an outer item. Breakpoints are MUI's (600 / 900 / 1200 / 1536px).
  * List elements lose their bullets and indent. No outer margin.
  */
 @layer herp.components {
@@ -15,6 +16,16 @@
     .container:is(ul, ol, dl) {
         padding: 0;
         list-style: none;
+    }
+
+    /* Custom properties inherit: without this, an inner item that sets only `xs` takes the `md` or
+       `lg` span of an outer item. An item's own spans are inline styles and still win. */
+    .container > * {
+        --herp-grid-xs: initial;
+        --herp-grid-sm: initial;
+        --herp-grid-md: initial;
+        --herp-grid-lg: initial;
+        --herp-grid-xl: initial;
     }
 
     .container[data-spacing="0-5"] {

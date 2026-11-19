@@ -6,7 +6,8 @@ import styles from "./Text.module.css";
  * @file herp-ui Text: typography, the counterpart of MUI's Typography. It accepts the six herp text
  * styles (title, heading, body, bodyStrong, label, caption) and, so configurations keep working, every
  * MUI variant name the yml uses (h1–h6, subtitle1/2, body1/2, button, caption, overline), each mapped
- * onto one of the six styles. The element follows MUI's variant mapping unless `component` names one.
+ * onto one of the six styles. The element follows MUI's variant mapping unless `component` names one;
+ * an unknown variant (a typo in a configuration) renders a plain <span>, as in MUI.
  * The root has no margin; `color` takes herp role names instead of MUI palette paths.
  */
 
@@ -107,12 +108,19 @@ export const Text = React.forwardRef<HTMLElement, TextProps>(function Text(props
         ...elementProps
     } = props;
 
+    // A variant from a configuration may be misspelled: like MUI, an unknown one renders a plain
+    // <span> without a style (own keys only, so "constructor" is unknown too).
+    const known = Object.hasOwn(DEFAULT_ELEMENTS, variant);
+    const style = variant !== "inherit" && Object.hasOwn(TEXT_VARIANT_STYLES, variant)
+        ? TEXT_VARIANT_STYLES[variant as Exclude<TextVariant, "inherit">]
+        : undefined;
+
     return React.createElement(
-        component ?? DEFAULT_ELEMENTS[variant],
+        component ?? (known ? DEFAULT_ELEMENTS[variant] : "span"),
         {
             ref,
             className: cx(styles.root, className),
-            "data-style": variant === "inherit" ? undefined : TEXT_VARIANT_STYLES[variant],
+            "data-style": style,
             "data-color": color === "inherit" ? undefined : color,
             "data-no-wrap": noWrap ? "" : undefined,
             "data-align": align === "inherit" ? undefined : align,

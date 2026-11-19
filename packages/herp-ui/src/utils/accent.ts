@@ -32,10 +32,11 @@ export const ACCENT_ALIASES: Readonly<Record<string, AccentColor>> = {
 
 /**
  * The accent for a colour key from configuration: a palette key as is, another MUI colour name via
- * its alias, anything else (a hex value, an unknown name, nothing) `undefined`.
+ * its alias, anything else (a hex value, an unknown name, nothing) `undefined`. Own keys only, so a
+ * name an object inherits ("constructor", "toString") is no colour.
  */
 export function resolveAccentColor(key: string | null | undefined): AccentColor | undefined {
     if (!key) return undefined;
     if ((ACCENT_COLORS as ReadonlyArray<string>).includes(key)) return key as AccentColor;
-    return ACCENT_ALIASES[key];
+    return Object.hasOwn(ACCENT_ALIASES, key) ? ACCENT_ALIASES[key] : undefined;
 }

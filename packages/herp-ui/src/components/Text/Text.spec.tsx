@@ -38,6 +38,14 @@ function render(props: TextProps): HTMLElement {
 }
 
 describe("Text", () => {
+    // A configuration can carry a misspelled variant; like MUI, Text then renders a plain <span>.
+    it.each(["subtitle3", "constructor"])("renders an unknown variant %s as a <span> without a style", (variant) => {
+        const element = render({ variant: variant as TextProps["variant"] });
+        expect(element.tagName).toBe("SPAN");
+        expect(element.dataset.style).toBeUndefined();
+        expect(element.textContent).toBe("Sample");
+    });
+
     it("renders body1 as a <p> in the body style by default", () => {
         const element = render({});
         expect(element.tagName).toBe("P");
