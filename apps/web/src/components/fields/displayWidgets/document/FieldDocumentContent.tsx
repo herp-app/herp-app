@@ -7,7 +7,7 @@ import { widgetsAtom } from '../../../../app/AppContext';
 import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
 import { resolveContextDetailed } from '../../../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import toStringifiedValue from '../toStringifiedValue';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import styles from './FieldDocumentContent.module.css';
@@ -43,6 +43,7 @@ interface IFieldDocumentContentWidgetConfiguration extends IValues {
  */
 function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentContentWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
+    const t = useT();
     const widgets = useAtomValue(widgetsAtom);
     const labelMode = resolveDisplayLabel(widget, display);
     const merged = useMergedDataContext();
@@ -88,7 +89,7 @@ function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
         if (typeof val !== 'object') {
             return (
                 <React.Fragment key={key}>
-                    <span className={styles.subLabel}><T>{label}</T></span>: {toStringifiedValue(val, subField, { widgets })}{' '}
+                    <span className={styles.subLabel}><T>{label}</T></span>: {toStringifiedValue(val, subField, { widgets, t })}{' '}
                 </React.Fragment>
             );
         }
