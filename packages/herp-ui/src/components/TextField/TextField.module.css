@@ -2,7 +2,8 @@
  * @file Styles of the herp-ui TextField's own parts: the input (or textarea) inside the shared
  * FieldFrame box (label, box, states and helper text live in FieldFrame.module.css). The field
  * states arrive as data attributes on the frame root (`data-locked`, `data-disabled`,
- * `data-multiline`), so the rules here match them as ancestors of the input.
+ * `data-multiline`), so the rules here match them as ancestors of the input. A search input shows no
+ * browser clear button.
  */
 @layer herp.components {
     .control {
@@ -30,6 +31,14 @@
     .input::placeholder {
         color: var(--herp-color-text-disabled);
         opacity: 1;
+    }
+
+    /* A search input: no browser clear button and no search decoration (Chrome, Safari); a caller
+       puts its own clear button in the end adornment, so the field looks the same in every browser. */
+    .input::-webkit-search-cancel-button,
+    .input::-webkit-search-decoration {
+        display: none;
+        appearance: none;
     }
 
     /* Multiline: a textarea that starts at the top of the box and grows by its corner. */
