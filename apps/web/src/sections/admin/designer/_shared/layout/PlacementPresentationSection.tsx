@@ -5,6 +5,7 @@ import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import T from '../../../../../components/translation/Translation';
 import { toLabelPlacement } from '../../../../../components/fields/fieldPresentation';
+import useFormResync from '../../../../../components/forms/useFormResync';
 import { useElementPlacerStateOptional } from './ElementPlacer';
 import type { PlacedField } from './placedField';
 
@@ -12,7 +13,9 @@ import type { PlacedField } from './placedField';
  * @file "Presentation" editor of a single field placement: the placement's own label placement,
  * written to the placement via `PLACED_UPDATE` (`slot.labelPlacement` on the wire). An empty value
  * inherits: the slot's proposal, then the host default (display / form). Shown in the display
- * and the form designer alike; one placement serves both modes.
+ * and the form designer alike; one placement serves both modes. The form is filled again after an
+ * undo or redo, so it never writes an undone value back. Still MUI (Box, Typography): it matches the
+ * MUI sections of the field panel around it and moves to herp-ui with the designer sweep.
  */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -42,6 +45,9 @@ export function PlacementPresentationSection({ placementId }: { placementId?: st
         _hid: '__PlacementPresentation__' as unknown as IValues['_hid'],
         ...(labelPlacement ? { labelPlacement } : {}),
     } as unknown as IValues), [labelPlacement]);
+    // Filled again when the value changes from outside the form (an undo or redo).
+    const shown = useMemo(() => ({ labelPlacement: labelPlacement ?? null }), [labelPlacement]);
+    const { resetSignal, formSent } = useFormResync(shown);
 
     if (!placer || !placementId || !placement) return null;
 
@@ -55,6 +61,7 @@ export function PlacementPresentationSection({ placementId }: { placementId?: st
                 name="placementPresentation"
                 schema={PRESENTATION_SCHEMA}
                 values={initialValues}
+                resetSignal={resetSignal}
                 actionRef={actionRef}
                 // Editor-internal — don't publish these into the data-context chain.
                 publishContext={false}
@@ -64,6 +71,7 @@ export function PlacementPresentationSection({ placementId }: { placementId?: st
                     const data: Partial<PlacedField> = {
                         labelPlacement: toLabelPlacement(next.labelPlacement),
                     };
+                    formSent({ labelPlacement: data.labelPlacement ?? null });
                     placer.dispatch({ type: 'PLACED_UPDATE', id: placementId, data });
                 }}
             />

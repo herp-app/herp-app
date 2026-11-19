@@ -17,6 +17,7 @@ import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { toLabelPlacement } from '../../../../components/fields/fieldPresentation';
+import useFormResync from '../../../../components/forms/useFormResync';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
@@ -323,9 +324,10 @@ function positiveNumber(value: unknown): number | undefined {
  * slot proposes to its fields (`labelPlacement`) and, for grid slots only, the
  * auto-fit `minColumnWidth`. An emptied value removes its key from the slot; the designer sends
  * the whole root, so the API's replace semantics clear it. Outside grid layout `minColumnWidth`
- * is neither shown nor touched.
+ * is neither shown nor touched. The form is filled again after an undo or redo, so it never writes
+ * an undone value back.
  */
-function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath }) {
+export function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath }) {
     const dispatch = useLayoutDesignerDispatch();
     const actionRef = useRef<FormActionRef>(null);
     const { data: elementSchemas } = useConfiguration<{ slot?: ISchema }>('/layouts/element-schemas');
@@ -344,6 +346,12 @@ function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path:
         ...(labelPlacement ? { labelPlacement } : {}),
         ...(minColumnWidth ? { minColumnWidth } : {}),
     } as unknown as IValues), [labelPlacement, minColumnWidth]);
+    // Filled again when the values change from outside the form (an undo or redo).
+    const shown = useMemo(() => ({
+        labelPlacement: labelPlacement ?? null,
+        minColumnWidth: (isGrid ? minColumnWidth : undefined) ?? null,
+    }), [labelPlacement, minColumnWidth, isGrid]);
+    const { resetSignal, formSent } = useFormResync(shown);
 
     if (!schema) return null;
 
@@ -356,12 +364,17 @@ function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path:
                 name="slotSettings"
                 schema={schema}
                 values={initialValues}
+                resetSignal={resetSignal}
                 actionRef={actionRef}
                 publishContext={false}
                 onChange={(next) => {
                     const { labelPlacement: _labelPlacement, minColumnWidth: _minColumnWidth, ...kept } = data;
                     const nextLabelPlacement = toLabelPlacement(next.labelPlacement);
                     const nextMinColumnWidth = isGrid ? positiveNumber(next.minColumnWidth) : minColumnWidth;
+                    formSent({
+                        labelPlacement: nextLabelPlacement ?? null,
+                        minColumnWidth: (isGrid ? nextMinColumnWidth : undefined) ?? null,
+                    });
                     dispatch({
                         type: 'ELEMENT_UPDATE',
                         path,
