@@ -43,7 +43,7 @@ function EntryRow({ row, selected, onSelect, onRemove, dragHandleProps, rowRef, 
                 primary={String(row.entry.label || row.key)}
                 secondary={
                     <Stack direction="row" spacing={0.5} component="span" sx={{ mt: 0.25 }}>
-                        <Chip size="small" variant="outlined" label={String(row.entry.fieldType)} />
+                        <Chip size="small" variant="outlined" label={t(String(row.entry.fieldType))} />
                         {row.inherited && (
                             <Chip size="small" label={row.refined ? t('refined') : t('inherited')} />
                         )}

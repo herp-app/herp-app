@@ -305,7 +305,7 @@ function FieldDynamicDocumentSchemaDefault(
 
     const showError = !!error && errorShow;
     const atLimit = maxFields !== undefined && entries.length >= maxFields;
-    const addLabel = widget?.configuration?.addLabel || t('Add field');
+    const addLabel = widget?.configuration?.addLabel ? t(widget.configuration.addLabel) : t('Add field');
 
     const pane = (() => {
         if (!selectedRow) {
