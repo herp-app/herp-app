@@ -1,11 +1,13 @@
 import type { IMenu, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import { useRef } from 'react';
-import { Box, Divider, Typography } from '@mui/material';
+import { Box, Divider } from '@mui/material';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Menu designer sidebar that edits the selected persona and its root menu.
@@ -58,9 +60,9 @@ export default function MenuDesignerSidebarPersonaEdit() {
 
     return (
         <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+            <Text className={u.mb1} variant="subtitle2">
                 <T>Persona Settings</T>
-            </Typography>
+            </Text>
             <Form
                 key={getHid(persona._hid)}
                 schema={schemaForForm}
@@ -74,9 +76,9 @@ export default function MenuDesignerSidebarPersonaEdit() {
             {rootMenu && actionSchema && (
                 <>
                     <Divider sx={{ my: 2 }} />
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                    <Text className={u.mb1} variant="subtitle2">
                         <T>Default Action</T>
-                    </Typography>
+                    </Text>
                     <Form
                         key={getHid(rootMenu._hid)}
                         schema={actionSchema}

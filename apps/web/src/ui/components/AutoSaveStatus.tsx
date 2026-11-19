@@ -1,10 +1,9 @@
 import Box from '@mui/material/Box';
-import { CircularProgress } from "herp-ui";
+import { CircularProgress, Text } from "herp-ui";
 import CheckIcon from '@mui/icons-material/Check';
 import SaveIcon from '@mui/icons-material/Save';
 import EditIcon from '@mui/icons-material/Edit';
 import { useEffect, useState } from 'react';
-import { Typography } from '@mui/material';
 import T from '../../components/translation/Translation';
 import placement from "../loadingIndicators/progressPlacement.module.css";
 
@@ -46,11 +45,11 @@ export default function AutoSaveStatus(props: Props) {
             )}
         </Box>
         <Box>
-            <Typography variant="caption">
+            <Text variant="caption">
                 {currentState === "changed" && <T>Edited</T>}
                 {currentState === "saving" && <T>Saving changes</T>}
                 {currentState === "saved" && <T>Saved changes</T>}
-            </Typography>
+            </Text>
         </Box>
       </Box>
   );

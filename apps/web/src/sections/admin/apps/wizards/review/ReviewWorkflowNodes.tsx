@@ -1,6 +1,8 @@
 import type { IAppNodeEndpoint } from "herp-types";
-import { Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 import { useT } from "../../../../../components/translation/Translation";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The section of the install review with the workflow nodes the app offers.
@@ -13,7 +15,7 @@ export default function ReviewWorkflowNodes({ nodes }: { nodes: Array<IAppNodeEn
     }
     return (
         <Box>
-            <Typography variant="subtitle2" gutterBottom>{t("Following workflow nodes")}</Typography>
+            <Text className={u.mb05} variant="subtitle2">{t("Following workflow nodes")}</Text>
             <TableContainer>
                 <Table size="small">
                     <TableHead>

@@ -1,9 +1,9 @@
 import type { IApp, IAppInstallationResponse, IAppReviewData } from "herp-types";
-import { Alert, Button, CircularProgress } from "herp-ui";
+import { Alert, Button, CircularProgress, Text } from "herp-ui";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Box, Collapse, Stack, Typography } from "@mui/material";
+import { Box, Collapse, Stack } from "@mui/material";
 import InstallDesktopIcon from "@mui/icons-material/InstallDesktop";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -148,8 +148,8 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         >
             {current === "App" && (
                 <Stack spacing={2}>
-                    <Typography variant="h6">{app.label}</Typography>
-                    {app.description && <Typography variant="body2" color="text.secondary">{app.description}</Typography>}
+                    <Text variant="h6">{app.label}</Text>
+                    {app.description && <Text variant="body2" color="muted">{app.description}</Text>}
                     <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
                         <Button variant="contained" onClick={() => setStep(1)}>{t("Next")}</Button>
                     </Box>
@@ -158,9 +158,9 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
 
             {current === "Sidecars" && (
                 <Stack spacing={2}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Text variant="body2" color="muted">
                         {t("This app brings optional helper containers. Choose which of them run next to the app. You can change this later on the app page.")}
-                    </Typography>
+                    </Text>
                     <AppSidecarChoiceForm
                         sidecars={choosable}
                         choice={sidecarChoice}
@@ -211,9 +211,9 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                                     {t("Show connection credentials")}
                                 </Button>
                                 <Collapse in={showCredentials}>
-                                    <Typography variant="caption" color="text.secondary">
+                                    <Text variant="caption" color="muted">
                                         {t("Note these now — they are not shown again.")}
-                                    </Typography>
+                                    </Text>
                                     <CodeView>{JSON.stringify(installed, undefined, 4)}</CodeView>
                                 </Collapse>
                             </Box>

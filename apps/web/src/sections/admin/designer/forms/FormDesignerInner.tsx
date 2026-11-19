@@ -1,5 +1,6 @@
 import type { IEntity, IField, IForm, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useChange, useDesignerSave } from '../_shared/save/DesignerSave';
@@ -437,9 +438,9 @@ export function FormDesignerInner({
     if (!chosenLayout) {
         return (
             <Box sx={{ p: 4 }}>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     Form has no main layout to edit.
-                </Typography>
+                </Text>
             </Box>
         );
     }

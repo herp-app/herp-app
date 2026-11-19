@@ -1,8 +1,10 @@
-import { Grid, Typography } from "@mui/material";
+import { Grid } from "@mui/material";
+import { Text } from "herp-ui";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
 import T, { useT } from "../../components/translation/Translation";
+import u from "../../ui/layout/utils.module.css";
 
 
 type Props = {
@@ -22,9 +24,9 @@ const NotFoundSection = (props: Props) => {
                 
                 <Grid container>
                     <Grid item flexGrow={1}>
-                        <Typography variant="h5" component="h2" gutterBottom>
+                        <Text className={u.mb05} variant="h5" component="h2">
                            <T>This menu link does not have a valid component linked. Nothing to display. Ask your administrator to check the menu configuration.</T>
-                        </Typography>
+                        </Text>
                     </Grid>
                 </Grid>
             </SectionContent>

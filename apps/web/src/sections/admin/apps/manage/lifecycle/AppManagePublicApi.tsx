@@ -1,9 +1,9 @@
 import type { IApp, ISchema, IValues } from "herp-types";
-import { Alert, Button } from "herp-ui";
+import { Alert, Button, Text } from "herp-ui";
 import type { FormActionRef } from "../../../../../components/forms/FormAction";
 import { useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import Config from "../../../../../Config";
 import Form from "../../../../../components/forms/Form";
 import { Modal } from "../../../../../app/modal/Modal";
@@ -13,6 +13,7 @@ import { getHid } from "../../../../../utils/helper";
 import { messageOf } from "../../shared/appErrors";
 import { APP_FORM_BUNDLE } from "../../shared/appFormBundle";
 import outer from "../../../../../ui/spacing/outerSpacing.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The operator's word on an app's public api after its install review granted it: the prefix
@@ -95,9 +96,9 @@ export default function AppManagePublicApi({
             onClose={onClose}
         >
             <Box sx={{ p: 2 }}>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                <Text className={u.mb2} variant="body2" color="muted">
                     {t("herp Cloud reaches this app's api under its prefix: https://<slug>.cloud.herp.app/<prefix>/… Callers need an api key with cloud access.")}
-                </Typography>
+                </Text>
 
                 {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
 

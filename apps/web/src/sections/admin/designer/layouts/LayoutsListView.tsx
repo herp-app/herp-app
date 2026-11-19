@@ -1,7 +1,7 @@
 import type { ILayoutRegion } from 'herp-types';
-import { Button } from "herp-ui";
+import { Button, Text } from "herp-ui";
 import { useMemo } from 'react';
-import { Box, Card, CardActionArea, CardContent, Typography } from '@mui/material';
+import { Box, Card, CardActionArea, CardContent } from '@mui/material';
 import LockIcon from '@mui/icons-material/Lock';
 import AddIcon from '@mui/icons-material/Add';
 import Section from '../../../../ui/section/Section';
@@ -12,6 +12,7 @@ import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfig
 import MenuAction from '../../../../components/menus/MenuAction';
 import { getAdminMenu } from '../../adminMenuItems';
 import T from '../../../../components/translation/Translation';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Admin list of the layouts: a card per layout with a mini preview of its structure
@@ -151,12 +152,12 @@ function LayoutCard({ layout, locked }: { layout: ILayoutSummary; locked?: boole
                         <MiniRegion region={layout.root} />
                     </Box>
                     {/* Info */}
-                    <Typography variant="subtitle1" noWrap sx={{ fontWeight: 600 }}>
+                    <Text variant="subtitle1" noWrap>
                         {layout.label}
-                    </Typography>
-                    <Typography variant="body2" noWrap sx={{ color: 'text.secondary' }}>
+                    </Text>
+                    <Text variant="body2" noWrap color="muted">
                         {layout.name}
-                    </Typography>
+                    </Text>
                 </CardContent>
             </CardActionArea>
         </Card>
@@ -205,9 +206,9 @@ export default function LayoutsListView() {
             <SectionContent>
                 {/* Templates section */}
                 <Box sx={{ mb: 4 }}>
-                    <Typography variant="h6" sx={{ mb: 2 }}>
+                    <Text className={u.mb2} variant="h6">
                         <T>Templates</T>
-                    </Typography>
+                    </Text>
                     {templates.length === 0 ? (
                         <Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary', border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
                             <T>No templates yet.</T>
@@ -231,9 +232,9 @@ export default function LayoutsListView() {
 
                 {/* Regular layouts section */}
                 <Box>
-                    <Typography variant="h6" sx={{ mb: 2 }}>
+                    <Text className={u.mb2} variant="h6">
                         <T>Layouts</T>
-                    </Typography>
+                    </Text>
                     {regularLayouts.length === 0 ? (
                         <Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary', border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
                             <T>No layouts found.</T>

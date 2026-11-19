@@ -1,7 +1,8 @@
 import type { PillSelectorProps } from "./PillSelector";
+import { Text } from "herp-ui";
 import type { ExpressionType } from "herp-expressions";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import { useState } from "react";
 import CasinoIcon from '@mui/icons-material/Casino';
 import TagIcon from '@mui/icons-material/Tag';
@@ -142,7 +143,7 @@ export default function PillUtilsSelect(props: PillSelectorProps) {
                         }}
                     >
                         <Icon sx={{ fontSize: '1.2em', color: config?.color }} />
-                        <Typography variant="body2">{label}</Typography>
+                        <Text variant="body2">{label}</Text>
                     </Box>
                 );
             })}

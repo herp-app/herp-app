@@ -1,10 +1,9 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Text } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import {
     Box,
     Tooltip,
-    Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import LockIcon from '@mui/icons-material/Lock';
@@ -25,6 +24,7 @@ import { useResolvedWidget } from '../field/useResolved';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator } from './WidgetConfigurator';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The widget chooser of a field settings panel, one per role (input or display). It shows the
@@ -159,9 +159,9 @@ function WidgetChooser(props: Props) {
 
     if (!ctx) {
         return (
-            <Typography variant="caption" color="error">
+            <Text variant="caption" color="error">
                 FieldEditContext missing — render WidgetChooser inside FieldEdit.
-            </Typography>
+            </Text>
         );
     }
 
@@ -171,9 +171,9 @@ function WidgetChooser(props: Props) {
     if (locked) {
         return (
             <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>{caption}</T>
-                </Typography>
+                </Text>
                 <Button variant="outlined" size="small" startIcon={<LockIcon />} disabled
                     fullWidth className={btn.startAligned}>
                     <T>Managed by parent multiple field</T>
@@ -220,9 +220,9 @@ function WidgetChooser(props: Props) {
     return (
         <>
             <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>{caption}</T>
-                </Typography>
+                </Text>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
                     <Tooltip title={<T>{stateTooltip}</T>}>
                         <Button

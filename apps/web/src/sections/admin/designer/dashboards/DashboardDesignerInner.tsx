@@ -1,5 +1,6 @@
 import type { IDashboard, ILayout, ILayoutConfiguration, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useHistory } from '../_shared/history/HistoryProvider';
@@ -228,9 +229,9 @@ export function DashboardDesignerInner({
     if (!chosenLayout) {
         return (
             <Box sx={{ p: 4 }}>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     Dashboard has no main layout to edit.
-                </Typography>
+                </Text>
             </Box>
         );
     }

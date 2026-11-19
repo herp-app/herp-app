@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
+import { Text } from "herp-ui";
 import type { FieldPath, IDataInputScope, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter } from 'herp-types';
 import { useCallback, useMemo, useState } from 'react';
-import { Typography } from '@mui/material';
 import { contentTypeOf, isOperatorObject, parseWorkflowConditions } from 'herp-types';
 import { stableStringify } from 'herp-types/utils';
 import FieldFilterChips from '../../../../../components/fields/inputWidgets/filter/FieldFilterChips';
@@ -12,6 +12,7 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { staticBindingName } from './WorkflowEntityContentWidget';
 import { useNodeEdit } from './NodeEditContext';
 import { nodeTypeBehavior } from '../nodeTypeBehaviors';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Entity filter builder for the Fetch node's `filter` INPUT and the
@@ -230,15 +231,15 @@ function WorkflowEntityFilterWidget(props: IFieldsInputWidgetProps<unknown>) {
         const valueEmpty = value === undefined || value === null || value === ''
             || (typeof value === 'object' && Object.keys(value as object).filter((key) => key !== '_hid').length === 0);
         if (bindingMissing && valueEmpty) {
-            return <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            return <Text className={u.mt1} variant="body2" color="muted">
                 <T>Select a bundle and entity first — the filter builder works on the entity's fields.</T>
-            </Typography>;
+            </Text>;
         }
         return <>
             {lossy && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                <Text className={u.mt1} variant="body2" color="muted">
                     <T>This filter uses shapes the visual builder cannot represent — edit the raw value so nothing gets lost.</T>
-                </Typography>
+                </Text>
             )}
             <FieldUnknownDefault {...props} />
         </>;

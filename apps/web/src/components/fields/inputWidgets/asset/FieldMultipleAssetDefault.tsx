@@ -1,12 +1,11 @@
 import type { IAssetType, IField, IFieldAsset, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
-import { LinearProgress } from "herp-ui";
+import { LinearProgress, Text } from "herp-ui";
 import { useCallback, useRef, useState } from "react";
 import {
     Box,
     FormHelperText,
     IconButton,
     Tooltip,
-    Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
@@ -135,7 +134,7 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
                 <Box sx={{ mt: 1, display: "flex", flexDirection: "column", gap: 0.5 }}>
                     {active.map(([name, percent]) => (
                         <Box key={name}>
-                            <Typography variant="caption">{name}</Typography>
+                            <Text variant="caption">{name}</Text>
                             <LinearProgress variant="determinate" value={percent} />
                         </Box>
                     ))}

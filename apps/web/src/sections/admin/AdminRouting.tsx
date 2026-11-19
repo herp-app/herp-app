@@ -1,5 +1,6 @@
 import type { IMenuLink } from "herp-types";
-import { Box, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box } from "@mui/material";
 import T from "../../components/translation/Translation";
 import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";
@@ -124,7 +125,7 @@ export default function AdminRouting (props: Props) {
             // it), so this only hits for an unknown admin link name — a quiet not-found.
             return (
                 <Box sx={{ p: 3, color: "text.secondary" }}>
-                    <Typography variant="body2"><T>Unknown admin page.</T></Typography>
+                    <Text variant="body2"><T>Unknown admin page.</T></Text>
                 </Box>
             );
     }

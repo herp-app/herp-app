@@ -1,5 +1,5 @@
 import type { IAssetType, IFilter, IValues, IView } from "herp-types";
-import { LinearProgress } from "herp-ui";
+import { LinearProgress, Text } from "herp-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Box,
@@ -9,7 +9,6 @@ import {
     Menu,
     MenuItem,
     Tooltip,
-    Typography,
 } from "@mui/material";
 import SettingsIcon from "@mui/icons-material/Settings";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
@@ -28,6 +27,7 @@ import ViewPagination from "../views/ViewPagination";
 import AssetThumb from "./AssetThumb";
 import AssetViewer from "./AssetViewer";
 import { tileSizePx, uploadAsset, type AssetTileSize } from "./assetUtils";
+import u from "../../ui/layout/utils.module.css";
 
 const CONTENT_PATH = "/content/system/assets";
 const REQUEST_PATH = "content/system/assets";
@@ -248,13 +248,13 @@ function AssetBrowserInner({
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
                     {activeUploads.map(([name, percent]) => (
                         <Box key={name}>
-                            <Typography variant="caption">{name}</Typography>
+                            <Text variant="caption">{name}</Text>
                             <LinearProgress variant="determinate" value={percent} />
                         </Box>
                     ))}
                 </Box>
             )}
-            {uploadError && <Typography variant="caption" color="error">{t(uploadError)}</Typography>}
+            {uploadError && <Text variant="caption" color="error">{t(uploadError)}</Text>}
             {fetching && activeUploads.length === 0 && <LinearProgress />}
 
             {/* Tile grid. */}
@@ -289,9 +289,9 @@ function AssetBrowserInner({
                     );
                 })}
                 {!fetching && viewData.data.length === 0 && (
-                    <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+                    <Text className={u.p2} variant="body2" color="muted">
                         <T>No assets found</T>
-                    </Typography>
+                    </Text>
                 )}
             </Box>
 

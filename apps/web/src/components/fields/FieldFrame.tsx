@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Card, CardContent, FormHelperText, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Card, CardContent, FormHelperText } from "@mui/material";
 import OutlinedFieldset from "../forms/fieldsLayer/OutlinedFieldset";
 import T from "../translation/Translation";
 import styles from "./FieldFrame.module.css";
@@ -44,7 +45,7 @@ export default function FieldFrame(props: Props) {
         return (
             <Card className={`documentWrapper ${styles.card}`} id={id}>
                 <CardContent>
-                    {label && <Typography><T>{label}</T></Typography>}
+                    {label && <Text><T>{label}</T></Text>}
                     {description && <FormHelperText sx={{ ml: 0 }} error={error}><T>{description}</T></FormHelperText>}
                     {children}
                 </CardContent>

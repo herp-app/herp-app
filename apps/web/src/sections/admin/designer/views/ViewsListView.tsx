@@ -1,6 +1,6 @@
 import type { IView } from 'herp-types';
-import { Button } from "herp-ui";
-import { Box, Card, CardActionArea, CardContent, Chip, Typography } from '@mui/material';
+import { Button, Text } from "herp-ui";
+import { Box, Card, CardActionArea, CardContent, Chip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
@@ -11,6 +11,7 @@ import MenuAction from '../../../../components/menus/MenuAction';
 import { getAdminMenu } from '../../adminMenuItems';
 import T, { useT } from '../../../../components/translation/Translation';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Admin listing of all views as cards, each naming its view type (table, kanban, card list,
@@ -49,9 +50,9 @@ export default function ViewsListView() {
             <SectionContent>
                 {isLoading && <LoadingConfiguration />}
                 {!isLoading && views.length === 0 && (
-                    <Typography variant="body2" color="text.secondary">
+                    <Text variant="body2" color="muted">
                         <T>No views yet.</T>
-                    </Typography>
+                    </Text>
                 )}
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 2 }}>
                     {views.map((view) => {
@@ -73,17 +74,17 @@ export default function ViewsListView() {
                                     <CardContent>
                                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                             <Box>
-                                                <Typography variant="subtitle1">{view.label || view.name}</Typography>
-                                                <Typography variant="caption" color="text.secondary">
+                                                <Text variant="subtitle1">{view.label || view.name}</Text>
+                                                <Text variant="caption" color="muted">
                                                     {view.name}
-                                                </Typography>
+                                                </Text>
                                             </Box>
                                             <Chip size="small" label={kind} variant="outlined" />
                                         </Box>
                                         {view.description && (
-                                            <Typography variant="body2" sx={{ mt: 1 }}>
+                                            <Text className={u.mt1} variant="body2">
                                                 {view.description}
-                                            </Typography>
+                                            </Text>
                                         )}
                                     </CardContent>
                                 </CardActionArea>

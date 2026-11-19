@@ -1,12 +1,11 @@
 import type { IField, IFieldWidget, IView } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
+import { Button, IconButton, Text } from "herp-ui";
 import {
     Box,
     FormControlLabel,
     Popover,
     Stack,
     Switch,
-    Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -18,6 +17,7 @@ import { Modal } from '../../../../../app/modal/Modal';
 import { SortableList } from '../../_shared/SortableList';
 import { WidgetConfigurator } from '../../_shared/widget/WidgetConfigurator';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * Table columns editor — list each column with a sortable toggle + remove
@@ -112,9 +112,9 @@ export function TableColumnsEditor({
     return (
         <Stack spacing={1}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     <T>Drag to reorder. Toggle sort per column.</T>
-                </Typography>
+                </Text>
                 <Button
                     size="small"
                     startIcon={<AddIcon />}
@@ -125,9 +125,9 @@ export function TableColumnsEditor({
                 </Button>
             </Box>
             {columns.length === 0 && (
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     <T>No columns yet — use the Add button.</T>
-                </Typography>
+                </Text>
             )}
             <SortableList
                 items={columns}
@@ -159,8 +159,8 @@ export function TableColumnsEditor({
                                 <DragIndicatorIcon fontSize="small" />
                             </Box>
                             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                                <Typography variant="body2" noWrap>{f?.label || f?.name || '—'}</Typography>
-                                <Typography variant="caption" color="text.secondary" noWrap>{f?.name}</Typography>
+                                <Text variant="body2" noWrap>{f?.label || f?.name || '—'}</Text>
+                                <Text variant="caption" color="muted" noWrap>{f?.name}</Text>
                             </Box>
                             <FormControlLabel
                                 control={
@@ -170,7 +170,7 @@ export function TableColumnsEditor({
                                         onChange={(_, v) => handleToggleSortable(idx, v)}
                                     />
                                 }
-                                label={<Typography variant="caption"><T>Sort</T></Typography>}
+                                label={<Text variant="caption"><T>Sort</T></Text>}
                                 sx={{ mr: 0 }}
                             />
                             <ColumnWidgetChooserButton
@@ -194,9 +194,9 @@ export function TableColumnsEditor({
             >
                 <Stack spacing={0.25} sx={{ p: 1, minWidth: 220 }}>
                     {availableFields.length === 0 ? (
-                        <Typography variant="caption" color="text.secondary" sx={{ p: 1 }}>
+                        <Text className={u.p1} variant="caption" color="muted">
                             <T>All entity fields are already in use.</T>
-                        </Typography>
+                        </Text>
                     ) : (
                         availableFields.map((f) => (
                             <Button
@@ -271,9 +271,9 @@ function ColumnWidgetChooserButton({
                                 onCommit(widget && widget._hid ? String(widget._hid) : undefined);
                             }}
                         />
-                        : <Typography variant="caption" color="text.secondary">
+                        : <Text variant="caption" color="muted">
                             <T>This column's field could not be resolved.</T>
-                        </Typography>}
+                        </Text>}
                 </Box>
             </Modal>
         </>

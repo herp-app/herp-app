@@ -1,11 +1,10 @@
 import type { IField, IFieldsInputWidgetProps, IFieldWidget, IListResponse, IValues } from 'herp-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Text } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import type { ComponentType } from 'react';
 import {
     Box,
     Tooltip,
-    Typography,
 } from '@mui/material';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import AltRouteIcon from '@mui/icons-material/AltRoute';
@@ -21,6 +20,7 @@ import { useResolvedField, useResolvedWidget } from '../field/useResolved';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator, type WidgetMode } from './WidgetConfigurator';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The widget chooser for the items of a multiple field. It shows the default widget of the
@@ -154,9 +154,9 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
     return (
         <>
             <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>Item widget</T>
-                </Typography>
+                </Text>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
                     <Tooltip title={<T>{stateTooltip}</T>}>
                         <Button

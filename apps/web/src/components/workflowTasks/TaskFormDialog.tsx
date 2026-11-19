@@ -1,10 +1,10 @@
 import React from "react";
-import { Alert, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import type { IWorkflowTaskButton, IWorkflowTaskFileWire, WorkflowTaskDialogSize } from "herp-types";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import type { DialogProps } from "@mui/material";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import Form from "../forms/Form";
 import T, { t as translateText } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
@@ -16,6 +16,7 @@ import TaskCaptureFiles from "./TaskCaptureFiles";
 import useAutofocusFirstField from "./useAutofocusFirstField";
 import { fetchMyWorkflowTasks } from "./workflowTasksApi";
 import outer from "../../ui/spacing/outerSpacing.module.css";
+import u from "../../ui/layout/utils.module.css";
 
 /**
  * @file Desktop dialog of an open workflow user task: renders the task's form (`form` task) or
@@ -121,12 +122,12 @@ export default function TaskFormDialog() {
             <DialogTitle>{task.title}</DialogTitle>
             <DialogContent ref={setContentElement}>
                 {task.description && (
-                    <Typography color="text.secondary" sx={{ mb: 1 }}>{task.description}</Typography>
+                    <Text className={u.mb1} color="muted">{task.description}</Text>
                 )}
                 {task.due && (
-                    <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
+                    <Text className={u.mb1} variant="caption" color="muted" component="div">
                         <T>Due</T>: {new Date(task.due).toLocaleString()}
-                    </Typography>
+                    </Text>
                 )}
                 {!stillOpen && (
                     <Alert severity="info" className={outer.my1}>

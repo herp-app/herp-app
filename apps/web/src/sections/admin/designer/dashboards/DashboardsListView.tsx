@@ -1,6 +1,6 @@
 import type { IDashboard } from 'herp-types';
-import { Button } from "herp-ui";
-import { Box, Card, CardActionArea, CardContent, Typography } from '@mui/material';
+import { Button, Text } from "herp-ui";
+import { Box, Card, CardActionArea, CardContent } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
@@ -11,6 +11,7 @@ import MenuAction from '../../../../components/menus/MenuAction';
 import { getAdminMenu } from '../../adminMenuItems';
 import T, { useT } from '../../../../components/translation/Translation';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
+import u from "../../../../ui/layout/utils.module.css";
 
 interface DashboardListResponse {
     data: IDashboard[];
@@ -44,9 +45,9 @@ export default function DashboardsListView() {
             <SectionContent>
                 {isLoading && <LoadingConfiguration />}
                 {!isLoading && dashboards.length === 0 && (
-                    <Typography variant="body2" color="text.secondary">
+                    <Text variant="body2" color="muted">
                         <T>No dashboards yet.</T>
-                    </Typography>
+                    </Text>
                 )}
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 2 }}>
                     {dashboards.map((dashboard) => {
@@ -57,14 +58,14 @@ export default function DashboardsListView() {
                                     onClick={() => go(getAdminMenu('dashboardDesigner'), { _hid: hid })}
                                 >
                                     <CardContent>
-                                        <Typography variant="subtitle1">{dashboard.label || dashboard.name}</Typography>
-                                        <Typography variant="caption" color="text.secondary">
+                                        <Text variant="subtitle1">{dashboard.label || dashboard.name}</Text>
+                                        <Text variant="caption" color="muted">
                                             {dashboard.name}
-                                        </Typography>
+                                        </Text>
                                         {dashboard.description && (
-                                            <Typography variant="body2" sx={{ mt: 1 }}>
+                                            <Text className={u.mt1} variant="body2">
                                                 {dashboard.description}
-                                            </Typography>
+                                            </Text>
                                         )}
                                     </CardContent>
                                 </CardActionArea>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 
 interface State {
     error: Error | null;
@@ -34,9 +35,9 @@ export class DiagnosticBoundary extends React.Component<
         if (this.state.error) {
             return (
                 <Box sx={{ p: 1, color: 'error.main', fontSize: 12 }}>
-                    <Typography variant="caption">
+                    <Text variant="caption">
                         [{this.props.label}] {this.state.error.message}
-                    </Typography>
+                    </Text>
                 </Box>
             );
         }

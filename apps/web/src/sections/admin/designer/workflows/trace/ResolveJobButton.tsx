@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Text } from "herp-ui";
 import { useCallback, useState } from 'react';
-import { Tooltip, Typography } from '@mui/material';
+import { Tooltip } from '@mui/material';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
 import Axios from 'axios';
 import Config from '../../../../../Config';
@@ -68,9 +68,9 @@ export default function ResolveJobButton({ jobId, onResolved, compact = false }:
         <Dialog role="alertdialog" open={confirm} onClose={() => setConfirm(false)} onClick={(event) => event.stopPropagation()}>
             <DialogTitle><T>Resolve this run</T></DialogTitle>
             <DialogContent>
-                <Typography variant="body2">
+                <Text variant="body2">
                     {t('Records this run created were not undone and may still exist. Check them and clean them up first: once resolved, the workflow can run again for the same record.')}
-                </Typography>
+                </Text>
             </DialogContent>
             <DialogActions>
                 <Button onClick={() => setConfirm(false)}>{t('Cancel')}</Button>

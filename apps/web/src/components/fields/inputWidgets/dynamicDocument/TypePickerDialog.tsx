@@ -1,8 +1,9 @@
 import type { IFieldTypeInformation } from 'herp-types';
-import { Dialog, DialogContent, DialogTitle } from "herp-ui";
-import { List, ListItemButton, ListItemText, Typography } from '@mui/material';
+import { Dialog, DialogContent, DialogTitle, Text } from "herp-ui";
+import { List, ListItemButton, ListItemText } from '@mui/material';
 import T, { t as translateText } from '../../../translation/Translation';
 import styles from "./TypePickerDialog.module.css";
+import u from "../../../../ui/layout/utils.module.css";
 
 interface Props {
     open: boolean;
@@ -23,19 +24,19 @@ function TypePickerDialog({ open, title, types, loading, loadError, onPick, onCl
             <DialogTitle>{title}</DialogTitle>
             <DialogContent dividers className={styles.flush}>
                 {loadError && (
-                    <Typography variant="body2" color="error" sx={{ p: 2 }}>
+                    <Text className={u.p2} variant="body2" color="error">
                         <T>The field types could not be loaded.</T>
-                    </Typography>
+                    </Text>
                 )}
                 {!loadError && loading && (
-                    <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
+                    <Text className={u.p2} variant="body2" color="muted">
                         <T>Loading…</T>
-                    </Typography>
+                    </Text>
                 )}
                 {!loadError && !loading && types.length === 0 && (
-                    <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
+                    <Text className={u.p2} variant="body2" color="muted">
                         <T>No field types are available here.</T>
-                    </Typography>
+                    </Text>
                 )}
                 {!loadError && !loading && types.length > 0 && (
                     <List dense>

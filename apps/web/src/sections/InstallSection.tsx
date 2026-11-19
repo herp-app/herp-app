@@ -1,9 +1,9 @@
 import type { FormActionRef } from "../components/forms/FormAction";
-import { Alert, CircularProgress } from "herp-ui";
+import { Alert, CircularProgress, Text } from "herp-ui";
 import type { ISchema } from "herp-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Box, Button, Paper, Step, StepLabel, Stepper, Typography } from "@mui/material";
+import { Box, Button, Paper, Step, StepLabel, Stepper } from "@mui/material";
 import Config from "../Config";
 import Form from "../components/forms/Form";
 import generateTemporaryHid from "../utils/generateTemporaryHid";
@@ -12,6 +12,7 @@ import { FormValidationModes } from "herp-types";
 import { TranslationLoader, TranslationProvider, useT } from "../components/translation/Translation";
 import { DataContextProvider } from "../app/dataContext/DataContext";
 import outer from "../ui/spacing/outerSpacing.module.css";
+import u from "../ui/layout/utils.module.css";
 
 type InstallStatus = "checking" | "needs-install" | "installed-during-flow" | "already-installed";
 
@@ -179,7 +180,7 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
 
     return (
         <>
-            <Typography variant="h5" sx={{ mb: 2 }}>{t("Install herp")}</Typography>
+            <Text className={u.mb2} variant="h5">{t("Install herp")}</Text>
             <Stepper activeStep={step} sx={{ mb: 3 }}>
                 <Step><StepLabel>{t("Administrator")}</StepLabel></Step>
                 <Step><StepLabel>{t("Organization")}</StepLabel></Step>
@@ -189,9 +190,9 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
 
             {step === 0 ? (
                 <>
-                    <Typography variant="body2" sx={{ mb: 3, color: "text.secondary" }}>
+                    <Text className={u.mb3} variant="body2" color="muted">
                         {t("Create the first administrator account.")}
-                    </Typography>
+                    </Text>
                     <Form
                         hid={userFormHid}
                         name="installUserForm"
@@ -220,9 +221,9 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
                 </>
             ) : (
                 <>
-                    <Typography variant="body2" sx={{ mb: 3, color: "text.secondary" }}>
+                    <Text className={u.mb3} variant="body2" color="muted">
                         {t("Set up your organization — this creates the first tenant. You can change it later.")}
-                    </Typography>
+                    </Text>
                     <Form
                         hid={tenantFormHid}
                         name="installTenantForm"

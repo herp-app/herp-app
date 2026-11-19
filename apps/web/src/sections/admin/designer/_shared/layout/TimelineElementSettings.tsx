@@ -1,9 +1,11 @@
 import type { IElementTimelineVariant, ITimeline } from 'herp-types';
-import { Box, MenuItem, TextField, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box, MenuItem, TextField } from '@mui/material';
 import type IDataContextAdmin from '../../../IDataContextAdmin';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../../../../utils/helper';
 import { useDataContextById } from '../../../../../app/dataContext/DataContext';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Settings panel of a placed timeline element. It picks the timeline from the timelines of the
@@ -39,7 +41,7 @@ export function TimelineElementSettings({
 
     return (
         <Box sx={{ p: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Timeline Element</Typography>
+            <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Timeline Element</Text>
             <Box sx={{ p: 1 }}>
                 <TextField
                     select

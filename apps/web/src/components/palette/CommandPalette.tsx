@@ -1,8 +1,18 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Text } from "herp-ui";
 import { useAtom, useAtomValue } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-    Dialog, InputBase, List, ListSubheader, ListItemButton, ListItemText, ListItemIcon, Box, Typography, Chip, IconButton,
+    Dialog,
+    InputBase,
+    List,
+    ListSubheader,
+    ListItemButton,
+    ListItemText,
+    ListItemIcon,
+    Box,
+    Chip,
+    IconButton,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
@@ -269,9 +279,9 @@ export default function CommandPalette() {
             <Box sx={{ maxHeight: 540, overflowY: "auto" }}>
                 {visible.length === 0 ? (
                     <Box sx={{ p: 3, textAlign: "center", color: "text.secondary" }}>
-                        <Typography variant="body2">
+                        <Text variant="body2">
                             {query.trim() ? (loading ? <T>Searching…</T> : <T>No results</T>) : <T>Type to search…</T>}
-                        </Typography>
+                        </Text>
                     </Box>
                 ) : (
                     <List dense disablePadding>
@@ -421,7 +431,7 @@ function Hint({ k, label }: { k: string; label: string }) {
     return (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "text.secondary" }}>
             <Box component="kbd" sx={{ px: 0.5, py: 0.1, border: 1, borderColor: "divider", borderRadius: 0.5, fontSize: 11, lineHeight: 1.6 }}>{k}</Box>
-            <Typography variant="caption"><T>{label}</T></Typography>
+            <Text variant="caption"><T>{label}</T></Text>
         </Box>
     );
 }

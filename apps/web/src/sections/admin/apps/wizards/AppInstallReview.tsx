@@ -1,5 +1,6 @@
 import type { IAppNodeEndpoint, IAppReviewData } from "herp-types";
-import { Box, Stack, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box, Stack } from "@mui/material";
 import { useT } from "../../../../components/translation/Translation";
 import AppReleaseNotes from "../shared/AppReleaseNotes";
 import ReviewConfigurationTree from "./review/ReviewConfigurationTree";
@@ -10,6 +11,7 @@ import ReviewPorts from "./review/ReviewPorts";
 import ReviewSidecars from "./review/ReviewSidecars";
 import ReviewWorkflowNodes from "./review/ReviewWorkflowNodes";
 import { type ChangeMap, groupByBundle } from "./review/reviewConfiguration";
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Review of what an app install or update applies, shown by both wizards before the operator
@@ -53,14 +55,14 @@ export default function AppInstallReview({ data, nodes = [], sidecarChoice, mana
         && data.publicApi === undefined;
 
     if (deliversNothing) {
-        return <Typography variant="body2" color="text.secondary">{t("This app does not deliver anything.")}</Typography>;
+        return <Text variant="body2" color="muted">{t("This app does not deliver anything.")}</Text>;
     }
 
     return (
         <Stack spacing={3}>
             {releases.length > 0 && (
                 <Box>
-                    <Typography variant="subtitle2" gutterBottom>{t("What the app says about this")}</Typography>
+                    <Text className={u.mb05} variant="subtitle2">{t("What the app says about this")}</Text>
                     <AppReleaseNotes releases={releases} images={data.releaseImages} />
                 </Box>
             )}

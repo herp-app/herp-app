@@ -1,6 +1,6 @@
 import type { IMenu } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
-import { Box, Chip, Stack, Switch, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton, Text } from "herp-ui";
+import { Box, Chip, Stack, Switch, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -10,6 +10,7 @@ import T from '../../../../components/translation/Translation';
 import MenuQuickCreate from '../menus/MenuQuickCreate';
 import { SortableList } from '../_shared/SortableList';
 import { getHid } from '../../../../utils/helper';
+import u from "../../../../ui/layout/utils.module.css";
 
 const BUILTINS = ['save', 'saveBack'] as const;
 type BuiltinToken = typeof BUILTINS[number];
@@ -89,10 +90,10 @@ export function FormActionsList({
         <Box sx={{ mt: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box>
-                    <Typography variant="subtitle2"><T>Header actions</T></Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Text variant="subtitle2"><T>Header actions</T></Text>
+                    <Text variant="caption" color="muted">
                         <T>Buttons in the form's section header. Drag to reorder; toggle the built-in save buttons.</T>
-                    </Typography>
+                    </Text>
                 </Box>
                 <Button size="small" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>
                     <T>Add</T>
@@ -124,9 +125,9 @@ export function FormActionsList({
                             >
                                 <DragIndicatorIcon fontSize="small" />
                             </Box>
-                            <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
+                            <Text className={`${u.grow} ${u.minW0}`} variant="body2" noWrap>
                                 {isBuiltin(token) ? <T>{BUILTIN_LABEL[token]}</T> : labelFor(token)}
-                            </Typography>
+                            </Text>
                             {isBuiltin(token) ? (
                                 <>
                                     <Chip size="small" variant="outlined" label={<T>Built-in</T>} sx={{ mr: 0.5 }} />

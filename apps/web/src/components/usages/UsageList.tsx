@@ -1,6 +1,7 @@
 import type { IValues } from "herp-types";
+import { Text } from "herp-ui";
 import { useMemo } from "react";
-import { Box, Chip, Typography } from "@mui/material";
+import { Box, Chip } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import T from "../translation/Translation";
 import useConfiguration from "../../utils/useConfiguration";
@@ -29,16 +30,16 @@ export default function UsageList({ contentHid }: { contentHid: string }) {
     const usageGroups = useMemo(() => usages?.data ?? [], [usages]);
 
     if (usageGroups.length === 0) {
-        return <Typography variant="caption" color="text.secondary"><T>No usages found</T></Typography>;
+        return <Text variant="caption" color="muted"><T>No usages found</T></Text>;
     }
 
     return (
         <>
             {usageGroups.map((group) => (
                 <Box key={`${group.entityLabel}-${group.fieldLabel}`} sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                    <Typography variant="caption" color="text.secondary">
+                    <Text variant="caption" color="muted">
                         {group.entityLabel} · {group.fieldLabel}{group.total > group.contents.length ? ` (${group.contents.length}/${group.total})` : ""}
-                    </Typography>
+                    </Text>
                     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
                         {group.contents.map((content) => (
                             <Chip

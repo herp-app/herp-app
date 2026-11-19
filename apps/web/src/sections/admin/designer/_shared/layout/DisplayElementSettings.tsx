@@ -1,5 +1,6 @@
 import type { IDisplay, IElementDisplayVariant, ISchema, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -12,6 +13,7 @@ import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
 import DisplayChooser from '../../displays/DisplayChooser';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Settings panel of the `display` slot-element variant: the picked Display and the record it
@@ -137,7 +139,7 @@ export function DisplayElementSettings({
 
     return (
         <Box sx={{ p: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Display Element</Typography>
+            <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Display Element</Text>
             <Box sx={{ p: 1 }}>
                 <DisplayChooser
                     value={value.displayReference as never}

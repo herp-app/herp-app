@@ -1,7 +1,7 @@
 import type { IFilter, ISchema, IValues, IView } from "herp-types";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Text } from "herp-ui";
 import { useEffect, useState } from "react";
-import { Tooltip, Typography } from "@mui/material";
+import { Tooltip } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Axios from "axios";
 import Section from "../../../ui/section/Section";
@@ -52,9 +52,9 @@ function AssetTypeDeleteAction({ hid, onDeleted }: { hid: string; onDeleted: () 
         <Dialog role="alertdialog" open={confirm} onClose={() => setConfirm(false)}>
             <DialogTitle><T>Delete asset type</T></DialogTitle>
             <DialogContent>
-                <Typography variant="body2">
+                <Text variant="body2">
                     {t("Delete this asset type? Existing assets keep their files but lose their type validation.")}
-                </Typography>
+                </Text>
             </DialogContent>
             <DialogActions>
                 <Button onClick={() => setConfirm(false)}>{t("Cancel")}</Button>

@@ -1,5 +1,5 @@
-import { Box, Chip, Stack, Typography } from "@mui/material";
-import { Alert, Button } from "herp-ui";
+import { Box, Chip, Stack } from "@mui/material";
+import { Alert, Button, Text } from "herp-ui";
 import { useT } from "../../../../components/translation/Translation";
 
 /**
@@ -27,11 +27,11 @@ export default function UpdateVersionStep({
     return (
         <Stack spacing={2}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Typography variant="body2" color="text.secondary">{t("Installed")}</Typography>
+                <Text variant="body2" color="muted">{t("Installed")}</Text>
                 <Chip size="small" variant="outlined" label={installedVersion} />
                 {pendingVersion && (
                     <>
-                        <Typography variant="body2" color="text.secondary">→</Typography>
+                        <Text variant="body2" color="muted">→</Text>
                         <Chip size="small" color="primary" label={pendingVersion} />
                     </>
                 )}
@@ -46,7 +46,7 @@ export default function UpdateVersionStep({
             )}
 
             {!pendingVersion && !checked && (
-                <Typography variant="body2" color="text.secondary">{noUpdateHint}</Typography>
+                <Text variant="body2" color="muted">{noUpdateHint}</Text>
             )}
 
             {error && <Alert severity="error">{error}</Alert>}

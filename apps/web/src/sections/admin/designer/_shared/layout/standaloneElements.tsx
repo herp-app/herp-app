@@ -1,6 +1,7 @@
 import type { ILayoutSlotElement, ITimeline } from 'herp-types';
+import { Text } from "herp-ui";
 import type { SvgIconComponent } from '@mui/icons-material';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Stack } from '@mui/material';
 import TextFieldsIcon from '@mui/icons-material/TextFields';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import TableChartIcon from '@mui/icons-material/TableChart';
@@ -24,6 +25,7 @@ import LayoutBadge from '../../../../../components/layout/LayoutBadge';
 import LayoutMessage from '../../../../../components/layout/LayoutMessage';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../../../../utils/helper';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The standalone slot elements of the designers (text, display, view, timeline and more). It
@@ -172,8 +174,8 @@ function ElementCanvasCard({ Icon, label, kind }: { Icon: SvgIconComponent; labe
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
             <Icon sx={{ fontSize: 18, color: 'info.main' }} />
-            <Typography variant="body2" sx={{ color: 'info.main', flexGrow: 1 }}>{label}</Typography>
-            <Typography variant="caption" sx={{ color: 'text.disabled' }}>{kind}</Typography>
+            <Text className={u.grow} variant="body2" color="primary">{label}</Text>
+            <Text variant="caption" color="disabled">{kind}</Text>
         </Box>
     );
 }
@@ -186,10 +188,10 @@ function TimelineCanvasPreview({ reference }: { reference: ITimeline['_hid'] }) 
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
             <TimelineIcon sx={{ fontSize: 18, color: 'info.main' }} />
-            <Typography variant="body2" sx={{ color: 'info.main', flexGrow: 1 }}>
+            <Text className={u.grow} variant="body2" color="primary">
                 {timeline?.label || timeline?.name || 'Timeline'}
-            </Typography>
-            <Typography variant="caption" sx={{ color: 'text.disabled' }}>timeline</Typography>
+            </Text>
+            <Text variant="caption" color="disabled">timeline</Text>
         </Box>
     );
 }
@@ -224,9 +226,9 @@ export function renderStandaloneSettings(
 export function StandaloneElementPalette() {
     return (
         <Stack spacing={0}>
-            <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+            <Text className={`${u.px05} ${u.pt15} ${u.block}`} variant="overline">
                 Layout Elements
-            </Typography>
+            </Text>
             {STANDALONE_ELEMENTS.map((e) => (
                 <LayoutElementDraggable key={e.kind} kind={e.kind} label={e.label} description={e.description} Icon={e.Icon} />
             ))}

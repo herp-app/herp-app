@@ -1,5 +1,5 @@
 import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
-import { Alert, Button, Dialog, DialogContent, DialogTitle } from "herp-ui";
+import { Alert, Button, Dialog, DialogContent, DialogTitle, Text } from "herp-ui";
 import { useCallback, useMemo, useState } from "react";
 import {
     Box,
@@ -9,7 +9,6 @@ import {
     ListItemText,
     Paper,
     Stack,
-    Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import Axios from "axios";
@@ -24,6 +23,7 @@ import T, { useT, t as translateText } from "../../../components/translation/Tra
 import { useSystemLogMessage } from "../../../components/systemLogMessages/SystemLogMessagesContext";
 import { clientMessage } from "../../../components/systemLogMessages/utils";
 import VocabularyTerms from "./VocabularyTerms";
+import u from "../../../ui/layout/utils.module.css";
 
 /**
  * @file Administration > Vocabularies: lists the vocabularies, creates new ones and opens the
@@ -138,9 +138,9 @@ export default function VocabulariesSection() {
             <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
                 <Paper variant="outlined" sx={{ width: 280, flexShrink: 0 }}>
                     {vocabularies.length === 0
-                        ? <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+                        ? <Text className={u.p2} variant="body2" color="muted">
                             <T>No vocabulary has been created yet.</T>
-                        </Typography>
+                        </Text>
                         : <List dense disablePadding>
                             {vocabularies.map(vocabulary => (
                                 <ListItemButton
@@ -156,20 +156,20 @@ export default function VocabulariesSection() {
                                 </ListItemButton>
                             ))}
                         </List>}
-                    {truncated && <Typography variant="caption" color="text.secondary" sx={{ display: "block", p: 1.5 }}>
+                    {truncated && <Text className={`${u.block} ${u.p15}`} variant="caption" color="muted">
                         {t("Showing the first $shown of $total vocabularies.", {
                             "$shown": vocabularies.length,
                             "$total": data?.length ?? 0,
                         })}
-                    </Typography>}
+                    </Text>}
                 </Paper>
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     {current
                         ? <VocabularyTerms vocabulary={current} onChanged={() => { void refetch(); }} />
-                        : <Typography variant="body2" color="text.secondary">
+                        : <Text variant="body2" color="muted">
                             <T>Select a vocabulary to see and curate its terms.</T>
-                        </Typography>}
+                        </Text>}
                 </Box>
             </Box>
 

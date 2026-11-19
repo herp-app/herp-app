@@ -1,5 +1,5 @@
 import type { ChipProps } from "@mui/material";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Text } from "herp-ui";
 import type { ISecretStoreStatus, SecretKeyringState } from "herp-types";
 import { useState } from "react";
 import Axios from "axios";
@@ -10,7 +10,6 @@ import {
     CardContent,
     CardHeader,
     Chip,
-    Typography,
 } from "@mui/material";
 import Config from "../../../Config";
 import ToggleableDate from "../../../components/dates/ToggleableDate";
@@ -112,15 +111,15 @@ const SystemSecretsCard = () => {
                     {stateText && <Alert severity={stateText.severity}>{t(stateText.text)}</Alert>}
 
                     {status.keyringCreatedAt && (
-                        <Typography variant="body2" color="text.secondary">
+                        <Text variant="body2" color="muted">
                             {t("Keyring made")} <ToggleableDate date={new Date(status.keyringCreatedAt)} variant="body2" />
-                        </Typography>
+                        </Text>
                     )}
 
                     {status.state === "ready" && status.recoveryConfirmedAt && (
-                        <Typography variant="body2" color="text.secondary">
+                        <Text variant="body2" color="muted">
                             {t("Recovery kit kept safe since")} <ToggleableDate date={new Date(status.recoveryConfirmedAt)} variant="body2" />
-                        </Typography>
+                        </Text>
                     )}
 
                     {kitOpen && (

@@ -1,12 +1,12 @@
 import type { IWorkflowTaskButton, IWorkflowTaskWire } from "herp-types";
-import { Alert, Button, CircularProgress } from "herp-ui";
+import { Alert, Button, CircularProgress, Text } from "herp-ui";
 import type { FormCloseRef } from "../../components/forms/formHelper/FormWindowCloseHandler";
 import type { PageBridge } from "../bridge/pageBridge";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import Form from "../../components/forms/Form";
 import T from "../../components/translation/Translation";
 import { workflowTaskFormConfig } from "../../components/workflowTasks/workflowTaskForm";
@@ -17,6 +17,7 @@ import useSystemEvents from "../../utils/socket/useSystemEvents";
 import useShellTaskBar from "../bridge/useShellTaskBar";
 import placement from "../../ui/loadingIndicators/progressPlacement.module.css";
 import outer from "../../ui/spacing/outerSpacing.module.css";
+import u from "../../ui/layout/utils.module.css";
 
 /**
  * @file Mobile task screen: one workflow user task — a `form` task with its form and live
@@ -150,14 +151,14 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
     return (
         <ScreenFrame containerRef={containerRef} bottomInset={bottomInset}>
             <Box sx={{ mb: 2 }}>
-                <Typography variant="h6" component="h1">{task.title}</Typography>
+                <Text variant="h6" component="h1">{task.title}</Text>
                 {task.description && (
-                    <Typography color="text.secondary" sx={{ mt: 0.5 }}>{task.description}</Typography>
+                    <Text className={u.mt05} color="muted">{task.description}</Text>
                 )}
                 {task.due && (
-                    <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+                    <Text className={u.mt05} variant="caption" color="muted" component="div">
                         <T>Due</T>: {new Date(task.due).toLocaleString()}
-                    </Typography>
+                    </Text>
                 )}
             </Box>
 

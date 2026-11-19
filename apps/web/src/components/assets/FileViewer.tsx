@@ -1,12 +1,13 @@
 import type { IAssetViewerInternal } from "herp-types";
-import { IconButton } from "herp-ui";
+import { IconButton, Text } from "herp-ui";
 import { useEffect, useState } from "react";
-import { Box, Tooltip, Typography } from "@mui/material";
+import { Box, Tooltip } from "@mui/material";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import { Modal } from "../../app/modal/Modal";
 import type { ModalSize } from "../../app/modal/modalStore";
 import { decodeText } from "./assetUtils";
 import { useT } from "../translation/Translation";
+import u from "../../ui/layout/utils.module.css";
 
 /**
  * @file The file viewer in the global modal: one file drawn by the browser's own element for its
@@ -108,9 +109,9 @@ function FileText({ src, contentType, onFailed }: { src: string; contentType?: s
     return (
         <Box sx={{ alignSelf: "stretch", flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
             {text.cut ? (
-                <Typography variant="caption" color="text.secondary" sx={{ px: 2, pt: 1 }}>
+                <Text className={`${u.px2} ${u.pt1}`} variant="caption" color="muted">
                     Only the beginning of the file is shown — download it for the rest.
-                </Typography>
+                </Text>
             ) : null}
             <Box component="pre" sx={{
                 m: 0, p: 2, flex: 1, overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word",
@@ -180,7 +181,7 @@ function FileViewer({ open, onClose, src, downloadSrc, filename, label, kind, co
         />;
     } else if (shown === "pdf") {
         content = <object data={src} type="application/pdf" style={{ width: "100%", height: "100%" }}>
-            <Typography sx={{ p: 2 }}>PDF preview is not supported in this browser.</Typography>
+            <Text className={u.p2}>PDF preview is not supported in this browser.</Text>
         </object>;
     } else if (shown === "video") {
         content = <video
@@ -200,9 +201,9 @@ function FileViewer({ open, onClose, src, downloadSrc, filename, label, kind, co
     } else if (shown === "text") {
         content = <FileText src={src} contentType={contentType} onFailed={setFailed} />;
     } else {
-        content = <Typography color="text.secondary" sx={{ p: 3 }}>
+        content = <Text className={u.p3} color="muted">
             No viewer available for this file type — use the download button in the top bar.
-        </Typography>;
+        </Text>;
     }
 
     const href = downloadSrc ?? src;

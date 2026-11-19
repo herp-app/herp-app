@@ -1,7 +1,7 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
-import { Button } from "herp-ui";
+import { Button, Text } from "herp-ui";
 import type { ITimeline, ITimelineEntry, IEntity, ISchema, IValues, LayoutField } from "herp-types";
-import { Box, MenuItem, Paper, Select, Typography } from "@mui/material";
+import { Box, MenuItem, Paper, Select } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import Axios from "axios";
@@ -279,7 +279,7 @@ export function TimelinePreview({ hid, timeline, contentId, onContentIdChange, c
 
     return <Paper variant="outlined" sx={{ p: 2 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
-            <Typography variant="body2" color="text.secondary"><T>Preview record</T>:</Typography>
+            <Text variant="body2" color="muted"><T>Preview record</T>:</Text>
             <Select
                 size="small"
                 value={contentId}
@@ -294,9 +294,9 @@ export function TimelinePreview({ hid, timeline, contentId, onContentIdChange, c
                 })}
             </Select>
             {invalid && (
-                <Typography variant="caption" color="warning.main">
+                <Text variant="caption" color="warning">
                     <T>Config incomplete — preview shows the last valid state.</T>
-                </Typography>
+                </Text>
             )}
         </Box>
 
@@ -313,8 +313,8 @@ export function TimelinePreview({ hid, timeline, contentId, onContentIdChange, c
             >
                 <LayoutTimeline configurationId={hid} configOverride={configOverride} feedOverride={feedOverride} />
             </FormProvider>
-            : <Typography variant="body2" color="text.secondary">
+            : <Text variant="body2" color="muted">
                 <T>Pick a record to preview the timeline.</T>
-            </Typography>}
+            </Text>}
     </Paper>;
 }

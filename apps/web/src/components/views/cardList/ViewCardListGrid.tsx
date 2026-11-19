@@ -1,6 +1,7 @@
 import type { IValues, IViewCardList, IViewProps } from "herp-types";
+import { Text } from "herp-ui";
 import type { ReactNode } from "react";
-import { Box, Skeleton, Typography } from "@mui/material";
+import { Box, Skeleton } from "@mui/material";
 import { useAtomValue } from "jotai";
 import Display from "../../displays/Display";
 import T from "../../translation/Translation";
@@ -49,9 +50,9 @@ export default function ViewCardListGrid(props: Props) {
     // `display.layouts`.
     if (!cardList.display) {
         return <Box sx={{ p: 4, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">
+            <Text variant="body2" color="muted">
                 <T>Pick a card display to preview this view.</T>
-            </Typography>
+            </Text>
         </Box>;
     }
 
@@ -106,7 +107,7 @@ export default function ViewCardListGrid(props: Props) {
             ))}
 
             {!dataFetching && data && data.data.length === 0 && <Box sx={{ gridColumn: "1 / -1", p: 4, textAlign: "center" }}>
-                <Typography variant="body2" color="text.secondary"><T>No entries</T></Typography>
+                <Text variant="body2" color="muted"><T>No entries</T></Text>
             </Box>}
         </Box>
     </Box>;

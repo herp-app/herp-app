@@ -1,5 +1,6 @@
 import type { ISchema, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
@@ -56,9 +57,9 @@ export function DefaultFilterSetting({
 
     if (!contentType) {
         return (
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 <T>Pick a view first to configure its filter.</T>
-            </Typography>
+            </Text>
         );
     }
 

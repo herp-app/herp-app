@@ -1,5 +1,5 @@
 import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
 import { fieldTypeOf, parseContentType } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
@@ -12,7 +12,6 @@ import {
     List,
     ListItemButton,
     ListItemText,
-    Typography,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
@@ -42,6 +41,7 @@ import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { usePublishContext } from '../../../../../app/dataContext/usePublishContext';
 import { contentId, contentValues, currentUser, documentValues, hostContext, referencedContent, type ContextContract } from 'herp-context';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file `WidgetConfigurator`: chooses and configures the input or display widget of a field in the
@@ -744,9 +744,9 @@ export function WidgetConfigurator({
         }}>
             {/* Col 1: widget type list */}
             <Box sx={{ borderRight: 1, borderColor: 'divider', pr: 2 }}>
-                <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
+                <Text className={u.mb1} variant="subtitle2" color="muted">
                     <T>Available Widgets</T>
-                </Typography>
+                </Text>
 
                 <List dense disablePadding>
                     <ListItemButton
@@ -782,9 +782,9 @@ export function WidgetConfigurator({
                     })}
 
                     {widgetTypes.length === 0 && (
-                        <Typography variant="body2" sx={{ color: 'text.secondary', p: 2 }}>
+                        <Text className={u.p2} variant="body2" color="muted">
                             <T>No widgets available for this field type.</T>
-                        </Typography>
+                        </Text>
                     )}
                 </List>
             </Box>
@@ -794,26 +794,26 @@ export function WidgetConfigurator({
                 {previewReady && previewType ? (
                     <>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                            <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
+                            <Text className={u.grow} variant="subtitle2">
                                 {isDefault
                                     ? <><T>Default</T> · {previewType.label}</>
                                     : previewType.label}
-                            </Typography>
+                            </Text>
                         </Box>
                         {previewType.description && !currentLayoutHid && (
-                            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+                            <Text className={u.mb2} variant="body2" color="muted">
                                 {previewType.description}
-                            </Typography>
+                            </Text>
                         )}
 
                         <Divider sx={{ my: 2 }} />
 
-                        <Typography
-                            variant="caption"
-                            sx={{ color: 'text.secondary', textTransform: 'uppercase', fontWeight: 600, display: 'block', mb: 1 }}
+                        <Text className={`${u.block} ${u.mb1}`}
+                            variant="label"
+                            color="muted"
                         >
                             <T>Preview</T>
-                        </Typography>
+                        </Text>
                         <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default' }}>
                             {field && previewWidget && (
                                 <PreviewSlot
@@ -840,12 +840,12 @@ export function WidgetConfigurator({
                         {mode === 'display' && field && previewValue === undefined && (
                             <>
                                 <Divider sx={{ my: 2 }} />
-                                <Typography
-                                    variant="caption"
-                                    sx={{ color: 'text.secondary', textTransform: 'uppercase', fontWeight: 600, display: 'block', mb: 1 }}
+                                <Text className={`${u.block} ${u.mb1}`}
+                                    variant="label"
+                                    color="muted"
                                 >
                                     <T>Test Value</T>
-                                </Typography>
+                                </Text>
                                 <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
                                     <PreviewSlot
                                         slotKey={`${getHid(field._hid)}::display-test-input`}
@@ -901,9 +901,9 @@ export function WidgetConfigurator({
                 <Dialog role="alertdialog" open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} maxWidth="xs">
                     <DialogTitle><T>Discard custom layout?</T></DialogTitle>
                     <DialogContent>
-                        <Typography variant="body2">
+                        <Text variant="body2">
                             <T>The current layout selection and slot mapping will be removed. Sub-fields will fall back to the default stacked rendering.</T>
-                        </Typography>
+                        </Text>
                     </DialogContent>
                     <DialogActions>
                         <Button onClick={() => setResetConfirmOpen(false)}><T>Keep layout</T></Button>
@@ -922,9 +922,9 @@ export function WidgetConfigurator({
             <Box sx={{ pl: 1 }}>
                 {activeType && (hasConfigSchema || supportsVariants) ? (
                     <>
-                        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                        <Text className={u.mb1} variant="subtitle2">
                             <T>Widget Settings</T>
-                        </Typography>
+                        </Text>
                         <Divider sx={{ my: 2 }} />
                         {hasConfigSchema && settingsSchema && (
                             <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
@@ -968,12 +968,12 @@ export function WidgetConfigurator({
                         )}
                         {supportsVariants && field && (
                             <Box sx={{ mt: hasConfigSchema ? 2 : 0 }}>
-                                <Typography
-                                    variant="caption"
-                                    sx={{ color: 'text.secondary', textTransform: 'uppercase', fontWeight: 600, display: 'block', mb: 1 }}
+                                <Text className={`${u.block} ${u.mb1}`}
+                                    variant="label"
+                                    color="muted"
                                 >
                                     <T>Block Variants</T>
-                                </Typography>
+                                </Text>
                                 <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
                                     <BlockVariantsSection
                                         field={field}
@@ -989,22 +989,22 @@ export function WidgetConfigurator({
                 ) : (
                     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary', textAlign: 'center', px: 2 }}>
                         <WidgetsIcon sx={{ fontSize: 32, opacity: 0.3, mb: 1 }} />
-                        <Typography variant="body2">
+                        <Text variant="body2">
                             {!previewType
                                 ? <T>No widgets available for this field type.</T>
                                 : isDefault
                                     ? <T>System default — nothing to configure. Pick a widget to override.</T>
                                     : <T>This widget has no configuration.</T>}
-                        </Typography>
+                        </Text>
                     </Box>
                 )}
                 {/* Layout editor entry — its own section under the widget
                     settings, mirroring the "Widget Settings" header treatment. */}
                 {supportsLayout && activeType && field && (
                     <Box sx={{ mt: 2 }}>
-                        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                        <Text className={u.mb1} variant="subtitle2">
                             <T>Layout</T>
-                        </Typography>
+                        </Text>
                         <Divider sx={{ my: 2 }} />
                         {currentLayoutHid ? (
                             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -1047,9 +1047,9 @@ function EmptyColumn() {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary' }}>
             <WidgetsIcon sx={{ fontSize: 48, opacity: 0.3, mb: 1 }} />
-            <Typography variant="body2">
+            <Text variant="body2">
                 <T>No widgets available for this field type.</T>
-            </Typography>
+            </Text>
         </Box>
     );
 }

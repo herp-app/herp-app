@@ -1,8 +1,11 @@
 import type { ComponentProps } from 'react';
+import { Text } from "herp-ui";
 import type { IEntity, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter, IListResponse } from 'herp-types';
 import { parseContentType } from 'herp-types';
 import {
-    Autocomplete, Box, TextField, Typography,
+    Autocomplete,
+    Box,
+    TextField,
 } from '@mui/material';
 import { useCallback, useMemo, useState } from 'react';
 import { stableStringify } from 'herp-types/utils';
@@ -155,9 +158,9 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
         // offer and a raw JSON field would be noise — say what unlocks it.
         if (!currentType && !currentFilter) {
             return (
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     <T>{"Pick an entity first — the filter builder works on the entity's fields."}</T>
-                </Typography>
+                </Text>
             );
         }
         // No builder possible (stale filter without a type, or a value the
@@ -166,9 +169,9 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
         if (!currentType || !builderRepresentable) {
             return (<>
                 {currentType && !builderRepresentable && (
-                    <Typography variant="caption" color="text.secondary">
+                    <Text variant="caption" color="muted">
                         <T>{"This filter uses shapes the visual builder cannot represent — edit the raw value so nothing gets lost."}</T>
-                    </Typography>
+                    </Text>
                 )}
                 <TextField
                     size="small"
@@ -208,9 +211,9 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
 
     return (
         <Box sx={{ my: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <Text variant="caption" color="muted">
                 <T>{settingsField.label}</T>
-            </Typography>
+            </Text>
             <Autocomplete<IEntity>
                 size="small"
                 options={entities}
@@ -224,10 +227,10 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
                 renderOption={(p, e) => (
                     <li {...p} key={String(e._hid)}>
                         <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                            <Typography variant="body2" noWrap>{e.label || e.name}</Typography>
-                            <Typography variant="caption" color="text.secondary" noWrap>
+                            <Text variant="body2" noWrap>{e.label || e.name}</Text>
+                            <Text variant="caption" color="muted" noWrap>
                                 {entityContentTypeOf(e, strictNameOf) ?? ''}
-                            </Typography>
+                            </Text>
                         </Box>
                     </li>
                 )}

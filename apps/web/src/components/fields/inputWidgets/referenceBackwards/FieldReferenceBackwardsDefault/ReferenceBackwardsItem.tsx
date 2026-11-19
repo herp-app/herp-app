@@ -1,6 +1,7 @@
 import type { IFieldReferenceBackwardsViewFormConfiguration, IReferenceBackwardsItem } from "./FieldReferenceBackwardsViewForm"
 import type { IFieldReferenceBackwards, IFieldWidget } from "herp-types";
-import { Box, IconButton, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box, IconButton } from "@mui/material";
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import DisplayLoader from "../../../../displays/DisplayLoader";
@@ -36,7 +37,7 @@ export default function ReferenceBackwardsItem(props: Props) {
         <Box sx={{flexGrow: 1 }}>
             <>
                 {widget && widget?.configuration?.display && item.values && <DisplayLoader displayId={ widget.configuration.display as string} values={item.values} />}
-                {!widget?.configuration?.display && <Typography>{item.name}</Typography>}
+                {!widget?.configuration?.display && <Text>{item.name}</Text>}
             </>
         </Box>
 

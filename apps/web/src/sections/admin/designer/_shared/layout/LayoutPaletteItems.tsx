@@ -1,4 +1,5 @@
-import { Stack, Typography } from '@mui/material';
+import { Stack } from '@mui/material';
+import { Text } from "herp-ui";
 import { PALETTE_ITEMS, PaletteItem, paletteItemKey } from '../../layouts/LayoutDesignerSidebar';
 
 /**
@@ -16,9 +17,9 @@ export function LayoutPaletteItems({ allowPageAreas = true }: { allowPageAreas?:
     const items = allowPageAreas ? PALETTE_ITEMS : PALETTE_ITEMS.filter((item) => item.type !== 'pageArea');
     return (
         <Stack spacing={0.5} sx={{ p: 1 }}>
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 Drag layout elements onto the canvas.
-            </Typography>
+            </Text>
             {items.map((item) => (
                 <PaletteItem key={paletteItemKey(item)} item={item} />
             ))}

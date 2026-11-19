@@ -1,6 +1,6 @@
 import type { IMenu, IView } from 'herp-types';
-import { Button } from "herp-ui";
-import { Box, Typography } from '@mui/material';
+import { Button, Text } from "herp-ui";
+import { Box } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useState } from 'react';
 import T from '../../../../../components/translation/Translation';
@@ -18,12 +18,12 @@ export function ViewMenuBlock({ view, viewMenu }: { view: IView; viewMenu: IMenu
 
     return (
         <Box>
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 <T>The navigation entry that opens this view. Actions attach as its children.</T>
-            </Typography>
+            </Text>
             {viewMenu ? (
                 <Box sx={{ mt: 1, p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
-                    <Typography variant="body2">{viewMenu.label}</Typography>
+                    <Text variant="body2">{viewMenu.label}</Text>
                 </Box>
             ) : (
                 <Button

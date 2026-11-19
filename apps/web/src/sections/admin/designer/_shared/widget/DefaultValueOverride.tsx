@@ -1,9 +1,11 @@
 import type { IField, IFieldsInputWidgetProps } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useContext, useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import FieldPreview from '../field/FieldPreview';
 import { FieldEditContext } from './WidgetChooser';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * Form-widget override for the `defaultValue` schema path.
@@ -34,9 +36,9 @@ function DefaultValueOverride(props: IFieldsInputWidgetProps<unknown>) {
 
     return (
         <Box sx={{ my: 1 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+            <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                 <T>{settingsField.label}</T>
-            </Typography>
+            </Text>
             <FieldPreview
                 field={fieldForPreview}
                 mode="input"

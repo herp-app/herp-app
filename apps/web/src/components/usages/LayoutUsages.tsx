@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai";
-import { Box, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box } from "@mui/material";
 import T from "../translation/Translation";
 import { getHid } from "../../utils/helper";
 import { displayStateAtom } from "../displays/DisplayContext";
@@ -17,7 +18,7 @@ export default function LayoutUsages({ title }: { title?: string }) {
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-            <Typography variant="subtitle2">{title || <T>Used in</T>}</Typography>
+            <Text variant="subtitle2">{title || <T>Used in</T>}</Text>
             <UsageList contentHid={hid} />
         </Box>
     );

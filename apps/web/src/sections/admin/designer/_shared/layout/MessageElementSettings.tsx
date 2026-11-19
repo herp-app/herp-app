@@ -1,10 +1,12 @@
 import type { IElementMessageVariant, ISchema, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
+import u from "../../../../../ui/layout/utils.module.css";
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 /** FieldStringIcon — the icon-name picker widget. */
@@ -89,7 +91,7 @@ export function MessageElementSettings({
 
     return (
         <Box sx={{ p: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Message Element</Typography>
+            <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Message Element</Text>
             <Form
                 hid={'messageElementSettings'}
                 name="messageElementSettings"

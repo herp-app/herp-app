@@ -1,9 +1,11 @@
 import type { IAppMigration } from "herp-types";
+import { Text } from "herp-ui";
 import { useState } from "react";
-import { Box, Chip, Collapse, List, ListItem, ListItemButton, Typography } from "@mui/material";
+import { Box, Chip, Collapse, List, ListItem, ListItemButton } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../../../components/translation/Translation";
 import { operationSummary } from "./reviewConfiguration";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The section of the install review with the migrations the app ships, as a tree: one node
@@ -22,7 +24,7 @@ function MigrationNode({ migration }: { migration: IAppMigration }) {
                     fontSize="small"
                     sx={{ mr: 0.5, transform: open ? "rotate(90deg)" : "none", transition: "transform 0.2s" }}
                 />
-                <Typography variant="body2" sx={{ flexGrow: 1 }}>{migration.label || migration.bundle}</Typography>
+                <Text className={u.grow} variant="body2">{migration.label || migration.bundle}</Text>
                 <Chip size="small" variant="outlined" label={operations.length} />
             </ListItemButton>
             <Collapse in={open}>
@@ -30,7 +32,7 @@ function MigrationNode({ migration }: { migration: IAppMigration }) {
                     {operations.map((operation, index) => (
                         <ListItem key={index} sx={{ display: "flex", gap: 1, py: 0.25, px: 0 }}>
                             <Chip size="small" variant="outlined" color="primary" label={operation.action} />
-                            <Typography variant="caption" color="text.secondary">{operationSummary(operation)}</Typography>
+                            <Text variant="caption" color="muted">{operationSummary(operation)}</Text>
                         </ListItem>
                     ))}
                 </List>
@@ -46,7 +48,7 @@ export default function ReviewMigrations({ migrations }: { migrations: Array<IAp
     }
     return (
         <Box>
-            <Typography variant="subtitle2" gutterBottom>{t("Following migrations")}</Typography>
+            <Text className={u.mb05} variant="subtitle2">{t("Following migrations")}</Text>
             <List dense disablePadding>
                 {migrations.map((migration, index) => <MigrationNode key={index} migration={migration} />)}
             </List>

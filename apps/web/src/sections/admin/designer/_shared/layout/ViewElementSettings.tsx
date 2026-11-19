@@ -1,5 +1,6 @@
 import type { IElementViewVariant, ISchema, IValues, IView } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -11,6 +12,7 @@ import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { action, contentId, contentValues, formValues, hostContext } from 'herp-context';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Settings panel of the `view` slot-element variant: the picked View and its settings. The
@@ -72,7 +74,7 @@ export function ViewElementSettings({
 
     return (
         <Box sx={{ p: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>View Element</Typography>
+            <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">View Element</Text>
             <ConfigContext provides={[formValues, contentValues, contentId, action, hostContext]}>
             <Form
                 hid={'viewElementSettings'}
@@ -96,7 +98,7 @@ export function ViewElementSettings({
             </ConfigContext>
             {value.viewReference && (
                 <Box sx={{ px: 1, mt: 2 }}>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Default filter</Typography>
+                    <Text className={u.mb1} variant="subtitle2">Default filter</Text>
                     <DefaultFilterSetting
                         contentType={contentType}
                         value={value.defaultFilter ?? ''}

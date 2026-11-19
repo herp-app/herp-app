@@ -1,8 +1,8 @@
 import type { IApp } from "herp-types";
-import { Alert } from "herp-ui";
+import { Alert, Text } from "herp-ui";
 import { useCallback, useMemo } from "react";
 import Axios from "axios";
-import { Stack, Typography } from "@mui/material";
+import { Stack } from "@mui/material";
 import Config from "../../../../../Config";
 import { Modal } from "../../../../../app/modal/Modal";
 import { useT } from "../../../../../components/translation/Translation";
@@ -63,9 +63,9 @@ export default function AppManageSidecars({
             onClose={close}
         >
             <Stack spacing={2} sx={{ p: 2 }}>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     {t("Choose which optional helper containers run next to this app. A required one always runs.")}
-                </Typography>
+                </Text>
 
                 {error && <Alert severity="error">{error}</Alert>}
                 {saved && <Alert severity="info">{t("Saved. The choice takes effect at the next redeploy.")}</Alert>}

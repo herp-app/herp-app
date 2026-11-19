@@ -1,6 +1,6 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation } from 'herp-types';
-import { Button } from "herp-ui";
-import { Box, List, ListItemButton, ListItemText, Typography } from '@mui/material';
+import { Button, Text } from "herp-ui";
+import { Box, List, ListItemButton, ListItemText } from '@mui/material';
 import CategoryIcon from '@mui/icons-material/Category';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import { useContext, useMemo, useState } from 'react';
@@ -11,6 +11,7 @@ import { useChange, useDesignerSave } from '../save/DesignerSave';
 import FieldEdit from '../field/FieldEdit';
 import { FieldEditContext } from '../widget/WidgetChooser';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * Button + dialog for editing a FieldMultiple's items: a fieldType picker
@@ -117,9 +118,9 @@ function ItemsChooserButton() {
                 >
                     <T>Select Item Field</T>
                     {currentTypeInfo && (
-                        <Typography component="span" variant="caption" sx={{ ml: 1, color: 'text.secondary' }}>
+                        <Text className={u.ml1} component="span" variant="caption" color="muted">
                             ({currentTypeInfo.label})
-                        </Typography>
+                        </Text>
                     )}
                 </Button>
             </Box>
@@ -162,9 +163,9 @@ function ItemsFieldTypePicker({
 
     return (
         <Box sx={{ my: 1 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+            <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                 <T>Items field type</T>
-            </Typography>
+            </Text>
             <Button
                 variant="outlined"
                 size="small"

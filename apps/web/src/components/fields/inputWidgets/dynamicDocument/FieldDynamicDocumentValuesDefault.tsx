@@ -1,7 +1,8 @@
 import type { FieldPath, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import type { IFieldDynamicDocumentValues } from 'herp-types';
 import { hidType, parseContentType, sortSchema } from 'herp-types';
-import { Box, FormHelperText, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, FormHelperText, IconButton, Tooltip } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -20,6 +21,7 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import { isFieldInputDisabled } from '../../FieldUtils';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Default input widget of a dynamic-document values field: renders the attributes the source
@@ -409,30 +411,30 @@ function FieldDynamicDocumentValuesDefault(
             >
 
                 {!sourceHid && (
-                    <Typography variant="body2" sx={{ py: 1, color: 'text.secondary' }}>
+                    <Text className={u.py1} variant="body2" color="muted">
                         {widget?.configuration?.emptyHint || <T>Select the referenced record first.</T>}
-                    </Typography>
+                    </Text>
                 )}
 
                 {/* A reference value that yields no resolvable hid is a
                     configuration or data problem, not an empty definition. */}
                 {sourceHid && !schemaUrl && (
-                    <Typography variant="body2" color="error" sx={{ py: 1 }}>
+                    <Text className={u.py1} variant="body2" color="error">
                         <T>The reference value could not be read, so no fields can be resolved.</T>
-                    </Typography>
+                    </Text>
                 )}
 
                 {schemaUrl && !schema && (
                     isError && !resolved
                         ? (
-                            <Typography variant="body2" color="error" sx={{ py: 1 }}>
+                            <Text className={u.py1} variant="body2" color="error">
                                 <T>The field definitions could not be loaded.</T>
-                            </Typography>
+                            </Text>
                         )
                         : (
-                            <Typography variant="body2" sx={{ py: 1, color: 'text.secondary' }}>
+                            <Text className={u.py1} variant="body2" color="muted">
                                 {isFetching ? <T>Loading…</T> : <T>The referenced record defines no fields yet.</T>}
-                            </Typography>
+                            </Text>
                         )
                 )}
 

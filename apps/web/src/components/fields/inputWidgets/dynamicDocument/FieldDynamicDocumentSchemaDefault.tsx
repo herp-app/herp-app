@@ -1,8 +1,9 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import type { IFieldDynamicDocumentSchema } from 'herp-types';
 import { hidType, parseContentType, sortedSchemaEntries } from 'herp-types';
 import type { IEntryRow } from './entryModel';
-import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -25,6 +26,7 @@ import { useSystemLogMessage } from '../../../systemLogMessages/SystemLogMessage
 import { clientMessage } from '../../../systemLogMessages/utils';
 import { isFieldInputDisabled } from '../../FieldUtils';
 import { ReadOnlyField } from '../../../forms/readOnlyFields';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Default input widget of a dynamic-document schema field: edits the record's own attribute
@@ -310,30 +312,30 @@ function FieldDynamicDocumentSchemaDefault(
     const pane = (() => {
         if (!selectedRow) {
             return (
-                <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
+                <Text className={u.p2} variant="body2" color="muted">
                     <T>Select a field to edit its settings.</T>
-                </Typography>
+                </Text>
             );
         }
         if (typesError) {
             return (
-                <Typography variant="body2" color="error" sx={{ p: 2 }}>
+                <Text className={u.p2} variant="body2" color="error">
                     <T>The field types could not be loaded, so the settings cannot be edited right now.</T>
-                </Typography>
+                </Text>
             );
         }
         if (allTypes.length === 0 && typesFetching) {
             return (
-                <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
+                <Text className={u.p2} variant="body2" color="muted">
                     <T>Loading…</T>
-                </Typography>
+                </Text>
             );
         }
         if (UNSUPPORTED_TYPES.includes(String(selectedRow.entry.fieldType)) || !selectedTypeKnown) {
             return (
-                <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
+                <Text className={u.p2} variant="body2" color="muted">
                     <T>This entry cannot be edited here yet — its type has no settings editor in this manager.</T>
-                </Typography>
+                </Text>
             );
         }
         return (
@@ -411,9 +413,9 @@ function FieldDynamicDocumentSchemaDefault(
                     </List>
 
                     {rows.length === 0 && (
-                        <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
+                        <Text className={u.p2} variant="body2" color="muted">
                             {widget?.configuration?.emptyHint || <T>No fields defined yet.</T>}
-                        </Typography>
+                        </Text>
                     )}
 
                     <Divider />

@@ -1,7 +1,8 @@
 import type { ConnectionLineComponentProps } from 'reactflow';
+import { Text } from "herp-ui";
 import { useEffect, useRef, useState } from 'react';
 import { getBezierPath } from 'reactflow';
-import { Box, Icon, Typography, useTheme } from '@mui/material';
+import { Box, Icon, useTheme } from '@mui/material';
 import T from '../../../../../components/translation/Translation';
 
 /** What dropping the in-flight connection right now would do — reported to
@@ -119,7 +120,7 @@ export default function ConnectionLine({
                         }}
                     >
                         <Icon>add</Icon>
-                        <Typography><T>Add node</T></Typography>
+                        <Text><T>Add node</T></Text>
                     </Box>
                 </foreignObject>
             )}

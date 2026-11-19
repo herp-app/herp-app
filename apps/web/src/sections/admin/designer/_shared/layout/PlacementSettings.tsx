@@ -1,5 +1,6 @@
 import type { IEntity, ILayoutSlotElement } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
 import { placedElementKind, type PlacedField } from './placedField';
@@ -11,6 +12,7 @@ import { isHidOrTempId } from '../../../../../utils/helper';
 import useBundleDirectory from '../../../../../utils/useBundleDirectory';
 import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import T from '../../../../../components/translation/Translation';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Right-sidebar settings of a non-field placement: the per-variant panel plus the shared
@@ -95,7 +97,7 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
     if (!placement) {
         return (
             <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
-                <Typography variant="body2">Placement not found.</Typography>
+                <Text variant="body2">Placement not found.</Text>
             </Box>
         );
     }
@@ -110,18 +112,18 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
         <Box key={placementId} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {settings ?? (
                 <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
-                    <Typography variant="body2">
+                    <Text variant="body2">
                         Placement has no editable settings for kind <code>{kind ?? '(empty)'}</code>.
-                    </Typography>
+                    </Text>
                 </Box>
             )}
 
             {contentType && (
                 <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
-                    <Typography variant="subtitle2" sx={{ px: 1 }}><T>Visibility</T></Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ px: 1, pb: 0.5, display: 'block' }}>
+                    <Text className={u.px1} variant="subtitle2"><T>Visibility</T></Text>
+                    <Text className={`${u.px1} ${u.pb05} ${u.block}`} variant="caption" color="muted">
                         <T>Show this element only when the condition matches. Leave empty to always show.</T>
-                    </Typography>
+                    </Text>
                     <DefaultFilterSetting
                         contentType={contentType}
                         value={placement.condition?.filter ?? ''}

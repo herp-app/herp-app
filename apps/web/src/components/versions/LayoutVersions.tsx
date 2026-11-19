@@ -1,7 +1,8 @@
 import type { IValues } from "herp-types";
+import { Text } from "herp-ui";
 import { useMemo } from "react";
 import { useAtomValue } from "jotai";
-import { Box, IconButton, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Tooltip } from "@mui/material";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import T from "../translation/Translation";
@@ -9,6 +10,7 @@ import useConfiguration from "../../utils/useConfiguration";
 import { getHid } from "../../utils/helper";
 import { displayStateAtom } from "../displays/DisplayContext";
 import { assetVersionBlobUrl } from "../assets/assetUtils";
+import u from "../../ui/layout/utils.module.css";
 
 interface IVersionRow extends IValues {
     _hid: string;
@@ -49,9 +51,9 @@ export default function LayoutVersions({ title }: { title?: string }) {
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-            <Typography variant="subtitle2">{title || <T>Versions</T>}</Typography>
+            <Text variant="subtitle2">{title || <T>Versions</T>}</Text>
             {rows.length === 0 && (
-                <Typography variant="caption" color="text.secondary"><T>No versions yet</T></Typography>
+                <Text variant="caption" color="muted"><T>No versions yet</T></Text>
             )}
             {rows.map((version) => {
                 const author = authorName(version.createdBy);
@@ -61,10 +63,10 @@ export default function LayoutVersions({ title }: { title?: string }) {
                     <Box key={getHid(version)} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <HistoryIcon fontSize="small" sx={{ color: "text.secondary" }} />
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="caption" display="block" noWrap>
+                            <Text className={u.block} variant="caption" noWrap>
                                 {when}{author ? ` · ${author}` : ""}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">{version.action}</Typography>
+                            </Text>
+                            <Text variant="caption" color="muted">{version.action}</Text>
                         </Box>
                         {canDownload && (
                             <Tooltip title={<T>Download this version</T>}>

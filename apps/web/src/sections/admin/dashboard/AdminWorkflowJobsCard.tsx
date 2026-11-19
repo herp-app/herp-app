@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Box, Typography } from "@mui/material";
-import { StatusChip } from "herp-ui";
+import { Box } from "@mui/material";
+import { StatusChip, Text } from "herp-ui";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
 
@@ -44,7 +44,7 @@ export default function AdminWorkflowJobsCard() {
                             {failedJobs.map((job) => (
                                 <Box key={job._id} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
                                     <StatusDot color="var(--herp-color-error)" />
-                                    <Typography variant="body2" noWrap>{job.workflowName || job._id}</Typography>
+                                    <Text variant="body2" noWrap>{job.workflowName || job._id}</Text>
                                 </Box>
                             ))}
                         </Box>

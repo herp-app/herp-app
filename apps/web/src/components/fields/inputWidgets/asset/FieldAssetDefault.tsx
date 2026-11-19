@@ -1,12 +1,11 @@
 import type { IAssetType, IFieldAsset, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
-import { LinearProgress } from "herp-ui";
+import { LinearProgress, Text } from "herp-ui";
 import { useCallback, useRef, useState } from "react";
 import {
     Box,
     FormHelperText,
     IconButton,
     Tooltip,
-    Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
@@ -122,7 +121,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
                         }}
                     >
                         <UploadFileOutlinedIcon />
-                        <Typography variant="caption"><T>Upload</T></Typography>
+                        <Text variant="caption"><T>Upload</T></Text>
                     </Box>
                 )}
                 {!hid && !disabled && (
@@ -145,7 +144,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
                             }}
                         >
                             <LinkIcon />
-                            <Typography variant="caption"><T>Link</T></Typography>
+                            <Text variant="caption"><T>Link</T></Text>
                         </Box>
                     </Tooltip>
                 )}
@@ -153,7 +152,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
 
             {uploadProgress && (
                 <Box sx={{ mt: 1 }}>
-                    <Typography variant="caption">{uploadProgress.name}</Typography>
+                    <Text variant="caption">{uploadProgress.name}</Text>
                     <LinearProgress variant="determinate" value={uploadProgress.percent} />
                 </Box>
             )}

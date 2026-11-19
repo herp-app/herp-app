@@ -1,10 +1,11 @@
 import type { ISavedViewFilter } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
-import { Box, TextField, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton, Text } from "herp-ui";
+import { Box, TextField, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import T from '../../../../components/translation/Translation';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * Author-defined reusable view filters (`IView.predefinedFilters`). Each row is
@@ -31,9 +32,9 @@ export function PredefinedFiltersSetting({ contentType, value, onChange }: {
 
     return (
         <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+            <Text className={`${u.block} ${u.mb1}`} variant="caption" color="muted">
                 <T>Reusable filters shown in the filter bar's saved-filter menu (not user-deletable). Values may reference the context, e.g. the current user.</T>
-            </Typography>
+            </Text>
 
             {filters.map((f, i) => (
                 <Box key={`${i}-${filters.length}`} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1, mb: 1 }}>

@@ -1,9 +1,10 @@
 import type { IBulkOperationRun } from "herp-types";
-import { Alert, CircularProgress, LinearProgress } from "herp-ui";
+import { Alert, CircularProgress, LinearProgress, Text } from "herp-ui";
 import { useEffect, useRef } from "react";
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import { useSharedDocument } from "../../utils/useSharedDocument";
 import { useT } from "../translation/Translation";
+import u from "../../ui/layout/utils.module.css";
 
 type Props = {
     runId: string;
@@ -34,7 +35,7 @@ export default function BulkOperationProgress({ runId, onFinished }: Props) {
     if (!document?.status) {
         return <Stack alignItems="center" spacing={2} sx={{ py: 3 }}>
             <CircularProgress />
-            <Typography>{t("Starting…")}</Typography>
+            <Text>{t("Starting…")}</Text>
         </Stack>;
     }
 
@@ -46,12 +47,12 @@ export default function BulkOperationProgress({ runId, onFinished }: Props) {
     return <Stack spacing={2}>
         <Box>
             <LinearProgress variant="determinate" value={percent} color={failed > 0 ? "warning" : "primary"} />
-            <Typography variant="body2" sx={{ mt: 1 }}>
+            <Text className={u.mt1} variant="body2">
                 {deleting
                     ? t("$done of $total entries deleted", { "$done": done, "$total": total })
                     : t("$done of $total entries changed", { "$done": done, "$total": total })}
                 {failed > 0 ? ` · ${t("$failed failed", { "$failed": failed })}` : ""}
-            </Typography>
+            </Text>
         </Box>
 
         {status === "done" && failed === 0 && <Alert severity="success">{deleting ? t("All entries were deleted.") : t("All entries were changed.")}</Alert>}
@@ -65,7 +66,7 @@ export default function BulkOperationProgress({ runId, onFinished }: Props) {
         {errors.length > 0 && <Box sx={{ maxHeight: 240, overflow: "auto" }}>
             <Box component="ul" sx={{ m: 0, pl: 2 }}>
                 {errors.map(error => <li key={error.hid}>
-                    <Typography variant="caption">{error.hid}{error.field ? ` · ${error.field}` : ""}: {t(error.message)}</Typography>
+                    <Text variant="caption">{error.hid}{error.field ? ` · ${error.field}` : ""}: {t(error.message)}</Text>
                 </li>)}
             </Box>
         </Box>}

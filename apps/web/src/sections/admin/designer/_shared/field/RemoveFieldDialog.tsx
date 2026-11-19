@@ -1,8 +1,7 @@
 import type { IValues } from "herp-types";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
 import type { ResourceType } from "../save/references";
 import { useState } from "react";
-import { Typography } from "@mui/material";
 import Axios from "axios";
 import Config from "../../../../../Config";
 import { useT } from "../../../../../components/translation/Translation";
@@ -71,9 +70,9 @@ function RemoveFieldDialogInner({ parentType, parentHid, parentValues, fieldKey,
     return <>
         <DialogTitle>{t("Remove field")}</DialogTitle>
         <DialogContent dividers>
-            <Typography variant="body2">
+            <Text variant="body2">
                 {t("Remove")} „{fieldLabel ?? fieldKey}"? {t("Existing records keep their stored value; new records lose this field.")}
-            </Typography>
+            </Text>
         </DialogContent>
         <DialogActions>
             <Button onClick={onClose}>{t("Cancel")}</Button>

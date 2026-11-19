@@ -1,10 +1,10 @@
 import type { ISchema, IValues } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
+import { Button, IconButton, Text } from "herp-ui";
 import type { Node } from 'reactflow';
 import type { ConditionFieldOption } from '../nodeOutputSchemas';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Form from '../../../../../components/forms/Form';
@@ -127,9 +127,9 @@ export default function WorkflowSwitchCasesEditor({ node }: { node: Node<Workflo
     }, [cases, writeCases]);
 
     return <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {cases.length === 0 && <Typography variant="body2" color="text.secondary">
+        {cases.length === 0 && <Text variant="body2" color="muted">
             <T>No cases yet — every job continues on the default branch.</T>
-        </Typography>}
+        </Text>}
 
         {cases.map((switchCase, index) => (
             <SwitchCaseRow

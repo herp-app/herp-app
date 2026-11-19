@@ -1,7 +1,7 @@
 import type { IApp } from "herp-types";
-import { Button } from "herp-ui";
+import { Button, Text } from "herp-ui";
 import { useCallback, useState } from "react";
-import { Box, Divider, Tooltip, Typography } from "@mui/material";
+import { Box, Divider, Tooltip } from "@mui/material";
 import PublicIcon from "@mui/icons-material/Public";
 import T, { useT } from "../../../../../components/translation/Translation";
 import AppManagePublicApi from "./AppManagePublicApi";
@@ -25,8 +25,8 @@ export default function LifecyclePublicApi({ app, onChanged }: {
         <>
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
                 <Box>
-                    <Typography variant="body2" color="text.secondary"><T>Public API</T></Typography>
-                    <Typography variant="body2">/{app.publicApiPrefix}</Typography>
+                    <Text variant="body2" color="muted"><T>Public API</T></Text>
+                    <Text variant="body2">/{app.publicApiPrefix}</Text>
                 </Box>
                 <Tooltip title={<T>herp Cloud reaches this app's api under this prefix. Move it to another one, or take the public api away.</T>}>
                     <span>

@@ -1,11 +1,13 @@
 import type { IMenu, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import { useCallback, useEffect, useRef } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import type { FormActionRef, FormError } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Menu designer sidebar that edits the selected menu.
@@ -79,9 +81,9 @@ export default function MenuDesignerSidebarMenuEdit() {
 
     return (
         <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+            <Text className={u.mb1} variant="subtitle2">
                 <T>Menu Item Settings</T>
-            </Typography>
+            </Text>
             <Form
                 key={getHid(menu._hid)}
                 schema={schemaForForm}

@@ -1,5 +1,6 @@
 import type { IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get } from 'lodash';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -321,9 +322,9 @@ export function DisplayDesignerInner({
     if (!chosenLayout) {
         return (
             <Box sx={{ p: 4 }}>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     Display has no main layout to edit.
-                </Typography>
+                </Text>
             </Box>
         );
     }
