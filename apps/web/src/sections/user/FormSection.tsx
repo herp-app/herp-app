@@ -11,8 +11,7 @@ import SectionHeader from "../../ui/section/SectionHeader";
 import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
 import { useRef } from "react";
-import { Alert, AlertTitle } from "@mui/material";
-import { Button, Icon, Tooltip } from "herp-ui";
+import { Alert, AlertTitle, Button, Icon, Tooltip } from "herp-ui";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useOwnDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
@@ -34,6 +33,7 @@ import { recordCapabilities, useReadOnlyFields } from "../../components/forms/re
 import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
 import { useEmbeddedSection } from "../../ui/section/EmbeddedSection";
 import { refetchSettled } from "../../utils/refetchSettled";
+import outer from "../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The form page of a menu: create or edit a record with the form's layout, save, "Save &
@@ -329,7 +329,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             {/* DISPLAY FORM */}
             {configuration && contentPath && ((contentId && loadedValues) || contentId === undefined) && <PageAreaTargetProvider value={pageTargets}><div>
                     {updateForbidden && (
-                        <Alert severity="info" sx={{ mb: 2 }}>{readonlyReason}</Alert>
+                        <Alert severity="info" className={outer.mb2}>{readonlyReason}</Alert>
                     )}
                     {/* A native disabled fieldset switches off every form control
                         inside it, so the whole form goes read-only without touching

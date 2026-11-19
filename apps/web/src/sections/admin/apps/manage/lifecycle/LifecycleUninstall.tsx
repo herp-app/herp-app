@@ -1,8 +1,16 @@
 import type { IApp } from "herp-types";
+import { Alert } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import {
-    Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Tooltip,
+    Box,
+    Button,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogContentText,
+    DialogTitle,
+    Tooltip,
 } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -13,6 +21,7 @@ import { getHid } from "../../../../../utils/helper";
 import AppInstallProgress from "../../wizards/AppInstallProgress";
 import { messageOf } from "../../shared/appErrors";
 import useUninstallRun from "./useUninstallRun";
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The last button of the lifecycle card. An installed app gets "Uninstall app", with a
@@ -100,10 +109,10 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
                     <AppInstallProgress appId={appId} since={uninstallRun.runSince} placeholder={t("Uninstalling…")} />
 
                     {!uninstallRun.running && uninstallRun.error && (
-                        <Alert severity="error" sx={{ mt: 2 }}>{uninstallRun.error}</Alert>
+                        <Alert severity="error" className={outer.mt2}>{uninstallRun.error}</Alert>
                     )}
                     {!uninstallRun.running && uninstallRun.done && (
-                        <Alert severity="success" sx={{ mt: 2 }}>
+                        <Alert severity="success" className={outer.mt2}>
                             {t("The app was uninstalled. Its record stays in the list, ready for a reinstall.")}
                         </Alert>
                     )}

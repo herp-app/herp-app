@@ -1,8 +1,8 @@
 import type { ISchema, IValues } from "herp-types";
-import { CircularProgress } from "herp-ui";
+import { Alert, CircularProgress } from "herp-ui";
 import { useEffect, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
@@ -14,6 +14,7 @@ import { Modal } from "../../../../app/modal/Modal";
 import { useT } from "../../../../components/translation/Translation";
 import { messageOf } from "../shared/appErrors";
 import { APP_FORM_BUNDLE } from "../shared/appFormBundle";
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The dialog that adds an app herp runs itself (a managed app). The operator enters the image
@@ -183,7 +184,7 @@ export default function AppAddManaged({ onAdded }: { onAdded?: () => void }) {
                 <Box sx={{ p: 2 }}>
                     {phase === "form" && (
                         <>
-                            {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                            {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
                             <Form
                                 key={formKey}
                                 hid={ADD_FORM_HID}

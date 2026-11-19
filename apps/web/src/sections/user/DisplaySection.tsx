@@ -1,4 +1,5 @@
 import type { IDisplay, ISchema, IValues } from "herp-types";
+import { Alert, AlertTitle } from "herp-ui";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
@@ -12,7 +13,6 @@ import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguratio
 import Display from "../../components/displays/Display";
 import HeaderActions from "../../components/menus/HeaderActions";
 import ShowEmptyFieldsToggle from "../../components/displays/ShowEmptyFieldsToggle";
-import { Alert, AlertTitle } from "@mui/material";
 import { useEffect } from "react";
 import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
 

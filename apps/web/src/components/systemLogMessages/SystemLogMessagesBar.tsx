@@ -1,10 +1,11 @@
-import { Snackbar, Alert, AlertTitle, IconButton, Slide, Button, Stack } from '@mui/material';
+import { Snackbar, Slide, Button, Stack } from '@mui/material';
+import { Alert, AlertTitle } from "herp-ui";
 import type { SlideProps } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import { useEffect, useCallback, useRef } from 'react';
 import { useSystemLogMessagesState, useSystemLogMessage } from './SystemLogMessagesContext';
 import type { SystemLogMessageEntry } from './SystemLogMessagesContext';
 import { Box } from '@mui/system';
+import styles from './SystemLogMessagesBar.module.css';
 
 const AUTO_DISMISS_MS = 10000;
 
@@ -54,14 +55,10 @@ function SystemLogMessageToast({ entry }: { entry: SystemLogMessageEntry }) {
     }, [handleClose, entry.requireAck]);
 
     return (
+        <div className={styles.toast}>
         <Alert
             severity={variantToSeverity(entry.variant)}
-            sx={{ mb: 1, minWidth: 300, maxWidth: 500 }}
-            action={
-                <IconButton size="small" color="inherit" onClick={handleClose}>
-                    <CloseIcon fontSize="small" />
-                </IconButton>
-            }
+            onClose={handleClose}
         >
             <AlertTitle>{entry.title ?? variantToTitle(entry.variant)}</AlertTitle>
             {/* Not run through t(): producers translate at addMessage time (client) or the
@@ -84,6 +81,7 @@ function SystemLogMessageToast({ entry }: { entry: SystemLogMessageEntry }) {
                 </Stack>
             )}
         </Alert>
+        </div>
     );
 }
 

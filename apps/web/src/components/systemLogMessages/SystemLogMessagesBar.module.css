@@ -1,0 +1,14 @@
+/**
+ * @file A system message toast: the herp-ui Alert on the page ground with corners and a shadow, so it
+ * stays readable above the page (the dark theme's alert tint is translucent), 300–500px wide, 8px
+ * between toasts.
+ */
+.toast {
+    min-width: calc(37.5 * var(--herp-space-1));
+    max-width: calc(62.5 * var(--herp-space-1));
+    margin-bottom: var(--herp-space-1);
+    overflow: hidden;
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    box-shadow: var(--herp-elevation-4);
+}

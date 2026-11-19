@@ -1,7 +1,8 @@
 import type { IApp } from "herp-types";
+import { Alert } from "herp-ui";
 import { useCallback, useMemo } from "react";
 import Axios from "axios";
-import { Alert, Stack, Typography } from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import Config from "../../../../../Config";
 import { Modal } from "../../../../../app/modal/Modal";
 import { useT } from "../../../../../components/translation/Translation";

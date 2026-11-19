@@ -1,8 +1,9 @@
 import type { IApp, ISchema, IValues } from "herp-types";
+import { Alert } from "herp-ui";
 import type { FormActionRef } from "../../../../../components/forms/FormAction";
 import { useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import Config from "../../../../../Config";
 import Form from "../../../../../components/forms/Form";
@@ -12,6 +13,7 @@ import generateTemporaryHid from "../../../../../utils/generateTemporaryHid";
 import { getHid } from "../../../../../utils/helper";
 import { messageOf } from "../../shared/appErrors";
 import { APP_FORM_BUNDLE } from "../../shared/appFormBundle";
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The operator's word on an app's public api after its install review granted it: the prefix
@@ -98,7 +100,7 @@ export default function AppManagePublicApi({
                     {t("herp Cloud reaches this app's api under its prefix: https://<slug>.cloud.herp.app/<prefix>/… Callers need an api key with cloud access.")}
                 </Typography>
 
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
 
                 <Form
                     hid={PUBLIC_API_FORM_HID}

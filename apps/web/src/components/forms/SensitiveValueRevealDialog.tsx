@@ -1,12 +1,14 @@
 import type { ISchema, IValues } from "herp-types";
+import { Alert } from "herp-ui";
 import { REVEAL_ONCE_KEY, hidHex } from "herp-types";
-import { Alert, Box, IconButton, TextField, Tooltip } from "@mui/material";
+import { Box, IconButton, TextField, Tooltip } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CheckIcon from "@mui/icons-material/Check";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Modal } from "../../app/modal/Modal";
 import { useT } from "../translation/Translation";
 import { getHid } from "../../utils/helper";
+import outer from "../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Dialog that shows reveal-once values (e.g. a freshly issued api key) a single time after the
@@ -118,7 +120,7 @@ export default function SensitiveValueRevealDialog({ open, title, values, onClos
         canClose={onlyDoneCloses}
     >
         <Box sx={{ p: 2 }}>
-            <Alert severity="warning" sx={{ mb: 2 }}>
+            <Alert severity="warning" className={outer.mb2}>
                 {t("Copy this now — it cannot be shown again.")}
             </Alert>
             {values.map((entry, index) => <RevealedValue key={`${index}:${entry.label}`} entry={entry} />)}

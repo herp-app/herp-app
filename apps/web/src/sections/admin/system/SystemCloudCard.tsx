@@ -1,4 +1,5 @@
 import type { ChipProps } from "@mui/material";
+import { Alert } from "herp-ui";
 import type {
     CloudConnectEntitlementState, CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectClaimRequest,
     ICloudConnectStatus, ICloudConnectTunnelRequest, ISchema, IValues,
@@ -12,8 +13,21 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-    Alert, Box, Button, Card, CardContent, CardHeader, Chip, Dialog, DialogActions, DialogContent,
-    DialogContentText, DialogTitle, Divider, Skeleton, Tooltip, Typography,
+    Box,
+    Button,
+    Card,
+    CardContent,
+    CardHeader,
+    Chip,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogContentText,
+    DialogTitle,
+    Divider,
+    Skeleton,
+    Tooltip,
+    Typography,
 } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import CloudOffIcon from "@mui/icons-material/CloudOff";
@@ -38,6 +52,7 @@ import {
     CLOUD_PUBLIC_DOMAIN, CLOUD_STATUS_QUERY, cloudCardActionsOf, cloudPairingStateOf, cloudStatusOf,
     cloudStatusRefetchInterval, suggestedInstanceName,
 } from "./cloudConnectStatus";
+import outer from "../../../ui/spacing/outerSpacing.module.css";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -456,7 +471,7 @@ const SystemCloudCard = () => {
                 )}
 
                 {failure && (
-                    <Alert severity="error" onClose={() => setFailure(undefined)} sx={{ mt: 2 }}>
+                    <Alert severity="error" onClose={() => setFailure(undefined)} className={outer.mt2}>
                         {failure}
                     </Alert>
                 )}

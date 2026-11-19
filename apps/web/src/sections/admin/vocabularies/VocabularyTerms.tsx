@@ -1,7 +1,8 @@
 import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
+import { Alert } from "herp-ui";
 import type { IVocabularySummary } from "./VocabulariesSection";
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Paper, Stack, Typography } from "@mui/material";
+import { Paper, Stack, Typography } from "@mui/material";
 import Axios from "axios";
 import Form from "../../../components/forms/Form";
 import Config from "../../../Config";

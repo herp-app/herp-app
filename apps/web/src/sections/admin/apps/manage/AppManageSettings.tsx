@@ -1,14 +1,16 @@
 import type { IApp, IAppSettingsUpdate, IAppSettingsView, IValues } from "herp-types";
+import { Alert } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Card, CardContent, CardHeader } from "@mui/material";
+import { Card, CardContent, CardHeader } from "@mui/material";
 import Config from "../../../../Config";
 import Form from "../../../../components/forms/Form";
 import { useT } from "../../../../components/translation/Translation";
 import { getHid } from "../../../../utils/helper";
 import { QUIET_FORBIDDEN } from "../../../../utils/quietStatuses";
 import { serverErrorMessage } from "../../../../utils/serverErrorMessage";
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The settings card of an app's page, mounted for an app that declares settings: the settings
@@ -58,12 +60,12 @@ export default function AppManageSettings({ app }: { app: IApp }) {
             />
             <CardContent>
                 {view.error && (
-                    <Alert severity="error" sx={{ mb: 2 }}>
+                    <Alert severity="error" className={outer.mb2}>
                         {t("The stored settings do not fit the schema. The app gets none until they are saved again:")} {view.error}
                     </Alert>
                 )}
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-                {saved && <Alert severity="success" sx={{ mb: 2 }}>{t("Saved.")}</Alert>}
+                {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
+                {saved && <Alert severity="success" className={outer.mb2}>{t("Saved.")}</Alert>}
                 {/* A new answer of the server is a new form: it starts from the values read. */}
                 <Form
                     key={dataUpdatedAt}

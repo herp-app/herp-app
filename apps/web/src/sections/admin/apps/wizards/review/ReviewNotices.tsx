@@ -1,4 +1,5 @@
-import { Alert, Box, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
+import { Alert } from "herp-ui";
 import { useT } from "../../../../../components/translation/Translation";
 
 /**

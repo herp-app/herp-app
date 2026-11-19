@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { CircularProgress } from "herp-ui";
+import { Alert, CircularProgress } from "herp-ui";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import {
-    Alert,
     Box,
     Button,
     Card,

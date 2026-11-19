@@ -1,6 +1,7 @@
 import type { BulkOperationAction, IBulkDryRunResult, IBulkFieldOperation, IValues, IView } from "herp-types";
+import { Alert } from "herp-ui";
 import type { ViewColumnComponent, ViewColumnComponentProps } from "../views/table/viewColumnComponents";
-import { Alert, Box, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import { useMemo } from "react";
 import FieldDisplay from "../fields/FieldDisplay";
 import T, { useT } from "../translation/Translation";

@@ -1,9 +1,9 @@
 import type { FormActionRef } from "../components/forms/FormAction";
-import { CircularProgress } from "herp-ui";
+import { Alert, CircularProgress } from "herp-ui";
 import type { ISchema } from "herp-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, Paper, Step, StepLabel, Stepper, Typography } from "@mui/material";
+import { Box, Button, Paper, Step, StepLabel, Stepper, Typography } from "@mui/material";
 import Config from "../Config";
 import Form from "../components/forms/Form";
 import generateTemporaryHid from "../utils/generateTemporaryHid";
@@ -11,6 +11,7 @@ import logo from "../assets/logo-wt.svg";
 import { FormValidationModes } from "herp-types";
 import { TranslationLoader, TranslationProvider, useT } from "../components/translation/Translation";
 import { DataContextProvider } from "../app/dataContext/DataContext";
+import outer from "../ui/spacing/outerSpacing.module.css";
 
 type InstallStatus = "checking" | "needs-install" | "installed-during-flow" | "already-installed";
 
@@ -143,7 +144,7 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
     if (success) {
         return (
             <>
-                <Alert severity="success" sx={{ mb: 2 }}>
+                <Alert severity="success" className={outer.mb2}>
                     {t("Installation completed. Please sign in to continue.")}
                 </Alert>
                 <Button variant="contained" href="/" fullWidth>
@@ -184,7 +185,7 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
                 <Step><StepLabel>{t("Organization")}</StepLabel></Step>
             </Stepper>
 
-            {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+            {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
 
             {step === 0 ? (
                 <>
@@ -279,7 +280,7 @@ export default function InstallSection() {
         return (
             <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh" }}>
                 <Paper sx={{ p: 4, maxWidth: 480, width: "100%" }}>
-                    <Alert severity="info" sx={{ mb: 2 }}>The system is already installed.</Alert>
+                    <Alert severity="info" className={outer.mb2}>The system is already installed.</Alert>
                     <Button variant="contained" href="/" fullWidth>Go to herp</Button>
                 </Paper>
             </Box>
@@ -297,7 +298,7 @@ export default function InstallSection() {
                             {/* herp logo above the card, outside it, at half the card's width. */}
                             <Box component="img" src={logo} alt="herp" sx={{ width: "50%", height: "auto" }} />
                             <Paper sx={{ p: 4, width: "100%" }}>
-                                {topError && <Alert severity="warning" sx={{ mb: 2 }}>{topError}</Alert>}
+                                {topError && <Alert severity="warning" className={outer.mb2}>{topError}</Alert>}
                                 <InstallWizard onLanguageChange={setCountryCode} countryCode={countryCode} />
                             </Paper>
                         </Box>

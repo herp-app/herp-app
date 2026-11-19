@@ -1,5 +1,6 @@
 import type { IWorkflowJobRecord, IWorkflowNodeRun } from '../workflowTypes';
-import { Alert, Box, Button, Chip, Divider, Typography } from '@mui/material';
+import { Alert } from "herp-ui";
+import { Box, Button, Chip, Divider, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import T from '../../../../../components/translation/Translation';
 import { useWorkflowDesignerActions, useWorkflowSelectedNode } from '../WorkflowDesignerContext';
@@ -7,6 +8,7 @@ import { useWorkflowTrace } from './WorkflowTraceContext';
 import type { LeftoversCause } from './workflowTrace';
 import { RUN_STATUS_COLOR, formatDurationMs, hasUnresolvedLeftovers, jobLeftovers, runDurationMs } from './workflowTrace';
 import ResolveJobButton from './ResolveJobButton';
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Sidebar of the workflow designer's trace mode: the job summary (with the notice and
@@ -73,7 +75,7 @@ function NodeRunDetails({ run }: { run: IWorkflowNodeRun }) {
 function LeftoversNotice({ job, onResolved }: { job: IWorkflowJobRecord; onResolved: () => void }) {
     if (hasUnresolvedLeftovers(job)) {
         const leftovers = jobLeftovers(job);
-        return <Alert severity="warning" sx={{ mt: 1 }}>
+        return <Alert severity="warning" className={outer.mt1}>
             <T>{LEFTOVERS_NOTICE[leftovers.cause]}</T>
             {leftovers.items.map((item, index) => (
                 <Typography key={index} variant="caption" component="div">

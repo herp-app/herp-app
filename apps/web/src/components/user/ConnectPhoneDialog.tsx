@@ -1,15 +1,17 @@
 import type { IPairingStatus, IPairingTokenRequest, IPairingTokenResponse, ISchema, IValues } from "herp-types";
+import { Alert } from "herp-ui";
 import type { FormActionRef } from "../forms/FormAction";
 import type { IFormOverrides } from "../forms/FormInterfaces";
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Skeleton, Typography } from "@mui/material";
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Skeleton, Typography } from "@mui/material";
 import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
 import Form from "../forms/Form";
 import T from "../translation/Translation";
 import generateTemporaryHid from "../../utils/generateTemporaryHid";
 import { buildConnectionString, checkConnection } from "./connectionString";
+import outer from "../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file "Connect phone" dialog: re-enter the password, mint a one-time pairing token, show it with
@@ -248,7 +250,7 @@ export default function ConnectPhoneDialog(props: Props) {
                             onSubmit={mint}
                         />
                     </Box>
-                    {error && <Alert severity="error" sx={{ mt: 1 }}><T>{error}</T></Alert>}
+                    {error && <Alert severity="error" className={outer.mt1}><T>{error}</T></Alert>}
                 </>}
 
                 {step.kind === "code" && (
@@ -273,7 +275,7 @@ export default function ConnectPhoneDialog(props: Props) {
                             <T replace={{ "%seconds%": remaining }}>The code expires in %seconds% s.</T>
                         </Typography>
                         {step.insecure && (
-                            <Alert severity="warning" sx={{ alignSelf: "stretch" }}>
+                            <Alert severity="warning" className={outer.stretch}>
                                 <T>This code uses http. Only development builds of the app accept it; set app.mobile.localUrl to an https address.</T>
                             </Alert>
                         )}

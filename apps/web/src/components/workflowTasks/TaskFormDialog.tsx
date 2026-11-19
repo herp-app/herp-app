@@ -1,9 +1,10 @@
 import React from "react";
+import { Alert } from "herp-ui";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import type { IWorkflowTaskButton, IWorkflowTaskFileWire, WorkflowTaskDialogSize } from "herp-types";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import type { DialogProps } from "@mui/material";
-import { Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
+import { Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import Form from "../forms/Form";
 import T from "../translation/Translation";
@@ -15,6 +16,7 @@ import TaskDisplayBody from "./TaskDisplayBody";
 import TaskCaptureFiles from "./TaskCaptureFiles";
 import useAutofocusFirstField from "./useAutofocusFirstField";
 import { fetchMyWorkflowTasks } from "./workflowTasksApi";
+import outer from "../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Desktop dialog of an open workflow user task: renders the task's form (`form` task) or
@@ -132,18 +134,18 @@ export default function TaskFormDialog() {
                     </Typography>
                 )}
                 {!stillOpen && (
-                    <Alert severity="info" sx={{ my: 1 }}>
+                    <Alert severity="info" className={outer.my1}>
                         <T>This task has already been completed or withdrawn</T>
                     </Alert>
                 )}
-                {error && <Alert severity="error" sx={{ my: 1 }}>{error}</Alert>}
+                {error && <Alert severity="error" className={outer.my1}>{error}</Alert>}
                 {stillOpen && !isDisplay && !config && !intake && (
-                    <Alert severity="error" sx={{ my: 1 }}>
+                    <Alert severity="error" className={outer.my1}>
                         <T>The task form cannot be rendered</T>
                     </Alert>
                 )}
                 {stillOpen && isDisplay && !displayTarget && (
-                    <Alert severity="error" sx={{ my: 1 }}>
+                    <Alert severity="error" className={outer.my1}>
                         <T>The task names no record to show</T>
                     </Alert>
                 )}
