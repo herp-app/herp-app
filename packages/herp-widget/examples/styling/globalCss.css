@@ -1,0 +1,6 @@
+/**
+ * @file Global CSS a widget must not import: it would style the whole host.
+ */
+body {
+    margin: 0;
+}

@@ -1,4 +1,6 @@
 import type { Plugin, UserConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import react from "@vitejs/plugin-react";
 import { HERP_SHARED_MODULES, isSharedSpecifier } from "./shared.js";
 
@@ -6,6 +8,10 @@ import { HERP_SHARED_MODULES, isSharedSpecifier } from "./shared.js";
  * @file The widget build preset of the SDK (`herp-widget/vite`): `defineWidgetConfig` builds one
  * stable-named ESM file per entry with every shared module left external, and the deep-import
  * guards refuse imports that would bundle a second copy of a shared library (MUI, herp-ui).
+ * A widget styles itself with CSS Modules: the preset scopes their class names to the app, puts
+ * their CSS into the `herp.widgets` layer and bundles it into the widget's JS, which injects it
+ * into the host once when it loads — the host never loads a CSS file of a widget. Global CSS is
+ * refused, it would style the whole host.
  */
 
 export interface WidgetBuildOptions {
@@ -17,6 +23,93 @@ export interface WidgetBuildOptions {
     /** Where the bundles go — the folder the app serves under its UI root, e.g. `build/ui/widgets`. */
     outDir: string;
     sourcemap?: boolean;
+    /**
+     * The prefix of the widget's CSS class names, so two apps never share a class. Default: the
+     * `name` of the package.json in the folder the build runs in.
+     */
+    appName?: string;
+}
+
+/** The layer the widgets' CSS goes into: after the kit's layers, so a widget may style kit parts it renders. */
+export const WIDGET_CSS_LAYER = "herp.widgets";
+
+/** The app's name from the package.json the build runs next to, as a class-name prefix. */
+function packageName(): string {
+    try {
+        const name = (JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { name?: unknown }).name;
+        return typeof name === "string" ? name : "widget";
+    } catch {
+        return "widget";
+    }
+}
+
+/** A class-name prefix: letters, digits, `_` and `-` only (a scope like `@herp/` is dropped). */
+function classPrefix(name: string): string {
+    return name.replace(/^@[^/]+\//, "").replace(/[^A-Za-z0-9_-]/g, "_");
+}
+
+/** `true` for a plain stylesheet import (`./x.css`), `false` for a CSS Module or a CSS query (`?raw`). */
+function isGlobalCssImport(id: string): boolean {
+    if (id.includes("?")) return false;
+    return id.endsWith(".css") && !id.endsWith(".module.css");
+}
+
+/**
+ * Refuses global CSS from widget code: a plain stylesheet would style the whole host. `herp-ui/styles.css`
+ * becomes an empty module — the host loads the kit's stylesheet itself, a second copy would only
+ * repeat it.
+ */
+export function widgetGlobalCssGuard(): Plugin {
+    const EMPTY = "\0herp-widget:empty-kit-styles";
+    return {
+        name: "herp-widget:global-css-guard",
+        enforce: "pre",
+        resolveId(id, importer) {
+            if (id === "herp-ui/styles.css") return EMPTY;
+            if (importer && isGlobalCssImport(id)) {
+                this.error(`"${id}" is global CSS, which would style the whole host. Use a CSS Module `
+                    + `("*.module.css"): the widget build scopes it to the app and bundles it into the widget.`);
+            }
+            return null;
+        },
+        load(id) {
+            return id === EMPTY ? "" : null;
+        },
+    };
+}
+
+/**
+ * Bundles the widget's CSS into its JS: every CSS file of the build is removed from the output (the
+ * host would never load it) and the entry chunks inject it once, in the widgets layer, as a
+ * `<style>` element named after the app.
+ */
+export function widgetCssInjection(appName: string): Plugin {
+    return {
+        name: "herp-widget:css-injection",
+        apply: "build",
+        enforce: "post",
+        generateBundle(_options, bundle) {
+            const css: string[] = [];
+            for (const [file, output] of Object.entries(bundle)) {
+                if (output.type === "asset" && file.endsWith(".css")) {
+                    css.push(typeof output.source === "string" ? output.source : new TextDecoder().decode(output.source));
+                    delete bundle[file];
+                }
+            }
+            if (css.length === 0) return;
+            const id = `herp-widget-css-${classPrefix(appName)}`;
+            const text = `@layer ${WIDGET_CSS_LAYER} {\n${css.join("\n")}\n}`;
+            // Injected once per app, even when several entries of the app are loaded. Appended, so
+            // the source map of the widget's own code keeps its lines; it runs when the module
+            // loads, before the host renders a component of it.
+            const inject = `\n(() => { if (typeof document === "undefined" || document.getElementById(${JSON.stringify(id)})) return; `
+                + `const style = document.createElement("style"); style.id = ${JSON.stringify(id)}; `
+                + `style.textContent = ${JSON.stringify(text)}; document.head.appendChild(style); })();\n`;
+            for (const output of Object.values(bundle)) {
+                if (output.type === "chunk" && output.isEntry) output.code = output.code + inject;
+            }
+        },
+    };
 }
 
 /** A deep import the widget build refuses: the ids it matches and the error it reports. */
@@ -93,9 +186,14 @@ export function deepImportError(id: string): string | undefined {
  */
 export function defineWidgetConfig(options: WidgetBuildOptions): UserConfig {
     const entry = typeof options.entry === "string" ? { widget: options.entry } : options.entry;
+    const appName = options.appName ?? packageName();
 
     return {
-        plugins: [react(), muiDeepImportGuard(), herpUiDeepImportGuard()],
+        plugins: [react(), muiDeepImportGuard(), herpUiDeepImportGuard(), widgetGlobalCssGuard(), widgetCssInjection(appName)],
+        css: {
+            // CSS Modules only, scoped to the app: `<app>_<class>_<hash>`.
+            modules: { generateScopedName: `${classPrefix(appName)}_[local]_[hash:base64:5]` },
+        },
         define: {
             // Widgets run inside the host's production bundle; React's development checks would
             // be a second, noisier React in the same page.
