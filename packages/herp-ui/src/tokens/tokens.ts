@@ -85,6 +85,9 @@ export const herpTokens = {
             /** Detail pages: a label | value row, the narrowest key-facts cell, the collapsed activity rail,
              * and the hairline between key-facts cells. */
             row: "32px",
+            /** Widest the label column of a left label row grows (2/5 of the row below that), so on a
+             * wide card the value stays close to its label (designer, 2026-11-19). */
+            labelColumnMax: "240px",
             factMinWidth: "120px",
             railCollapsed: "48px",
             hairline: "1px",
