@@ -13,8 +13,12 @@ import { labelToKey } from '../../_shared/labelToKey';
 
 /**
  * @file Editor of the kanban columns: the labels of the column-driver enumeration's items, in order.
- * Item documents keep their other fields (colour, icon) when a label changes.
+ * Each row carries its whole item document, so it keeps its other fields (colour, icon) when its
+ * label changes, its key follows the label, or it moves.
  */
+
+/** A column: its key and its item document. */
+type Entry = [string, IEnumerationItem];
 
 /**
  * Editor for the kanban column-driver enum field's `items` map. Each
@@ -52,13 +56,15 @@ export function KanbanColumnItemsEditor({
     }, [kanbanField, fieldHid, view.entity]);
 
     // Both item shapes read as documents; the editor edits their labels and keeps their other fields.
-    const itemDocs = useMemo(() => enumerationItems(field as EnumerationItemsHolder | undefined), [field]);
-    const entries = useMemo(() => Object.entries(itemDocs).map(([key, item]): [string, string] => [key, item.label]), [itemDocs]);
+    const entries = useMemo<Entry[]>(
+        () => Object.entries(enumerationItems(field as EnumerationItemsHolder | undefined)),
+        [field],
+    );
 
-    const updateItems = useCallback((nextEntries: Array<[string, string]>) => {
+    const updateItems = useCallback((nextEntries: Entry[]) => {
         if (!field) return;
         const nextItems: Record<string, IEnumerationItem> = {};
-        for (const [k, v] of nextEntries) nextItems[k] = { ...(itemDocs[k] ?? {}), label: v };
+        for (const [k, item] of nextEntries) nextItems[k] = item;
         // The column field is required (every row lands in some column)
         // and the convention is "first item = default". Re-pin
         // `defaultValue` to the first key on every edit so reorders /
@@ -87,9 +93,9 @@ export function KanbanColumnItemsEditor({
         }
     }, [field, resolver, view.viewType, onViewTypeChange]);
 
-    const handleReorder = (nextEntries: Array<[string, string]>) => updateItems(nextEntries);
+    const handleReorder = (nextEntries: Entry[]) => updateItems(nextEntries);
     const handleRename = (oldKey: string, label: string) => {
-        const next = entries.map(([k, v]): [string, string] => k === oldKey ? [k, label] : [k, v]);
+        const next = entries.map(([k, item]): Entry => k === oldKey ? [k, { ...item, label }] : [k, item]);
         updateItems(next);
     };
     const handleKeyBlur = (oldKey: string, label: string) => {
@@ -101,7 +107,8 @@ export function KanbanColumnItemsEditor({
         while (entries.some(([k]) => k !== oldKey && k === finalKey)) {
             finalKey = `${candidate}${n++}`;
         }
-        const next = entries.map(([k, v]): [string, string] => k === oldKey ? [finalKey, v] : [k, v]);
+        // The item document moves to the new key with all its fields.
+        const next = entries.map(([k, item]): Entry => k === oldKey ? [finalKey, item] : [k, item]);
         updateItems(next);
     };
     const handleRemove = (key: string) => {
@@ -112,7 +119,7 @@ export function KanbanColumnItemsEditor({
         let key = base;
         let n = 2;
         while (entries.some(([k]) => k === key)) key = `${base}${n++}`;
-        updateItems([...entries, [key, 'New column']]);
+        updateItems([...entries, [key, { label: 'New column' }]]);
     };
 
     return (
@@ -135,7 +142,7 @@ export function KanbanColumnItemsEditor({
                         items={entries}
                         getId={([key]) => key}
                         onReorder={handleReorder}
-                        renderItem={([key, label], _i, dragHandleProps, rowProps) => (
+                        renderItem={([key, { label }], _i, dragHandleProps, rowProps) => (
                             <Box
                                 ref={rowProps.ref}
                                 style={rowProps.style}
