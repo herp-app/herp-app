@@ -1,5 +1,10 @@
 import type { HerpId, IValues, IUser, IRole } from "./types.js";
 
+/**
+ * @file Notification contracts: a notification as the web shows it (instance), as it is authored,
+ * persisted (the `system__notifications` record) and created through the api.
+ */
+
 export interface INotificationState {
     notifications: Array<INotificationInstance>;
 }
@@ -16,8 +21,10 @@ export interface INotificationInstance extends INotification {
     serverId?: string;
     read?: boolean;
     /** Hid of the user that triggered the notification (createdBy). Resolved to
-     *  a username for the "from: …" header. */
+     *  a username for the "from: …" header. Every persisted notification has one. */
     author?: string;
+    /** The kind of a persisted notification (the record's `type`), e.g. `mention`. */
+    type?: string;
 }
 
 export interface INotification {

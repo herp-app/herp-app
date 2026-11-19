@@ -18,10 +18,13 @@ const SEVERITY_ICONS: Record<NonNullable<INotificationInstance["severity"]>, str
     error: "error_outline",
 };
 
-/** The notification's own icon if it is a Material Icons name, else @ for mentions, else by severity. */
+/**
+ * The notification's own icon if it is a Material Icons name, else @ for a mention, else by severity.
+ * A mention is a record of type `mention`; the author does not tell, every persisted notification has one.
+ */
 function notificationIcon(notification: INotificationInstance): string {
     if (notification.icon && /^[a-z0-9_]+$/.test(notification.icon)) return notification.icon;
-    if (notification.author) return "alternate_email";
+    if (notification.type === "mention") return "alternate_email";
     return SEVERITY_ICONS[notification.severity ?? "info"];
 }
 
