@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Avatar, Button, Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSegmentedItem, MenuSwitchItem, Popover, Stack, Switch, Text, Tooltip } from "../../src";
+import { Avatar, Button, Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuGroup, MenuItem, MenuSegmentedItem, MenuSwitchItem, Popover, Stack, Switch, Text, Tooltip } from "../../src";
 import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./MenuSection.module.css";
 
@@ -7,7 +7,8 @@ import styles from "./MenuSection.module.css";
  * @file Gallery section of the herp-ui Menu and Popover in MUI's controlled shape (`open`, `anchorEl`,
  * `onClose`): an actions menu with icons, a divider, a disabled and a link item; a tenant menu with
  * the current choice selected; the user menu with a MenuSegmentedItem (appearance: light, dark,
- * system), MenuSwitchItems (one disabled) and a disabled segmented row; and a
+ * system), MenuSwitchItems (one disabled) and a disabled segmented row; the saved filters menu of a
+ * view (MenuGroups with headings, the active filter selected, own filters with a delete action); and a
  * Popover with free content. Open them with a click.
  */
 
@@ -119,6 +120,48 @@ function UserMenuTile() {
     );
 }
 
+const PREDEFINED_FILTERS = ["Open orders", "Due this week"];
+
+function SavedFiltersTile() {
+    const [anchorEl, open, close] = useAnchor();
+    const [active, setActive] = React.useState("Open orders");
+    const [own, setOwn] = React.useState(["Flamingo Wear, unpaid", "Samples"]);
+    return (
+        <Tile name="Saved filters (groups, delete action)" note={`Active: ${active}`}>
+            <Button color="inherit" startIcon={<Icon name="filter_list" size="md" />} onClick={open}>Filter</Button>
+            <Menu open={anchorEl !== null} anchorEl={anchorEl} onClose={close} placement="bottom-end" aria-label="Filter">
+                <MenuItem>
+                    <ListItemIcon><Icon name="tune" size="md" /></ListItemIcon>
+                    <ListItemText>Set conditions</ListItemText>
+                </MenuItem>
+                <Divider />
+                <MenuGroup label="Predefined filters" icon="filter_list">
+                    {PREDEFINED_FILTERS.map((name) => (
+                        <MenuItem key={name} selected={name === active} onClick={() => setActive(name)}>{name}</MenuItem>
+                    ))}
+                </MenuGroup>
+                <MenuGroup label="My filters" icon="filter_list">
+                    {own.map((name) => (
+                        <MenuItem
+                            key={name}
+                            selected={name === active}
+                            onClick={() => setActive(name)}
+                            trailingAction={{ icon: "delete_outline", label: `Delete filter «${name}»`, onClick: () => setOwn(own.filter((entry) => entry !== name)) }}
+                        >
+                            {name}
+                        </MenuItem>
+                    ))}
+                </MenuGroup>
+                <Divider />
+                <MenuItem>
+                    <ListItemIcon><Icon name="bookmark_add" size="md" /></ListItemIcon>
+                    <ListItemText>Save current filter</ListItemText>
+                </MenuItem>
+            </Menu>
+        </Tile>
+    );
+}
+
 function PopoverTile() {
     const [anchorEl, open, close] = useAnchor();
     return (
@@ -145,6 +188,7 @@ export function MenuSection() {
                 <ActionsMenuTile />
                 <TenantMenuTile />
                 <UserMenuTile />
+                <SavedFiltersTile />
                 <PopoverTile />
             </TileGrid>
         </TileGroup>

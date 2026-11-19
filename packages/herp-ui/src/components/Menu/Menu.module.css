@@ -5,6 +5,8 @@
  * hover colour, `data-selected` in the readable blue on its tint. It fades and scales in and out.
  * A switch item ends with the Switch's track and thumb (same tokens), pushed to the row's end.
  * A segmented item is a label and a bordered strip of square icon segments; the chosen one is tinted.
+ * A group heading is a muted line in the label style above its items. An item with a trailing action
+ * shares its row with a square, muted icon item.
  */
 @layer herp.components {
     .positioner {
@@ -112,6 +114,44 @@
 
     .item[data-disabled] .switchTrack {
         opacity: 0.45;
+    }
+
+    /* An item with a trailing action: the item fills the row, the action is a square icon item. */
+    .itemRow {
+        display: flex;
+        align-items: stretch;
+        gap: var(--herp-space-0-5);
+    }
+
+    .itemInRow {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .trailingAction {
+        flex-shrink: 0;
+        justify-content: center;
+        width: var(--herp-size-control-height);
+        padding: 0;
+        color: var(--herp-color-text-muted);
+    }
+
+    .trailingAction[data-highlighted] {
+        color: var(--herp-color-text);
+    }
+
+    /* A group heading: the label text style, muted, an optional small icon before it. */
+    .groupLabel {
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        padding: var(--herp-space-1) var(--herp-space-1-5) var(--herp-space-0-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        user-select: none;
     }
 
     /* A segmented row: the label like an item's text, the segments pushed to the row's end. */

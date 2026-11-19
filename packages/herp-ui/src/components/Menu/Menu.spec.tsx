@@ -2,7 +2,7 @@
 import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Menu, MenuItem, MenuSegmentedItem, MenuSwitchItem } from "./Menu";
+import { Menu, MenuGroup, MenuItem, MenuSegmentedItem, MenuSwitchItem } from "./Menu";
 
 /**
  * @file Specs of the herp-ui Menu's MUI shape: closed renders nothing, open renders the items at the
@@ -125,5 +125,45 @@ describe("Menu", () => {
         React.act(() => segments[1].click());
         expect(onChange).toHaveBeenCalledWith("dark");
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("names a group by its label and keeps its items choosable", () => {
+        const onApply = vi.fn();
+        React.act(() => {
+            root.render(
+                <Menu open anchorEl={anchor} onClose={vi.fn()} aria-label="Filter">
+                    <MenuGroup label="My filters" icon="filter_list">
+                        <MenuItem onClick={onApply}>Open orders</MenuItem>
+                    </MenuGroup>
+                </Menu>,
+            );
+        });
+        const group = document.querySelector<HTMLElement>("[role='group']");
+        const labelId = group?.getAttribute("aria-labelledby");
+        const heading = labelId ? document.getElementById(labelId)?.cloneNode(true) : null;
+        // The accessible name leaves out the decorative icon (aria-hidden).
+        if (heading instanceof HTMLElement) heading.querySelectorAll("[aria-hidden='true']").forEach((node) => node.remove());
+        expect(heading?.textContent).toBe("My filters");
+        React.act(() => findItem("Open orders").click());
+        expect(onApply).toHaveBeenCalledTimes(1);
+    });
+
+    it("renders a trailing action as its own item in the row, chosen without the main item", () => {
+        const onApply = vi.fn();
+        const onDelete = vi.fn();
+        React.act(() => {
+            root.render(
+                <Menu open anchorEl={anchor} onClose={vi.fn()} aria-label="Filter">
+                    <MenuItem onClick={onApply} trailingAction={{ icon: "delete_outline", label: "Delete filter «Open»", onClick: onDelete }}>Open</MenuItem>
+                </Menu>,
+            );
+        });
+        const items = Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']"));
+        expect(items).toHaveLength(2);
+        expect(items[1].getAttribute("aria-label")).toBe("Delete filter «Open»");
+        expect(items[0].parentElement).toBe(items[1].parentElement);
+        React.act(() => items[1].click());
+        expect(onDelete).toHaveBeenCalledTimes(1);
+        expect(onApply).not.toHaveBeenCalled();
     });
 });

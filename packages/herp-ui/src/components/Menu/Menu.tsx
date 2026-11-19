@@ -10,14 +10,16 @@ import styles from "./Menu.module.css";
  * @file herp-ui Menu and MenuItem: a list of actions in a popup, on Base UI Menu, the counterpart of
  * MUI's Menu with its controlled shape: `open`, `anchorEl` (the element it opens at) and `onClose`.
  * Base UI brings keyboard navigation, typeahead, focus return and closing on outside press or
- * Escape. MenuItem takes `onClick`, `disabled`, `selected` and `href` (a link item); put
+ * Escape. MenuItem takes `onClick`, `disabled`, `selected`, `href` (a link item) and `trailingAction`
+ * (an icon action at the row's end, its own item, e.g. delete); put
  * ListItemIcon / ListItemText inside for icon rows, as in MUI. Items are actions, so their corners
  * are the 4px of buttons; `selected` uses the kit's selected look. MenuSwitchItem is an on / off
  * setting inside a menu (Base UI CheckboxItem, role menuitemcheckbox): the whole row toggles, a switch
  * track at its end shows the state, and the menu stays open (a departure from MUI, see PROTOCOL.md).
  * MenuSegmentedItem is a choice of a few options in one row (Base UI RadioGroup / RadioItem, role
  * menuitemradio): an optional icon and a label, then the options as icon segments; the menu stays
- * open (see PROTOCOL.md).
+ * open (see PROTOCOL.md). MenuGroup puts items under a small heading (Base UI Group / GroupLabel), the
+ * counterpart of a ListSubheader in an MUI menu; the heading names the group.
  */
 
 export interface MenuProps {
@@ -79,18 +81,35 @@ export interface MenuItemProps extends Omit<React.HTMLAttributes<HTMLDivElement>
     keepOpen?: boolean;
     /** Text for typeahead when the content is not plain text. */
     label?: string;
+    /**
+     * A small icon action at the row's end, e.g. delete: its own menu item (arrow keys reach it after
+     * this one), so no button sits inside the item.
+     */
+    trailingAction?: MenuTrailingAction;
     className?: string;
 }
 
+/** The icon action at the end of a MenuItem's row. */
+export interface MenuTrailingAction {
+    /** Material Icons ligature in snake_case, e.g. `delete_outline`. */
+    icon: string;
+    /** Accessible name and tooltip, already translated; name the item, e.g. "Delete filter «Open»". */
+    label: string;
+    /** Called when the action is chosen; the menu then closes unless `keepOpen`. */
+    onClick: (event: React.MouseEvent<HTMLElement>) => void;
+    /** Keep the menu open after the action; default false. */
+    keepOpen?: boolean;
+}
+
 export const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem(props, ref) {
-    const { onClick, disabled = false, selected = false, href, keepOpen = false, label, className, children, ...itemProps } = props;
+    const { onClick, disabled = false, selected = false, href, keepOpen = false, label, trailingAction, className, children, ...itemProps } = props;
     const look = {
-        className: cx(styles.item, className),
+        className: cx(styles.item, trailingAction && styles.itemInRow, className),
         "data-selected": selected ? "" : undefined,
     };
 
-    if (href !== undefined) {
-        return (
+    const item = href !== undefined
+        ? (
             <BaseMenu.LinkItem
                 {...(itemProps as React.HTMLAttributes<HTMLAnchorElement>)}
                 {...look}
@@ -102,21 +121,39 @@ export const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function
             >
                 {children}
             </BaseMenu.LinkItem>
+        )
+        : (
+            <BaseMenu.Item
+                {...itemProps}
+                {...look}
+                ref={ref}
+                label={label}
+                disabled={disabled}
+                closeOnClick={!keepOpen}
+                onClick={onClick}
+            >
+                {children}
+            </BaseMenu.Item>
         );
-    }
+
+    if (!trailingAction) return item;
 
     return (
-        <BaseMenu.Item
-            {...itemProps}
-            {...look}
-            ref={ref}
-            label={label}
-            disabled={disabled}
-            closeOnClick={!keepOpen}
-            onClick={onClick}
-        >
-            {children}
-        </BaseMenu.Item>
+        <div className={styles.itemRow}>
+            {item}
+            <Tooltip title={trailingAction.label}>
+                <BaseMenu.Item
+                    className={cx(styles.item, styles.trailingAction)}
+                    aria-label={trailingAction.label}
+                    label={trailingAction.label}
+                    disabled={disabled}
+                    closeOnClick={!trailingAction.keepOpen}
+                    onClick={trailingAction.onClick}
+                >
+                    <Icon name={trailingAction.icon} size="md" />
+                </BaseMenu.Item>
+            </Tooltip>
+        </div>
     );
 });
 
@@ -156,6 +193,32 @@ export const MenuSwitchItem = React.forwardRef<HTMLDivElement, MenuSwitchItemPro
 });
 
 MenuSwitchItem.displayName = "MenuSwitchItem";
+
+export interface MenuGroupProps {
+    /** The heading, already translated; it also names the group. */
+    label: string;
+    /** Material Icons ligature for a small icon before the heading. */
+    icon?: string;
+    /** The group's MenuItems. */
+    children: React.ReactNode;
+    className?: string;
+}
+
+/** Items under a small heading inside a Menu (role group, named by the heading). */
+export const MenuGroup = React.forwardRef<HTMLDivElement, MenuGroupProps>(function MenuGroup(props, ref) {
+    const { label, icon, children, className } = props;
+    return (
+        <BaseMenu.Group ref={ref} className={className}>
+            <BaseMenu.GroupLabel className={styles.groupLabel}>
+                {icon && <Icon name={icon} size="sm" />}
+                {label}
+            </BaseMenu.GroupLabel>
+            {children}
+        </BaseMenu.Group>
+    );
+});
+
+MenuGroup.displayName = "MenuGroup";
 
 /** One choice of a MenuSegmentedItem. */
 export interface MenuSegmentedOption<V extends string> {
