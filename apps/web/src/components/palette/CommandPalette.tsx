@@ -32,7 +32,8 @@ import styles from "./CommandPalette.module.css";
 /**
  * @file The search palette (Cmd/Ctrl+K): navigation and record hits from the registered sources,
  * type chips to narrow the records, keyboard navigation. A record hit renders its entity's search
- * result display (two compact lines) with its type as a small word at the row's end.
+ * result display (two compact lines) with its type as a small word at the row's end (left out while
+ * exactly one type chip is chosen).
  */
 import type { PaletteCtx, PaletteItem, PaletteSource, PaletteSourceAnswer } from "./types";
 
@@ -330,7 +331,8 @@ export default function CommandPalette() {
                                         ) : (
                                             <ListItemText sx={{ my: "auto" }} primary={item.label} secondary={isRecord ? undefined : item.sublabel} />
                                         )}
-                                        {isRecord && item.type && <TypeLabel type={item.type} />}
+                                        {/* With one type chip chosen every row has that type: the word would only repeat. */}
+                                        {isRecord && item.type && activeTypes.length !== 1 && <TypeLabel type={item.type} />}
                                     </ListItemButton>
                                 );
                             }),
