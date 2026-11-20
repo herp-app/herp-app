@@ -12,10 +12,14 @@
     letter-spacing: var(--herp-text-label-letter-spacing);
 }
 
+/* The rhythm of a top-labelled FieldRow: the label close to its value, the vertical padding of a row
+   around the pair, so stacked fields keep space between them and each label reads with its own
+   value (designer, 2026-11-20). A strip wrapper sets its cells' padding itself. */
 .above {
     display: flex;
     flex-direction: column;
     gap: var(--herp-space-0-5);
+    padding: var(--herp-space-0-5) 0;
 }
 
 /* "Label: value" in one line: the label in the strong weight of the surrounding text. */
