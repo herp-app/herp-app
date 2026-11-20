@@ -10,7 +10,7 @@ import { getHid, isHidOrTempId } from '../../utils/helper';
 import useBundleDirectory from '../../utils/useBundleDirectory';
 import { contentPathOf } from '../../utils/bundleDirectory';
 import HtmlComment from '../../utils/HtmlComment';
-import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
+import { EmbeddedViewActionsScope } from '../../ui/section/CardActions';
 
 /**
  * @file Layout element that embeds a view (table, kanban, …) in a dashboard,
@@ -116,17 +116,16 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
     return (
         <Box sx={{ width: '100%' }}>
             {marker}
-            {/* Keep this embedded view's action buttons local. Without the
-                scope override, `SectionHeaderActions` portals up to the
-                host Dashboard/Display's own `SectionHeader` and mixes the
-                actions of several embedded views. The local anchor sits
-                above the view's own element container. */}
-            <ScopedSectionActions>
+            {/* Keep this embedded view's action buttons local: in the header of the card around it,
+                else in a row above the view. Without the scope `SectionHeaderActions` portals up to
+                the host Dashboard/Display's own `SectionHeader` and mixes the actions of several
+                embedded views. */}
+            <EmbeddedViewActionsScope>
                 <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery} baseFilter={variant.defaultFilter}>
                     <ViewEmptyReporter placementFiltered={!!variant.filterOverride} />
                     <View view={showDoc} disableActions={false} />
                 </ViewProvider>
-            </ScopedSectionActions>
+            </EmbeddedViewActionsScope>
         </Box>
     );
 }
