@@ -1,103 +1,124 @@
 import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
-import { TextField, InputAdornment } from '@mui/material';
-import React, { useState }  from 'react';
+import { Button, Icon, IconButton, TextField } from "herp-ui";
+import React, { useState } from 'react';
 import { useFormConfiguration } from '../../../forms/formContext/FormContext';
 import T, { useT } from '../../../translation/Translation';
-import Visibility from '@mui/icons-material/Visibility';
-import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { getHid } from '../../../../utils/helper';
+import HtmlComment from '../../../../utils/HtmlComment';
+import { useFieldPresentation } from '../../fieldPresentation';
+import styles from '../inputSpacing.module.css';
 
 /**
- * @file Default input widget of a password field.
+ * @file Default input widget of a password field on herp-ui's TextField: the label above the box
+ * (no MUI outline, designer 2026-11-20) and an eye button that shows or hides the typed text. While
+ * editing a record the stored password is never sent, so the box stays read-only with dots and a
+ * "Change" button in it until the person wants to set a new one.
  */
 
 interface IFieldPasswordDefaultConfiguration extends IValues {
 
 }
 
+/** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormal,
+    dense: styles.spacingDense,
+    none: undefined,
+};
+
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormalLabelled,
+    dense: styles.spacingDenseLabelled,
+    none: undefined,
+};
+
+/** Stands in for a stored password, which the client never receives. */
+const STORED_PLACEHOLDER = "••••••••";
+
 function FieldPasswordDefault(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldPasswordDefaultConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides } = props;
     const formConfiguration = useFormConfiguration();
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const [inputOpen, setInputOpen] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const overrideProps = getOverrides("TextField", overrides, path);
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
 
-    const handleClickShowPassword = () => {
-        setShowPassword((show) => !show);
-    };
+    const { externalLabel, compact } = useFieldPresentation();
+    const label = externalLabel ? undefined : t(field.label);
+    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel;
+    const labelVisible = !!label && !hideLabel;
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
+    const className = (labelVisible ? labelledMarginClassName : marginClassName)[margin];
 
-    const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
-        event.preventDefault();
-    };
+    const editing = value !== undefined || !(formConfiguration && formConfiguration.mode === "edit") || inputOpen;
 
-    if (value !== undefined || !(formConfiguration && formConfiguration.mode === "edit") || inputOpen) {
-        return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-            <TextField
-                id={getHid(field._hid)}
-                label={t(field.label)}
-                disabled={disabled}
-                required={field.optional ? false : true}
-                error={errorShow && error ? true : false}
-                helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
-                margin="normal"
-                style={{width: "100%"}}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => { onChange((e.target.value !== "") ? e.target.value : null, path); }} 
-                onBlur={(e: React.FocusEvent<HTMLInputElement>) => { props.onBlur(e.target.value); }}
-                onFocus={onFocus}
-                value={fieldValue}
-                type={showPassword ? 'text' : 'password'}
-                InputProps={{
-                    endAdornment: (
-                        <React.Fragment>
-                            <IconButton
-                                aria-label="toggle password visibility"
-                                onClick={handleClickShowPassword}
-                                onMouseDown={handleMouseDownPassword}
-                            >
-                                {showPassword ? <Visibility /> : <VisibilityOff />}
-                            </IconButton>
-                            <InputAdornment position="end">
-                                <FieldFocusingUsers focusing={focusingUsers} />
-                            </InputAdornment>
-                        </React.Fragment>
-                    )
-                }}
-                {...overrideProps ? overrideProps : {}}
-            />
-        </FieldEditedUsersDefaultWrapper>;
+    if (!editing) {
+        return <TextField
+            id={getHid(field._hid)}
+            className={className}
+            label={label}
+            hideLabel={hideLabel}
+            size={compact ? "small" : undefined}
+            required={!field.optional}
+            error={errorShow && !!error}
+            helperText={errorShow && error ? t(error) : undefined}
+            value={STORED_PLACEHOLDER}
+            readOnly
+            disabled={disabled}
+            endAdornment={<Button size="small" variant="text" disabled={disabled} onClick={() => setInputOpen(true)}>
+                <T>Change</T>
+            </Button>}
+            {...textFieldOverrides.props}
+        />;
     }
 
-    return <>
+    const toggleLabel = showPassword ? t("Hide password") : t("Show password");
+
+    return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
+        <HtmlComment text="Input Widget: FieldPasswordDefault" />
         <TextField
-            label={t(field.label)}
-            required={field.optional ? false : true}
-            helperText={errorShow && error ? t(error) : ""}
-            margin="normal"
-            style={{width: "100%"}}
-            value="12345"
-            type="password"
-            disabled
-            InputProps={{
-                endAdornment: (<React.Fragment>
-                    <Button
-                        disabled={disabled}
-                        onClick={() => setInputOpen(true)}
-                    >
-                        <T>Change</T>
-                    </Button>
-                </React.Fragment>)
-            }}
-            {...overrideProps ? overrideProps : {}}
+            id={getHid(field._hid)}
+            className={className}
+            label={label}
+            hideLabel={hideLabel}
+            size={compact ? "small" : undefined}
+            required={!field.optional}
+            disabled={disabled}
+            error={errorShow && !!error}
+            helperText={errorShow && error ? t(error) : field.description && !compact ? t(field.description) : undefined}
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            autoFocus={inputOpen}
+            value={fieldValue}
+            onValueChange={(next) => { onChange(next !== "" ? next : null, path); }}
+            onBlur={(e: React.FocusEvent<HTMLInputElement>) => { onBlur(e.target.value); }}
+            onFocus={onFocus}
+            endAdornment={<React.Fragment>
+                <IconButton
+                    size="small"
+                    aria-label={toggleLabel}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((show) => !show)}
+                    // Keep the focus in the box while toggling.
+                    onMouseDown={(event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault()}
+                >
+                    <Icon name={showPassword ? "visibility_off" : "visibility"} size="md" />
+                </IconButton>
+                <FieldFocusingUsers focusing={focusingUsers} />
+            </React.Fragment>}
+            {...textFieldOverrides.props}
         />
-    </>
+    </FieldEditedUsersDefaultWrapper>;
 }
+
+// Can drop its own label for a left label row: the container decides.
+FieldPasswordDefault.labelPlacement = 'inherit' as const;
 
 export default FieldPasswordDefault;
