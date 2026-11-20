@@ -8,6 +8,8 @@ import T from "../../translation/Translation";
 import ViewFilter from "../viewFilter/ViewFilter";
 import ViewKanbanSort from "../kanban/ViewKanbanSort";
 import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
+import { EntryContextMenu } from "../entryActions";
+import entryStyles from "../entryActions.module.css";
 import ViewPagination from "../ViewPagination";
 import ViewSelectionBar from "../viewSelection/ViewSelectionBar";
 import ViewSelectionToggle from "../viewSelection/ViewSelectionToggle";
@@ -142,7 +144,9 @@ function ViewListDetailList(props: { listDetail: IViewListDetail; openHid?: stri
 
             {!dataFetching && data && data.data.map((item: IValues) => {
                 const hid = getHid(item._hid);
-                return <ViewListDetailItem key={hid} item={item} open={hid === openHid} onOpen={onOpen}>
+                return <EntryContextMenu key={hid} actions={listDetail.itemActions} item={item} disabled={disableActions}>
+                <div className={entryStyles.contents}>
+                <ViewListDetailItem item={item} open={hid === openHid} onOpen={onOpen}>
                     <Display
                         schema={configuration.entity.fields}
                         values={item}
@@ -154,7 +158,9 @@ function ViewListDetailList(props: { listDetail: IViewListDetail; openHid?: stri
                     >
                         <ViewKanbanItemActions actions={listDetail.itemActions} item={item} />
                     </Box>}
-                </ViewListDetailItem>;
+                </ViewListDetailItem>
+                </div>
+                </EntryContextMenu>;
             })}
 
             {!dataFetching && data && data.data.length === 0 && <Box sx={{ p: 4, textAlign: "center" }}>

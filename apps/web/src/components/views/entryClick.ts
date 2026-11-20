@@ -3,7 +3,9 @@ import type React from "react";
 /**
  * @file Whether a click on an entry (a table row, a list + detail entry) is the entry's own, so it
  * may open or toggle it — and not a click meant for something inside it: a control, a portal the
- * entry renders as its React child, or the end of a text selection.
+ * entry renders as its React child, or the end of a text selection. And whether a right-click keeps
+ * the browser's own menu instead of the entry's context menu: on a link or an input, and while text
+ * inside the entry is selected (to copy it).
  */
 
 /** Elements whose click is their own, not the entry's around them. */
@@ -37,4 +39,21 @@ export function isOwnEntryClick(event: React.MouseEvent<HTMLElement>): boolean {
     if (control && control !== entry && entry.contains(control)) return false;
     if (event.detail <= 1 && hasTextSelectionIn(entry)) return false;
     return true;
+}
+
+/** Elements whose right-click keeps the browser's menu: its "open link" or "paste" are theirs. */
+const BROWSER_MENU_TARGETS = [
+    "a[href]", "input", "select", "textarea", "[contenteditable='']", "[contenteditable='true']", "[role='textbox']",
+].join(", ");
+
+/**
+ * True when a right-click on an entry should keep the browser's own menu instead of the entry's
+ * context menu: on a link or an input inside the entry, or while text inside the entry is selected,
+ * so a user can still copy it.
+ */
+export function keepsBrowserMenu(event: React.MouseEvent<HTMLElement>): boolean {
+    const entry = event.currentTarget;
+    const target = event.target;
+    if (target instanceof Element && entry.contains(target) && target.closest(BROWSER_MENU_TARGETS)) return true;
+    return hasTextSelectionIn(entry);
 }
