@@ -1,6 +1,6 @@
 import type {IMenu, IPersona} from "herp-types";
-import type { CSSProperties, MouseEvent } from "react";
-import { Avatar, Chip, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Skeleton, Tooltip } from "herp-ui";
+import type { CSSProperties } from "react";
+import { Avatar, Chip, ContextMenu, Icon, IconButton, ListItemIcon, ListItemText, MenuItem, Skeleton, Tooltip } from "herp-ui";
 import useConfiguration from "../../utils/useConfiguration"
 import { useCallback, useEffect, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -18,8 +18,9 @@ import styles from "./PersonaSwitcher.module.css";
  * @file Persona (workspace) switcher of the app bar on herp-ui: the active persona as a pill in a
  * tint of its colour with its avatar and name (weight 500, the menu's selected rule), the others as
  * 24px avatars named by a tooltip (designer, 2026-11-06). Activating one navigates to its primary
- * menu; the active persona follows the tab's current menu. A right-click on a persona opens a menu
- * with "Open in new tab" / "Open in split".
+ * menu; the active persona follows the tab's current menu. A right-click on a persona (or a long
+ * press, or the context-menu key / Shift+F10) opens the kit ContextMenu with "Open in new tab" /
+ * "Open in split".
  */
 
 /** The CSS colour of a persona colour (through `cssColorOf`), grey when it has none or it is no colour. */
@@ -143,8 +144,8 @@ export default function PersonaSwitcher() {
 
 /**
  * Single persona avatar (the active one as a pill). A click activates the persona in place; a
- * right-click (or the keyboard's context-menu key, or a long press on touch) opens a menu below it
- * with "Open in new tab" / "Open in split".
+ * right-click (or a long press on touch) opens the ContextMenu at the pointer, the context-menu key or
+ * Shift+F10 below the avatar, with "Open in new tab" / "Open in split".
  */
 type PersonaAvatarProps = {
     persona: IPersona;
@@ -157,26 +158,27 @@ type PersonaAvatarProps = {
 
 function PersonaAvatar(props: PersonaAvatarProps) {
     const { persona, active, label, onClick, onOpenInNewTab, onOpenInSplit } = props;
+    // The tooltip is disabled, not emptied, while the menu is open: an empty title makes Tooltip
+    // render its child alone, which remounts the trigger.
     const [menuOpen, setMenuOpen] = useState(false);
     const t = useT();
-    // The anchor lives in state (callback ref) so the menu follows the element even if it is
-    // remounted; the tooltip is disabled, not emptied, while the menu is open, because an empty
-    // title makes Tooltip render its child alone, which remounts the span (menu at the top left).
-    const [anchorEl, setAnchorEl] = useState<HTMLSpanElement | null>(null);
 
     const icon = <Icon name={persona.icon || "person"} size="sm" />;
-    const triggerProps = {
-        onClick,
-        onContextMenu: (event: MouseEvent) => {
-            event.preventDefault();
-            setMenuOpen(true);
-        },
-    };
+    const menu = <>
+        <MenuItem onClick={onOpenInNewTab}>
+            <ListItemIcon><Icon name="open_in_new" size="md" /></ListItemIcon>
+            <ListItemText>{t("Open in new tab")}</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={onOpenInSplit}>
+            <ListItemIcon><Icon name="vertical_split" size="md" /></ListItemIcon>
+            <ListItemText>{t("Open in split")}</ListItemText>
+        </MenuItem>
+    </>;
 
-    return <>
-        {active
-            // The active persona: a pill in a tint of its colour, avatar and name.
-            ? <span ref={setAnchorEl} className={styles.anchor} {...triggerProps}>
+    return active
+        // The active persona: a pill in a tint of its colour, avatar and name.
+        ? <ContextMenu menu={menu} menuLabel={label} onOpenChange={setMenuOpen}>
+            <span className={styles.anchor} onClick={onClick}>
                 <Chip
                     className={styles.active}
                     style={{ "--persona-color": personaColorValue(persona.color) } as CSSProperties}
@@ -187,22 +189,14 @@ function PersonaAvatar(props: PersonaAvatarProps) {
                     aria-current="true"
                 />
             </span>
-            : <Tooltip title={label} disabled={menuOpen}>
-                <span ref={setAnchorEl} className={styles.anchor} {...triggerProps}>
+        </ContextMenu>
+        : <Tooltip title={label} disabled={menuOpen}>
+            <ContextMenu menu={menu} menuLabel={label} onOpenChange={setMenuOpen}>
+                <span className={styles.anchor} onClick={onClick}>
                     <IconButton size="small" aria-label={label} className={styles.avatarButton}>
                         <Avatar size="small" color={chipColorOf(persona.color)}>{icon}</Avatar>
                     </IconButton>
                 </span>
-            </Tooltip>}
-        <Menu open={menuOpen} anchorEl={anchorEl} onClose={() => setMenuOpen(false)} aria-label={label}>
-            <MenuItem onClick={onOpenInNewTab}>
-                <ListItemIcon><Icon name="open_in_new" size="md" /></ListItemIcon>
-                <ListItemText>{t("Open in new tab")}</ListItemText>
-            </MenuItem>
-            <MenuItem onClick={onOpenInSplit}>
-                <ListItemIcon><Icon name="vertical_split" size="md" /></ListItemIcon>
-                <ListItemText>{t("Open in split")}</ListItemText>
-            </MenuItem>
-        </Menu>
-    </>;
+            </ContextMenu>
+        </Tooltip>;
 }
