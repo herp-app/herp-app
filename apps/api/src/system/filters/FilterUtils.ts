@@ -1,9 +1,14 @@
-import { FILTER_NOT_FIELD, FILTER_OPERATORS, FILTER_REGEX_OPTIONS_FIELD, filterOperatorKeysForFieldType } from "herp-types";
+import { FILTER_NOT_FIELD, FILTER_OPERATORS, FILTER_REGEX_OPTIONS_FIELD, filterOperatorKeysForField } from "herp-types";
 import type { FilterMode } from "herp-types";
 import type { IField } from "../fields/Field.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { ISchema } from "../schemas/ISchema.js";
 import { isOfType } from "../utils/helper.js";
+
+/**
+ * @file Builds the per-field filter operator schemas (value fields per operator, the `$not`
+ * wrapper, `$exists`) that filter validation and filter forms are made of.
+ */
 
 // Operator sets, labels and names come from the SHARED module
 // herp-types/filterOperators — the single source the web-side condition
@@ -32,8 +37,10 @@ export function getFiltersForField(fieldToFilter: IField, mode: FilterMode = "fi
 
     let fieldFilters: ISchema = {};
 
-    // "filter" mode serves the full operator set, "form" mode the per-type set.
-    const conditions = filterOperatorKeysForFieldType(field.fieldType, mode);
+    // "filter" mode serves the full operator set, "form" mode the per-type set; `$exists` only
+    // where a field can be absent — optional fields, and backwards-reference lists, which are
+    // virtual and empty when no record references this one (`$exists` = "has a referencing record").
+    const conditions = filterOperatorKeysForField(field, mode);
 
     // Single-value operators ($eq / $ne, and each $in item) on a FieldMultiple
     // must be typed by the ITEMS field, not the multiple wrapper. Otherwise an
@@ -192,7 +199,7 @@ export function getFiltersForField(fieldToFilter: IField, mode: FilterMode = "fi
         };
     }
 
-    if (conditions.includes("$exists") && field.optional === true) {
+    if (conditions.includes("$exists")) {
         fieldFilters.$exists = {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

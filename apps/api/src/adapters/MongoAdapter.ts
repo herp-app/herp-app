@@ -11,7 +11,7 @@ import HerpId from '../system/utils/idProvider/IdProvider.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import DataError from '../system/systemLogMessages/DataError.js';
 import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
-import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
+import type { FieldPath, IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldAsset from '../system/fields/fields/FieldAsset.js';
 import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
@@ -31,7 +31,14 @@ import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, 
  * converts hids and built filters into Mongo ids and queries, populates references, and reads
  * and writes records on the main or the versions store. Database failures that are the
  * client's leave it typed: a missing record as NotFoundError (404), a taken unique value as
- * UniqueViolationError (409).
+ * UniqueViolationError (409). Backwards-reference lists are filled by a $lookup per list
+ * (soft-deleted referencing records left out, ordered by the field's `reference.sort`); a filter
+ * reads them at any depth of `$or` / `$and`, where `$exists` means "has / has no referencing
+ * record" and a `$not` negates all its operators together, and a count resolves exactly the
+ * lookups its filter reads. A list read cuts its page before the lookups, unless a condition or
+ * the sort reads a backwards list — then only after them. The indexes are herp-named and
+ * reconciled (mongoIndexReconcile): a default list index, the field indexes and, unless the
+ * storage options leave it off, the full-text index.
  */
 
 /** One storage index a field asked for (IField.index / IField.unique), collected while converting a schema. */
@@ -136,6 +143,142 @@ function emptyInPaths(value: unknown, path: Array<string>): Array<Array<string>>
         }
         return emptyInPaths(entry, [...path, key]);
     });
+}
+
+/** The filter keys that combine branches (arrays of filter documents) instead of naming a field. */
+const LOGICAL_OPERATORS: ReadonlyArray<string> = ["$or", "$and", "$nor"];
+
+/**
+ * Whether a query value mentions one of the given fields at any depth: by key path (`f`, `f.x`)
+ * or as a `$f` field reference (inside `$expr`). Logical branches count, so a condition on a
+ * looked-up field inside `$or` / `$and` is found like a top-level one.
+ */
+function mentionsField(value: unknown, names: ReadonlyArray<string>, key?: string): boolean {
+    if (key !== undefined && !key.startsWith("$")
+        && names.some((name) => key === name || key.startsWith(name + "."))) {
+        return true;
+    }
+    if (typeof value === "string" && value.startsWith("$")
+        && names.some((name) => value === "$" + name || value.startsWith("$" + name + "."))) {
+        return true;
+    }
+    if (Array.isArray(value)) {
+        return value.some((entry) => mentionsField(entry, names));
+    }
+    if (value !== null && typeof value === "object" && !(value instanceof RegExp) && !(value instanceof Date)
+        && !(value instanceof Mongoose.Types.ObjectId)) {
+        return Object.entries(value as Record<string, unknown>).some(([k, v]) => mentionsField(v, names, k));
+    }
+    return false;
+}
+
+/**
+ * A query with every `$exists` on a looked-up backwards list moved to the list's first entry
+ * (`<f>.0`). The $lookup always writes an array — empty when no record references this one — so
+ * `<f>: { $exists }` holds for every record, while `<f>.0` exists exactly when a referencing
+ * record does: `$exists: false` means "referenced by none", `true` "by at least one". A `$not`
+ * holding `$exists` moves along. Other operators stay on `<f>` (the `$in` of referenced ids already
+ * sits on `<f>._id`, see `_addMongoId`). One `$not` of the list spread over several of these keys
+ * becomes an `$or` of the single negations (see {@link withSpreadNegationsJoined}). Recurses
+ * through `$or`, `$and` and `$nor`, never into `$expr` or `$text`.
+ */
+function withBackwardsExists(query: IValues, lookupFields: ReadonlyArray<string>): IValues {
+    if (lookupFields.length === 0) {
+        return query;
+    }
+    const rewritten: IValues = {};
+    for (const [key, value] of Object.entries(query)) {
+        if (LOGICAL_OPERATORS.includes(key) && Array.isArray(value)) {
+            rewritten[key] = value.map((branch) => _.isPlainObject(branch) ? withBackwardsExists(branch as IValues, lookupFields) : branch);
+            continue;
+        }
+        if (!lookupFields.includes(key) || !_.isPlainObject(value)) {
+            rewritten[key] = value;
+            continue;
+        }
+        const { $exists, $not, ...others } = value as Record<string, unknown>;
+        const firstEntry: Record<string, unknown> = $exists !== undefined ? { $exists } : {};
+        const remaining: Record<string, unknown> = { ...others };
+        if (_.isPlainObject($not)) {
+            const { $exists: notExists, ...notOthers } = $not as Record<string, unknown>;
+            if (notExists !== undefined) {
+                firstEntry.$not = { $exists: notExists };
+            }
+            if (Object.keys(notOthers).length > 0) {
+                remaining.$not = notOthers;
+            }
+        } else if ($not !== undefined) {
+            remaining.$not = $not;
+        }
+        if (Object.keys(remaining).length > 0) {
+            rewritten[key] = remaining;
+        }
+        if (Object.keys(firstEntry).length > 0) {
+            rewritten[`${key}.0`] = firstEntry;
+        }
+    }
+    return withSpreadNegationsJoined(rewritten, lookupFields);
+}
+
+/**
+ * A query whose backwards-list negations are whole again. A list's conditions land on up to three
+ * keys — `<f>` itself, its referenced ids `<f>._id` (see `_addMongoId`) and its first entry `<f>.0`
+ * (see {@link withBackwardsExists}) — and one `$not` holding operators of two of them, such as
+ * `{ $not: { $in, $exists } }`, ends up as a `$not` on each key. Mongo ANDs those, NOT A AND NOT B,
+ * where the filter (and its in-memory evaluation) means NOT (A AND B). Such a spread `$not` becomes
+ * the `$or` of the single negations; a document that already has an `$or` gets it inside `$and`.
+ */
+function withSpreadNegationsJoined(query: IValues, lookupFields: ReadonlyArray<string>): IValues {
+    const disjunctions: Array<IValues> = [];
+    const joined: IValues = { ...query };
+    for (const field of lookupFields) {
+        const negatedKeys = [field, `${field}._id`, `${field}.0`].filter((key) =>
+            _.isPlainObject(joined[key]) && (joined[key] as Record<string, unknown>).$not !== undefined);
+        if (negatedKeys.length < 2) {
+            continue;
+        }
+        disjunctions.push({
+            $or: negatedKeys.map((key) => {
+                const { $not, ...others } = joined[key] as Record<string, unknown>;
+                if (Object.keys(others).length > 0) {
+                    joined[key] = others;
+                } else {
+                    delete joined[key];
+                }
+                return { [key]: { $not } };
+            }),
+        });
+    }
+    if (disjunctions.length === 0) {
+        return query;
+    }
+    if (disjunctions.length === 1 && joined.$or === undefined) {
+        joined.$or = disjunctions[0].$or;
+    } else {
+        joined.$and = [...Array.isArray(joined.$and) ? joined.$and : [], ...disjunctions];
+    }
+    return joined;
+}
+
+/**
+ * Where a backwards-reference value of a built filter goes in the Mongo query: on `<f>._id`, the
+ * ids of the looked-up records. The field segment is the first one below `fields` that is no
+ * logical operator or branch index — a fixed second segment renamed the `$or` of
+ * `{ $or: [{ <f>: { $in: […] } }] }` to `$or._id`, and Mongo refused the query.
+ */
+function backwardsReferenceQueryPath(path: FieldPath): FieldPath {
+    if (path[0] !== "fields") {
+        // A record write: the virtual list is not part of the mongoose schema and never stored.
+        return [path[0], path[1] + "._id", ...path.slice(2)];
+    }
+    const fieldIndex = path.findIndex((segment, index) =>
+        index > 0 && !LOGICAL_OPERATORS.includes(String(segment)) && !/^\d+$/.test(String(segment)));
+    if (fieldIndex < 0) {
+        return path;
+    }
+    const queryPath = [...path];
+    queryPath[fieldIndex] = `${String(queryPath[fieldIndex])}._id`;
+    return queryPath;
 }
 
 /** The BSON type alias of a mongoose schema type — what a partial unique index filters on. */
@@ -537,10 +680,10 @@ class MongoAdapter implements StorageAdapter {
                 return;
             }
 
-            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation
+            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the field's path because of $lookup aggregation
             if (field.fieldType === "referenceBackwards") {
                 const id = new HerpId(value);
-                _.set(data, [path[0], path[1] + "._id", ...path.slice(2)], this._convertToMongoId(id.toHexString()));
+                _.set(data, backwardsReferenceQueryPath(path), this._convertToMongoId(id.toHexString()));
                 return;
             }
 
@@ -599,21 +742,10 @@ class MongoAdapter implements StorageAdapter {
         }
     ) {
         const selectedModel = this._modelsFor(options?.store ?? "main").get(collectionName);
-        const lookups: Mongoose.PipelineStage[] = [];
+        // Every backwards list of the schema, by the field the $lookup writes.
+        const lookups: Array<{ field: string; stage: Mongoose.PipelineStage.Lookup }> = [];
 
         for (const [fieldName, field] of Object.entries(schema.fields)) {
-
-            // stop procedure when query isDocumentCount and resolve only path needed by the filter query itself.
-            // The filter transform rewrites backwards paths to `<field>._id`
-            // (for the $lookup) — a plain hasOwnProperty(fieldName) check
-            // missed those, skipped the lookup and counted 0 while the find
-            // returned hits.
-            const filterTouchesField = Object.keys(fQuery)
-                .some((key) => key === fieldName || key.startsWith(fieldName + "."));
-            if (options?.isDocumentCount && !filterTouchesField) {
-                continue;
-            }
-            
             if (field.storageType === StorageTypes.Virtual || (field.storageType === StorageTypes.Array &&  isOfType<FieldMultiple>(field, "getSubSchema") && field.getSubSchema()?.fields?.items.storageType === StorageTypes.Virtual)) {
                 const backwardsField = isOfType<FieldMultiple>(field, "getSubSchema")
                     ? field.getSubSchema().fields.items as FieldReferenceBackwards
@@ -621,7 +753,7 @@ class MongoAdapter implements StorageAdapter {
 
                 const schemaName = backwardsField.referenceBackTo;
                 if (schemaName.startsWith("Content__")) {
-                    lookups.push({
+                    lookups.push({ field: fieldName, stage: {
                         $lookup: {
                             from: schemaName.replace("Content__", ""),
                             let: {
@@ -647,21 +779,35 @@ class MongoAdapter implements StorageAdapter {
                                             $and: [
                                                 backwardsField.multiple ? {$in: ["$$id", "$lookupField"]}
                                                 : {$eq: ["$$id", "$" + backwardsField.foreignFieldKey]},
+                                                // A soft-deleted record references nothing: it is neither listed nor
+                                                // matched by `$in` / `$exists` / a count. The `$eq` above still uses
+                                                // an index on the referencing field next to this condition.
+                                                {$ne: ["$deleted", true]},
                                             ]
                                         }
                                     }
-                                }
+                                },
+                                // `reference.sort` of the field — total like a list sort (see withIdTiebreak).
+                                ...backwardsField.sort ? [{ $sort: withIdTiebreak(backwardsField.sort) }] : [],
                             ],
                             as: fieldName,
                         },
-                    });
+                    }});
                 }
             }
         }
 
         const fQueryWithoutText = _.omit(fQuery, ["$text"]);
-        // `{ $regex, $options }` → RegExp (flags folded in), see rewriteRegexOperators.
-        const fQueryWithCorrectRegex = rewriteRegexOperators(fQueryWithoutText);
+        // `{ $regex, $options }` → RegExp (flags folded in), see rewriteRegexOperators;
+        // `$exists` on a backwards list → on its first entry, see withBackwardsExists.
+        const fQueryWithCorrectRegex = withBackwardsExists(rewriteRegexOperators(fQueryWithoutText), lookups.map(({ field }) => field));
+
+        // A count resolves only the lookups its filter reads — at any depth: a condition on a
+        // backwards list inside `$or` / `$and` lost its lookup here once, and the count then
+        // tested a field that was not there (find and count disagreed).
+        const neededLookups = options?.isDocumentCount
+            ? lookups.filter(({ field }) => mentionsField(fQueryWithCorrectRegex, [field]))
+            : lookups;
 
         // The lookups used to run before the whole $match, so every backwards
         // reference was joined for every document of the collection and only
@@ -669,13 +815,17 @@ class MongoAdapter implements StorageAdapter {
         // own; split it: conditions on stored fields match first (index-able,
         // shrinks the set the lookups run on), conditions on looked-up fields
         // match after the lookups that produce them.
-        const lookupFields = lookups.map((stage) => (stage as { $lookup: { as: string } }).$lookup.as);
+        const lookupFields = neededLookups.map(({ field }) => field);
         const { before: matchBeforeLookups, after: matchAfterLookups } = this._splitMatchByLookups(fQueryWithCorrectRegex, lookupFields);
 
         // Sort and page: with lookups, they used to run after the lookups, so every backwards
         // reference was joined for every matching document before a page of them was cut — and
         // a sort after a $lookup can use no index. When neither the remaining match nor the sort
         // needs a looked-up field, the page is cut first and only its documents are joined.
+        // A condition on a backwards list — its ids (`<f>._id`), its first entry (`<f>.0`, the
+        // rewritten `$exists`) or the list inside `$or` / `$and` — lands in matchAfterLookups and
+        // holds the page back until after the lookups: cut before, a page could hold none of
+        // the matches while the count still reports them.
         const page = options?.page;
         const pageStages: Mongoose.PipelineStage[] = [
             ...page?.sort ? [{ $sort: page.sort }] : [],
@@ -700,7 +850,7 @@ class MongoAdapter implements StorageAdapter {
             ...Object.keys(matchBeforeLookups).length > 0 ? [{ $match: matchBeforeLookups }] : [],
             ...pageFirst ? pageStages : [],
             // add all resolved lookups
-            ...lookups,
+            ...neededLookups.map(({ stage }) => stage),
             ...Object.keys(matchAfterLookups).length > 0 ? [{ $match: matchAfterLookups }] : [],
             ...pageFirst ? [] : pageStages,
             // add all given pipelines from the functions argument
@@ -724,27 +874,8 @@ class MongoAdapter implements StorageAdapter {
             return { before: query, after };
         }
 
-        const mentionsLookup = (value: unknown, key?: string): boolean => {
-            if (key !== undefined && !key.startsWith("$")
-                && lookupFields.some((name) => key === name || key.startsWith(name + "."))) {
-                return true;
-            }
-            if (typeof value === "string" && value.startsWith("$")
-                && lookupFields.some((name) => value === "$" + name || value.startsWith("$" + name + "."))) {
-                return true;
-            }
-            if (Array.isArray(value)) {
-                return value.some((entry) => mentionsLookup(entry));
-            }
-            if (value !== null && typeof value === "object" && !(value instanceof RegExp) && !(value instanceof Date)
-                && !(value instanceof Mongoose.Types.ObjectId)) {
-                return Object.entries(value as Record<string, unknown>).some(([k, v]) => mentionsLookup(v, k));
-            }
-            return false;
-        };
-
         for (const [key, value] of Object.entries(query)) {
-            (mentionsLookup(value, key) ? after : before)[key] = value;
+            (mentionsField(value, lookupFields, key) ? after : before)[key] = value;
         }
         return { before, after };
     }

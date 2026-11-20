@@ -1,7 +1,14 @@
 import type { IField } from "../fields/Field.js";
 import type { ISchema } from "../schemas/ISchema.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import type { IFieldReferenceBackwards } from "../fields/fields/FieldReferenceBackwards.js";
 import { getFiltersForField } from "./FilterUtils.js";
+
+/**
+ * @file Tests of the per-field filter operator schemas: operator sets per field type and mode,
+ * labels and names, value-field types, and the `$exists` of backwards-reference lists (declared
+ * optional, as they must be, and kept even without that flag).
+ */
 
 describe("Filter Utils Tests", () => {
 
@@ -151,6 +158,43 @@ describe("Filter Utils Tests", () => {
         expect((filter.$eq as { fieldType?: string }).fieldType).toBe("reference");
         expect((filter.$ne as { fieldType?: string }).fieldType).toBe("reference");
         expect((filter.$in as { items?: { fieldType?: string } }).items?.fieldType).toBe("reference");
+    });
+
+    describe("a multiple of referenceBackwards offers $exists (has / has no referencing record)", () => {
+        /**
+         * A backwards list. Entity schemas must declare it `optional: true`: the list is virtual and
+         * carries no value on a create, so a required one fails every create (FieldMultiple.validate).
+         * The operator set does not hang on that flag, so the cases below cover both.
+         */
+        const backwardsItems: IFieldReferenceBackwards = {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "referenceBackwards",
+            name: "customerBack",
+            label: "Customers",
+            reference: { type: "Content__repro__customers", field: "Field__reference.657b2407a7c3fb2008e1c2ff", fieldKey: "addresses", multiple: true },
+        };
+        const nonOptionalBackwardsList: IField = ConfigurationGenerator.fields.fieldMultiple(backwardsItems);
+        const backwardsList: IField = { ...nonOptionalBackwardsList, optional: true };
+
+        it("form mode: $in and $exists, with $exists defaulting to true", () => {
+            const filter = getFiltersForField(backwardsList, "form");
+            expect(Object.keys(filter)).toEqual(["$not", "$in", "$exists"]);
+            expect((filter.$exists as IField).defaultValue).toBe(true);
+            expect(Object.keys((filter.$not as IField & { fields: ISchema }).fields)).toEqual(["$in", "$exists"]);
+        });
+
+        it("keeps $exists even on a list missing `optional`, so the build does not drop the condition", () => {
+            expect(Object.keys(getFiltersForField(nonOptionalBackwardsList, "form"))).toEqual(["$not", "$in", "$exists"]);
+            expect(getFiltersForField(nonOptionalBackwardsList)).toHaveProperty("$exists");
+            expect(getFiltersForField(backwardsList)).toHaveProperty("$exists");
+        });
+
+        it("a multiple of anything else keeps its prior operators", () => {
+            const strings = ConfigurationGenerator.fields.fieldMultiple(ConfigurationGenerator.fields.fieldString());
+            expect(Object.keys(getFiltersForField(strings, "form"))).toEqual(["$not", "$in"]);
+            expect(getFiltersForField(strings)).not.toHaveProperty("$exists");
+        });
     });
 
 });

@@ -16,7 +16,7 @@ import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessag
  * @file Tests of the MongoAdapter against an in-memory MongoDB: CRUD, population of references
  * (dangling targets included), the built-filter guard and filter conversion (empty `$in`),
  * deterministic paging, the typed write errors (unique violation, missing record), the versions
- * store and the field indexes.
+ * store and the field indexes (reference fields included, the key of a backwards lookup).
  */
 
 let mongoServer: MongoMemoryServer;
@@ -548,6 +548,8 @@ describe('Mongo Adapter Tests', () => {
             key: { type: "field", name: "key", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "number", label: "Key", index: true },
             code: { type: "field", name: "code", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Code", optional: true, unique: true },
             title: { type: "field", name: "title", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Title" },
+            // The forward field a backwards lookup matches on (`<referencing>.<fieldKey> == $$id`).
+            owner: { type: "field", name: "owner", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "reference", label: "Owner", optional: true, index: true, reference: { type: "Content__testing__simple" } },
         });
     
         interface IIndexInfo { key: Record<string, unknown>; unique?: boolean; partialFilterExpression?: Record<string, unknown> }
@@ -574,6 +576,12 @@ describe('Mongo Adapter Tests', () => {
             expect(codeIndex?.partialFilterExpression).toEqual({ code: { $type: "string" } });
         });
     
+        it('creates a plain index for `index: true` on a reference field (the key a backwards lookup matches on)', async () => {
+            const ownerIndex = (await indexesOf()).find((i) => i.key.owner === 1);
+            expect(ownerIndex).toBeDefined();
+            expect(ownerIndex?.unique).toBeUndefined();
+        });
+
         it('lets documents WITHOUT the optional unique field coexist, but rejects a duplicate value', async () => {
             const adapter = MongoAdapter.getInstance();
             await adapter.createDocument(collectionName, indexedSchema.build({ key: 1, title: "no code A" }));
