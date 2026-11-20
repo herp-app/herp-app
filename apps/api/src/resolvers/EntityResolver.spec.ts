@@ -8,12 +8,25 @@ import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import SocketService from "../api/websocket/SocketService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
+import { buildQueryParameters } from "../system/utils/query/QueryUtils.js";
 
 /**
  * @file Unit tests of EntityResolver: listing and reading entity configs (gated on the Entity
  * permission and on a content right — read, create or update — on the entity), creating and
- * updating them.
+ * updating them, and how deep the entity list populates its references.
  */
+
+/** The value a list item carries at `fields.<name>`: a hid string, or the populated field. */
+function listedField(data: Array<{ _hid?: unknown; fields?: unknown }>, entityHid: string, fieldName: string): unknown {
+    const item = data.find(candidate => String(candidate._hid) === entityHid);
+    const fields = item?.fields;
+    return fields && typeof fields === "object" ? (fields as Record<string, unknown>)[fieldName] : undefined;
+}
+
+/** The `defaultInputWidget` of a populated field: a hid string, or the populated widget. */
+function inputWidgetOf(field: unknown): unknown {
+    return field && typeof field === "object" ? (field as Record<string, unknown>).defaultInputWidget : undefined;
+}
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -29,7 +42,25 @@ describe("Test EntityResolver", () => {
     /** The content permission schema of the test entity: reading its config requires read on it. */
     const contentSchema = () => `Content__${bundle.name}__${entity.name}`;
 
+    // Depth fixture: entity → field (hop 1) → the field's input widget (hop 2). Its own bundle
+    // keeps it out of the bundle-scoped list assertions below.
+    const depthBundle = ConfigurationGenerator.bundles.bundle();
+    const depthField = ConfigurationGenerator.fields.fieldString();
+    const depthWidget = ConfigurationGenerator.fieldWidgets.stringMultiline(depthField._hid.toString());
+    const depthEntity = ConfigurationGenerator.entities.entity({numberOfFields: 0, bundle: depthBundle._hid.toString()});
+    (depthEntity.fields as Record<string, unknown>)[depthField.name] = depthField._hid;
+    const depthReader = () => test.createUser(ContentGenerator.users.user([
+        ContentGenerator.users.permission("Entity", ["read"]),
+        ContentGenerator.users.permission("Bundle", ["read"]),
+        ContentGenerator.users.permission(`Content__${depthBundle.name}__${depthEntity.name}`, ["read"]),
+    ]));
+
     beforeAll(async () => {
+        test.addConfiguration(depthBundle);
+        test.addConfiguration(depthWidget);
+        test.addConfiguration({...depthField, defaultInputWidget: depthWidget._hid});
+        test.addConfiguration(depthEntity);
+
         bundle = ConfigurationGenerator.bundles.bundle();
         entity = ConfigurationGenerator.entities.entity({
             fields: [{...ConfigurationGenerator.fields.fieldString(), name: "text"}],
@@ -112,6 +143,35 @@ describe("Test EntityResolver", () => {
             } catch (e) {
                 expect(e).toBeInstanceOf(PermissionError);
             }
+        });
+    });
+
+    describe("getEntities populate depth", () => {
+
+        it("populates one level when no populateLevel is given, never the whole reference graph", async () => {
+            const entities = await EntityResolver.getInstance().getEntities({user: depthReader()});
+            const field = listedField(entities.data, depthEntity._hid.toString(), depthField.name);
+            expect(field).toMatchObject({_hid: depthField._hid, fieldType: "string"});
+            expect(inputWidgetOf(field)).toBe(depthWidget._hid);
+        });
+
+        it("populates as many levels as populateLevel asks for", async () => {
+            const entities = await EntityResolver.getInstance().getEntities({user: depthReader(), populateLevel: 2});
+            const field = listedField(entities.data, depthEntity._hid.toString(), depthField.name);
+            expect(inputWidgetOf(field)).toMatchObject({_hid: depthWidget._hid});
+        });
+
+        it("leaves references as hids for populateLevel 0", async () => {
+            const entities = await EntityResolver.getInstance().getEntities({user: depthReader(), populateLevel: 0});
+            expect(listedField(entities.data, depthEntity._hid.toString(), depthField.name)).toBe(depthField._hid);
+        });
+
+        it("receives the level a route hands through buildQueryParameters", async () => {
+            const entities = await EntityResolver.getInstance().getEntities({
+                user: depthReader(),
+                ...buildQueryParameters({populateLevel: 0}),
+            });
+            expect(listedField(entities.data, depthEntity._hid.toString(), depthField.name)).toBe(depthField._hid);
         });
     });
 
