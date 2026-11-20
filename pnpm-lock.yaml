@@ -863,18 +863,12 @@ importers:
 
   apps/his-apps/manufacturing:
     dependencies:
-      '@tarikjabiri/dxf':
-        specifier: ^2.8.9
-        version: 2.8.9
       herp-app:
         specifier: workspace:*
         version: link:../../../packages/herp-app
       herp-types:
         specifier: workspace:*
         version: link:../../../packages/herp-types
-      pdf-lib:
-        specifier: ^1.17.1
-        version: 1.17.1
     devDependencies:
       '@types/nconf':
         specifier: ^0.10.7
@@ -888,6 +882,46 @@ importers:
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@24.10.9)(typescript@5.9.3)
+      typescript:
+        specifier: ~5.9.2
+        version: 5.9.3
+
+  apps/his-apps/prepress:
+    dependencies:
+      '@tarikjabiri/dxf':
+        specifier: 2.8.9
+        version: 2.8.9
+      herp-app:
+        specifier: workspace:*
+        version: link:../../../packages/herp-app
+      herp-connect:
+        specifier: workspace:*
+        version: link:../../../packages/herp-connect
+      herp-types:
+        specifier: workspace:*
+        version: link:../../../packages/herp-types
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
+    devDependencies:
+      '@jest/globals':
+        specifier: ^30.4.1
+        version: 30.4.1
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      '@types/node':
+        specifier: ^24.1.0
+        version: 24.10.9
+      jest:
+        specifier: ^30.2.0
+        version: 30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3))
+      ts-jest:
+        specifier: ^29.4.5
+        version: 29.4.6(@babel/core@7.28.6)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.2.0(@babel/core@7.28.6))(jest-util@30.4.1)(jest@30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3)))(typescript@5.9.3)
+      tsx:
+        specifier: ^4.21.0
+        version: 4.21.0
       typescript:
         specifier: ~5.9.2
         version: 5.9.3
@@ -14391,14 +14425,6 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.0.3
 
-  '@vitest/mocker@4.0.18(vite@7.3.1(@types/node@18.6.3)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))':
-    dependencies:
-      '@vitest/spy': 4.0.18
-      estree-walker: 3.0.3
-      magic-string: 0.30.21
-    optionalDependencies:
-      vite: 7.3.1(@types/node@18.6.3)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
-
   '@vitest/mocker@4.0.18(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))':
     dependencies:
       '@vitest/spy': 4.0.18
@@ -20377,7 +20403,7 @@ snapshots:
   vitest@4.0.18(@types/node@18.6.3)(jsdom@28.1.0)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2):
     dependencies:
       '@vitest/expect': 4.0.18
-      '@vitest/mocker': 4.0.18(vite@7.3.1(@types/node@18.6.3)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      '@vitest/mocker': 4.0.18(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
       '@vitest/pretty-format': 4.0.18
       '@vitest/runner': 4.0.18
       '@vitest/snapshot': 4.0.18

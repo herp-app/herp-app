@@ -22,6 +22,9 @@ apps/api/logs
 # App instance state: credentials the core hands out at install and run reports. The core
 # bind-mounts `configuration/` at runtime, so a checkout's local copy must never ride in the image.
 **/configuration/config.json
+# prepress run locally keeps its output store and hotfolder tree here; baked into the image they would
+# give a container without PREPRESS_HOTFOLDER_ROOT a hotfolder root no RIP watches.
+apps/his-apps/prepress/share
 # lshop keeps its SQLite database, article master CSV and pictures below `configuration/data/` —
 # runtime state in the core-mounted folder, several GB in a local checkout.
 apps/his-apps/lshop/configuration/data
