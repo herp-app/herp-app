@@ -1,0 +1,10 @@
+/**
+ * @file Styles of the search palette: a record hit's type as a small word at the row's end,
+ * aligned with the hit's first line.
+ */
+.typeLabel {
+    flex-shrink: 0;
+    align-self: flex-start;
+    padding-top: var(--herp-space-0-5);
+    white-space: nowrap;
+}
