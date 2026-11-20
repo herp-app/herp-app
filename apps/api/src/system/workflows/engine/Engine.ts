@@ -3,7 +3,7 @@ import type { IJobContext, INodeRun, IWaitState, IWorkflowJobRecord, JobLogLevel
 import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";
 import { JobContext } from "./JobContext.js";
-import { SubgraphCancelledError, SubgraphRunner } from "./SubgraphRunner.js";
+import { LoopExecutionBudget, SubgraphCancelledError, SubgraphRunner } from "./SubgraphRunner.js";
 import { executeNodeOnce } from "./nodeExecution.js";
 import { nextReadyNode, stuckNodes } from "./scheduler.js";
 import { TraceSnapshotBudget, compactJobState, describePersistError } from "./jobStateSize.js";
@@ -18,11 +18,14 @@ import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageSer
 import { consoleError } from "../../utils/helper.js";
 
 /**
- * @file The workflow engine: executes one claimed job over its workflow snapshot — scheduling,
- * per-node progress persistence, suspend, terminal finish and the compensation sweep — and ends
- * the job consistently when its state cannot be stored. A sweep that cannot undo everything
- * flags the job (compensationIncomplete) and reports it to the system log; so does a cancellation
- * after compensable runs took effect (it runs no undo, the effects stay as the job's leftovers).
+ * @file The workflow engine: executes one claimed job over its workflow snapshot — main-graph
+ * scheduling, loop containers through the (nested) subgraph runners with one per-job loop budget
+ * of body executions and iterations and one trace budget for every level, per-node progress
+ * persistence after every top-level node, suspend, terminal finish and the compensation sweep
+ * over the flat trace of all loop levels — and ends the job consistently when its state cannot
+ * be stored. A sweep that cannot undo everything flags the job (compensationIncomplete) and
+ * reports it to the system log; so does a cancellation after compensable runs took effect, at
+ * any loop depth (it runs no undo, the effects stay as the job's leftovers).
  */
 
 type TerminalStatus = Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">;
@@ -54,10 +57,12 @@ interface ICompensationSweep {
  *
  * Container nodes (loops): nodes with `parent` set — and every edge touching
  * them — belong to their container's subgraph and are INVISIBLE to this main
- * scheduler; the container node runs them through the SubgraphRunner. Their
- * trace entries carry the real child node id plus structured
- * `containerId`/`iteration` fields; the scheduler ignores every run with a
- * containerId.
+ * scheduler; the container node runs them through the SubgraphRunner (nested
+ * containers through nested runners). Their trace entries carry the real
+ * child node id plus structured `containerId`/`iteration`/`iterationPath`
+ * fields; the scheduler ignores every run with a containerId. Progress is
+ * persisted per TOP-LEVEL node only: a crash inside a loop re-runs the
+ * outermost container on the next claim.
  */
 class Engine {
     private static instance: Engine;
@@ -113,8 +118,13 @@ class Engine {
         const deadline = job.timeoutSeconds && job.startedAt
             ? job.startedAt.getTime() + job.timeoutSeconds * 1000
             : undefined;
-        // One trace budget per job, continued from the persisted runs.
+        // One trace budget per job, continued from the persisted runs —
+        // loop child runs of every level included.
         const trace = TraceSnapshotBudget.forRuns(nodeRuns);
+        // One loop budget (body executions + iterations) for every container
+        // of this job, all levels — executions seeded with the child runs
+        // earlier claims already persisted.
+        const budget = new LoopExecutionBudget(nodeRuns.filter(r => r.containerId !== undefined).length);
 
         for (;;) {
             if (deadline && Date.now() > deadline) {
@@ -146,7 +156,7 @@ class Engine {
                 return;
             }
 
-            const { run, childRuns, suspendState, terminate, cancelled } = await this._executeNode(job, workflow, nextNode, context, user, deadline, trace);
+            const { run, childRuns, suspendState, terminate, cancelled } = await this._executeNode(job, workflow, nextNode, context, user, deadline, trace, budget);
             nodeRuns.push(...childRuns, run);
 
             if (cancelled) {
@@ -419,12 +429,13 @@ class Engine {
     }
 
     /** The compensation sweep itself: reverse order (undo later effects
-     *  first) over ALL done runs — top-level and loop children alike (child
-     *  runs carry their real node id; their outputs are snapshotted on the
-     *  run because the child scope is discarded after the loop) — plus every
-     *  failed run that carries its compensation snapshot (its effect happened
-     *  before a later step of the run failed). Returns whether anything was
-     *  undone and every undo that failed. */
+     *  first) over ALL done runs — top-level and loop children of every
+     *  nesting level alike (child runs carry their real node id; their undo
+     *  data lives on the run's compensation snapshot because the child scope
+     *  is discarded after the loop) — plus every failed run that carries its
+     *  compensation snapshot (its effect happened before a later step of the
+     *  run failed). Returns whether anything was undone and every undo that
+     *  failed. */
     private async _compensate(args: {
         job: IWorkflowJobRecord;
         workflow: Workflow;
@@ -494,18 +505,19 @@ class Engine {
         user: User,
         deadline: number | undefined,
         trace: TraceSnapshotBudget,
+        budget: LoopExecutionBudget,
     ): Promise<{ run: INodeRun; childRuns: INodeRun[]; suspendState?: Omit<IWaitState, "nodeId">; terminate?: "done" | "cancelled"; cancelled?: boolean }> {
         // Top-level attempts count containerId-free runs only — loop child
         // runs carry the real child id and must never inflate a top-level
         // node's attempt counter.
         const previousRuns = job.nodeRuns.filter(r => r.nodeId === node.id && r.containerId === undefined);
 
-        // Child runs of loop containers land in the trace BEFORE the
-        // container's own run (execution order), tagged by the runner with
-        // containerId/iteration.
+        // Child runs of loop containers (all nesting levels, flat) land in
+        // the trace BEFORE the container's own run (execution order), tagged
+        // by the runners with containerId/iteration/iterationPath.
         const childRuns: INodeRun[] = [];
         const subgraph = new SubgraphRunner({
-            workflow, user, deadline,
+            workflow, user, deadline, budget,
             jobId: job._id,
             debug: job.debug,
             trace,

@@ -1,5 +1,5 @@
 import type { ISchema } from "../../../schemas/ISchema.js";
-import type { IAppNodeRequest, IAppNodeResponse } from "herp-types";
+import type { IAppNodeRequest, IAppNodeResponse, IWorkflowIterationStep } from "herp-types";
 import type { IAppNodeEndpoint } from "../../../apps/model/App.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { createHmac } from "crypto";
@@ -7,6 +7,12 @@ import Axios from "axios";
 import * as Configs from "../../../../serverconfig/index.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import { APP_CALLER_HEADER } from "herp-types/utils";
+
+/**
+ * @file Generic executor of app-provided workflow node types: POSTs config and resolved inputs to
+ * the app's node endpoint (sync outputs or async suspend on a callback token), with an
+ * idempotency key per job, node and loop iteration path.
+ */
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -30,6 +36,20 @@ export function appErrorReason(body: unknown): string | undefined {
     const trimmed = reason.trim();
     if (trimmed.length === 0) return undefined;
     return trimmed.length > MAX_REASON_LENGTH ? `${trimmed.slice(0, MAX_REASON_LENGTH)}…` : trimmed;
+}
+
+/**
+ * The idempotency key an app deduplicates side effects with (print once,
+ * mail once): `<jobId>:<nodeId>` outside loops — unchanged — and inside loops
+ * one `:<containerId>.<iteration>` segment per level, outermost first, e.g.
+ * `WorkflowJob.65f…:plan:positions.3:steps.2`. Every pass of every loop
+ * level gets its own key, and a re-run after a reclaim reproduces it (the
+ * path only depends on the iteration indices). Container ids are
+ * percent-encoded, so each level stays one URL- and header-safe segment.
+ */
+export function appNodeIdempotencyKey(jobId: string, nodeId: string, iterationPath?: ReadonlyArray<IWorkflowIterationStep>): string {
+    const levels = (iterationPath ?? []).map(step => `:${encodeURIComponent(step.containerId)}.${step.iteration}`);
+    return `${jobId}:${nodeId}${levels.join("")}`;
 }
 
 /**
@@ -89,7 +109,7 @@ export class AppNode extends WorkflowNodeType {
         this.outputSchema = args.endpoint.outputs;
     }
 
-    public async execute({ jobId, node, config, inputs, resuming, resumePayload, log, user }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ jobId, node, config, inputs, resuming, resumePayload, log, user, iterationPath }: INodeExecuteArgs): Promise<INodeOutcome> {
         if (resuming && resumePayload !== undefined) {
             // Async completion: the app called the resume endpoint with
             // the correlation token; its payload becomes the node's outputs.
@@ -102,16 +122,19 @@ export class AppNode extends WorkflowNodeType {
         // deduplicates side effects and its callback still matches the
         // re-persisted suspend. A legitimate empty resume arrives as {}.
 
-        // Stable over re-runs after a reclaim (same job, same node) — the
-        // app deduplicates side effects (print once, mail once) with it.
-        const idempotencyKey = `${jobId}:${node.id}`;
+        // Stable over re-runs after a reclaim (same job, same node, same
+        // iteration path) and unique per loop pass — the app deduplicates
+        // side effects (print once, mail once) with it.
+        const idempotencyKey = appNodeIdempotencyKey(jobId, node.id, iterationPath);
         // Deterministic per (jobId, nodeId) but unguessable without the
         // server secret: a re-execution after a reclaim (crash before the
         // suspend was persisted) reissues the SAME token, so a deduplicating
         // async app's callback with the originally delivered token still
         // matches the persisted wait state. Safe because each node id
         // suspends at most once per job (done nodes never re-execute and the
-        // wait state is consumed atomically on resume).
+        // wait state is consumed atomically on resume). Loop bodies never
+        // suspend (an async answer fails the iteration), so the token needs
+        // no iteration path.
         const token = createHmac("sha256", Configs.getServerConfigs().jwtSecret)
             .update(`workflow-callback:${jobId}:${node.id}`)
             .digest("hex");

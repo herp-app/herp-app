@@ -5,6 +5,13 @@ import { hasExpressions, resolve } from "herp-expressions";
 import type { IJobContext } from "./types.js";
 import ContextService from "../../contexts/ContextService.js";
 
+/**
+ * @file The layered job context (trigger/nodes/vars/workflow/currentUser) the workflow engine
+ * resolves `{{context(…)}}` expressions against, and its loop-iteration child scopes: `loop` is
+ * the innermost loop, `loops.<containerId>` every enclosing loop, nested scopes overlay their
+ * parent scope.
+ */
+
 /** Resolve every {{...}} expression in a value tree against the given
  *  resolver context. Strings that are a single expression keep their raw
  *  type (object/array); mixed text coerces to string — herp-expressions
@@ -99,7 +106,8 @@ export class JobContext {
      * object condition queries evaluate against (mingo resolves dotted paths
      * like `trigger.content.amount` natively). Same shape the designer
      * contracts promise: trigger/nodes/vars/workflow/currentUser, plus `loop`
-     * inside a loop-iteration scope (child contexts overlay their parent).
+     * and `loops` inside a loop-iteration scope (child contexts overlay their
+     * parent).
      */
     public buildEvaluationSnapshot(): Record<string, unknown> {
         const snapshot: Record<string, unknown> = {};
@@ -118,9 +126,20 @@ export class JobContext {
      * iterations (While); omit it for a fresh one per iteration (ForEach).
      * Child scopes are never persisted — they live only for the container
      * node's execution.
+     *
+     * Nested loops: a scope created from a child scope overlays it, so
+     * inner nodes read the outer iteration's node outputs and vars. `loop`
+     * always means the INNERMOST loop; `loops.<containerId>` keeps every
+     * enclosing loop addressable (`{{context(loops:positions/item)}}`,
+     * `{{context(loops:positions/index)}}`; conditions:
+     * `loops.positions.index`) — the innermost one included.
      */
-    public createChildContext(args: { loop: Record<string, unknown>; vars?: Record<string, unknown> }): JobContext {
-        return new ChildJobContext(this, args.loop, args.vars ?? {});
+    public createChildContext(args: {
+        containerId: string;
+        loop: Record<string, unknown>;
+        vars?: Record<string, unknown>;
+    }): JobContext {
+        return new ChildJobContext(this, args.containerId, args.loop, args.vars ?? {});
     }
 
     public buildResolverContext(): ResolverContext {
@@ -162,15 +181,19 @@ export class JobContext {
 /**
  * One loop-iteration scope. The child overlays the parent (merge layering,
  * same model as the UI data context): its `nodes` publications and `vars`
- * writes stay local; every parent layer remains readable; the extra `loop`
- * key carries the iteration state (item/index).
+ * writes stay local; every parent layer remains readable — for a nested
+ * loop that includes the enclosing iteration scopes. The extra `loop` key
+ * carries the iteration state (item/index) of this loop, `loops` the
+ * iteration state of every enclosing loop by container id (this one
+ * included).
  */
 class ChildJobContext extends JobContext {
 
     private readonly _parent: JobContext;
+    private readonly _containerId: string;
     private readonly _loop: Record<string, unknown>;
 
-    constructor(parent: JobContext, loop: Record<string, unknown>, vars: Record<string, unknown>) {
+    constructor(parent: JobContext, containerId: string, loop: Record<string, unknown>, vars: Record<string, unknown>) {
         super({
             trigger: parent.data.trigger,
             nodes: {},
@@ -179,6 +202,7 @@ class ChildJobContext extends JobContext {
             currentUser: parent.data.currentUser,
         });
         this._parent = parent;
+        this._containerId = containerId;
         this._loop = loop;
     }
 
@@ -189,6 +213,7 @@ class ChildJobContext extends JobContext {
             nodes: { values: { ...parent.nodes?.values, ...this.data.nodes } },
             vars: { values: { ...parent.vars?.values, ...this.data.vars } },
             loop: { values: this._loop },
+            loops: { values: { ...parent.loops?.values, [this._containerId]: this._loop } },
         };
     }
 }

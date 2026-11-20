@@ -4,6 +4,12 @@ import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
 import type { IAppManifest } from "./IAppManifest.js";
 import type { IConfigChange } from "./IConfigChange.js";
 
+/**
+ * @file App contracts shared by api, apps and SDK: the endpoint declarations an app registers
+ * (tasks, workflow nodes), the app node request/response wire protocol (incl. the idempotency key
+ * format), the app record, installation/review data, health and task responses.
+ */
+
 /** The `node` declaration of an app endpoint (AppSchema):
  *  the contract an app ships at registration time for the workflow node
  *  it provides. `configuration`/`inputs`/`outputs` are field-definition maps
@@ -44,7 +50,10 @@ export interface IAppNodeRequest {
     jobId: string;
     nodeId: string;
     /** Stable across re-runs of the same node in the same job (reclaim after
-     *  a runner crash) — apps deduplicate side effects with it. */
+     *  a runner crash) and unique per loop pass — apps deduplicate side
+     *  effects with it. Opaque to apps: `<jobId>:<nodeId>` at top level,
+     *  plus one `:<containerId>.<iteration>` segment per enclosing loop
+     *  (outermost first) inside loop containers. */
     idempotencyKey: string;
     config: Record<string, unknown>;
     inputs: Record<string, unknown>;

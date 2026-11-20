@@ -35,6 +35,7 @@ import {
  * keyboard-wedge scanner types the code. Formats and pattern are scanner hints only — content
  * checks belong in the workflow. On resume the node publishes the code, its format and who
  * submitted with which button; custom buttons complete without a code and fire their branch.
+ * Always suspends, so it is refused inside loop containers at save.
  */
 
 const NODE_LABEL = "Scan code node";
@@ -124,6 +125,9 @@ export class ScanCodeNode extends WorkflowNodeType {
     };
 
     public override readonly summary = ["{inputs.title}"];
+
+    /** Completes only when an assignee submits — never inside a loop body. */
+    public override readonly alwaysSuspends = true;
 
     public override readonly initialConfig = { ...USER_TASK_INITIAL_CONFIG };
 

@@ -1,5 +1,7 @@
 import type { IWorkflow } from "./Workflow.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
+import type { IWorkflowNode } from "herp-types";
+import { WORKFLOW_MAX_CONTAINER_DEPTH } from "herp-types";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -16,6 +18,12 @@ import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
 import TriggerStateStore from "./engine/TriggerStateStore.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
 import { consoleError } from "../utils/helper.js";
+
+/**
+ * @file Workflow configuration documents (`*.workflow.yml`): boot-time loading, CRUD through
+ * MigrationService and the save-time gates (cron schedules, the container graph of nested loops,
+ * per-node config validation).
+ */
 
 /**
  * Manages workflow configuration documents (`*.workflow.yml`). Reads at boot
@@ -178,11 +186,22 @@ class WorkflowConfigService {
 
     /**
      * Container-graph gate (loop subgraphs, plan decision: containers, no
-     * cycles). Rejects BEFORE persisting:
-     *   - a `parent` referencing a node that does not exist,
-     *   - nested containers (a child that itself has children),
+     * cycles; nesting since manufacturing phase 1). Rejects BEFORE
+     * persisting, at every nesting level:
+     *   - a `parent` referencing a node that does not exist, or a node whose
+     *     type is not a loop container (unknown node types skip, like the
+     *     per-node gates),
+     *   - a cyclic parent chain,
+     *   - containers nested deeper than WORKFLOW_MAX_CONTAINER_DEPTH levels
+     *     (a top-level container is level 1) — empty ones included, they
+     *     would fail as soon as they iterate,
      *   - trigger nodes inside a container (triggers never execute — a child
      *     trigger would silently never run and confuse the subgraph roots),
+     *   - decorative nodes inside a container,
+     *   - node types that can only complete by suspending (user tasks,
+     *     delays): loop bodies never suspend, so they would always fail at
+     *     runtime. Node types that MAY suspend (app nodes going async) pass —
+     *     that stays a runtime decision,
      *   - edges crossing a container boundary, INCLUDING container ↔ child
      *     edges: control flow enters a container only through the container
      *     node itself; the runtime ignores such edges everywhere, so allowing
@@ -191,23 +210,39 @@ class WorkflowConfigService {
     private _validateContainerGraph(workflow: Workflow): void {
         const nodes = workflow.nodes;
         const byId = new Map(nodes.map(n => [n.id, n]));
+        const parentIds = new Set(nodes.map(n => n.parent).filter((parent): parent is string => !!parent));
+        const nodeTypes = NodeTypeService.getInstance();
         for (const node of nodes) {
-            if (!node.parent) continue;
-            const container = byId.get(node.parent);
-            if (!container) {
-                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown container "${node.parent}"`);
+            if (node.parent) {
+                const container = byId.get(node.parent);
+                if (!container) {
+                    throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown container "${node.parent}"`);
+                }
+                const containerType = nodeTypes.getNodeType(container.nodeType);
+                if (containerType && !containerType.container) {
+                    throw new Error(`Workflow "${workflow.name}": node "${node.id}" is placed inside "${container.id}", `
+                        + `which is not a loop container (node type "${container.nodeType}")`);
+                }
+                if (nodeTypes.isTrigger(node.nodeType)) {
+                    throw new Error(`Workflow "${workflow.name}": trigger node "${node.id}" cannot be placed inside `
+                        + `container "${node.parent}" — triggers only start workflows and never run in a loop body`);
+                }
+                if (nodeTypes.isDecorative(node.nodeType)) {
+                    throw new Error(`Workflow "${workflow.name}": comment node "${node.id}" cannot be placed inside `
+                        + `container "${node.parent}" — decorative nodes stay top-level`);
+                }
+                if (nodeTypes.getNodeType(node.nodeType)?.alwaysSuspends) {
+                    throw new Error(`Workflow "${workflow.name}": node "${node.id}" cannot be placed inside container `
+                        + `"${node.parent}" — it can only complete by suspending the job, and loop bodies never suspend`);
+                }
             }
-            if (container.parent) {
-                throw new Error(`Workflow "${workflow.name}": nested containers are not supported `
-                    + `("${container.id}" is a child of "${container.parent}" and has child "${node.id}")`);
-            }
-            if (NodeTypeService.getInstance().isTrigger(node.nodeType)) {
-                throw new Error(`Workflow "${workflow.name}": trigger node "${node.id}" cannot be placed inside `
-                    + `container "${node.parent}" — triggers only start workflows and never run in a loop body`);
-            }
-            if (NodeTypeService.getInstance().isDecorative(node.nodeType)) {
-                throw new Error(`Workflow "${workflow.name}": comment node "${node.id}" cannot be placed inside `
-                    + `container "${node.parent}" — decorative nodes stay top-level`);
+            // Depth: every container counts, empty ones and nodes acting as
+            // a parent (unknown node types) included.
+            if (nodeTypes.getNodeType(node.nodeType)?.container !== true && !parentIds.has(node.id)) continue;
+            const chain = this._containerChain(workflow, node, byId);
+            if (chain.length > WORKFLOW_MAX_CONTAINER_DEPTH) {
+                throw new Error(`Workflow "${workflow.name}": container "${node.id}" is nested ${chain.length} levels deep `
+                    + `(${chain.join(" > ")}) — loop containers can be nested at most ${WORKFLOW_MAX_CONTAINER_DEPTH} levels`);
             }
         }
         for (const edge of workflow.edges) {
@@ -220,12 +255,27 @@ class WorkflowConfigService {
             // Decorative nodes are canvas annotations, not control flow.
             for (const end of [edge.from, edge.to]) {
                 const nodeType = byId.get(end)?.nodeType;
-                if (nodeType && NodeTypeService.getInstance().isDecorative(nodeType)) {
+                if (nodeType && nodeTypes.isDecorative(nodeType)) {
                     throw new Error(`Workflow "${workflow.name}": edge "${edge.from}" → "${edge.to}" touches the `
                         + `comment node "${end}" — decorative nodes take no connections`);
                 }
             }
         }
+    }
+
+    /** The container chain of a node, outermost first and the node itself
+     *  last (e.g. `positions > steps`). Throws on a cyclic parent chain;
+     *  unknown parents end the chain (reported by the gate itself). */
+    private _containerChain(workflow: Workflow, node: IWorkflowNode, byId: Map<string, IWorkflowNode>): string[] {
+        const chain = [node.id];
+        for (let current = byId.get(node.parent ?? ""); current; current = byId.get(current.parent ?? "")) {
+            if (chain.includes(current.id)) {
+                throw new Error(`Workflow "${workflow.name}": the container chain of node "${node.id}" forms a cycle `
+                    + `(${[current.id, ...chain].join(" > ")})`);
+            }
+            chain.unshift(current.id);
+        }
+        return chain;
     }
 
     /**

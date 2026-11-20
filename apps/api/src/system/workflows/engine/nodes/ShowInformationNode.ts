@@ -24,7 +24,8 @@ import {
  * @file Node type `workflow/data/showInformation`: shows one record in a Display on the
  * assignee's device as a `display` task (no form) and parks the job until the assignee presses
  * an acknowledge button; custom buttons fire their own branch. The client reads the record under
- * the assignee's own permissions — the engine never reads it.
+ * the assignee's own permissions — the engine never reads it. Always suspends, so it is refused
+ * inside loop containers at save.
  */
 
 const NODE_LABEL = "Show information node";
@@ -97,6 +98,9 @@ export class ShowInformationNode extends WorkflowNodeType {
     };
 
     public override readonly summary = ["{inputs.title}"];
+
+    /** Completes only when an assignee submits — never inside a loop body. */
+    public override readonly alwaysSuspends = true;
 
     public override readonly initialConfig = { ...USER_TASK_INITIAL_CONFIG };
 

@@ -1,9 +1,17 @@
-import type { IMigrationOperation, IWorkflowNode } from "herp-types";
+import type { IMigrationOperation, IWorkflowEdge, IWorkflowNode } from "herp-types";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import type { IWorkflow } from "./Workflow.js";
 import WorkflowConfigService from "./WorkflowConfigService.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
+import { AppNode } from "./engine/nodes/AppNode.js";
+
+/**
+ * @file Specs of the workflow config service: CRUD through MigrationService and the save-time
+ * gates — container graph (nested loops up to three levels, boundary edges, triggers/comments,
+ * non-container parents, parent cycles, always-suspending node types inside loops), conditions,
+ * manual trigger keys, entity bindings and the boot-safe rebuild.
+ */
 
 type MigrationCall = [string, string, string, IMigrationOperation[]];
 
@@ -91,21 +99,168 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(app.getWorkflowById(hid)).toBeUndefined();
     });
 
-    it("rejects nested containers (a child that itself has children)", async () => {
-        await expect(WorkflowConfigService.getInstance().createWorkflow({
+    // ── Container graph (nested loops) ──────────────────────────────────
+
+    /** A workflow of `depth` loop containers nested into each other
+     *  (c1 > c2 > … > c<depth>), the innermost holding two chained leaves. */
+    function nestedLoops(name: string, depth: number, extra: { nodes?: IWorkflowNode[]; edges?: IWorkflowEdge[] } = {}): IWorkflow {
+        const containers: IWorkflowNode[] = [];
+        for (let level = 1; level <= depth; level++) {
+            containers.push({
+                id: `c${level}`,
+                nodeType: level % 2 === 0 ? "workflow/logic/while" : "workflow/logic/forEach",
+                ...(level > 1 ? { parent: `c${level - 1}` } : {}),
+                ...(level % 2 === 0
+                    ? { config: { conditions: { "loop.index": { $lt: 2 } } } }
+                    : { inputs: { items: "{{context(trigger:data/items)}}" } }),
+            });
+        }
+        return {
             _hid: undefined,
             type: "workflow",
             bundle: bundle._hid.toString(),
-            name: "nestedloops",
+            name,
             label: "Nested loops",
             nodes: [
                 { id: "start", nodeType: "workflow/trigger/manual" },
-                { id: "outer", nodeType: "workflow/logic/forEach", inputs: { items: "{{context(trigger:data/items)}}" } },
-                { id: "inner", nodeType: "workflow/logic/forEach", parent: "outer", inputs: { items: "{{context(loop:item)}}" } },
-                { id: "leaf", nodeType: "workflow/utility/value", parent: "inner", inputs: { v: 1 } },
+                ...containers,
+                { id: "leafA", nodeType: "workflow/utility/value", parent: `c${depth}`, inputs: { v: 1 } },
+                { id: "leafB", nodeType: "workflow/utility/value", parent: `c${depth}`, inputs: { v: 2 } },
+                ...(extra.nodes ?? []),
+            ],
+            edges: [
+                { from: "start", to: "c1" },
+                { from: "leafA", to: "leafB" },
+                ...(extra.edges ?? []),
+            ],
+        } as IWorkflow;
+    }
+
+    it("accepts loop containers nested up to three levels deep", async () => {
+        const app = WorkflowConfigService.getInstance();
+
+        await expect(app.createWorkflow(nestedLoops("nestedtwo", 2), "test")).resolves.toBeDefined();
+        // Three levels (forEach > while > forEach), sibling edges inside the
+        // innermost body included.
+        const created = await app.createWorkflow(nestedLoops("nestedthree", 3), "test");
+        expect(created.nodes?.filter(n => n.parent !== undefined).map(n => [n.id, n.parent])).toEqual([
+            ["c2", "c1"], ["c3", "c2"], ["leafA", "c3"], ["leafB", "c3"],
+        ]);
+    });
+
+    it("rejects a fourth nesting level, also for an empty container", async () => {
+        const app = WorkflowConfigService.getInstance();
+
+        await expect(app.createWorkflow(nestedLoops("nestedfour", 4), "test"))
+            .rejects.toThrow('container "c4" is nested 4 levels deep (c1 > c2 > c3 > c4) — loop containers can be nested at most 3 levels');
+
+        // An empty container at level four would fail at runtime as soon as
+        // it iterates — refused at save like a filled one.
+        await expect(app.createWorkflow(nestedLoops("emptyfourth", 3, {
+            nodes: [{ id: "c4", nodeType: "workflow/logic/forEach", parent: "c3", inputs: { items: "{{context(loop:item)}}" } }],
+        }), "test")).rejects.toThrow('container "c4" is nested 4 levels deep');
+    });
+
+    it("rejects edges crossing a container boundary at every nesting level", async () => {
+        const app = WorkflowConfigService.getInstance();
+        const outerSibling: IWorkflowNode = { id: "outerSibling", nodeType: "workflow/utility/value", parent: "c1", inputs: { v: 3 } };
+
+        // Innermost child → a node one level up.
+        await expect(app.createWorkflow(nestedLoops("crossup", 3, {
+            nodes: [{ id: "midSibling", nodeType: "workflow/utility/value", parent: "c2", inputs: { v: 3 } }],
+            edges: [{ from: "leafB", to: "midSibling" }],
+        }), "test")).rejects.toThrow('edge "leafB" → "midSibling" crosses a container boundary');
+
+        // Outer body node → a node two levels down.
+        await expect(app.createWorkflow(nestedLoops("crossdown", 3, {
+            nodes: [outerSibling],
+            edges: [{ from: "outerSibling", to: "leafA" }],
+        }), "test")).rejects.toThrow('edge "outerSibling" → "leafA" crosses a container boundary');
+
+        // A nested container ↔ its own child.
+        await expect(app.createWorkflow(nestedLoops("crossown", 2, {
+            edges: [{ from: "c2", to: "leafA" }],
+        }), "test")).rejects.toThrow('edge "c2" → "leafA" crosses a container boundary');
+
+        // Siblings of the same nested level stay valid (outerSibling → c2).
+        await expect(app.createWorkflow(nestedLoops("siblingedge", 2, {
+            nodes: [outerSibling],
+            edges: [{ from: "outerSibling", to: "c2" }],
+        }), "test")).resolves.toBeDefined();
+    });
+
+    it("rejects triggers and comments inside nested containers", async () => {
+        const app = WorkflowConfigService.getInstance();
+
+        await expect(app.createWorkflow(nestedLoops("nestedtrigger", 2, {
+            nodes: [{ id: "innerTrigger", nodeType: "workflow/trigger/manual", parent: "c2" }],
+        }), "test")).rejects.toThrow('trigger node "innerTrigger" cannot be placed inside container "c2"');
+
+        await expect(app.createWorkflow(nestedLoops("nestedcomment", 3, {
+            nodes: [{ id: "note", nodeType: "workflow/utility/comment", parent: "c3" }],
+        }), "test")).rejects.toThrow('comment node "note" cannot be placed inside container "c3"');
+    });
+
+    it("rejects a parent that is not a loop container and a cyclic container chain", async () => {
+        const app = WorkflowConfigService.getInstance();
+        const base = { _hid: undefined, type: "workflow", bundle: bundle._hid.toString(), label: "Parents" };
+
+        await expect(app.createWorkflow({
+            ...base,
+            name: "valueparent",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "plain", nodeType: "workflow/utility/value", inputs: { v: 1 } },
+                { id: "child", nodeType: "workflow/utility/value", parent: "plain", inputs: { v: 2 } },
             ] as IWorkflowNode[],
-            edges: [{ from: "start", to: "outer" }],
-        } as IWorkflow, "test")).rejects.toThrow("nested containers are not supported");
+            edges: [{ from: "start", to: "plain" }],
+        } as IWorkflow, "test")).rejects.toThrow('node "child" is placed inside "plain", which is not a loop container');
+
+        await expect(app.createWorkflow({
+            ...base,
+            name: "cyclicparents",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "a", nodeType: "workflow/logic/forEach", parent: "b", inputs: { items: "{{context(trigger:data/items)}}" } },
+                { id: "b", nodeType: "workflow/logic/forEach", parent: "a", inputs: { items: "{{context(trigger:data/items)}}" } },
+            ] as IWorkflowNode[],
+            edges: [],
+        } as IWorkflow, "test")).rejects.toThrow("forms a cycle");
+    });
+
+    it("rejects node types that can only complete by suspending inside containers at any depth", async () => {
+        const app = WorkflowConfigService.getInstance();
+        // App nodes decide at runtime whether they go async — never refused
+        // at save (registered like an installed app's endpoint).
+        const probe = new AppNode({
+            appHid: "App.000000000000000000000001", appName: "probe", host: "127.0.0.1", port: 9913,
+            endpoint: { path: "/plan" },
+        });
+        if (!NodeTypeService.getInstance().has(probe.meta.id)) NodeTypeService.getInstance().register(probe);
+
+        const cases: Array<[string, string, string, number]> = [
+            ["askinloop", "ask", "workflow/data/askUser", 2],
+            ["delayinloop", "wait", "workflow/utility/delay", 1],
+            ["scaninloop", "scan", "workflow/data/scanCode", 3],
+            ["infoinloop", "info", "workflow/data/showInformation", 2],
+        ];
+        for (const [name, id, nodeType, level] of cases) {
+            await expect(app.createWorkflow(nestedLoops(name, 3, {
+                nodes: [{ id, nodeType, parent: `c${level}` }],
+            }), "test")).rejects.toThrow(`node "${id}" cannot be placed inside container "c${level}" — `
+                + "it can only complete by suspending the job, and loop bodies never suspend");
+        }
+
+        await expect(app.createWorkflow(nestedLoops("appinloop", 2, {
+            nodes: [{ id: "plan", nodeType: probe.meta.id, parent: "c2", inputs: { v: 1 } }],
+        }), "test")).resolves.toBeDefined();
+
+        // The designer reads the same declaration from the descriptors.
+        const descriptors = NodeTypeService.getInstance().getNodeTypeDescriptors();
+        const alwaysSuspends = (id: string) => descriptors.find(d => d.id === id)?.alwaysSuspends;
+        expect(cases.map(([, , nodeType]) => alwaysSuspends(nodeType))).toEqual([true, true, true, true]);
+        expect(alwaysSuspends(probe.meta.id)).toBe(false);
+        expect(alwaysSuspends("workflow/utility/value")).toBe(false);
     });
 
     it("rejects edges crossing a container boundary and unknown parents", async () => {
