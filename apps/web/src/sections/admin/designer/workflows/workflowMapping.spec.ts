@@ -13,7 +13,7 @@ import {
     WORKFLOW_NODE_TYPE,
     branchesOf,
     extractWorkflowMeta,
-    findContainerDrop,
+    resolveContainerDrop,
     fromReactFlow,
     initialNodeConfig,
     isValidConnection,
@@ -52,7 +52,9 @@ import { nodeTypeBehavior } from "./nodeTypeBehaviors";
  * @file Unit tests of the pure workflow designer mapping: canvas <-> config conversion, branch
  * and connection rules, placement helpers (incl. the new-node config preset), validation, the
  * upstream/output field helpers (incl. the Scan trigger's typed `trigger.data`) and the task
- * nodes' behavior entries (Ask user, Show information, Scan code, Scan trigger payload form).
+ * nodes' behavior entries (Ask user, Show information, Scan code, Scan trigger payload form);
+ * single-level loop containers (unclamped children, drop into / out of a container). Nested
+ * loops are covered in workflowNesting.spec.
  */
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -301,7 +303,9 @@ describe("loop containers", () => {
         expect(container?.style).toEqual({ width: GROUP_DEFAULT_WIDTH, height: GROUP_DEFAULT_HEIGHT });
         expect(child?.type).toBe(WORKFLOW_NODE_TYPE);
         expect(child?.parentNode).toBe("f1");
-        expect(child?.extent).toBe("parent");
+        // Not clamped: a child dragged out of its loop is reparented on drop
+        // (resolveContainerDrop) instead of being trapped by extent:'parent'.
+        expect(child?.extent).toBeUndefined();
         // parents come before children in the array
         expect(nodes.findIndex((n) => n.id === "f1")).toBeLessThan(nodes.findIndex((n) => n.id === "c1"));
     });
@@ -384,7 +388,7 @@ describe("comment nodes (decorative)", () => {
             type: WORKFLOW_COMMENT_NODE_TYPE,
             width: 100, height: 60,
         };
-        expect(findContainerDrop(comment, [container, comment])).toBeUndefined();
+        expect(resolveContainerDrop(comment, [container, comment])).toEqual({ kind: "stay", position: { x: 10, y: 60 } });
     });
 });
 
@@ -434,7 +438,7 @@ describe("upstreamNodesByDistance", () => {
     });
 });
 
-describe("findContainerDrop", () => {
+describe("resolveContainerDrop", () => {
     const container = {
         ...createNode("f1", forEachDescriptor, {}, { x: 100, y: 100 }),
         type: WORKFLOW_GROUP_NODE_TYPE,
@@ -443,28 +447,30 @@ describe("findContainerDrop", () => {
 
     it("detects a drop whose node center lies inside the container box", () => {
         const dragged = { ...createNode("n9", createDescriptor(), {}, { x: 200, y: 160 }), width: 100, height: 40 };
-        const drop = findContainerDrop(dragged, [container, dragged]);
-        expect(drop).toEqual({ parentId: "f1", position: { x: 100, y: 60 } });
+        const drop = resolveContainerDrop(dragged, [container, dragged]);
+        expect(drop).toEqual({ kind: "move", parentId: "f1", position: { x: 100, y: 60 } });
     });
 
     it("clamps the relative position below the container's label row", () => {
         const dragged = { ...createNode("n9", createDescriptor(), {}, { x: 110, y: 105 }), width: 100, height: 40 };
-        const drop = findContainerDrop(dragged, [container, dragged]);
-        expect(drop).toEqual({ parentId: "f1", position: { x: 16, y: 48 } });
+        const drop = resolveContainerDrop(dragged, [container, dragged]);
+        expect(drop).toEqual({ kind: "move", parentId: "f1", position: { x: 16, y: 48 } });
     });
 
-    it("ignores drops outside, containers, triggers and already-parented nodes", () => {
+    it("keeps top-level drops outside every container on the top level", () => {
         const outside = { ...createNode("n9", createDescriptor(), {}, { x: 700, y: 700 }), width: 100, height: 40 };
-        expect(findContainerDrop(outside, [container, outside])).toBeUndefined();
+        expect(resolveContainerDrop(outside, [container, outside])).toEqual({ kind: "stay", position: { x: 700, y: 700 } });
+    });
 
-        const otherContainer = { ...createNode("f2", forEachDescriptor, {}, { x: 200, y: 160 }), width: 100, height: 40 };
-        expect(findContainerDrop(otherContainer, [container, otherContainer])).toBeUndefined();
-
-        const trigger = { ...createNode("t9", triggerDescriptor, {}, { x: 200, y: 160 }), width: 100, height: 40 };
-        expect(findContainerDrop(trigger, [container, trigger])).toBeUndefined();
-
-        const child = { ...createNode("c9", createDescriptor(), {}, { x: 20, y: 60 }), parentNode: "f1", width: 100, height: 40 };
-        expect(findContainerDrop(child, [container, child])).toBeUndefined();
+    it("moves a child dragged out of its container back to the top level", () => {
+        const child = {
+            ...createNode("c9", createDescriptor(), {}, { x: 600, y: 20 }),
+            parentNode: "f1",
+            positionAbsolute: { x: 700, y: 120 },
+            width: 100,
+            height: 40,
+        };
+        expect(resolveContainerDrop(child, [container, child])).toEqual({ kind: "move", parentId: undefined, position: { x: 700, y: 120 } });
     });
 });
 

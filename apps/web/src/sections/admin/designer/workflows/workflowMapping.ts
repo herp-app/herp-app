@@ -1,13 +1,18 @@
 import type { Connection, Edge, Node } from 'reactflow';
 import type { IField, ISchema, IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
-import { WORKFLOW_DEFAULT_BRANCH, parseContentType } from 'herp-types';
+import { WORKFLOW_DEFAULT_BRANCH, WORKFLOW_MAX_CONTAINER_DEPTH, parseContentType } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } from './workflowTypes';
 import { nodeTypeBehavior } from './nodeTypeBehaviors';
 
 /**
  * @file Pure mapping + validation helpers between the persisted `IWorkflow`
  * config shape (nodes/edges with named branches) and the ReactFlow canvas
- * model. No React, no Jotai — fully unit-testable (see workflowMapping.spec).
+ * model, incl. nested loop containers: parents-first ordering, container
+ * sizing and per-level layering, drop resolution into / out of / between
+ * loop levels with the engine's nesting limit (plus the history key of a drag
+ * gesture), and the structural checks the engine's save gate applies. No
+ * React, no Jotai — fully unit-testable (see workflowMapping.spec,
+ * workflowNesting.spec and WorkflowDesignerContext.spec).
  */
 
 /** The single ReactFlow node type every regular workflow node renders as. */
@@ -36,13 +41,29 @@ export const WORKFLOW_EDGE_TYPE = 'edgeLine';
 /** Initial canvas size of a freshly placed loop container. Containers are
  *  manually resizable (NodeResizer, size persisted on the workflow node);
  *  persisted child positions keep growing the box on load
- *  (see containerDimensions). */
+ *  (see containerDimensions / fitContainerSizes). */
 export const GROUP_DEFAULT_WIDTH = 480;
 export const GROUP_DEFAULT_HEIGHT = 280;
 
 /** Free space kept right of / below the outermost child. */
 const GROUP_CHILD_MARGIN_X = 260;
 const GROUP_CHILD_MARGIN_Y = 140;
+
+/** Free space kept right of / below a NESTED container (its own size is
+ *  known, unlike a regular node's). */
+const GROUP_NESTED_CHILD_MARGIN = 40;
+
+/** Gap between a loop and a node moved out of it ("Move out of loop"). */
+const LEAVE_CONTAINER_GAP_X = 60;
+
+// Placement refusals inside loop containers — the designer-side mirror of
+// the engine's container-graph save gate (WorkflowConfigService). Shown as
+// drop hints and as error chips on nodes that violate them.
+export const LOOP_NESTING_LIMIT_REASON = `Loops can be nested at most ${WORKFLOW_MAX_CONTAINER_DEPTH} levels deep`;
+export const LOOP_SUSPENDING_REASON = 'This node pauses the workflow and cannot run inside a loop';
+export const LOOP_TRIGGER_REASON = 'Triggers cannot be placed inside a loop';
+export const LOOP_COMMENT_REASON = 'Comments cannot be placed inside a loop';
+export const LOOP_PARENT_NOT_CONTAINER_REASON = 'Only loops can contain nodes';
 
 /** Padding a dropped child keeps from the container's label row / left edge. */
 export const GROUP_CHILD_MIN_X = 16;
@@ -244,15 +265,55 @@ export function rfNodeType(descriptor: INodeTypeDescriptor): string {
 }
 
 /** Canvas size of a loop container so every child (positions are relative to
- *  the container) fits inside — extent:'parent' clamps children to this box. */
-export function containerDimensions(children: Array<Pick<Node, 'position'>>): { width: number; height: number } {
+ *  the container) fits inside. Nested containers count with their own size,
+ *  regular nodes with a fixed margin. */
+export function containerDimensions(
+    children: Array<Pick<Node, 'position'> & Partial<Pick<Node, 'type' | 'style'>>>,
+): { width: number; height: number } {
     let width = GROUP_DEFAULT_WIDTH;
     let height = GROUP_DEFAULT_HEIGHT;
     for (const child of children) {
+        if (child.type === WORKFLOW_GROUP_NODE_TYPE) {
+            width = Math.max(width, child.position.x + numericStyle(child.style?.width, GROUP_DEFAULT_WIDTH) + GROUP_NESTED_CHILD_MARGIN);
+            height = Math.max(height, child.position.y + numericStyle(child.style?.height, GROUP_DEFAULT_HEIGHT) + GROUP_NESTED_CHILD_MARGIN);
+            continue;
+        }
         width = Math.max(width, child.position.x + GROUP_CHILD_MARGIN_X);
         height = Math.max(height, child.position.y + GROUP_CHILD_MARGIN_Y);
     }
     return { width, height };
+}
+
+/**
+ * The persisted parents with broken chains removed: a `parent` pointing at
+ * a missing node, and the first node (in config order) that closes a parent
+ * cycle, render on the top level with an error — ReactFlow would otherwise
+ * crash ("Parent node not found") or recurse endlessly. The engine's save
+ * gate refuses both, so they only come from hand-edited ymls.
+ */
+function resolvedParents(configNodes: IWorkflowNode[]): { parentOf: Map<string, string | undefined>; errors: Map<string, string> } {
+    const ids = new Set(configNodes.map((node) => node.id));
+    const parentOf = new Map<string, string | undefined>(configNodes.map((node) => [node.id, node.parent]));
+    const errors = new Map<string, string>();
+    for (const node of configNodes) {
+        if (node.parent !== undefined && !ids.has(node.parent)) {
+            parentOf.set(node.id, undefined);
+            errors.set(node.id, `Unknown loop container "${node.parent}" — shown on the top level`);
+        }
+    }
+    for (const node of configNodes) {
+        const seen = new Set<string>();
+        for (let current = parentOf.get(node.id); current !== undefined; current = parentOf.get(current)) {
+            if (current === node.id) {
+                parentOf.set(node.id, undefined);
+                errors.set(node.id, 'Loop containers form a cycle — shown on the top level');
+                break;
+            }
+            if (seen.has(current)) break;
+            seen.add(current);
+        }
+    }
+    return { parentOf, errors };
 }
 
 export function toReactFlow(
@@ -260,10 +321,8 @@ export function toReactFlow(
     descriptors: Map<string, INodeTypeDescriptor>,
 ): { nodes: Node<WorkflowNodeData>[]; edges: Edge[] } {
     const configNodes = workflow.nodes ?? [];
-    // ReactFlow requires parent nodes BEFORE their children in the array —
-    // normalize the order (top-level first, container children after).
-    const ordered = [...configNodes.filter((n) => !n.parent), ...configNodes.filter((n) => !!n.parent)];
-    const nodes = ordered.map((node): Node<WorkflowNodeData> => {
+    const parents = resolvedParents(configNodes);
+    const mapped = configNodes.map((node): Node<WorkflowNodeData> => {
         const descriptor = descriptors.get(node.nodeType);
         const data: WorkflowNodeData = {
             descriptor: descriptor ?? unknownDescriptor(node.nodeType),
@@ -277,6 +336,13 @@ export function toReactFlow(
             data.touched = true;
             errors.push(`Unknown node type "${node.nodeType}"`);
         }
+        // Durable flag: revalidation re-derives the chip from it (see
+        // WorkflowDesignerContext.validateNodeData).
+        const parentError = parents.errors.get(node.id);
+        if (parentError) {
+            data.parentError = parentError;
+            errors.push(parentError);
+        }
         // Unmet environment requirements show right after loading a persisted
         // workflow — not only once the node is touched.
         errors.push(...requirementErrors(data.descriptor, workflow));
@@ -289,9 +355,16 @@ export function toReactFlow(
             position: { x: node.position?.x ?? 0, y: node.position?.y ?? 0 },
             data,
         };
-        if (node.parent) {
-            rf.parentNode = node.parent;
-            rf.extent = 'parent';
+        // No `extent: 'parent'`: a child dragged out of its loop is moved to
+        // the level it lands on (resolveContainerDrop) instead of being
+        // trapped inside the box.
+        const parent = parents.parentOf.get(node.id);
+        if (parent !== undefined) rf.parentNode = parent;
+        if (rf.type === WORKFLOW_GROUP_NODE_TYPE) {
+            rf.style = {
+                width: typeof node.width === 'number' ? node.width : GROUP_DEFAULT_WIDTH,
+                height: typeof node.height === 'number' ? node.height : GROUP_DEFAULT_HEIGHT,
+            };
         }
         if (rf.type === WORKFLOW_COMMENT_NODE_TYPE) {
             // Behind every regular node/container; clicking an enclosed node
@@ -304,17 +377,11 @@ export function toReactFlow(
         }
         return rf;
     });
-    // Size every container: the persisted (manually resized) size is the
-    // floor, children outside it still grow the box on load.
-    for (const node of nodes) {
-        if (node.type !== WORKFLOW_GROUP_NODE_TYPE) continue;
-        const source = configNodes.find((n) => n.id === node.id);
-        const fit = containerDimensions(nodes.filter((n) => n.parentNode === node.id));
-        node.style = {
-            width: Math.max(typeof source?.width === 'number' ? source.width : 0, fit.width),
-            height: Math.max(typeof source?.height === 'number' ? source.height : 0, fit.height),
-        };
-    }
+    // ReactFlow requires every parent BEFORE its children in the array (at
+    // any depth). Container sizes: the persisted (manually resized) size is
+    // the floor, children outside it still grow the box on load — innermost
+    // first, so an outer box fits its grown inner boxes.
+    const nodes = fitContainerSizes(orderParentsFirst(mapped));
     const edges = (workflow.edges ?? []).map((edge) => rfEdge(edge.from, edge.fromBranch ?? DEFAULT_BRANCH, edge.to));
     return { nodes, edges };
 }
@@ -540,24 +607,36 @@ export function upstreamNodeIds(nodeId: string, edges: Array<Pick<Edge, 'source'
 /**
  * Upstream analysis respecting loop containers, ORDERED by distance: a
  * container CHILD sees its sibling predecessors (sibling edges only, nearest
- * first) PLUS everything upstream of the container itself — exactly the data
- * its runtime child scope can read. The container is NOT included (its
- * outputs publish only after it completes). Top-level nodes fall back to the
- * plain ordered walk.
+ * first) PLUS everything upstream of its container on the container's own
+ * level — and so on up to the top level for nested loops. That is exactly
+ * the data its runtime child scope can read (every iteration scope overlays
+ * its parent scope). The containers themselves are NOT included (their
+ * outputs publish only after they complete). Top-level nodes use the plain
+ * ordered walk.
  */
 export function upstreamNodesByDistance(
     nodeId: string,
     nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode'>>,
     edges: Array<Pick<Edge, 'source' | 'target'>>,
 ): string[] {
-    const node = nodes.find((n) => n.id === nodeId);
-    if (!node?.parentNode) return upstreamNodeIdsOrdered(nodeId, edges);
-    const siblings = new Set(nodes.filter((n) => n.parentNode === node.parentNode).map((n) => n.id));
-    const siblingEdges = edges.filter((edge) => siblings.has(edge.source) && siblings.has(edge.target));
-    const result = upstreamNodeIdsOrdered(nodeId, siblingEdges);
-    const included = new Set(result);
-    for (const id of upstreamNodeIdsOrdered(node.parentNode, edges)) {
-        if (!included.has(id)) result.push(id);
+    const parentOf = new Map(nodes.map((n) => [n.id, n.parentNode]));
+    const result: string[] = [];
+    const included = new Set<string>([nodeId]);
+    const walked = new Set<string>();
+    // One level per pass: the node's siblings, then its container's siblings, …
+    for (let current: string | undefined = nodeId; current !== undefined && !walked.has(current); current = parentOf.get(current)) {
+        walked.add(current);
+        const level = parentOf.get(current);
+        let levelEdges = edges;
+        if (level !== undefined) {
+            const siblings = new Set(nodes.filter((n) => n.parentNode === level).map((n) => n.id));
+            levelEdges = edges.filter((edge) => siblings.has(edge.source) && siblings.has(edge.target));
+        }
+        for (const id of upstreamNodeIdsOrdered(current, levelEdges)) {
+            if (included.has(id)) continue;
+            included.add(id);
+            result.push(id);
+        }
     }
     return result;
 }
@@ -589,51 +668,368 @@ export function upstreamVariablesKeys(
     return keys;
 }
 
-// ── Drop into a container ────────────────────────────────────────────
-
-export interface ContainerDrop {
-    parentId: string;
-    /** Position RELATIVE to the container (ReactFlow child semantics). */
-    position: { x: number; y: number };
-}
+// ── Nested containers ────────────────────────────────────────────────
 
 function numericStyle(value: number | string | undefined, fallback: number): number {
     return typeof value === 'number' ? value : fallback;
 }
 
+/** Parent chain walk over a prebuilt id → parent map (see
+ *  enclosingContainerIds). */
+function parentChain(nodeId: string, parentOf: ReadonlyMap<string, string | undefined>): string[] {
+    const chain: string[] = [];
+    const seen = new Set<string>([nodeId]);
+    for (let current = parentOf.get(nodeId); current !== undefined && parentOf.has(current) && !seen.has(current); current = parentOf.get(current)) {
+        seen.add(current);
+        chain.unshift(current);
+    }
+    return chain;
+}
+
+/** The nodes enclosing `nodeId`, OUTERMOST first (the node itself
+ *  excluded). Cycle-safe; a parent missing from `nodes` ends the chain. */
+export function enclosingContainerIds(nodeId: string, nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode'>>): string[] {
+    return parentChain(nodeId, new Map(nodes.map((n) => [n.id, n.parentNode])));
+}
+
+/** Nesting level of a loop container: a top-level container is level 1
+ *  (the engine's WORKFLOW_MAX_CONTAINER_DEPTH counts the same way). */
+export function containerLevel(containerId: string, nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode'>>): number {
+    return enclosingContainerIds(containerId, nodes).length + 1;
+}
+
+/** Number of enclosing containers per node id (0 on the top level). */
+function nestingLevels(nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode'>>): Map<string, number> {
+    const parentOf = new Map(nodes.map((n) => [n.id, n.parentNode]));
+    const levels = new Map<string, number>();
+    for (const node of nodes) levels.set(node.id, parentChain(node.id, parentOf).length);
+    return levels;
+}
+
+/** Every node inside `nodeId`, at any depth. */
+export function descendantIds(nodeId: string, nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode'>>): Set<string> {
+    const childrenOf = new Map<string, string[]>();
+    for (const node of nodes) {
+        if (node.parentNode === undefined) continue;
+        childrenOf.set(node.parentNode, [...(childrenOf.get(node.parentNode) ?? []), node.id]);
+    }
+    const out = new Set<string>();
+    const stack = [...(childrenOf.get(nodeId) ?? [])];
+    while (stack.length > 0) {
+        const id = stack.pop() as string;
+        if (out.has(id) || id === nodeId) continue;
+        out.add(id);
+        stack.push(...(childrenOf.get(id) ?? []));
+    }
+    return out;
+}
+
+/** How many container levels a container brings along: 1 for itself plus
+ *  its deepest chain of nested containers. */
+export function containerSubtreeLevels(containerId: string, nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode' | 'type'>>): number {
+    const seen = new Set<string>([containerId]);
+    const walk = (id: string): number => {
+        let deepest = 0;
+        for (const child of nodes) {
+            if (child.parentNode !== id || child.type !== WORKFLOW_GROUP_NODE_TYPE || seen.has(child.id)) continue;
+            seen.add(child.id);
+            deepest = Math.max(deepest, walk(child.id));
+        }
+        return 1 + deepest;
+    };
+    return walk(containerId);
+}
+
+/** Absolute canvas position of a node: its (parent-relative) position plus
+ *  the positions of every enclosing container. */
+export function absolutePosition(
+    node: Pick<Node, 'id' | 'parentNode' | 'position'>,
+    nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode' | 'position'>>,
+): { x: number; y: number } {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    let x = node.position.x;
+    let y = node.position.y;
+    const seen = new Set<string>([node.id]);
+    for (let current = node.parentNode !== undefined ? byId.get(node.parentNode) : undefined; current && !seen.has(current.id);
+        current = current.parentNode !== undefined ? byId.get(current.parentNode) : undefined) {
+        seen.add(current.id);
+        x += current.position.x;
+        y += current.position.y;
+    }
+    return { x, y };
+}
+
+/** Stable reorder so every parent precedes its children at any depth
+ *  (ReactFlow requirement: rendering order, absolute positions and the
+ *  delete cascade of a container's children rely on it). Same reference
+ *  when the order already holds. */
+export function orderParentsFirst<T extends Pick<Node, 'id' | 'parentNode'>>(nodes: T[]): T[] {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const out: T[] = [];
+    const placed = new Set<string>();
+    const place = (node: T, path: Set<string>): void => {
+        if (placed.has(node.id) || path.has(node.id)) return;
+        const parent = node.parentNode !== undefined ? byId.get(node.parentNode) : undefined;
+        if (parent) place(parent, new Set([...path, node.id]));
+        if (placed.has(node.id)) return;
+        placed.add(node.id);
+        out.push(node);
+    };
+    for (const node of nodes) place(node, new Set());
+    return out.every((node, index) => node === nodes[index]) ? nodes : out;
+}
+
+/** Grow every container so its children fit (never shrinks — a manual
+ *  resize is the floor), INNERMOST first so outer boxes fit the grown inner
+ *  ones. Same reference when nothing grows. */
+export function fitContainerSizes<T extends Node>(nodes: T[]): T[] {
+    const groups = nodes.filter((n) => n.type === WORKFLOW_GROUP_NODE_TYPE);
+    if (groups.length === 0) return nodes;
+    const levels = nestingLevels(nodes);
+    const deepestFirst = [...groups].sort((a, b) => (levels.get(b.id) ?? 0) - (levels.get(a.id) ?? 0));
+    const current = new Map(nodes.map((n) => [n.id, n]));
+    let changed = false;
+    for (const group of deepestFirst) {
+        const self = current.get(group.id) ?? group;
+        const children = nodes.filter((n) => n.parentNode === group.id).map((n) => current.get(n.id) ?? n);
+        const fit = containerDimensions(children);
+        const width = Math.max(numericStyle(self.style?.width, GROUP_DEFAULT_WIDTH), fit.width);
+        const height = Math.max(numericStyle(self.style?.height, GROUP_DEFAULT_HEIGHT), fit.height);
+        if (self.style?.width === width && self.style?.height === height) continue;
+        current.set(group.id, { ...self, style: { ...self.style, width, height } });
+        changed = true;
+    }
+    return changed ? nodes.map((n) => current.get(n.id) ?? n) : nodes;
+}
+
 /**
- * Drag-onto-group detection (used by onNodeDragStop): returns the container
- * a just-dropped node landed in — the node's center inside the group's box —
- * with its position converted to container-relative coordinates (clamped
- * below the label row). Ineligible drops return undefined: nodes that
- * already have a parent (extent:'parent' keeps them inside anyway),
- * containers (nesting is not supported) and triggers.
+ * Why a node of `descriptor` may not be placed into `containerId` — the
+ * engine's save gate, checked before the user commits: no triggers or
+ * comments inside loops, no node that can only complete by suspending the
+ * job (loop bodies never suspend), and at most WORKFLOW_MAX_CONTAINER_DEPTH
+ * container levels. `addedLevels` is how many container levels the placed
+ * node brings along (0 for a regular node, 1 for a new container, the
+ * subtree depth for a container moved with its nested loops).
  */
-export function findContainerDrop(
-    node: Node<WorkflowNodeData>,
-    nodes: Node<WorkflowNodeData>[],
-): ContainerDrop | undefined {
-    if (node.parentNode) return undefined;
-    if (node.data.descriptor.container === true || node.data.descriptor.trigger || node.data.descriptor.decorative === true) return undefined;
-    const absolute = node.positionAbsolute ?? node.position;
-    const centerX = absolute.x + (node.width ?? 0) / 2;
-    const centerY = absolute.y + (node.height ?? 0) / 2;
-    for (const candidate of nodes) {
-        if (candidate.id === node.id || candidate.type !== WORKFLOW_GROUP_NODE_TYPE) continue;
-        const width = numericStyle(candidate.style?.width, GROUP_DEFAULT_WIDTH);
-        const height = numericStyle(candidate.style?.height, GROUP_DEFAULT_HEIGHT);
-        const inside = centerX >= candidate.position.x && centerX <= candidate.position.x + width
-            && centerY >= candidate.position.y && centerY <= candidate.position.y + height;
-        if (!inside) continue;
-        return {
-            parentId: candidate.id,
-            position: {
-                x: Math.max(GROUP_CHILD_MIN_X, Math.round(absolute.x - candidate.position.x)),
-                y: Math.max(GROUP_CHILD_MIN_Y, Math.round(absolute.y - candidate.position.y)),
-            },
-        };
+export function placementRefusal(
+    descriptor: Pick<INodeTypeDescriptor, 'trigger' | 'decorative' | 'alwaysSuspends'>,
+    containerId: string,
+    nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode'>>,
+    addedLevels: number,
+): string | undefined {
+    if (descriptor.trigger) return LOOP_TRIGGER_REASON;
+    if (descriptor.decorative === true) return LOOP_COMMENT_REASON;
+    if (descriptor.alwaysSuspends === true) return LOOP_SUSPENDING_REASON;
+    if (addedLevels > 0 && containerLevel(containerId, nodes) + addedLevels > WORKFLOW_MAX_CONTAINER_DEPTH) {
+        return LOOP_NESTING_LIMIT_REASON;
     }
     return undefined;
+}
+
+/** Node pickers inside a loop (empty-loop hint, edge-drop ghost) offer only
+ *  types the container accepts — loops disappear at the nesting limit. */
+export function canPlaceInContainer(
+    descriptor: INodeTypeDescriptor,
+    containerId: string,
+    nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode'>>,
+): boolean {
+    return placementRefusal(descriptor, containerId, nodes, descriptor.container === true ? 1 : 0) === undefined;
+}
+
+/** The outcome of dropping a dragged node (see resolveContainerDrop). */
+export type ContainerDropResult =
+    /** Stays on its level; `position` is clamped below the container's label row. */
+    | { kind: 'stay'; position: { x: number; y: number } }
+    /** Changes its level: into `parentId`, or to the top level (undefined);
+     *  `position` is relative to the new parent. */
+    | { kind: 'move'; parentId: string | undefined; position: { x: number; y: number } }
+    /** Landed on a container it may not be placed in (see placementRefusal). */
+    | { kind: 'refused'; containerId: string; reason: string };
+
+/** The innermost container whose box contains the point (ties: the later
+ *  one in the array, it renders on top). */
+function innermostContainerAt(
+    point: { x: number; y: number },
+    nodes: Node<WorkflowNodeData>[],
+    excluded: Set<string>,
+): Node<WorkflowNodeData> | undefined {
+    const levels = nestingLevels(nodes);
+    let best: Node<WorkflowNodeData> | undefined;
+    for (const candidate of nodes) {
+        if (candidate.type !== WORKFLOW_GROUP_NODE_TYPE || excluded.has(candidate.id)) continue;
+        const origin = absolutePosition(candidate, nodes);
+        const width = numericStyle(candidate.style?.width, GROUP_DEFAULT_WIDTH);
+        const height = numericStyle(candidate.style?.height, GROUP_DEFAULT_HEIGHT);
+        const inside = point.x >= origin.x && point.x <= origin.x + width
+            && point.y >= origin.y && point.y <= origin.y + height;
+        if (!inside) continue;
+        if (!best || (levels.get(candidate.id) ?? 0) >= (levels.get(best.id) ?? 0)) best = candidate;
+    }
+    return best;
+}
+
+/**
+ * Drop resolution after a drag (and for palette drops, with a probe node):
+ * the level a node lands on is the INNERMOST container under its center —
+ * or the top level outside every container. Nodes move into a container,
+ * between nesting levels and back out by dragging; the dragged node's own
+ * descendants never count as a target. Comment boxes are never captured.
+ * Placements the engine would refuse at save return `refused` with the
+ * reason (the designer reverts the drag and shows the hint).
+ */
+export function resolveContainerDrop(node: Node<WorkflowNodeData>, nodes: Node<WorkflowNodeData>[]): ContainerDropResult {
+    const clamp = (position: { x: number; y: number }) => ({
+        x: Math.max(GROUP_CHILD_MIN_X, Math.round(position.x)),
+        y: Math.max(GROUP_CHILD_MIN_Y, Math.round(position.y)),
+    });
+    const stay: ContainerDropResult = {
+        kind: 'stay',
+        position: node.parentNode !== undefined ? clamp(node.position) : node.position,
+    };
+    const descriptor = node.data.descriptor;
+    if (descriptor.decorative === true) return stay;
+
+    const absolute = node.positionAbsolute ?? absolutePosition(node, nodes);
+    const center = { x: absolute.x + (node.width ?? 0) / 2, y: absolute.y + (node.height ?? 0) / 2 };
+    const excluded = descendantIds(node.id, nodes);
+    excluded.add(node.id);
+    const target = innermostContainerAt(center, nodes, excluded);
+    if (target?.id === node.parentNode) return stay;
+
+    if (!target) {
+        return { kind: 'move', parentId: undefined, position: { x: Math.round(absolute.x), y: Math.round(absolute.y) } };
+    }
+    const addedLevels = descriptor.container === true ? containerSubtreeLevels(node.id, nodes) : 0;
+    const reason = placementRefusal(descriptor, target.id, nodes, addedLevels);
+    if (reason) return { kind: 'refused', containerId: target.id, reason };
+    const origin = absolutePosition(target, nodes);
+    return { kind: 'move', parentId: target.id, position: clamp({ x: absolute.x - origin.x, y: absolute.y - origin.y }) };
+}
+
+/**
+ * The node id a drag gesture's history entry is keyed by, so the drop's
+ * level change (moveNodes) merges with the drag's own position changes into
+ * ONE undo step. Those changes are keyed by their FIRST position change
+ * (WorkflowDesignerContext's applyNodeChanges), and ReactFlow emits them in
+ * drag-item order — node-array order, not grabbed-first; onNodeDragStop and
+ * onSelectionDragStop hand over the drag items in that same order.
+ */
+export function dragGestureNodeId(dragged: ReadonlyArray<Pick<Node, 'id'>>, grabbed: Pick<Node, 'id'>): string {
+    return (dragged[0] ?? grabbed).id;
+}
+
+/**
+ * Target of the sidebar's "Move out of loop": one level up, right of the
+ * loop the node leaves — skipping enclosing loops the node may not run in
+ * either (e.g. a pausing node from a hand-edited yml goes to the top level).
+ */
+export function leaveContainerTarget(
+    node: Node<WorkflowNodeData>,
+    nodes: Node<WorkflowNodeData>[],
+): { parentId: string | undefined; position: { x: number; y: number } } | undefined {
+    if (node.parentNode === undefined) return undefined;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    let anchor = byId.get(node.parentNode);
+    if (!anchor) return { parentId: undefined, position: node.position };
+    const addedLevels = node.data.descriptor.container === true ? containerSubtreeLevels(node.id, nodes) : 0;
+    const seen = new Set<string>([anchor.id]);
+    let target = anchor.parentNode;
+    while (target !== undefined && placementRefusal(node.data.descriptor, target, nodes, addedLevels) !== undefined) {
+        const next = byId.get(target);
+        if (!next || seen.has(next.id)) {
+            target = undefined;
+            break;
+        }
+        seen.add(next.id);
+        anchor = next;
+        target = anchor.parentNode;
+    }
+    return {
+        parentId: target,
+        position: {
+            x: anchor.position.x + numericStyle(anchor.style?.width, GROUP_DEFAULT_WIDTH) + LEAVE_CONTAINER_GAP_X,
+            y: anchor.position.y,
+        },
+    };
+}
+
+/**
+ * Structural problems of the container graph per node id — the same rules
+ * the engine's save gate enforces (non-loop parents, triggers / comments /
+ * pausing nodes inside loops, nesting deeper than the limit). Normally the
+ * designer never creates them; hand-edited ymls can. Shown as error chips
+ * so the problem is visible before the save is refused.
+ */
+export function containerStructureErrors(
+    nodes: ReadonlyArray<Pick<Node<WorkflowNodeData>, 'id' | 'type' | 'parentNode' | 'data'>>,
+): Map<string, string[]> {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const errors = new Map<string, string[]>();
+    const add = (id: string, reason: string): void => {
+        errors.set(id, [...(errors.get(id) ?? []), reason]);
+    };
+    for (const node of nodes) {
+        const parent = node.parentNode !== undefined ? byId.get(node.parentNode) : undefined;
+        if (parent && parent.type !== WORKFLOW_GROUP_NODE_TYPE) {
+            add(node.id, LOOP_PARENT_NOT_CONTAINER_REASON);
+        } else if (parent) {
+            const reason = placementRefusal(node.data.descriptor, parent.id, nodes, 0);
+            if (reason) add(node.id, reason);
+        }
+        if (node.type === WORKFLOW_GROUP_NODE_TYPE && containerLevel(node.id, nodes) > WORKFLOW_MAX_CONTAINER_DEPTH) {
+            add(node.id, LOOP_NESTING_LIMIT_REASON);
+        }
+    }
+    return errors;
+}
+
+/** Render-time merge of {@link containerStructureErrors} into the nodes'
+ *  `data.errors` (never stored — revalidation would wipe graph-derived
+ *  errors). Clean nodes keep their identity. */
+export function withContainerStructureErrors<T extends Node<WorkflowNodeData>>(nodes: T[]): T[] {
+    const errors = containerStructureErrors(nodes);
+    if (errors.size === 0) return nodes;
+    return nodes.map((node) => {
+        const extra = errors.get(node.id);
+        if (!extra) return node;
+        return { ...node, data: { ...node.data, errors: [...(node.data.errors ?? []), ...extra] } };
+    });
+}
+
+/**
+ * Per-level layering of nested containers. ReactFlow stacks a child at
+ * least at its parent's z, siblings in array order — and renders every
+ * edge in one z layer: a container body would swallow the clicks on its
+ * children's edges, an inner container body those of the outer level.
+ * Two layers per nesting level: nodes on level L sit at z 2L, the edges
+ * between them at 2L − 1 (above their container's body, below their own
+ * nodes — like top-level edges below top-level nodes). Top-level nodes keep
+ * their own zIndex (comment boxes stay behind everything).
+ */
+export function withLevelZIndex<T extends Pick<Node, 'id' | 'parentNode' | 'zIndex'>>(nodes: T[]): T[] {
+    const levels = nestingLevels(nodes);
+    let changed = false;
+    const out = nodes.map((node) => {
+        const level = levels.get(node.id) ?? 0;
+        if (level === 0 || node.zIndex === 2 * level) return node;
+        changed = true;
+        return { ...node, zIndex: 2 * level };
+    });
+    return changed ? out : nodes;
+}
+
+/** Edge half of {@link withLevelZIndex}: an edge lives on its source's
+ *  level (edges never cross levels). */
+export function withLevelEdgeZIndex(edges: Edge[], nodes: ReadonlyArray<Pick<Node, 'id' | 'parentNode'>>): Edge[] {
+    const levels = nestingLevels(nodes);
+    let changed = false;
+    const out = edges.map((edge) => {
+        const level = levels.get(edge.source) ?? levels.get(edge.target) ?? 0;
+        if (level === 0 || edge.zIndex === 2 * level - 1) return edge;
+        changed = true;
+        return { ...edge, zIndex: 2 * level - 1 };
+    });
+    return changed ? out : edges;
 }
 
 /** Drop every edge that would cross a container boundary after a reparenting

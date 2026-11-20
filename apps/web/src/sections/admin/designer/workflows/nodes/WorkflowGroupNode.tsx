@@ -11,14 +11,17 @@ import { branchesOf, containerDimensions } from '../workflowMapping';
 import colorMapping from '../utils/colorMapping';
 import { useWorkflowTrace } from '../trace/WorkflowTraceContext';
 import NodeTraceBadge from '../trace/NodeTraceBadge';
+import { useWorkflowDropTarget } from '../WorkflowDropFeedbackContext';
 
 /**
- * Canvas rendering of a loop container (forEach/while): a large dashed
+ * @file Canvas rendering of a loop container (forEach/while): a large dashed
  * group area with a label row — child nodes (`parentNode` = this id) lie
- * visually inside and are clamped by extent:'parent'. Containers connect
- * like normal nodes on the top level (target handle left, one source
- * handle per branch right). In trace mode the label row shows the
- * aggregated iteration count of its child runs.
+ * visually inside, nested loop containers included. Containers connect like
+ * normal nodes on their own level (target handle left, one source handle
+ * per branch right). While a node is dragged over it, the border marks it
+ * as the drop target (solid) or as refusing the node (error color). In
+ * trace mode the label row shows the aggregated iteration count of its
+ * child runs.
  */
 export default function WorkflowGroupNode({ id, data, selected }: NodeProps<WorkflowNodeData>) {
     const { descriptor } = data;
@@ -31,10 +34,14 @@ export default function WorkflowGroupNode({ id, data, selected }: NodeProps<Work
     const traceInfo = trace?.nodeTraces.get(id);
     const dimmed = !!trace && !traceInfo;
     const errorText = data.errors?.join(' · ');
+    const dropTarget = useWorkflowDropTarget(id);
+    const borderColor = dropTarget === 'refuse'
+        ? theme.palette.error.main
+        : alpha(groupColor, dropTarget === 'accept' ? 1 : 0.9);
 
-    // Manual resize (selected containers only). The children fix the lower
-    // bound: `extent: 'parent'` clamps them to the box, so shrinking below
-    // their fit would trap them.
+    // Manual resize (selected containers only). The children (nested
+    // containers with their own size) fix the lower bound — shrinking below
+    // their fit would push them out of the box.
     const nodes = useWorkflowNodes();
     const minSize = useMemo(
         () => containerDimensions(nodes.filter((node) => node.parentNode === id)),
@@ -74,8 +81,8 @@ export default function WorkflowGroupNode({ id, data, selected }: NodeProps<Work
                     width: '100%',
                     height: '100%',
                     borderRadius: 2,
-                    border: '2px dashed',
-                    borderColor: alpha(groupColor, 0.9),
+                    border: dropTarget ? '2px solid' : '2px dashed',
+                    borderColor,
                     backgroundColor: alpha(groupColor, theme.palette.mode === 'dark' ? 0.12 : 0.08),
                     opacity: dimmed ? 0.35 : 1,
                     // Selection look mirrors the regular nodes (NodeDisplay).

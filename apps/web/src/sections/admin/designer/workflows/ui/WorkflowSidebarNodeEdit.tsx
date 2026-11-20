@@ -12,6 +12,7 @@ import T, { useT } from '../../../../../components/translation/Translation';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 import { contentInputKeyOf, nodeTypeBehavior } from '../nodeTypeBehaviors';
+import { leaveContainerTarget } from '../workflowMapping';
 import { workflowNodeEditContracts } from '../workflowContracts';
 import { syntheticField } from '../utils/syntheticFields';
 import { stripFormHid } from '../utils/formValues';
@@ -27,9 +28,10 @@ import WorkflowDisplayReferenceWidget from './WorkflowDisplayReferenceWidget';
 import { NodeEditProvider } from './NodeEditContext';
 
 /**
- * @file Sidebar editor of the selected workflow node: label and comment, the config form (with
- * per-key widget overrides such as the entity, menu, display, task-button and form-schema /
- * scan-payload widgets), the condition/case builders and the inputs form.
+ * @file Sidebar editor of the selected workflow node: label and comment, "Move out of loop" (one
+ * nesting level up), the config form (with per-key widget overrides such as the entity, menu,
+ * display, task-button and form-schema / scan-payload widgets), the condition/case builders and
+ * the inputs form.
  */
 
 /** Pill picker scope for node inputs: workflow context, dates, current user. */
@@ -169,17 +171,11 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     const inputsFormOverrides = contentFormOverrides
         ?? (behavior.entityFilterStorage === 'filter' ? FETCH_INPUTS_FORM_OVERRIDES : undefined);
 
-    // extent:'parent' makes dragging OUT of a loop container impossible —
-    // leaving the loop is an explicit action (position becomes absolute,
-    // right of the container).
+    // Leaving a loop without dragging: one nesting level up (to the top
+    // level from a top-level loop), placed right of the loop it leaves.
     const handleLeaveContainer = useCallback(() => {
-        if (!node.parentNode) return;
-        const container = nodes.find((n) => n.id === node.parentNode);
-        const width = container && typeof container.style?.width === 'number' ? container.style.width : 480;
-        const position = container
-            ? { x: container.position.x + width + 60, y: container.position.y }
-            : node.position;
-        reparentNode(node.id, undefined, position);
+        const target = leaveContainerTarget(node, nodes);
+        if (target) reparentNode(node.id, target.parentId, target.position);
     }, [node, nodes, reparentNode]);
 
     const handleConfigChange = useCallback((values: IValues) => {
@@ -248,7 +244,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
                 onClick={handleLeaveContainer}
                 sx={{ mb: 1 }}
             >
-                <T>Remove from loop</T>
+                <T>Move out of loop</T>
             </Button>
         )}
 

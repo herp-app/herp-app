@@ -1,5 +1,6 @@
-import type { WorkflowJobLeftoversCause } from 'herp-types';
+import type { IWorkflowIterationStep, WorkflowJobLeftoversCause } from 'herp-types';
 import type { IWorkflowJobRecord, IWorkflowNodeRun, WorkflowNodeRunStatus } from '../workflowTypes';
+import { formatWorkflowIterationPath } from 'herp-types';
 
 /**
  * @file Pure aggregation of a job's `nodeRuns[]` trace into per-canvas-node
@@ -8,9 +9,10 @@ import type { IWorkflowJobRecord, IWorkflowNodeRun, WorkflowNodeRunStatus } from
  * React, no Jotai — unit-tested in workflowTrace.spec).
  *
  * Loop child runs carry their real node id plus structured
- * `containerId`/`iteration` fields (see the engine's SubgraphRunner) — they
+ * `containerId`/`iteration` fields for the innermost loop and, in nested
+ * loops, the full `iterationPath` (see the engine's SubgraphRunner) — they
  * are attributed to the CHILD node on the canvas, and their iterations
- * aggregate onto the container.
+ * aggregate onto the container (summed over every enclosing pass).
  */
 
 /** Chip color per run status — the ONE mapping every trace surface uses. */
@@ -29,7 +31,8 @@ export interface NodeTraceInfo {
     status: WorkflowNodeRunStatus;
     /** Duration of the latest run in ms; undefined while it has no end. */
     durationMs?: number;
-    /** Containers only: number of iterations their children ran. */
+    /** Containers only: number of iterations their children ran — for a
+     *  nested loop summed over every pass of its enclosing loops. */
     iterations?: number;
 }
 
@@ -41,9 +44,33 @@ export function runDurationMs(run: IWorkflowNodeRun): number | undefined {
     return Math.max(0, end - start);
 }
 
+/** The loop iterations a run executed in, outermost first; empty for a
+ *  top-level run. Traces recorded before nested loops carry only the
+ *  innermost `containerId`/`iteration`. */
+export function runIterationPath(run: IWorkflowNodeRun): IWorkflowIterationStep[] {
+    if (run.iterationPath && run.iterationPath.length > 0) return run.iterationPath;
+    if (run.containerId !== undefined && run.iteration !== undefined) {
+        return [{ containerId: run.containerId, iteration: run.iteration }];
+    }
+    return [];
+}
+
+/** Readable iteration path with the containers' canvas labels:
+ *  `Positions [3] › Steps [2]` (0-based like `loop.index`; unknown
+ *  containers fall back to their id). */
+export function iterationPathLabel(
+    path: ReadonlyArray<IWorkflowIterationStep>,
+    labelOf: (containerId: string) => string | undefined,
+): string {
+    return path.map((step) => `${labelOf(step.containerId) ?? step.containerId} [${step.iteration}]`).join(' › ');
+}
+
 export function buildNodeTraceMap(nodeRuns: IWorkflowNodeRun[]): Map<string, NodeTraceInfo> {
     const map = new Map<string, NodeTraceInfo>();
-    const containerIterations = new Map<string, number>();
+    // container id → enclosing pass (formatted path, '' on the top level) →
+    // iterations seen in that pass. The innermost index repeats across the
+    // outer passes, so a nested loop sums its passes.
+    const containerPasses = new Map<string, Map<string, number>>();
 
     const append = (canvasNodeId: string, run: IWorkflowNodeRun): void => {
         const existing = map.get(canvasNodeId);
@@ -58,15 +85,20 @@ export function buildNodeTraceMap(nodeRuns: IWorkflowNodeRun[]): Map<string, Nod
 
     for (const run of nodeRuns) {
         append(run.nodeId, run);
-        if (run.containerId !== undefined && run.iteration !== undefined) {
-            const seen = containerIterations.get(run.containerId) ?? 0;
-            containerIterations.set(run.containerId, Math.max(seen, run.iteration + 1));
-        }
+        const path = runIterationPath(run);
+        const innermost = path[path.length - 1];
+        if (!innermost) continue;
+        const enclosing = formatWorkflowIterationPath(path.slice(0, -1));
+        const passes = containerPasses.get(innermost.containerId) ?? new Map<string, number>();
+        passes.set(enclosing, Math.max(passes.get(enclosing) ?? 0, innermost.iteration + 1));
+        containerPasses.set(innermost.containerId, passes);
     }
 
     // Iterations aggregate onto the container even when the container's own
     // run is missing (e.g. it failed mid-loop before its run was recorded).
-    for (const [containerId, iterations] of containerIterations) {
+    for (const [containerId, passes] of containerPasses) {
+        let iterations = 0;
+        for (const count of passes.values()) iterations += count;
         const info = map.get(containerId);
         if (info) {
             info.iterations = iterations;
