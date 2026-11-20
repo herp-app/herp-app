@@ -97,7 +97,7 @@ export default function AssetTypesSection() {
     ];
 
     return <Section>
-        <SectionHeader title="Asset Types" subtitle="Define file categories: allowed files, viewer, versioning and metadata." />
+        <SectionHeader title="Asset Types" />
         <SectionContent>
             {configuration && <ViewProvider
                 key={listVersion}

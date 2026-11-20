@@ -90,7 +90,7 @@ const FormSection= (props: Props) => {
 const NoRecordNotice = ({ form }: { form: Props["form"] }) => {
     const t = useT();
     return <Section>
-        <SectionHeader title={t(form.label)} subtitle={form.description ? t(form.description) : undefined} />
+        <SectionHeader title={t(form.label)} />
         <SectionContent>
             <Alert severity="warning" variant="outlined">
                 <AlertTitle>{t("No record to edit")}</AlertTitle>
@@ -311,7 +311,6 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         <Section rail={sidebarRail}>
             <SectionHeader
                 title={headerTitle}
-                subtitle={form.description ? t(form.description) : undefined}
                 actions={<>{headerActionNodes}</>}
                 avatar={headerMedia}
                 meta={headerMeta}

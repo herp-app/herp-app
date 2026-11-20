@@ -127,7 +127,6 @@ export default function VocabulariesSection() {
     return <Section>
         <SectionHeader
             title="Vocabularies"
-            subtitle="Shared value lists that users may extend while entering data."
             actions={
                 <Button startIcon={<AddIcon />} onClick={() => { setError(undefined); setAdding(true); }}>
                     {t("New vocabulary")}

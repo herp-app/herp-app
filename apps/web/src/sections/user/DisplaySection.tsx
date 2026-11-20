@@ -56,7 +56,7 @@ const DisplaySection = (props: Props) => {
 const NoRecordNotice = ({ display }: { display: Props["display"] }) => {
     const t = useT();
     return <Section>
-        <SectionHeader title={t(display.label)} subtitle={display.description ? t(display.description) : undefined} />
+        <SectionHeader title={t(display.label)} />
         <SectionContent>
             <Alert severity="warning" variant="outlined">
                 <AlertTitle>{t("No record to display")}</AlertTitle>
@@ -91,7 +91,6 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                 avatar={headerMedia}
                 meta={headerMeta}
                 title={resolvedTitle ?? t(display.label)}
-                subtitle={display.description ? t(display.description) : undefined}
                 actions={<>
                     {configuration?.hideEmptyFields === true && <ShowEmptyFieldsToggle />}
                     <HeaderActions inline actions={configuration?.actions} contentId={contentId} />

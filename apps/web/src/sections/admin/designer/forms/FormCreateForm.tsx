@@ -48,7 +48,6 @@ export default function FormCreateForm() {
     return <Section>
         <SectionHeader
             title={t(`Create a new form`)}
-            subtitle="Form information to give the form a name and a meaning"
             actions={<>
                 <Button onClick={() => {
                     if (formRef.current) {

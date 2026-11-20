@@ -36,7 +36,6 @@ const BundlesTableView= (props: Props) => {
     return <Section>
         <SectionHeader
             title="Bundles"
-            subtitle="All bundles defining functionality."
         />
         <SectionContent>
                 {configuration && <ViewProvider

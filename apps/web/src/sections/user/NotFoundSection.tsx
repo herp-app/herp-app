@@ -18,7 +18,6 @@ const NotFoundSection = (props: Props) => {
         <Section>
             <SectionHeader
                 title={t("Not Found")}
-                subtitle={t("Requested Component is not available")}
             />
             <SectionContent>
                 

@@ -37,7 +37,6 @@ const WorkflowsSection= (props: Props) => {
     return <Section>
         <SectionHeader
             title="Workflows"
-            subtitle="List of all workflows integrated into the system"
         />
         <SectionContent>
                 {configuration && <ViewProvider

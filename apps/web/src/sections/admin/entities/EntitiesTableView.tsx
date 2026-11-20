@@ -38,7 +38,6 @@ const EntitiesTableView= (props: Props) => {
     return <Section>
         <SectionHeader
             title="Entities"
-            subtitle="All entities in this system"
         />
         <SectionContent>
                 {configuration && <ViewProvider

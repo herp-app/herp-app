@@ -55,7 +55,6 @@ export default function TimelineCreateForm() {
     return <Section>
         <SectionHeader
             title={t('Create a new timeline')}
-            subtitle={t('Give the timeline a name — sources and plug-ins are configured next')}
             actions={<>
                 <Button onClick={() => formRef.current?.saved()}><T>Save</T></Button>
             </>}

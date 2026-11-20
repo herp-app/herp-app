@@ -48,7 +48,6 @@ const ViewSection= (props: Props) => {
         <Section>
                 <SectionHeader
                     title={t(view.label)}
-                    subtitle={view.description ? t(view.description) : undefined}
                 />
             <SectionContent>
                 {(!configuration || !requestPath) && <LoadingConfiguration />}

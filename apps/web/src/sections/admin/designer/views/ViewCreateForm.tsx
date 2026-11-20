@@ -49,7 +49,6 @@ export default function ViewCreateForm() {
     return <Section>
         <SectionHeader
             title={t('Create a new view')}
-            subtitle={t('View information to give the view a name and a meaning')}
             actions={<>
                 <Button onClick={() => {
                     if (formRef.current) {

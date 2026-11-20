@@ -47,7 +47,6 @@ export default function DisplayCreateForm() {
     return <Section>
         <SectionHeader
             title={t('Create a new display')}
-            subtitle={t('Display information to give the display a name and a meaning')}
             actions={<>
                 <Button onClick={() => {
                     if (formRef.current) {

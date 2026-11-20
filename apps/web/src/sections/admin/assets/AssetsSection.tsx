@@ -29,7 +29,6 @@ export default function AssetsSection() {
     return <Section>
         <SectionHeader
             title="Assets"
-            subtitle="Browse, upload and manage stored files"
             actions={
                 <Button size="small" startIcon={<CategoryIcon />} onClick={() => go(getAdminMenu("assetTypes"))}>
                     {t("Asset Types")}

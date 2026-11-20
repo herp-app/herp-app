@@ -173,7 +173,6 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
     return <Section>
         <SectionHeader
             title="Edit Entity"
-            subtitle="Edit the entity"
             actions={
                 <>
                     <Button

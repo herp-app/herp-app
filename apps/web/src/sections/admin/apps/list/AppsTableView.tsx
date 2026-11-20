@@ -130,7 +130,6 @@ const AppsTableView = () => {
         <Section>
             <SectionHeader
                 title="Apps"
-                subtitle="All registered apps connected to the system"
                 actions={(
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <AppAddManaged onAdded={reloadList} />

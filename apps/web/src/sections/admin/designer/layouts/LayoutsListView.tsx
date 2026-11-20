@@ -194,7 +194,6 @@ export default function LayoutsListView() {
         <Section>
             <SectionHeader
                 title="Layouts"
-                subtitle="Manage layout templates"
                 actions={
                     <MenuAction menu={getAdminMenu('layoutAddTemplate')}>
                         <Button size="small" startIcon={<AddIcon />}>

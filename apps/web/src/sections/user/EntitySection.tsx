@@ -23,7 +23,6 @@ const EntitySection= (props: Props) => {
     return <Section>
         <SectionHeader
             title={entity.label}
-            subtitle={entity.description}
         />
         <SectionContent>
             <Text className={u.mb05} variant="subtitle1">

@@ -41,7 +41,6 @@ export default function DashboardCreateForm() {
     return <Section>
         <SectionHeader
             title={t('Create a new dashboard')}
-            subtitle={t('Dashboard information to give the dashboard a name and a meaning')}
             actions={<>
                 <Button onClick={() => {
                     if (formRef.current) {

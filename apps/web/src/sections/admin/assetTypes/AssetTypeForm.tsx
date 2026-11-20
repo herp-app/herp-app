@@ -98,7 +98,6 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
     return <Section>
         <SectionHeader
             title={contentId ? "Edit Asset Type" : "New Asset Type"}
-            subtitle="Allowed files, viewer, versioning and constraints."
             actions={
                 <Button
                     startIcon={<SaveIcon />}

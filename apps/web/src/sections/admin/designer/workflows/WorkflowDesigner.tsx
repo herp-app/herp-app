@@ -498,7 +498,6 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     return <Section>
         <SectionHeader
             title={typeof meta.label === 'string' && meta.label ? meta.label : t('Workflow Designer')}
-            subtitle="Design the workflow's trigger and control flow"
             actions={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     {meta.disabled === true && <Chip

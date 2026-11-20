@@ -49,7 +49,6 @@ const BundlesFormLoader= (props: Props & {contentId?: string}) => {
     return <Section>
         <SectionHeader
             title="Edit Bundle"
-            subtitle="Edit the bundle"
             actions={
                 <>
                     <Button

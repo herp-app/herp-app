@@ -192,7 +192,6 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
     return <Section>
         <SectionHeader
             title={timeline.label || t("Timeline Designer")}
-            subtitle={t("Configure which sources flow into this timeline and preview the result")}
             actions={<Button onClick={() => formRef.current?.saved()}><T>Save</T></Button>}
         />
         <SectionContent>
