@@ -364,7 +364,7 @@ the sweep starts once all of them are covered.
 | NumberField | Base UI NumberField | open | |
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
 | Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link; MenuSwitchItem (on / off setting); MenuSegmentedItem (a few choices as icon segments in one row); MenuGroup (heading over items); `trailingAction` (an icon action at an item's row end) | |
-| ContextMenu | Base UI ContextMenu | open | |
+| ContextMenu | Base UI ContextMenu | **done**: the Menu's items on right-click / long press at the pointer, from the keyboard (context-menu key, Shift+F10) below the element; `disabled`, `onOpenChange` | |
 | Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
 | Drawer | Base UI Drawer | open | |
 | Tabs | Base UI Tabs | **done**: Tabs + Tab (bar alone), TabContext + TabList + TabPanel (linked panels), icons start/top or alone, `scrollable` / `fullWidth`, vertical | |

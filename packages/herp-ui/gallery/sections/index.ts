@@ -5,6 +5,7 @@ import { AvatarSection } from "./AvatarSection";
 import { BadgeSection } from "./BadgeSection";
 import { ButtonSection } from "./ButtonSection";
 import { ChipSection } from "./ChipSection";
+import { ContextMenuSection } from "./ContextMenuSection";
 import { DatePickerSection } from "./DatePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
@@ -61,6 +62,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "badge", title: "Badge", component: BadgeSection },
     { id: "switch", title: "Switch", component: SwitchSection },
     { id: "menu", title: "Menu & Popover", component: MenuSection },
+    { id: "context-menu", title: "ContextMenu", component: ContextMenuSection },
     { id: "alert", title: "Alert", component: AlertSection },
     { id: "progress", title: "Progress", component: ProgressSection },
     { id: "dialog", title: "Dialog", component: DialogSection },
