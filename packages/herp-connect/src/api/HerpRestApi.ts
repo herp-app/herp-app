@@ -5,6 +5,13 @@ import { RestApiQueryString } from "herp-types";
 import { TENANT_HEADER } from "herp-types/utils";
 import NodeCache from "node-cache";
 
+/**
+ * @file Signed REST client of herp-connect: builds the query string of a read from
+ * RestApiQueryString under the parameter names the core's REST routes accept, signs each
+ * request (HMAC over the exact request target), carries the tenant header and caches GETs
+ * briefly per tenant, path and query string.
+ */
+
 /** Read options shared by the fetching calls. */
 export type RestReadOptions = {
     /** Read in this tenant instead of the installation's default one. */
@@ -87,8 +94,10 @@ export default class HerpRestApi {
         if (params?.filter) {
             parameters.push("filter=" + encodeURIComponent(params.filter));
         }
+        // The content routes accept "populateLevel"; their querystring schema drops any
+        // other key without an error, so a different name would silently never populate.
         if (params?.populateLevel) {
-            parameters.push("populateByLevel=" + params.populateLevel);
+            parameters.push("populateLevel=" + params.populateLevel);
         }
 
         const pathWithParams = (parameters.length > 0 ? "?" + parameters.join("&") : "");
