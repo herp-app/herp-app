@@ -1,0 +1,15 @@
+/**
+ * @file Styles of the default list display widget: the entries one below the other with a gap, so
+ * each entry reads as its own block; tight in a data view (table cell).
+ */
+
+.items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    min-width: 0;
+}
+
+.items[data-dense] {
+    gap: 0;
+}
