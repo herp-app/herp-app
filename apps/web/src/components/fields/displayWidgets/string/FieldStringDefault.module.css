@@ -1,8 +1,17 @@
 /**
  * @file Styles of the FieldStringDefault display widget: the last characters of a value cut at
- * `maxLength` fade out towards the end (a mask, so the text keeps its own colour).
+ * `maxLength` fade out towards the end (a mask, so the text keeps its own colour); in a table cell
+ * the text stops after two lines.
  */
 
 .fadeOut {
     mask-image: linear-gradient(to left, transparent, var(--herp-color-text));
+}
+
+.clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
