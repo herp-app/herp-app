@@ -1,7 +1,7 @@
 import type { FieldPath, IMenu } from 'herp-types';
 import type { CSSProperties } from 'react';
 import { matchPath, useLocation } from "react-router-dom";
-import { Collapse, Icon, IconButton, ListItem, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Tooltip } from 'herp-ui';
+import { Collapse, ContextMenu, Icon, IconButton, ListItem, ListItemButton, ListItemIcon, ListItemText, ListSubheader, MenuItem, Tooltip } from 'herp-ui';
 import T, { useT } from "../../../components/translation/Translation";
 import ListMenu from "./ListMenu";
 import { useAtomValue, useSetAtom } from 'jotai';
@@ -17,7 +17,8 @@ import styles from './ListMenu.module.css';
  * ListSubheader that folds the group, kept in icon mode: centred, the full title on hover) or a ListItemButton with icon and label, selected for the
  * current route and the routes below it (a record opened from its list), indented by its depth below the group. In icon mode only the icon shows, with the
  * label as a tooltip. A link entry offers "open in new tab" / "open in split" on hover or focus, overlaid on the
- * end of the entry so they take no room otherwise; an entry with children folds them in a Collapse,
+ * end of the entry so they take no room otherwise, and the same two on a right-click (kit ContextMenu,
+ * also in icon mode); an entry with children folds them in a Collapse,
  * its open state kept per tab.
  */
 
@@ -108,6 +109,20 @@ const MenuItemList = (props: ItemsProps) => {
     return <>
         <ListItem className={styles.row} secondaryAction={actions} data-hover-actions={hasHoverActions ? "" : undefined}>
             <Tooltip title={iconMode ? label : ""} placement="right">
+                <ContextMenu
+                    disabled={!isLinkMenu}
+                    menuLabel={label}
+                    menu={<>
+                        <MenuItem onClick={() => openInNewTab(menuItem)}>
+                            <ListItemIcon><Icon name="open_in_new" size="md" /></ListItemIcon>
+                            <ListItemText>{t("Open in new tab")}</ListItemText>
+                        </MenuItem>
+                        <MenuItem onClick={() => openInSplit(menuItem)}>
+                            <ListItemIcon><Icon name="vertical_split" size="md" /></ListItemIcon>
+                            <ListItemText>{t("Open in split")}</ListItemText>
+                        </MenuItem>
+                    </>}
+                >
                 <ListItemButton
                     className={styles.button}
                     data-icon-mode={iconMode ? "" : undefined}
@@ -128,6 +143,7 @@ const MenuItemList = (props: ItemsProps) => {
                     {menuItem.icon && <ListItemIcon><Icon name={menuItem.icon} size="md" /></ListItemIcon>}
                     {!iconMode && <ListItemText>{label}</ListItemText>}
                 </ListItemButton>
+                </ContextMenu>
             </Tooltip>
         </ListItem>
         {children}
