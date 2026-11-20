@@ -82,7 +82,14 @@ import InputStringMachineName from "./string/InputStringMachineName.js";
 import InputStringFieldSelector from "./string/InputStringFieldSelector.js";
 import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
+import InputKeyValueBindings from "./keyValue/InputKeyValueBindings.js";
 import InputFilterChips from "./filter/InputFilterChips.js";
+
+/**
+ * @file The code widget types: one descriptor per widget component built into the web app. The
+ * registry (FieldWidgetTypeService) builds them once into in-memory collections; the web wires
+ * each hid to its component in `components/fields/inputWidgets` / `displayWidgets`.
+ */
 
 const widgetList: Array<IFieldWidgetType> = [
     // string
@@ -177,6 +184,7 @@ const widgetList: Array<IFieldWidgetType> = [
     // keyValue
     DisplayKeyValueDefault,
     InputKeyValueDefault,
+    InputKeyValueBindings,
 
     // filter
     InputFilterChips,

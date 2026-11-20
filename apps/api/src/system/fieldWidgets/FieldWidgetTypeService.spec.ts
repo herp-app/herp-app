@@ -1,4 +1,5 @@
 import _ from 'lodash';
+import type { ExpressionType } from 'herp-expressions';
 import TestSetup from '../../../test/TestSetup.js';
 import FieldService from '../fields/FieldService.js';
 import type { IFieldWidgetType } from './FieldWidgetType.js';
@@ -7,11 +8,25 @@ import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
 import { withSharedOptions } from "./widgetTypes/sharedOptions.js";
 import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 import ValidationError from '../schemas/ValidationError.js';
+import Schema from '../schemas/Schema.js';
 import Widgets from "./widgetTypes/index.js";
+
+/**
+ * @file Specs of the widget type registry: the code types (incl. the core bindings input and the
+ * pill types its picker scope may allow), the configured (app-provided) types with their source,
+ * pending types during an install, and the shared instance options merged into app types.
+ */
 
 const APP_HID = "App.aa0000000000000000000001";
 const PRICE_TYPE_HID = "FieldWidgetType.aa0000000000000000000010";
 const MULTILINE_TYPE_HID = "FieldWidgetType.61b9e2a62bc24cb4aa9440e7"; // a built-in (code) widget type
+const BINDINGS_TYPE_HID = "FieldWidgetType.6adbdc9282f4ab741b4cd837"; // the core bindings input (keyValue)
+
+/** Every pill type the expression picker can offer: `text` is plain text, a `depending` pill is never offered. */
+const OFFERED_PILL_TYPES: Record<Exclude<ExpressionType, "text" | "depending">, true> = {
+    context: true, config: true, date: true, index: true, parentIndex: true, generate: true,
+    user: true, mention: true, link: true, menuLink: true, translation: true, translate: true,
+};
 
 /** An app-provided widget type as an app ships it in its config folder. */
 function appWidgetType(overrides: Partial<IFieldWidgetType> = {}): IFieldWidgetType {
@@ -187,6 +202,63 @@ describe("FieldWidgetType App Tests", () => {
                 expect(() => schema.build(appWidgetType({ source: { app: APP_HID, entry } }))).toThrow(ValidationError);
             }
             expect(schema.build(appWidgetType({ source: { app: APP_HID, entry: "widgets/nested/price.js" } })).source.entry).toBe("widgets/nested/price.js");
+        });
+    });
+
+    describe("core bindings input widget type", () => {
+        it("is a built-in input type for keyValue fields, offered to every keyValue field", () => {
+            const service = FieldWidgetTypeService.getInstance();
+            const type = service.getFieldWidgetTypeById(BINDINGS_TYPE_HID);
+            expect(type).toBeInstanceOf(FieldWidgetType);
+            expect(type.isConfigured).toBe(false);
+            expect(type.name).toBe("keyValueBindings");
+            expect(type.widgetType).toBe("input");
+            expect(type.forFieldsOf).toBe("Field__keyValue");
+            expect(type.systemOnly).toBeFalsy();
+            const offered = service.getFieldWidgetTypes({ filter: { widgetType: "input", forFieldsOf: "Field__keyValue" } });
+            expect(offered.data.map((t) => t._hid.toString())).toContain(BINDINGS_TYPE_HID);
+        });
+
+        it("declares the target structure, the bindable fields and the picker scope as its configuration", () => {
+            const schema = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(BINDINGS_TYPE_HID).configurationSchema ?? {};
+            expect(Object.keys(schema)).toEqual(["hideLabel", "targetField", "bindableFields", "dataInputScope"]);
+            expect(schema.targetField).toMatchObject({ fieldType: "string" });
+            expect(schema.bindableFields).toMatchObject({ fieldType: "multiple", optional: true, items: { fieldType: "string" } });
+            const scope = schema.dataInputScope as { fieldType?: string; fields?: Record<string, { fieldType?: string; items?: { fieldType?: string; items?: Record<string, string> } }> };
+            expect(scope.fieldType).toBe("document");
+            expect(Object.keys(scope.fields ?? {})).toEqual(["contextKeys", "excludeContextKeys", "pillTypes"]);
+            expect(scope.fields?.contextKeys?.items?.fieldType).toBe("string");
+            expect(scope.fields?.excludeContextKeys?.items?.fieldType).toBe("string");
+            expect(scope.fields?.pillTypes?.items?.fieldType).toBe("enumeration");
+            expect(Object.keys(scope.fields?.pillTypes?.items?.items ?? {}).sort()).toEqual(Object.keys(OFFERED_PILL_TYPES).sort());
+        });
+
+        /** An instance configuration validated the way FieldWidgetSchema validates it. */
+        function buildConfiguration(configuration: Record<string, unknown>): Record<string, unknown> {
+            const type = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(BINDINGS_TYPE_HID);
+            const schema = new Schema("FieldWidgetConfiguration", { generateHid: false }).setPath(["configuration"]).load(type.effectiveConfigurationSchema ?? {});
+            return schema.build({ _hid: "", ...configuration }).values as Record<string, unknown>;
+        }
+
+        it("validates an instance configuration like the calculator's and the routing's", () => {
+            const calculator = buildConfiguration({
+                targetField: "calculationBlocks.blocks",
+                dataInputScope: { _hid: "", contextKeys: ["hostContext"], pillTypes: ["context"] },
+            });
+            expect(calculator.targetField).toBe("calculationBlocks.blocks");
+            expect(calculator.dataInputScope).toMatchObject({ contextKeys: ["hostContext"], pillTypes: ["context"] });
+
+            const routing = buildConfiguration({ targetField: "steps", bindableFields: ["print.printFile", "manual"] });
+            expect(routing.bindableFields).toEqual(["print.printFile", "manual"]);
+        });
+
+        it("accepts every pill type the picker offers", () => {
+            const pillTypes = Object.keys(OFFERED_PILL_TYPES);
+            expect(buildConfiguration({ targetField: "steps", dataInputScope: { _hid: "", pillTypes } }).dataInputScope).toMatchObject({ pillTypes });
+        });
+
+        it("refuses a pill type the expressions do not know", () => {
+            expect(() => buildConfiguration({ targetField: "steps", dataInputScope: { _hid: "", pillTypes: ["nope"] } })).toThrow(ValidationError);
         });
     });
 

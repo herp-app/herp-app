@@ -31,6 +31,7 @@ import FieldStringColor from "./string/FieldStringColor";
 import FieldStringMachineName from "./string/FieldStringMachineName";
 import FieldStringFieldSelector from "./string/FieldStringFieldSelector";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
+import FieldKeyValueBindings from "./keyValue/FieldKeyValueBindings";
 import FieldFilterChips from "./filter/FieldFilterChips";
 import FieldUnknownDefault from "./unknown/FieldUnknownDefault";
 import FieldAssetDefault from "./asset/FieldAssetDefault";
@@ -43,6 +44,12 @@ import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
+
+/**
+ * @file The registry of the input widgets built into the web: default widgets by field type
+ * (`Widgets`) and every core widget type hid wired to its component (`WidgetsById`, the hids the
+ * api's code widget types declare). A hid not listed here is an app-provided widget type.
+ */
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -134,6 +141,7 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__keyValue
     "FieldWidgetType.68123a01b3f4e7a1c0d6a001": FieldKeyValueDefault,
+    "FieldWidgetType.6adbdc9282f4ab741b4cd837": FieldKeyValueBindings,
 
     // Field__filter
     "FieldWidgetType.68234a01b3f4e7a1c0d7f001": FieldFilterChips,

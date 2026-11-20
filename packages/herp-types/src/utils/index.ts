@@ -1,7 +1,8 @@
 /**
  * @file Barrel of `herp-types/utils`: the shared runtime helpers (field state, schema runner, app
  * caller headers, hids, file references, permission schema, mobile bridge and QR parsers, task
- * delivery/scanner helpers, random ids, default labels, stable stringify).
+ * delivery/scanner helpers, random ids, default labels, fractional ranks, bindings keys, stable
+ * stringify).
  */
 export { generateFieldState } from "./generateFieldState.js";
 export type { GenerateFieldStateConfig } from "./generateFieldState.js";
@@ -9,6 +10,7 @@ export { schemaRunner } from "./schemaRunner.js";
 export { appSafeName } from "./appSafeName.js";
 export { APP_CALLER_HEADER, TENANT_HEADER, callerOf } from "./appCaller.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
+export { bindingEntriesOf, bindingKeyOf, parseBindingKey } from "./bindingKey.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
 export { CLOUD_PERMISSION_SCHEMA, IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isCloudManageEntry, isCloudManageGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
 export type { OwnAction } from "./permissionSchema.js";
@@ -17,6 +19,7 @@ export type { MobileTaskButtonInput } from "./mobileBridge.js";
 export { randomUuid } from "./randomUuid.js";
 export { DEFAULT_LABEL_FIELDS, defaultLabelOf } from "./defaultLabel.js";
 export { MOBILE_API_PATH, MOBILE_CONNECTION_MAX_BYTES, MOBILE_CONNECTION_MAX_NAME_LENGTH, MOBILE_CONNECTION_MAX_SSID_BYTES, MOBILE_CONNECTION_VERSION, MOBILE_PAGE_PATH, parseMobileConnection } from "./mobileConnection.js";
+export { RANK_STEP, rankBetween } from "./rankBetween.js";
 
 export function stableStringify(value: unknown): string {
   const seen = new WeakSet<object>();
