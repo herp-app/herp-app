@@ -8,7 +8,8 @@ import { ContextMenu } from "./ContextMenu";
 /**
  * @file Specs of the herp-ui ContextMenu: a right-click on its child opens the menu, choosing an item
  * calls it and closes the menu; a disabled ContextMenu does not open; Shift+F10 on the focused child
- * opens it too (from the keyboard, below the element). Rendered with react-dom into jsdom.
+ * opens it too (from the keyboard, below the element); `keepBrowserMenu` leaves a right-click to the
+ * browser. Rendered with react-dom into jsdom.
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -77,5 +78,20 @@ describe("ContextMenu", () => {
             trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
         });
         expect(items()).toHaveLength(1);
+    });
+
+    it("leaves a right-click to the browser when keepBrowserMenu says so", () => {
+        const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 20 });
+        React.act(() => {
+            root.render(
+                <ContextMenu menuLabel="Row" keepBrowserMenu={() => true} menu={<MenuItem>Edit</MenuItem>}>
+                    <button type="button">Row</button>
+                </ContextMenu>,
+            );
+        });
+        const trigger = container.querySelector("button");
+        React.act(() => { trigger?.dispatchEvent(event); });
+        expect(items()).toHaveLength(0);
+        expect(event.defaultPrevented).toBe(false);
     });
 });
