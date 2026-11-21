@@ -312,17 +312,26 @@ class MigrationService {
      * Nothing is tracked either: without a file on disk there is nothing a later boot could
      * re-apply, and no sequence number is consumed for a migration that does not exist.
      *
+     * Only the operations that would change something are run, so a yml the delivery leaves as it
+     * is is not rewritten and keeps its comments.
+     *
      * @returns whether anything was applied
      */
     public async applyConfigurationOperations(
         operations: IMigration['operations'],
         onOperation?: MigrationProgress,
     ): Promise<boolean> {
-        if (!await this._executor.wouldOperationsChange(operations)) {
+        // Only the operations that change something run. A delivery ships every object of its
+        // bundle every time, and an ensure rewrites the yml it names: running all of them because
+        // one changed rewrote every file, and a rewritten yml loses the comments an operator keeps
+        // in it. An operation the detectors cannot judge counts as a change and runs.
+        const kinds = await this._executor.classifyOperations(operations);
+        const changing = operations.filter((_operation, index) => kinds[index] !== 'unchanged');
+        if (changing.length === 0) {
             return false;
         }
 
-        await this._executor.applyOperations(operations, onOperation);
+        await this._executor.applyOperations(changing, onOperation);
 
         // Unconditional here, unlike above: this method exists for callers that produce config files
         // and nothing else — an app delivering its bundle — so there is no registry that already
@@ -330,7 +339,7 @@ class MigrationService {
         // registries were still the old ones would cache that answer, and the web client holds
         // configuration queries with staleTime Infinity.
         await this._reloadConfiguration();
-        await this._emitConfigChanges(operations);
+        await this._emitConfigChanges(changing);
         return true;
     }
 
