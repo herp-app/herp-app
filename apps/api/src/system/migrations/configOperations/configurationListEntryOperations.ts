@@ -4,13 +4,13 @@ import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import { removeConfigurationListEntries, type ConfigurationListKind } from '../../configTypes/configurationListMerge.js';
 import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext } from './types.js';
-import { fieldListsOf } from './fieldDelivery.js';
+import { fieldListsOf } from '../../fields/fieldDeliveryRules.js';
 import { findBundleHid } from './helpers.js';
 
 /**
  * @file `removeConfigurationListEntry`: takes one entry out of a list inside a configuration document — a
  * placement out of a form or display, an action out of a list of menus, a column or row action out
- * of a view, an item out of an enumeration. A delivery only ever adds to these lists
+ * of a view, an item out of an enumeration, a search field out of an entity. A delivery only ever adds to these lists
  * (configTypes/configurationListMerge), so this is how an entry leaves one: an app ships it in a migration when
  * it stops delivering the entry. The document is named by its type, name and bundle, the list by
  * its key and the entry by what it is told apart by (the hid it places, an item key).
@@ -22,18 +22,9 @@ import { findBundleHid } from './helpers.js';
 /** A stored document as the config store finds it. */
 type StoredDocument = NonNullable<Awaited<ReturnType<FileConfigStore['find']>>>;
 
-/** The lists of a registered document type, by key. */
+/** The lists of a registered document type, by key, as the type describes them. */
 function documentListsOf(configType: string): Readonly<Record<string, ConfigurationListKind>> {
-    const descriptor = ConfigTypeRegistry.getInstance().get(configType);
-    const lists: Record<string, ConfigurationListKind> = {};
-    if (descriptor?.persistence.kind === 'migration') {
-        for (const rule of descriptor.persistence.keys) {
-            if (rule.merge) {
-                lists[rule.key] = rule.merge;
-            }
-        }
-    }
-    return lists;
+    return ConfigTypeRegistry.getInstance().configurationListsOf(configType);
 }
 
 /** The keys a document of the type is written back by. */

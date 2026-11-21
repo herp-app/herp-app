@@ -1,4 +1,5 @@
 import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigType.js";
+import type { IListBody } from "../configTypes/configurationListMerge.js";
 
 /**
  * @file View as a registered configuration type: the keys its `ensureView` writer persists, its
@@ -11,6 +12,13 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * (columns, row actions) and `actions` are configuration lists a delivery merges additively (configurationListMerge). Pure:
  * the schema class and ViewService are reached lazily.
  */
+
+/**
+ * The lists inside the type of a view, for the merge of a delivery: they sit under the kind of the
+ * view (`table`, `kanban`, …). A column is told apart by its field, an action by its menu. Every
+ * other key of the kind (its settings) is a plain key.
+ */
+const VIEW_TYPE_LISTS: IListBody = { variants: true, lists: { columns: { hid: "field" }, rowActions: "hid", itemActions: "hid" } };
 
 export const viewConfigType = defineConfigType({
     info: configTypeInfo("view"),
@@ -31,7 +39,7 @@ export const viewConfigType = defineConfigType({
             { key: "description", keepEmpty: "nullOrEmptyString" },
             // The columns and row actions inside the view type and the header actions are lists: a
             // delivery merges its own entries in and keeps the ones of the instance.
-            { key: "entity", reference: true }, { key: "viewType", merge: "viewType" }, { key: "actions", merge: "refList" },
+            { key: "entity", reference: true }, { key: "viewType", merge: VIEW_TYPE_LISTS }, { key: "actions", merge: "refList" },
             // A filter or sort cleared in the designer (any falsy value) deletes the key on an update.
             { key: "defaultFilter", keepEmpty: "falsy" },
             { key: "defaultSort", keepEmpty: "falsy" },

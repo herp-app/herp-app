@@ -13,7 +13,7 @@ import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 import { duplicateSlotIds, isConfigurationListShaped, mergeConfigurationList, configurationListEntryIdentities, type ConfigurationListKind } from '../../configTypes/configurationListMerge.js';
-import { fieldListsOf } from '../../migrations/configOperations/fieldDelivery.js';
+import { fieldListsOf } from '../../fields/fieldDeliveryRules.js';
 import { ownedBundlesOf } from './appConfigurationGroups.js';
 
 /**
@@ -147,17 +147,7 @@ function dockListsOf(configuration: ServiceConfiguration, target: Record<string,
     if (configuration.type === 'field') {
         return fieldListsOf(String(target?.fieldType ?? configuration.fieldType ?? ''));
     }
-    const descriptor = ConfigTypeRegistry.getInstance().get(String(configuration.type));
-    if (!descriptor || descriptor.persistence.kind !== 'migration') {
-        return {};
-    }
-    const lists: Record<string, ConfigurationListKind> = {};
-    for (const rule of descriptor.persistence.keys) {
-        if (rule.merge) {
-            lists[rule.key] = rule.merge;
-        }
-    }
-    return lists;
+    return ConfigTypeRegistry.getInstance().configurationListsOf(String(configuration.type));
 }
 
 /**
@@ -181,8 +171,9 @@ function dockProblems(
     const hid = String(configuration._hid ?? '');
     const target = installed.find((existing) => String(existing._hid) === hid);
     const isEntity = type === 'entity';
-    const lists = isEntity ? {} : dockListsOf(configuration, target);
-    const listKeys = isEntity ? ['fields'] : Object.keys(lists);
+    // An entity takes fields (docked one by one, checked below) and entries of its own lists.
+    const lists = dockListsOf(configuration, target);
+    const listKeys = isEntity ? ['fields', ...Object.keys(lists)] : Object.keys(lists);
     const fieldTypeLabel = type === 'field' ? `${escaped(target?.fieldType ?? configuration.fieldType ?? '')} field` : type;
 
     if (listKeys.length === 0) {
@@ -236,7 +227,16 @@ function dockProblems(
             problems.push(`${describe(configuration)}: ${key} is not the list a ${type} holds under it`);
             continue;
         }
-        if (kind === 'keyedMap') {
+        if (isEntity && key === 'search') {
+            // A search field names a field of the entity by its key: a dock may add one only for a
+            // field it docks itself, the search of every other field is the owner's.
+            const docked = _.isPlainObject(configuration.fields) ? Object.keys(configuration.fields as Record<string, unknown>) : [];
+            for (const path of configurationListEntryIdentities(kind, value)) {
+                if (!docked.includes(path.split('.')[0])) {
+                    problems.push(`${describe(configuration)}: search field ${JSON.stringify(path)} names a field this dock does not dock — a dock adds search fields for its own fields only`);
+                }
+            }
+        } else if (kind === 'keyedMap') {
             const present = _.isPlainObject(target[key]) ? target[key] as Record<string, unknown> : {};
             for (const [item, itemValue] of Object.entries(value as Record<string, unknown>)) {
                 if (Object.hasOwn(present, item) && !_.isEqual(present[item], itemValue)) {

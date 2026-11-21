@@ -4,7 +4,7 @@ import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 import { generateNewId } from '../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../utils/helper.js';
 import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
-import { configChangeKind, findBundleHid } from '../migrations/configOperations/helpers.js';
+import { configChangeKind, findBundleHid, storedChangeKind } from '../migrations/configOperations/helpers.js';
 import type { IConfigTypeDescriptor, IMigrationPersistence } from './defineConfigType.js';
 import { EMPTINESS, clearedShapeOf, deliveredParams, deliveryModeOf, keyUpdateOf, missingDockTarget, writesOnCreate } from './keyRules.js';
 import { FileConfigStore, type ConfigDocument } from './ConfigStore.js';
@@ -179,7 +179,8 @@ export async function changeKindOf(ctx: ConfigOperationContext, descriptor: ICon
         params = deliveredParams(persistence.keys, existing.data, params, delivery);
     }
     if (persistence.changeKind === 'keys') {
-        return configChangeKind(ctx, descriptor.type, params, [...compared]);
+        // The document is in hand: compared here, not searched for a second time.
+        return storedChangeKind(existing.data, params, compared);
     }
 
     const data = existing.data;

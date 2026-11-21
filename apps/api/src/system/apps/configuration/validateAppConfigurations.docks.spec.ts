@@ -137,6 +137,14 @@ describe('validateAppConfigurations — docks into the bundle of another party',
         expect(problems[1]).toMatch(/form "productForm".*headerTitle/);
     });
 
+    it('accepts a search field for a field the dock adds, and refuses one for a field it does not add', async () => {
+        expect(await problemsOf([priceField, entityDock({ price: PRICE_HID }, { search: { fields: [{ path: 'price', indexed: false }] } })])).toEqual([]);
+
+        const problems = await problemsOf([priceField, entityDock({ price: PRICE_HID }, { search: { fields: [{ path: 'title' }] } })]);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch(/entity "product".*search field "title".*does not dock/);
+    });
+
     it('refuses a column docked into a view that is no table', async () => {
         const viewDock: Delivered = { _hid: VIEW_HID, type: 'view', bundle: MD_BUNDLE, name: 'products', viewType: { table: { columns: [{ field: PRICE_HID }] } } };
         const problems = await problemsOf([priceField, viewDock]);

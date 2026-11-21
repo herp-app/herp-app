@@ -8,7 +8,7 @@ import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
 /**
  * @file Specs of the `delivery` param of the ensure operations. Without it an ensure replaces what
  * it is sent, as a designer save needs it. With `delivery: 'owner'` the lists of the document
- * (placements, actions, view columns, enum items) merge additively, and a key that is written on a
+ * (placements, actions, view columns, enum items, the search fields of an entity) merge additively, and a key that is written on a
  * create only (a serial's format) keeps the instance's value. With `delivery: 'dock'` only the
  * lists get the delivered entries: the document must exist and none of its own keys is written.
  * The change detection answers for the same rules.
@@ -124,6 +124,48 @@ describe('config delivery', () => {
             expect(await kind('ensureForm', dock)).toBe('update');
             await run('ensureForm', dock);
             expect(await kind('ensureForm', dock)).toBe('unchanged');
+        });
+    });
+
+
+    describe('an entity', () => {
+        const stored = (): Doc => ({
+            _hid: ENTITY_HID, type: 'entity', bundle: BUNDLE_HID, name: 'article', label: 'Article (his)',
+            fields: { title: FIELD_A, hisField: FIELD_HIS },
+            search: { enabled: true, fields: [{ path: 'title' }, { path: 'hisField', as: 'exact' }] },
+        });
+        const delivered = (): Doc => ({ _hid: ENTITY_HID, name: 'article', label: 'Article', search: { enabled: true, fields: [{ path: 'title', sortable: true }] } });
+
+        beforeEach(() => write('entities', 'article.entity.yml', stored()));
+
+        it('loses the search fields of the instance to an ensure without a delivery', async () => {
+            await run('ensureEntity', delivered());
+            expect((read('entities', 'article.entity.yml').search as Doc).fields).toEqual([{ path: 'title', sortable: true }]);
+        });
+
+        it('keeps the search fields of the instance when its owner delivers it', async () => {
+            await run('ensureEntity', { ...delivered(), delivery: 'owner' });
+            const entity = read('entities', 'article.entity.yml');
+            expect((entity.search as Doc).fields).toEqual([{ path: 'title', sortable: true }, { path: 'hisField', as: 'exact' }]);
+            expect(entity.label).toBe('Article');
+            expect(entity.delivery).toBeUndefined();
+            expect(await kind('ensureEntity', { ...delivered(), delivery: 'owner' })).toBe('unchanged');
+        });
+
+        it('gets only the docked search fields from a dock, none of its own keys', async () => {
+            const dock = { name: 'article', label: 'Taken over', delivery: 'dock', search: { enabled: false, fields: [{ path: 'price', indexed: false }] } };
+            expect(await kind('ensureEntity', dock)).toBe('update');
+            await run('ensureEntity', dock);
+            const entity = read('entities', 'article.entity.yml');
+            expect(entity.label).toBe('Article (his)');
+            expect(entity.search).toEqual({ enabled: true, fields: [{ path: 'title' }, { path: 'hisField', as: 'exact' }, { path: 'price', indexed: false }] });
+            expect(await kind('ensureEntity', dock)).toBe('unchanged');
+        });
+
+        it('is never created by a dock', async () => {
+            await expect(run('ensureEntity', { name: 'missing', delivery: 'dock', search: { fields: [{ path: 'price' }] } }))
+                .rejects.toThrow(/missing.*does not exist/);
+            expect(Fs.existsSync(Path.join(root, 'shop', 'entities', 'missing.entity.yml'))).toBe(false);
         });
     });
 

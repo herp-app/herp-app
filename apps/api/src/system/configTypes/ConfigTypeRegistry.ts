@@ -5,6 +5,7 @@ import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type SchemaBase from '../schemas/SchemaBase.js';
 import type { IConfigTypeDescriptor, IConfigTypeRuntime } from './defineConfigType.js';
+import type { ConfigurationListKind } from './configurationListMerge.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { clearedValues, configParams } from './configParams.js';
 import { DaoConfigStore } from './ConfigStore.js';
@@ -125,6 +126,24 @@ class ConfigTypeRegistry {
     /** The clears of a designer's input a save hands on as null (`configParams.clearedValues`). */
     public clearedValues(type: string, input: IValues): IValues {
         return clearedValues(this._required(type), input);
+    }
+
+    /**
+     * The keys of a registered type that hold a configuration list, each with its kind, as the key
+     * rules of the type say (`merge`). None for a type without a list and for an unknown type. The
+     * lists of a field depend on its field type and are not here (`fieldListsOf`).
+     */
+    public configurationListsOf(type: string): Readonly<Record<string, ConfigurationListKind>> {
+        const persistence = this._byType.get(type)?.persistence;
+        const lists: Record<string, ConfigurationListKind> = {};
+        if (persistence?.kind === 'migration') {
+            for (const rule of persistence.keys) {
+                if (rule.merge) {
+                    lists[rule.key] = rule.merge;
+                }
+            }
+        }
+        return lists;
     }
 
     /** Whether a name of the registered migration type names one document across all bundles (`nameScope`). */

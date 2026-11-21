@@ -2,12 +2,18 @@ import * as Fs from 'fs';
 import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext, EntityConfig } from './types.js';
-import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeEntityBack, configChangeKind } from './helpers.js';
+import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeEntityBack, configChangeKind, storedChangeKind } from './helpers.js';
+import { deliveredParams, deliveryModeOf, missingDockTarget } from '../../configTypes/keyRules.js';
+import type { DeliveryMode } from '../../configTypes/configurationListMerge.js';
+import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 
 /**
  * @file The entity migration operations on the entity ymls: ensureEntity, createEntity,
  * removeEntity and renameEntity, and their change detectors. ENTITY_KEYS lists the keys that
- * ensureEntity and createEntity write.
+ * ensureEntity and createEntity write. An ensureEntity of a delivery (`delivery` param) merges the
+ * lists of the entity instead of writing them, and as a dock writes nothing but those and never
+ * creates the entity. Which keys are lists is said by the entity in its key rules
+ * (entity.configType), read here through the registry.
  */
 
 
@@ -25,8 +31,32 @@ export const ENTITY_KEYS = ['label', 'description', 'disableTenantScope', 'disab
 const ENTITY_FLAG_KEYS = new Set(['disableTenantScope', 'disableVersionSnapshot', 'disableVersion']);
 
 
+/**
+ * The params a delivery amounts to over the stored entity, for the writer and the change detection
+ * alike (keyRules.deliveredParams over the key rules of the entity): each list key holds the stored
+ * list with the delivered entries merged in. A dock sends nothing else, so the label and every
+ * other key of the entity are neither written nor compared.
+ */
+function deliveredEntityParams(stored: Readonly<Record<string, unknown>>, params: IMigrationOperationParams, delivery: DeliveryMode): IMigrationOperationParams {
+    const persistence = ConfigTypeRegistry.getInstance().get('entity')?.persistence;
+    return deliveredParams(persistence?.kind === 'migration' ? persistence.keys : [], stored, params, delivery);
+}
+
 export async function entityChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    return configChangeKind(ctx, 'entity', params, ENTITY_KEYS);
+    const delivery = deliveryModeOf(params);
+    if (!delivery) {
+        return configChangeKind(ctx, 'entity', params, ENTITY_KEYS);
+    }
+    let bundleHid: string;
+    try {
+        bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+    } catch {
+        return 'create';
+    }
+    const existing = await findEntity(ctx, params.name, bundleHid);
+    // A missing dock target counts as work, so the ensure runs and its error says what is missing.
+    if (!existing) { return 'create'; }
+    return storedChangeKind(existing.data, deliveredEntityParams(existing.data, params, delivery), ENTITY_KEYS);
 }
 
 
@@ -101,22 +131,29 @@ function isCleared(key: string, value: unknown): boolean {
  */
 export async function ensureEntity(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label, description } = params;
-    const bundleHid = await ensureBundleExists(ctx, bundle);
+    const delivery = deliveryModeOf(params);
+    // A dock never creates anything, the bundle of another party included.
+    const bundleHid = delivery === 'dock' ? await findBundleHid(ctx, bundle) : await ensureBundleExists(ctx, bundle);
 
     const existing = await findEntity(ctx, name, bundleHid);
     if (existing) {
         const data = existing.data;
+        // A delivery merges the entity's lists (its search fields); a dock writes nothing else.
+        const sent = delivery ? deliveredEntityParams(data, params, delivery) : params;
         // A label is the one key that is never dropped — an entity without one has nothing to be
         // called. Everything else: an empty value means the field was cleared, so the yml key goes
         // away rather than being stored empty, which is what the change detection expects to find.
-        if (label !== undefined && !isCleared('label', label)) { data.label = label; }
+        if (sent.label !== undefined && !isCleared('label', sent.label)) { data.label = sent.label; }
         for (const key of ENTITY_KEYS) {
-            if (key === 'label' || params[key] === undefined) { continue; }
-            if (isCleared(key, params[key])) { delete data[key]; } else { data[key] = params[key]; }
+            if (key === 'label' || sent[key] === undefined) { continue; }
+            if (isCleared(key, sent[key])) { delete data[key]; } else { data[key] = sent[key]; }
         }
         await writeEntityBack(ctx, existing);
         consoleLog(`Updated entity "${name}" in bundle "${bundle}"`);
         return;
+    }
+    if (delivery === 'dock') {
+        throw new Error(missingDockTarget('Entity', String(name), String(bundle)));
     }
 
     await createEntityFile(ctx, name, bundle, bundleHid, label || name, description, params._hid as string, entityValues(params));

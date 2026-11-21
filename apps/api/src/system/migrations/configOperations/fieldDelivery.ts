@@ -1,28 +1,13 @@
 import type { IMigrationOperationParams } from 'herp-types';
-import { isConfigurationListShaped, mergeConfigurationList, type DeliveryMode, type ConfigurationListKind } from '../../configTypes/configurationListMerge.js';
+import { isConfigurationListShaped, mergeConfigurationList, type DeliveryMode } from '../../configTypes/configurationListMerge.js';
+import { fieldCreateOnlyKeysOf, fieldListsOf } from '../../fields/fieldDeliveryRules.js';
 
 /**
  * @file What a delivery (an `ensureField` with a `delivery` param) writes over a stored field. Field
- * ymls are written key by key as sent, so the rules sit here by field type: which key is a list
- * that merges additively (the items of an enumeration), and which key a delivery writes only when it
- * creates the field, because from then on it belongs to the instance (the format of a serial). A
- * dock sends its list entries and nothing else.
+ * ymls are written key by key as sent. Which key of a field type is a list that merges additively,
+ * and which key a delivery writes only when it creates the field, is said on the side of the
+ * fields (fields/fieldDeliveryRules). A dock sends its list entries and nothing else.
  */
-
-/** The list keys of a field type. */
-const FIELD_LISTS: Readonly<Record<string, Readonly<Record<string, ConfigurationListKind>>>> = {
-    enumeration: { items: 'keyedMap' },
-};
-
-/** The keys a delivery writes only on a create; an update keeps what the instance has. */
-const FIELD_CREATE_ONLY_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
-    serial: ['format'],
-};
-
-/** The list keys of a field type; none for a type without a list. */
-export function fieldListsOf(fieldType: string): Readonly<Record<string, ConfigurationListKind>> {
-    return Object.hasOwn(FIELD_LISTS, fieldType) ? FIELD_LISTS[fieldType] : {};
-}
 
 /** The params that only name the field; a dock keeps these and its list keys. */
 const FIELD_IDENTITY_KEYS: ReadonlySet<string> = new Set(['_hid', 'name', 'bundle', 'bundleHid', 'delivery', '_sourcePath']);
@@ -40,7 +25,7 @@ export function deliveredFieldParams(
 ): IMigrationOperationParams {
     const fieldType = String(stored.fieldType ?? params.fieldType ?? '');
     const lists = fieldListsOf(fieldType);
-    const createOnly = Object.hasOwn(FIELD_CREATE_ONLY_KEYS, fieldType) ? FIELD_CREATE_ONLY_KEYS[fieldType] : [];
+    const createOnly = fieldCreateOnlyKeysOf(fieldType);
 
     const effective: IMigrationOperationParams = {};
     for (const [key, value] of Object.entries(params)) {

@@ -10,7 +10,7 @@ import { isConfigOnlyMigration } from '../migrationClassification.js';
 /**
  * @file Specs of `removeConfigurationListEntry`, the one way an entry leaves a list a delivery only ever adds
  * to: a placement out of a form, an item out of an enumeration, a column out of a view, a menu out
- * of a list of actions. It names the document by type, name and bundle, the list by its key and
+ * of a list of actions, a search field out of an entity. It names the document by type, name and bundle, the list by its key and
  * the entry by what it is told apart by. It is done when the entry or the document is not there, it
  * runs once (no ensure), and it announces the document it changed.
  */
@@ -90,6 +90,17 @@ describe('removeConfigurationListEntry', () => {
         await adapter.removeConfigurationListEntry(params({ configType: 'field', name: 'orderStatus', list: 'items', entry: 'production' }));
 
         expect(read('fields', 'orderStatus.field.yml').items).toEqual({ created: { label: 'Created' } });
+    });
+
+    it('takes a search field out of an entity', async () => {
+        write('entities', 'article.entity.yml', {
+            _hid: 'Entity.e00000000000000000000001', type: 'entity', bundle: BUNDLE_HID, name: 'article', label: 'Article', fields: {},
+            search: { enabled: true, fields: [{ path: 'title' }, { path: 'price', indexed: false }] },
+        });
+
+        await adapter.removeConfigurationListEntry(params({ configType: 'entity', name: 'article', list: 'search', entry: 'price' }));
+
+        expect(read('entities', 'article.entity.yml').search).toEqual({ enabled: true, fields: [{ path: 'title' }] });
     });
 
     it('is done when the entry or the document is not there', async () => {

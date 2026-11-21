@@ -40,7 +40,7 @@ const NEVER_CAPTURED_KEYS = new Set<string>(['type', '_sourcePath']);
 /** How a capture is applied; without a delivery every operation replaces what it is sent, as before. */
 export interface ICaptureOptions {
     /**
-     * `owner`: the bundle is the deliverer's own. Its field and document operations carry
+     * `owner`: the bundle is the deliverer's own. Its entity, field and document operations carry
      * `delivery: 'owner'`, so the writers merge their lists and keep the keys of the instance.
      * `dock`: the bundle belongs to another party. No bundle and no entity is written; fields are
      * docked into the entities and the other operations carry `delivery: 'dock'`, so only list
@@ -130,9 +130,21 @@ export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bun
 
     // 2. entities (without their fields map — the docks below rebuild it additively). A dock never
     // writes the entity itself: its label and settings are the owner's, and a missing one is not created.
+    // An owner's entity is marked, so its search fields merge.
     const entities = byType('entity');
-    for (const entity of dock ? [] : entities) {
-        ops.push({ action: 'ensureEntity', params: storedConfigToParams(entity, bundleName, bundleHid, ['fields', 'bundle']) });
+    for (const entity of entities) {
+        if (!dock) {
+            ops.push({ action: 'ensureEntity', params: storedConfigToParams(entity, bundleName, bundleHid, ['fields', 'bundle'], delivery) });
+            continue;
+        }
+        // A dock adds to the lists of the entity only (its search fields); without any, there is
+        // nothing for an entity operation to do and the field docks below are all it brings.
+        const lists = Object.keys(ConfigTypeRegistry.getInstance().configurationListsOf('entity')).filter((key) => entity[key] !== undefined);
+        if (lists.length) {
+            const kept = ['_hid', 'name', ...lists];
+            const omitted = Object.keys(entity).filter((key) => !kept.includes(key));
+            ops.push({ action: 'ensureEntity', params: storedConfigToParams(entity, bundleName, bundleHid, omitted, delivery) });
+        }
     }
 
     // 3. fields — standalone, creating the field files (a dock only adds list entries to them)

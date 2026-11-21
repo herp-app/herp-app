@@ -123,11 +123,20 @@ describe('bundleToEnsureOperations — a delivery', () => {
         expect(ops.every((op) => op.params.delivery === undefined)).toBe(true);
     });
 
-    it('marks the fields and documents of an owner, not its bundle, entities and docks', () => {
+    it('marks the entities, fields and documents of an owner, not its bundle and docks', () => {
         const ops = bundleToEnsureOperations(sourceConfigs(), 'testbundle', BUNDLE_HID, { delivery: 'owner' });
         const marked = ops.filter((op) => op.params.delivery === 'owner').map((op) => op.action);
-        expect([...new Set(marked)].sort()).toEqual(['ensureField', 'ensureForm', 'ensureMenu', 'ensureView']);
-        expect(ops.filter((op) => ['ensureBundle', 'ensureEntity', 'ensureFieldInEntity'].includes(op.action)).every((op) => op.params.delivery === undefined)).toBe(true);
+        expect([...new Set(marked)].sort()).toEqual(['ensureEntity', 'ensureField', 'ensureForm', 'ensureMenu', 'ensureView']);
+        expect(ops.filter((op) => ['ensureBundle', 'ensureFieldInEntity'].includes(op.action)).every((op) => op.params.delivery === undefined)).toBe(true);
+    });
+
+    it('docks the search fields of an entity dock with an entity operation that writes nothing else', () => {
+        const withSearch = [{ ...docks()[0], search: { fields: [{ path: 'price', indexed: false }] } }];
+        const ops = bundleToEnsureOperations(withSearch, 'masterdata', MD_HID, { delivery: 'dock' });
+        expect(ops).toEqual([
+            { action: 'ensureEntity', params: { _hid: PRODUCT_HID, name: 'product', bundle: 'masterdata', bundleHid: MD_HID, delivery: 'dock', search: { fields: [{ path: 'price', indexed: false }] } } },
+            { action: 'ensureFieldInEntity', params: { entity: 'product', key: 'price', field: PRICE_HID, bundle: 'masterdata', bundleHid: MD_HID } },
+        ]);
     });
 
     it('emits only docks for a dock: no bundle, no entity, every other operation marked', () => {

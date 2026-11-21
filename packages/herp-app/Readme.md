@@ -51,6 +51,12 @@ permissions:                # what the app asks to be allowed to do; the operato
     schema: Content__mybundle
     actions: [all]
 
+userRolePermissions:        # what every user gets on the content your app brings. The first
+  - label: My Data          # install adds it to the default user role; the operator sees it in
+    type: allow             # the review and can switch it off. Only `allow` on your own
+    schema: Content__mybundle  # content is taken (Content__<your bundle> or one of its
+    actions: [all]          # entities). An update grants nothing.
+
 ingress:                    # ports that have to be reachable from OUTSIDE herp — a client on
   - port: 7100              # another machine, a mount in a file manager. Talking to the core
     label: Client API       # needs none of this; that runs over the internal network.
@@ -137,6 +143,48 @@ at install: it merges into what exists, shows the operator per object what would
 re-install that changes nothing writes nothing. Ship the *current* state — after a rename, the
 files carry the new name; the move itself is a migration's job.
 
+**What an update keeps.** The installation and other apps add to what you deliver: a field in one
+of your entities, a placement in your form, a column in your view, an item in your enumeration, a
+source in your timeline. These are *configuration lists*, and a delivery only ever adds to them:
+your entries are written, the entries of others stay where they are. The lists are
+
+- `fields` and the search fields (`search.fields`) of an entity,
+- `layouts[].slots`, `actions` and `actionLayout` of a form, display or dashboard,
+- `viewType` (`columns`, `rowActions`, `itemActions`) and `actions` of a view,
+- `sources.plugins` of a timeline,
+- `items` of an enumeration field.
+
+The price: an entry you stop delivering stays on the instance. Take it out with a
+`removeConfigurationListEntry` operation in a migration (see below). Every other key of an object is
+yours: the update writes it. The exception is the `format` of a serial field, which is written at
+the first install only and belongs to the installation after that.
+
+**Placement ids.** Every placement in `layouts[].slots` carries a stable id, `_hid: Item.<24 hex>`.
+Ship the ids in your ymls (`herp-cli hid` makes one, or save the form once in a designer). The
+merge knows a placement by this id, so a text you reword stays the same placement on every
+instance. Two placements of one layout must not share an id.
+
+**Adding to another app (docking).** Your own bundle is the `bundle` of your manifest, and every
+bundle whose bundle config you ship. A config object with the `bundle` of another app is a *dock*:
+it carries only `_hid`, `type`, `bundle` and `name` of the object it adds to, and what it adds.
+
+```yaml
+# config/docks/product.entity.yml — adds a field of your bundle to the product of masterdata
+_hid: Entity.<the product entity>
+type: entity
+bundle: Bundle.<the masterdata bundle>
+name: product
+fields:
+  priceTable: Field__document.<a field your app delivers>
+```
+
+An entity dock may also carry `search.fields` for the fields it docks, so they are searchable.
+
+A dock may only place objects your app delivers in its own bundle, never takes a key somebody else
+holds and never creates or changes the object itself. The install is refused with a message when
+the other app is not installed. A menu, a workflow or a widget type has no list to add to: deliver
+those in your own bundle (a menu names its `parent` itself, so it can hang below a menu of another app).
+
 ### migrations/ — versioned history for updates
 
 A fresh installation gets the state and runs **no** migrations. An update runs every migration
@@ -153,8 +201,12 @@ Rules, all enforced at your startup or at the operator's review — never silent
 
 - `version` must be semantic and must not exceed the manifest's version.
 - Allowed operations: everything `ensure*`, plus `addField`, `removeField`, `renameField`,
-  `changeFieldType`, `setDefault`, `renameEntity`, `removeEntity`. No `script`, no
-  `databaseScript`, nothing in the `system` bundle.
+  `changeFieldType`, `setDefault`, `renameEntity`, `removeEntity`,
+  `removeConfigurationListEntry`. No `script`, no `databaseScript`, nothing in the `system` bundle.
+- `removeConfigurationListEntry` takes one entry out of a configuration list:
+  `{ configType: form, name: articleForm, bundle: mybundle, list: layouts, entry: Item.<id> }`. `entry`
+  is the id of a placement, the hid an entry places (a field, a menu, an entity) or the key of an
+  enumeration item. For a field use `configType: field` and `list: items`.
 - Every target (entity, `setDefault` field) must exist — or arrive in the same delivery.
 
 ### releases/ — one note per version

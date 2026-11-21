@@ -5,10 +5,15 @@ import _ from 'lodash';
  * delivery uses it.
  *
  * A configuration list is a part of a document several parties add entries to: the placements of a form or a display
- * (`layouts[].slots`), the items of an enumeration, the columns and row actions of a view, a list
- * of menu hids. A delivery writes its own entries and never takes one out. An entry only the
+ * (`layouts[].slots`), the items of an enumeration, a list of menu hids, or the lists inside a part
+ * of a document that a type describes itself (a list body). A delivery writes its own entries and never takes one out. An entry only the
  * instance or another app has stays behind the entry it stood behind. Removing an entry is an
  * explicit `removeConfigurationListEntry` operation.
+ *
+ * This file knows no configuration type. Which key of a type holds which list is said by the type
+ * in its key rules (`merge`), and a type with lists of its own shape describes them as a list body
+ * there: the columns of a view in view.configType, the sources of a timeline in timeline.configType,
+ * the search fields of an entity in entity.configType.
  *
  * Two modes. An `owner` delivers the document itself: besides the lists it also writes the plain
  * keys next to them (a layout entry's other keys, the settings of a table view). A `dock` belongs to another
@@ -26,20 +31,37 @@ import _ from 'lodash';
  * existed. Pure, no lookups.
  */
 
-/** The kinds of configuration list a key rule or a field type can name. */
-export type ConfigurationListKind = 'slotList' | 'keyedMap' | 'refList' | 'viewType';
+/**
+ * What tells the entries of a list apart. `'hid'`: the entry is a reference itself (a menu hid).
+ * `{ hid }`: a key of the entry holds a reference (the field of a column). `{ text }`: a key of the
+ * entry holds a text (the path of a search field). An entry that is no object stands for itself.
+ */
+export type EntryIdentity = 'hid' | { readonly hid: string } | { readonly text: string };
+
+/**
+ * A part of a document that holds lists next to plain keys, as its type describes it: each list key
+ * with what tells its entries apart. The lists merge entry by entry; the plain keys are written by
+ * an owner and left alone by a dock.
+ */
+export interface IListBody {
+    readonly lists: Readonly<Record<string, EntryIdentity>>;
+    /**
+     * The body sits one level down, under a key that names its variant (`table` or `kanban` of a
+     * view type). An owner replaces a body of another variant, a dock into another variant fails.
+     */
+    readonly variants?: true;
+}
+
+/**
+ * The kinds of configuration list a key rule or a field type can name: a list of placements, a map
+ * of items by their key, a list of references, or a list body the type describes.
+ */
+export type ConfigurationListKind = 'slotList' | 'keyedMap' | 'refList' | IListBody;
 
 /** Who delivers: the owner of the document, or a party that only docks entries into it. */
 export type DeliveryMode = 'owner' | 'dock';
 
 type Plain = Record<string, unknown>;
-
-/** The keys of a view type's body that hold configuration lists, with the way their entries are told apart. */
-const VIEW_TYPE_LISTS: Readonly<Record<string, (entry: unknown) => string>> = {
-    columns: (entry) => hidOf(isPlain(entry) ? entry.field : entry),
-    rowActions: (entry) => hidOf(entry),
-    itemActions: (entry) => hidOf(entry),
-};
 
 function isPlain(value: unknown): value is Plain {
     return _.isPlainObject(value);
@@ -51,6 +73,22 @@ function hidOf(value: unknown): string {
         return String(value._hid);
     }
     return String(value);
+}
+
+/** The function that reads what an entry of a described list is told apart by. */
+function identityOf(identity: EntryIdentity): (entry: unknown) => string {
+    if (identity === 'hid') {
+        return hidOf;
+    }
+    if ('hid' in identity) {
+        return (entry) => hidOf(isPlain(entry) ? entry[identity.hid] : entry);
+    }
+    return (entry) => String(isPlain(entry) ? entry[identity.text] : entry);
+}
+
+/** The list keys of a described body, each with the function that tells its entries apart. */
+function listsOf(body: IListBody): Array<[string, (entry: unknown) => string]> {
+    return Object.entries(body.lists).map(([key, identity]) => [key, identityOf(identity)]);
 }
 
 /** What a slot placement is told apart by: the hid it shows, else `<kind>@<slotId>`. */
@@ -250,38 +288,60 @@ function mergeSlotList(existing: unknown, delivered: ReadonlyArray<unknown>, mod
     );
 }
 
-/** The kind of a view type (`table`, `kanban`, …) and its body. */
-function viewKindOf(value: unknown): [string, Plain] | undefined {
+/** The variant of a body that sits under a variant key (`table`, `kanban`, …), and the body itself. */
+function variantOf(value: unknown): [string, Plain] | undefined {
     if (!isPlain(value)) {
         return undefined;
     }
-    const kind = Object.keys(value).find((key) => isPlain(value[key]));
-    return kind ? [kind, value[kind] as Plain] : undefined;
+    const variant = Object.keys(value).find((key) => isPlain(value[key]));
+    return variant ? [variant, value[variant] as Plain] : undefined;
 }
 
-function mergeViewType(existing: unknown, delivered: Plain, mode: DeliveryMode): unknown {
-    const deliveredKind = viewKindOf(delivered);
-    const existingKind = viewKindOf(existing);
-    if (!deliveredKind) {
-        return mode === 'owner' ? _.cloneDeep(delivered) : existing;
-    }
-    if (!existingKind || existingKind[0] !== deliveredKind[0]) {
-        if (mode === 'dock' && existingKind) {
-            throw new Error(`the view is a ${existingKind[0]}, the dock delivers entries of a ${deliveredKind[0]}`);
-        }
-        return _.cloneDeep(delivered);
-    }
-    const [kind, deliveredBody] = deliveredKind;
-    const body: Plain = { ...existingKind[1] };
-    for (const [key, value] of Object.entries(deliveredBody)) {
-        const identityOf = VIEW_TYPE_LISTS[key];
-        if (identityOf && Array.isArray(value)) {
-            body[key] = mergeList(body[key], value, identityOf);
+/**
+ * The lists of a body merged entry by entry, its plain keys written by an owner and left alone by
+ * a dock.
+ */
+function mergeBodyLists(existing: Plain, delivered: Plain, description: IListBody, mode: DeliveryMode): Plain {
+    const lists = new Map(listsOf(description));
+    const body: Plain = { ...existing };
+    for (const [key, value] of Object.entries(delivered)) {
+        const identity = lists.get(key);
+        if (identity && Array.isArray(value)) {
+            body[key] = mergeList(body[key], value, identity);
         } else if (mode === 'owner') {
             body[key] = _.cloneDeep(value);
         }
     }
-    return { ...(existing as Plain), [kind]: body };
+    return body;
+}
+
+/** A described body merged. Throws for a dock into a body of another variant. */
+function mergeListBody(existing: unknown, delivered: Plain, description: IListBody, mode: DeliveryMode): unknown {
+    if (!description.variants) {
+        // Taken as delivered when the instance has none.
+        return isPlain(existing) ? mergeBodyLists(existing, delivered, description, mode) : _.cloneDeep(delivered);
+    }
+    const deliveredVariant = variantOf(delivered);
+    const existingVariant = variantOf(existing);
+    if (!deliveredVariant) {
+        return mode === 'owner' ? _.cloneDeep(delivered) : existing;
+    }
+    if (!existingVariant || existingVariant[0] !== deliveredVariant[0]) {
+        if (mode === 'dock' && existingVariant) {
+            throw new Error(`it is a ${existingVariant[0]}, the dock delivers entries of a ${deliveredVariant[0]}`);
+        }
+        return _.cloneDeep(delivered);
+    }
+    const [variant, deliveredBody] = deliveredVariant;
+    return { ...(existing as Plain), [variant]: mergeBodyLists(existingVariant[1], deliveredBody, description, mode) };
+}
+
+/** The body a description speaks of inside a value: the value itself, or what sits under its variant key. */
+function bodyOf(description: IListBody, value: unknown): Plain | undefined {
+    if (description.variants) {
+        return variantOf(value)?.[1];
+    }
+    return isPlain(value) ? value : undefined;
 }
 
 /** Whether a delivered value has the shape of the list; any other value is no list to merge. */
@@ -291,9 +351,12 @@ export function isConfigurationListShaped(kind: ConfigurationListKind, value: un
 
 /**
  * The list the instance has, with the delivered entries merged in. `delivered` must be list
- * shaped ({@link isConfigurationListShaped}). Throws for a dock into a view of another kind.
+ * shaped ({@link isConfigurationListShaped}). Throws for a dock into a body of another variant.
  */
 export function mergeConfigurationList(kind: ConfigurationListKind, existing: unknown, delivered: unknown, mode: DeliveryMode): unknown {
+    if (typeof kind === 'object') {
+        return mergeListBody(existing, delivered as Plain, kind, mode);
+    }
     switch (kind) {
         case 'refList':
             return mergeList(existing, delivered as ReadonlyArray<unknown>, hidOf);
@@ -301,13 +364,15 @@ export function mergeConfigurationList(kind: ConfigurationListKind, existing: un
             return mergeKeyedMap(existing, delivered as Plain);
         case 'slotList':
             return mergeSlotList(existing, delivered as ReadonlyArray<unknown>, mode);
-        case 'viewType':
-            return mergeViewType(existing, delivered as Plain, mode);
     }
 }
 
 /** What the entries of a table are told apart by, in their order: hids, item keys, `<kind>@<slotId>`. */
 export function configurationListEntryIdentities(kind: ConfigurationListKind, value: unknown): Array<string> {
+    if (typeof kind === 'object') {
+        const body = bodyOf(kind, value) ?? {};
+        return listsOf(kind).flatMap(([key, identity]) => (Array.isArray(body[key]) ? (body[key] as Array<unknown>).map(identity) : []));
+    }
     switch (kind) {
         case 'refList':
             return Array.isArray(value) ? value.map(hidOf) : [];
@@ -317,11 +382,6 @@ export function configurationListEntryIdentities(kind: ConfigurationListKind, va
             return (Array.isArray(value) ? value : [])
                 .flatMap((entry) => (isPlain(entry) && Array.isArray(entry.slots) ? entry.slots : []))
                 .map(slotIdentity);
-        case 'viewType': {
-            const body = viewKindOf(value)?.[1] ?? {};
-            return Object.entries(VIEW_TYPE_LISTS)
-                .flatMap(([key, identityOf]) => (Array.isArray(body[key]) ? (body[key] as Array<unknown>).map(identityOf) : []));
-        }
     }
 }
 
@@ -357,11 +417,26 @@ export function addedConfigurationListEntries(kind: ConfigurationListKind, exist
  */
 export function removeConfigurationListEntries(kind: ConfigurationListKind, value: unknown, entry: string): { value: unknown; removed: number } {
     let removed = 0;
-    const without = (list: ReadonlyArray<unknown>, identityOf: (item: unknown) => string): Array<unknown> => {
-        const kept = list.filter((item) => identityOf(item) !== entry);
+    const without = (list: ReadonlyArray<unknown>, identity: (item: unknown) => string): Array<unknown> => {
+        const kept = list.filter((item) => identity(item) !== entry);
         removed += list.length - kept.length;
         return kept;
     };
+
+    if (typeof kind === 'object') {
+        const found = bodyOf(kind, value);
+        if (!found) {
+            return { value, removed };
+        }
+        const body: Plain = { ...found };
+        for (const [key, identity] of listsOf(kind)) {
+            if (Array.isArray(body[key])) {
+                body[key] = without(body[key] as Array<unknown>, identity);
+            }
+        }
+        const variant = kind.variants ? variantOf(value)?.[0] : undefined;
+        return { value: variant ? { ...(value as Plain), [variant]: body } : body, removed };
+    }
 
     switch (kind) {
         case 'refList':
@@ -382,19 +457,6 @@ export function removeConfigurationListEntries(kind: ConfigurationListKind, valu
                     ? { ...layout, slots: without(layout.slots, (slot) => (slotKeys(slot).id === entry ? entry : slotIdentity(slot))) }
                     : layout));
             return { value: layouts, removed };
-        }
-        case 'viewType': {
-            const viewKind = viewKindOf(value);
-            if (!viewKind) {
-                return { value, removed };
-            }
-            const body: Plain = { ...viewKind[1] };
-            for (const [key, identityOf] of Object.entries(VIEW_TYPE_LISTS)) {
-                if (Array.isArray(body[key])) {
-                    body[key] = without(body[key] as Array<unknown>, identityOf);
-                }
-            }
-            return { value: { ...(value as Plain), [viewKind[0]]: body }, removed };
         }
     }
 }

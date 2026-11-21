@@ -250,7 +250,15 @@ export async function configChangeKind(
 
     if (!existing) { return 'create'; }
 
-    const data = existing.data as Record<string, unknown>;
+    return storedChangeKind(existing.data as Record<string, unknown>, params, fields);
+}
+
+/**
+ * Whether the params would change a stored document, over the given keys: the comparison of
+ * {@link configChangeKind} for a caller that already holds the document, so it is not searched a
+ * second time.
+ */
+export function storedChangeKind(data: Readonly<Record<string, unknown>>, params: IMigrationOperationParams, fields: ReadonlyArray<string>): 'update' | 'unchanged' {
     for (const field of fields) {
         if (params[field] !== undefined && !_.isEqual(data[field], params[field])) {
             // A cleared value and an absent key mean the same thing: the writers delete the yml

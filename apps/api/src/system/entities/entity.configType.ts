@@ -1,4 +1,5 @@
 import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigType.js";
+import type { IListBody } from "../configTypes/configurationListMerge.js";
 
 /**
  * @file Entity as a registered configuration type: found by its name within its bundle and filed as
@@ -10,7 +11,9 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * below only state what they persist (its ENTITY_KEYS without the label), the description's also that
  * a cleared one goes, which EntityResolver hands on past its build (`ConfigTypeRegistry.clearedValues`).
  * `fields` is deliberately no key: `ensureField` and `ensureFieldInEntity` rebuild that map
- * additively, nothing writes it whole.
+ * additively, nothing writes it whole. The search fields (`search.fields`) are a configuration list
+ * a delivery merges additively (configurationListMerge); the entity describes that list here and
+ * its writer reads the description from the key rules.
  * Linkable, capture and folder come from its herp-types CONFIG_TYPES row: linkable true; `"special"` —
  * a capture emits it by steps of its own, the entity, then its fields, then their docks. `createEntity`
  * and `renameEntity` stay instructions of ConfigMigrationAdapter, the data side of a remove stays
@@ -19,6 +22,12 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  */
 
 const operations = () => import("../migrations/configOperations/entityOperations.js");
+
+/**
+ * The lists inside the search of an entity, for the merge of a delivery: its search fields, told
+ * apart by their path. `enabled` is a plain key.
+ */
+const ENTITY_SEARCH_LISTS: IListBody = { lists: { fields: { text: "path" } } };
 
 export const entityConfigType = defineConfigType({
     info: configTypeInfo("entity"),
@@ -37,7 +46,7 @@ export const entityConfigType = defineConfigType({
         keys: [
             // ensureEntity deletes the description for a cleared one (null or "") on an update, as it does every cleared value.
             { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "disableTenantScope" }, { key: "disableVersionSnapshot" }, { key: "disableVersion" },
-            { key: "versionSquashWindowMinutes" }, { key: "defaultMenu" }, { key: "defaultDisplay" }, { key: "defaultReferenceLabel" }, { key: "search" },
+            { key: "versionSquashWindowMinutes" }, { key: "defaultMenu" }, { key: "defaultDisplay" }, { key: "defaultReferenceLabel" }, { key: "search", merge: ENTITY_SEARCH_LISTS },
         ],
         remove: "unlink", changeKind: "keys",
         hooks: {

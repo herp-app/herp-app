@@ -1,5 +1,6 @@
 import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigType.js";
 import type { IConfigKeyRule } from "../configTypes/keyRules.js";
+import type { IListBody } from "../configTypes/configurationListMerge.js";
 
 /**
  * @file Timeline as a registered configuration type: the keys its
@@ -11,7 +12,15 @@ import type { IConfigKeyRule } from "../configTypes/keyRules.js";
  * in-memory lookup, and a deleted timeline stops resolving at once. The page size and the collapse
  * counts reach the yml. A count or a description cleared in the designer leaves it. Pure: the
  * schema class and TimelineConfigService are reached lazily.
+ * The sources other entities add to a timeline (`sources.plugins`) are a configuration list a
+ * delivery merges additively (configurationListMerge). The timeline describes that list here.
  */
+
+/**
+ * The lists inside the sources of a timeline, for the merge of a delivery: the sources other
+ * entities add (`plugins`), told apart by their entity. `versions` and `comments` are plain keys.
+ */
+const TIMELINE_SOURCE_LISTS: IListBody = { lists: { plugins: { hid: "entity" } } };
 
 /**
  * A count of the feed (page size, collapse threshold, entries visible around a collapsed run): 0
@@ -42,7 +51,9 @@ export const timelineConfigType = defineConfigType({
             // An update deletes the description for a cleared one (null or ""), as it does a cleared count.
             { key: "description", keepEmpty: "nullOrEmptyString" },
             count("pageSize"), count("collapseThreshold"), count("collapseVisibleBefore"), count("collapseVisibleAfter"),
-            { key: "target", reference: true }, { key: "sources" }, { key: "actions" },
+            // The sources other entities add (`sources.plugins`) are a configuration list: a delivery
+            // merges its own in and keeps the ones of the instance and of other apps.
+            { key: "target", reference: true }, { key: "sources", merge: TIMELINE_SOURCE_LISTS }, { key: "actions" },
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.
             { key: "deleted", onCreate: "omit", param: false },
         ],
