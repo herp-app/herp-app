@@ -21,6 +21,7 @@ import type {
 import type { IPageSetup, IPdfTemplate } from "./types.js";
 import { bind, bindInline, boundOrOverride, fallbacksOf, renderBlock, rowPrefix, rowsOf } from "herp-blocks";
 import QRCode from "qrcode";
+import { pageSizeCss } from "./pageSize.js";
 
 /**
  * @file The PDF app's renderer of the shared block model (herp-blocks): renders
@@ -169,7 +170,7 @@ class Renderer {
 <meta charset="utf-8">
 <style>
 @page {
-    size: ${page.size ?? "A4"};
+    size: ${pageSizeCss(page.size)};
     margin: ${top}mm ${right}mm ${bottom}mm ${left}mm;
 ${footerRules}
 }
