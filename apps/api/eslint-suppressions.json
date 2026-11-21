@@ -211,11 +211,6 @@
       "count": 1
     }
   },
-  "src/system/migrations/configOperations/helpers.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/system/migrations/configOperations/types.ts": {
     "no-restricted-imports": {
       "count": 1

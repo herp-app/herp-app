@@ -2,10 +2,10 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import * as yaml from 'js-yaml';
 import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
-import { generateNewId } from '../../utils/idProvider/IdProvider.js';
-import { consoleLog } from '../../utils/helper.js';
-import type { ConfigOperationContext, BundleConfig } from './types.js';
-import { configChangeKind } from './helpers.js';
+import { generateNewId } from '../utils/idProvider/IdProvider.js';
+import { consoleLog } from '../utils/helper.js';
+import type { ConfigOperationContext, BundleConfig } from '../migrations/configOperations/types.js';
+import { configChangeKind } from '../migrations/configOperations/helpers.js';
 
 /**
  * @file The bundle migration operations, the hooks of Bundle's descriptor (bundle.configType.ts): a

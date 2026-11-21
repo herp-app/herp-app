@@ -1,4 +1,9 @@
-import type FileAdapter from '../../../adapters/FileAdapter.js';
+import type { default as FileAdapter, FileData } from '../../../adapters/FileAdapter.js';
+
+/**
+ * @file The shapes the config migration writers share: the context every operation gets, the ymls
+ * of an entity, a field and a bundle, and an entity yml as the file adapter found it.
+ */
 
 export interface ConfigOperationContext {
     configurationsPath: string;
@@ -16,6 +21,9 @@ export interface EntityConfig {
     /** The entity's remaining configuration (flags, default menu/display, search) — see ENTITY_KEYS. */
     [key: string]: unknown;
 }
+
+/** The yml of an entity as the file adapter found it, with where it lies. */
+export type EntityFile = FileData<EntityConfig>;
 
 export interface FieldConfig {
     _hid: string;

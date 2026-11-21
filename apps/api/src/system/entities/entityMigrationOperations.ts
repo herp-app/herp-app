@@ -1,11 +1,12 @@
 import * as Fs from 'fs';
 import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
-import { consoleLog } from '../../utils/helper.js';
-import type { ConfigOperationContext, EntityConfig } from './types.js';
-import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeEntityBack, configChangeKind, storedChangeKind } from './helpers.js';
-import { deliveredParams, deliveryModeOf, missingDockTarget } from '../../configTypes/keyRules.js';
-import type { DeliveryMode } from '../../configTypes/configurationListMerge.js';
-import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
+import { consoleLog } from '../utils/helper.js';
+import type { ConfigOperationContext, EntityConfig } from '../migrations/configOperations/types.js';
+import { ensureBundleExists, findBundleHid, configChangeKind, storedChangeKind } from '../migrations/configOperations/helpers.js';
+import { findEntity, createEntityFile, writeEntityBack } from './entityFiles.js';
+import { deliveredParams, deliveryModeOf, missingDockTarget } from '../configTypes/keyRules.js';
+import type { DeliveryMode } from '../configTypes/configurationListMerge.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 
 /**
  * @file The entity migration operations on the entity ymls: ensureEntity, createEntity,

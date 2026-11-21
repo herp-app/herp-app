@@ -2,10 +2,10 @@ import * as Path from 'path';
 import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
 import type { IMigrationOperationParams, ITranslationStrings, ConfigChangeKind } from 'herp-types';
-import { generateNewId } from '../../utils/idProvider/IdProvider.js';
-import { consoleLog } from '../../utils/helper.js';
-import type { ConfigOperationContext } from './types.js';
-import { findBundleHid } from './helpers.js';
+import { generateNewId } from '../utils/idProvider/IdProvider.js';
+import { consoleLog } from '../utils/helper.js';
+import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
+import { findBundleHid } from '../migrations/configOperations/helpers.js';
 
 /**
  * @file The translation migration operations on the translation ymls: ensureTranslation,

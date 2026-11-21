@@ -1,13 +1,15 @@
 import * as Fs from 'fs';
 import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { fieldTypeOf } from 'herp-types';
-import { generateNewId } from '../../utils/idProvider/IdProvider.js';
-import { consoleLog } from '../../utils/helper.js';
+import { generateNewId } from '../utils/idProvider/IdProvider.js';
+import { consoleLog } from '../utils/helper.js';
 import _ from 'lodash';
-import type { ConfigOperationContext, EntityConfig, FieldConfig } from './types.js';
-import { findBundleHid, findEntity, writeEntityBack, ensureStandaloneField, addFieldToEntity, FIELD_EXCLUDE_KEYS } from './helpers.js';
-import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
-import { deliveryModeOf } from '../../configTypes/keyRules.js';
+import type { ConfigOperationContext, EntityConfig, FieldConfig } from '../migrations/configOperations/types.js';
+import { findBundleHid } from '../migrations/configOperations/helpers.js';
+import { findEntity, writeEntityBack } from '../entities/entityFiles.js';
+import { ensureStandaloneField, addFieldToEntity, FIELD_EXCLUDE_KEYS } from './fieldFiles.js';
+import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
+import { deliveryModeOf } from '../configTypes/keyRules.js';
 import { deliveredFieldParams } from './fieldDelivery.js';
 
 /**

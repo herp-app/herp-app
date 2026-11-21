@@ -1,6 +1,6 @@
 import type { IMigrationOperationParams } from 'herp-types';
-import { isConfigurationListShaped, mergeConfigurationList, type DeliveryMode } from '../../configTypes/configurationListMerge.js';
-import { fieldCreateOnlyKeysOf, fieldListsOf } from '../../fields/fieldDeliveryRules.js';
+import { isConfigurationListShaped, mergeConfigurationList, type DeliveryMode } from '../configTypes/configurationListMerge.js';
+import { fieldCreateOnlyKeysOf, fieldListsOf } from './fieldDeliveryRules.js';
 
 /**
  * @file What a delivery (an `ensureField` with a `delivery` param) writes over a stored field. Field

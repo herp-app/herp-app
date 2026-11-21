@@ -6,7 +6,7 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * `translation.<bundle>.<language>.yml`. The generic writer does not fit it: an update merges the
  * shipped strings into the file and the app wins for the keys it ships, a remove drops the shipped
  * keys and soft-deletes the file once none is left, and the change detection compares the shipped
- * keys only. So all three operations are hooks into migrations/configOperations/translationOperations,
+ * keys only. So all three operations are hooks into translationMigrationOperations next to this file,
  * which stays their implementation, and the key rule below only states what they persist. Linkable,
  * capture position and folder come from its herp-types CONFIG_TYPES row. Not resolvable (linkable
  * false): TranslationService merges the documents of a language across bundles, and a translation is
@@ -14,7 +14,7 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * type and stays outside. Pure: the schema class, TranslationService and the writers are reached lazily.
  */
 
-const operations = () => import("../migrations/configOperations/translationOperations.js");
+const operations = () => import("./translationMigrationOperations.js");
 
 export const translationConfigType = defineConfigType({
     info: configTypeInfo("translation"),

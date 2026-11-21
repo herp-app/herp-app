@@ -7,7 +7,7 @@ import type { IListBody } from "../configTypes/configurationListMerge.js";
  * missing bundle on its way, a cleared value deletes its key while a cleared label stays and `false`
  * stays a value of the three flags, and a remove of an absent entity is no error, so a retried
  * migration finds its end state reached. So all three operations are hooks into
- * migrations/configOperations/entityOperations, which stays their implementation, and the key rules
+ * entityMigrationOperations next to this file, which stays their implementation, and the key rules
  * below only state what they persist (its ENTITY_KEYS without the label), the description's also that
  * a cleared one goes, which EntityResolver hands on past its build (`ConfigTypeRegistry.clearedValues`).
  * `fields` is deliberately no key: `ensureField` and `ensureFieldInEntity` rebuild that map
@@ -21,7 +21,7 @@ import type { IListBody } from "../configTypes/configurationListMerge.js";
  * table. Pure: the schema class, EntityService and the writers are reached lazily.
  */
 
-const operations = () => import("../migrations/configOperations/entityOperations.js");
+const operations = () => import("./entityMigrationOperations.js");
 
 /**
  * The lists inside the search of an entity, for the merge of a delivery: its search fields, told
