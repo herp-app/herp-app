@@ -10,6 +10,9 @@ packages:
   # Expo app island with its own lockfile (React 19 / RN) until the web moves to React 19.
   - "!apps/mobile"
   - "!apps/mobile/**"
+  # DAV apps island: its own repo and lockfile, it links the workspace packages it needs.
+  - "!apps/dav-apps"
+  - "!apps/dav-apps/**"
 
 ignoreScripts: false
 
