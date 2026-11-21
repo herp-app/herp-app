@@ -6,7 +6,7 @@ import type { DialogProps } from "@mui/material";
 import { Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import Form from "../forms/Form";
-import T from "../translation/Translation";
+import T, { translateKnown } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
 import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
@@ -21,7 +21,8 @@ import { fetchMyWorkflowTasks } from "./workflowTasksApi";
  * its record read-only through a display (`display` task) with its configured buttons, plus the
  * file area of a task that takes files (Capture photo), and submits / acknowledges through
  * useWorkflowTaskSubmit. A form task opens with the caret in its first field (keyboard-wedge
- * scanners type straight into it, e.g. a Scan code task's code).
+ * scanners type straight into it, e.g. a Scan code task's code). The title and the description of
+ * a task show in the user's language when they have a translation.
  */
 
 // Stable component (module scope, see Form's memo note): presence chips of
@@ -117,14 +118,14 @@ export default function TaskFormDialog() {
     return (
         <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close}>
             <DialogTitle sx={{ pr: 6 }}>
-                {task.title}
+                {translateKnown(task.title)}
                 <IconButton onClick={close} sx={{ position: "absolute", right: 8, top: 8 }} size="small">
                     <CloseIcon fontSize="small" />
                 </IconButton>
             </DialogTitle>
             <DialogContent ref={setContentElement}>
                 {task.description && (
-                    <Typography color="text.secondary" sx={{ mb: 1 }}>{task.description}</Typography>
+                    <Typography color="text.secondary" sx={{ mb: 1 }}>{translateKnown(task.description)}</Typography>
                 )}
                 {task.due && (
                     <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
