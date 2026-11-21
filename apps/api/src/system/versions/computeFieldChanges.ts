@@ -95,8 +95,8 @@ function isPresent(value: unknown): boolean {
  */
 function makeChange(path: string, before: unknown, after: unknown): IFieldChange {
     const change: IFieldChange = { path };
-    if (isPresent(before)) change.before = before;
-    if (isPresent(after)) change.after = after;
+    if (isPresent(before)) { change.before = before; }
+    if (isPresent(after)) { change.after = after; }
     return change;
 }
 
@@ -132,7 +132,7 @@ function walk(before: unknown, after: unknown, path: string, out: IFieldChange[]
         return;
     }
 
-    if (leavesEqual(before, after)) return;
+    if (leavesEqual(before, after)) { return; }
 
     // Normalise references to their hid for the recorded value.
     const beforeVal = isReferenceLike(before) ? referenceHid(before) : before;
@@ -171,7 +171,7 @@ export function computeFieldChanges(
     const out: IFieldChange[] = [];
     const keys = _.union(Object.keys(beforeObj), Object.keys(afterObj));
     for (const key of keys) {
-        if (ignored.has(key)) continue;
+        if (ignored.has(key)) { continue; }
         walk(beforeObj[key], afterObj[key], key, out);
     }
 

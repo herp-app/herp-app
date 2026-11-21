@@ -4,12 +4,17 @@ import EventLog from './EventLog.js';
 import SchemaService from '../schemas/SchemaService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 
+/**
+ * @file Keeps the event log in memory. It holds the newest 100 system events and calls the
+ * listeners whose source and actions match an event.
+ */
+
 type ListenerCallback = (event: EventLog) => void;
 type EventLogListener = {
     callback: ListenerCallback;
     source: string[];
     actions?: string[];
-}
+};
 
 /**
  * Service singleton to work with entities
@@ -40,17 +45,17 @@ class EventLogService {
 
 
     private _isSourceMatch(rule?: string[], actual?: string[]) {
-        if (!rule || rule.length === 0) return true;            // leer => alle
-        if (!actual || actual.length < rule.length) return false;
-        // rule muss Prefix von actual sein
+        if (!rule || rule.length === 0) { return true; }            // empty => all
+        if (!actual || actual.length < rule.length) { return false; }
+        // rule must be a prefix of actual
         for (let i = 0; i < rule.length; i++) {
-        if (actual[i] !== rule[i]) return false;
+            if (actual[i] !== rule[i]) { return false; }
         }
         return true;
     }
 
     private _isActionMatch(rule?: string[], actual?: string) {
-        if (!rule || rule.length === 0) return true;            // leer => alle
+        if (!rule || rule.length === 0) { return true; }            // empty => all
         return rule.includes(actual);
     }
 
@@ -87,7 +92,7 @@ class EventLogService {
 
 
     public on(source: string[], cb: ListenerCallback);
-    public on(source: string[], actions: string[], cb: ListenerCallback)
+    public on(source: string[], actions: string[], cb: ListenerCallback);
     public on(
         arg1?: string[],
         arg2?: ListenerCallback | string[],
@@ -105,7 +110,7 @@ class EventLogService {
             actions = arg2 as string[];
             cb = arg3;
         } else {
-        throw new Error('Invalid arguments for EventLogService.on');
+            throw new Error('Invalid arguments for EventLogService.on');
         }
 
         // Dedupe

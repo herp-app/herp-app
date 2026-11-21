@@ -1,5 +1,10 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file The system configurations of the api keys of users: the entity, its fields, the forms and
+ * the views. Each placement of the forms carries its stable id.
+ */
+
 
 
 export default function userApiKeysSystemConfiguration() {
@@ -224,16 +229,19 @@ export default function userApiKeysSystemConfiguration() {
                         // label field
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "label") } },
+                            _hid: "Item.6aff14972ad42d1f7024d33d",
                             slotId: "middle"
                         },
                         // secret
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "userApiKeysSecret") } },
+                            _hid: "Item.6aff1497930af9a1f9da0335",
                             slotId: "middle"
                         },
                         // user field
                         {
                             element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } },
+                            _hid: "Item.6aff1497146f95847f6fa074",
                             slotId: "middle"
                         }
                     ]
@@ -265,11 +273,13 @@ export default function userApiKeysSystemConfiguration() {
                         // label field
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "label") } },
+                            _hid: "Item.6aff149875f02e31137877ee",
                             slotId: "middle"
                         },
                         // cloud access
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "userApiKeysCloudAccess") } },
+                            _hid: "Item.6aff14980c22e2ed76a3a952",
                             slotId: "middle"
                         },
                     ]

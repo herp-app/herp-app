@@ -68,7 +68,7 @@ export async function importLegacyIndexes(): Promise<Array<ILegacyReset>> {
     for (const [key, entry] of entries) {
         const name = typeof entry?.name === "string" && entry.name.length > 0 ? entry.name : key;
         const value = Number(entry?.value ?? 0);
-        if (!Number.isFinite(value) || value < 0) continue;
+        if (!Number.isFinite(value) || value < 0) { continue; }
         const raised = await CounterService.getInstance().raise(name, Math.floor(value));
         imported.push(`${name}=${raised}`);
 
@@ -100,11 +100,11 @@ export async function importLegacyIndexes(): Promise<Array<ILegacyReset>> {
  * the counter no longer starts again at 1. Call after the configurations are loaded.
  */
 export async function reportLegacyResets(resets: Array<ILegacyReset>): Promise<void> {
-    if (resets.length === 0) return;
+    if (resets.length === 0) { return; }
     const definitions = await CounterService.getInstance().getDefinitions();
     for (const { name, reset, period } of resets) {
         const definition = definitions.get(name);
-        if (period !== undefined && definition?.period === period) continue;
+        if (period !== undefined && definition?.period === period) { continue; }
         const advice = period !== undefined
             ? `add counters/${name}.counter.yml (type: counter, name: ${name}, period: ${period}) to its bundle`
             : `"${reset}" maps onto no period (day, week, month, year) — add counters/${name}.counter.yml with the period that fits`;

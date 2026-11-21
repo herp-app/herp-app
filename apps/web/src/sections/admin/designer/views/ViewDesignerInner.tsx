@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IView, IViewTableBlockSettings, IValues, IEntity, ISavedViewFilter } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues, IEntity, ISavedViewFilter } from 'herp-types';
 import { Box, Button, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import { useCallback, useMemo, useState } from 'react';
@@ -18,6 +18,13 @@ import ViewSidebar from './ViewSidebar';
 import ViewTypeChooser, { ViewTypeTileGrid } from './ViewTypeChooser';
 import type { ViewTypeKind } from './ViewTypeTilePreview';
 import { appendKanbanFieldsToEntity, buildKanbanFields } from './kanbanFieldFactory';
+
+/**
+ * @file Inner part of the view designer. It has the live preview of the view and the
+ * sidebar with its settings. While no view type is picked, the view type tiles show
+ * instead of the preview. It holds the local edit state of the view, the start setup of
+ * each view type (table, kanban, card list, list and detail) and the save modal.
+ */
 
 /**
  * Two-pane View Designer. Left = live preview of the runtime `<View>`,
@@ -80,9 +87,6 @@ export function ViewDesignerInner({
     // `undefined` = untouched.
     const [defaultSortEdit, setDefaultSortEdit] = useState<string | undefined>(undefined);
     const [defaultLimitEdit, setDefaultLimitEdit] = useState<number | undefined | null>(undefined);
-    // Default field-design (box framing). `undefined` = untouched, `null` =
-    // explicitly set to "Default" (cleared → global default applies).
-    const [defaultFieldDesignEdit, setDefaultFieldDesignEdit] = useState<FieldDesignMode | undefined | null>(undefined);
 
     const editedView = useMemo<IView>(() => {
         const base = loadedView;
@@ -112,11 +116,8 @@ export function ViewDesignerInner({
         if (defaultLimitEdit !== undefined) {
             out.defaultLimit = defaultLimitEdit ?? undefined;
         }
-        if (defaultFieldDesignEdit !== undefined) {
-            out.defaultFieldDesign = defaultFieldDesignEdit ?? undefined;
-        }
         return out;
-    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit, predefinedFiltersEdit, defaultSortEdit, defaultLimitEdit, defaultFieldDesignEdit]);
+    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit, predefinedFiltersEdit, defaultSortEdit, defaultLimitEdit]);
 
     // `viewType` is optional on freshly-created views — backend ships it
     // as `undefined` until the tile chooser writes a variant.
@@ -126,7 +127,9 @@ export function ViewDesignerInner({
             ? 'kanban'
             : editedView.viewType?.cardList
                 ? 'cardList'
-                : undefined;
+                : editedView.viewType?.listDetail
+                    ? 'listDetail'
+                    : undefined;
 
     // Picking a viewType from the tile chooser. For kanban we always
     // create two new entity fields (enum + number) — power users can
@@ -149,6 +152,21 @@ export function ViewDesignerInner({
                         columnsCount: 4,
                         settings: {},
                     } as unknown as IView['viewType']['cardList'],
+                },
+            });
+            return;
+        }
+        if (kind === 'listDetail') {
+            // Like cardList, no entity fields: the list items render through a
+            // Display and the pane through the detail action (or the entity's
+            // default display), both picked in the sidebar. Cast through
+            // unknown so the IView type accepts the in-flight shape with the
+            // Display ref still empty.
+            setVariantEdits({
+                viewType: {
+                    listDetail: {
+                        settings: {},
+                    } as unknown as IView['viewType']['listDetail'],
                 },
             });
             return;
@@ -230,8 +248,8 @@ export function ViewDesignerInner({
                     kanban: {
                         columns: columnsField,
                         weight: weightField,
-                        // cardDisplay + editForm are filled in via the
-                        // column drilldown (Phase 4). Cast through unknown
+                        // cardDisplay + editForm are set later in the
+                        // sidebar (KanbanBindingsEditor). Cast through unknown
                         // so the IView type doesn't reject the in-flight
                         // shape with the optional refs missing.
                     } as unknown as IView['viewType']['kanban'],
@@ -248,6 +266,7 @@ export function ViewDesignerInner({
             if (nextVT.table) nextVT.table = { ...nextVT.table, settings: next };
             if (nextVT.kanban) nextVT.kanban = { ...nextVT.kanban, settings: next };
             if (nextVT.cardList) nextVT.cardList = { ...nextVT.cardList, settings: next };
+            if (nextVT.listDetail) nextVT.listDetail = { ...nextVT.listDetail, settings: next };
             return { ...prev, viewType: nextVT };
         });
     }, [editedView.viewType]);
@@ -272,11 +291,6 @@ export function ViewDesignerInner({
         // null marks "explicitly cleared" so editedView drops the value, while
         // `undefined` would read as "untouched".
         setDefaultLimitEdit(next ?? null);
-    }, []);
-
-    const handleDefaultFieldDesignChange = useCallback((next: FieldDesignMode | undefined) => {
-        // null = explicitly chose "Default" (clear); undefined reads as untouched.
-        setDefaultFieldDesignEdit(next ?? null);
     }, []);
 
     /** Wholesale replacement of the view's `viewType`. Used by the
@@ -360,7 +374,6 @@ export function ViewDesignerInner({
                                         onPredefinedFiltersChange={handlePredefinedFiltersChange}
                                         onDefaultSortChange={handleDefaultSortChange}
                                         onDefaultLimitChange={handleDefaultLimitChange}
-                                        onDefaultFieldDesignChange={handleDefaultFieldDesignChange}
                                         onViewTypeChange={handleViewTypeChange}
                                         metadata={{
                                             label: editedView.label,

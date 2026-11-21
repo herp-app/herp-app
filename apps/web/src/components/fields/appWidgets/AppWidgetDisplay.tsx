@@ -1,4 +1,5 @@
-import type { DisplayLabelMode, IFieldsDisplayWidgetProps } from "herp-types";
+import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IValues } from "herp-types";
+import { resolveLabelPlacement } from "herp-types/utils";
 import React, { Suspense, useMemo, useState } from "react";
 import { Skeleton } from "@mui/material";
 import { resolveDefaultDisplayWidget, type DisplayWidgetComponent } from "../displayWidgets/resolveDefaultDisplayWidget";
@@ -7,6 +8,17 @@ import { AppWidgetBoundary } from "./AppWidgetBoundary";
 import AppWidgetNotice from "./AppWidgetNotice";
 import { AppWidgetLoadError, loadAppWidgetModule, type LoadedAppWidget } from "./loadAppWidgetModule";
 import { useAppWidgetType } from "./useAppWidgetType";
+import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "../fieldPresentation";
+
+/**
+ * @file `AppWidgetDisplay`: the display widget of an app-provided widget type. It loads the widget
+ * bundle from its app, renders it inside the host's label (`FieldDisplayLabel`), and
+ * falls back to the field's default display widget with a notice saying why when the app cannot
+ * serve it. The type record's label-placement default applies here, because it is known only once
+ * the record loads (re-provided as the field's resolved placement through `FieldPresentationScope`).
+ * A fallback that takes over after a failed load renders inside the host's label, so it draws none
+ * of its own (no doubled label).
+ */
 
 type Props = IFieldsDisplayWidgetProps<unknown>;
 type Loader = <P>(url: string, exportName?: string) => Promise<LoadedAppWidget<P>>;
@@ -15,8 +27,8 @@ function toLoadError(error: unknown): AppWidgetLoadError {
     return error instanceof AppWidgetLoadError ? error : new AppWidgetLoadError("network", String(error), error);
 }
 
-/** The instance option every app display type carries (injected into its configuration schema by the api). */
-type LabelledWidget = { configuration?: { displayLabel?: DisplayLabelMode } };
+/** The instance options every app display type carries (injected into its configuration schema by the api). */
+type LabelledWidget = { configuration?: { displayLabel?: DisplayLabelMode; labelPlacement?: unknown } };
 
 /** Whether a value is worth a label in the `*Hide` label modes. */
 function hasValue(value: unknown): boolean {
@@ -27,16 +39,36 @@ function hasValue(value: unknown): boolean {
 /**
  * Renders the display widget of an app-provided widget type, or the field's default display with
  * a notice when the app cannot serve it. The props reach the loaded component unchanged; the
- * label and the box around it are the host's (`FieldDisplayLabel`, like every core display
- * widget), governed by the instance's `displayLabel` and the display's field design.
+ * label around it is the host's (`FieldDisplayLabel`, like every core display widget), governed
+ * by the instance's `displayLabel`.
  */
 export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }) {
     const { hid, loader = loadAppWidgetModule, ...widgetProps } = props;
     const { record, loading } = useAppWidgetType(hid);
     const Fallback = useMemo(() => resolveDefaultDisplayWidget(widgetProps.field), [widgetProps.field]);
+    // The fallback inside the host's FieldDisplayLabel (after a failed load): its own label off.
+    const FallbackInLabel = useMemo(() => {
+        const Unlabelled = (inner: Props) => {
+            const configuration = (inner.widget?.configuration ?? {}) as IValues;
+            const unlabelled: IValues = { _hid: "", ...(inner.widget ?? {}), configuration: { ...configuration, displayLabel: "disable" } };
+            return <Fallback {...inner} widget={unlabelled} />;
+        };
+        return Unlabelled;
+    }, [Fallback]);
     const source = record?.source;
     // Keyed by url so an error for a previous source never shows for the current one.
     const [loadError, setLoadError] = useState<{ url: string; error: AppWidgetLoadError } | null>(null);
+
+    // FieldDisplay resolved the placement without the type record (an app component has no static,
+    // so it counted as `inherit`): its value is the instance setting, or else the container proposal
+    // (or the system default). A concrete type default beats the proposal but neither an instance
+    // setting.
+    const { labelPlacement: fieldPlacement } = useFieldPresentation();
+    const instancePlacement = toLabelPlacement((widgetProps.widget as LabelledWidget | undefined)?.configuration?.labelPlacement);
+    const typePlacement = record?.labelPlacement;
+    const labelPlacement = instancePlacement || !typePlacement || typePlacement === "inherit"
+        ? fieldPlacement
+        : resolveLabelPlacement({ type: typePlacement, proposal: fieldPlacement });
 
     const Lazy = useMemo(() => {
         if (!source?.url || !source.available) {
@@ -47,12 +79,19 @@ export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }
             .then((loaded) => ({ default: loaded.Component }))
             .catch((error: unknown) => {
                 setLoadError({ url, error: toLoadError(error) });
-                return { default: Fallback };
+                return { default: FallbackInLabel };
             }));
-    }, [source?.url, source?.export, source?.available, loader, Fallback]);
+    }, [source?.url, source?.export, source?.available, loader, FallbackInLabel]);
 
     if (loading) {
         return <Skeleton variant="text" />;
+    }
+    if (!record) {
+        // The registry does not know the type: say so — a silent fallback looks like a broken widget.
+        return <>
+            <AppWidgetNotice kind="unknown" />
+            <Fallback {...widgetProps} />
+        </>;
     }
     if (!source) {
         return <Fallback {...widgetProps} />;
@@ -73,11 +112,14 @@ export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }
             </>}
         >
             {loadError?.url === source.url && <AppWidgetNotice kind={loadError.error.kind} />}
-            <FieldDisplayLabel field={widgetProps.field} hasValue={hasValue(widgetProps.value)} mode={resolveDisplayLabel(widgetProps.widget as LabelledWidget | undefined, widgetProps.display)}>
-                <Suspense fallback={<Skeleton variant="text" />}>
-                    <Lazy {...widgetProps} />
-                </Suspense>
-            </FieldDisplayLabel>
+            {/* Refines the resolved placement of the field FieldDisplay already scoped; no nested field. */}
+            <FieldPresentationScope labelPlacement={labelPlacement} keepLabelProposal>
+                <FieldDisplayLabel field={widgetProps.field} hasValue={hasValue(widgetProps.value)} mode={resolveDisplayLabel(widgetProps.widget as LabelledWidget | undefined, widgetProps.display)}>
+                    <Suspense fallback={<Skeleton variant="text" />}>
+                        <Lazy {...widgetProps} />
+                    </Suspense>
+                </FieldDisplayLabel>
+            </FieldPresentationScope>
         </AppWidgetBoundary>
     );
 }

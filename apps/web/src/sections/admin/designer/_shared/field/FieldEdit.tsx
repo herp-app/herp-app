@@ -1,7 +1,8 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
-import { useContext, useMemo, useRef } from 'react';
+import { useCallback, useContext, useMemo, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
@@ -9,14 +10,15 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import { useResolvedField, useResolvedWidget } from './useResolved';
 import { PlacementVisibilitySection } from '../layout/PlacementVisibilitySection';
-import { PlacementFieldDesignSection } from '../layout/PlacementFieldDesignSection';
+import { PlacementPresentationSection } from '../layout/PlacementPresentationSection';
 import { useFieldUpdater } from './useFieldUpdater';
 import { LayoutFieldsetRaw } from '../../../../../components/layout/components/LayoutFieldset';
-import { FieldEditContext, InputWidgetChooser, DisplayWidgetChooser } from '../widget/WidgetChooser';
+import WidgetChooser, { FieldEditContext, InputWidgetChooser, DisplayWidgetChooser } from '../widget/WidgetChooser';
 import { bindDependentSettings } from './bindDependentSettings';
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
+import ReferenceTargetsChooser from './ReferenceTargetsChooser';
 import EnumerationItemsEditor from '../structure/EnumerationItemsEditor';
 import DefaultValueOverride from '../widget/DefaultValueOverride';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
@@ -24,13 +26,17 @@ import { useSaveVersion } from '../save/DesignerSave';
 import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
 
 /**
- * Standalone Field-Edit component.
+ * @file Standalone Field-Edit component.
  *
  * Loads the field by `hid`, fetches its `IFieldTypeInformation` schema, and
  * renders a `<Form>` for the field's settings. Form-widget overrides:
  *
  *   - `defaultInputWidget`  → `<WidgetChooserButton mode="input">`
  *   - `defaultDisplayWidget`→ `<WidgetChooserButton mode="display">`
+ *   - `reference` (reference only) → `<ReferenceChooserButton>` — the one
+ *      entity the field points to, plus its option filter.
+ *   - `references` (referenceMultiple only) → `<ReferenceTargetsChooser>` —
+ *      the entities the field may link to; none picked = any content entity.
  *   - `items` (multiple only) → `<ItemsChooserButton>` — opens a Dialog with
  *      an items-fieldType picker and a nested `<FieldEdit>` for the items
  *      field.
@@ -40,10 +46,16 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  * widget chooser inside the items dialog is rendered locked. Detected here
  * and forwarded as `lockItemsWidgets` in `FieldEditContext`.
  *
+ * Placement scope (opened from a canvas chip): below the settings form sit the
+ * read-widget chooser (form designer only — the placement's `displayWidget`,
+ * which display hosts render instead of `widget`), the placement's
+ * presentation (label placement, both designers) and its
+ * visibility.
+ *
  * Saving: every form change pushes a full `field:update` snapshot into the
- * surrounding `<DesignerSave>`. Per DESIGNER_STRUCTURE.md the field is the
- * snapshot owner — the inner `<WidgetConfigurator>` skips its own `field:update`
- * push when given an `onWidgetCommit` callback (wired by the chooser button).
+ * surrounding `<DesignerSave>`. The field owns the snapshot, so the inner
+ * `<WidgetConfigurator>` skips its own `field:update` push when it gets an
+ * `onWidgetCommit` callback (the chooser button wires it).
  */
 
 export interface FieldEditProps {
@@ -55,9 +67,8 @@ export interface FieldEditProps {
     previewValue?: unknown;
     /** ElementPlacer placement id when the FieldEdit is opened from a
      *  canvas chip click (FormDesigner / DisplayDesigner). When set, the
-     *  Widgets fieldset gets a per-placement override chooser below the
-     *  field-level defaults (`slot.widget` — see
-     *  `notes/WIDGET_OVERRIDES_MIGRATION.md`). Unset for opens that don't
+     *  Widgets fieldset gets a per-placement override chooser (`slot.widget`)
+     *  below the field-level defaults. Unset for opens that don't
      *  come from a placement (no per-placement scope, no button). */
     placementId?: string;
     /** Set by a parent multiple-field whose chosen INPUT widget is a
@@ -87,7 +98,7 @@ export interface FieldEditProps {
 // schema previously caused parent edits to clobber child fields, because
 // the form atom held a stale snapshot the chooser buttons never updated.
 const ALLOWED_FIELDS_INPUT = [
-    'label', 'description', 'reference', 'format',
+    'label', 'description', 'reference', 'references', 'format',
     'defaultInputWidget',
     'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique', 'index',
     'assetType', 'vocabulary',
@@ -103,7 +114,9 @@ const ALLOWED_FIELDS_DISPLAY = [
 // section. Empty groups (no matching schema fields) are skipped.
 const IDENTITY_FIELDS = ['label', 'description', 'name', 'bundle'];
 const IDENTITY_FIELDS_DISPLAY = ['label', 'description'];
-const REFERENCE_FIELDS = ['reference'];
+// `reference` (FieldReference: one entity) / `references` (FieldReferenceMultiple: the entities
+// it may link, none = any content entity).
+const REFERENCE_FIELDS = ['reference', 'references'];
 // FieldAsset settings — which AssetType the slot accepts. Many files =
 // FieldMultiple with items: asset, so there is no multiple toggle here.
 const ASSET_FIELDS = ['assetType'];
@@ -189,11 +202,17 @@ export default function FieldEdit({
     const isMultiple = field?.fieldType === 'multiple';
     const hasSubFields = field?.fieldType === 'document' || field?.fieldType === 'block';
     const isReference = field?.fieldType === 'reference';
+    const isReferenceMultiple = field?.fieldType === 'referenceMultiple';
     const isEnumeration = field?.fieldType === 'enumeration';
     const items: IField | undefined = isMultiple ? (field as IFieldMultiple).items : undefined;
 
     const showsInput = designerMode === 'input' || designerMode === 'all';
     const showsDisplay = designerMode === 'display' || designerMode === 'all';
+    // Form designer with a placement: the placement's read widget (`displayWidget`)
+    // gets its own chooser outside the settings form, seeded from the field's
+    // default display widget.
+    const showsReadWidget = designerMode === 'input' && !!placementId;
+    const resolvesDisplay = showsDisplay || showsReadWidget;
 
     // Renaming a persisted field is now supported: the save gate captures a data-migration decision
     // (rename the stored key vs drop the values) and the API re-keys existing records at persist.
@@ -232,11 +251,11 @@ export default function FieldEdit({
     // DISPLAY widget also covers the items.
     const combinedInputFilter = useMemo(() => {
         if (!isMultiple || !items || !showsInput) return null;
-        return JSON.stringify({ widgetType: 'input', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'input', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsInput]);
     const combinedDisplayFilter = useMemo(() => {
         if (!isMultiple || !items || !showsDisplay) return null;
-        return JSON.stringify({ widgetType: 'display', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'display', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsDisplay]);
     const combinedInputQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         combinedInputFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(combinedInputFilter)}` : undefined,
@@ -266,7 +285,7 @@ export default function FieldEdit({
             ? `/fieldWidgets/${inputSide.hidRef}` : undefined,
     );
     const fetchedDisplay = useConfiguration<IFieldWidget>(
-        showsDisplay && displaySide.hidRef && !displaySide.inline && !displaySide.hidRef.startsWith('__tmp_')
+        resolvesDisplay && displaySide.hidRef && !displaySide.inline && !displaySide.hidRef.startsWith('__tmp_')
             ? `/fieldWidgets/${displaySide.hidRef}` : undefined,
     );
     const resolvedInputWidget = useResolvedWidget(
@@ -299,8 +318,9 @@ export default function FieldEdit({
             [/^defaultValue$/, DefaultValueOverride],
         ];
         if (isReference) entries.push([/^reference$/, ReferenceChooserButton]);
+        if (isReferenceMultiple) entries.push([/^references$/, ReferenceTargetsChooser]);
         return { componentByPath: entries };
-    }, [isReference]);
+    }, [isReference, isReferenceMultiple]);
 
     const ctxValue = useMemo(() => {
         if (!field) return null;
@@ -333,6 +353,24 @@ export default function FieldEdit({
         showsDisplay, resolvedDisplayWidget,
         effectiveTypeFilter,
     ]);
+
+    // The read-widget chooser's context: same field + placement, display role
+    // overriding `displayWidget`, resolved default display widget as its seed.
+    const readWidgetCtxValue = useMemo(() => {
+        if (!ctxValue || !showsReadWidget) return null;
+        return {
+            ...ctxValue,
+            displayOverrideKey: 'displayWidget' as const,
+            resolvedDisplayWidget,
+        };
+    }, [ctxValue, showsReadWidget, resolvedDisplayWidget]);
+
+    // "Edit default anyway" in the read-widget chooser edits the field's default
+    // display widget (it is not part of the form designer's settings form).
+    const handleDefaultDisplayWidgetChange = useCallback((widget: unknown) => {
+        if (!field) return;
+        pushFieldUpdate(field, { defaultDisplayWidget: widget } as Partial<IField>);
+    }, [field, pushFieldUpdate]);
 
     if (!field || !fieldTypeInfo || !ctxValue) {
         return (
@@ -403,9 +441,17 @@ export default function FieldEdit({
                     // shows pre-save tempHids and renders as "Default").
                     key={`${hid}::${field.fieldType}::${saveVersion}`}
                 />
-                {/* Per-placement field-design (box) override — display side only;
-                    inputs have no box framing. Sits above Visibility. */}
-                {showsDisplay && <PlacementFieldDesignSection placementId={placementId} />}
+                {readWidgetCtxValue && (
+                    <FieldEditContext.Provider value={readWidgetCtxValue}>
+                        <LayoutFieldsetRaw _hid="" label="Read view">
+                            <WidgetChooser mode="display" onChange={handleDefaultDisplayWidgetChange} />
+                        </LayoutFieldsetRaw>
+                    </FieldEditContext.Provider>
+                )}
+                {/* Per-placement presentation (label placement) — both designers;
+                    one placement serves both modes.
+                    Sits above Visibility. */}
+                <PlacementPresentationSection placementId={placementId} />
                 {/* Per-placement visibility (field placements) — gates this
                     placement; mirrors the standalone-element Visibility section. */}
                 <PlacementVisibilitySection placementId={placementId} />
@@ -421,7 +467,7 @@ export default function FieldEdit({
  *
  * Sections (in order, empty groups skipped):
  *   1. Identity   — bundle, name, label, description
- *   2. Items      — items (enumeration values, multiple's items chooser)
+ *   2. Reference  — reference / references; then Asset, Vocabulary
  *   3. Widgets    — defaultInputWidget, defaultDisplayWidget
  *   4. Advanced   — everything else, collapsed by default
  *

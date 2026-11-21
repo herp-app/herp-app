@@ -1,7 +1,6 @@
 import type { IFilter, IFilterFields, IValuesFilter, ISavedViewFilter } from "herp-types";
-import { ArrowDropDown, Close, FilterList, Search } from "@mui/icons-material";
-import { Badge, Button, ButtonGroup, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
-import { Box } from "@mui/system";
+import { CONTENT_TYPE_ROOT, hidType, typeFamilyOf } from "herp-types";
+import { Button, Chip, Collapse, Icon, IconButton, TextField } from "herp-ui";
 import { omit } from "lodash";
 import { useEffect, useMemo, useRef, useState } from "react";
 import FilterWidgetComponent from "../../filter/FilterWidget";
@@ -10,10 +9,21 @@ import { useAtomValue, useSetAtom } from "jotai";
 import {
     viewQueryAtom, setViewQueryAtom, viewConfigAtom, viewUserFiltersAtom,
     activeFilterLabelAtom, setActiveFilterLabelAtom, addViewUserFilterAtom, removeViewUserFilterAtom,
-    viewResolvedBaseFilterAtom,
+    viewResolvedBaseFilterAtom, viewRequestPathAtom,
 } from "../ViewContext";
 import useConfiguration from "../../../utils/useConfiguration";
 import { getHid } from "../../../utils/helper";
+import { useT } from "../../translation/Translation";
+import styles from "./ViewFilter.module.css";
+
+/**
+ * @file The filter bar of a view on herp-ui (board Main): the full text search first, growing into the
+ * free room (the focus, designer 2026-11-17), then the active filter as a chip that clears it, the
+ * one "Filter" button opening a menu (set the conditions, saved and predefined filters), and
+ * the host's controls (sort, view, selection, pagination). In a narrow column the bar wraps. The
+ * scoped filter schema of a pinned source record is a sibling endpoint of the view's request path,
+ * so it carries the bundle name.
+ */
 
 type Props = {
     filterSchema: IFilter;
@@ -40,6 +50,7 @@ function conditionCount(filter: IFilter | undefined): number {
  */
 export default function ViewFilter(props: Props) {
     const {filterSchema, filterAddons, disableFilter} = props;
+    const t = useT();
     const setQuery = useSetAtom(setViewQueryAtom);
     const query = useAtomValue(viewQueryAtom);
     const config = useAtomValue(viewConfigAtom);
@@ -61,14 +72,17 @@ export default function ViewFilter(props: Props) {
             const condition = conditions[referenceField];
             const value = condition && typeof condition === "object" ? (condition as { $eq?: unknown }).$eq : condition;
             const hid = getHid(value) || (typeof value === "string" ? value : "");
-            if (hid.startsWith("Content__") && hid.includes(".")) return hid;
+            if (typeFamilyOf(hidType(hid)) === CONTENT_TYPE_ROOT) return hid;
         }
         return undefined;
     }, [config, resolvedBase]);
 
+    // A sibling of the list endpoint: `content/<bundle name>/<entity>` (see contentPathOf). A view
+    // with static rows has no path and no scoped offer.
+    const requestPath = useAtomValue(viewRequestPathAtom);
     const { data: scopedFilterSchema } = useConfiguration<IFilter>(
-        scopeSource && config?.entity
-            ? `/content/${config.entity.bundle}/${config.entity.name}/filter-schema?source=${scopeSource}`
+        scopeSource && requestPath
+            ? `/${requestPath}/filter-schema?source=${scopeSource}`
             : undefined,
         // The scoped offer must mirror the record as it is NOW — but a filter
         // bar remounts on every view→edit→back, so a half-minute is fresh enough.
@@ -125,8 +139,7 @@ export default function ViewFilter(props: Props) {
         setSearchDelayed(search, filter ? filter : EMPTY_FILTER);
     };
 
-    const onSearchChange = (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-        const value = e.currentTarget.value;
+    const onSearchChange = (value: string) => {
         setSearch(value);
 
         if (changeTimeout.current) clearTimeout(changeTimeout.current);
@@ -176,76 +189,47 @@ export default function ViewFilter(props: Props) {
     const count = conditionCount(filter);
     const hasActiveFilter = count > 0 || !!activeLabel;
 
-    return <Box>
+    return <div>
 
-        <Box
-            sx={{
-                display: "flex",
-                gap: 2,
-            }}
-        >
+        {/* Wraps in a narrow column (a list beside its detail pane) instead of overflowing it. */}
+        <div className={styles.bar}>
             {!disableFilter && <TextField
                 id="fulltextSearch"
-                variant="outlined"
-                value={search}
-                onChange={onSearchChange}
-                sx={{
-                    width: "40%",
-                    minWidth: "350px",
-                }}
-                InputProps={{
-                    startAdornment: <InputAdornment position="start"><Search /> </InputAdornment>,
-                    endAdornment: search ? <InputAdornment position="end"><IconButton onClick={resetSearch}><Close /></IconButton></InputAdornment> : null,
-                }}
+                type="search"
                 size="small"
+                label={t("Search")}
+                hideLabel
+                placeholder={t("Search…")}
+                value={search}
+                onValueChange={onSearchChange}
+                className={styles.search}
+                startAdornment={<Icon name="search" size="md" />}
+                endAdornment={search ? <IconButton size="small" aria-label={t("Clear search")} onClick={resetSearch}><Icon name="close" size="sm" /></IconButton> : null}
             />}
 
-            {!disableFilter && <Badge
-                badgeContent={hasActiveFilter ? (
-                    <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
-                        {activeLabel ? (activeLabel.length > 16 ? activeLabel.slice(0, 15) + "…" : activeLabel) : count}
-                        <Close
-                            sx={{ fontSize: 12, cursor: "pointer" }}
-                            onClick={(e) => { e.stopPropagation(); clearAllFilters(); }}
-                        />
-                    </Box>
-                ) : 0}
-                color="error"
-                max={999}
-                sx={{ "& .MuiBadge-badge": {
-                    whiteSpace: "nowrap",
-                    maxWidth: 160,
-                    // Anchor the badge's right edge to the corner so it grows to
-                    // the LEFT (over the button) instead of overflowing right.
-                    right: 0,
-                    transform: "scale(1) translate(0, -50%)",
-                    transformOrigin: "100% 0%",
-                } }}
+            {!disableFilter && hasActiveFilter && <Chip
+                size="medium"
+                color="primary"
+                label={activeLabel ?? t("$count$ filter conditions", { "$count$": count })}
+                onDelete={clearAllFilters}
+                deleteLabel={t("Clear filter")}
+                className={styles.activeFilter}
+            />}
+
+            {!disableFilter && <Button
+                startIcon={<Icon name="filter_list" size="md" />}
+                endIcon={<Icon name="arrow_drop_down" size="md" />}
+                aria-haspopup="menu"
+                aria-expanded={!!menuAnchor}
+                data-open={filtersOpen ? "" : undefined}
+                className={styles.filterButton}
+                onClick={(e) => setMenuAnchor(e.currentTarget)}
             >
-                <ButtonGroup variant="outlined">
-                    <Button
-                        aria-label="toggle filter"
-                        sx={{
-                            backgroundColor: filtersOpen ? "primary.main" : "inherit",
-                            color: filtersOpen ? "primary.contrastText" : "primary.main",
-                            "&:hover": { color: "primary.main" },
-                        }}
-                        onClick={toggleFilter}
-                    >
-                        <FilterList />
-                    </Button>
-                    <Button
-                        aria-label="saved filters"
-                        sx={{ px: 0.5, minWidth: 0 }}
-                        onClick={(e) => setMenuAnchor(e.currentTarget)}
-                    >
-                        <ArrowDropDown />
-                    </Button>
-                </ButtonGroup>
-            </Badge>}
+                {t("Filter")}
+            </Button>}
 
             {filterAddons}
-        </Box>
+        </div>
 
         <SavedFiltersMenu
             anchorEl={menuAnchor}
@@ -258,18 +242,15 @@ export default function ViewFilter(props: Props) {
             onDelete={removeUserFilter}
             canSave={count > 0}
             onSave={saveCurrentFilter}
+            onEditConditions={toggleFilter}
+            conditionsOpen={filtersOpen}
         />
 
-
-        <Collapse
-            in={filtersOpen && !disableFilter}
-            sx={{
-                marginTop: 2,
-                marginBottom: 2,
-            }}
-        >
-            <FilterWidgetComponent key={appliedVersion} filterSchema={effectiveFilterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
+        <Collapse in={filtersOpen && !disableFilter}>
+            <div className={styles.form}>
+                <FilterWidgetComponent key={appliedVersion} filterSchema={effectiveFilterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
+            </div>
         </Collapse>
 
-    </Box>
+    </div>
 }

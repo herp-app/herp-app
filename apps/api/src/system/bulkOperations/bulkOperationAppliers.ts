@@ -9,26 +9,28 @@ import { getHid } from "../utils/helper.js";
 import { BULK_PATH_DELIMITER } from "./BulkOperationFormSchema.js";
 
 /**
- * Pure value arithmetic of the bulk operations — no schema, no database.
+ * @file Pure value arithmetic of the bulk operations — no schema, no database.
  * Validation of the result stays with `Schema.build` / `Field.validate`, so
- * an applier only has to produce the value a form would have sent.
+ * an applier only has to produce the value a form would have sent. A field and
+ * an operation are looked up by own keys only, so a name like `__proto__` or
+ * `toString` is never taken for a JavaScript built-in.
  */
 
 /** Identity of a multiple's item for add/remove: hids compare by hid string,
  *  everything else by structure. */
 function itemKey(item: unknown): string {
     const hid = getHid(item);
-    if (hid) return hid;
+    if (hid) { return hid; }
     return typeof item === "string" ? item : JSON.stringify(item);
 }
 
 function asText(value: unknown): string {
-    if (value === undefined || value === null) return "";
+    if (value === undefined || value === null) { return ""; }
     return typeof value === "string" ? value : String(value);
 }
 
 function asArray(value: unknown): unknown[] {
-    if (value === undefined || value === null) return [];
+    if (value === undefined || value === null) { return []; }
     return Array.isArray(value) ? value : [value];
 }
 
@@ -74,8 +76,8 @@ export function resolveFieldAtPath(definition: ISchema, path: string[]): IField 
     let fields: ISchema | undefined = definition;
     let field: IField | undefined;
     for (const segment of path) {
-        field = fields?.[segment];
-        if (!field) return undefined;
+        field = fields && Object.prototype.hasOwnProperty.call(fields, segment) ? fields[segment] : undefined;
+        if (!field) { return undefined; }
         fields = (field as IField & { fields?: ISchema }).fields;
     }
     return field;
@@ -107,7 +109,7 @@ export function computeBulkPatch(definition: ISchema, current: IValues, operatio
         if (path.length === 0 || !field) {
             throw new ValidationError({ path, message: "Unknown field", errorText: "Unknown field" });
         }
-        if (!BULK_OPERATIONS[operation.operation]) {
+        if (!Object.prototype.hasOwnProperty.call(BULK_OPERATIONS, operation.operation)) {
             throw new ValidationError({ path, message: "Unknown operation", errorText: "Unknown operation" });
         }
 

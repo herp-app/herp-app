@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, IField, IFieldMultiple, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { parseContentType } from 'herp-types';
-import { Skeleton } from '@mui/material';
+import { Skeleton } from 'herp-ui';
 import { useQueries } from '@tanstack/react-query';
 import { hasExpressions } from 'herp-expressions';
 import { getHid } from '../../../../utils/helper';
@@ -63,7 +63,7 @@ function FieldMultipleTextDisplay(props: IFieldsDisplayWidgetProps<Array<unknown
     const hasValue = items.length > 0 && !!text;
     const loading = isRefItems && itemQueries.some((q) => q.isLoading);
     if (loading && itemText && hasExpressions(itemText)) {
-        return <Skeleton width="100%" height={40} />;
+        return <Skeleton variant="rounded" width="100%" height={40} />;
     }
 
     return (

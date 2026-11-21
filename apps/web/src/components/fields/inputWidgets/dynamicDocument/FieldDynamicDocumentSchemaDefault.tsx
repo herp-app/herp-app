@@ -1,6 +1,6 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentSchema } from 'herp-types';
-import { parseContentHid, sortedSchemaEntries } from 'herp-types';
+import { hidType, parseContentType, sortedSchemaEntries } from 'herp-types';
 import type { IEntryRow } from './entryModel';
 import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -78,7 +78,7 @@ function FieldDynamicDocumentSchemaDefault(
 
     const parentState = useFormField(parentPath);
     const parentHid = inheritFrom ? (getHid(parentState?.value) || String(parentState?.value ?? '')) : '';
-    const parentRef = parentHid.includes('.') ? parseContentHid(parentHid) : undefined;
+    const parentRef = parseContentType(hidType(parentHid));
     const { data: parentSchema, refetch: refetchParentSchema } = useConfiguration<{ schema?: ISchema, inheritedFrom?: string }>(
         inheritFrom && parentRef?.bundle && parentRef.entity
             ? `/content/${parentRef.bundle}/${parentRef.entity}/${parentHid}/schema/${inheritFrom.schemaField}`
@@ -351,7 +351,7 @@ function FieldDynamicDocumentSchemaDefault(
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             {/* Outlined like a regular input, so the whole manager reads as ONE field. */}
-            <OutlinedFieldset
+            <OutlinedFieldset variant="group"
                 id={getHid(field._hid) || undefined}
                 error={showError}
                 required={!field.optional}

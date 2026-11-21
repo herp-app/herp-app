@@ -8,7 +8,7 @@ const InputStringMarkdown: IFieldWidgetType = {
     forFieldsOf: "Field__string",
     name: "markdownEditor",
     label: "Markdown",
-   description: "An Editor that helps writing markdown text.",
+    description: "An Editor that helps writing markdown text.",
 };
 
 export default InputStringMarkdown;

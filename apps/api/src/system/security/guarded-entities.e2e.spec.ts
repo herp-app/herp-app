@@ -6,7 +6,7 @@ import type { IVersion } from "../versions/VersionService.js";
 import type { SearchCommonQuery } from "../search/SearchService.js";
 import type { IAccount, IApiKeyPair, Method, RolePermission } from "../../../test/restHarness.js";
 import { jest } from "@jest/globals";
-import { REVEAL_ONCE_KEY } from "herp-types";
+import { REVEAL_ONCE_KEY, hidHex } from "herp-types";
 import _ from "lodash";
 import TestSetup from "../../../test/TestSetup.js";
 import {
@@ -34,6 +34,12 @@ import SystemLogMessageService from "../systemLogMessages/SystemLogMessageServic
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import TimelineConfigService from "../timelines/TimelineConfigService.js";
 import VersionService from "../versions/VersionService.js";
+
+/**
+ * @file End-to-end tests over REST of the guarded system entities. These are users, roles, tenants,
+ * api keys and device sessions. They check who may read and change them, and what the change
+ * history, timelines and search show of them.
+ */
 
 const IDENTITY_GRANT: RolePermission = { label: "Identity", type: "allow", schema: "System__identity", actions: ["manage"] };
 /**
@@ -83,7 +89,7 @@ describe("Guarded system entities on the content API", () => {
 
     function keyPair(response: LightMyRequestResponse): IApiKeyPair {
         const body = response.json<IValues>();
-        return { keyId: getHid(body).replace("Content__system__userApiKeys.", ""), secret: String(body.secret) };
+        return { keyId: hidHex(getHid(body)), secret: String(body.secret) };
     }
 
     useSameRealmStructuredClone();
@@ -257,6 +263,15 @@ describe("Guarded system entities on the content API", () => {
         expect(hidOf((await storedValues("userApiKeys", getHid(issued.json<IValues>()))).createdBy)).toBe(bob.hid);
         const info = await signed(keyPair(issued), "GET", "/api/users/info");
         expect(hidOf(info.json<{ user: IValues }>().user._hid)).toBe(bob.hid);
+    });
+
+    // The create form of an api key lets an administrator pick the user it is issued for; the form
+    // asks this, and only this, to know whether to offer the choice. createdBy stays locked elsewhere.
+    it("tells the api key form whether the viewer may issue keys for other users", async () => {
+        const forAdmin = await signed(admin.key, "GET", "/api/users/api-keys/issue-info");
+        expect(forAdmin.statusCode).toBe(200);
+        expect(forAdmin.json()).toEqual({ issueForOthers: true });
+        expect((await signed(alice.key, "GET", "/api/users/api-keys/issue-info")).json()).toEqual({ issueForOthers: false });
     });
 
     it("keys and device sessions are owner-scoped for default-role users", async () => {

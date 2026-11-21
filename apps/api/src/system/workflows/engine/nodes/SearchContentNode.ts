@@ -17,12 +17,12 @@ function typeKeys(raw: unknown): string[] {
     const rows = Array.isArray(raw) ? raw : [];
     const keys: string[] = [];
     for (const row of rows) {
-        if (!row || typeof row !== "object") continue;
+        if (!row || typeof row !== "object") { continue; }
         const { bundle, entity } = row as { bundle?: unknown; entity?: unknown };
-        if (typeof bundle !== "string" || typeof entity !== "string") continue;
-        if (bundle.length === 0 || entity.length === 0 || bundle.includes("{{") || entity.includes("{{")) continue;
+        if (typeof bundle !== "string" || typeof entity !== "string") { continue; }
+        if (bundle.length === 0 || entity.length === 0 || bundle.includes("{{") || entity.includes("{{")) { continue; }
         const key = `${bundle}/${entity}`;
-        if (!keys.includes(key)) keys.push(key);
+        if (!keys.includes(key)) { keys.push(key); }
     }
     return keys;
 }
@@ -88,7 +88,7 @@ export class SearchContentNode extends WorkflowNodeType {
         const types = (node.config as { types?: unknown } | undefined)?.types;
         for (const row of Array.isArray(types) ? types : []) {
             const { bundle, entity } = (row ?? {}) as { bundle?: unknown; entity?: unknown };
-            if (!checkableName(bundle) || !checkableName(entity)) continue;
+            if (!checkableName(bundle) || !checkableName(entity)) { continue; }
             if (!EntityService.getInstance().getEntityByName(bundle, entity)) {
                 throw new Error(`Workflow "${workflow.name}": node "${node.id}" searches the unknown entity `
                     + `"${entity}" in bundle "${bundle}"`);

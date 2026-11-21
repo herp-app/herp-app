@@ -1,6 +1,14 @@
 import type { Fields, IField } from "herp-types";
 import generateTemporaryHid from "../../../utils/generateTemporaryHid";
 
+/**
+ * @file The empty definition a new field of each field type starts with in the field designer
+ * (`getFieldDataEmpty`). A palette drop, the add-field dialog and the structure editors create
+ * it, then the user refines it in FieldEdit. Placeholders stand for what is picked right after,
+ * like the entity of a reference or an asset type. A `referenceMultiple` starts with no
+ * `references`. This means it links a record of any content entity.
+ */
+
 type MappedFields = {
     [P in Fields["fieldType"]]: Extract<Fields, {fieldType: P}>;
 }
@@ -79,6 +87,19 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
                 reference: {
                     type: "",
                 }
+            };
+        case "referenceMultiple":
+            return {
+                _hid:  generateTemporaryHid("Field_referenceMultiple"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Link",
+                name: "newFieldLink",
+                type:  "field",
+                optional: true,
+                // Empty = a record of any content entity; the entities it may
+                // link are narrowed in FieldEdit after the drop, if at all.
+                references: [],
             };
         case "keyValue":
             return {
@@ -189,6 +210,7 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
         case "boolean":
         case "serial":
         case "password":
+        case "secret":
             return {
                 _hid:  generateTemporaryHid("Field_" + fieldType),
                 fieldType: fieldType,

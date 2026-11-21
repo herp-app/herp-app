@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import CloudResolver from "../../../resolvers/CloudResolver.js";
 import CloudEnvelopeGuard, { CLOUD_ENVELOPE_HEADER } from "../../../system/cloud/tunnel/envelopeGuard.js";
 import type { ICloudEnvelopeContext } from "../../../system/cloud/tunnel/envelopeGuard.js";
-import { isCloudTunnelRoute } from "../../../system/cloud/tunnel/tunnelRoutes.js";
+import { isCloudTunnelAppRoute, isCloudTunnelRoute } from "../../../system/cloud/tunnel/tunnelRoutes.js";
 import { CloudTunnelError } from "../../../system/cloud/tunnel/tunnelErrors.js";
 
 /**
@@ -39,7 +39,8 @@ function refuse(reply: FastifyReply, error: CloudTunnelError, context?: ICloudEn
  * - `onRequest` reads and strips the envelope mark (`CloudEnvelopeGuard`), failing closed: a request
  *   with a mark that is not an open envelope's, or from the tunnel's address without one, is refused.
  *   For a tunnelled request it checks the route Fastify actually chose against the allowlist
- *   (`isCloudTunnelRoute`), which also refuses the not-found handler's page, asks CloudResolver
+ *   (`isCloudTunnelRoute`), which also refuses the not-found handler's page, or, for an envelope a
+ *   public app prefix routed, that it reached exactly that app's api proxy (`isCloudTunnelAppRoute`); asks CloudResolver
  *   whether the tunnel may act on the records the route names (writes on users, roles, tenants, api
  *   keys and device sessions it may not), and requires the bridged api-key signature, so neither a
  *   session token nor a cookie can authenticate it.
@@ -62,7 +63,13 @@ export function pluginCloudEnvelope(fastify: FastifyInstance): void {
         if (admission.kind === "refused") {
             return refuse(reply, new CloudTunnelError("path-not-allowed", "This path is not reachable through herp Cloud."));
         }
-        if (!isCloudTunnelRoute(request.method, request.routeOptions.url)) {
+        // An envelope a public prefix routed to an app reaches that app's api proxy and nothing else;
+        // every other envelope reaches the listed core routes only.
+        const app = admission.context.app;
+        const routeAllowed = app !== undefined
+            ? isCloudTunnelAppRoute(request.routeOptions.url, request.params, app)
+            : isCloudTunnelRoute(request.method, request.routeOptions.url);
+        if (!routeAllowed) {
             return refuse(reply, new CloudTunnelError("path-not-allowed", "This path is not reachable through herp Cloud."), admission.context);
         }
         try {

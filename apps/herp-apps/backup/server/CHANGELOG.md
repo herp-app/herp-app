@@ -1,5 +1,78 @@
 # herp-app-backup
 
+## 1.0.10
+
+### Patch Changes
+
+- 1933813: 🎨 The tag colours of job status, client metrics and storage health now sit on the items of their fields. The tags look the same as before.
+  ⚠️ This version needs herp 0.14.0 or newer. An older core refuses its field configuration, because it only knows items as text.
+- 75a2814: 🧹 The displays of the app no longer carry the removed field design (`defaultFieldDesign`). They look the same.
+- Updated dependencies [8c139d1]
+- Updated dependencies [1933813]
+- Updated dependencies [75a2814]
+- Updated dependencies [92f9773]
+- Updated dependencies [75a2814]
+- Updated dependencies [6759d10]
+  - herp-types@0.2.0
+  - herp-app@1.3.2
+  - herp-connect@1.2.2
+
+## 1.0.9
+
+### Patch Changes
+
+- Updated dependencies [9395f38]
+  - herp-types@0.1.1
+  - herp-app@1.3.1
+  - herp-connect@1.2.1
+
+## 1.0.8
+
+### Patch Changes
+
+- Updated dependencies [61e0081]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [66a8734]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [5cee604]
+- Updated dependencies [3cbb3ea]
+- Updated dependencies [3cbb3ea]
+  - herp-types@0.1.0
+  - herp-app@1.3.0
+  - herp-connect@1.2.0
+
+## 1.0.7
+
+### Patch Changes
+
+- Updated dependencies
+  - herp-app@1.2.0
+
+## 1.0.6
+
+### Patch Changes
+
+- Updated dependencies [3932320]
+- Updated dependencies [1eb8903]
+- Updated dependencies [eebd112]
+- Updated dependencies [eebd112]
+- Updated dependencies [3932320]
+- Updated dependencies [6d05389]
+  - herp-app@1.1.0
+  - herp-connect@1.1.0
+  - herp-types@0.0.2
+
+## 1.0.5
+
+### Patch Changes
+
+- Updated dependencies [ab5e080]
+  - herp-connect@1.0.1
+  - herp-app@1.0.3
+
 ## 1.0.4
 
 ### Patch Changes

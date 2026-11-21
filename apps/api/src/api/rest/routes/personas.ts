@@ -15,9 +15,9 @@ export function routePersonas(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const personas = await PersonaResolver.getInstance().getPersonas({user: request.User});
@@ -35,7 +35,7 @@ export function routePersonas(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -61,9 +61,9 @@ export function routePersonas(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const persona = await PersonaResolver.getInstance().createPersona({...request.body, type: "persona"}, request.User);
@@ -81,7 +81,7 @@ export function routePersonas(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -110,7 +110,7 @@ export function routePersonas(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -137,7 +137,7 @@ export function routePersonas(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
         },

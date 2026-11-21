@@ -1,6 +1,11 @@
 import { HOME_DASHBOARD_HID, HOME_DASHBOARD_LAYOUT_HID } from 'herp-types';
 import SystemConfigurationService from './SystemConfigurationService.js';
 
+/**
+ * @file The Home dashboard as system configuration: its layout, the greetings and the two activity
+ * views. Each placement carries its stable id.
+ */
+
 const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /**
@@ -62,12 +67,12 @@ export default function homeDashboardConfiguration() {
                     layout: HOME_DASHBOARD_LAYOUT_HID,
                     slots: [
                         // Time-of-day greeting: "<greeting> <user's real name>", gated by the hour.
-                        greeting('eyJ0ZXh0IjoiSGVsbG8iLCJyZXBsYWNlciI6e319', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":1,"$lte":7}}}'),
-                        greeting('eyJ0ZXh0IjoiR29vZCBNb3JuaW5nIiwicmVwbGFjZXIiOnt9fQ==', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":7,"$lt":12}}}'),
-                        greeting('eyJ0ZXh0IjoiR29vZCBhZnRlcm5vb24iLCJyZXBsYWNlciI6e319', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":12,"$lte":16}}}'),
-                        greeting('eyJ0ZXh0IjoiR29vZCBldmVuaW5nIiwicmVwbGFjZXIiOnt9fQ==', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":16,"$lte":1}}}'),
-                        { slotId: 'latest-changes', element: { view: { viewReference: sysConf.getHid('view', 'system', 'latestChanges') } } },
-                        { slotId: 'latest-comments', element: { view: { viewReference: sysConf.getHid('view', 'system', 'latestComments') } } },
+                        greeting('Item.6aff149ab53ce7a42e8fd18b', 'eyJ0ZXh0IjoiSGVsbG8iLCJyZXBsYWNlciI6e319', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":1,"$lte":7}}}'),
+                        greeting('Item.6aff149a070b1851351d5b0a', 'eyJ0ZXh0IjoiR29vZCBNb3JuaW5nIiwicmVwbGFjZXIiOnt9fQ==', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":7,"$lt":12}}}'),
+                        greeting('Item.6aff149af6184f0191f0dd12', 'eyJ0ZXh0IjoiR29vZCBhZnRlcm5vb24iLCJyZXBsYWNlciI6e319', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":12,"$lte":16}}}'),
+                        greeting('Item.6aff149b3f9bafc875ca8e12', 'eyJ0ZXh0IjoiR29vZCBldmVuaW5nIiwicmVwbGFjZXIiOnt9fQ==', '{"_hid":"","fields":{"ctx_currentHour":{"$gt":16,"$lte":1}}}'),
+                        { _hid: 'Item.6aff14996e3d7e063d0a8895', slotId: 'latest-changes', element: { view: { viewReference: sysConf.getHid('view', 'system', 'latestChanges') } } },
+                        { _hid: 'Item.6aff14992a01b5ee7db00c1f', slotId: 'latest-comments', element: { view: { viewReference: sysConf.getHid('view', 'system', 'latestComments') } } },
                     ],
                 },
             ],
@@ -99,10 +104,11 @@ function activityCard(id: string, label: string, slotId: string) {
     };
 }
 
-/** A greeting placement into the `left` slot: a plain markdown heading with a translate pill and
- *  the current user's name, gated by an hour-range filter. */
-function greeting(translateBase64: string, filter: string) {
+/** A greeting placement into the `left` slot, under its stable id: a plain markdown heading with a
+ *  translate pill and the current user's name, gated by an hour-range filter. */
+function greeting(itemHid: string, translateBase64: string, filter: string) {
     return {
+        _hid: itemHid,
         slotId: 'left',
         element: {
             text: {

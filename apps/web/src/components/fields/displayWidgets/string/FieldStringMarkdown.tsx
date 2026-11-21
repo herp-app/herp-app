@@ -1,26 +1,32 @@
-import type { BoxProps } from '@mui/material/Box';
 import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IMenu, IValues } from 'herp-types';
+import { Icon, Text, type TextProps } from 'herp-ui';
 import ReactMarkdown from 'markdown-to-jsx';
 import { decodeNumericEntities } from '../../../../utils/markdownText';
-import Typography from '@mui/material/Typography';
+// MUI Link, Button and Tooltip stay until the markdown renderer's links and menu buttons are migrated
+// on their own (this sweep only moved the renderer's text styles and boxes to herp-ui).
 import Link from '@mui/material/Link';
 import Button from '@mui/material/Button';
-import Box from '@mui/material/Box';
 import Tooltip from '@mui/material/Tooltip';
-import AlternateEmailIcon from '@mui/icons-material/AlternateEmail';
 import useWorkflowMenuTrigger from '../../../menus/useWorkflowMenuTrigger';
 import WorkflowTriggerStatusIcon from '../../../menus/WorkflowTriggerStatusIcon';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import useConfiguration from '../../../../utils/useConfiguration';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
+import styles from './FieldStringMarkdown.module.css';
+
+/**
+ * @file Markdown display widget of a string field and the shared `MarkdownRenderer`: renders stored
+ * markdown (raw HTML off) with herp-ui text styles for headings, paragraphs and list items, mention
+ * pills and `herp-menu://` navigation links / workflow buttons.
+ */
 
 interface IFieldStringMarkdownConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
 }
 
-function MarkdownListItem(props: BoxProps) {
-    return <Box component="li" sx={{ mt: 1, typography: 'body1' }} {...props} />;
+function MarkdownListItem({ className, ...props }: TextProps) {
+    return <Text variant="body1" component="li" className={[styles.listItem, className].filter(Boolean).join(' ')} {...props} />;
 }
 
 /**
@@ -44,24 +50,10 @@ function MarkdownAnchor({ href, children, ...rest }: { href?: string; children?:
  *  (primary background + `@` icon + username). */
 function MentionPill({ children }: { children?: React.ReactNode }) {
     return (
-        <Box
-            component="span"
-            sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.25,
-                bgcolor: 'primary.main',
-                color: 'primary.contrastText',
-                borderRadius: 1,
-                px: 0.5,
-                py: 0.1,
-                fontSize: '0.85em',
-                verticalAlign: 'middle',
-            }}
-        >
-            <AlternateEmailIcon sx={{ fontSize: '1em' }} />
+        <span className={styles.mentionPill}>
+            <Icon name="alternate_email" className={styles.mentionIcon} />
             {children}
-        </Box>
+        </span>
     );
 }
 
@@ -137,11 +129,12 @@ const options = {
     // designed, and it holds per attribute, per override and per React version. Off entirely.
     disableParsingRawHTML: true,
     overrides: {
-        h1: { component: Typography, props: { gutterBottom: true, variant: 'h4', component: 'h1' } },
-        h2: { component: Typography, props: { gutterBottom: true, variant: 'h6', component: 'h2' } },
-        h3: { component: Typography, props: { gutterBottom: true, variant: 'subtitle1' } },
-        h4: { component: Typography, props: { gutterBottom: true, variant: 'caption', paragraph: true } },
-        p: { component: Typography, props: { paragraph: true } },
+        // markdown-to-jsx merges an override's className with its own, so the gutters survive.
+        h1: { component: Text, props: { variant: 'h4', component: 'h1', className: styles.gutterBottom } },
+        h2: { component: Text, props: { variant: 'h6', component: 'h2', className: styles.gutterBottom } },
+        h3: { component: Text, props: { variant: 'subtitle1', className: styles.gutterBottom } },
+        h4: { component: Text, props: { variant: 'caption', component: 'p', className: styles.paragraph } },
+        p: { component: Text, props: { variant: 'body1', className: styles.paragraph } },
         a: { component: MarkdownAnchor },
         li: { component: MarkdownListItem },
         code: { component: MarkdownCode },

@@ -1,12 +1,18 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LayoutField } from "herp-types"
+import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LabelPlacement, LayoutField, PresentationMode } from "herp-types"
+import { isHidOfType } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
-import React, { useEffect, useMemo } from "react"
+import React, { useEffect, useMemo, useRef } from "react"
+import isEqual from "lodash/isEqual"
+import { FormValidationModes } from "herp-types"
+import { presentation } from "herp-context"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver"
 import { withoutUnresolved } from "../../app/dataContext/unresolvedContext"
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher"
+import { usePublishContext } from "../../app/dataContext/usePublishContext"
+import { PRESENTATION_SCHEMA, presentationValues } from "../../app/dataContext/presentationContext"
 import useConfiguration from "../../utils/useConfiguration"
 import { getHid } from "../../utils/helper"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
@@ -21,11 +27,15 @@ import FormWindowCloseHandler from "./formHelper/FormWindowCloseHandler"
 import { SharedDocumentVersionProvider } from "../../utils/sharedDocumentVersionContext"
 import { FormComputeBarrierProvider } from "./formContext/FormComputeBarrier"
 import { FieldReadOnlyContext } from "./fieldsLayer/FieldReadOnlyContext"
+import { FieldPresentationBoundary } from "../fields/fieldPresentation"
 
 /**
  * @file A form: seeds its field state from the values or the schema defaults (expressions resolved
- * against the data context), publishes its values as `formValues` and its `contextSchema` as
- * `hostContext`, and renders the fields with the submit action.
+ * against the data context), publishes its values as `formValues`, its `contextSchema` as
+ * `hostContext` and its presentation mode (`edit` / `create`, none for search) as `presentation`,
+ * and renders the fields with the submit action inside the presentation boundary of the form's
+ * host default (label placement). Its close guard is armed for a collaboration
+ * session or a host that closes it through the close ref.
  */
 
 type Props = {
@@ -70,16 +80,27 @@ type Props = {
     /** Wraps each top-level field row (passthrough to FieldsLayer) — e.g. to
      *  append a per-row remove button. Nested layers are not affected. */
     fieldWrapper?: (props: { children: React.ReactElement, path: FieldPath }) => React.ReactElement;
+    /** Host presentation default that wins over the form config's `defaultLabelPlacement` — for a
+     *  designer preview that renders one field of another host, so the field shows the label
+     *  placement that host, slot and placement propose. */
+    hostPresentation?: { labelPlacement?: LabelPlacement };
 }
 
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true} = props;
+    const { schema, name, hid, layouts, values: valuesProp, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true, hostPresentation} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
     const clearContext = useDataContextClear(contextKey ? contextKey : "formValues");
+
+    // A host may pass a new but equal `values` object on every render (FormSection does, and a tab
+    // switch renders it again). Keep the last one while the content is the same: otherwise the start
+    // values below are published again over the user's unsaved change in `formValues`.
+    const stableValues = useRef(valuesProp);
+    if (!isEqual(stableValues.current, valuesProp)) stableValues.current = valuesProp;
+    const values = stableValues.current;
 
     // Publish the form's config-declared `contextSchema` as `hostContext`, so it
     // works wherever a content form is rendered (section, modal, reference
@@ -87,7 +108,7 @@ export default function Form(props: Props) {
     // (publishContext + a `Form.` hid); synthetic settings sub-forms are skipped.
     // The config is already in the react-query cache from the caller → no fetch.
     const formHid = getHid(hid);
-    const isContentForm = publishContext !== false && formHid.startsWith('Form.');
+    const isContentForm = publishContext !== false && isHidOfType(formHid, 'Form');
     const { data: formConfig } = useConfiguration<IForm>(isContentForm ? '/forms/' + formHid : undefined);
 
     // Schema-derived defaults may carry expressions — e.g. an assortment field
@@ -110,6 +131,29 @@ export default function Form(props: Props) {
         // store-mode fields, whose raw template IS the value.
         return pruneUnresolvedDefaults(withoutUnresolved(resolvedDefaults, unresolvedDefaults) ?? schemaDefaults, schema);
     }, [values, hasValues, applySchemaDefaults, schemaDefaults, resolvedDefaults, unresolvedDefaults, schema])
+
+    // Presentation mode for layout visibility (`ctx_presentation`): an edit form
+    // publishes `edit`, a create form `create`; a search form is not a record
+    // host and publishes nothing, nor does a form with `publishContext: false`
+    // (it never touches the key, so it cannot clear an enclosing host's value).
+    // Publish and clear are SEPARATE effects (see HostContextPublisher): a mode
+    // switch overwrites in place; only ceasing to publish or unmounting clears.
+    const formMode = configuration?.mode ?? FormValidationModes.create;
+    const presentationMode: PresentationMode | undefined = !publishContext
+        ? undefined
+        : formMode === FormValidationModes.edit
+            ? "edit"
+            : formMode === FormValidationModes.create ? "create" : undefined;
+    const publishesPresentation = presentationMode !== undefined;
+    const { setContext: setPresentation, clear: clearPresentation } = usePublishContext(presentation);
+    useEffect(() => {
+        if (!presentationMode) return;
+        setPresentation(presentationValues(presentationMode), PRESENTATION_SCHEMA);
+    }, [presentationMode, setPresentation]);
+    useEffect(() => {
+        if (!publishesPresentation) return;
+        return clearPresentation;
+    }, [publishesPresentation, clearPresentation]);
 
     useEffect(() => {
         if (!publishContext) return;
@@ -138,14 +182,18 @@ export default function Form(props: Props) {
         <SharedDocumentVersionProvider>
             <FormComputeBarrierProvider>
                 <HostContextPublisher contextSchema={formConfig?.contextSchema} />
-                <FormWindowCloseHandler ref={closeRef} />
+                <FormWindowCloseHandler ref={closeRef} armed={!!collaborationId || !!closeRef} />
                 {collaborationId && <FormCollaborationEditorsWrapper>
                     <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
                 </FormCollaborationEditorsWrapper>}
                 {/* A form of its own — say, a record edited from a read-only field's widget — does not
                     inherit that field's lock (FieldReadOnlyContext): the lock is per form. */}
                 <FieldReadOnlyContext.Provider value={false}>
-                    <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
+                    {/* Host boundary: the form's own presentation defaults; nothing of an enclosing
+                        host or field (e.g. a left label row around this form) leaks in. */}
+                    <FieldPresentationBoundary labelPlacement={hostPresentation?.labelPlacement ?? formConfig?.defaultLabelPlacement}>
+                        <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
+                    </FieldPresentationBoundary>
                 </FieldReadOnlyContext.Provider>
                 <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
             </FormComputeBarrierProvider>

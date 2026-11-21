@@ -1,6 +1,5 @@
-import type { IField, ISchema, IValues } from "herp-types";
+import type { ISchema, IValues } from "herp-types";
 import type { FormActionRef } from "../../../../../components/forms/FormAction";
-import type { FieldTypes } from "../../../fields/fieldsEmptyData";
 import type { ResourceType } from "../save/references";
 import { useMemo, useRef, useState } from "react";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
@@ -13,24 +12,19 @@ import generateTemporaryHid from "../../../../../utils/generateTemporaryHid";
 import { getHid } from "../../../../../utils/helper";
 import { FieldResolverProvider } from "./FieldResolver";
 import { DesignerSave, useDesignerSave } from "../save/DesignerSave";
-import { createNewSubField } from "../save/subFieldFactory";
 import { useFieldMigrationDecisions } from "../save/fieldMigration/useFieldMigrationDecisions";
+import { addFieldChoiceItems, createAddFieldDraft, nameAddFieldDraft } from "./addFieldChoices";
+
+/**
+ * @file Dialog that adds a new field to an entity or asset type: pick the kind (see
+ * addFieldChoices.ts — incl. links to records of any entity, single or as a list), label and data
+ * key; the field and its link into the parent are saved in one DesignerSave.
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
-/** Field types offered when adding a metadata / entity field. */
-const FIELD_TYPE_ITEMS: Record<string, string> = {
-    string: "Text",
-    number: "Number",
-    boolean: "Yes / No",
-    date: "Date",
-    enumeration: "Selection",
-    reference: "Reference",
-    asset: "File",
-    document: "Group",
-    multiple: "List",
-    keyValue: "Key-value",
-};
+/** Field kinds offered when adding a metadata / entity field. */
+const FIELD_TYPE_ITEMS: Record<string, string> = addFieldChoiceItems();
 
 export interface AddFieldDialogProps {
     /** The config the field is added to — an entity or an assetType. */
@@ -99,23 +93,21 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
     }), []);
 
     const create = async (values: IValues) => {
-        const fieldType = String(values.fieldType ?? "string") as FieldTypes;
+        const choiceKey = String(values.fieldType ?? "string");
         const bundle = getHid(parentValues.bundle) || BUNDLE;
         const existing = (parentValues.fields ?? {}) as Record<string, unknown>;
         const taken = new Set(Object.keys(existing));
 
-        const made = createNewSubField(fieldType, bundle, taken);
-        if (!made) {
-            addMessage(clientMessage({ title: t("Field"), message: `${t("Cannot create a field of type")} "${fieldType}"`, variant: "error" }));
+        const draft = createAddFieldDraft(choiceKey, bundle, taken);
+        if (!draft) {
+            addMessage(clientMessage({ title: t("Field"), message: `${t("Cannot create a field of type")} "${choiceKey}"`, variant: "error" }));
             return;
         }
 
         // Apply the user's label / data key (kept unique against the parent).
-        let key = String(values.name ?? "").trim() || made.key;
+        let key = String(values.name ?? "").trim() || draft.key;
         while (taken.has(key)) key = `${key}_`;
-        made.data.name = key;
-        const label = String(values.label ?? "").trim();
-        if (label) made.data.label = label;
+        const made = nameAddFieldDraft(draft, key, String(values.label ?? "").trim() || undefined);
 
         // Companion creates first (e.g. a FieldMultiple's items), then the field
         // itself, then link it into the parent's fields map by tempHid.

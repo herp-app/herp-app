@@ -1,7 +1,6 @@
 # herp-mobile
 
 The native herp phone app: an Expo (SDK 57) shell around the web app's `/mobile.html` entry.
-Plan: `notes/MOBILE_SHELL_PLAN.md`.
 
 ## A pnpm island
 
@@ -50,7 +49,10 @@ APP_VARIANT=development npx expo run:android --device
 `pnpm install` that adds or updates a native module, run `npx expo run:ios` / `npx expo run:android`
 again (with `APP_VARIANT=development` as above) before loading the new bundle; an old build crashes
 on the missing module. This applies to the sheet gestures (`react-native-gesture-handler`,
-`react-native-reanimated` with `react-native-worklets`) and Liquid Glass (`expo-glass-effect`).
+`react-native-reanimated` with `react-native-worklets`), Liquid Glass (`expo-glass-effect`), the
+Capture photo task (`expo-image-picker`, `expo-image-manipulator`, `expo-file-system`) and the
+Scan document task (`react-native-document-scanner-plugin`; its PDF is built with `pdf-lib`, pure
+JS, which needs no new build).
 The worklets Babel plugin needs no `babel.config.js`: `babel-preset-expo` adds it automatically
 when `react-native-worklets` is installed.
 
@@ -59,9 +61,9 @@ header buttons, the scan help) shows on iOS 26 and later only, when the glass AP
 runtime and Reduce Transparency is off; the app waits for that answer before its first screen.
 Android and older iOS keep the solid dark surfaces.
 
-`APP_VARIANT=development` builds "herp dev" (`app.herp.mobile.dev`), which allows cleartext http
+`APP_VARIANT=development` builds "herp dev" (`app.herp.mobileapp.dev`), which allows cleartext http
 and local networking so the phone can reach a dev herp (`http://<LAN-IP>:5050/api`) and Metro.
-Without it the build is "herp" (`app.herp.mobile`) and is https-only. Both ids are placeholders.
+Without it the build is "herp" (`app.herp.mobileapp`) and is https-only.
 
 ### iOS: free personal team
 
@@ -78,7 +80,7 @@ There is no paid Apple Developer account yet. Builds are signed with Xcode's fre
 
 Limits of the free team: the signature expires after **7 days** (rebuild to renew), it only
 installs on devices registered to your Apple ID, there is no TestFlight and no push. The app needs
-no special entitlements in v1.
+no special entitlements so far.
 
 ### Android: sharing test builds
 
@@ -93,6 +95,37 @@ Install it on another phone by sending the file and allowing "Install unknown ap
 that opens it. Release APKs from `run:android` are signed with the debug keystore — fine for
 testing, not for distribution. The app trusts user-installed CAs, so a herp behind an internal CA
 works once that CA is installed on the phone.
+
+## Release builds (TestFlight)
+
+The release variant ("herp", `app.herp.mobileapp`, https only) is built with EAS (`eas.json`, profile
+`production`) and uploaded to App Store Connect. Build numbers are kept by EAS (`appVersionSource:
+remote`, `autoIncrement`); the marketing version is `version` in `app.config.ts`.
+
+EAS builds from an archive of the git repository, also with `--local`. The root `.easignore`
+replaces every `.gitignore` for that archive: it holds only `apps/mobile` and the built
+`packages/herp-types` (its `lib/` is git-ignored but the app links it). So build herp-types first;
+`eas-build-pre-install` stops the build otherwise.
+
+```sh
+pnpm --filter herp-types build          # at the repository root
+cd apps/mobile
+npm i -g eas-cli && eas login           # once; a free Expo account
+eas init                                # once; links the EAS project (add the projectId it prints to app.config.ts)
+eas build --platform ios --profile production --local
+eas submit --platform ios --path <the .ipa>
+```
+
+The first build asks for the Apple ID of the developer account and creates the distribution
+certificate, the provisioning profile and the App Store Connect app. In App Store Connect →
+TestFlight, add an internal testing group: internal testers install through the TestFlight app
+without a review.
+
+The release build accepts only https with a certificate iOS trusts. A server with an internal CA
+works once that CA is installed on the phone and fully trusted (Settings → General → About →
+Certificate Trust Settings); the certificate needs the hostname in its subject alternative names,
+at most 825 days of validity, SHA-256 and RSA ≥ 2048 or EC keys. Connection codes must use the
+https address, not an `http://` LAN address.
 
 ## Assets
 

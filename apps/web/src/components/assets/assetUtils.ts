@@ -3,6 +3,12 @@ import Axios from "axios";
 import Config from "../../Config";
 import { queryClient } from "../../Initializer";
 
+/**
+ * @file Shared helpers of the asset UI: blob, preview and version URLs, tile sizes, file-type
+ * badges, upload / replace / delete calls, the readable reason of a failed upload, the
+ * internal viewer kind of a mime type and the decoding of a text file the viewer shows.
+ */
+
 /** Stream URL of an asset's original bytes (range-capable endpoint). */
 export function assetBlobUrl(hid: string): string {
     return `${Config.backend_uri}/assets/${hid}/blob`;
@@ -85,6 +91,14 @@ export async function uploadAsset({ file, assetType, onProgress }: IUploadAssetA
     return response.data as IValues;
 }
 
+/** The readable reason of a failed upload: the server's message, else the transport error. */
+export function uploadErrorMessage(error: unknown): string {
+    if (Axios.isAxiosError<{ message?: string; error?: string } | undefined>(error)) {
+        return error.response?.data?.message ?? error.response?.data?.error ?? error.message;
+    }
+    return error instanceof Error ? error.message : "Upload failed";
+}
+
 /** Drop the cached record of an asset (e.g. after replace/delete). */
 export function invalidateAsset(hid: string) {
     void queryClient.invalidateQueries([`/content/system/assets/${hid}`]);
@@ -126,4 +140,25 @@ export function viewerKindForMime(mimeType?: string): IAssetViewerInternal["kind
     if (mimeType.startsWith("audio/")) return "audio";
     if (mimeType.startsWith("text/") || mimeType === "application/json") return "text";
     return undefined;
+}
+
+/**
+ * Text bytes as a string: in the declared charset, else UTF-8 when they are, else Windows-1252.
+ * `partial` is the beginning of a longer file — a character cut at its end is not a reason to
+ * give up on UTF-8.
+ */
+export function decodeText(bytes: Uint8Array, type: string, partial = false): string {
+    const declared = /charset="?([^";\s]+)"?/i.exec(type)?.[1];
+    if (declared) {
+        try {
+            return new TextDecoder(declared).decode(bytes, { stream: partial });
+        } catch {
+            // An unknown charset label: guess below.
+        }
+    }
+    try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: partial });
+    } catch {
+        return new TextDecoder("windows-1252").decode(bytes);
+    }
 }

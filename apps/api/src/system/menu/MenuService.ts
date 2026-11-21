@@ -9,7 +9,14 @@ import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { Query } from "mingo";
+
+/**
+ * @file The menu registry (`*.menu.yml`): boots and reloads the documents, answers them by hid and
+ * filter, and writes the designer's changes as `ensureMenu` / `removeMenu` migrations; the params
+ * of a create and an update are built from Menu's registered descriptor (menu.configType.ts).
+ */
 
 
 /**
@@ -73,7 +80,7 @@ class MenuService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
@@ -99,20 +106,7 @@ class MenuService {
                 bundleName,
                 'menu-designer',
                 `Create menu ${values.name}`,
-                [{ action: 'ensureMenu', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    tabLabel: values.tabLabel,
-                    icon: values.icon,
-                    parent: values.parent?.toString(),
-                    weight: values.weight,
-                    action: values.action,
-                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
-                    tooltip: values.tooltip,
-                }}],
+                [{ action: 'ensureMenu', params: ConfigTypeRegistry.getInstance().toParams('menu', values, bundleName) }],
             );
             return newMenu;
         } else {
@@ -133,27 +127,16 @@ class MenuService {
         const existingMenuArrayIndex = this.menus.findIndex(menu => menu._hid.toString() === id); // name property has to be unique
 
         if (existingMenuArrayIndex >= 0) {
-            this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
+            const previous = this.menus[existingMenuArrayIndex].values;
+            this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, previous);
             const values = this.menus[existingMenuArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 'menu-designer',
                 `Update menu ${values.name}`,
-                [{ action: 'ensureMenu', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    tabLabel: values.tabLabel,
-                    icon: values.icon,
-                    parent: values.parent?.toString(),
-                    weight: values.weight,
-                    action: values.action,
-                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
-                    tooltip: values.tooltip,
-                }}],
+                // A key the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureMenu', params: ConfigTypeRegistry.getInstance().toParams('menu', values, bundleName, previous) }],
             );
             return this.menus[existingMenuArrayIndex];
         } else {
@@ -224,7 +207,7 @@ class MenuService {
             const count = query.find(docs).count();
 
             const byHid = new Map<string, Menu>();
-            for (const m of this.menus) byHid.set(m._hid.toString(), m);
+            for (const m of this.menus) { byHid.set(m._hid.toString(), m); }
 
             const sorted = query.find<IMenu>(docs)
                 .sort(queryParams.sort)
@@ -234,9 +217,9 @@ class MenuService {
 
             const data: Menu[] = [];
             for (const raw of sorted) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const m = byHid.get(String(raw._hid));
-                if (m) data.push(m);
+                if (m) { data.push(m); }
             }
 
             return { data, length: count };

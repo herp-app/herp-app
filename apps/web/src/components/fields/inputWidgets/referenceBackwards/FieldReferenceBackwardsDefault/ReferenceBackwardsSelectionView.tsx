@@ -1,5 +1,6 @@
 import type { IEntity, IFieldReferenceBackwards, IValues, IView } from "herp-types";
 import { parseContentType } from "herp-types";
+import { useMemo } from "react";
 import { DialogContent, Grid, Skeleton } from "@mui/material";
 import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
@@ -7,10 +8,13 @@ import useConfiguration from "../../../../../utils/useConfiguration";
 import { QUIET_FORBIDDEN } from "../../../../../utils/quietStatuses";
 import { getTableViewConfigFromSchema } from "../../../../views/ViewUtils";
 import { getLabelKey } from "../../../../../utils/helper";
+import useBundleDirectory from "../../../../../utils/useBundleDirectory";
+import { contentPathOf } from "../../../../../utils/bundleDirectory";
 
 /**
  * @file Selection view of a backwards-reference field: the configured view, or a table generated from
- * the referencing entity's schema.
+ * the referencing entity's schema. The list loads under the bundle name (`contentPathOf`). A
+ * configured view waits until the name is known, a generated one carries it already.
  */
 
 type Props = {
@@ -37,11 +41,14 @@ export default function ReferenceBackwardsSelectionView (props: Props) {
                                             bundle: referenceRef.bundle,
                                         })
                                         : undefined;
+    const { nameOf } = useBundleDirectory();
+    // Empty until the bundle name is known. The view mounts only then, so it loads once.
+    const requestPath = useMemo(() => contentPathOf(configuration?.entity, nameOf), [configuration?.entity, nameOf]);
 
     return <>
 
         {/* LOADING FORM SCREEN (not when the entity cannot be read: nothing to wait for) */}
-        {(!configuration && !entityError) && <Grid container spacing={3}>
+        {((!configuration || !requestPath) && !entityError) && <Grid container spacing={3}>
             {Array.from(Array(42).keys()).map(item => <Grid key={item} item xs={4}>
                 <Skeleton variant="rectangular" width="100%" height={30} />
             </Grid>
@@ -49,14 +56,14 @@ export default function ReferenceBackwardsSelectionView (props: Props) {
         </Grid>}
 
         {/* DISPLAY FORM */}
-        {configuration && <>
+        {configuration && requestPath && <>
             <DialogContent dividers={true}>
                 <ViewProvider
                     configuration={configuration}
                     selection={{ max: 1 }}
                     selected={value ? [value]: []}
                     onSelectionApply={onSelectionApply ? (ids) => { if (ids.length === 1) onSelectionApply(ids[0]); } : undefined}
-                    requestPath={`content/${configuration.entity.bundle}/${configuration.entity.name}`}
+                    requestPath={requestPath}
                 >
                     <View
                         view={configuration}

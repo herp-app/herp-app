@@ -1,0 +1,11 @@
+_hid: Field__reference.6adbdc4cc972f1db0cf21180
+type: field
+fieldType: reference
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThread
+label: Conversation
+description: The conversation the mail belongs to
+optional: true
+index: true
+reference:
+  type: Content__email__mailThread

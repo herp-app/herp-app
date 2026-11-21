@@ -1,0 +1,10 @@
+_hid: Field__reference.6af3210c7010e3e3e286ae78
+type: field
+fieldType: reference
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointWorkflowReference
+label: Workflow
+optional: false
+reference:
+  type: Workflow
+description: The workflow the action starts; it needs a manual trigger, and the caller its execute right

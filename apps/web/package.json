@@ -1,7 +1,7 @@
 {
   "name": "web",
   "description": "hERP",
-  "version": "0.8.6",
+  "version": "0.14.0",
   "type": "module",
   "private": true,
   "main": "index.js",
@@ -32,6 +32,7 @@
     "herp-context": "workspace:*",
     "herp-expressions": "workspace:*",
     "herp-types": "workspace:*",
+    "herp-ui": "workspace:*",
     "herp-widget": "workspace:*",
     "html-to-image": "^1.11.13",
     "immer": "^9.0.15",

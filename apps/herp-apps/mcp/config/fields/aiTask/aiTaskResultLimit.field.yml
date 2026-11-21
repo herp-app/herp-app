@@ -6,4 +6,4 @@ name: aiTaskResultLimit
 label: Result Limit
 optional: true
 defaultValue: 3
-description: Maximum number of documents a search task returns
+description: Maximum number of documents the tool returns

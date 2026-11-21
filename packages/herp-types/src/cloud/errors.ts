@@ -1,4 +1,9 @@
 /**
+ * @file The error codes of herp Cloud with their HTTP status, and the body of every refusal. Core,
+ * relay, cloud-api and the console share them.
+ */
+
+/**
  * Every refusal of the cloud side, and of the core's tunnel, with its HTTP status. The body is an
  * `ICloudErrorBody`; on the socket the code travels in an `ICloudSocketNotice`. Clients branch on
  * `code`, never on `message`, and treat a code they do not know by its status: new codes are additive.
@@ -14,6 +19,10 @@ export const CLOUD_ERROR_STATUS = {
     'request-invalid': 400,
     /** A claim with an unknown, expired or used pairing code. */
     'pairing-code-invalid': 400,
+    /** A console login with an unknown, expired or used link, or a wrong code. */
+    'login-invalid': 400,
+    /** An invitation link that is unknown, expired, withdrawn or already used. */
+    'invitation-invalid': 400,
     /** Relay pre-check: no `Bearer <keyId>.<secret>` (`parseCloudBearer`), or none matching a registered api client. */
     'bearer-invalid': 401,
     /** An instance token with a bad signature, type, audience or key id. */
@@ -23,6 +32,8 @@ export const CLOUD_ERROR_STATUS = {
      * than the token's lifetime. Usually a drifting clock on the instance.
      */
     'token-expired': 401,
+    /** A console session token that is missing, expired, revoked or not valid. The console logs in again. */
+    'session-invalid': 401,
     /** The instance's entitlement lacks the feature (`relay` for the public API). */
     'subscription-required': 402,
     /**
@@ -44,6 +55,11 @@ export const CLOUD_ERROR_STATUS = {
      * instance id and the slug.
      */
     'instance-already-paired': 409,
+    /**
+     * A console change that the current state does not allow: the last owner of an account, a member
+     * invited again, an api key registered twice, too many accounts.
+     */
+    'conflict': 409,
     /**
      * A request body above the limit (`CLOUD_TUNNEL_LIMITS.maxBodyBytes` for an envelope); the request
      * did not run. An answer above it is `response-too-large`.

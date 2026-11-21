@@ -7,9 +7,16 @@ import CoreUpdateJournal from './CoreUpdateJournal.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../apps/runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from '../../../test/FakeContainerRuntime.js';
 import { ContainerState } from '../apps/runtime/ContainerRuntime.js';
 import AppError from '../apps/AppError.js';
+
+/**
+ * @file Spec of the core update from the review to the swap, over the fake container runtime: the
+ * consent, the candidate and its report, the updater, the journal across the restart, and what the
+ * boot cleans up. With `containerRuntime.namespace` the candidate and the updater carry the prefix
+ * and the label of the instance, and containers of another instance are never removed.
+ */
 
 const CORE_IMAGE = 'herpapp/herp-app:latest';
 
@@ -245,5 +252,85 @@ describe('CoreUpdateService pipeline', () => {
         const run = await CoreUpdateJournal.getInstance().getLast();
         expect(run?.state).toBe('failed');
         expect(run?.error).toContain('did not complete its swap');
+    });
+
+    // What a core that died in an update leaves behind goes at the next boot: the candidate in any
+    // state, the updater only when it no longer runs.
+    it('the boot removes the candidate and the stopped updater a died update left behind', async () => {
+        const candidate = await runtime.run({ image: CORE_IMAGE, name: 'herp-core-next' });
+        const updater = await runtime.run({ image: CORE_IMAGE, name: 'herp-updater' });
+        await runtime.stop(updater.containerId);
+
+        await new CoreUpdateService().init();
+
+        expect(runtime.getContainer(candidate.containerId)).toBeUndefined();
+        expect(runtime.getContainer(updater.containerId)).toBeUndefined();
+    });
+
+    describe('with a container namespace', () => {
+        const OWN = { 'herp.instance': 'acme' };
+
+        beforeEach(() => {
+            nconf.set('containerRuntime', { namespace: 'acme', core: { swapWatchMs: 50 } });
+        });
+
+        it('runs the candidate and the updater under the prefix, with the label of the instance', async () => {
+            packaged('1.1.0');
+            const app = new CoreUpdateService();
+            await app.getReview();
+            await app.performUpdate();
+
+            await until(() => runtime.calls.some((call) => call.op === 'runFrom' && call.arg.endsWith('->acme-herp-core-next')));
+            const candidate = await runtime.inspect('acme-herp-core-next');
+            expect(candidate.labels).toEqual(OWN);
+            const token = String(runtime.getContainer(candidate.containerId)?.spec.env?.HERP_UPDATE_TOKEN ?? '');
+            app.handleCandidateReport({ token, version: '1.1.0' });
+
+            await until(() => runtime.calls.some((call) => call.op === 'runFrom' && call.arg.endsWith('->acme-herp-updater')));
+            expect((await runtime.inspect('acme-herp-updater')).labels).toEqual(OWN);
+            // Its own candidate is gone after the report, and nothing ran under the plain names.
+            await expect(runtime.inspect('acme-herp-core-next')).rejects.toThrow();
+            expect(runtime.calls.some((call) => call.arg.endsWith('->herp-core-next') || call.arg.endsWith('->herp-updater'))).toBe(false);
+        });
+
+        it('the boot removes its own leftovers', async () => {
+            const candidate = await runtime.run({ image: CORE_IMAGE, name: 'acme-herp-core-next', labels: OWN });
+            const updater = await runtime.run({ image: CORE_IMAGE, name: 'acme-herp-updater', labels: OWN });
+            await runtime.stop(updater.containerId);
+
+            await new CoreUpdateService().init();
+
+            expect(runtime.getContainer(candidate.containerId)).toBeUndefined();
+            expect(runtime.getContainer(updater.containerId)).toBeUndefined();
+        });
+
+        // Another herp instance on the same docker daemon may be in the middle of its own update.
+        it('the boot leaves the update containers of another instance alone', async () => {
+            const plainCandidate = await runtime.run({ image: CORE_IMAGE, name: 'herp-core-next' });
+            const plainUpdater = await runtime.run({ image: CORE_IMAGE, name: 'herp-updater' });
+            await runtime.stop(plainUpdater.containerId);
+            const otherCandidate = await runtime.run({ image: CORE_IMAGE, name: 'acme-herp-core-next', labels: { 'herp.instance': 'other' } });
+            const unlabelledUpdater = await runtime.run({ image: CORE_IMAGE, name: 'acme-herp-updater' });
+            await runtime.stop(unlabelledUpdater.containerId);
+
+            await new CoreUpdateService().init();
+
+            for (const container of [plainCandidate, plainUpdater, otherCandidate, unlabelledUpdater]) {
+                expect(runtime.getContainer(container.containerId)).toBeDefined();
+            }
+        });
+
+        it('a candidate of another instance under its name is not removed, and the update fails with the name conflict', async () => {
+            const other = await runtime.run({ image: CORE_IMAGE, name: 'acme-herp-core-next', labels: { 'herp.instance': 'other' } });
+            packaged('1.1.0');
+            const app = new CoreUpdateService();
+            await app.getReview();
+            await app.performUpdate();
+
+            await until(async () => (await CoreUpdateJournal.getInstance().getLast())?.state === 'failed');
+
+            expect((await CoreUpdateJournal.getInstance().getLast())?.error).toContain('already in use');
+            expect(runtime.getContainer(other.containerId)).toBeDefined();
+        });
     });
 });

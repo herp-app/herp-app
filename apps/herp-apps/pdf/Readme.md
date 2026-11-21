@@ -56,19 +56,37 @@ html-only escape hatch.
   to another row.
 - **Images** are inlined as data URIs — the printing browser has no herp session and cannot fetch an
   asset by url.
+- **QR codes**: `{ "type": "qrCode", "value": "{{context(record:/token;)}}", "size": 40 }` draws the
+  text of `value` as a QR code, `size` mm wide and high (30 without one). An empty value draws
+  nothing. The style of the block places it, for example `"align": "center"`.
 
 ## Operating it
 
-The app needs a **Gotenberg** container it can reach:
+The app needs **Gotenberg**. It brings it as a sidecar (`gotenberg/gotenberg:8.37.0`). herp starts it
+next to the app, in the network of the app only. The app finds it by the env
+`HERP_SIDECAR_GOTENBERG_HOST` and `HERP_SIDECAR_GOTENBERG_PORT` that herp sets (the container name,
+for example `pdf-herp-app-gotenberg`). Its short name in the app network is `gotenberg`, and
+`http://gotenberg:3000` is only the last fallback. The sidecar is optional and on by default, so a
+normal (managed) install needs no setting at all.
 
-```yaml
-gotenberg:
-  image: gotenberg/gotenberg:8
-  restart: unless-stopped
-```
+For an own Gotenberg (corporate fonts, a bigger machine), turn the sidecar off at the install or later
+on the app page, and set **Own Gotenberg URL** in the app settings. The settings also have the timeout
+per document and basic auth for an own Gotenberg. A saved change works without a restart. Fonts come
+from the Gotenberg image, so a corporate font has to be installed there.
 
-Then `gotenbergUrl` in the app's configuration (or `GOTENBERG_URL`); the default is
-`http://gotenberg:3000`. Fonts come from that image — a corporate font has to be installed there.
+The basic auth password is a secret setting. By default herp keeps secrets only for an app it runs
+itself, so herp refuses this app as an external app (by url, or `pnpm dev` against a local herp).
+To run it as an external app, set `secrets.externalApps` to `true` in the herp server config on
+purpose. The app then reads the password in plain text from herp, so the connection from the app to
+herp (the herp URL the app calls) should use https or stay inside a trusted network. An external app
+gets no sidecar, because herp runs nothing for it. So set **Own Gotenberg URL** (or `gotenbergUrl` in
+config.json or `GOTENBERG_URL`) to a Gotenberg you run yourself.
+
+The app finds Gotenberg in this order: the setting `gotenbergUrl`, the sidecar
+(`HERP_SIDECAR_GOTENBERG_HOST` and `_PORT`), `gotenbergUrl` in config.json or `GOTENBERG_URL` (the
+old way, still read), then `http://gotenberg:3000`.
+
+The documentation in [docs/](docs/index.md) is shown on the app page in herp, tab "Documentation".
 
 ## Endpoints
 

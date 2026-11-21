@@ -1,0 +1,9 @@
+/**
+ * @file Styles of the vocabulary tags display: the chips of the terms in a wrapping row.
+ */
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-0-5);
+}

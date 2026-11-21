@@ -4,6 +4,11 @@ import { useAtomValue } from "jotai";
 import { notificationsAtom } from "./NotificationContext";
 import { Box } from "@mui/system";
 
+/**
+ * @file The toast stack of notifications at the top right: each one slides in as a
+ * NotificationMessage and out again once it is hidden.
+ */
+
 export default function NotificationBar () {
     const notifications = useAtomValue(notificationsAtom);
 
@@ -26,7 +31,7 @@ export default function NotificationBar () {
         {notifications.map(notification =>
             <Slide key={notification.id} direction="left" in={!notification.hidden} mountOnEnter unmountOnExit>
                 <Box>
-                    <NotificationMessage {...notification} variant="toast" />
+                    <NotificationMessage {...notification} />
                 </Box>
             </Slide>
         )}

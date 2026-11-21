@@ -34,7 +34,7 @@ export function resetDefaultTenantCache(): void {
 }
 
 function registerInvalidation(): void {
-    if (invalidationRegistered) return;
+    if (invalidationRegistered) { return; }
     invalidationRegistered = true;
     EventLogService.getInstance().on(["content", TENANT_BUNDLE, TENANT_ENTITY], ["create", "update", "delete"], () => {
         resetDefaultTenantCache();
@@ -52,7 +52,7 @@ async function getDefaultTenantId(): Promise<string | undefined> {
         schema,
         { sort: { createdAt: 1 }, limit: 1 },
     );
-    if (docs.length === 0) return undefined;
+    if (docs.length === 0) { return undefined; }
     cachedDefaultTenantId = docs[0]._hid?.toString();
     return cachedDefaultTenantId;
 }

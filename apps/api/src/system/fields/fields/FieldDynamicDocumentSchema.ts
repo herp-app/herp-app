@@ -2,7 +2,7 @@ import type { IValues } from "../BaseCollection.js";
 import type { IField } from "../Field.js";
 import type { FieldPosition, IFieldPreparation, IFieldWithPreparation, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldDynamicDocumentSchema as IFieldDynamicDocumentSchemaBase, ISchema as ISchemaBase } from "herp-types";
-import { composeEffectiveSchema } from "herp-types";
+import { composeEffectiveSchema, fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -15,7 +15,16 @@ import ValidationError, { ValidationErrorType } from "../../schemas/ValidationEr
 import { extractEmbeddedWidgets, reattachEmbeddedWidgets, validateEmbeddedWidget } from "./dynamicDocumentEmbeddedWidgets.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
-import { getHid } from "../../utils/helper.js";
+import { followedReference } from "../storedReferences.js";
+import { loadPreparationRecord } from "../../schemas/preparationRecords.js";
+
+/**
+ * @file The dynamicDocumentSchema field type, the definition half of the dynamic-document field
+ * pair. Its value is a schema written on a record, such as the attribute list of a product. It
+ * checks that the schema is flat and well formed, each entry against its field type's definition
+ * schema. The schema it inherits is read from the record the sibling reference stores (its declared
+ * type), with system context, so a stored schema never contradicts what it inherits.
+ */
 
 export interface IFieldDynamicDocumentSchema extends OverrideKeys<IFieldDynamicDocumentSchemaBase, {
     bundle: string | Hid<"Bundle">;
@@ -78,7 +87,7 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
         }),
     }).id("FieldDynamicDocumentSchema");
 
-    static schema = new SchemaStarter("Field__" + FieldDynamicDocumentSchema.fieldType, FieldDynamicDocumentSchema.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldDynamicDocumentSchema.fieldType), FieldDynamicDocumentSchema.schemaRaw);
 
     constructor(field: IFieldDynamicDocumentSchema) {
         super(field, FieldDynamicDocumentSchema.schema);
@@ -124,7 +133,7 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
             });
         }
 
-        if (fieldType !== "multiple") return;
+        if (fieldType !== "multiple") { return; }
 
         const items = (definition as { items?: IField }).items;
         if (!items || typeof items !== "object") {
@@ -185,24 +194,28 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
      * Composition itself is a READ concern — consumers merge inherited and own
      * entries where they need the effective schema, so the stored value stays
      * what this record actually defines.
+     *
+     * The source is the record the sibling reference stores (its declared type
+     * with the given id), never one a payload hid of another type names. It is read
+     * with system context, as the values half reads it (see FieldDynamicDocumentValues):
+     * the add-only rule holds for every writer, so a stored schema never contradicts
+     * what it inherits. What this accepts: a writer who may not read the source
+     * learns an inherited entry's name and type from a refused conflict.
      */
-    public async prepare({ values, valuesBefore }: IFieldPreparation): Promise<ISchemaBase | undefined> {
-        if (!this.inheritFrom) return undefined;
+    public async prepare({ values, valuesBefore, fieldOf }: IFieldPreparation): Promise<ISchemaBase | undefined> {
+        if (!this.inheritFrom) { return undefined; }
 
-        const reference = values?.[this.inheritFrom.referenceField] ?? valuesBefore?.[this.inheritFrom.referenceField];
-        const sourceHid = getHid(reference) || (reference ? String(reference) : "");
-        if (!sourceHid.includes(".")) return undefined;
-
-        // Lazily imported: ContentService pulls in the schema/field stack, so a
-        // static import would close a cycle back onto this module.
-        const { default: ContentService } = await import("../../content/ContentService.js");
+        const referenceField = this.inheritFrom.referenceField;
+        const sourceHid = followedReference(fieldOf?.(referenceField), values?.[referenceField] ?? valuesBefore?.[referenceField]);
+        if (!sourceHid) { return undefined; }
 
         try {
-            const content = await ContentService.getInstance().getByHerpId(new HerpId(sourceHid));
+            // System context, not the writer's reader (`readRecord`), so the add-only rule holds for every writer.
+            const content = await loadPreparationRecord(sourceHid);
             const inherited = content?.values?.[this.inheritFrom.schemaField];
             return inherited && typeof inherited === "object" ? inherited as ISchemaBase : undefined;
         } catch {
-            return undefined; // unreadable source — validate stays permissive
+            return undefined; // unreachable source — validate stays permissive
         }
     }
 
@@ -349,9 +362,12 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                 const joiFieldValidation = fieldSchema.schemaRaw.validate(stripped);
                 if (joiFieldValidation.error) {
                     const errorDetails = joiFieldValidation.error.details[0];
+                    // A custom rule carries its text in the context; Joi's own errors (a required
+                    // setting such as an asset field's asset type) only in the detail itself.
+                    const contextMessage: unknown = errorDetails.context?.message;
                     throw new ValidationError({
                         path: [...this._path, fieldName, ...errorDetails.path.map(item => item.toString())],
-                        message: errorDetails.context.message,
+                        message: typeof contextMessage === "string" ? contextMessage : errorDetails.message,
                         type: ValidationErrorType.required,
                         schemaName: this.name,
                     });

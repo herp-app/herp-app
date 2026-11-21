@@ -12,7 +12,7 @@ export function routePermissions(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
         },

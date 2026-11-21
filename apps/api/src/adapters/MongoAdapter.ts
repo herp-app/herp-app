@@ -11,27 +11,37 @@ import HerpId from '../system/utils/idProvider/IdProvider.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import DataError from '../system/systemLogMessages/DataError.js';
 import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
+import WriteConflictError from '../system/systemLogMessages/WriteConflictError.js';
 import type { FieldPath, IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldAsset from '../system/fields/fields/FieldAsset.js';
 import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
 import FieldKeyValue from '../system/fields/fields/FieldKeyValue.js';
+import FieldBlock from '../system/fields/fields/FieldBlock.js';
 import FieldMultiple from '../system/fields/fields/FieldMultiple.js';
 import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
 import Filter from '../system/filters/Filter.js';
 import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackwards.js';
 import type { Populate } from '../system/schemas/Population.js';
-import type { StorageAdapter } from './StorageAdapter.js';
+import type { IWriteExpectation, StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
+import { setInShapeOf } from '../system/utils/valuePaths.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
-import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { HERP_INDEX_PREFIX, IndexChangeLog, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { CONTENT_TYPE_ROOT, typeFamilyOf, typeMemberOf } from 'herp-types';
 
 /**
  * @file The MongoDB storage adapter (mongoose): turns herp schemas into models and indexes,
  * converts hids and built filters into Mongo ids and queries, populates references, and reads
- * and writes records on the main or the versions store. Database failures that are the
+ * and writes records on the main or the versions store. A referenceMultiple is stored as
+ * `{ _objectId, _document, _type, _model }`; filter conditions, indexes and backwards lookups on it
+ * (and on a list of them) address its `_objectId`, and a populate leaves one whose `_model` is no
+ * registered model as its bare hid. A backwards lookup joins live records only, never soft-deleted
+ * ones. Database failures that are the
  * client's leave it typed: a missing record as NotFoundError (404), a taken unique value as
- * UniqueViolationError (409). Backwards-reference lists are filled by a $lookup per list
+ * UniqueViolationError (409), a conditional replace that lost a race as WriteConflictError (409).
+ * A record is stored in its own shape: a keyValue stays a document whatever its keys look like
+ * (see _addMongoId). Backwards-reference lists are filled by a $lookup per list
  * (soft-deleted referencing records left out, ordered by the field's `reference.sort`); a filter
  * reads them at any depth of `$or` / `$and`, where `$exists` means "has / has no referencing
  * record" and a `$not` negates all its operators together, and a count resolves exactly the
@@ -69,7 +79,7 @@ function isMissingTextIndex(error: unknown, query: FilterQuery): boolean {
 
 /** Mongo index options for a field-index spec: plain, or unique + partial on "value of the field's type present". */
 function indexOptionsOf(spec: IStorageIndexSpec): Mongoose.IndexOptions {
-    if (!spec.unique) return {};
+    if (!spec.unique) { return {}; }
     return {
         unique: true,
         partialFilterExpression: {
@@ -145,8 +155,9 @@ function emptyInPaths(value: unknown, path: Array<string>): Array<Array<string>>
     });
 }
 
-/** The filter keys that combine branches (arrays of filter documents) instead of naming a field. */
-const LOGICAL_OPERATORS: ReadonlyArray<string> = ["$or", "$and", "$nor"];
+/** The filter keys that combine branches (arrays of filter documents) instead of naming a field:
+ *  their branches hold conditions, they are no condition operator. */
+const LOGICAL_OPERATORS: ReadonlySet<string> = new Set(["$or", "$and", "$nor"]);
 
 /**
  * Whether a query value mentions one of the given fields at any depth: by key path (`f`, `f.x`)
@@ -188,7 +199,7 @@ function withBackwardsExists(query: IValues, lookupFields: ReadonlyArray<string>
     }
     const rewritten: IValues = {};
     for (const [key, value] of Object.entries(query)) {
-        if (LOGICAL_OPERATORS.includes(key) && Array.isArray(value)) {
+        if (LOGICAL_OPERATORS.has(key) && Array.isArray(value)) {
             rewritten[key] = value.map((branch) => _.isPlainObject(branch) ? withBackwardsExists(branch as IValues, lookupFields) : branch);
             continue;
         }
@@ -272,7 +283,7 @@ function backwardsReferenceQueryPath(path: FieldPath): FieldPath {
         return [path[0], path[1] + "._id", ...path.slice(2)];
     }
     const fieldIndex = path.findIndex((segment, index) =>
-        index > 0 && !LOGICAL_OPERATORS.includes(String(segment)) && !/^\d+$/.test(String(segment)));
+        index > 0 && !LOGICAL_OPERATORS.has(String(segment)) && !/^\d+$/.test(String(segment)));
     if (fieldIndex < 0) {
         return path;
     }
@@ -283,12 +294,59 @@ function backwardsReferenceQueryPath(path: FieldPath): FieldPath {
 
 /** The BSON type alias of a mongoose schema type — what a partial unique index filters on. */
 function bsonTypeOf(type: unknown): IStorageIndexSpec["bsonType"] {
-    if (type === String) return "string";
-    if (type === Number) return "number";
-    if (type === Boolean) return "bool";
-    if (type === Date) return "date";
-    if (type === Mongoose.Schema.Types.ObjectId) return "objectId";
+    if (type === String) { return "string"; }
+    if (type === Number) { return "number"; }
+    if (type === Boolean) { return "bool"; }
+    if (type === Date) { return "date"; }
+    if (type === Mongoose.Schema.Types.ObjectId) { return "objectId"; }
     return undefined;
+}
+
+/** The sub-key of a stored referenceMultiple holding the referenced record's id. */
+const REFERENCE_MULTIPLE_ID_KEY = "_objectId";
+
+/**
+ * The position of the condition key in the path of a filter value: the segment right in front of
+ * the first condition operator — `["fields", "links", "$in", "0"]` → 1,
+ * `["fields", "$or", "0", "links", "$not", "$eq"]` → 3. -1 for a record's own value path, which
+ * never carries a `$` segment.
+ */
+function conditionKeyIndexOf(path: FieldPath): number {
+    return path.findIndex((segment, index) => index > 0
+        && index + 1 < path.length
+        && !String(segment).startsWith("$")
+        && String(path[index + 1]).startsWith("$")
+        && !LOGICAL_OPERATORS.has(String(path[index + 1])));
+}
+
+/**
+ * The values at `path` of a record (or of a list of records), every list on the way and at the end
+ * stepped through — what a mongoose populate of `<path>.<key>` reaches.
+ */
+function valuesAtPath(value: unknown, path: ReadonlyArray<string>): Array<unknown> {
+    if (Array.isArray(value)) { return value.flatMap((item) => valuesAtPath(item, path)); }
+    if (path.length === 0) { return [value]; }
+    if (value === null || typeof value !== "object") { return []; }
+    return valuesAtPath((value as Record<string, unknown>)[path[0]], path.slice(1));
+}
+
+/**
+ * The path below a list's own path a storage index of a list of references goes on: the list itself
+ * for plain references (an array of ids), `_objectId` for referenceMultiple items. Undefined for
+ * any other list — those keep getting no index.
+ */
+function referenceListIndexSuffix(items: unknown): Array<string> | undefined {
+    if (items instanceof FieldReferenceMultiple) { return [REFERENCE_MULTIPLE_ID_KEY]; }
+    if (items instanceof FieldReference) { return []; }
+    return undefined;
+}
+
+/**
+ * The Mongo collection of a content type. It is the part after "Content__", so
+ * "Content__crm__customers" gives "crm__customers". Any other type gives undefined.
+ */
+function contentCollectionOf(type: string): string | undefined {
+    return typeFamilyOf(type) === CONTENT_TYPE_ROOT ? typeMemberOf(type) : undefined;
 }
 
 export enum StorageTypes {
@@ -331,6 +389,8 @@ class MongoAdapter implements StorageAdapter {
     private _indexBuilds = new Map<string, Promise<void>>();
     /** The wanted indexes each collection was last reconciled to — an unchanged set skips the round trips. */
     private _reconciledIndexes = new Map<string, string>();
+    /** The index changes of all collections, written as one console line per action. */
+    private readonly _indexChanges = new IndexChangeLog();
 
     /** The mongoose connection backing a given store target. */
     private _connectionFor(store: StorageTarget): Mongoose.Mongoose | Mongoose.Connection {
@@ -408,6 +468,11 @@ class MongoAdapter implements StorageAdapter {
     /**
      * Converts a SchemaBase to the mongoose schema
      *
+     * `parentMayBeMissing` is set below a block (only its chosen alternative is stored) and below an
+     * optional document: mongoose checks `required` on a nested path even when its parent is not
+     * there, so no `required` is set below such a parent. herp's own validation decides those
+     * fields, for the alternative that was chosen and the document that is there.
+     *
      * @private
      * @param {SchemaBase} schema
      * @return {*}  {Mongoose.SchemaDefinition}
@@ -418,6 +483,7 @@ class MongoAdapter implements StorageAdapter {
         path: Array<string> = [],
         skipPath?: boolean,
         indexes?: Array<IStorageIndexSpec>,
+        parentMayBeMissing: boolean = false,
     ): Mongoose.SchemaDefinition {
         const schemaDraft: Mongoose.SchemaDefinition  = { deleted: Boolean };
         for (const [key, field] of Object.entries(schema.fields)) {
@@ -455,9 +521,18 @@ class MongoAdapter implements StorageAdapter {
                             type: [
                                 this._convertToSchema(subSchema, [...path, key], true).items
                             ],
-                            required: !field.optional,
+                            required: !field.optional && !parentMayBeMissing,
                             default: undefined,
                         };
+
+                        // A list of references asking for an index gets a (multikey) one on its
+                        // references, which "used in", timelines and filters on the list query.
+                        // Never unique: a multikey unique index is never what a field-level flag
+                        // means. Any other list keeps getting none.
+                        const referenceSuffix = referenceListIndexSuffix(subSchema.fields.items);
+                        if (field.index && indexes && !skipPath && referenceSuffix) {
+                            indexes.push({ path: [...path, key, ...referenceSuffix].join("."), unique: false });
+                        }
                         continue;
                     }
                     break;
@@ -471,7 +546,8 @@ class MongoAdapter implements StorageAdapter {
                         break;
                     }
                     if (isOfType<IFieldWithSubFields>(field, "getSubSchema")) {
-                        schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]], undefined, indexes);
+                        const childrenMayBeMissing = parentMayBeMissing || field.optional === true || field instanceof FieldBlock;
+                        schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]], undefined, indexes, childrenMayBeMissing);
                         continue;
                     }
                     break;
@@ -479,8 +555,9 @@ class MongoAdapter implements StorageAdapter {
                 case StorageTypes.Reference:
                     if (field instanceof FieldReference) {
                         fieldDefinition.type = Mongoose.Schema.Types.ObjectId;
-                        if (field.referenceTo.startsWith("Content__")) {
-                            fieldDefinition.ref = field.referenceTo.substring("Content__".length);
+                        const collection = contentCollectionOf(field.referenceTo);
+                        if (collection !== undefined) {
+                            fieldDefinition.ref = collection;
                         } 
                     }
 
@@ -492,11 +569,14 @@ class MongoAdapter implements StorageAdapter {
                         fieldDefinition.ref = "system__assets";
                     }
 
+                    // Nested paths are validated even when the whole reference is left out, so
+                    // its parts are only required where the reference is: an optional one
+                    // stays optional (herp's own validation always writes both parts).
                     if (field instanceof FieldReferenceMultiple) {
                         fieldDefinition = {
                             _objectId: {
                                 type: Mongoose.Schema.Types.ObjectId,
-                                required: true,
+                                required: !field.optional && !parentMayBeMissing,
                             },
                             _document: {
                                 type: Mongoose.Schema.Types.ObjectId,
@@ -504,7 +584,7 @@ class MongoAdapter implements StorageAdapter {
                             },
                             _type: {
                                 type: String,
-                                required: true,
+                                required: !field.optional && !parentMayBeMissing,
                             },
                             _model: {
                                 type: String,
@@ -527,12 +607,14 @@ class MongoAdapter implements StorageAdapter {
             // collide on "missing" (mongoose's field-level `unique` cannot
             // express that). Fields inside a repeatable (`skipPath`, the items
             // of a multiple) are skipped: a multikey unique index is never what
-            // a field-level flag means.
+            // a field-level flag means. A referenceMultiple is a subdocument: its
+            // index goes on the referenced id.
             if ((field.unique || field.index) && indexes && !skipPath) {
+                const isReferenceMultiple = field instanceof FieldReferenceMultiple;
                 indexes.push({
-                    path: [...path, key].join("."),
+                    path: [...path, key, ...isReferenceMultiple ? [REFERENCE_MULTIPLE_ID_KEY] : []].join("."),
                     unique: field.unique === true,
-                    bsonType: bsonTypeOf(fieldDefinition.type),
+                    bsonType: isReferenceMultiple ? "objectId" : bsonTypeOf(fieldDefinition.type),
                 });
             }
 
@@ -575,13 +657,19 @@ class MongoAdapter implements StorageAdapter {
                     
                     // A dangling target populates `_document` to null; the stored `_type` /
                     // `_objectId` stay, so the read keeps the bare hid (see FieldReferenceMultiple).
+                    // A target whose model is unknown stays unpopulated the same way.
                     if (fieldToCheck.fieldType === "referenceMultiple") {
-                        output = await timed("db", () => this._models.get(collectionName).populate(
-                            results, 
-                            {
-                                path: [...pathToSet, "_document"].join("."),
-                                transform: doc => doc ? doc.toObject() : doc,
-                            }));
+                        const restoreModels = this._hideUnregisteredModels(results, pathToSet);
+                        try {
+                            output = await timed("db", () => this._models.get(collectionName).populate(
+                                results, 
+                                {
+                                    path: [...pathToSet, "_document"].join("."),
+                                    transform: doc => doc ? doc.toObject() : doc,
+                                }));
+                        } finally {
+                            restoreModels();
+                        }
                     }
                 };
                 
@@ -604,11 +692,36 @@ class MongoAdapter implements StorageAdapter {
         return output;
     }
 
+    /**
+     * Takes the referenceMultiple values at `path` of the records whose `_model` names no registered
+     * model (a typo, a removed entity, an app no longer installed, a schema that did not build) out
+     * of a populate of their `_document`: mongoose resolves the `refPath` model of every value and
+     * throws MissingSchemaError at the first unknown one, which failed the read of every record
+     * holding such a link. Their `_document` stays unpopulated, so the read keeps the bare hid, as
+     * for a dangling target. Returns what puts their `_model` back.
+     */
+    private _hideUnregisteredModels(results: ReadonlyArray<unknown>, path: FieldPath): () => void {
+        const hidden: Array<{ value: { _model?: unknown }; model: string }> = [];
+        for (const value of valuesAtPath(results, path.map(String))) {
+            if (value === null || typeof value !== "object") { continue; }
+            const stored = value as { _model?: unknown };
+            if (typeof stored._model === "string" && !this._models.has(stored._model)) {
+                hidden.push({ value: stored, model: stored._model });
+                delete stored._model;
+            }
+        }
+        return () => {
+            for (const { value, model } of hidden) {
+                value._model = model;
+            }
+        };
+    }
+
     private _convertToMongoId(herpId: string | Mongoose.Types.ObjectId): Mongoose.Types.ObjectId {
-            const asString = typeof herpId === "object" ? herpId.toString() : herpId;
-            const idParts = asString.split('.');
-            const id = idParts.length === 2 ? idParts[1] : idParts[0];
-            return new Mongoose.Types.ObjectId(id);
+        const asString = typeof herpId === "object" ? herpId.toString() : herpId;
+        const idParts = asString.split('.');
+        const id = idParts.length === 2 ? idParts[1] : idParts[0];
+        return new Mongoose.Types.ObjectId(id);
     }
 
     /**
@@ -632,8 +745,16 @@ class MongoAdapter implements StorageAdapter {
         }
     }
 
+    /**
+     * The values of a record (or a built filter) as Mongo stores them, rebuilt from the leaves of the
+     * value walk: hids as ObjectIds, references in the stored shape of their field. Each container
+     * is made in the shape the record holds there (see setInShapeOf): a keyValue stays a document
+     * whatever its keys look like. `_.set` made a list for a key like "100", so the keyValue was
+     * stored as a list of nulls, its other entries were lost and every read of it failed.
+     */
     private _addMongoId(baseCollection: BaseCollection): IValues {
-        let data = {};
+        const data: IValues = {};
+        const source = baseCollection.values;
         eachFieldValueDeep(baseCollection, (path, fieldName, field) => {
             if (!_.has(baseCollection.values, path)) {
                 return;
@@ -656,19 +777,19 @@ class MongoAdapter implements StorageAdapter {
                 if (operatorIdx > 0) {
                     const renamedPath = [...path];
                     renamedPath[operatorIdx - 1] = "_id";
-                    _.set(data, renamedPath, mongoDb);
+                    setInShapeOf(data, renamedPath, mongoDb, source, path);
                     return;
                 }
 
-                _.set(data, [..._.initial(path), "_id"], mongoDb);
-                _.set(data, [..._.initial(path), "_hid"], id.toString());
+                setInShapeOf(data, [..._.initial(path), "_id"], mongoDb, source);
+                setInShapeOf(data, [..._.initial(path), "_hid"], id.toString(), source);
                 return;
             }
 
             // Transform references from _hid format to mongo _id
             if (field.fieldType === "reference") {
                 const id = new HerpId(value);
-                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                setInShapeOf(data, path, this._convertToMongoId(id.toHexString()), source);
                 return;
             }
 
@@ -676,11 +797,12 @@ class MongoAdapter implements StorageAdapter {
             // hid → ObjectId conversion as plain references.
             if (field.fieldType === "asset") {
                 const id = new HerpId(value);
-                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                setInShapeOf(data, path, this._convertToMongoId(id.toHexString()), source);
                 return;
             }
 
-            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the field's path because of $lookup aggregation
+            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation.
+            // `_.set` stays here: the renamed part `<index>._id` is no index, so it makes a document there, as it always did.
             if (field.fieldType === "referenceBackwards") {
                 const id = new HerpId(value);
                 _.set(data, backwardsReferenceQueryPath(path), this._convertToMongoId(id.toHexString()));
@@ -690,16 +812,29 @@ class MongoAdapter implements StorageAdapter {
             // Transform references from _hid format to mongo specific format
             if (field.fieldType === "referenceMultiple") {
                 const id = new HerpId(value);
-                _.set(data, path, {
+
+                // A filter condition (`links: { $eq | $ne | $in | $not: … }`, on one
+                // referenceMultiple or a list of them) compares the stored `_objectId` alone. As the
+                // whole subdocument it never matched: Mongo compares subdocuments key by key in
+                // stored order, and list items carry an own `_id` besides.
+                const conditionKeyIndex = conditionKeyIndexOf(path);
+                if (conditionKeyIndex > 0) {
+                    const renamedPath = [...path];
+                    renamedPath[conditionKeyIndex] = `${path[conditionKeyIndex]}.${REFERENCE_MULTIPLE_ID_KEY}`;
+                    setInShapeOf(data, renamedPath, this._convertToMongoId(id.toHexString()), source, path);
+                    return;
+                }
+
+                setInShapeOf(data, path, {
                     _objectId: this._convertToMongoId(id.toHexString()),
-                    _document: id.getType().startsWith("Content__") ? this._convertToMongoId(id.toHexString()) : undefined,
-                    _model: id.getType().startsWith("Content__") ? id.getType().replace("Content__", "") : undefined,   
+                    _document: contentCollectionOf(id.getType()) !== undefined ? this._convertToMongoId(id.toHexString()) : undefined,
+                    _model: contentCollectionOf(id.getType()),   
                     _type: id.getType(),
-                });
+                }, source);
                 return;
             }
 
-            _.set(data, path, value);
+            setInShapeOf(data, path, value, source);
         });
         return data;
     }
@@ -751,11 +886,12 @@ class MongoAdapter implements StorageAdapter {
                     ? field.getSubSchema().fields.items as FieldReferenceBackwards
                     : field as FieldReferenceBackwards;
 
-                const schemaName = backwardsField.referenceBackTo;
-                if (schemaName.startsWith("Content__")) {
+                const collection = contentCollectionOf(backwardsField.referenceBackTo);
+                if (collection !== undefined) {
+                    const foreignIdPath = this._referenceIdPath(collection, backwardsField.foreignFieldKey);
                     lookups.push({ field: fieldName, stage: {
                         $lookup: {
-                            from: schemaName.replace("Content__", ""),
+                            from: collection,
                             let: {
                                 id: "$_id"
                             },
@@ -768,21 +904,21 @@ class MongoAdapter implements StorageAdapter {
                                                     $ne: [ { $type: "$" + backwardsField.foreignFieldKey }, "array" ]
                                                 },
                                                 then: [],
-                                                else: "$" + backwardsField.foreignFieldKey,
+                                                else: "$" + foreignIdPath,
                                             }
                                         }
                                     }
                                 }] : [],
                                 {
                                     $match: {
+                                        // A soft-deleted record no longer references anything: it
+                                        // leaves the backwards list (and its count) like it leaves
+                                        // every list read. Records without the flag stay.
+                                        deleted: { $ne: true },
                                         $expr: {
                                             $and: [
                                                 backwardsField.multiple ? {$in: ["$$id", "$lookupField"]}
-                                                : {$eq: ["$$id", "$" + backwardsField.foreignFieldKey]},
-                                                // A soft-deleted record references nothing: it is neither listed nor
-                                                // matched by `$in` / `$exists` / a count. The `$eq` above still uses
-                                                // an index on the referencing field next to this condition.
-                                                {$ne: ["$deleted", true]},
+                                                    : {$eq: ["$$id", "$" + foreignIdPath]},
                                             ]
                                         }
                                     }
@@ -858,6 +994,22 @@ class MongoAdapter implements StorageAdapter {
         ]);
         
         return query;
+    }
+
+    /**
+     * The stored path of the referenced ids at `fieldKey` of a collection, for a backwards lookup:
+     * `<fieldKey>._objectId` when the field is a referenceMultiple or a list of them, the key itself
+     * for a plain reference (or a collection whose schema is not registered).
+     */
+    private _referenceIdPath(collectionName: string, fieldKey: string): string {
+        let schema: SchemaBase | undefined = this._schemas.get(collectionName);
+        let field: unknown;
+        for (const segment of fieldKey.split(".")) {
+            field = schema?.fields[segment];
+            schema = field instanceof FieldMultiple || !isOfType<IFieldWithSubFields>(field, "getSubSchema") ? undefined : field.getSubSchema();
+        }
+        const items = field instanceof FieldMultiple ? field.getSubSchema().fields.items : field;
+        return items instanceof FieldReferenceMultiple ? `${fieldKey}.${REFERENCE_MULTIPLE_ID_KEY}` : fieldKey;
     }
 
     /**
@@ -940,14 +1092,15 @@ class MongoAdapter implements StorageAdapter {
     /**
      * Reconciles the collection's herp indexes in the background (mongoIndexReconcile): missing ones
      * are built, changed ones rebuilt, ones nobody asks for dropped, failures go to the system log.
-     * A designer save that leaves the wanted set unchanged skips the round trips.
+     * A designer save that leaves the wanted set unchanged skips the round trips. The changes go to
+     * the console through `_indexChanges`, one line per action for all collections.
      */
     private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, wanted: Array<IWantedIndex>, store: StorageTarget): Promise<void> {
         const key = `${store}:${collectionName}`;
         const signature = JSON.stringify(wanted);
-        if (this._reconciledIndexes.get(key) === signature) return;
+        if (this._reconciledIndexes.get(key) === signature) { return; }
         try {
-            await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted);
+            this._indexChanges.add(collectionName, await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted));
             this._reconciledIndexes.set(key, signature);
         } catch (error) {
             consoleError(`MongoAdapter: index reconcile failed on "${collectionName}": ${(error as Error).message}`);
@@ -1117,7 +1270,7 @@ class MongoAdapter implements StorageAdapter {
         try {
             return await run();
         } catch (error) {
-            if (!isMissingTextIndex(error, query)) throw error;
+            if (!isMissingTextIndex(error, query)) { throw error; }
             SystemLogMessageService.getInstance().log({
                 message: `A $text filter on "${collectionName}" found nothing: the collection has no full-text index (its entity is searched through the search engine — use the free-text search q).`,
                 variant: "warning",
@@ -1140,7 +1293,7 @@ class MongoAdapter implements StorageAdapter {
         const filterValuesChanged: IValues = this._addMongoId(filter);
         // The value walk visits leaves only, and an empty set has none (see emptyInPaths).
         for (const path of emptyInPaths(filter.values.fields, ["fields"])) {
-            _.set(filterValuesChanged, path, []);
+            setInShapeOf(filterValuesChanged, path, [], filter.values);
         }
         const filterValues: IValues = {};
         if (filterValuesChanged.fields) {
@@ -1174,11 +1327,11 @@ class MongoAdapter implements StorageAdapter {
         };
 
         const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
-                {
-                    $count: "length",
-                }
-            ],
-            isDocumentCount: true,
+            {
+                $count: "length",
+            }
+        ],
+        isDocumentCount: true,
         });
 
         const mongooseResults: Array<{ length: number }> = await this._execTolerantOfMissingTextIndex(collectionName, fQuery, () => timed("db", () => query.exec()), []);
@@ -1227,14 +1380,25 @@ class MongoAdapter implements StorageAdapter {
      * @param {IValues} data
      * @memberof MongoAdapter
      */
-    public async updateDocumentById(collectionName: string, id: string, baseCollection: BaseCollection): Promise<IValues> {
+    public async updateDocumentById(collectionName: string, id: string, baseCollection: BaseCollection, options?: { expect?: IWriteExpectation }): Promise<IValues> {
         const selectedModel = this._models.get(collectionName);
         let dataToUpdate = this._addMongoId(baseCollection);
+        const mongoId = this._convertToMongoId(id);
+        // Optimistic concurrency: replace only while the record still holds the expected values
+        // (an absent key matches null, which also matches a missing field).
+        const expected: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(options?.expect ?? {})) {
+            expected[key] = value === undefined || value === null ? null : { $eq: value };
+        }
 
         const resultOfUpdate = await this._guardUnique(collectionName, () => timed("db", () =>
-            selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true })));
-        // No upsert: a missing record is replaced by nothing and answered like a read of it.
+            selectedModel.findOneAndReplace({ ...expected, _id: { $eq: mongoId } }, dataToUpdate, { overwrite: true, new: true })));
+        // No upsert: a missing record is replaced by nothing and answered like a read of it; an
+        // existing one that no longer matches the expectation lost a race.
         if (!resultOfUpdate) {
+            if (Object.keys(expected).length > 0 && await timed("db", () => selectedModel.exists({ _id: { $eq: mongoId } }))) {
+                throw new WriteConflictError({ collection: collectionName, id });
+            }
             throw this._notFound(collectionName, id);
         }
 

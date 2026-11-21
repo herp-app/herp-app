@@ -14,11 +14,20 @@ import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
 import { hidOf } from "../system/utils/helper.js";
-import { hidType } from "herp-types";
+import { contentTypeOf, hidType } from "herp-types";
 import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEntities.js";
 import EventLogResolver from "./EventLogResolver.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+
+/**
+ * @file The form collaboration resolver. It checks who may join, read and change a shared form
+ * room, and it lists the rooms of an entity and sends their events. A viewer of a guarded or
+ * unreadable record gets a private room. A room id names the form and, for a record, the record it
+ * edits. A hosted room, such as the room of a blob-based workflow task form, uses an id that its host
+ * owns. An app acting as a user never takes over the seat the user's own socket holds.
+ */
 
 /**
  * A HOSTED collaboration room: rooms whose id does not belong to a
@@ -121,7 +130,7 @@ class FormCollaborationResolver {
         const {collaborationId, user} = params;
         const roles = await user.getRoles();
 
-         // check join permission
+        // check join permission
         PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
 
         // Hosted rooms (blob-based forms): the host authorizes the joiner
@@ -130,7 +139,7 @@ class FormCollaborationResolver {
         // and editable to everyone the host lets in.
         const host = this._hosts.find((candidate) => candidate.matches(collaborationId));
         if (host) {
-            return this._getHostedCollaboration(host, collaborationId, user);
+            return this._refuseSeatTakeover(await this._getHostedCollaboration(host, collaborationId, user), user);
         }
 
         // The room's entity: an open room's own, otherwise its form's. The guard below decides by
@@ -189,7 +198,7 @@ class FormCollaborationResolver {
             const contentReadPermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
+                schema: contentTypeOf(roomBundle.name, roomEntity.name),
                 actions: ["read"]
             });
 
@@ -200,7 +209,7 @@ class FormCollaborationResolver {
             const contentUpdatePermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
+                schema: contentTypeOf(roomBundle.name, roomEntity.name),
                 actions: ["update"]
             });
             collaboration.setPermissionContentChange(contentUpdatePermission);
@@ -237,6 +246,18 @@ class FormCollaborationResolver {
             });
         }
 
+        return this._refuseSeatTakeover(collaboration, user);
+    }
+
+    /**
+     * A room seats its participants by user hid, so an app acting as the user (a delegated request)
+     * would sit in the seat the user's own socket holds — with that socket's uncapped rights. Such a
+     * request is refused; on its own it joins and leaves like any REST caller.
+     */
+    private _refuseSeatTakeover(collaboration: FormCollaboration, user: User): FormCollaboration {
+        if (user.actingApp !== undefined && collaboration.users.has(user._hid.toString())) {
+            throw new PermissionError(this.permissionJoin);
+        }
         return collaboration;
     }
 
@@ -245,7 +266,7 @@ class FormCollaborationResolver {
     /** Register a host for rooms without a registered Form (see
      *  {@link ICollaborationHost}). Idempotent per host instance. */
     public registerCollaborationHost(host: ICollaborationHost): void {
-        if (this._hosts.includes(host)) return;
+        if (this._hosts.includes(host)) { return; }
         this._hosts.push(host);
     }
 
@@ -350,7 +371,7 @@ class FormCollaborationResolver {
         const entity = await EntityService.getInstance().getEntities().data.find(e => e.name === entityName);
 
         const result = await FormCollaborationService.getInstance().getCollaborations();
-        const expectedPrefix = `__Content__${bundleName}__${entityName}.`;
+        const expectedPrefix = `__${contentTypeOf(bundleName, entityName)}.`;
 
         const candidates = result.filter(c => {
             if (c.entity.toString() === entity._hid.toString() && c.bundle.toString() === bundle._hid.toString()) {

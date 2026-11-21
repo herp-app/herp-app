@@ -1,4 +1,5 @@
 import type { IFieldMigrationDecision } from "herp-types";
+import { isHidOfType } from "herp-types";
 import LabelService from "../system/labels/LabelService.js";
 import type { IEntity, IEntityPopulated } from "../system/entities/Entity.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -10,6 +11,7 @@ import User from "../system/user/User.js";
 import _ from 'lodash';
 import EntitySchema from "../system/entities/EntitySchema.js";
 import { populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import Resolver from "../system/resolver/Resolver.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
@@ -17,13 +19,16 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { ENTITY_STRUCTURE_ACTIONS, userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 import { normalizePopulateLevel } from "../system/utils/query/QueryUtils.js";
 
 /**
  * @file Entity resolver: listing, reading, creating and updating entity configs, gated on the Entity
- * permission and, for reads, on a content right (read, create or update) on the entity itself. The
- * entity list populates one reference hop unless the caller names a populateLevel; it also returns
- * the entity schema for the admin forms.
+ * permission and, for reads, on a content right (read, create or update) on the entity itself.
+ * What a user reads, its `_label` included, goes through the user's read mask. The entity list
+ * populates one reference level unless the caller names a populateLevel. The default menu
+ * keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS). An update hands a
+ * description the designer cleared on to EntityService as null, so the yml loses it.
  */
 
 /**
@@ -101,8 +106,9 @@ class EntityResolver {
         sort?: IListSort;
         populate?: string | string[],
         populateLevel?: number; 
+        q?: string;
     }): Promise<IListResponse<Partial<IEntityPopulated>>> {
-        const { user, limit, skip, sort, populate } = args;
+        const { user, limit, skip, sort, populate, q } = args;
         // populateByLevel reads a missing or 0 maxLevel as "no limit", so level 0 skips it.
         const populateLevel = normalizePopulateLevel(args.populateLevel, DEFAULT_LIST_POPULATE_LEVEL);
 
@@ -121,7 +127,7 @@ class EntityResolver {
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
-        const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort});
+        const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort, q});
         // An entity config IS the field structure — gate the list on a content right
         // (read, create or update) on the entity itself, so a user only sees entities
         // they may work with.
@@ -132,20 +138,20 @@ class EntityResolver {
             // `[populateLevel ? ["bundle"] : []]` populated bundle into an object
             // when no populateLevel was given.
             const entityItemByLevel = (populateLevel > 0
-                ? await populateByLevel({data: item, exclude: [["bundle"]], maxLevel: populateLevel})
+                ? await populateByLevel({data: item, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, maxLevel: populateLevel})
                 : item.cloneValues()) as IEntityPopulated;
             const entityItemPath = populate ? await populateByPath({data: item, populate: Array.isArray(populate) ? populate : [populate]}) as IEntityPopulated : [];
             return _.merge(entityItemByLevel, entityItemPath);
         }));
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(entitiesList), accessibleEntities),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(entitiesList), accessibleEntities, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: entitiesList.length,
         };
     }
 
     public async getEntityByBundleByName(bundle: string, name: string, user: User): Promise<Partial<IEntityPopulated>> {
         const entityFilterSchema = FilterService.getInstance().getFilterSchema(new EntitySchema());
-        const bundleHid = bundle.startsWith("Bundle.") ? bundle.toString() : BundleService.getInstance().getBundleByName(bundle)._hid.toString();
+        const bundleHid = isHidOfType(bundle, "Bundle") ? bundle.toString() : BundleService.getInstance().getBundleByName(bundle)._hid.toString();
         const filter = entityFilterSchema.build({fields: { name: {$eq: name}, bundle: {$eq: bundleHid}}});
         const data = EntityService.getInstance().getEntities({filter});
 
@@ -177,10 +183,10 @@ class EntityResolver {
             if (!userHasEntityContentAccess(entity._hid, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user))) {
                 throw new PermissionError(permissionRead);
             }
-            output = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntityPopulated;
+            output = await populateByLevel({data: entity, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IEntityPopulated;
         }
 
-        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), entity) : undefined;
+        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), entity, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
 
@@ -229,9 +235,12 @@ class EntityResolver {
         
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const entityUpdateData = schemaUpdate.build(toUpdateWithPermission as IEntity, loadedEntity.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it.
+        const cleared = ConfigTypeRegistry.getInstance().clearedValues("entity", toUpdateWithPermission);
 
         // `decisions` is side-band data-migration context, not entity schema data.
-        const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values, 'form-designer', decisions);
+        const entityToReturn = await EntityService.getInstance().updateEntity(id, { ...entityUpdateData.values, ...cleared }, 'form-designer', decisions);
         
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);

@@ -2,18 +2,16 @@ import * as Path from 'path';
 import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
 import _ from 'lodash';
-import type { FileData } from '../../../adapters/FileAdapter.js';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
-import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
-import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } from './types.js';
+import type { ConfigOperationContext, BundleConfig } from './types.js';
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 
-
-export async function writeYaml(filePath: string, data: unknown): Promise<void> {
-    await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
-    await Fs.promises.writeFile(filePath, yaml.dump(data));
-}
+/**
+ * @file Shared helpers of the config migration writers, the ones several types use: the bundle
+ * lookup and the change detection the generic `ensure*` operations share. What only one type
+ * needs sits with that type (entities/entityFiles, fields/fieldFiles).
+ */
 
 
 export async function findBundleHid(ctx: ConfigOperationContext, bundleName: string): Promise<string> {
@@ -34,7 +32,7 @@ export async function ensureBundleExists(ctx: ConfigOperationContext, bundleName
         { type: 'bundle', name: bundleName },
     );
 
-    if (bundleFile) return bundleFile.data._hid;
+    if (bundleFile) { return bundleFile.data._hid; }
 
     const hid = bundleHid || generateNewId('Bundle').toString();
     const bundleData: BundleConfig = {
@@ -52,135 +50,6 @@ export async function ensureBundleExists(ctx: ConfigOperationContext, bundleName
     consoleLog(`Created bundle "${bundleName}"`);
 
     return hid;
-}
-
-
-export async function findEntity(ctx: ConfigOperationContext, entityName: string, bundleHid: string): Promise<FileData<EntityConfig> | null> {
-    return ctx.fileAdapter.findFile<EntityConfig>(
-        ctx.configurationsPath,
-        { type: 'entity', name: entityName, bundle: bundleHid },
-    );
-}
-
-
-export async function createEntityFile(
-    ctx: ConfigOperationContext,
-    name: string,
-    bundleName: string,
-    bundleHid: string,
-    label: string,
-    description?: string,
-    entityHid?: string,
-    /** The entity's remaining configuration keys, already filtered by the caller. */
-    extraValues?: Record<string, unknown>,
-): Promise<void> {
-    const hid = entityHid || generateNewId('Entity').toString();
-    const entityData: EntityConfig = {
-        _hid: hid,
-        type: 'entity',
-        bundle: bundleHid,
-        name,
-        label,
-        fields: {},
-    };
-    if (description) entityData.description = description;
-    for (const [key, value] of Object.entries(extraValues ?? {})) {
-        entityData[key] = value;
-    }
-
-    const dirPath = Path.join(ctx.configurationsPath, bundleName, pluralizeType('entity'));
-    await Fs.promises.mkdir(dirPath, { recursive: true });
-
-    const filePath = Path.join(dirPath, `${name}.entity.yml`);
-    await Fs.promises.writeFile(filePath, yaml.dump(entityData));
-    consoleLog(`Created entity "${name}" in bundle "${bundleName}"`);
-}
-
-
-export async function writeEntityBack(ctx: ConfigOperationContext, entityFile: FileData<EntityConfig>): Promise<void> {
-    await ctx.fileAdapter.writeFile(
-        entityFile.data,
-        entityFile.path,
-        entityFile.filename,
-        entityFile.fileFormat,
-        ['bundle', 'name', 'type'],
-    );
-}
-
-
-export async function ensureStandaloneField(
-    ctx: ConfigOperationContext,
-    fieldName: string,
-    fieldType: string,
-    bundleName: string,
-    bundleHid: string,
-    label: string,
-    params: IMigrationOperationParams,
-): Promise<void> {
-    const existingField = await ctx.fileAdapter.findFile<FieldConfig>(
-        ctx.configurationsPath,
-        { type: 'field', _hid: params._hid as string },
-    );
-
-    if (existingField) {
-        const data = existingField.data;
-        if (fieldType !== undefined) data.fieldType = fieldType;
-        if (label !== undefined) data.label = label;
-        if (params.optional !== undefined) data.optional = params.optional;
-        if (params.default !== undefined) data.defaultValue = params.default;
-        for (const [key, value] of Object.entries(params)) {
-            if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
-                data[key] = value;
-            }
-        }
-        await ctx.fileAdapter.writeFile(
-            data,
-            existingField.path,
-            existingField.filename,
-            existingField.fileFormat,
-            ['_hid', 'type'],
-        );
-        consoleLog(`Updated field "${fieldName}"`);
-        return;
-    }
-
-    // The hid missed, but the NAME may still be taken: the file below is written by name, and in a
-    // shared bundle a different field under the same name — the operator's, or another app's —
-    // would be silently replaced, leaving every entity that references the old hid dangling.
-    const collision = await ctx.fileAdapter.findFile<FieldConfig>(
-        ctx.configurationsPath,
-        { type: 'field', name: fieldName, bundle: bundleHid },
-    );
-    if (collision) {
-        throw new Error(
-            `Field "${fieldName}" already exists in bundle "${bundleName}" under a different id `
-            + `(${collision.data._hid} vs ${String(params._hid)}) — refusing to overwrite it`,
-        );
-    }
-
-    const fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
-    const fieldData: FieldConfig = {
-        _hid: fieldHid,
-        type: 'field',
-        fieldType,
-        bundle: bundleHid,
-        name: fieldName,
-        label,
-    };
-    if (params.optional !== undefined) fieldData.optional = params.optional;
-    if (params.default !== undefined) fieldData.defaultValue = params.default;
-    for (const [key, value] of Object.entries(params)) {
-        if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
-            fieldData[key] = value;
-        }
-    }
-
-    const fieldDir = Path.join(ctx.configurationsPath, bundleName, pluralizeType('field'));
-    await Fs.promises.mkdir(fieldDir, { recursive: true });
-
-    const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
-    await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
-    consoleLog(`Created standalone field "${fieldName}" in bundle "${bundleName}"`);
 }
 
 
@@ -219,9 +88,17 @@ export async function configChangeKind(
         identifiers,
     );
 
-    if (!existing) return 'create';
+    if (!existing) { return 'create'; }
 
-    const data = existing.data as Record<string, unknown>;
+    return storedChangeKind(existing.data as Record<string, unknown>, params, fields);
+}
+
+/**
+ * Whether the params would change a stored document, over the given keys: the comparison of
+ * {@link configChangeKind} for a caller that already holds the document, so it is not searched a
+ * second time.
+ */
+export function storedChangeKind(data: Readonly<Record<string, unknown>>, params: IMigrationOperationParams, fields: ReadonlyArray<string>): 'update' | 'unchanged' {
     for (const field of fields) {
         if (params[field] !== undefined && !_.isEqual(data[field], params[field])) {
             // A cleared value and an absent key mean the same thing: the writers delete the yml
@@ -243,58 +120,4 @@ function isClearedValue(value: unknown): boolean {
         || value === ''
         || (Array.isArray(value) && value.length === 0)
         || (_.isPlainObject(value) && Object.keys(value as object).length === 0);
-}
-
-
-export async function addFieldToEntity(
-    ctx: ConfigOperationContext,
-    entityFile: FileData<EntityConfig>,
-    fieldName: string,
-    fieldType: string,
-    bundleName: string,
-    bundleHid: string,
-    label: string,
-    params: IMigrationOperationParams,
-): Promise<void> {
-    const existingField = await ctx.fileAdapter.findFile<FieldConfig>(
-        ctx.configurationsPath,
-        { type: 'field', name: fieldName, bundle: bundleHid },
-    );
-
-    let fieldHid: string;
-
-    if (existingField) {
-        fieldHid = existingField.data._hid;
-    } else {
-        fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
-
-        const fieldData: FieldConfig = {
-            _hid: fieldHid,
-            type: 'field',
-            fieldType,
-            bundle: bundleHid,
-            name: fieldName,
-            label,
-        };
-        if (params.optional !== undefined) fieldData.optional = params.optional;
-        if (params.default !== undefined) fieldData.defaultValue = params.default;
-        for (const [key, value] of Object.entries(params)) {
-            if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
-                fieldData[key] = value;
-            }
-        }
-
-        const fieldDir = Path.join(ctx.configurationsPath, bundleName, pluralizeType('field'));
-        await Fs.promises.mkdir(fieldDir, { recursive: true });
-
-        const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
-        await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
-    }
-
-    const entityData = entityFile.data;
-    if (!entityData.fields) entityData.fields = {};
-    entityData.fields[fieldName] = fieldHid;
-    await writeEntityBack(ctx, entityFile);
-
-    consoleLog(`Added field "${fieldName}" (${fieldType}) to entity "${entityData.name}"`);
 }

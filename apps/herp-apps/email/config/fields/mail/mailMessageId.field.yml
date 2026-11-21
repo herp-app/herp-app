@@ -1,0 +1,9 @@
+_hid: Field__string.6adbdc471144a314e40bcc61
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailMessageId
+label: Message-ID
+description: The mail's Message-ID header; a reply names it in In-Reply-To and References.
+optional: true
+index: true

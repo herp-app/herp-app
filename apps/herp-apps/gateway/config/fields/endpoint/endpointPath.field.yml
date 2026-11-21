@@ -1,0 +1,9 @@
+_hid: Field__string.6af32108c2cfa2b167c8f589
+type: field
+fieldType: string
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointPath
+label: Path
+optional: false
+options: {}
+description: "The path after the api's prefix, e.g. orders for /<prefix>/orders: lowercase letters, digits and hyphens, unique among the endpoints"

@@ -1,0 +1,29 @@
+/**
+ * @file The gaps of layout regions and slots, one class per gap size. They mirror `GAP_MAP` in
+ * LayoutUtils (MUI spacing unit 8px: none 0, xs 4px, sm 8px, md 16px, lg 24px, xl 32px). Read them
+ * through `gapClassOf`, which takes `sm` for an unset gap.
+ */
+
+.none {
+    gap: 0;
+}
+
+.xs {
+    gap: var(--herp-space-0-5);
+}
+
+.sm {
+    gap: var(--herp-space-1);
+}
+
+.md {
+    gap: var(--herp-space-2);
+}
+
+.lg {
+    gap: var(--herp-space-3);
+}
+
+.xl {
+    gap: var(--herp-space-4);
+}

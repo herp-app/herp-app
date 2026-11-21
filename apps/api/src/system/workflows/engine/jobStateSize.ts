@@ -63,7 +63,7 @@ const MARKER_BYTES = 64;
 
 /** BSON bytes a value takes as a field value (0 for undefined; unmeasurable values count 0). */
 export function bsonSize(value: unknown): number {
-    if (value === undefined) return 0;
+    if (value === undefined) { return 0; }
     try {
         // A one-key wrapper document: 4 length bytes and the terminator are not the value's.
         return calculateObjectSize({ v: value }) - 5;
@@ -73,8 +73,8 @@ export function bsonSize(value: unknown): number {
 }
 
 export function formatBytes(bytes: number): string {
-    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes >= 1024 * 1024) { return `${(bytes / (1024 * 1024)).toFixed(1)} MB`; }
+    if (bytes >= 1024) { return `${(bytes / 1024).toFixed(1)} KB`; }
     return `${bytes} B`;
 }
 
@@ -84,14 +84,14 @@ interface IShrunk {
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-    if (value === null || typeof value !== "object") return false;
+    if (value === null || typeof value !== "object") { return false; }
     const prototype: unknown = Object.getPrototypeOf(value);
     return prototype === Object.prototype || prototype === null;
 }
 
 function kindOf(value: unknown): string {
-    if (Array.isArray(value)) return `array of ${value.length} items`;
-    if (isPlainObject(value)) return `object with ${Object.keys(value).length} fields`;
+    if (Array.isArray(value)) { return `array of ${value.length} items`; }
+    if (isPlainObject(value)) { return `object with ${Object.keys(value).length} fields`; }
     return typeof value;
 }
 
@@ -107,7 +107,7 @@ function keyBytes(key: string): number {
 
 function shrinkString(value: string, budget: number, size: number): IShrunk {
     const keep = Math.max(0, budget - MARKER_RESERVE_BYTES);
-    if (keep === 0) return marker(value, size);
+    if (keep === 0) { return marker(value, size); }
     // Cut by bytes, not characters: multi-byte text must not overrun the budget.
     const head = Buffer.from(value.slice(0, keep), "utf8").subarray(0, keep).toString("utf8");
     const text = `${head}… [truncated: string of ${formatBytes(size)}]`;
@@ -133,8 +133,8 @@ function shrinkArray(value: unknown[], budget: number, size: number): IShrunk {
         }
         break;
     }
-    if (out.length === 0 && value.length > 0) return marker(value, size);
-    if (index < value.length) out.push(`[omitted: ${value.length - index} more items]`);
+    if (out.length === 0 && value.length > 0) { return marker(value, size); }
+    if (index < value.length) { out.push(`[omitted: ${value.length - index} more items]`); }
     return { value: out, size: bsonSize(out) };
 }
 
@@ -172,17 +172,17 @@ function shrinkObject(value: Record<string, unknown>, budget: number): IShrunk {
     });
     const out: Record<string, unknown> = {};
     for (const { key } of entries) {
-        if (kept.has(key)) out[key] = kept.get(key);
+        if (kept.has(key)) { out[key] = kept.get(key); }
     }
-    if (unlisted > 0) out[OMITTED_KEY] = `${unlisted} more fields, ${formatBytes(unlistedBytes)}`;
+    if (unlisted > 0) { out[OMITTED_KEY] = `${unlisted} more fields, ${formatBytes(unlistedBytes)}`; }
     return { value: out, size: bsonSize(out) };
 }
 
 function shrinkValue(value: unknown, budget: number, size: number = bsonSize(value)): IShrunk {
-    if (size <= budget) return { value, size };
-    if (Array.isArray(value)) return shrinkArray(value, budget, size);
-    if (isPlainObject(value)) return shrinkObject(value, budget);
-    if (typeof value === "string") return shrinkString(value, budget, size);
+    if (size <= budget) { return { value, size }; }
+    if (Array.isArray(value)) { return shrinkArray(value, budget, size); }
+    if (isPlainObject(value)) { return shrinkObject(value, budget); }
+    if (typeof value === "string") { return shrinkString(value, budget, size); }
     return marker(value, size);
 }
 
@@ -190,7 +190,7 @@ function shrinkValue(value: unknown, budget: number, size: number = bsonSize(val
  *  result is always a record: the top level is descended into, never replaced by a marker. */
 export function shrinkRecord(record: Record<string, unknown>, budget: number): { value: Record<string, unknown>; size: number } {
     const size = bsonSize(record);
-    if (size <= budget) return { value: record, size };
+    if (size <= budget) { return { value: record, size }; }
     const shrunk = shrinkObject(record, budget);
     return { value: shrunk.value as Record<string, unknown>, size: shrunk.size };
 }
@@ -212,7 +212,7 @@ export class TraceSnapshotBudget {
         let spent = 0;
         for (const run of runs) {
             spent += bsonSize(run.inputs) + bsonSize(run.outputs);
-            for (const entry of run.logs) spent += bsonSize(entry.message);
+            for (const entry of run.logs) { spent += bsonSize(entry.message); }
         }
         return new TraceSnapshotBudget(spent);
     }
@@ -263,9 +263,9 @@ function compactText(text: string): string {
 export function compactJobState(context: IJobContext, nodeRuns: INodeRun[], note: string): { context: IJobContext; nodeRuns: INodeRun[] } {
     const runs = nodeRuns.map((run): INodeRun => {
         const compact: INodeRun = { ...run, logs: run.logs.map(entry => ({ ...entry, message: compactText(entry.message) })) };
-        if (run.error !== undefined) compact.error = compactText(run.error);
-        if (run.inputs !== undefined) compact.inputs = shrinkRecord(run.inputs, COMPACT_SNAPSHOT_BYTES).value;
-        if (run.outputs !== undefined) compact.outputs = shrinkRecord(run.outputs, COMPACT_SNAPSHOT_BYTES).value;
+        if (run.error !== undefined) { compact.error = compactText(run.error); }
+        if (run.inputs !== undefined) { compact.inputs = shrinkRecord(run.inputs, COMPACT_SNAPSHOT_BYTES).value; }
+        if (run.outputs !== undefined) { compact.outputs = shrinkRecord(run.outputs, COMPACT_SNAPSHOT_BYTES).value; }
         return compact;
     });
     runs.at(-1)?.logs.push({ level: "warning", message: note, at: new Date() });
@@ -273,7 +273,7 @@ export function compactJobState(context: IJobContext, nodeRuns: INodeRun[], note
     const nodeIds = Object.keys(context.nodes);
     const perNode = COMPACT_NODES_BYTES / Math.max(1, nodeIds.length);
     const nodes: Record<string, Record<string, unknown>> = {};
-    for (const id of nodeIds) nodes[id] = shrinkRecord(context.nodes[id], perNode).value;
+    for (const id of nodeIds) { nodes[id] = shrinkRecord(context.nodes[id], perNode).value; }
 
     return {
         context: {
@@ -295,8 +295,8 @@ export function describeJobStateSize(context: IJobContext, nodeRuns: INodeRun[],
         ...Object.entries(context.nodes).map(([id, outputs]) => ({ label: `context nodes.${id}`, size: bsonSize(outputs) })),
     ];
     const traceByNode = new Map<string, number>();
-    for (const run of nodeRuns) traceByNode.set(run.nodeId, (traceByNode.get(run.nodeId) ?? 0) + bsonSize(run));
-    for (const [id, size] of traceByNode) parts.push({ label: `trace of ${id}`, size });
+    for (const run of nodeRuns) { traceByNode.set(run.nodeId, (traceByNode.get(run.nodeId) ?? 0) + bsonSize(run)); }
+    for (const [id, size] of traceByNode) { parts.push({ label: `trace of ${id}`, size }); }
 
     const total = parts.reduce((sum, part) => sum + part.size, 0);
     const largest = parts.sort((a, b) => b.size - a.size).slice(0, top)
@@ -322,10 +322,10 @@ function errorParts(error: unknown): IErrorParts | undefined {
  *  (BSONError, and the RangeError its serializer raises when the buffer overflows). */
 export function isDocumentTooLargeError(error: unknown): boolean {
     const parts = errorParts(error);
-    if (!parts) return false;
+    if (!parts) { return false; }
     const { name, message, code, codeName } = parts;
-    if (code === 10334 || code === 17419 || code === 17420 || codeName === "BSONObjectTooLarge") return true;
-    if (name === "RangeError" && code === "ERR_OUT_OF_RANGE") return true;
+    if (code === 10334 || code === 17419 || code === 17420 || codeName === "BSONObjectTooLarge") { return true; }
+    if (name === "RangeError" && code === "ERR_OUT_OF_RANGE") { return true; }
     return typeof message === "string"
         && /BSONObj size|larger than the maximum|document is too large|too large to (store|serialize)/i.test(message);
 }

@@ -1,33 +1,29 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { MultipartFile, MultipartValue } from "@fastify/multipart";
+import type { MultipartFile } from "@fastify/multipart";
 import type { IValues } from "../../../system/fields/BaseCollection.js";
 import type { IBlobRange } from "../../../system/blobs/BlobStorageAdapter.js";
 import AssetResolver from "../../../resolvers/AssetResolver.js";
 import { BlobNotFoundError } from "../../../system/blobs/BlobStorageAdapter.js";
 import DataError from "../../../system/systemLogMessages/DataError.js";
+import { fieldValue, requireFile } from "../general/multipart.js";
+import { setFileSafetyHeaders } from "../general/fileHeaders.js";
 
-/** Read a text field off a multipart request ({@link MultipartFile.fields}). */
-function fieldValue(file: MultipartFile, name: string): string | undefined {
-    const field = file.fields[name] as MultipartValue<string> | undefined;
-    return field && "value" in field ? String(field.value) : undefined;
-}
+/**
+ * @file REST routes of assets: multipart upload, blob and preview streaming with ranges and
+ * conditional requests, version downloads, byte replacement and meta updates, all through
+ * AssetResolver. The multipart helpers live in general/multipart.ts; every route that streams
+ * bytes sets its type and safety headers through general/fileHeaders.ts (one well-formed type,
+ * no sniffing, everything but a PDF sandboxed) — on a 304 too.
+ */
 
 function parseMeta(file: MultipartFile): IValues | undefined {
     const raw = fieldValue(file, "meta");
-    if (!raw) return undefined;
+    if (!raw) { return undefined; }
     try {
         return JSON.parse(raw) as IValues;
     } catch {
         throw new DataError({ message: "Invalid meta JSON on upload", readableOnUi: true, variant: "warning" });
     }
-}
-
-async function requireFile(request: FastifyRequest): Promise<MultipartFile> {
-    const file = await request.file();
-    if (!file) {
-        throw new DataError({ message: "Multipart upload requires a file part", readableOnUi: true, variant: "warning" });
-    }
-    return file;
 }
 
 /**
@@ -36,18 +32,18 @@ async function requireFile(request: FastifyRequest): Promise<MultipartFile> {
  * null for a syntactically valid but unsatisfiable range (→ 416).
  */
 function parseRange(header: string | undefined, size: number): IBlobRange | undefined | null {
-    if (!header) return undefined;
+    if (!header) { return undefined; }
     const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-    if (!match || (match[1] === "" && match[2] === "")) return undefined;
+    if (!match || (match[1] === "" && match[2] === "")) { return undefined; }
     if (match[1] === "") {
         // Suffix form: last N bytes.
         const suffix = Number(match[2]);
-        if (suffix === 0) return null;
+        if (suffix === 0) { return null; }
         return { start: Math.max(0, size - suffix), end: size - 1 };
     }
     const start = Number(match[1]);
     const end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
-    if (start >= size || start > end) return null;
+    if (start >= size || start > end) { return null; }
     return { start, end };
 }
 
@@ -59,7 +55,9 @@ function parseRange(header: string | undefined, size: number): IBlobRange | unde
  * Returns true when the caller's copy is current and the 304 was sent.
  */
 function sendNotModifiedIfCurrent(request: FastifyRequest, reply: FastifyReply, key: string): boolean {
-    const etag = `"${key}"`;
+    // The prefix names the header set: a copy a browser kept from before the file safety headers
+    // no longer matches, so it is fetched once more with them.
+    const etag = `"s1-${key}"`;
     reply.header("etag", etag);
     reply.header("cache-control", "private, no-cache");
     const ifNoneMatch = request.headers["if-none-match"];
@@ -78,6 +76,7 @@ async function sendBlob(request: FastifyRequest<{ Params: { id: string } }>, rep
     // real size, and a current copy needs no stream at all.
     const { blob, filename, stat } = await asset.getBlobInfo({ user: request.User, id: request.params.id, tenant: request.tenant });
 
+    setFileSafetyHeaders(reply, blob.mimeType);
     if (sendNotModifiedIfCurrent(request, reply, blob.key)) {
         return reply;
     }
@@ -90,7 +89,6 @@ async function sendBlob(request: FastifyRequest<{ Params: { id: string } }>, rep
     const { stream } = await asset.getBlobStream({ user: request.User, id: request.params.id, range: range ?? undefined, tenant: request.tenant });
 
     reply.header("accept-ranges", "bytes");
-    reply.header("content-type", blob.mimeType || "application/octet-stream");
     reply.header("content-disposition", `inline; filename="${encodeURIComponent(filename)}"`);
     if (range) {
         reply.status(206);
@@ -114,7 +112,7 @@ async function sendVersionBlob(request: FastifyRequest<{ Params: { id: string; v
         versionId: request.params.versionId,
         tenant: request.tenant,
     });
-    reply.header("content-type", blob.mimeType || "application/octet-stream");
+    setFileSafetyHeaders(reply, blob.mimeType);
     reply.header("content-disposition", `attachment; filename="${encodeURIComponent(filename)}"`);
     // See sendBlob: return the reply after send() so the stream isn't truncated.
     return reply.send(stream);
@@ -253,11 +251,11 @@ export function routeAssets(fastify: FastifyInstance) {
             if (!preview) {
                 return reply.status(404).send({ message: "No preview available" });
             }
+            setFileSafetyHeaders(reply, preview.mimeType);
             if (sendNotModifiedIfCurrent(request, reply, preview.key)) {
                 preview.stream.destroy();
                 return reply;
             }
-            reply.header("content-type", preview.mimeType);
             return reply.status(200).send(preview.stream);
         }
     });

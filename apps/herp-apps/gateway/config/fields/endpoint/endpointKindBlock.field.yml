@@ -1,0 +1,48 @@
+# The endpoint's kind is the block's choice: one alternative per kind, each holding only that
+# kind's settings. A record stores { _hid, <kind>: <settings> }; readers take the one key that does
+# not start with "_". A data endpoint's input fields are fields of its target entity (picked from
+# it); an action's are free keys of the workflow's trigger data, so each kind has its own list.
+---
+_hid: Field__block.6af32109cfed6d696e6ef43c
+type: field
+fieldType: block
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointKindBlock
+label: Kind
+optional: false
+fields:
+  data: Field__document.6af32109727be5946823384f
+  action: Field__document.6af321095e19f38816e34da6
+description: Data of the target entity, or an action that starts a workflow
+
+---
+_hid: Field__document.6af32109727be5946823384f
+type: field
+fieldType: document
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointData
+label: Data
+optional: false
+fields:
+  operations: Field__multiple.6af3210a26fcd8139f2941dc
+  outputFields: Field__multiple.6af3210aed10f0925023daea
+  inputFields: Field__multiple.6af3210aae1c86851c63ed9a
+  filterFields: Field__multiple.6af3210be2f5cd822aed9554
+  filter: Field__filter.6af425fa65da0f2a50acada0
+  resultLimit: Field__number.6af3210b3dc444a8708eb0b7
+  sort: Field__document.6af3210b63c7e37b374addda
+description: "Records of the target entity: GET /<path> lists, GET /<path>/<hid> reads one, POST /<path> creates, PATCH /<path>/<hid> changes"
+
+---
+_hid: Field__document.6af321095e19f38816e34da6
+type: field
+fieldType: document
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointAction
+label: Action
+optional: false
+fields:
+  workflow: Field__reference.6af3210c7010e3e3e286ae78
+  trigger: Field__string.6af3210caa736b5162f99e15
+  inputFields: Field__multiple.6af425fabac89fb371a43629
+description: "POST /<path> starts the workflow through its manual trigger with the request body as data and answers 202 with the job id"

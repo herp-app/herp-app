@@ -1,0 +1,46 @@
+# One mail, sent or received: its headers (Reply-To among them), its own text, where it lives on the
+# mail server, its status and the records it is about. Written by the app, without versions.
+_hid: Entity.6adbdc448db31f21662735a5
+type: entity
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mail
+label: Mail
+description: One e-mail, sent or received, with its headers, body and attachments
+disableVersion: true
+defaultReferenceLabel: '{{context(referencedContent:/mailSubject;defaultValue:-)}}'
+defaultMenu: Menu.6adbdc57ef565e9e20581fdd
+defaultDisplay: Display.6adbdc4f9d71afc88d6c3347
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  mailMessageId: Field__string.6adbdc471144a314e40bcc61
+  mailInReplyTo: Field__string.6adbdc48d420653ff4c5039b
+  mailReferences: Field__multiple.6adbdc480ab6cbcc923b3b26
+  mailFrom: Field__string.6adbdc48524f9e004b899e07
+  mailFromName: Field__string.6adbdc48c1826f523a120b76
+  mailReplyTo: Field__multiple.6ae9e940e1b029567866b342
+  mailTo: Field__multiple.6adbdc49f6717cd50d83eadf
+  mailCc: Field__multiple.6adbdc494cbb33ba04adfb86
+  mailBcc: Field__multiple.6adbdc4a37316e9912854a46
+  mailSubject: Field__string.6adbdc4a3b356720712f2929
+  mailDate: Field__date.6adbdc4a00c9b812d3357343
+  mailDirection: Field__enumeration.6adbdc4a3d16aa773f28b5b3
+  mailMailbox: Field__reference.6adbdc4b446d9f1181fe2fd7
+  mailText: Field__string.6adbdc4b003cf857e48cde79
+  mailHtml: Field__string.6adbdc4bdc7699cb9b0f2f3d
+  mailAttachments: Field__multiple.6adbdc4ba0ca02bd9997b2c1
+  mailParent: Field__reference.6adbdc4c2253418b0005ccae
+  mailThread: Field__reference.6adbdc4cc972f1db0cf21180
+  mailAssignment: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
+  mailStatus: Field__enumeration.6adbdc4c0335f279f97724e9
+  mailSendResult: Field__string.6adbdc4d378617937ed25883
+  mailAttachmentNames: Field__string.6ae1b2464dc6cac9574e04f9
+  mailImapFolder: Field__string.6ae1b245c540b1a539f3ce29
+  mailImapUidValidity: Field__string.6ae1b2455fc1dc7826b607ac
+  mailImapUid: Field__number.6ae1b245a091894e74729a00
+  mailImapKey: Field__string.6ae1b245cc9908b5eb691b2b
+  mailLinks: Field__multiple.6ae2df16481005f5936749f5
+  mailTags: Field__multiple.6af576902dff8fa646c810e7

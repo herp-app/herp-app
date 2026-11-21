@@ -39,7 +39,7 @@ export class EndWorkflowNode extends WorkflowNodeType {
     public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
         // Top-level only: terminating from inside a loop container would need
         // terminate propagation through the subgraph runner.
-        if (!node.parent) return;
+        if (!node.parent) { return; }
         throw new Error(`Workflow "${workflow.name}": End node "${node.id}" cannot be placed inside `
             + `container "${node.parent}" — terminating from a loop body is not supported`);
     }

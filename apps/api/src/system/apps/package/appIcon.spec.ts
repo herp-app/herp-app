@@ -11,12 +11,13 @@ import ThumbnailService from '../../assets/ThumbnailService.js';
 import ContentService from '../../content/ContentService.js';
 import UserService from '../../user/UserService.js';
 import Resolver from '../../resolver/Resolver.js';
-import { discardIconAsset, storeAppIcon, syncAppUserAvatar } from './appIcon.js';
+import { discardIconAsset, findIconAsset, iconAssetToReuse, removeRecordedIcon, storeAppIcon, syncAppUserAvatar } from './appIcon.js';
 
 /**
  * @file Unit tests of the app icon helpers: replacing, discarding and pointing the app user's
  * avatar at an icon asset each drop the record the Resolver may have cached — these writes go past
- * the content events that would invalidate it.
+ * the content events that would invalidate it. A reference counts only when its asset is on this
+ * instance and not deleted, and removing an icon whose asset is gone still clears the avatar.
  */
 
 describe('app icon', () => {
@@ -63,6 +64,59 @@ describe('app icon', () => {
         await discardIconAsset(ICON_HID);
 
         expect(invalidate).toHaveBeenCalledWith(ICON_HID);
+    });
+
+    it('finds only an asset that is on this instance and not deleted', async () => {
+        const GONE = 'Content__system__assets.5e46457051e6aab371ec8881';
+        const DELETED = 'Content__system__assets.5e46457051e6aab371ec8882';
+        jest.spyOn(ContentService.getInstance(), 'getByHerpId').mockImplementation(async (hid) => {
+            if (hid.toString() === GONE) {
+                throw new Error('not found');
+            }
+            return record(hid.toString(), { deleted: hid.toString() === DELETED ? true : undefined });
+        });
+
+        expect(await findIconAsset(undefined)).toBeUndefined();
+        expect(await findIconAsset(GONE)).toBeUndefined();
+        expect(await findIconAsset(DELETED)).toBeUndefined();
+        expect((await findIconAsset(ICON_HID))?.values._hid).toBe(ICON_HID);
+    });
+
+    // The asset on the record comes first. When it is not here, the avatar of the app user is
+    // taken, but only an asset the app user created itself.
+    it('reuses the recorded asset, or else the avatar asset the app user created', async () => {
+        const AVATAR = 'Content__system__assets.5e46457051e6aab371ec8883';
+        const here = new Map<string, Record<string, unknown>>([[AVATAR, { createdBy: CREATOR }]]);
+        jest.spyOn(ContentService.getInstance(), 'getByHerpId').mockImplementation(async (hid) => {
+            const values = here.get(hid.toString());
+            if (!values) {
+                throw new Error('not found');
+            }
+            return record(hid.toString(), values);
+        });
+
+        expect(await iconAssetToReuse(ICON_HID, CREATOR, AVATAR)).toBe(AVATAR);
+        expect(await iconAssetToReuse(ICON_HID, CREATOR, undefined)).toBeUndefined();
+        here.set(AVATAR, { createdBy: 'Content__system__users.5e46457051e6aab371ec7777' });
+        expect(await iconAssetToReuse(ICON_HID, CREATOR, AVATAR)).toBeUndefined();
+        here.set(ICON_HID, {});
+        expect(await iconAssetToReuse(ICON_HID, CREATOR, AVATAR)).toBe(ICON_HID);
+    });
+
+    // An asset of another instance cannot be deleted here. That must not keep the reference alive.
+    it('clears the avatar of the app user when the icon asset to remove is not on this instance', async () => {
+        const user = test.createUser({ ...ContentGenerator.users.user(), email: 'shipping@herp.app', avatar: ICON_HID });
+        jest.spyOn(UserService.getInstance(), 'getUserByEmail').mockResolvedValue(user);
+        jest.spyOn(ContentService.getInstance(), 'getContentSchemaByName').mockReturnValue(passThroughSchema);
+        jest.spyOn(ContentService.getInstance(), 'getByHerpId').mockRejectedValue(new Error('not found'));
+        const remove = jest.spyOn(ContentService.getInstance(), 'deleteByNameAndId').mockRejectedValue(new Error('not found'));
+        const update = jest.spyOn(ContentService.getInstance(), 'update').mockImplementation(async (_id: string, content: Content) => content);
+
+        await expect(removeRecordedIcon('shipping@herp.app', ICON_HID)).resolves.toBeUndefined();
+
+        expect(remove).not.toHaveBeenCalled();
+        expect(update).toHaveBeenCalledTimes(1);
+        expect((update.mock.calls[0][1] as unknown as { values: { avatar?: unknown } }).values.avatar).toBeNull();
     });
 
     it('drops the cached app user when its avatar changes', async () => {

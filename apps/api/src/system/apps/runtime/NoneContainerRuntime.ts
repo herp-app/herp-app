@@ -1,7 +1,14 @@
 import type { IAppFile } from "herp-types/app";
-import type { ContainerInfo, ContainerSpec, IContainerRuntime, RemoteDigest } from "./ContainerRuntime.js";
+import type { IAppLogLine } from "herp-types";
+import type { ContainerInfo, ContainerSpec, IContainerLogsOptions, IContainerRuntime, IReadFilesOptions, RemoteDigest } from "./ContainerRuntime.js";
 import type { IContainerCloneOverrides } from "./containerClone.js";
 import AppError from "../AppError.js";
+
+/**
+ * @file The container runtime that manages no containers. Questions about an image get an empty
+ * answer, every operation fails with runtimeUnavailable, reading a container log and creating or
+ * removing a network too.
+ */
 
 /**
  * The default runtime when container management is disabled (`containerRuntime.provider = "none"`).
@@ -33,11 +40,16 @@ export default class NoneContainerRuntime implements IContainerRuntime {
         return [];
     }
 
+    /** Asking about an image is harmless. There is nothing to run it with, and no answer to give. */
+    public async imageId(_image: string): Promise<string | undefined> {
+        return undefined;
+    }
+
     public async remoteDigest(_image: string): Promise<RemoteDigest> {
         return this._disabled();
     }
 
-    public async readFiles(_image: string, _paths: Array<string>): Promise<Map<string, Array<IAppFile>>> {
+    public async readFiles(_image: string, _paths: Array<string>, _options?: IReadFilesOptions): Promise<Map<string, Array<IAppFile>>> {
         return this._disabled();
     }
 
@@ -67,5 +79,17 @@ export default class NoneContainerRuntime implements IContainerRuntime {
 
     public async inspect(_containerId: string): Promise<ContainerInfo> {
         return this._disabled();
+    }
+
+    public async logs(_containerId: string, _options?: IContainerLogsOptions): Promise<Array<IAppLogLine>> {
+        return this._disabled();
+    }
+
+    public async ensureNetwork(_name: string, _labels?: Record<string, string>): Promise<void> {
+        this._disabled();
+    }
+
+    public async removeNetwork(_name: string): Promise<void> {
+        this._disabled();
     }
 }

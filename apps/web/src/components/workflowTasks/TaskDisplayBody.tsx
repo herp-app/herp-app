@@ -1,4 +1,5 @@
 import type { IDisplay, IEntity } from "herp-types";
+import { parseContentHid } from "herp-types";
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, CircularProgress } from "@mui/material";
@@ -9,7 +10,7 @@ import RecordContextPublisher from "../records/RecordContextPublisher";
 import T, { useT } from "../translation/Translation";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
-import { contentEntityRef, resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
+import { resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
 import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 
 /**
@@ -39,9 +40,10 @@ type Props = {
 export default function TaskDisplayBody({ contentHid, displayHid, onSettled }: Props) {
     const t = useT();
     const queryClient = useQueryClient();
-    const ref = useMemo(() => contentEntityRef(contentHid), [contentHid]);
+    // String() makes an id that is no string give no ref instead of an error.
+    const ref = useMemo(() => parseContentHid(String(contentHid)), [contentHid]);
     // Quiet on 403: the body says in place that the display could not be loaded.
-    const { data: entity, error: entityError } = useConfiguration<IEntity>(ref ? `/entities/${ref.bundle}/${ref.entityName}` : undefined, QUIET_FORBIDDEN);
+    const { data: entity, error: entityError } = useConfiguration<IEntity>(ref ? `/entities/${ref.bundle}/${ref.entity}` : undefined, QUIET_FORBIDDEN);
 
     // Without an explicit display: the entity's default, else its first registered display.
     const { data: resolvedDisplayHid, isFetched: displayResolved } = useQuery<string | null>({
@@ -90,7 +92,7 @@ export default function TaskDisplayBody({ contentHid, displayHid, onSettled }: P
                     schema={display.entity.fields}
                     values={values}
                     layouts={display.layouts}
-                    display={{ _hid: "", fieldDesign: display.defaultFieldDesign }}
+                    defaultLabelPlacement={display.defaultLabelPlacement}
                 />
             </DataContextProvider>
         )}

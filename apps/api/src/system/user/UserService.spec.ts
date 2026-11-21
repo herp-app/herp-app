@@ -3,6 +3,7 @@ import Bcrypt from "bcryptjs";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import nconf from "nconf";
+import { DEFAULT_USER_ROLE_HID } from "herp-types";
 import MongoAdapter from "../../adapters/MongoAdapter.js";
 import * as Configs from "../../serverconfig/index.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
@@ -19,7 +20,9 @@ import userDevicesLoggedInSystemConfiguration from "./UserDevicesLoggedInSystemC
 
 /**
  * @file Unit tests of UserService: user and role handling (an app role's new permissions reach the
- * Resolver cache the roles are read through), revoking an app user's access, the pairing-token
+ * Resolver cache the roles are read through; the default user role is created under its fixed hid,
+ * found by it or by type and title, and gets permissions added without losing one), revoking an app user's access, the api key an app
+ * holds (which the core signs its calls to the app with), the pairing-token
  * lifecycle, refresh-token verification (revocation, deleted users, transient errors) and paired
  * phone sessions with their configurable `sessionDays`.
  */
@@ -63,7 +66,7 @@ describe("User App Tests", () => {
             email: "me@example.com",
             password: "$2a$08$VvBZAsxInbLN48fWVIvBh.Of0CGtqKaGTHcgICj.LAp01xpbN7NkO",
             language: "en",
-            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"] ,
+            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"],
             ...systemFieldsValues,
         }));
 
@@ -99,7 +102,7 @@ describe("User App Tests", () => {
             email: "me@example.com",
             password: "$2a$08$VvBZAsxInbLN48fWVIvBh.Of0CGtqKaGTHcgICj.LAp01xpbN7NkO",
             language: "en",
-            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"] ,
+            roles: [ "Content__system__roles.5e46457051e6aab371ec6667"],
             ...systemFieldsValues,
         }]));
 
@@ -295,6 +298,65 @@ describe("User App Tests", () => {
     });
 
 
+    // The core signs its calls to an app with the key the app holds: the newest live key of the
+    // app's own user. The key id is the hex the install handed over.
+    describe('getAppApiKey', () => {
+        const USER_HID = 'Content__system__users.5e46457051e6aab371ec1111';
+        const OLD_KEY = 'Content__system__userApiKeys.5e46457051e6aab371ec4444';
+        const NEW_KEY = 'Content__system__userApiKeys.5e46457051e6aab371ec5555';
+        const GONE_KEY = 'Content__system__userApiKeys.5e46457051e6aab371ec7777';
+
+        const appUser = (userType: Array<string> = ['app']) => ({
+            _hid: USER_HID,
+            email: 'shipping@herp.app',
+            username: 'shipping',
+            realName: 'shipping',
+            language: 'en',
+            userType,
+            roles: [],
+            ...systemFieldsValues,
+        });
+
+        const mockCollections = (users: Array<Record<string, unknown>>, keys: Array<Record<string, unknown>>) => {
+            test.mocks.MongoAdapter.findDocuments.mockImplementation(
+                async (collection: string) => collection === 'system__users' ? users : keys,
+            );
+        };
+
+        it('answers the newest live key of the app user, with its hex id and its secret', async () => {
+            mockCollections([appUser()], [
+                { _hid: OLD_KEY, secret: 'old', createdBy: USER_HID, createdAt: new Date('2026-01-01') },
+                { _hid: GONE_KEY, secret: 'gone', createdBy: USER_HID, createdAt: new Date('2026-12-01'), deleted: true },
+                { _hid: NEW_KEY, secret: 'new', createdBy: USER_HID, createdAt: new Date('2026-06-01') },
+            ]);
+
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app'))
+                .toEqual({ keyId: '5e46457051e6aab371ec5555', secret: 'new' });
+        });
+
+        it('answers nothing for a user that is not an app, or an app user without a key', async () => {
+            mockCollections([appUser(['person'])], [{ _hid: NEW_KEY, secret: 'new', createdBy: USER_HID }]);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app')).toBeUndefined();
+
+            mockCollections([appUser()], []);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app')).toBeUndefined();
+        });
+
+        it('answers nothing when two app users hold the address', async () => {
+            mockCollections([appUser(), { ...appUser(), _hid: 'Content__system__users.5e46457051e6aab371ec6666' }], [{ _hid: NEW_KEY, secret: 'new', createdBy: USER_HID }]);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app')).toBeUndefined();
+        });
+
+        // A person may share the address with the app. Only the app user counts.
+        it('answers the key of the one app user when a person holds the address as well', async () => {
+            const person = { ...appUser(['person']), _hid: 'Content__system__users.5e46457051e6aab371ec6666' };
+            mockCollections([person, appUser()], [{ _hid: NEW_KEY, secret: 'new', createdBy: USER_HID, createdAt: new Date('2026-06-01') }]);
+            expect(await UserService.getInstance().getAppApiKey('shipping@herp.app'))
+                .toEqual({ keyId: '5e46457051e6aab371ec5555', secret: 'new' });
+        });
+    });
+
+
     describe('setAppRolePermissions', () => {
         const MENU = { label: "Menu", schema: "Menu", actions: ["read"], type: "allow" as const };
         const READ = ContentGenerator.users.permission("Content__his__order", ["read"]);
@@ -329,6 +391,70 @@ describe("User App Tests", () => {
         });
     });
 
+
+    describe('the default user role', () => {
+        const READ = ContentGenerator.users.permission("Content__masterdata", ["read"]);
+        const ALL = ContentGenerator.users.permission("Content__ordermanagement", ["all"]);
+        const roleSchema = () => ContentService.getInstance().getContentSchemaByName('system', 'roles');
+
+        it('is created under the hid it is given, the one every instance shares', async () => {
+            test.spy(ContentService.getInstance(), "create");
+
+            await UserService.getInstance().createRole(
+                { _hid: DEFAULT_USER_ROLE_HID, title: 'User', type: 'system', permissions: [READ] } as IRole,
+                new HerpId('Content__system__users').toString(),
+            );
+
+            expect(test.mocks.ContentService.create).toHaveBeenCalledWith(expect.objectContaining({
+                values: expect.objectContaining({ _hid: DEFAULT_USER_ROLE_HID, title: 'User' }),
+            }));
+        });
+
+        it('is found by its hid, and by its type and title on an installation older than the hid', async () => {
+            const byHid: IRole = { ...ContentGenerator.users.role([READ]), _hid: DEFAULT_USER_ROLE_HID, title: 'User', type: 'system' };
+            const findById = test.mocks.MongoAdapter.findDocumentById;
+            findById.mockResolvedValue(byHid);
+            expect((await UserService.getInstance().getDefaultUserRole())?.values._hid).toBe(DEFAULT_USER_ROLE_HID);
+
+            const oldHid = new HerpId('Content__system__roles').toString();
+            findById.mockResolvedValue(null);
+            const find = test.mocks.MongoAdapter.findDocuments;
+            find.mockResolvedValue([{ ...byHid, _hid: oldHid }]);
+            expect((await UserService.getInstance().getDefaultUserRole())?.values._hid).toBe(oldHid);
+
+            find.mockResolvedValue([]);
+            expect(await UserService.getInstance().getDefaultUserRole()).toBeUndefined();
+
+        });
+
+        it('gets the permissions it does not have yet added, and keeps every one it has', async () => {
+            let stored: IRole = { ...ContentGenerator.users.role([READ]), _hid: DEFAULT_USER_ROLE_HID, title: 'User', type: 'system' };
+            test.mocks.MongoAdapter.findDocumentById.mockImplementation(async () => stored);
+            const update = jest.spyOn(ContentService.getInstance(), 'update').mockImplementation(async (_id: string, content: Content) => {
+                stored = content.values as IRole;
+                return content;
+            });
+            await Resolver.primeCache(DEFAULT_USER_ROLE_HID, roleSchema().build(stored));
+
+            expect(await UserService.getInstance().grantDefaultUserRolePermissions([READ, ALL])).toBe('granted');
+            expect(stored.permissions.map((permission) => [permission.schema, permission.actions])).toEqual([
+                ["Content__masterdata", ["read"]], ["Content__ordermanagement", ["all"]],
+            ]);
+            // What it has is not granted a second time.
+            expect(await UserService.getInstance().grantDefaultUserRolePermissions([READ, ALL])).toBe('unchanged');
+            expect(update).toHaveBeenCalledTimes(1);
+
+            update.mockRestore();
+        });
+
+        it('says so when the installation has no default user role', async () => {
+            test.mocks.MongoAdapter.findDocumentById.mockResolvedValue(null);
+            test.mocks.MongoAdapter.findDocuments.mockResolvedValue([]);
+
+            expect(await UserService.getInstance().grantDefaultUserRolePermissions([READ])).toBe('noRole');
+
+        });
+    });
 
     describe('pairing tokens', () => {
         const USER = 'Content__system__users.5e46457051e6aab371ec7777';

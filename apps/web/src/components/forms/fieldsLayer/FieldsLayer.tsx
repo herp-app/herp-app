@@ -1,7 +1,3 @@
-/**
- * @file Handles the rendering of one hierarchical layer of fields
- */
-
 import type { FieldPath, HerpId, ISchema, LayoutField } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
@@ -9,6 +5,16 @@ import React, { useMemo } from "react";
 import Layout from "../../layout/Layout";
 import { useFormLayouts } from "../formContext/FormContext";
 import Field from "./Field";
+import { PageAreaTargetProvider } from "../../../ui/section/PageAreaTargetContext";
+
+/**
+ * @file Handles the rendering of one hierarchical layer of form fields: one Field per schema field,
+ * laid out by the form's or the widget's layout (or stacked without one) as a form host, so a
+ * placement's read widget (`displayWidget`) never replaces its input `widget`. Stacked without a
+ * layout, the fields see no page-area targets, like inside a `Layout`: a layout nested in a field
+ * never renders into the page header or the page's sidebar rail.
+ */
+
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
 
 type Props = {
@@ -67,8 +73,8 @@ export default function FieldsLayer (props: Props) {
 
     return <Wrapper>
             <>
-                {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} />}
-                {!layoutConfiguration && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
+                {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} host="form" />}
+                {!layoutConfiguration && <PageAreaTargetProvider value={null}>{fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}</PageAreaTargetProvider>}
             </>
         </Wrapper>
 

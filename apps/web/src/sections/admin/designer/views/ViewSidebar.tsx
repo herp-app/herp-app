@@ -1,19 +1,19 @@
-import type { FieldDesignMode, IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
 import {
     Box,
     Button,
     Chip,
     FormControlLabel,
-    MenuItem,
     Stack,
     Switch,
     TextField,
     Typography,
 } from '@mui/material';
 import { useCallback, useMemo } from 'react';
-import T, { useT } from '../../../../components/translation/Translation';
-import { getBundleName, getHid } from '../../../../utils/helper';
+import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import ViewSettingsSidebar from './ViewSettingsSidebar';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { DefaultSortSetting } from './viewSidebar/DefaultSortSetting';
@@ -25,13 +25,24 @@ import { TableColumnsEditor } from './viewSidebar/TableColumnsEditor';
 import { KanbanBindingsEditor } from './viewSidebar/KanbanBindingsEditor';
 import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
 import { CardListSidebar } from './viewSidebar/CardListSidebar';
+import { ListDetailSidebar } from './viewSidebar/ListDetailSidebar';
 import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
 import { ActionsList } from './viewSidebar/ActionsList';
 
 /**
- * @file Right sidebar of the view designer: view type, block settings, actions, filters and
- * metadata (the editors live in `viewSidebar/`).
+ * @file Right sidebar of the view designer: view type, the type's own bindings (table columns,
+ * kanban, card list, list and detail), block settings, actions, filters and metadata (the editors
+ * live in `viewSidebar/`). The filter editors get the entity's content type with the bundle name.
  */
+
+type ViewKind = 'table' | 'kanban' | 'cardList' | 'listDetail';
+
+const KIND_LABELS: Record<ViewKind, string> = {
+    table: 'Table',
+    kanban: 'Kanban',
+    cardList: 'Card List',
+    listDetail: 'List and detail',
+};
 
 export interface ViewSidebarProps {
     view: IView;
@@ -51,8 +62,6 @@ export interface ViewSidebarProps {
     onDefaultSortChange: (next: string) => void;
     /** Replace the view-level default record limit (number or undefined). */
     onDefaultLimitChange: (next: number | undefined) => void;
-    /** Replace the view-level default field-design (box framing). */
-    onDefaultFieldDesignChange: (next: FieldDesignMode | undefined) => void;
     /**
      * Replace the view's `viewType` shape — used by the column / kanban
      * editors to edit the active variant without each one re-implementing
@@ -83,31 +92,35 @@ function RootPanel({
     onPredefinedFiltersChange,
     onDefaultSortChange,
     onDefaultLimitChange,
-    onDefaultFieldDesignChange,
     onViewTypeChange,
     metadata,
     onMetadataChange,
 }: ViewSidebarProps) {
-    const t = useT();
-    const filterContentType = useMemo<string | undefined>(() => {
-        const entity = view.entity;
-        if (!entity || !entity.name || !entity.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [view.entity]);
-    const kind: 'table' | 'kanban' | 'cardList' | undefined = view.viewType?.table
+    // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
+    // type while the bundle list loads or when the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const filterContentType = useMemo<string | undefined>(
+        () => entityContentTypeOf(view.entity, strictNameOf),
+        [view.entity, strictNameOf],
+    );
+    const kind: ViewKind | undefined = view.viewType?.table
         ? 'table'
         : view.viewType?.kanban
             ? 'kanban'
             : view.viewType?.cardList
                 ? 'cardList'
-                : undefined;
+                : view.viewType?.listDetail
+                    ? 'listDetail'
+                    : undefined;
     const settings: IViewTableBlockSettings = ((kind === 'table'
         ? view.viewType?.table?.settings
         : kind === 'kanban'
             ? view.viewType?.kanban?.settings
             : kind === 'cardList'
                 ? view.viewType?.cardList?.settings
-                : undefined) ?? {}) as IViewTableBlockSettings;
+                : kind === 'listDetail'
+                    ? view.viewType?.listDetail?.settings
+                    : undefined) ?? {}) as IViewTableBlockSettings;
 
     const handleSwitch = useCallback((key: keyof IViewTableBlockSettings) => (
         _e: unknown,
@@ -156,6 +169,18 @@ function RootPanel({
             cardList: { ...cardList, itemActions: next } as unknown as NonNullable<IView['viewType']['cardList']>,
         });
     }, [view.viewType, onViewTypeChange]);
+    const listDetailItemActionHids = useMemo<string[]>(() => {
+        const l = view.viewType?.listDetail as undefined | { itemActions?: unknown };
+        return extractActionHids(l?.itemActions as IView['actions'] | undefined);
+    }, [view.viewType]);
+    const handleListDetailItemActionsChange = useCallback((next: string[]) => {
+        const listDetail = view.viewType?.listDetail;
+        if (!listDetail) return;
+        onViewTypeChange({
+            ...view.viewType,
+            listDetail: { ...listDetail, itemActions: next } as unknown as NonNullable<IView['viewType']['listDetail']>,
+        });
+    }, [view.viewType, onViewTypeChange]);
 
     return (
         <Stack spacing={2} sx={{ p: 0 }}>
@@ -168,7 +193,7 @@ function RootPanel({
                 <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Chip
                         size="small"
-                        label={kind ? <T>{kind === 'table' ? 'Table' : kind === 'kanban' ? 'Kanban' : 'Card List'}</T> : <T>None</T>}
+                        label={kind ? <T>{KIND_LABELS[kind]}</T> : <T>None</T>}
                         color={kind ? 'primary' : 'default'}
                         variant={kind ? 'filled' : 'outlined'}
                     />
@@ -200,6 +225,11 @@ function RootPanel({
             {kind === 'cardList' && (
                 <LayoutFieldsetRaw _hid="" label="Card & columns" labelComponent="subtitle1">
                     <CardListSidebar view={view} onViewTypeChange={onViewTypeChange} />
+                </LayoutFieldsetRaw>
+            )}
+            {kind === 'listDetail' && (
+                <LayoutFieldsetRaw _hid="" label="List & detail" labelComponent="subtitle1">
+                    <ListDetailSidebar view={view} onViewTypeChange={onViewTypeChange} />
                 </LayoutFieldsetRaw>
             )}
 
@@ -254,6 +284,19 @@ function RootPanel({
                             allMenus={allMenus}
                             title="Item actions"
                             subtitle="Per-card buttons shown on each card."
+                            suggestedActionKind="edit"
+                        />
+                    )}
+                    {kind === 'listDetail' && (
+                        <ActionsList
+                            bundle={view.bundle}
+                            entityHid={getHid(view.entity?._hid) || undefined}
+                            actions={listDetailItemActionHids}
+                            onActionsChange={handleListDetailItemActionsChange}
+                            parentMenuHid={viewMenuHid}
+                            allMenus={allMenus}
+                            title="Item actions"
+                            subtitle="Per-item buttons shown on each list item."
                             suggestedActionKind="edit"
                         />
                     )}
@@ -318,21 +361,6 @@ function RootPanel({
                             label={<T>Header</T>}
                         />
                     )}
-                    {/* Default box framing for every field rendered in this view
-                        (table cells, kanban cards). A per-field override in the
-                        layout wins. */}
-                    <TextField
-                        select
-                        size="small"
-                        sx={{ mt: 1.5, maxWidth: 260 }}
-                        label={<T>Field design</T>}
-                        value={view.defaultFieldDesign ?? ''}
-                        onChange={(e) => onDefaultFieldDesignChange((e.target.value || undefined) as FieldDesignMode | undefined)}
-                    >
-                        <MenuItem value="">{t('Default (box when labelled)')}</MenuItem>
-                        <MenuItem value="box">{t('Always in a box')}</MenuItem>
-                        <MenuItem value="none">{t('No box (plain value)')}</MenuItem>
-                    </TextField>
                 </Stack>
             </LayoutFieldsetRaw>
 

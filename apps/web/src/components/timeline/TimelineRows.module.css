@@ -1,0 +1,74 @@
+/**
+ * @file Styles of the timeline rows inside herp-ui ActivityItems: the headline (who did what, the time
+ * muted in the same size), the
+ * change lines (label, before → after) in the muted body text, muted placeholders, inline field
+ * values, the comment's markdown, the plug-in head with its actions, and the deep-link flash.
+ */
+
+.headline {
+    display: block;
+}
+
+.when {
+    color: var(--herp-color-text-muted);
+}
+
+.strong {
+    font-weight: var(--herp-text-body-strong-weight);
+}
+
+.changes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    margin-top: var(--herp-space-0-5);
+    color: var(--herp-color-text-muted);
+}
+
+.change {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+.changeLabel {
+    font-weight: var(--herp-text-body-strong-weight);
+}
+
+.muted {
+    opacity: 0.6;
+}
+
+.value {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+}
+
+.comment {
+    display: block;
+    margin-top: var(--herp-space-0-5);
+}
+
+.pluginHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+}
+
+.highlight {
+    border-radius: var(--herp-radius-sm);
+    animation: timeline-flash 1.8s ease-out;
+}
+
+@keyframes timeline-flash {
+    from {
+        background-color: var(--herp-color-warning-tint);
+    }
+
+    to {
+        background-color: transparent;
+    }
+}

@@ -1,0 +1,7 @@
+/**
+ * @file Styles of the table view's body: room above and below the "No entries available" row.
+ */
+.empty {
+    padding-top: var(--herp-space-4);
+    padding-bottom: var(--herp-space-4);
+}

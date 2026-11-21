@@ -8,15 +8,17 @@ import {
     scannedCodeVerdict,
     scannerBarcodeTypes,
     scannerButtonBody,
-    scannerCustomButtons,
     scannerSubmitBody,
     scannerSubmitErrorText,
+    taskCustomButtons,
+    taskSubmitButton,
 } from "./scannerTask";
 
 /**
  * @file Tests for scannerTask: the camera's barcode types from the task's formats, taking or
  * skipping a read code (format, full-match pattern, the iOS-stripped leading zero of UPC-A / EAN-13), the submit body, the
- * custom buttons with their submit body, and the inline error text.
+ * renderer-neutral custom buttons with their submit body, the standard submit button a native view
+ * draws, and the inline error text.
  */
 
 function scanner(options: IWorkflowTaskScannerOptions = {}, field = "code"): IWorkflowTaskScannerPresentation {
@@ -113,9 +115,9 @@ describe("scannerSubmitBody", () => {
     });
 });
 
-describe("scannerCustomButtons", () => {
+describe("taskCustomButtons", () => {
     it("takes every custom button that completes without values, in order", () => {
-        const buttons = scannerCustomButtons([
+        const buttons = taskCustomButtons([
             { key: "submit", submit: true },
             { key: "none", label: "No code", submit: false, color: "warning", icon: "block" },
             { key: "later", submit: false },
@@ -127,9 +129,9 @@ describe("scannerCustomButtons", () => {
     });
 
     it("leaves out the standard submit, submitting buttons, duplicates and junk", () => {
-        assert.deepEqual(scannerCustomButtons(undefined), []);
-        assert.deepEqual(scannerCustomButtons({ key: "x" }), []);
-        assert.deepEqual(scannerCustomButtons([
+        assert.deepEqual(taskCustomButtons(undefined), []);
+        assert.deepEqual(taskCustomButtons({ key: "x" }), []);
+        assert.deepEqual(taskCustomButtons([
             null,
             "x",
             { key: "submit", submit: false },
@@ -143,14 +145,31 @@ describe("scannerCustomButtons", () => {
     });
 
     it("shapes labels, colours and icons for the bar contract and caps the count", () => {
-        const [shaped] = scannerCustomButtons([{ key: "k", label: " No\n code ", submit: false, color: "magenta", icon: "Not An Icon" }]);
+        const [shaped] = taskCustomButtons([{ key: "k", label: " No\n code ", submit: false, color: "magenta", icon: "Not An Icon" }]);
         assert.deepEqual(shaped, { key: "k", label: "No code" });
         const many = Array.from({ length: 12 }, (_value, index) => ({ key: `b${index}`, submit: false }));
-        assert.equal(scannerCustomButtons(many).length, MOBILE_TASK_BUTTONS_MAX);
+        assert.equal(taskCustomButtons(many).length, MOBILE_TASK_BUTTONS_MAX);
     });
 
     it("completes the task with the button and no values", () => {
         assert.deepEqual(scannerButtonBody("none"), { values: {}, button: "none" });
+    });
+});
+
+describe("taskSubmitButton", () => {
+    it("draws the configured standard button as the main action", () => {
+        assert.deepEqual(taskSubmitButton([
+            { key: "none", label: "No photo", submit: false },
+            { key: "submit", label: "Hand over photos", submit: true, color: "success", icon: "send" },
+        ]), { key: "submit", label: "Hand over photos", color: "success", icon: "send", primary: true });
+    });
+
+    it("falls back to a plain Submit without a usable entry or label", () => {
+        const plain = { key: "submit", label: "Submit", primary: true };
+        assert.deepEqual(taskSubmitButton(undefined), plain);
+        assert.deepEqual(taskSubmitButton([null, "submit", { key: "other", label: "Other" }]), plain);
+        assert.deepEqual(taskSubmitButton([{ key: "submit", label: "  " }]), plain);
+        assert.deepEqual(taskSubmitButton([{ key: "submit", label: "Send", color: "magenta" }]), { key: "submit", label: "Send", primary: true });
     });
 });
 

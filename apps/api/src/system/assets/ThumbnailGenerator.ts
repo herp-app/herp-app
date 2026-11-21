@@ -2,6 +2,8 @@ import sharp from "sharp";
 import { createCanvas } from "@napi-rs/canvas";
 import { consoleWarn } from "../utils/helper.js";
 
+/** @file Core thumbnail generation: small webp thumbnails for images and the first page of PDFs. */
+
 /**
  * Long edge of generated thumbnails. Covers the largest tile (xl = 180 CSS
  * px) on retina displays while staying a fraction of the original — remote
@@ -22,8 +24,8 @@ export interface IGeneratedThumbnail {
  * Core thumbnail generation for the COMMON file types — images (via sharp)
  * and PDF first pages (via pdf.js + node canvas). Everything else (EPS, GPX,
  * STL, …) is app territory: those AssetTypes bring their own
- * `previewService` and write back through `PUT /assets/:id/preview`, as
- * planned. Output is always a small webp so thumbnails stay cheap to serve.
+ * `previewService` and write back through `PUT /assets/:id/preview`.
+ * Output is always a small webp so thumbnails stay cheap to serve.
  */
 class ThumbnailGenerator {
     private static instance: ThumbnailGenerator;
@@ -39,8 +41,8 @@ class ThumbnailGenerator {
 
     /** Whether the core generator covers this mime type. */
     public canGenerate(mimeType: string | undefined, sourceBytes?: number): boolean {
-        if (!mimeType) return false;
-        if (sourceBytes !== undefined && sourceBytes > MAX_SOURCE_BYTES) return false;
+        if (!mimeType) { return false; }
+        if (sourceBytes !== undefined && sourceBytes > MAX_SOURCE_BYTES) { return false; }
         return mimeType.startsWith("image/") || mimeType === "application/pdf";
     }
 
@@ -55,7 +57,7 @@ class ThumbnailGenerator {
         try {
             if (mimeType === "application/pdf") {
                 const page = await this._renderPdfFirstPage(data);
-                if (!page) return undefined;
+                if (!page) { return undefined; }
                 return await this._toWebpThumbnail(page);
             }
             if (mimeType.startsWith("image/")) {

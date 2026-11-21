@@ -1,0 +1,20 @@
+_hid: View.6adbdc510768aa64963dfcb0
+type: view
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreads
+label: Conversations
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6adbdc4da1897e09b0ad5e66
+      - sortable: true
+        field: Field__date.6adbdc4d98548469b12b5955
+      - sortable: true
+        field: Field__date.6adbdc4dd06091c38f1d64a3
+    rowActions:
+      - Menu.6adbdc564e8d3d9096186e11
+entity: Entity.6adbdc45649cce8592c296ca
+actions:
+  - Menu.6ae2d45b9b2aaed3eeae0873
+defaultSort: '{"threadLastDate":-1}'

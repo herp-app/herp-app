@@ -1,5 +1,6 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldPercentage as IFieldPercentageBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
@@ -8,6 +9,10 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * @file The percentage field type. It stores the fraction, so 19% is stored as 0.19.
+ */
 
 export interface IFieldPercentage extends OverrideKeys<MakeHidOptional<IFieldPercentageBase>, {
     bundle: string | Hid<"Bundle">;
@@ -42,7 +47,7 @@ export default class FieldPercentage extends Field {
         })
         .id('FieldPercentage');
 
-    static schema = new SchemaStarter("Field__" + FieldPercentage.fieldType, FieldPercentage.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldPercentage.fieldType), FieldPercentage.schemaRaw);
 
     constructor(field: IFieldPercentage) {
         super(field, FieldPercentage.schema);

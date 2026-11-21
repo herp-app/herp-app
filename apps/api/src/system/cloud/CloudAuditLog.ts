@@ -6,6 +6,8 @@ import { getCloudConfig, getServerConfigs } from '../../serverconfig/index.js';
 import CronService from '../cron/CronService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 
+/** @file The herp Cloud audit log: one JSON line per tunnelled request or transfer in a daily file, pruned after the retention days. */
+
 /**
  * How an envelope ended: its route answered, whatever the status; the tunnel refused it with a code,
  * before the inject or, in the REST stack's envelope guard, in place of the route; no answer within
@@ -32,9 +34,13 @@ export interface ICloudAuditEntry {
     userHid?: string;
     /** The status that travelled back. */
     status: number;
-    /** From the envelope's arrival to its ack. */
+    /** From the envelope's arrival to its ack; for a transfer, to its end. */
     ms: number;
     outcome: CloudAuditOutcome;
+    /** A transfer's request body bytes that reached the core. */
+    bytesIn?: number;
+    /** A transfer's answer body bytes that left the core. */
+    bytesOut?: number;
 }
 
 export interface ICloudAuditLogOptions {
@@ -71,7 +77,7 @@ const FILE_PATTERN = /^cloud-tunnel-(\d{4}-\d{2}-\d{2})\.log$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * The audit of herp Cloud traffic (plan §8.1): one JSON line per tunnelled request in a daily file,
+ * The audit of herp Cloud traffic: one JSON line per tunnelled request in a daily file,
  * `<logDir>/cloud-tunnel-YYYY-MM-DD.log` (UTC days), kept `cloud.auditRetentionDays` days. The files
  * stand beside the server log but apart from it: one line per request is far too much for the log
  * viewer, and the retention differs. The connection's own events (paired, connected, stopped) go to

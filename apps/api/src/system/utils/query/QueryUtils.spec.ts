@@ -1,9 +1,10 @@
-import { buildQueryParameters, normalizePopulateLevel } from "./QueryUtils.js";
+import { buildQueryParameters, matchesFreeText, normalizePopulateLevel } from "./QueryUtils.js";
 
 /**
  * @file Specs for the shared list-query helpers: buildQueryParameters turns a route's raw
- * querystring into the parameters the resolvers read, under the names they read them, and
- * normalizePopulateLevel turns a requested populate level into a depth a resolver can use.
+ * querystring into the parameters the resolvers read, under the names they read them,
+ * normalizePopulateLevel turns a requested populate level into a depth a resolver can use, and
+ * matchesFreeText matches the free-text `q` on in-memory config lists.
  */
 
 describe("Test buildQueryParameters", () => {
@@ -69,5 +70,37 @@ describe("Test normalizePopulateLevel", () => {
     it("uses the fallback for a level that is not a finite number", () => {
         expect(normalizePopulateLevel(Number.NaN, 1)).toBe(1);
         expect(normalizePopulateLevel(Number.POSITIVE_INFINITY, 1)).toBe(1);
+    });
+});
+
+describe("Test matchesFreeText", () => {
+    const entity = { name: "customers", label: "Customers", description: "All our clients" };
+
+    it("should match every item without q", () => {
+        expect(matchesFreeText(entity)).toBe(true);
+        expect(matchesFreeText(entity, "  ")).toBe(true);
+    });
+
+    it("should match name, label or description case-insensitive", () => {
+        expect(matchesFreeText(entity, "customer")).toBe(true);
+        expect(matchesFreeText(entity, "CLIENTS")).toBe(true);
+        expect(matchesFreeText(entity, "invoice")).toBe(false);
+    });
+
+    it("should need every word of q", () => {
+        expect(matchesFreeText(entity, "customer clients")).toBe(true);
+        expect(matchesFreeText(entity, "customer invoice")).toBe(false);
+    });
+
+    it("should read getters of a class instance", () => {
+        class Item { get label() { return "Orders"; } }
+        expect(matchesFreeText(new Item(), "order")).toBe(true);
+    });
+});
+
+describe("Test buildQueryParameters q", () => {
+    it("should trim q and drop an empty one", () => {
+        expect(buildQueryParameters({ q: " customer " }).q).toBe("customer");
+        expect(buildQueryParameters({ q: "  " }).q).toBeUndefined();
     });
 });

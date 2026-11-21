@@ -9,7 +9,7 @@ jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'Document.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -19,6 +19,13 @@ jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
 const FieldIndex = await import("./index.js");
 const { default: HerpId } = await import("../../utils/idProvider/IdProvider.js");
 const { default: FieldMultiple } = await import("./FieldMultiple.js");
+const { default: ValidationError } = await import("../../schemas/ValidationError.js");
+
+/**
+ * @file Spec of the multiple field: items, defaults, protections, min and max, the update modes and
+ * stable item ids. A list drops empty items (null, undefined, "") and keeps 0 and false. A
+ * validation error of the list carries no value, so sensitive items never reach the message.
+ */
 
 describe("FieldMultiple Tests", () => {
 
@@ -288,23 +295,23 @@ describe("FieldMultiple Tests", () => {
                 }
             }
         })
-        .protect("0")
-        .protect("1.highlighted")
-        .protect("*.featured") // wildcard to protect a sub field of all entries.
-        .protect("2.label")
-        .protect("2.highlighted");
+            .protect("0")
+            .protect("1.highlighted")
+            .protect("*.featured") // wildcard to protect a sub field of all entries.
+            .protect("2.label")
+            .protect("2.highlighted");
 
         const value = field.validate({validationMode: ValidationMode.update},
-        [
-            {label: "homie", highlighted: true, featured: false},
-            {label: "garden", highlighted: true, featured: true},
-            {label: "yard", highlighted: false, featured: true},
-            {label: "boat", highlighted: true, featured: true},
-        ], [
-            {label: "home", highlighted: false, featured: false},
-            {label: "gardens", highlighted: false, featured: false},
-            {label: "garage", highlighted: true, featured: false},
-        ]);
+            [
+                {label: "homie", highlighted: true, featured: false},
+                {label: "garden", highlighted: true, featured: true},
+                {label: "yard", highlighted: false, featured: true},
+                {label: "boat", highlighted: true, featured: true},
+            ], [
+                {label: "home", highlighted: false, featured: false},
+                {label: "gardens", highlighted: false, featured: false},
+                {label: "garage", highlighted: true, featured: false},
+            ]);
 
         expect(value).toEqual([
             {label: "home", highlighted: false, featured: false},
@@ -411,6 +418,77 @@ describe("FieldMultiple Tests", () => {
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, ["one", "two", "three", "four", "five", "six"]);
         }).toThrow();
+    });
+
+    describe("items that are falsy but not empty", () => {
+        const listOf = (fieldType: "number" | "boolean" | "string"): IFieldMultiple => ({
+            ...fieldConfiguration(),
+            items: {
+                type: "field",
+                name: "item",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType,
+                label: "Item",
+                optional: true,
+            },
+        });
+
+        it("keeps 0 and false on create, and drops an empty string", async () => {
+            expect(new FieldMultiple(listOf("number")).validate({ validationMode: ValidationMode.create }, [0, 1])).toEqual([0, 1]);
+            expect(new FieldMultiple(listOf("boolean")).validate({ validationMode: ValidationMode.create }, [false, true])).toEqual([false, true]);
+            expect(new FieldMultiple(listOf("string")).validate({ validationMode: ValidationMode.create }, ["", "a"])).toEqual(["a"]);
+        });
+
+        it("keeps 0 and false on update, and drops an empty string", async () => {
+            expect(new FieldMultiple(listOf("number")).validate({ validationMode: ValidationMode.update }, [0, 1], [5])).toEqual([0, 1]);
+            expect(new FieldMultiple(listOf("boolean")).validate({ validationMode: ValidationMode.update }, [false, true], [true])).toEqual([false, true]);
+            expect(new FieldMultiple(listOf("string")).validate({ validationMode: ValidationMode.update }, ["", "a"], ["b"])).toEqual(["a"]);
+        });
+
+        it("still drops null items", async () => {
+            expect(new FieldMultiple(listOf("number")).validate({ validationMode: ValidationMode.create }, [1, null, 2])).toEqual([1, 2]);
+            expect(new FieldMultiple(listOf("number")).validate({ validationMode: ValidationMode.update }, [null, 3], [1, 2])).toEqual([3]);
+        });
+    });
+
+    describe("errors of a list of sensitive values", () => {
+        const sensitiveList = (): IFieldMultiple => ({
+            ...fieldConfiguration(),
+            options: { _hid: "", max: 2 },
+            items: {
+                type: "field",
+                name: "token",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                label: "Token",
+                sensitive: true,
+            },
+        });
+
+        const validationError = (run: () => unknown): InstanceType<typeof ValidationError> => {
+            try {
+                run();
+            } catch (e) {
+                return e as InstanceType<typeof ValidationError>;
+            }
+            throw new Error("validate did not fail");
+        };
+
+        it("does not put the items into the error of a too long list", async () => {
+            const error = validationError(() => new FieldMultiple(sensitiveList()).validate({ validationMode: ValidationMode.create }, ["tok-one", "tok-two", "tok-three"]));
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.value).toBeUndefined();
+            expect(error.message).not.toContain("tok-");
+        });
+
+        it("does not put the value into the error when it is no list", async () => {
+            const error = validationError(() => new FieldMultiple(sensitiveList()).validate({ validationMode: ValidationMode.update }, "tok-one", ["tok-old"]));
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error.value).toBeUndefined();
+            expect(error.message).not.toContain("tok-");
+        });
     });
 
     it("updateItems 'replace' must not inherit old item keys at the same index", async () => {

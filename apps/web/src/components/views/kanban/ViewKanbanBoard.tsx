@@ -1,4 +1,5 @@
 import type { IValues, IViewKanban, IViewProps } from "herp-types";
+import { enumerationItems } from "herp-types";
 import { Box, Skeleton } from "@mui/material"
 import React, { useMemo, useRef } from "react";
 import Display from "../../displays/Display";
@@ -13,7 +14,7 @@ import Config from "../../../Config";
 import { getHid } from "../../../utils/helper";
 
 /**
- * @file Board of the kanban view: one column per configured column value, with its cards.
+ * @file Board of the kanban view: one column per configured column value (labelled by its item), with its cards.
  */
 
 type Props = {
@@ -30,7 +31,7 @@ export default function ViewKanbanBoard(props: Props) {
     const query = useAtomValue(viewQueryAtom);
     const kanbanSetIndex = useSetAtom(kanbanSetIndexAtom);
     const customOrderMode = !!(query.sort && query.sort[orderFieldKey]);
-    const columns: Array<{name: string; label: string}> = Object.entries(kanban.columns.items).map(([name, label]) => ({name, label}));
+    const columns: Array<{name: string; label: string}> = Object.entries(enumerationItems(kanban.columns)).map(([name, item]) => ({name, label: item.label}));
     const movingDirection = useRef<{index: number, direction: "up" | "down", column: string}>();
     const columnWidth = 300;
 
@@ -135,7 +136,7 @@ export default function ViewKanbanBoard(props: Props) {
                                     item={item}
                                     column={column.name}
                                 >
-                                            <Display schema={configuration.entity.fields} values={item} layouts={kanban.cardDisplay.layouts} display={{ _hid: "", fieldDesign: kanban.cardDisplay?.defaultFieldDesign ?? configuration.defaultFieldDesign }} />
+                                            <Display schema={configuration.entity.fields} values={item} layouts={kanban.cardDisplay.layouts} defaultLabelPlacement={kanban.cardDisplay?.defaultLabelPlacement} />
                                             {kanban.itemActions && kanban.itemActions.length > 0 && !disableActions && <Box
                                                 sx={{
                                                     position: "absolute",

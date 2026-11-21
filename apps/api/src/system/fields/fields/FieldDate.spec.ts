@@ -10,8 +10,8 @@ describe("FieldDate Tests", () => {
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         fieldType: "date",
         label: "Test Field",
-       description: "My custom description of this field",
-       optional: false,
+        description: "My custom description of this field",
+        optional: false,
     };
 
     it("should validate data", async () => {

@@ -1,0 +1,73 @@
+/**
+ * @file Styles of the layout slot boxes: the wrapping row of an `inline` slot, the auto-fit grid of a
+ * `grid` slot with `minColumnWidth` (columns of at least `--slot-min-column`, never wider than the
+ * slot), the grid by columns (`--slot-columns`), the aligned stack, and their alignment. The gaps
+ * are classes of LayoutGap.module.css.
+ */
+
+.inline {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+}
+
+.inline[data-align="center"] {
+    justify-content: center;
+}
+
+.inline[data-align="right"] {
+    justify-content: flex-end;
+}
+
+.autoGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--slot-min-column), 100%), 1fr));
+}
+
+.autoGrid[data-align="left"] {
+    justify-items: start;
+}
+
+.autoGrid[data-align="center"] {
+    justify-items: center;
+}
+
+.autoGrid[data-align="right"] {
+    justify-items: end;
+}
+
+/* A grid by columns: each column is `<span>fr`, handed over as `--slot-columns`. */
+.columns {
+    display: grid;
+    grid-template-columns: var(--slot-columns);
+}
+
+.columns[data-align="left"] {
+    justify-items: start;
+}
+
+.columns[data-align="center"] {
+    justify-items: center;
+}
+
+.columns[data-align="right"] {
+    justify-items: end;
+}
+
+/* An aligned stack: a flex column shrinks its children to their width and aligns them. */
+.alignedStack {
+    display: flex;
+    flex-direction: column;
+}
+
+.alignedStack[data-align="left"] {
+    align-items: flex-start;
+}
+
+.alignedStack[data-align="center"] {
+    align-items: center;
+}
+
+.alignedStack[data-align="right"] {
+    align-items: flex-end;
+}

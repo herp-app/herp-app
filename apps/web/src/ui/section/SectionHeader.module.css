@@ -1,0 +1,11 @@
+/**
+ * @file Styles of the section header frame around the herp-ui PageHeader: the page padding and the
+ * page background. No line below the header (as on the boards).
+ */
+
+.root {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--herp-space-1-5) var(--herp-space-2);
+    background-color: var(--herp-color-surface);
+}

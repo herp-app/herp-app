@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from '../fields/BaseCollection.js';
 import Schema from '../schemas/Schema.js';
 import FieldService from '../fields/FieldService.js';
@@ -11,6 +12,15 @@ import fields from "../fields/fields/index.js";
 import FieldBoolean from '../fields/fields/FieldBoolean.js';
 import FieldDocument from '../fields/fields/FieldDocument.js';
 import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
+import { fieldTypeOf } from 'herp-types';
+
+/**
+ * @file The schema of a field widget type config (code and app-provided). It builds and checks a
+ * widget type: identity, kind, the field types it is for, its configuration schema and example,
+ * flags, frame, label-placement default and the app source, with the
+ * entry-path check of app-provided widgets. Its build passes the validation options on, for example
+ * a build without defaults when a configuration is saved back.
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -61,7 +71,7 @@ export default class FieldWidgetTypeSchema extends Schema {
         // Get field references out of fields listing
         let fieldTypes: {[key: string]: string} = {};
         for (const field of fields) {
-            fieldTypes["Field__" + field.fieldType] = field.fieldType;
+            fieldTypes[fieldTypeOf(field.fieldType)] = field.fieldType;
         }
 
         this.setField("forFieldsOf", new FieldEnumeration({
@@ -120,9 +130,22 @@ export default class FieldWidgetTypeSchema extends Schema {
             fieldType: "enumeration",
             name: "frame",
             label: "Frame",
-            description: "How the web frames an app-provided input widget: a card with label and description (the document look), an outlined fieldset, or nothing. Default: card for document fields, else fieldset.",
+            description: "How the web frames an app-provided input widget: a card with label and description (the document look), or a fieldset (the label above the widget, no visible frame). Default: card for document fields, else fieldset.",
             optional: true,
-            items: { card: "Card", fieldset: "Fieldset", none: "None" },
+            items: { card: "Card", fieldset: "Fieldset" },
+        }));
+
+        // The type's label-placement default; unset = inherit (the container proposes).
+        // No defaults on either key: a default would rewrite every widget type yml at boot.
+        this.setField("labelPlacement", new FieldEnumeration({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "enumeration",
+            name: "labelPlacement",
+            label: "Label position",
+            description: "Where the label of this widget type sits by default. An instance setting wins.",
+            optional: true,
+            items: { inherit: "From the container (default)", top: "Top", left: "Left" },
         }));
 
         // Only app-provided widget types (configuration documents) carry a source; the web loads
@@ -161,8 +184,8 @@ export default class FieldWidgetTypeSchema extends Schema {
      * @return {*}  {Menu}
      * @memberof MenuSchema
      */
-    build(data: IFieldWidgetType, dataBeforeUpdate?: IValues): FieldWidgetType {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IFieldWidgetType, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): FieldWidgetType {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         const values = fieldsValues.values as IFieldWidgetType;
 
         const entry = values.source?.entry;

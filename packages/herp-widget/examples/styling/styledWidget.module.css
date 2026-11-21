@@ -1,0 +1,9 @@
+/**
+ * @file Styles of the styled example widget: its own layout from token variables, the way a widget
+ * styles what the kit's parts do not cover.
+ */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--herp-space-2);
+}

@@ -30,8 +30,8 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 /**
  * @file End-to-end tests of phone pairing over REST: minting refusals (no session, api keys, paired
  * sessions, wrong password), one-time token use incl. concurrent pairs, body-based refresh and
- * logout with 503 on transient errors, the media cookie, the Bearer embedded token, and revocation
- * after a device logout or a user deletion.
+ * logout with 503 on transient errors, the media cookie (also for an app's ui), the Bearer embedded
+ * token, and revocation after a device logout or a user deletion.
  */
 
 // Content writes announce themselves on the websocket bus; no socket server runs here.
@@ -55,7 +55,7 @@ interface ISession {
 }
 
 /**
- * Pairing a phone (mobile app step 1).
+ * Pairing a phone.
  *
  * A signed-in browser re-enters the password and mints a one-time pairing token for the QR code;
  * the phone exchanges it at the public POST /api/users/pair for a device session of its own, then
@@ -351,7 +351,7 @@ describe("Pairing a phone", () => {
                 expect(expires).toBeGreaterThanOrEqual(before + 7 * DAY_SECONDS * 1000 - 1000);
                 expect(expires).toBeLessThanOrEqual(after + 7 * DAY_SECONDS * 1000 + 1000);
                 // The stored date keeps whole seconds.
-            expect(Math.abs(new Date(response.refreshExpiresAt).getTime() - expires)).toBeLessThan(1000);
+                expect(Math.abs(new Date(response.refreshExpiresAt).getTime() - expires)).toBeLessThan(1000);
             } finally {
                 nconf.set("app:mobile", previous);
             }
@@ -572,6 +572,17 @@ describe("Pairing a phone", () => {
             expect((await app.inject({ method: "GET", url: blobUrl })).statusCode).toBe(401);
             const media = await app.inject({ method: "GET", url: blobUrl, cookies: { "x-accessToken": String(cookie?.value) } });
             expect(media.statusCode).toBe(404);
+        });
+
+        it("is what opens an app's ui: anonymous reads are refused, a cookie or a Bearer token passes", async () => {
+            const session = await login(gina);
+            // No app has this name: a request that passes authentication answers 404, not 401.
+            const uiUrl = "/apps/no-such-app/ui/widgets/widgets.js";
+
+            expect((await app.inject({ method: "GET", url: uiUrl })).statusCode).toBe(401);
+            expect((await app.inject({ method: "HEAD", url: uiUrl })).statusCode).toBe(401);
+            expect((await app.inject({ method: "GET", url: uiUrl, cookies: { "x-accessToken": session.token } })).statusCode).toBe(404);
+            expect((await withToken("GET", uiUrl, session.token)).statusCode).toBe(404);
         });
 
         it("mirrors a paired phone's token unchanged: nothing is minted", async () => {

@@ -128,7 +128,7 @@ class SystemLogMessageService {
     }
 
     private _writeToFile(logEntry: ISystemLogMessage) {
-        if (!this._logDir) return;
+        if (!this._logDir) { return; }
 
         const fileName = this._getLogFileName(logEntry.source);
         const filePath = path.join(this._logDir, fileName);

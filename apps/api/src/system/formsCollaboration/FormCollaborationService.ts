@@ -45,7 +45,7 @@ class FormCollaborationService {
             if (this._collaborations.has(room.name)) {
                 this._collaborations.delete(room.name);
             }
-        }
+        };
         newRoom.onDelete(onDelete);
         return newRoom;
     }

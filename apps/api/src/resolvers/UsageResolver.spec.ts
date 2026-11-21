@@ -61,11 +61,11 @@ describe("UsageResolver", () => {
             if (options.failOn && fields[options.failOn] !== undefined) {
                 throw new Error("site unavailable");
             }
-            if (fields["printFile"]?.$eq !== undefined) return [orders.printFile];
-            if (fields["details.attachment"]?.$eq !== undefined) return [orders.attachment];
+            if (fields["printFile"]?.$eq !== undefined) { return [orders.printFile]; }
+            if (fields["details.attachment"]?.$eq !== undefined) { return [orders.attachment]; }
             // Dynamic candidates: everything that holds a specification —
             // the value walk decides which of them actually match.
-            if (fields["specification"]?.$exists === true) return [orders.specification, orders.unrelated];
+            if (fields["specification"]?.$exists === true) { return [orders.specification, orders.unrelated]; }
             return [];
         };
         test.mocks.MongoAdapter.findDocuments.mockImplementation(async (_collection: string, _schema: unknown, args?: { filter?: Filter }) => select(args?.filter));

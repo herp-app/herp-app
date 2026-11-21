@@ -1,11 +1,17 @@
 import { ValidationMode } from "../../schemas/ISchema.js";
 import FieldString, { type IFieldString } from "./FieldString.js";
+import ValidationError from "../../schemas/ValidationError.js";
+
+/**
+ * @file Tests of FieldString: defaults, optional and required values, protected and forbidden
+ * fields, and the color format.
+ */
 
 describe("FieldString Tests", () => {
 
     const fieldConfiguration: IFieldString = {
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         label: "Test Field",
         fieldType: "string",
@@ -97,6 +103,42 @@ name: "test",
         field.protect();
         const value2 = field.validate({validationMode: ValidationMode.create}, "touched");
         expect(value2).toEqual("touched");
+    });
+
+
+    describe("color format", () => {
+
+        const colorField = () => new FieldString({
+            ...fieldConfiguration,
+            optional: true,
+            options: { format: "color" },
+        });
+
+        it("accepts #rrggbb, the herp-ui colours, the semantic names and empty", () => {
+            for (const color of ["#1a2B3c", "primary", "secondary", "teal", "grey", "info", "error", ""]) {
+                expect(colorField().validate({validationMode: ValidationMode.create}, color)).toBe(color);
+                expect(colorField().validate({validationMode: ValidationMode.update}, color, "red")).toBe(color);
+            }
+        });
+
+        it("turns an older MUI color name into its herp-ui colour, also when it is loaded", () => {
+            for (const [legacy, accent] of [["orange", "amber"], ["blueGrey", "grey"], ["blue", "primary"]]) {
+                expect(colorField().validate({validationMode: ValidationMode.create}, legacy)).toBe(accent);
+                expect(colorField().validate({validationMode: ValidationMode.update}, legacy, legacy)).toBe(accent);
+                expect(colorField().validate({validationMode: ValidationMode.saveLoad}, legacy)).toBe(accent);
+            }
+        });
+
+        it("refuses anything else on create and update, so no CSS gets into a chip style", () => {
+            for (const color of ["#fff", "crimson", "constructor", "rgb(255,0,0)", "#000;}body{display:none", "#000000;background-image:url(x)"]) {
+                expect(() => colorField().validate({validationMode: ValidationMode.create}, color)).toThrow(ValidationError);
+                expect(() => colorField().validate({validationMode: ValidationMode.update}, color, "red")).toThrow(ValidationError);
+            }
+        });
+
+        it("keeps a stored value readable when it is loaded", () => {
+            expect(colorField().validate({validationMode: ValidationMode.saveLoad}, "crimson")).toBe("crimson");
+        });
     });
 
 

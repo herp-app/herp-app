@@ -1,28 +1,49 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { IncomingHttpHeaders } from "node:http";
+import type { ClientOptions } from "ws";
+import type { RequestCredential } from "../../../system/user/UserService.js";
 import * as Configs from '../../../serverconfig/index.js';
 import User from "../../../system/user/User.js";
 import AppService from "../../../system/apps/AppService.js";
 import FastifyProxy from '@fastify/http-proxy';
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
-import { APP_CALLER_HEADER, appSafeName } from "herp-types/utils";
+import { APP_CALLER_HEADER, APP_USER_TOKEN_HEADER, appSafeName } from "herp-types/utils";
+import { mintUserToken, PROXY_USER_TOKEN_TTL_SECONDS } from "../../../system/apps/delegation/userDelegation.js";
+
+/**
+ * @file The proxy from `/apps/<app>/ui/*` and `/apps/<app>/api/*` to an installed app. It looks
+ * the app up per request, keeps the user's core credentials from the app, and refuses what must
+ * not reach the app through it (see proxyRefusal). The authenticated user travels as
+ * x-herp-caller and, on the api kind for an app granted actAsUser, as a short-lived user token
+ * minted for the routed record. A request herp Cloud routed by the app's public prefix tells the app
+ * that prefix in x-forwarded-prefix.
+ */
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
     interface FastifyRequest {
-      User: User;
+        User: User;
     }
-  }
+}
 
 /** The address an app is reachable at, when it has one. */
 export interface AppUpstream {
+    /** The app record's hid: a user token is minted for exactly the record the request is routed to. */
+    hid: string;
     name: string;
     host?: string;
     port?: number | string;
+    /** The task and node paths the app registered. The core calls them on the app's port, never through the proxy. */
+    corePaths?: string[];
+    /** The public api prefix the operator granted the app, under which herp Cloud reaches its api. */
+    publicApiPrefix?: string;
 }
 
 /** Where the proxy looks an app up — the app service, or a fake in a spec. */
 export type AppLookup = (safeName: string) => AppUpstream | undefined;
+
+/** Mints the user token an app gets with a forwarded request, or nothing (see mintUserToken). */
+export type UserTokenMinter = (appHid: string, user: User | undefined, notAfter: number | undefined) => string | undefined;
 
 type AppRequest = FastifyRequest<{ Params: { app: string } }>;
 
@@ -56,16 +77,18 @@ function proxyErrorHandler(lookup: AppLookup) {
 const CORE_CREDENTIAL_COOKIES = new Set(["x-refreshToken", "x-accessToken"]);
 
 /**
- * The request headers without the user's core credentials: the login cookies and a bearer token
- * (the app-bound token of the widget client). Forwarded, they would let an app act as the user on
- * the core api — with the refresh cookie for as long as the login lasts. An app learns who calls
- * from APP_CALLER_HEADER instead. Its own cookies and other authorization schemes (Basic, which an
- * app checks itself) pass.
+ * The request headers without the user's core credentials: the login cookies, a bearer token
+ * (the app-bound token of the widget client), an app's signature (`Signature …`, so app A's key
+ * never reaches app B), and whatever a client sent under x-herp-caller or x-herp-user-token.
+ * Forwarded, they would let an app act as the user on the core api — with the refresh cookie for
+ * as long as the login lasts. An app learns who calls from APP_CALLER_HEADER instead, and a granted
+ * app gets the user's token from the proxy alone. Its own cookies and other authorization schemes
+ * (Basic, which an app checks itself) pass.
  */
 export function withoutCoreCredentials(headers: IncomingHttpHeaders): IncomingHttpHeaders {
-    const { cookie, authorization, ...rest } = headers;
+    const { cookie, authorization, [APP_CALLER_HEADER]: _caller, [APP_USER_TOKEN_HEADER]: _userToken, ...rest } = headers;
     const kept: IncomingHttpHeaders = { ...rest };
-    if (authorization && !/^Bearer\s/i.test(authorization)) {
+    if (authorization && !/^(Bearer|Signature)\s/i.test(authorization)) {
         kept.authorization = authorization;
     }
     const cookies = (cookie ?? "")
@@ -82,12 +105,82 @@ function upstreamOf(app: AppUpstream): string {
     return `http://${app.host}:${app.port}`;
 }
 
+/**
+ * What the app SDK serves the core on an app's port: the installation handover (it takes and
+ * hands out the app's credentials), parked files, node calls and the app's own api. These routes
+ * do not authenticate, because only the core's network reaches the port.
+ */
+const SDK_CORE_PATHS = ["/api", "/install", "/files", "/nodes"];
+
+/**
+ * The path the app receives, the way it reads it: dot segments resolved (as the upstream URL
+ * resolves them), percent escapes decoded once (as the app's router does), repeated slashes
+ * collapsed. Undefined when it cannot be read, so the caller refuses it.
+ */
+function upstreamPath(rest: string): string | undefined {
+    try {
+        // Appended to an origin, as the upstream URL is: a leading `//` stays a path.
+        const decoded = decodeURIComponent(new URL(`http://app${rest}`).pathname);
+        // Resolved again: an escaped slash or dot reads as one once decoded.
+        return new URL(`http://app${decoded.replace(/\/{2,}/g, "/")}`).pathname.replace(/\/{2,}/g, "/").toLowerCase();
+    } catch {
+        return undefined;
+    }
+}
+
+function isUnder(path: string, prefix: string): boolean {
+    const base = prefix.toLowerCase().replace(/\/+$/, "");
+    return path === base || path.startsWith(`${base}/`);
+}
+
+/**
+ * Why a request must not pass the proxy, or undefined when it may.
+ *
+ * The ui kind serves an app's pages and widget bundles to a logged-in browser. It only reads
+ * (GET and HEAD; a websocket upgrade is a GET), and it never reaches what the app serves the
+ * core: the SDK routes and the task and node paths the app registered. Through it, a user could
+ * otherwise hand an app new core credentials or start a node. The api kind stays under the app's
+ * `/api`, so a `..` cannot leave it.
+ */
+export function proxyRefusal(kind: "ui" | "api", method: string, url: string, app: AppUpstream): { status: number; message: string } | undefined {
+    const match = url.split("?")[0].match(/^\/apps\/[^/]+\/(?:ui|api)(\/.*)?$/);
+    const path = match ? upstreamPath(`${kind === "api" ? "/api" : ""}${match[1] ?? "/"}`) : undefined;
+    if (path === undefined) {
+        return { status: 400, message: "The path cannot be read." };
+    }
+    if (kind === "api") {
+        return isUnder(path, "/api") ? undefined : { status: 404, message: "Not found." };
+    }
+    if (method !== "GET" && method !== "HEAD") {
+        return { status: 405, message: `The app ui only answers GET and HEAD, not ${method}.` };
+    }
+    const blocked = [...SDK_CORE_PATHS, ...(app.corePaths ?? [])];
+    return blocked.some((prefix) => isUnder(path, prefix)) ? { status: 404, message: "Not found." } : undefined;
+}
+
 /** The apps as the service holds them NOW — an app installed after boot is in the list. */
 function lookupInAppService(): AppLookup {
     return (safeName) => {
         const app = AppService.getInstance().getApps().data.find((entry) => appSafeName(entry.name) === safeName);
-        return app ? { name: app.name, host: app.host, port: app.port } : undefined;
+        if (!app) {
+            return undefined;
+        }
+        const corePaths = (app.endpoints ?? [])
+            .flatMap((endpoint) => [endpoint.task?.path, endpoint.node?.path])
+            .filter((path): path is string => typeof path === "string" && path.length > 0);
+        const publicApiPrefix = typeof app.values.publicApiPrefix === "string" ? app.values.publicApiPrefix : undefined;
+        return { hid: app._hid.toString(), name: app.name, host: app.host, port: app.port, corePaths, ...(publicApiPrefix ? { publicApiPrefix } : {}) };
     };
+}
+
+/** Mints with the app service's records: the 120 s proxy token, capped by `notAfter`. */
+function mintWithAppService(): UserTokenMinter {
+    return (appHid, user, notAfter) => mintUserToken({ user, app: appHid, ttlSeconds: PROXY_USER_TOKEN_TTL_SECONDS, notAfter });
+}
+
+/** When the token a delegated request came with expires: nothing minted on from it ends later. */
+function delegationExpiryOf(credential: RequestCredential | undefined): number | undefined {
+    return credential?.kind === "delegated" ? credential.expiresAt : undefined;
 }
 
 /**
@@ -98,7 +191,7 @@ function lookupInAppService(): AppLookup {
  * restart — registering a fixed upstream per app at boot left a fresh install unreachable
  * until the next start. An unknown app answers 404, one without an instance yet 503.
  */
-export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup = lookupInAppService()) {
+export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup = lookupInAppService(), mintToken: UserTokenMinter = mintWithAppService()) {
 
     const kinds: Array<{ kind: "ui" | "api"; rewritePrefix: string; websocket: boolean }> = [
         // UI proxy: maps /apps/<app>/ui/*  ->  http://<app>:<port>/*
@@ -108,23 +201,33 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
     ];
 
     for (const { kind, rewritePrefix, websocket } of kinds) {
+        // The proxy's options are typed as websocket on or off, never as a plain boolean.
+        const websocketOptions = websocket ? { websocket: true as const } : { websocket: false as const };
+        // @fastify/http-proxy reads `rewriteRequestHeaders` from its ws client options at runtime,
+        // but its types leave it out, so the options are typed here and passed as a value.
+        const wsClientOptions: ClientOptions & { rewriteRequestHeaders: (headers: IncomingHttpHeaders, request: FastifyRequest) => IncomingHttpHeaders } = {
+            rewriteRequestHeaders: (headers, request) => withoutCoreCredentials({ ...headers, cookie: request.headers.cookie }),
+        };
         fastify.register(FastifyProxy, {
             // No fixed upstream: `getUpstream` names it per request.
             upstream: "",
             prefix: `/apps/:app/${kind}`,
             rewritePrefix,
-            websocket,
+            ...websocketOptions,
             http2: false,
             // The ui proxy upgrades websockets as well: the upgrade request goes without the
             // credentials too (the default rewrite would copy every cookie).
-            wsClientOptions: {
-                rewriteRequestHeaders: (headers, request) => withoutCoreCredentials({ ...headers, cookie: request.headers.cookie }),
-            },
+            wsClientOptions,
             preHandler: (request, reply, done) => {
                 const safeName = (request as AppRequest).params.app;
                 const app = lookup(safeName);
                 if (!app) {
                     reply.status(404).send({ message: `No app "${safeName}" is installed.` });
+                    return;
+                }
+                const refusal = proxyRefusal(kind, request.method, request.url, app);
+                if (refusal) {
+                    reply.status(refusal.status).send({ message: refusal.message });
                     return;
                 }
                 if (!app.host || !app.port) {
@@ -143,15 +246,26 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
                     // The user the core authenticated travels along under its own header, so an
                     // app can act in that user's name; whatever a client sent under it is dropped,
                     // and so are the user's core credentials.
-                    const { [APP_CALLER_HEADER]: _claimed, ...forwarded } = withoutCoreCredentials(headers);
+                    const forwarded = withoutCoreCredentials(headers);
                     const caller = req.User?._hid ? String(req.User._hid) : undefined;
+                    // Only the api kind gets a user token. The ui kind needs a login too, but it only
+                    // reads pages and widget bundles, so it has no use for one. The token is minted
+                    // for the record this request is routed to — getUpstream looks up the same one.
+                    const target = kind === "api" ? lookup((req as AppRequest).params.app) : undefined;
+                    const userToken = target ? mintToken(target.hid, req.User, delegationExpiryOf(req.credential)) : undefined;
+                    // A request herp Cloud routed by the app's public prefix reached the app under
+                    // that prefix, so links and api docs the app builds must use it.
+                    const routedPrefix = target?.publicApiPrefix !== undefined && req.cloudEnvelope?.app === (req as AppRequest).params.app
+                        ? `/${target.publicApiPrefix}`
+                        : undefined;
                     return {
                         ...forwarded,
                         "x-forwarded-host": req.headers.host ?? "",
                         "x-forwarded-proto": req.protocol ?? "http",
-                        "x-forwarded-prefix": `/apps/${(req as AppRequest).params.app}/${kind}`,
+                        "x-forwarded-prefix": routedPrefix ?? `/apps/${(req as AppRequest).params.app}/${kind}`,
                         host: req.headers.host ?? headers.host,
                         ...(caller ? { [APP_CALLER_HEADER]: caller } : {}),
+                        ...(userToken ? { [APP_USER_TOKEN_HEADER]: userToken } : {}),
                     };
                 },
             },

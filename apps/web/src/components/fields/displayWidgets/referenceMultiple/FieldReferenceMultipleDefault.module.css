@@ -1,0 +1,22 @@
+/**
+ * @file Styles of the FieldReferenceMultipleDefault display widget: the entity chip and the record
+ * label (or notice) in one inline row, the chip never shrinks, a label too long for the row is clipped with an ellipsis.
+ */
+
+.root {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+.typeChip {
+    flex-shrink: 0;
+}
+
+.recordLink {
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+}

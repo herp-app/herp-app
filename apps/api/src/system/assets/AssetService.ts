@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import type { IAssetBlob } from "herp-types";
+import { contentTypeOf, hidHex, isHidOfType } from "herp-types";
 import type AssetType from "../assetTypes/AssetType.js";
 import type { ISweepResult } from "../blobs/BlobService.js";
 import type { IValues } from "../fields/BaseCollection.js";
@@ -19,6 +20,12 @@ import DataError from "../systemLogMessages/DataError.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { getBlobConfig } from "../../serverconfig/index.js";
 import { consoleError, consoleLog } from "../utils/helper.js";
+
+/**
+ * @file Byte side of the asset module: validated blob intake, the mark half of the blob GC
+ * (asset records, version history and the keys of BlobService's registered reference
+ * collectors), version pruning, the disaster-recovery manifest and the folder export.
+ */
 
 const ASSET_BUNDLE = "system";
 const ASSET_ENTITY = "assets";
@@ -36,7 +43,7 @@ const BLOB_KEY_PATTERN = /\b[a-f0-9]{64}\b/g;
  *
  * Asset *records* are deliberately not written here — record CRUD goes
  * through ContentResolver (the Provider layer) so permissions, workflows and
- * versions fire like for any content. See notes/FILE_MANAGEMENT_PLAN.md.
+ * versions fire like for any content.
  */
 class AssetService {
     private static instance: AssetService;
@@ -71,9 +78,9 @@ class AssetService {
         // else (undefined) the entity setting / system default applies. An
         // asset whose type is unknown falls back the same way.
         VersionService.getInstance().registerSquashWindowResolver(async (parentHid) => {
-            if (!parentHid.startsWith(`Content__${ASSET_BUNDLE}__${ASSET_ENTITY}.`)) return undefined;
+            if (!isHidOfType(parentHid, contentTypeOf(ASSET_BUNDLE, ASSET_ENTITY))) { return undefined; }
             const assetType = await this._assetTypeOf(parentHid);
-            if (!assetType) return undefined;
+            if (!assetType) { return undefined; }
             return assetType.versioningPolicy().squashWindowMinutes * 60 * 1000;
         });
     }
@@ -88,9 +95,9 @@ class AssetService {
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             try {
                 const assetType = AssetTypeService.getInstance().getAssetTypeById(String(asset.assetType ?? ""));
-                if (!assetType) continue;
+                if (!assetType) { continue; }
                 const policy = assetType.versioningPolicy();
-                if (policy.mode === "full") continue;
+                if (policy.mode === "full") { continue; }
                 pruned += await VersionService.getInstance().pruneForParent({
                     parent: String(asset._hid),
                     ...(policy.mode === "none"
@@ -163,9 +170,10 @@ class AssetService {
 
     /**
      * Collect every blob key the system still references: live Asset records
-     * (blob + preview) AND the version history of assets — a blob may only
-     * be swept when no version points at it anymore, otherwise file history
-     * would break (see FILE_MANAGEMENT_PLAN, GC/Versions coupling).
+     * (blob + preview), the keys of the registered reference collectors
+     * (BlobService) AND the version history of assets — a blob may only
+     * be swept when no version points at it anymore. Otherwise the file
+     * history would break.
      */
     public async collectReferencedBlobKeys(): Promise<Set<string>> {
         const referenced = new Set<string>();
@@ -173,17 +181,17 @@ class AssetService {
         // Live asset records.
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             const blob = asset.blob as IAssetBlob | undefined;
-            if (blob?.key) referenced.add(blob.key);
+            if (blob?.key) { referenced.add(blob.key); }
             const preview = asset.preview as { key?: string } | undefined | null;
-            if (preview?.key) referenced.add(preview.key);
+            if (preview?.key) { referenced.add(preview.key); }
         }
 
         // Version history of assets (light records carry the field diffs;
         // snapshots carry full states — mine both for hash-shaped keys).
         const parents = new Set<string>();
-        const versionFilter = { parent: { $regex: `^Content__${ASSET_BUNDLE}__${ASSET_ENTITY}\\.` } };
+        const versionFilter = { parent: { $regex: `^${contentTypeOf(ASSET_BUNDLE, ASSET_ENTITY)}\\.` } };
         for await (const version of this._iterateContent(VERSION_BUNDLE, VERSION_ENTITY, versionFilter)) {
-            if (typeof version.parent === "string") parents.add(version.parent);
+            if (typeof version.parent === "string") { parents.add(version.parent); }
             this._collectKeysFromText(JSON.stringify(version), referenced);
         }
         for (const parent of parents) {
@@ -198,6 +206,9 @@ class AssetService {
                 consoleError(`AssetService: snapshot scan failed for ${parent}`, error);
             }
         }
+
+        // Keys other modules still hold (e.g. files parked at workflow tasks).
+        await BlobService.getInstance().collectRegisteredReferences(referenced);
 
         return referenced;
     }
@@ -220,7 +231,7 @@ class AssetService {
         const entries: Record<string, IValues> = {};
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             const blob = asset.blob as IAssetBlob | undefined;
-            if (!blob?.key) continue;
+            if (!blob?.key) { continue; }
             const assetType = AssetTypeService.getInstance().getAssetTypeById(String(asset.assetType ?? ""));
             entries[blob.key] = {
                 _hid: String(asset._hid),
@@ -253,7 +264,7 @@ class AssetService {
 
         for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
             const blob = asset.blob as IAssetBlob | undefined;
-            if (!blob?.key) continue;
+            if (!blob?.key) { continue; }
 
             const assetType = AssetTypeService.getInstance().getAssetTypeById(String(asset.assetType ?? ""));
             const dir = path.join(targetDir, assetType?.name ?? "unknown");
@@ -278,7 +289,7 @@ class AssetService {
         if (used.has(candidate)) {
             const extension = path.extname(filename);
             const base = path.basename(filename, extension);
-            const suffix = hid.split(".").pop()?.slice(-6) ?? "dup";
+            const suffix = hidHex(hid).slice(-6);
             candidate = path.join(dir, `${base}-${suffix}${extension}`);
         }
         used.add(candidate);
@@ -306,7 +317,7 @@ class AssetService {
             for (const content of page.data) {
                 yield content.cloneValues();
             }
-            if (page.data.length < PAGE_SIZE) return;
+            if (page.data.length < PAGE_SIZE) { return; }
             skip += PAGE_SIZE;
         }
     }

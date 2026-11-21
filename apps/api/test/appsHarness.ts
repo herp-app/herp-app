@@ -8,9 +8,11 @@ import type { IAppFile } from 'herp-types/app';
 import type { IApp } from '../src/system/apps/model/App.js';
 import AppService from '../src/system/apps/AppService.js';
 import ContainerRuntimeService from '../src/system/apps/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../src/system/apps/runtime/FakeContainerRuntime.js';
+import FakeContainerRuntime from './FakeContainerRuntime.js';
 import MigrationService from '../src/system/migrations/MigrationService.js';
 import UserService from '../src/system/user/UserService.js';
+import EventLogService from '../src/system/eventLogs/EventLogService.js';
+import type EventLog from '../src/system/eventLogs/EventLog.js';
 import TestSetup from './TestSetup.js';
 
 /**
@@ -22,7 +24,8 @@ import TestSetup from './TestSetup.js';
  * installed app" means), the shared arrangement lives here and the specs stay about behaviour.
  *
  * Everything that registers jest hooks does so where it is called, so a spec calls it inside its
- * own `describe` and gets the setup for exactly that block.
+ * own `describe` and gets the setup for exactly that block. `watchAppStates` records the
+ * `app:state` events a lifecycle step sends, so a spec can check that the browser hears of it.
  */
 
 export const IMAGE = 'ghcr.io/acme/shipping:1.0.0';
@@ -223,7 +226,8 @@ export function registerOnCandidate(runtime: FakeContainerRuntime, app: AppServi
     runtime.run = async (spec) => {
         const info = await originalRun(spec);
         if (spec.name.endsWith('-next')) {
-            setTimeout(() => { void app.registerApp({ ...registration('ignored'), version }); }, 50);
+            // Signed with the app's own key, as an installed app's SDK does.
+            setTimeout(() => { void app.registerApp({ ...registration('ignored'), version }, 'shipping-svc@herp.app'); }, 50);
         }
         return info;
     };
@@ -259,4 +263,21 @@ export function stubInstallUsers(test: TestSetup): void {
         test.spy(UserService.getInstance(), 'hasUserWithEmail').mockImplementation(async () => true);
         test.spy(UserService.getInstance(), 'setAppRolePermissions').mockImplementation(async () => false);
     });
+}
+
+/**
+ * Records the hids of the `app:state` events sent while a test runs, in order. The listener is
+ * added before each test and removed after it, so one test never sees the events of another.
+ */
+export function watchAppStates(): () => Array<string> {
+    const seen: Array<string> = [];
+    const listener = (event: EventLog) => { seen.push(String(event.payload?.content ?? '')); };
+    beforeEach(() => {
+        seen.length = 0;
+        EventLogService.getInstance().on(['app'], ['state'], listener);
+    });
+    afterEach(() => {
+        EventLogService.getInstance().off(listener);
+    });
+    return () => [...seen];
 }

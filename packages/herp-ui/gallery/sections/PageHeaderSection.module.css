@@ -1,0 +1,13 @@
+/**
+ * @file Styles of the page header gallery section: a framed page width for each sample head, and full
+ * width for the small samples. Token-only and unlayered, like every gallery stylesheet.
+ */
+.frame {
+    padding: var(--herp-space-3);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.fill {
+    width: 100%;
+}

@@ -1,0 +1,85 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: email.herp.app
+label: E-Mail
+description: Mailboxes, mails and conversations in herp; sends block-document templates as e-mails from workflows and receives mail over IMAP.
+
+hid: App.6adbdc44cc1c353a41909631
+bundle: Bundle.6adbdc445f549b792fddbfa1
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 0.6.0
+
+# What the app asks to be allowed to do. Deliberately short: the RECORD a mail is about arrives as a
+# node input from the workflow's fetch node, loaded with the identity of the user who triggered it.
+# So this app never reads anyone's business data and holds no domain knowledge — it keeps its own
+# records (send accounts, templates, mailboxes, mails, conversations) and reads the asset bytes a
+# mail carries. Received attachments stay on the mail server; a workflow decides what becomes an asset.
+permissions:
+  # No delete on the whole bundle: a mail is the record of something that happened. The entries
+  # below allow removing mails and conversations, each for its own reason.
+  - label: E-Mail
+    type: allow
+    schema: Content__email
+    actions: [read, create, update]
+  # The task "Clean up old conversations" removes (soft-deletes) the mails of old conversations
+  # nobody took up: no linked records, not assigned, no assignees and no category.
+  - label: Mails
+    type: allow
+    schema: Content__email__mail
+    actions: [delete]
+  # Two conversations turn out to be one when a reply arrived before the mail it answers: the later
+  # one is folded into the first and its empty record removed. The cleanup task removes old
+  # conversations nobody took up as well.
+  - label: Conversations
+    type: allow
+    schema: Content__email__mailThread
+    actions: [delete]
+  # Mailboxes belong to tenants: the watcher lists the tenants to find every mailbox it reads. A
+  # frame's footer shows the tenant's name and logo.
+  - label: Tenants
+    type: allow
+    schema: Content__system__tenants
+    actions: [read]
+  # A frame's signature shows the user who sends the mail: their name and avatar.
+  - label: Users
+    type: allow
+    schema: Content__system__users
+    actions: [read]
+  # Inline images and attachments travel inside the mail: the app reads their bytes and filenames.
+  - label: Assets
+    type: allow
+    schema: Asset
+    actions: [read]
+  - label: Asset records
+    type: allow
+    schema: Content__system__assets
+    actions: [read]
+  # A sent mail and its conversation name the user whose job sent it as their author, not the app:
+  # the core forwards that user with the request, and this permission lets the app write the audit
+  # fields.
+  - label: Created fields
+    type: allow
+    schema: Special__content__createdFields
+    actions: [create, update]
+  # The conversation's summary (last sender, last text, count, mailboxes) is the app's bookkeeping,
+  # rewritten with every mail: saved without a version, or one version per mail would flood the
+  # conversation's history.
+  - label: Update without a version
+    type: allow
+    schema: Special__content__skipVersion
+    actions: [update]
+  # The tags of a mail are terms of the vocabulary "mailTags". The app reads the vocabulary to find
+  # the term of a tag the server has.
+  - label: Vocabularies
+    type: allow
+    schema: Content__system__vocabularies
+    actions: [read]
+  # The app adds the server's tags as terms of the vocabulary "mailTags" (extend), and creates the
+  # vocabulary when it is missing (manage). It never renames or retires a term.
+  - label: Vocabulary
+    type: allow
+    schema: Vocabulary
+    actions: [extend, manage]
+
+# The default folders are used as they are, so `paths` is left out.

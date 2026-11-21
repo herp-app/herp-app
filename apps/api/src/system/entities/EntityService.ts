@@ -9,14 +9,19 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import _ from 'lodash';
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import ValidationError from "../schemas/ValidationError.js";
-import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import { buildQueryParameters, matchesFreeText } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import SchemaService from "../schemas/SchemaService.js";
 import Filter from "../filters/Filter.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
-import { ENTITY_KEYS } from "../migrations/configOperations/entityOperations.js";
+import { ENTITY_KEYS } from "./entityMigrationOperations.js";
+
+/**
+ * @file Holds the entity configurations in memory: load, list (with filter and
+ * free-text `q`), create, update and delete them through the MigrationService.
+ */
 
 
 /**
@@ -47,8 +52,7 @@ class EntityService {
     /** Lookup an entity by its bundle name (e.g. "system") and entity name. */
     public getEntityByName(bundle: string, name: string): Entity | undefined {
         const bundleHid = (() => {
-            try { return BundleService.getInstance().getBundleByName(bundle)?._hid?.toString(); }
-            catch { return undefined; }
+            try { return BundleService.getInstance().getBundleByName(bundle)?._hid?.toString(); } catch { return undefined; }
         })();
         return this.entities.find(e =>
             e.name === name
@@ -195,8 +199,8 @@ class EntityService {
         // Normalise a fields-map value to its hid string (hid string |
         // embedded field object | hid object).
         const fieldHidOf = (v: unknown): string => {
-            if (typeof v === 'string') return v;
-            if (v && typeof v === 'object' && '_hid' in v) return String((v as { _hid: unknown })._hid);
+            if (typeof v === 'string') { return v; }
+            if (v && typeof v === 'object' && '_hid' in v) { return String((v as { _hid: unknown })._hid); }
             return String(v);
         };
         const oldHids = new Set(Object.values(oldFields).map(fieldHidOf));
@@ -347,7 +351,8 @@ class EntityService {
         skip?: number; 
         sort?: IListSort; 
         filter?: Filter; 
-     }): IListResponse<Entity> {
+        q?: string;
+    }): IListResponse<Entity> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -357,14 +362,15 @@ class EntityService {
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            const entitiesRaw = this.entities.map(e => e.cloneValues()); // To get filter work we need extracted raw values
+            const entitiesRaw = this.entities.map(e => e.cloneValues()) // To get filter work we need extracted raw values
+                .filter(e => matchesFreeText(e, args.q));
             let cursor = query.find<IEntity>(entitiesRaw);
 
             const count = query.find(entitiesRaw).count();
             
             cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
             
             const list = cursor.all();
             

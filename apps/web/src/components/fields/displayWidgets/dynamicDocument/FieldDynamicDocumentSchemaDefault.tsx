@@ -1,8 +1,13 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldDynamicDocumentSchema, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of a dynamic-document schema field: the labels of the
+ * schema's own entries as one comma-separated line in the herp-ui text style of the configured variant.
+ */
 
 interface IConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -17,7 +22,7 @@ interface IConfiguration extends IValues {
 function FieldDynamicDocumentSchemaDefault(props: IFieldsDisplayWidgetProps<ISchema | undefined, IFieldDynamicDocumentSchema, IFieldWidget<IConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     const labels = Object.entries(value ?? {})
@@ -34,12 +39,12 @@ function FieldDynamicDocumentSchemaDefault(props: IFieldsDisplayWidgetProps<ISch
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {labels.map((label, index) => <span key={label}>
                         {index > 0 && ', '}
                         <T>{label}</T>
                     </span>)}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

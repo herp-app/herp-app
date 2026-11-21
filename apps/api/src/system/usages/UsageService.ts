@@ -6,6 +6,15 @@ import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import FilterService from "../filters/FilterService.js";
 import { consoleError } from "../utils/helper.js";
+import { CONTENT_TYPE_ROOT, referenceMultipleAccepts, typeFamilyOf, typeOfHidOrType } from "herp-types";
+
+/**
+ * @file The usage service. It finds the fields that can reference a content type and counts the
+ * records that reference a content record, in all tenants and without read permissions. The
+ * fields are references, referenceMultiple, assets, also in lists and documents, plus the dynamic
+ * document values. A referenceMultiple that names no type can reference every content type. The
+ * count guards deletes.
+ */
 
 /** One place where content of a target type can be referenced: a field path
  *  on an entity. */
@@ -36,7 +45,8 @@ export const DYNAMIC_SCAN_LIMIT = 200;
 interface IFieldValuesLike {
     fieldType?: string;
     reference?: { type?: string };
-    references?: Array<{ type?: string }>;
+    /** Required by the field's own schema; unset or empty: any content entity. */
+    references?: Array<{ type: string }>;
 }
 
 /**
@@ -45,7 +55,7 @@ interface IFieldValuesLike {
  * listing so both match dynamic sites the same way.
  */
 export function valuesAtPath(container: unknown, segments: string[]): unknown[] {
-    if (segments.length === 0) return [container];
+    if (segments.length === 0) { return [container]; }
     if (Array.isArray(container)) {
         return container.flatMap(item => valuesAtPath(item, segments));
     }
@@ -64,9 +74,9 @@ export function valuesAtPath(container: unknown, segments: string[]): unknown[] 
  * shape still matches instead of silently escaping the delete guard.
  */
 export function containsHid(value: unknown, hid: string): boolean {
-    if (typeof value === "string") return value === hid;
-    if (Array.isArray(value)) return value.some(item => containsHid(item, hid));
-    if (value && typeof value === "object") return Object.values(value).some(item => containsHid(item, hid));
+    if (typeof value === "string") { return value === hid; }
+    if (Array.isArray(value)) { return value.some(item => containsHid(item, hid)); }
+    if (value && typeof value === "object") { return Object.values(value).some(item => containsHid(item, hid)); }
     return false;
 }
 
@@ -78,10 +88,10 @@ export function dynamicSiteMatches(values: unknown, site: IReferenceFieldSite, h
 /**
  * Generic "used in" lookup support: for a target content type, every field
  * path across the entity schemas that can hold a reference to it —
- * `reference`, `referenceMultiple`, `asset`, wrapped in `multiple` and/or
- * nested in `document`/`block` fields. References only ever live in these
- * fields, so querying exactly these (collection, path) sites is exhaustive
- * for STATICALLY typed schemas.
+ * `reference`, `referenceMultiple` (one naming no type: every content type),
+ * `asset`, wrapped in `multiple` and/or nested in `document`/`block` fields.
+ * References only ever live in these fields, so querying exactly these
+ * (collection, path) sites is exhaustive for STATICALLY typed schemas.
  *
  * `dynamicDocumentValues` fields are the exception: they store a flat object
  * of values whose schema is resolved at runtime from a referenced record, and
@@ -125,7 +135,7 @@ class UsageService {
             const values = entity.values as { bundle?: unknown; name?: string; label?: string };
             const bundleHid = String(values.bundle ?? "");
             const bundle = BundleService.getInstance().getBundleById(bundleHid);
-            if (!bundle || !values.name) continue;
+            if (!bundle || !values.name) { continue; }
             try {
                 const schema = ContentService.getInstance().getContentSchemaByName(bundle.name, values.name);
                 this._collectFromSchema(schema, [], targetType, options?.includeDynamic === true, (path, field, dynamic) => {
@@ -159,8 +169,8 @@ class UsageService {
      * record referencing the hid at two sites counts twice.
      */
     public async countUsages(hid: string): Promise<number> {
-        const targetType = String(hid).split(".")[0] ?? "";
-        if (!targetType.startsWith("Content__")) return 0;
+        const targetType = typeOfHidOrType(String(hid));
+        if (typeFamilyOf(targetType) !== CONTENT_TYPE_ROOT) { return 0; }
 
         let total = 0;
         for (const site of this.collectReferenceSites(targetType, { includeDynamic: true })) {
@@ -232,7 +242,7 @@ class UsageService {
                     count++;
                 }
             }
-            if (page.data.length < DYNAMIC_SCAN_LIMIT) break;
+            if (page.data.length < DYNAMIC_SCAN_LIMIT) { break; }
             skip += page.data.length;
         }
         return count;
@@ -261,7 +271,7 @@ class UsageService {
         const path = [...parents, name].join(".");
         const fieldType = this._fieldTypeOf(field);
 
-        if (this._targetsOf(field).includes(targetType)) {
+        if (this._canTarget(field, targetType)) {
             add(path, field);
             return;
         }
@@ -269,31 +279,31 @@ class UsageService {
         // Runtime-schema values: a potential site for any target (see
         // collectReferenceSites), matched by value instead of by path query.
         if (fieldType === "dynamicDocumentValues") {
-            if (includeDynamic) add(path, field, true);
+            if (includeDynamic) { add(path, field, true); }
             return;
         }
 
         if (fieldType === "multiple") {
             // The items schema holds the resolved item field under `items`.
             const items = this._subSchemaOf(field)?.fields.items;
-            if (!items) return;
+            if (!items) { return; }
             const itemsType = this._fieldTypeOf(items);
             // Array level is transparent for mongo dot paths — keep the path.
-            if (this._targetsOf(items).includes(targetType)) {
+            if (this._canTarget(items, targetType)) {
                 // Array of references — report the multiple field itself.
                 add(path, field);
             } else if (itemsType === "dynamicDocumentValues") {
-                if (includeDynamic) add(path, field, true);
+                if (includeDynamic) { add(path, field, true); }
             } else if (itemsType === "document" || itemsType === "block") {
                 const subSchema = this._subSchemaOf(items);
-                if (subSchema) this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add);
+                if (subSchema) { this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add); }
             }
             return;
         }
 
         if (fieldType === "document" || fieldType === "block") {
             const subSchema = this._subSchemaOf(field);
-            if (subSchema) this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add);
+            if (subSchema) { this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add); }
         }
     }
 
@@ -307,18 +317,21 @@ class UsageService {
         return typeof candidate.getSubSchema === "function" ? candidate.getSubSchema() : undefined;
     }
 
-    /** The content types a field instance can point at. */
-    private _targetsOf(field: Field): string[] {
+    /**
+     * Whether a field instance can point at a record of `targetType`. A referenceMultiple naming no
+     * type accepts any content entity, so it is a site for every content type.
+     */
+    private _canTarget(field: Field, targetType: string): boolean {
         const values = field.values as IFieldValuesLike;
         switch (values.fieldType) {
             case "asset":
-                return [ASSET_TARGET];
+                return targetType === ASSET_TARGET;
             case "reference":
-                return values.reference?.type ? [values.reference.type] : [];
+                return values.reference?.type === targetType;
             case "referenceMultiple":
-                return (values.references ?? []).map((r) => r.type ?? "").filter(Boolean);
+                return referenceMultipleAccepts(values.references, targetType);
             default:
-                return [];
+                return false;
         }
     }
 }

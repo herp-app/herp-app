@@ -1,0 +1,8 @@
+_hid: Field__string.6adbdc4616a37c4d0f5f45ce
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSenderName
+label: Sender name
+description: Shown next to the address in the recipient's inbox; empty sends the address alone.
+optional: true

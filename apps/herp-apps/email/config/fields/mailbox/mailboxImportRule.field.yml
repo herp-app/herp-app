@@ -1,0 +1,16 @@
+# Which mails of the inbox come into herp. Mails the server marks as junk ($Junk, or the header
+# X-Spam-Flag: YES) never do. With a rule other than "All mails" a mail of the Sent folder comes in
+# only when it matches the rule or belongs to a conversation herp already has.
+_hid: Field__enumeration.6af57691f6c929e40bbfad11
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxImportRule
+label: Import
+description: Which mails are read into herp. A mail that gets its tag later is read then, when it is not older than the import window.
+optional: false
+items:
+  all: All mails
+  keyword: Only mails with this tag
+  anyKeyword: Only mails with a tag
+defaultValue: all

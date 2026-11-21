@@ -1,9 +1,15 @@
 import { jest } from '@jest/globals';
+import { isHidOfType } from 'herp-types';
 import type { IBundle } from "./Bundle.js";
 import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
 import FieldService from "../fields/FieldService.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+
+/**
+ * @file Tests of BundleSchema. They build valid bundle data with a Bundle hid and check that
+ * invalid data is refused.
+ */
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
@@ -12,7 +18,7 @@ jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'Document.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -37,15 +43,15 @@ describe("BundleSchema Tests", () => {
 
     it("should build valid data", async () => {
         const values: IBundle = {
-           name: "test",
-           label: "Test bundle",
-           type: "bundle",
+            name: "test",
+            label: "Test bundle",
+            type: "bundle",
         };
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Bundle);
         expect(data.values).toMatchObject(values);
         expect(data.values._hid).toBeDefined();
-        expect(data.values._hid.toString()).toMatch(/^Bundle\./);
+        expect(isHidOfType(data.values._hid.toString(), "Bundle")).toBe(true);
 
     });
 

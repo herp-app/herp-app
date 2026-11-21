@@ -1,17 +1,26 @@
 import type { ReactNode } from "react";
-import { Box, Card, CardContent, FormHelperText, Typography, styled } from "@mui/material";
+import { Card, CardContent, FormHelperText, Typography } from "@mui/material";
 import OutlinedFieldset from "../forms/fieldsLayer/OutlinedFieldset";
 import T from "../translation/Translation";
+import styles from "./FieldFrame.module.css";
+
+/**
+ * @file The frame the host draws around an input widget: a card (the document look) or a fieldset
+ * with the label above and no visible frame (the group composite inputs use).
+ */
 
 /**
  * How an input widget is framed in a form: `card` — label, description and a card, the look of
- * the document widget; `fieldset` — the outlined fieldset composite inputs (reference, asset,
- * multiple …) use; `none` — label and description, no frame.
+ * the document widget; `fieldset` — the group composite inputs (reference, asset, multiple …) use:
+ * the label above, no visible frame. A card keeps the space above that composite groups have
+ * (FieldFrame.module.css).
  */
-export type FieldFrameMode = "card" | "fieldset" | "none";
+export type FieldFrameMode = "card" | "fieldset";
 
 interface Props {
     mode: FieldFrameMode;
+    /** For a fieldset: `field` (default) labels it like an input, `group` gives it a heading (see `OutlinedFieldset`). */
+    variant?: "field" | "group";
     id?: string;
     /** Untranslated label; hidden when absent. */
     label?: string;
@@ -22,46 +31,30 @@ interface Props {
     children: ReactNode;
 }
 
-const FrameCard = styled(Card)(() => ({
-    mb: 4,
-    backgroundColor: "inherit",
-}));
-
 /**
  * The frame around an input widget's body. The host draws it — for the document widget and for
  * every app-provided widget — so widgets of any origin sit in a form alike and the frame is a
  * matter of configuration (the widget type's `frame`, an instance's `frame` and `hideLabel`),
- * not of widget code.
+ * not of widget code. Any mode but `card` (also a `none` stored before) gets the fieldset.
  */
 export default function FieldFrame(props: Props) {
-    const { mode, id, label, description, required, error, children } = props;
-    const heading = <>
-        {label && <Typography><T>{label}</T></Typography>}
-        {description && <FormHelperText sx={{ ml: 0 }} error={error}><T>{description}</T></FormHelperText>}
-    </>;
+    const { mode, variant, id, label, description, required, error, children } = props;
 
-    if (mode === "fieldset") {
-        return (
-            <OutlinedFieldset id={id} label={label ? <T>{label}</T> : undefined} required={required} error={error}>
-                {description && <FormHelperText sx={{ ml: 0 }} error={error}><T>{description}</T></FormHelperText>}
-                {children}
-            </OutlinedFieldset>
-        );
-    }
     if (mode === "card") {
         return (
-            <FrameCard className="documentWrapper" id={id}>
+            <Card className={`documentWrapper ${styles.card}`} id={id}>
                 <CardContent>
-                    {heading}
+                    {label && <Typography><T>{label}</T></Typography>}
+                    {description && <FormHelperText sx={{ ml: 0 }} error={error}><T>{description}</T></FormHelperText>}
                     {children}
                 </CardContent>
-            </FrameCard>
+            </Card>
         );
     }
     return (
-        <Box id={id}>
-            {heading}
+        <OutlinedFieldset id={id} variant={variant} label={label ? <T>{label}</T> : undefined} required={required} error={error}>
+            {description && <FormHelperText sx={{ ml: 0 }} error={error}><T>{description}</T></FormHelperText>}
             {children}
-        </Box>
+        </OutlinedFieldset>
     );
 }

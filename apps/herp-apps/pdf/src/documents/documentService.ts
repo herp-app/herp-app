@@ -1,17 +1,25 @@
-import type { IDataSource, IPdfTemplate, ISlotOverrides } from "../template/types.js";
+import type { IDataSource, ISlotOverrides } from "herp-blocks";
+import type { IPdfTemplate } from "../template/types.js";
 import type { ILetterhead } from "../pdf/letterhead.js";
 import type { IPdfRenderer } from "../pdf/gotenberg.js";
+import { validateBlocks } from "herp-blocks";
 import { renderTemplate } from "../template/render.js";
 import { applyLetterhead } from "../pdf/letterhead.js";
 import { rasterizeFirstPage } from "../pdf/rasterize.js";
 
 /**
- * One document, start to finish: template + data → html → pdf → stationery.
+ * @file One document, start to finish: template + data → html → pdf → stationery.
  *
  * The DATA is handed in, never fetched here. The workflow's fetch node
  * already loaded the record with the job's permissions, so this app holds no
  * domain knowledge and asks for no content permissions — it only needs to
  * read its own templates and stationery, and the asset bytes it inlines.
+ *
+ * On the way the document's template is checked against the block registry.
+ * What it finds is reported — in the preview, in the log for a pdf — not
+ * refused: the live templates have to run clean before a finding may cost a
+ * document. A block type the PDF cannot draw still fails the render, as it
+ * always has.
  */
 
 /** Which template to render: by key (per tenant, the normal way) or pinned by hid. */
@@ -49,7 +57,7 @@ export interface IRenderRequest {
     tenant?: string;
     /** The record the document is about (scope `record`). */
     data?: unknown;
-    /** Further named sources, e.g. `{ totals: … }` (see bind.ts). */
+    /** Further named sources, e.g. `{ totals: … }` (see herp-blocks' bind). */
     scopes?: Record<string, unknown>;
     currentUser?: unknown;
     overrides?: ISlotOverrides;
@@ -62,6 +70,8 @@ export interface IPreview {
     letterhead?: string;
     /** Why the letterhead is missing although the template names one. */
     warning?: string;
+    /** What the block registry finds wrong with the template, one sentence each. */
+    issues?: string[];
 }
 
 /** The sources a template declares as REQUIRED but was not handed. */
@@ -73,6 +83,18 @@ export function missingSources(template: IPdfTemplate, request: IRenderRequest):
     return Object.entries(template.data ?? {})
         .filter(([name, source]: [string, IDataSource]) => source.required === true && !handed.has(name))
         .map(([name]) => name);
+}
+
+/** What the block registry finds wrong with a template, one sentence per issue. */
+export function templateIssues(template: IPdfTemplate): string[] {
+    // No styles means none to the renderer either: a style name then prints unstyled.
+    return validateBlocks(template.blocks, { target: "pdf", styles: template.styles ?? {} })
+        .map((issue) => `${issue.path} ${issue.message}`);
+}
+
+/** A preview with the template's issues, when there are any. */
+function withIssues(preview: IPreview, issues: string[]): IPreview {
+    return issues.length > 0 ? { ...preview, issues } : preview;
 }
 
 export class DocumentService {
@@ -97,20 +119,27 @@ export class DocumentService {
      */
     public async preview(request: IRenderRequest): Promise<IPreview> {
         const template = await this._template(request);
+        const issues = templateIssues(template);
         const html = await this._html(template, request, true);
         try {
             const { first } = await this._stationery(template, request);
-            if (!first) return { html };
+            if (!first) return withIssues({ html }, issues);
             const png = await this._rasterize(first);
-            return { html, letterhead: `data:image/png;base64,${png.toString("base64")}` };
+            return withIssues({ html, letterhead: `data:image/png;base64,${png.toString("base64")}` }, issues);
         } catch (e) {
-            return { html, warning: `The letterhead could not be shown: ${e instanceof Error ? e.message : String(e)}` };
+            return withIssues({ html, warning: `The letterhead could not be shown: ${e instanceof Error ? e.message : String(e)}` }, issues);
         }
     }
 
     /** The finished pdf, stationery included. */
     public async pdf(request: IRenderRequest): Promise<Buffer> {
         const template = await this._template(request);
+        const issues = templateIssues(template);
+        if (issues.length > 0) {
+            // Named by key and tenant — the same lookup that found the record finds it for the fix.
+            const name = request.template.key !== undefined ? `"${request.template.key}"` : request.template.hid;
+            console.warn(`[pdf] The template ${name} (tenant ${request.tenant ?? "default"}) has issues: ${issues.join("; ")}`);
+        }
         const html = await this._html(template, request, false);
         const rendered = await this._renderer.render(html);
         return applyLetterhead(rendered, await this._stationery(template, request));

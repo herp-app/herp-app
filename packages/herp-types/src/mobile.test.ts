@@ -37,7 +37,7 @@ function runtimeGraph(entry: string): Set<string> {
 
 describe("herp-types/mobile", () => {
     it("loads only the hid module besides its own modules", () => {
-        assert.deepEqual([...runtimeGraph("mobile.js")].sort(), ["hid/contentType.js", "hid/getHid.js", "hid/hid.js", "hid/index.js", "mobile.js", "utils/appCaller.js", "utils/mobileBridge.js", "utils/mobileConnection.js", "utils/scanCode.js", "utils/workflowTask.js", "utils/workflowTaskScanner.js"]);
+        assert.deepEqual([...runtimeGraph("mobile.js")].sort(), ["hid/contentType.js", "hid/getHid.js", "hid/hid.js", "hid/index.js", "mobile.js", "utils/appCaller.js", "utils/mobileBridge.js", "utils/mobileConnection.js", "utils/scanCode.js", "utils/workflowTask.js", "utils/workflowTaskCapture.js", "utils/workflowTaskScanner.js"]);
     });
 
     it("exports the shell's runtime API", () => {
@@ -66,13 +66,21 @@ describe("herp-types/mobile", () => {
             "TENANT_HEADER",
             "WORKFLOW_CODE_FORMATS",
             "WORKFLOW_SCAN_PATTERN_MAX_LENGTH",
+            "WORKFLOW_TASK_CAMERA_DEFAULT_MAX_LONG_EDGE",
+            "WORKFLOW_TASK_CAMERA_MAX_LONG_EDGE",
+            "WORKFLOW_TASK_CAMERA_MIN_LONG_EDGE",
+            "WORKFLOW_TASK_CAMERA_RENDERER",
             "WORKFLOW_TASK_DELIVERY_MODES",
+            "WORKFLOW_TASK_DOCUMENT_SCANNER_RENDERER",
+            "WORKFLOW_TASK_FILE_MAX_BYTES",
+            "WORKFLOW_TASK_FILE_MAX_COUNT",
             "WORKFLOW_TASK_KINDS",
             "WORKFLOW_TASK_OPEN_ON",
             "WORKFLOW_TASK_PRESENTATION_MAX_NAME_LENGTH",
             "WORKFLOW_TASK_SCANNER_RENDERER",
             "buildScanTriggerCode",
             "classifyScannedCode",
+            "isHid",
             "isScanTriggerKey",
             "isWorkflowCodeFormat",
             "parseMobileConnection",
@@ -83,7 +91,11 @@ describe("herp-types/mobile", () => {
             "toMobileTaskButton",
             "workflowScanPatternMatches",
             "workflowScanPatternProblem",
+            "workflowTaskCameraPresentation",
             "workflowTaskDisplayTarget",
+            "workflowTaskDocumentScannerPresentation",
+            "workflowTaskFileIntake",
+            "workflowTaskFileIntakeAccepts",
             "workflowTaskKind",
             "workflowTaskOpenOn",
             "workflowTaskPresentation",

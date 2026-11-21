@@ -15,28 +15,28 @@ export function pluginApiKey(fastify: FastifyInstance) {
     fastify.register(FastifyApiKey, {
         getSecret: (request, keyId, callback) => {
 
-          UserService.getInstance().getApiKeyData({keyId}).then(data => {
-            if (data) {
-              request.User = data.user;
-              callback(null, data.secret);
-            } else {
-              callback(new Error("Unauthenticated"), null);
-            }
-          }). catch(err => {
-            callback(err, null);
-          });
+            UserService.getInstance().getApiKeyData({keyId}).then(data => {
+                if (data) {
+                    request.User = data.user;
+                    callback(null, data.secret);
+                } else {
+                    callback(new Error("Unauthenticated"), null);
+                }
+            }). catch(err => {
+                callback(err, null);
+            });
         },
         
-      });
+    });
 
-      fastify.decorate('apiKey', function (request, reply, done) {  
+    fastify.decorate('apiKey', function (request, reply, done) {  
         request.apiKeyVerify().then((key) => {
-          request.credential = { kind: "apiKey" };
-          done();
+            request.credential = { kind: "apiKey" };
+            done();
         }).catch(err => {
-          done(err);
+            done(err);
         });
         
         
-      });
+    });
 }

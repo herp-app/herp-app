@@ -29,6 +29,9 @@ export interface IContainerCloneOverrides {
     binds?: Array<string>;
     /** Restart policy for the clone; unset keeps the source's. */
     restartPolicy?: "unless-stopped" | "no";
+    /** Labels of the clone itself, like the one that names the herp instance. They go on top of
+     *  the labels an identity-assuming clone takes over from the source. */
+    labels?: Record<string, string>;
     /**
      * Whether the clone BECOMES the source: labels (compose association!), network aliases and
      * published ports travel only then. A sibling (candidate, updater) must never take them —
@@ -134,7 +137,8 @@ export function deriveNetworkAttachments(
  *
  * What always travels: env (merged), binds/mounts (one entry per mount point), network mode,
  * extra hosts, log config. What
- * only travels with `assumeIdentity`: labels, published ports, network aliases. The hostname is
+ * only travels with `assumeIdentity`: labels, published ports, network aliases. Labels given in
+ * the overrides are always set. The hostname is
  * never copied — a fresh container gets its short id, which is what the core's self-detection
  * inspects by.
  */
@@ -147,13 +151,14 @@ export function deriveCreateOptions(source: Docker.ContainerInspectInfo, overrid
         ? (source.NetworkSettings?.Networks?.[network]?.Aliases ?? []).filter((alias) => alias !== source.Id?.slice(0, 12))
         : [];
     const aliases = assume ? [...new Set([...sourceAliases, overrides.name])] : [overrides.name];
+    const labels = { ...(assume ? source.Config?.Labels : undefined), ...overrides.labels };
 
     return {
         Image: overrides.image,
         name: overrides.name,
         Env: mergeEnv(source.Config?.Env, overrides.env),
         ...(overrides.command ? { Cmd: overrides.command } : {}),
-        ...(assume && source.Config?.Labels ? { Labels: source.Config.Labels } : {}),
+        ...(Object.keys(labels).length ? { Labels: labels } : {}),
         ...(assume && source.Config?.ExposedPorts ? { ExposedPorts: source.Config.ExposedPorts } : {}),
         HostConfig: {
             NetworkMode: source.HostConfig?.NetworkMode,

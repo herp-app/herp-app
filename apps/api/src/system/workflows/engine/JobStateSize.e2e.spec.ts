@@ -1,5 +1,6 @@
 import * as Mongoose from "mongoose";
 import { jest } from "@jest/globals";
+import { contentTypeOf, hidPattern } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 import type User from "../../user/User.js";
 import type { INodeRun, IWorkflowJobRecord } from "./types.js";
@@ -73,7 +74,7 @@ class FailNode extends WorkflowNodeType {
 class WaitNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = { id: "workflow/test/wait", group: "utility", label: "Wait" };
     public async execute({ resuming }: INodeExecuteArgs): Promise<INodeOutcome> {
-        if (resuming) return { outputs: { resumed: true } };
+        if (resuming) { return { outputs: { resumed: true } }; }
         return { suspend: { reason: "callback", token: "size-spec" } };
     }
 }
@@ -245,7 +246,7 @@ describe("Job document size e2e", () => {
         const saveRuns = done.nodeRuns.filter(r => r.nodeId === "save");
         expect(saveRuns).toHaveLength(5);
         for (const run of saveRuns) {
-            expect(run.compensation).toEqual({ content: { _hid: expect.stringMatching(/^Content__sizing__results\.[0-9a-f]{24}$/) } });
+            expect(run.compensation).toEqual({ content: { _hid: expect.stringMatching(hidPattern(contentTypeOf("sizing", "results"))) } });
         }
 
         // Every copy carries the whole payload and names the order.
@@ -254,7 +255,7 @@ describe("Job document size e2e", () => {
             user, bundle: "sizing", entity: "results", filter: { fields: { order: { $eq: String(order._hid) } } },
         });
         expect(copies.data).toHaveLength(5);
-        for (const copy of copies.data) expect(String(copy.payload)).toHaveLength(PAYLOAD_BYTES);
+        for (const copy of copies.data) { expect(String(copy.payload)).toHaveLength(PAYLOAD_BYTES); }
     });
 
     it("without debug a compensable run stores only its compensation snapshot", async () => {
@@ -341,7 +342,7 @@ describe("Job document size e2e", () => {
         const realSave = store.saveProgress.bind(store);
         // The DAO refuses the write after the loop like MongoDB does for a document over 16 MB.
         const save = jest.spyOn(store, "saveProgress").mockImplementation(async (id, instanceId, args) => {
-            if (args.nodeRuns.some(run => isContainerRun(run, "loop"))) throw sizeError();
+            if (args.nodeRuns.some(run => isContainerRun(run, "loop"))) { throw sizeError(); }
             return realSave(id, instanceId, args);
         });
         const log = jest.spyOn(SystemLogMessageService.getInstance(), "log");
@@ -361,7 +362,7 @@ describe("Job document size e2e", () => {
         // Every create — the order and the three lines the unsaved loop made — was undone.
         const creates = failed!.nodeRuns.filter(r => r.nodeId === "order" || r.nodeId === "line");
         expect(creates).toHaveLength(4);
-        for (const run of creates) expect(run.logs.map(l => l.message)).toContain("compensated");
+        for (const run of creates) { expect(run.logs.map(l => l.message)).toContain("compensated"); }
         expect(await count(user, "orders")).toBe(0);
         expect(await count(user, "results")).toBe(0);
         const entries = logged(log);
@@ -491,7 +492,7 @@ describe("Job document size e2e", () => {
         expect(make.status).toBe("done");
         expect(make.inputs).toEqual({ [OMITTED_KEY]: "trace copy failed: snapshot exploded" });
         expect(make.outputs).toEqual({ [OMITTED_KEY]: "trace copy failed: snapshot exploded" });
-        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(/^Content__sizing__orders\.[0-9a-f]{24}$/) } });
+        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(hidPattern(contentTypeOf("sizing", "orders"))) } });
         // The later failure undoes the order through that snapshot.
         expect(job.status).toBe("compensated");
         expect(make.logs.map(l => l.message)).toContain("compensated");
@@ -527,7 +528,7 @@ describe("Job document size e2e", () => {
         const workflowHid = await makeThenFail();
         const original = JobContext.prototype.publishNodeOutputs;
         const publish = jest.spyOn(JobContext.prototype, "publishNodeOutputs").mockImplementation(function (this: JobContext, nodeId: string, outputs: Record<string, unknown>) {
-            if (nodeId === "make") throw new Error("context refused the outputs");
+            if (nodeId === "make") { throw new Error("context refused the outputs"); }
             original.call(this, nodeId, outputs);
         });
         let job: IWorkflowJobRecord;
@@ -540,7 +541,7 @@ describe("Job document size e2e", () => {
         const make = job.nodeRuns.find(r => r.nodeId === "make")!;
         expect(make.status).toBe("failed");
         expect(make.error).toBe("context refused the outputs");
-        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(/^Content__sizing__orders\.[0-9a-f]{24}$/) } });
+        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(hidPattern(contentTypeOf("sizing", "orders"))) } });
         expect(make.logs.map(l => l.message)).toContain("compensated");
         expect(job.status).toBe("compensated");
         expect(job.compensationIncomplete).toBeUndefined();
@@ -592,7 +593,7 @@ describe("Job document size e2e", () => {
         const suspended = await runManually(await makeWaitThenFail(), user);
         // What the previous engine stored: the full outputs on the run, no compensation snapshot.
         const legacyRuns = suspended.nodeRuns.map((run): INodeRun => {
-            if (run.nodeId !== "make") return run;
+            if (run.nodeId !== "make") { return run; }
             const { compensation: _compensation, ...legacy } = run;
             return { ...legacy, outputs: suspended.context.nodes.make };
         });

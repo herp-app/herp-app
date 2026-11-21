@@ -45,8 +45,6 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
     editForm?: string;
     labelField?: string;
     hideLabel?: boolean;
-    /** The outlined fieldset (default) or no frame at all — the label then sits as a caption unless hidden. */
-    frame?: "fieldset" | "none";
     /** Each referenced record as a plain row (default) or as a card. */
     itemDesign?: "plain" | "card";
     /** Hides the select-from-list action — the widget then offers only create/edit. */
@@ -169,8 +167,9 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                     value = value.filter(item => item !== hid);
                 }
     
+                // null empties the link; an absent key would keep it.
                 if (!Array.isArray(value)) {
-                    value = undefined;
+                    value = null;
                 }
             }
 
@@ -197,14 +196,12 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     }
     
     if (!(formConfiguration && formConfiguration.mode === "edit")) {
-        // Same frame and label as the ready state — a bare sentence without the
-        // fieldset context is confusing. The frame is forced so the hint stays
-        // framed even with hideLabel configured.
+        // Same group and label as the ready state — a bare sentence without the
+        // field's label is confusing.
         return <OutlinedFieldset
             id={getHid(field._hid)}
             required={!field.optional}
             label={!(widget && widget.configuration.hideLabel) ? <T>{field.label}</T> : undefined}
-            showFrameWithoutLabel={true}
         >
             <FormHelperText><T>Save this Form first to add references here.</T></FormHelperText>
         </OutlinedFieldset>
@@ -213,7 +210,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     return <div>
         <HtmlComment text="Input Widget: FieldReferenceBackwardsViewForm" />
         <FieldFrame
-            mode={widget?.configuration.frame === "none" ? "none" : "fieldset"}
+            mode="fieldset"
             id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}

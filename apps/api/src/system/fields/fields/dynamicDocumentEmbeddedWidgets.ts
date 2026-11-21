@@ -118,7 +118,7 @@ function setAtPath(node: Record<string, unknown>, path: Array<string>, value: un
         return { ...node, [head]: value };
     }
     const child = node[head];
-    if (!isPlainObject(child)) return node;
+    if (!isPlainObject(child)) { return node; }
     return { ...node, [head]: setAtPath(child, rest, value) };
 }
 

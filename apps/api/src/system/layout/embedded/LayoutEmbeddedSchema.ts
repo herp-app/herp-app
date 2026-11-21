@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../../schemas/ISchema.js";
 import type { IValues } from '../../fields/BaseCollection.js';
 import Schema from '../../schemas/Schema.js';
 import FieldService from '../../fields/FieldService.js';
@@ -5,6 +6,11 @@ import SystemConfigurationService from '../../configurations/SystemConfiguration
 import LayoutEmbedded from './LayoutEmbedded.js';
 import type { ILayoutEmbedded } from './LayoutEmbedded.js';
 import FieldBlock from '../../fields/fields/FieldBlock.js';
+
+/**
+ * @file The schema of an embedded layout configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Layouts Embed
@@ -91,8 +97,8 @@ export default class LayoutEmbeddedSchema extends Schema {
      * @return {*}  {Menu}
      * @memberof MenuSchema
      */
-    build(data: ILayoutEmbedded, dataBeforeUpdate?: IValues): LayoutEmbedded {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: ILayoutEmbedded, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): LayoutEmbedded {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new LayoutEmbedded(fieldsValues.values as ILayoutEmbedded, this);
     }
 }

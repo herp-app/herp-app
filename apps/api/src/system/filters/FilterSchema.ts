@@ -1,4 +1,4 @@
-import type { ISchema } from "../schemas/ISchema.js";
+import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IField } from "../fields/Field.js";
 import type { IFilter } from "./Filter.js";
 import Schema from "../schemas/Schema.js";
@@ -12,7 +12,8 @@ import _ from "lodash";
  * use, the `_hid` identity, nested `$or` / `$and` and the `$text` pseudo-field. Building a
  * request filter against it validates the conditions and converts their values like the fields
  * themselves (references to hids) — the storage adapter and the in-memory lists only accept
- * filters built here.
+ * filters built here. A condition on a path it does not know is dropped, so `isKnownPath` tells
+ * a caller with a configured path whether its condition would count.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -269,8 +270,8 @@ class FilterSchema extends Schema {
                 }
                 continue;
             }
-            if (this._fieldFilters[key]) continue;
-            if (!this._dynamicValuePrefixes.some(prefix => key.startsWith(`${prefix}.`))) continue;
+            if (this._fieldFilters[key]) { continue; }
+            if (!this._dynamicValuePrefixes.some(prefix => key.startsWith(`${prefix}.`))) { continue; }
 
             this._fieldFilters[key] = {
                 type: "field",
@@ -293,7 +294,18 @@ class FilterSchema extends Schema {
         return added;
     }
 
-    build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
+    /**
+     * Whether `path` is a condition key this filter accepts: a field path of the content schema,
+     * `_hid`, or a path below a dynamic document values field. A key it does not accept is left out
+     * of the built filter without a word — which widens the filter — so code holding a configured
+     * path (not one a user just picked from the schema) asks here first.
+     */
+    public isKnownPath(path: string): boolean {
+        return this._fieldFilters[path] !== undefined
+            || this._dynamicValuePrefixes.some((prefix) => path.startsWith(`${prefix}.`));
+    }
+
+    build(data: IFilter, dataBeforeUpdate?: IFilter, options?: ISchemaValidationOptions): Filter {
         // Grow the schema to whatever `$or`/`$and` nesting the payload needs.
         // Cached per content type by FilterService, so this is additive across
         // requests and only re-loads when a deeper filter is first seen.
@@ -314,7 +326,7 @@ class FilterSchema extends Schema {
         const emptySets = data?.fields
             ? readEmptySets(data.fields as Record<string, unknown>, (key) => this._fieldFilters[key] !== undefined)
             : undefined;
-        const filterValues = super.build(emptySets && "fields" in emptySets ? { ...data, fields: emptySets.fields as IFilter["fields"] } : data, dataBeforeUpdate);
+        const filterValues = super.build(emptySets && "fields" in emptySets ? { ...data, fields: emptySets.fields as IFilter["fields"] } : data, dataBeforeUpdate, options);
 
         // Fulltext search: `$text` is a schema pseudo-field whose optional
         // boolean sub-fields build to `null` when unset, which Mongo rejects
@@ -331,8 +343,8 @@ class FilterSchema extends Schema {
         }
         const text = (built.fields as Record<string, any> | undefined)?.["$text"];
         if (text) {
-            if (text.$caseSensitive === undefined || text.$caseSensitive === null) text.$caseSensitive = false;
-            if (text.$diacriticSensitive === undefined || text.$diacriticSensitive === null) text.$diacriticSensitive = true;
+            if (text.$caseSensitive === undefined || text.$caseSensitive === null) { text.$caseSensitive = false; }
+            if (text.$diacriticSensitive === undefined || text.$diacriticSensitive === null) { text.$diacriticSensitive = true; }
         }
         return new Filter(built, this);
     }

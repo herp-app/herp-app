@@ -1,0 +1,51 @@
+/**
+ * @file Styles of a kanban card: the kit's card look (surface, 1px divider border, 4px corners, no
+ * shadow), a light shadow on hover, the readable blue outline when selected, invisible while its
+ * drag image is shown; the drag handle (DragBox) appears on hover; the content keeps room for the
+ * selection control in selection mode.
+ */
+.card {
+    position: relative;
+    background-color: var(--herp-color-surface);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    cursor: pointer;
+    transition: box-shadow 120ms ease-out;
+}
+
+.card:hover {
+    box-shadow: var(--herp-elevation-1);
+}
+
+.card[data-selected] {
+    outline: 2px solid var(--herp-color-primary-text);
+    outline-offset: -1px;
+}
+
+.card[data-dragging] {
+    opacity: 0;
+}
+
+.dragger > * {
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+}
+
+.card:hover .dragger > * {
+    opacity: 1;
+}
+
+.content {
+    padding: var(--herp-space-2);
+}
+
+.content[data-selection] {
+    padding-left: calc(var(--herp-space-4) + var(--herp-space-1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card,
+    .dragger > * {
+        transition: none;
+    }
+}

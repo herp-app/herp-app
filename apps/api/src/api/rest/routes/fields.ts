@@ -15,7 +15,7 @@ export function routeFields(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -61,7 +61,7 @@ export function routeFields(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -87,9 +87,9 @@ export function routeFields(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const field = await FieldResolver.getInstance().createField({...request.body as IField, type: "field"}, request.User, 'rest-api');
@@ -107,10 +107,10 @@ export function routeFields(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
-              params: {
+            ],
+            params: {
                 type: 'object',
                 properties: {
                     id: { type: "string"}
@@ -138,7 +138,7 @@ export function routeFields(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
         },

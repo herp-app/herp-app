@@ -1,4 +1,5 @@
 import type { CloudMethod } from 'herp-types/cloud';
+import { contentTypeOf } from 'herp-types';
 import { isGuardedType } from '../../permissions/guardedTypes.js';
 
 /**
@@ -26,7 +27,9 @@ export interface ICloudTunnelRoute {
  * actually chose after routing, which catches every way a path could reach another handler than
  * the one listed (the static not-found page, the dev proxy, an encoding the router reads otherwise).
  *
- * No local app API (`/apps/<app>/api/**`) is reachable in M1; releasing one is a decision of its own.
+ * The direct path of a local app API (`/apps/<app>/api/**`) is never reachable. An app whose public
+ * api the operator granted is reached by its prefix instead (`/<prefix>/**`, see
+ * `isCloudTunnelAppPath`); the envelope handler routes it to the app's api proxy route.
  */
 export const CLOUD_TUNNEL_ROUTES: ReadonlyArray<ICloudTunnelRoute> = [
     // Who the caller is, and what it talks to.
@@ -138,6 +141,35 @@ export function isCloudTunnelPath(method: string, path: string): boolean {
 }
 
 /**
+ * Whether the part of a path after a public app prefix may be routed to the app: empty (the root of
+ * the app's api), or plain segments only, with the same rules as `isCloudTunnelPath`. Which methods
+ * and paths the app answers is the app's own business.
+ */
+export function isCloudTunnelAppPath(rest: string): boolean {
+    if (rest === '') {
+        return true;
+    }
+    if (!rest.startsWith('/') || rest.includes('\\')) {
+        return false;
+    }
+    return rest.split('/').slice(1).every(isPlainSegment);
+}
+
+/** The route patterns of the app api proxy (appProxy.ts) a routed envelope may land on. */
+const CLOUD_TUNNEL_APP_ROUTE_URLS: ReadonlyArray<string> = ['/apps/:app/api', '/apps/:app/api/', '/apps/:app/api/*'];
+
+/**
+ * Whether the route Fastify chose for an envelope that a public prefix routed to `app` is that
+ * app's api proxy: the pattern of the proxy route, and its `app` parameter naming the same app.
+ */
+export function isCloudTunnelAppRoute(url: string | undefined, params: unknown, app: string): boolean {
+    if (url === undefined || !CLOUD_TUNNEL_APP_ROUTE_URLS.includes(url)) {
+        return false;
+    }
+    return typeof params === 'object' && params !== null && (params as { app?: unknown }).app === app;
+}
+
+/**
  * Whether the route Fastify chose for a tunnelled request is a listed one: `url` is
  * `request.routeOptions.url`, undefined when no route matched (the not-found handler).
  */
@@ -160,5 +192,5 @@ export function isCloudTunnelContentAccess(method: string, bundleName: string | 
     if (method === 'GET' || bundleName === undefined || entityName === undefined) {
         return true;
     }
-    return !isGuardedType(`Content__${bundleName}__${entityName}`);
+    return !isGuardedType(contentTypeOf(bundleName, entityName));
 }

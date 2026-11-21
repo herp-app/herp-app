@@ -4,6 +4,7 @@ import ConfigMigrationAdapter from "./system/migrations/ConfigMigrationAdapter.j
 import MongoMigrationAdapter from "./system/migrations/MongoMigrationAdapter.js";
 import SystemConfigurationService from "./system/configurations/SystemConfigurationService.js";
 import ConfigurationService from "./system/configurations/ConfigurationService.js";
+import ConfigTypeRegistry from "./system/configTypes/ConfigTypeRegistry.js";
 import BundleService from "./system/bundles/BundleService.js";
 import EntityService from "./system/entities/EntityService.js";
 import ContentService from "./system/content/ContentService.js";
@@ -55,6 +56,7 @@ import NotificationResolver from "./resolvers/NotificationResolver.js";
 import NotificationService from "./system/notifications/NotificationService.js";
 import CronService from "./system/cron/CronService.js";
 import CounterService from "./system/counters/CounterService.js";
+import SecretService from "./system/secrets/SecretService.js";
 import { importLegacyIndexes, reportLegacyResets } from "./system/counters/legacyIndexImport.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
@@ -67,6 +69,7 @@ import JobStore from "./system/workflows/engine/JobStore.js";
 import TriggerStateStore from "./system/workflows/engine/TriggerStateStore.js";
 import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
 import WorkflowRetentionService from "./system/workflows/engine/WorkflowRetentionService.js";
+import WorkflowTaskService from "./system/workflows/tasks/WorkflowTaskService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import CoreIdentityService from "./system/coreUpdate/CoreIdentityService.js";
 import CoreUpdateService from "./system/coreUpdate/CoreUpdateService.js";
@@ -101,6 +104,11 @@ import { assertCoreCredentialsSensitive } from "./system/utils/sensitiveValues.j
 import { consoleError } from "./system/utils/helper.js";
 
 /**
+ * @file The boot sequence of the system layer, in dependency order — shared by the HTTP server and
+ * every other entry point (herp-cli maintenance commands, reindex).
+ */
+
+/**
  * Boots the herp system layer: database connection, system configurations,
  * migrations, and all Services/Resolvers — everything required before the
  * HTTP server (or any other entry point, e.g. herp-cli) can operate.
@@ -116,10 +124,15 @@ export const bootstrapSystem = async (): Promise<void> => {
     SystemLogMessageService.getInstance().init(serverConfigs.logDir ?? "logs");
 
     await MongoAdapter.getInstance().init();
+    // The schema classes of the registered config types, before the first service of a lifecycle
+    // slot boots (LIFECYCLE_SLOTS): SchemaService answers a registered type only after this.
+    await ConfigTypeRegistry.getInstance().loadRuntime();
     // Counters before the boot migrations can draw from them: the values of a former
     // indexes.yml move into the database first. A candidate boot leaves the file alone — it
     // shares the configuration folder with the core it may be rolled back to.
     await CounterService.getInstance().init();
+    // The index of the secret rows; the keyring itself is made only by the first secret written.
+    await SecretService.getInstance().init();
     const legacyResets = isUpdateCandidateBoot() ? [] : await importLegacyIndexes();
 
     // Load all SystemConfigurations
@@ -233,6 +246,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     WorkflowTriggerService.getInstance().init();
     // Daily retention sweep: finished jobs + orphaned trigger states.
     WorkflowRetentionService.getInstance().init();
+    // The blob GC keeps the files parked at tasks of running jobs.
+    WorkflowTaskService.getInstance().init();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

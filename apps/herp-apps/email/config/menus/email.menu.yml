@@ -1,0 +1,14 @@
+# The app's group in the Setup persona. An app docks ONE group here (SETUP_MENU_HID, see
+# herp-types/ICore) and hangs its entries below it: a first-level entry only collapses, the level
+# below is where a menu becomes clickable. Never a menu another package owns.
+_hid: Menu.6adbdc511080fd044f084bb7
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: email
+label: E-Mail
+tooltip: Mailboxes, mail templates and the mails sent and received
+icon: mail
+parent: Menu.6b0000000000000000000503
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc526b215869474dc893
+  link: View.6adbdc50ca40d4fb08124555

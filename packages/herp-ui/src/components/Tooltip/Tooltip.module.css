@@ -1,0 +1,37 @@
+/**
+ * @file Styles of the herp-ui Tooltip popup: a small dark label (light in the dark theme) in the label
+ * text style, 4px corners, wrapping beyond the tooltip width token. It fades in and out with Base UI's
+ * `data-starting-style` / `data-ending-style`, and appears at once when Base UI marks it `data-instant`.
+ */
+@layer herp.components {
+    .positioner {
+        z-index: 1500;
+    }
+
+    .popup {
+        box-sizing: border-box;
+        max-width: var(--herp-size-tooltip-max-width);
+        padding: var(--herp-space-0-5) var(--herp-space-1);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-tooltip);
+        color: var(--herp-color-on-tooltip);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        overflow-wrap: break-word;
+        transform-origin: var(--transform-origin);
+        transition: opacity 120ms ease-out, scale 120ms ease-out;
+    }
+
+    .popup[data-starting-style],
+    .popup[data-ending-style] {
+        opacity: 0;
+        scale: 0.96;
+    }
+
+    .popup[data-instant] {
+        transition: none;
+    }
+}

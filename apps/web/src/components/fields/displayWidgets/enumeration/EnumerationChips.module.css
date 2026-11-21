@@ -1,0 +1,9 @@
+/**
+ * @file Styles of the enumeration chip displays: the chips of a multiple value in a wrapping row.
+ */
+
+.chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-0-5);
+}

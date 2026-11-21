@@ -1,5 +1,5 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
+import { layoutChildRegions } from 'herp-types/utils';
 import { useMemo, useState } from 'react';
 import { Box, Button, Checkbox, Collapse, FormControlLabel, IconButton, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -8,7 +8,9 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getBundleName, isValidHid } from '../../../../utils/helper';
+import { isHidOrTempId } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
@@ -16,29 +18,22 @@ import { useLayoutDesignerState, getElementKey, getElementData, ELEMENT_TYPE_LAB
 
 /**
  * @file Designer panel for visibility groups: named groups of layout nodes that share one
- * visibility filter, stored on the layout config's `visibilityGroups`.
+ * visibility filter, stored on the layout config's `visibilityGroups`. The filter uses the host
+ * entity's content type with the bundle name.
  */
 
 /** Per-node auto-groups (`node:<id>`) are managed by the node Visibility section;
  *  the panel only deals with user-named, multi-member groups. */
 const isAutoGroup = (name: string) => name.startsWith('node:');
 
-function childRegions(key: string, data: any): ILayoutRegion[] {
-    if (key === 'region') return [data];
-    if (key === 'tabs') return (data?.props?.tabs ?? []).map((t: any) => t.region).filter(Boolean);
-    if (key === 'fieldset' || key === 'wrapper' || key === 'collapse' || key === 'fixToTop') {
-        return data?.props?.region ? [data.props.region] : [];
-    }
-    return [];
-}
-
-/** Flatten the layout structure into selectable nodes (stable id + a label). */
+/** Flatten the layout structure into selectable nodes (stable id + a label). The child regions
+ *  come from the shared walker, so every region-bearing element (pageArea included) is covered. */
 function collectNodes(region: ILayoutRegion | undefined, acc: Array<{ id: string; label: string }> = []) {
     for (const el of region?.elements ?? []) {
         const key = getElementKey(el);
         const data = getElementData(el);
         if (key && data?.id) acc.push({ id: data.id, label: `${ELEMENT_TYPE_LABELS[key] ?? key} · ${data.id}` });
-        if (key) for (const cr of childRegions(key, data)) collectNodes(cr, acc);
+        for (const cr of layoutChildRegions(el)) collectNodes(cr, acc);
     }
     return acc;
 }
@@ -55,13 +50,15 @@ export function VisibilityGroupsPanel() {
     const { root } = useLayoutDesignerState();
     const { entityHid, contentType: fixedContentType } = useLayoutEntity();
     const { data: entity } = useConfiguration<IEntity>(
-        !fixedContentType && entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+        !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
-    const contentType = useMemo<string | undefined>(() => {
-        if (fixedContentType) return fixedContentType;
-        if (!entity?.name || !entity?.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [fixedContentType, entity]);
+    // The entity keeps its bundle as a hid. The type needs the bundle name, so there is no
+    // type while the bundle list loads or when the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const contentType = useMemo<string | undefined>(
+        () => fixedContentType || entityContentTypeOf(entity, strictNameOf),
+        [fixedContentType, entity, strictNameOf],
+    );
 
     const nodes = useMemo(() => collectNodes(root), [root]);
     const [expanded, setExpanded] = useState<string | null>(null);

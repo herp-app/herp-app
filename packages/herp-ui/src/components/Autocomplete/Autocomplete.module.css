@@ -1,0 +1,224 @@
+/**
+ * @file Styles of the herp-ui Autocomplete's own parts, inside the shared FieldFrame box: the input in
+ * the input text size (shrinking with a narrow box; between chips at least a fact cell wide), small round clear / arrow buttons and the loading spinner on the right, chips
+ * of the chosen values (multiple) wrapping inside the box, and the popup: paper with elevation 8, at
+ * least as wide as the box, items of the control height with a check column, highlighted in the hover
+ * colour, the chosen ones in the readable blue, and a status line for loading and no matches.
+ */
+@layer herp.components {
+    .group {
+        min-width: 0;
+        padding-inline-end: var(--herp-space-0-5);
+    }
+
+    /* The chips sit centred in a one-line box, as text does (designer, 2026-11-17: 4px was too tight
+       to the frame); further lines keep that space above and below. */
+    .multiple {
+        flex-wrap: wrap;
+        padding-block: calc((var(--herp-size-control-height) - var(--herp-size-chip)) / 2);
+    }
+
+    [data-size="small"] .multiple {
+        padding-block: calc((var(--herp-size-control-height-small) - var(--herp-size-chip)) / 2);
+    }
+
+    .input {
+        flex: 1;
+        align-self: stretch;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background-color: transparent;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-input-size);
+        line-height: var(--herp-text-body-line-height);
+        text-overflow: ellipsis;
+    }
+
+    /* Between chips the typing area keeps a usable width and wraps to its own line instead. A single
+       value's input shrinks, so the clear and arrow buttons stay inside a narrow box. */
+    .multiple .input {
+        min-width: var(--herp-size-fact-min-width);
+    }
+
+    .input::placeholder {
+        color: var(--herp-color-text-disabled);
+        opacity: 1;
+    }
+
+    [data-locked] .input {
+        color: var(--herp-color-text-muted);
+    }
+
+    [data-disabled] .input {
+        color: var(--herp-color-text-disabled);
+        -webkit-text-fill-color: var(--herp-color-text-disabled);
+    }
+
+    .actions {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        margin-inline-start: auto;
+        color: var(--herp-color-text-muted);
+    }
+
+    .spinner {
+        margin-inline-end: var(--herp-space-0-5);
+    }
+
+    .actionButton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-icon-lg);
+        height: var(--herp-size-icon-lg);
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--herp-radius-pill);
+        background-color: transparent;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    @media (hover: hover) {
+        .actionButton:hover:not([data-disabled]) {
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .actionButton:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 1px;
+    }
+
+    .actionButton[data-popup-open] {
+        transform: rotate(180deg);
+    }
+
+    /* Chips (multiple) */
+
+    .chips {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        min-width: 0;
+    }
+
+    /* The chosen values are herp-ui Chips (Chip.module.css); here only their keyboard focus. */
+    .chip {
+        outline: 0;
+    }
+
+    .chip[data-highlighted],
+    .chip:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 1px;
+    }
+
+    /* Popup */
+
+    .positioner {
+        z-index: 1300;
+        outline: 0;
+    }
+
+    .popup {
+        box-sizing: border-box;
+        width: var(--anchor-width);
+        max-height: min(var(--available-height), 320px);
+        overflow-y: auto;
+        padding: var(--herp-space-0-5);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        color: var(--herp-color-text);
+        box-shadow: var(--herp-elevation-8);
+        font-family: var(--herp-font-sans);
+        outline: 0;
+        transform-origin: var(--transform-origin);
+        transition: opacity 120ms ease-out, scale 120ms ease-out;
+    }
+
+    .popup[data-starting-style],
+    .popup[data-ending-style] {
+        opacity: 0;
+        scale: 0.97;
+    }
+
+    .status {
+        padding: var(--herp-space-1) var(--herp-space-1-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+    }
+
+    .status:empty {
+        display: none;
+    }
+
+    .list {
+        margin: 0;
+        padding: 0;
+        outline: 0;
+    }
+
+    .list:empty {
+        display: none;
+    }
+
+    .item {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1);
+        min-height: var(--herp-size-control-height);
+        padding: var(--herp-space-0-5) var(--herp-space-1-5) var(--herp-space-0-5) var(--herp-space-1);
+        border-radius: var(--herp-radius-sm);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        cursor: pointer;
+        outline: 0;
+        user-select: none;
+    }
+
+    .item[data-highlighted] {
+        background-color: var(--herp-color-hover);
+    }
+
+    .item[data-selected] {
+        color: var(--herp-color-primary-text);
+        font-weight: var(--herp-text-body-strong-weight);
+    }
+
+    .item[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .indicator {
+        display: inline-flex;
+        flex-shrink: 0;
+        width: var(--herp-size-icon-sm);
+    }
+
+    .item:not([data-selected]) .indicator {
+        visibility: hidden;
+    }
+
+    .itemText {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .popup {
+            transition: none;
+        }
+    }
+}

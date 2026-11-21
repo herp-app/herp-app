@@ -4,7 +4,6 @@ bundle: Bundle.6438f93c9893109d5aaa5aea
 name: displayStorageCard
 label: Storage Card
 description: Card layout for Storages
-defaultFieldDesign: none
 entity: Entity.6438fc179893109d5aaa716d
 layouts:
   - layout: Layout.70866b7a6a08f4edbfecbd62

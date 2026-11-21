@@ -1,6 +1,12 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
 
+/**
+ * @file The default display of a boolean field: a text, an icon and a colour for true and for false.
+ * The colours are checked as colours (`format: "color"`), so only a herp-ui colour, a semantic name
+ * or `#rrggbb` is stored.
+ */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 // System FieldWidget instances backing the icon / color picker UIs (see
 // SystemConfigurationService). Referenced so the true/false icon and
@@ -50,6 +56,7 @@ const DisplayBooleanDefault: IFieldWidgetType = {
             name: "trueColor",
             label: "Color for true",
             optional: true,
+            options: { format: "color" },
             defaultInputWidget: COLOR_INPUT_WIDGET,
         },
         falseString: {
@@ -76,6 +83,7 @@ const DisplayBooleanDefault: IFieldWidgetType = {
             name: "falseColor",
             label: "Color for false",
             optional: true,
+            options: { format: "color" },
             defaultInputWidget: COLOR_INPUT_WIDGET,
         },
     },

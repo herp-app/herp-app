@@ -2,6 +2,12 @@ import * as Path from "path";
 import type { Plugin } from "vite";
 import { HERP_SHARED_MODULES, HERP_SHARED_URL_PREFIX, sharedImportMap, type SharedModule } from "herp-widget/shared";
 
+/**
+ * @file Vite plugin of the web app that publishes the host's shared modules for app widgets: the
+ * `/herp-shared/<file>.js` entries in the build, the import map in both pages, the dev url rewrite
+ * and the dev pre-bundling of shared deps.
+ */
+
 /** A shared module's virtual id (`\0` marks it as plugin-owned, as Vite and rollup expect). */
 const VIRTUAL_PREFIX = "\0herp-shared:";
 /** The same id as an import specifier, for rollup inputs. */
@@ -56,6 +62,17 @@ export function rewriteHerpSharedUrl(url: string): string | undefined {
     return `/@id/__x00__herp-shared:${match[1]}${query}`;
 }
 
+/**
+ * The shared specifiers the dev server pre-bundles: all but the runtime (host source) and modules
+ * marked `prebundle: false` — herp-ui is workspace source with CSS Modules, which esbuild's
+ * pre-bundling would cut off from hot reload; Vite serves it as source like the host's own code.
+ */
+export function herpSharedPrebundle(): string[] {
+    return HERP_SHARED_MODULES
+        .filter((module) => module.file !== RUNTIME_MODULE && module.prebundle !== false)
+        .map((module) => module.specifier);
+}
+
 /** The rollup inputs for the shared entries, keyed so `[name].js` lands under `herp-shared/`. */
 export function herpSharedInputs(root: string): Record<string, string> {
     const inputs: Record<string, string> = {};
@@ -77,7 +94,8 @@ export function herpSharedInputs(root: string): Record<string, string> {
  * - html: the import map that maps bare specifiers (`react`, `@mui/material`, `herp-widget`) to
  *   those urls. Vite moves it ahead of the first module script.
  * - dev: the url rewrite above, plus pre-bundling of shared deps the host source never imports
- *   directly, so a widget's first load does not trigger a re-optimization reload.
+ *   directly, so a widget's first load does not trigger a re-optimization reload
+ *   (`herpSharedPrebundle`).
  */
 export function herpSharedPlugin(options: { root: string }): Plugin {
     const imports = sharedImportMap();
@@ -86,9 +104,7 @@ export function herpSharedPlugin(options: { root: string }): Plugin {
         name: "herp-shared",
         config: () => ({
             optimizeDeps: {
-                include: HERP_SHARED_MODULES
-                    .filter((module) => module.file !== RUNTIME_MODULE)
-                    .map((module) => module.specifier),
+                include: herpSharedPrebundle(),
             },
             build: {
                 rollupOptions: {

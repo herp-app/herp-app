@@ -31,7 +31,7 @@ describe("Entity App Tests", () => {
 
     beforeAll(async () => {
         await test.beforeAll();
-        test.spy(SystemConfigurationService.getInstance() , "getConfigurationsByType");
+        test.spy(SystemConfigurationService.getInstance(), "getConfigurationsByType");
         jest.spyOn(ContentService.prototype, "refreshSchema").mockResolvedValue(undefined);
     });
 
@@ -88,7 +88,7 @@ describe("Entity App Tests", () => {
         ];
         test.mocks.ConfigurationService.getConfigurationsByType.mockImplementationOnce(async () => ([
             ...entities,
-           ...newEntities,
+            ...newEntities,
         ]));
         test.mocks.SystemConfigurationService.getConfigurationsByType.mockImplementationOnce(() => ([]));
 

@@ -1,0 +1,164 @@
+/**
+ * @file Styles of the herp-ui Button. The tone (`data-color`) sets three local custom properties —
+ * text colour, fill with the text on it, hover fill and hover tint — and the look (`data-variant`)
+ * picks from them: text = coloured label, tint on hover; outlined = the same with a 1px border;
+ * contained = filled. Heights per `data-size` come from the control height tokens (larger in the
+ * comfortable density), labels use the bodyStrong text style, corners are 4px. Disabled and loading
+ * states come from Base UI's `data-disabled` and herp's `data-loading`.
+ */
+@layer herp.components {
+    .root {
+        --button-text: var(--herp-color-primary-text);
+        --button-fill: var(--herp-color-primary);
+        --button-on-fill: var(--herp-color-on-primary);
+        --button-fill-hover: var(--herp-color-primary-fill-hover);
+        --button-tint: var(--herp-color-primary-tint);
+
+        position: relative;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--herp-space-1);
+        height: var(--herp-size-control-height);
+        min-width: 0;
+        margin: 0;
+        padding: 0 var(--herp-space-2);
+        border: 1px solid transparent;
+        border-radius: var(--herp-radius-sm);
+        background-color: transparent;
+        color: var(--button-text);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+        white-space: nowrap;
+        text-decoration: none;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Tones */
+
+    .root[data-color="error"] {
+        --button-text: var(--herp-color-error-text);
+        --button-fill: var(--herp-color-error-fill);
+        --button-on-fill: var(--herp-color-on-error);
+        --button-fill-hover: var(--herp-color-error-fill-hover);
+        --button-tint: var(--herp-color-error-tint);
+    }
+
+    .root[data-color="warning"] {
+        --button-text: var(--herp-color-warning-text);
+        --button-fill: var(--herp-color-warning-fill);
+        --button-on-fill: var(--herp-color-on-warning);
+        --button-fill-hover: var(--herp-color-warning-fill-hover);
+        --button-tint: var(--herp-color-warning-tint);
+    }
+
+    .root[data-color="inherit"] {
+        --button-text: currentcolor;
+        --button-fill: var(--herp-color-neutral-fill);
+        --button-on-fill: var(--herp-color-text);
+        --button-fill-hover: var(--herp-color-neutral-fill-hover);
+        --button-tint: var(--herp-color-hover);
+
+        color: inherit;
+    }
+
+    /* Looks */
+
+    .root[data-variant="text"] {
+        padding: 0 var(--herp-space-1);
+    }
+
+    .root[data-variant="outlined"] {
+        border-color: var(--button-text);
+    }
+
+    .root[data-variant="contained"] {
+        background-color: var(--button-fill);
+        color: var(--button-on-fill);
+    }
+
+    @media (hover: hover) {
+        .root:is([data-variant="text"], [data-variant="outlined"]):hover:not([data-disabled]) {
+            background-color: var(--button-tint);
+        }
+
+        .root[data-variant="contained"]:hover:not([data-disabled]) {
+            background-color: var(--button-fill-hover);
+        }
+    }
+
+    .root:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    /* Sizes */
+
+    .root[data-size="small"] {
+        height: var(--herp-size-control-height-small);
+        padding: 0 var(--herp-space-1-5);
+    }
+
+    .root[data-size="small"][data-variant="text"] {
+        padding: 0 var(--herp-space-1);
+    }
+
+    .root[data-size="large"] {
+        height: var(--herp-size-control-height-large);
+    }
+
+    .root[data-full-width] {
+        display: flex;
+        width: 100%;
+    }
+
+    /* Disabled and loading */
+
+    .root[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .root[data-disabled][data-variant="outlined"] {
+        border-color: var(--herp-color-divider);
+    }
+
+    .root[data-disabled][data-variant="contained"] {
+        background-color: var(--herp-color-disabled-fill);
+        color: var(--herp-color-text-disabled);
+    }
+
+    .root[data-loading] {
+        cursor: progress;
+    }
+
+    /* Parts */
+
+    .icon {
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+
+    .label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Without a start icon the spinner sits over the label, which keeps its width. */
+    .label[data-hidden] {
+        visibility: hidden;
+    }
+
+    .centredSpinner {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+    }
+}

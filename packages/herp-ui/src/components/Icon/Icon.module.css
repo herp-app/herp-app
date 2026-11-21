@@ -1,0 +1,41 @@
+/**
+ * @file Styles of the herp-ui Icon: renders a Material Icons ligature at a token size per
+ * `data-size` (sm/md/lg), in the surrounding text colour. The 1em box with hidden overflow keeps the
+ * layout stable while the font loads, when the ligature would otherwise show as its plain name.
+ */
+@layer herp.components {
+    .icon {
+        display: inline-block;
+        flex-shrink: 0;
+        width: 1em;
+        height: 1em;
+        overflow: hidden;
+        font-family: var(--herp-font-icons);
+        font-size: var(--herp-size-icon-lg);
+        font-style: normal;
+        font-weight: normal;
+        line-height: 1;
+        letter-spacing: normal;
+        text-transform: none;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        direction: ltr;
+        font-feature-settings: "liga";
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizelegibility;
+        color: inherit;
+        user-select: none;
+    }
+
+    .icon[data-size="sm"] {
+        font-size: var(--herp-size-icon-sm);
+    }
+
+    .icon[data-size="md"] {
+        font-size: var(--herp-size-icon-md);
+    }
+
+    .icon[data-size="lg"] {
+        font-size: var(--herp-size-icon-lg);
+    }
+}

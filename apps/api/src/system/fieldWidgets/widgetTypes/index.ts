@@ -14,6 +14,7 @@ import DisplayPercentageDefault from "./percentage/DisplayPercentageDefault.js";
 import DisplayMeasureDefault from "./measure/DisplayMeasureDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
 import InputVocabularyMultipleTags from "./vocabulary/InputVocabularyMultipleTags.js";
+import DisplayVocabularyMultipleTags from "./vocabulary/DisplayVocabularyMultipleTags.js";
 import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
 import DisplayAssetImage from "./asset/DisplayAssetImage.js";
 import DisplayAssetMultipleDefault from "./asset/DisplayAssetMultipleDefault.js";
@@ -36,6 +37,7 @@ import InputDocumentDefault from "./document/InputDocumentDefault.js";
 import InputDocumentEmbedded from "./document/InputDocumentEmbedded.js";
 import DisplayEnumerationDefault from "./enumeration/DisplayEnumerationDefault.js";
 import DisplayEnumerationMultipleTags from "./enumeration/DisplayEnumerationMultipleTags.js";
+import DisplayEnumerationTag from "./enumeration/DisplayEnumerationTag.js";
 import InputEnumerationDefault from "./enumeration/InputEnumerationDefault.js";
 import InputEnumerationMultipleTags from "./enumeration/InputEnumerationMultipleTags.js";
 import DisplayMultipleDefault from "./multiple/DisplayMultipleDefault.js";
@@ -48,6 +50,8 @@ import InputNumberDefault from "./number/InputNumberDefault.js";
 import InputNumberUnits from "./number/InputNumberUnits.js";
 import DisplayPasswordDefault from "./password/DisplayPasswordDefault.js";
 import InputPasswordDefault from "./password/InputPasswordDefault.js";
+import DisplaySecretDefault from "./secret/DisplaySecretDefault.js";
+import InputSecretDefault from "./secret/InputSecretDefault.js";
 import DisplayReferenceDisplay from "./reference/DisplayReferenceContent.js";
 import DisplayReferenceDefault from "./reference/DisplayReferenceDefault.js";
 import DisplayReferenceText from "./reference/DisplayReferenceText.js";
@@ -80,15 +84,17 @@ import InputStringColor from "./string/InputStringColor.js";
 import DisplayStringColor from "./string/DisplayStringColor.js";
 import InputStringMachineName from "./string/InputStringMachineName.js";
 import InputStringFieldSelector from "./string/InputStringFieldSelector.js";
+import InputStringMultipleFieldSelector from "./string/InputStringMultipleFieldSelector.js";
 import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
 import InputKeyValueBindings from "./keyValue/InputKeyValueBindings.js";
 import InputFilterChips from "./filter/InputFilterChips.js";
 
 /**
- * @file The code widget types: one descriptor per widget component built into the web app. The
- * registry (FieldWidgetTypeService) builds them once into in-memory collections; the web wires
- * each hid to its component in `components/fields/inputWidgets` / `displayWidgets`.
+ * @file The field widget types the core ships: one input and one or more display widgets per field
+ * type, plus further input widgets such as the bindings input for `keyValue` fields. The registry
+ * (FieldWidgetTypeService) builds them once into in-memory collections; the web wires each hid to
+ * its component in `components/fields/inputWidgets` / `displayWidgets`.
  */
 
 const widgetList: Array<IFieldWidgetType> = [
@@ -105,6 +111,7 @@ const widgetList: Array<IFieldWidgetType> = [
     InputStringColor,
     InputStringMachineName,
     InputStringFieldSelector,
+    InputStringMultipleFieldSelector,
 
     // serial
     DisplaySerialDefault,
@@ -113,6 +120,10 @@ const widgetList: Array<IFieldWidgetType> = [
     // password
     DisplayPasswordDefault,
     InputPasswordDefault,
+
+    // secret
+    DisplaySecretDefault,
+    InputSecretDefault,
 
     // number
     DisplayNumberDefault,
@@ -172,6 +183,7 @@ const widgetList: Array<IFieldWidgetType> = [
     // enumeration
     DisplayEnumerationDefault,
     DisplayEnumerationMultipleTags,
+    DisplayEnumerationTag,
     InputEnumerationDefault,
     InputEnumerationMultipleTags,
 
@@ -222,6 +234,7 @@ const widgetList: Array<IFieldWidgetType> = [
     InputVocabularyDefault,
     InputVocabularyMultipleTags,
     DisplayVocabularyDefault,
+    DisplayVocabularyMultipleTags,
 ];
 
 export default widgetList;

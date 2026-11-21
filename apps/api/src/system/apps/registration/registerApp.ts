@@ -4,9 +4,9 @@ import type App from '../model/App.js';
 import AppSchema from '../model/AppSchema.js';
 import AppError from '../AppError.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
-import { persistApp } from '../model/appInstance.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import _ from 'lodash';
+import { appUserEmail } from '../model/appUser.js';
 
 /** What an app is allowed to change about itself by registering again. Everything outside this
  *  list belongs to the operator or to the core's own bookkeeping. */
@@ -25,6 +25,19 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  * installed — so what a registration is allowed to say is deliberately small: the version that came
  * up and the endpoints the process offers. Everything the operator decided, and everything the core
  * worked out by reading the image itself, is never the app's to claim.
+ *
+ * The name is an app's identity — its files (`<name>.app.yml`, `<name>.appInstance.yml`) and its
+ * user (`<name>@herp.app`) are named by it alone — so a first registration may not take a name the
+ * core already knows, whatever bundle it names.
+ *
+ * Settings are never a registration's: the core takes an app's settings schema from its package
+ * when the app is installed, updated or redeployed. Sidecars and their containers are never a
+ * registration's either.
+ *
+ * An installed app has an api key, so from then on it has to sign its registration with it.
+ *
+ * The record is written through `service.persistRecord`, so the install mark of an install that
+ * is still running does not reach the disk with a registration.
  */
 
 /**
@@ -42,7 +55,7 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  * over: what the operator decided — `installed`, the consent checksums, the version the
  * configuration is at — is never the app's to claim.
  */
-export async function registerApp(service: AppService, appConfiguration: IApp) {
+export async function registerApp(service: AppService, appConfiguration: IApp, signedBy?: string) {
     // The name ends up as a file name under configurations/system/apps, and this
     // endpoint takes no authentication — a name that could steer that path is refused outright.
     // Deliberately not the full manifest pattern: external apps predate it and re-register
@@ -69,6 +82,18 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
     schema.forbidField("alias");
     schema.forbidField("updateChecksum");
     schema.forbidField("icon");
+    // The operator's grant to act as the user: written only from a consented package at install
+    // and update. A refresh keeps the stored value — it is in neither list of owned fields.
+    schema.forbidField("actAsUser");
+    schema.forbidField("publicApiPrefix");
+    // The core reads it from the app's package, never from what a process says about itself.
+    schema.forbidField("settingsSchema");
+    // The sidecars are the operator's consent and their containers are the core's. An app that
+    // could claim them would run images nobody agreed to.
+    schema.forbidField("sidecars");
+    schema.forbidField("volumes");
+    schema.forbidField("sidecarsEnabled");
+    schema.forbidField("sidecarContainers");
 
     const newApp = schema.build(appConfiguration);
 
@@ -78,6 +103,14 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
     ); // name property has to be unique
 
     if (existingAppArrayIndex < 0) {
+        // The name is the identity on disk and of the app's user, not name+bundle: a second record
+        // under a taken name would replace the known app's record and instance files and share
+        // its user. Compared without case — on a case-insensitive disk those files are one.
+        const taken = service.allApps.find((app) => app.name.toLowerCase() === name.toLowerCase());
+        if (taken) {
+            throw new AppError('badData', `An app named "${taken.name}" already exists.`);
+        }
+
         // A fresh registration may not claim the identity of an app the core already knows:
         // matching is by name+bundle, so a second record under an existing hid would shadow it
         // in every list and block the legitimate add of the managed app it belongs to.
@@ -86,12 +119,24 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
             throw new AppError('badData', `An app with the id ${claimedHid} already exists.`);
         }
 
-        service.allApps.push(newApp);
-        await persistApp(newApp.values);
-        return newApp;
+        // Stored with the plain schema: the forbidding one above only sanitises the body. Kept on
+        // the record, it would also drop what the core itself writes next — the consent the
+        // review arms — and the app could not be installed before it registered a second time.
+        const stored = new AppSchema().build(newApp.values);
+        service.allApps.push(stored);
+        await service.persistRecord(stored.values);
+        return stored;
     }
 
     const existing = service.allApps[existingAppArrayIndex];
+
+    // Once installed, the app holds its own api key, and the SDK signs with it. Without that
+    // signature anybody who reaches this endpoint could move the app to another host, so the
+    // core would send node calls, its users' requests and acting tokens there, or change the
+    // node paths the core calls.
+    if (existing.values.installed && signedBy !== appUserEmail(existing.values.name)) {
+        throw new AppError('unauthorized', `"${existing.values.name}" is installed: it can only register again signed with its own api key.`);
+    }
 
     // The app registered again — a restart, or the new container after an update. A managed
     // one may say less: the core gave it its address and pulled its image, so a registration
@@ -120,7 +165,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
 
     const updatedApp = new AppSchema().build(refreshed, existing.values);
     service.allApps[existingAppArrayIndex] = updatedApp;
-    await persistApp(updatedApp.values);
+    await service.persistRecord(updatedApp.values);
     // When this registration ARRIVED — the candidate gate only trusts reports newer than the
     // candidate's start, not a version a deployed record already carried.
     service.noteRegistration(updatedApp._hid.toString(), Date.now());

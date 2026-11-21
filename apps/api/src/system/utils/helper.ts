@@ -8,9 +8,9 @@ import {createHash} from "crypto";
 import { getHid } from "herp-types";
 
 /**
- * @file Shared api helpers: console logging, hid extraction (`getHid` from the herp-types hid
- * module, `hidOf` for the api's `HerpId` class), query composition, type checks, deep omit and
- * hashing.
+ * @file Shared api helpers. It holds console logging and hid extraction (`getHid` from the
+ * herp-types hid module, `hidOf` and `hidIdPart` for the api's `HerpId` class). It also holds query
+ * composition, type checks, deep omit and hashing.
  */
 
 // Console logging
@@ -68,6 +68,21 @@ export function hidOf(value: unknown): string {
 }
 
 /**
+ * The id part of a reference in any of its shapes. It is the part after the last dot, or the whole
+ * value when there is no dot. An object with a `_hid` key, such as a populated record, is read by
+ * that `_hid`, one level deep. Any other value is read as `String(value)`, so a HerpId gives its
+ * hex and a bare ObjectId gives itself. Null and undefined give `""`.
+ */
+export function hidIdPart(value: unknown): string {
+    if (value === null || value === undefined) { return ""; }
+    const raw = typeof value === "object" && "_hid" in value
+        ? String((value as { _hid: unknown })._hid)
+        : String(value);
+    const lastDot = raw.lastIndexOf(".");
+    return lastDot >= 0 ? raw.slice(lastDot + 1) : raw;
+}
+
+/**
  * Query conditions that must all hold, as one query: the keys of both side by side, or, where both
  * name the same key (the owner field of an own grant, an `$or` of several roles' read filters),
  * both whole under `$and`, so neither replaces the other's condition.
@@ -88,7 +103,7 @@ export const isOfType = <T>(
     varToBeChecked: any,
     propertyToCheckFor: keyof T,
     value?: any | undefined
-  ): varToBeChecked is T => {
+): varToBeChecked is T => {
     if (value === undefined) {
         if (_.has(varToBeChecked, propertyToCheckFor) || varToBeChecked && typeof varToBeChecked[propertyToCheckFor] === "function") {
             return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
@@ -103,40 +118,40 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
     var keysToOmitIndex =  _.keyBy(Array.isArray(keysToOmit) ? keysToOmit : [keysToOmit] ); // create an index object of the keys that should be omitted
   
     function omitFromObject(obj2: IValues): IValues { // the inner function which will be called recursively
-      return _.transform(obj2, function(result, value, key) { // transform to a new object
-        if (key in keysToOmitIndex) { // if the key is in the index skip it
-            if (where && where(key, value)) {
-              return;
+        return _.transform(obj2, function(result, value, key) { // transform to a new object
+            if (key in keysToOmitIndex) { // if the key is in the index skip it
+                if (where && where(key, value)) {
+                    return;
+                }
+                if (!where) {
+                    return;
+                }
             }
-            if (!where) {
+
+            if (_.isArray(value)) {
+                result[key] = value.map(val => {
+                    if (_.isObject(val) && val.constructor === Object) {
+                        return omitFromObject(val as IValues);
+                    }
+                    return val;
+                });
                 return;
             }
-        }
-
-        if (_.isArray(value)) {
-            result[key] = value.map(val => {
-                if (_.isObject(val) && val.constructor === Object) {
-                    return omitFromObject(val as IValues);
-                }
-                return val;
-            });
-            return;
-        }
   
-        if (_.isObject(value) && value.constructor === Object) {
-            result[key] = omitFromObject(value as IValues);
-            return;
-        }
+            if (_.isObject(value) && value.constructor === Object) {
+                result[key] = omitFromObject(value as IValues);
+                return;
+            }
         
-        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
-      });
+            result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+        });
     }
     
     return omitFromObject(obj); // return the inner function result
-  }
+}
 
 
-  /**
+/**
    * Takes IValues and collapses any String-wrapper instances (the legacy
    * ReferenceValue shape) to primitive strings. Post-refactor the new
    * data shape stores references as primitive strings directly, so this
@@ -145,9 +160,9 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
    * @param obj
    * @returns
    */
-    export function allReferenceValuesToString(obj: IValues): IValues {
+export function allReferenceValuesToString(obj: IValues): IValues {
 
-        function runner(obj2: IValues): IValues { // the inner function which will be called recursively
+    function runner(obj2: IValues): IValues { // the inner function which will be called recursively
         return _.transform(obj2, function(result, value, key) { // transform to a new object
             if (value instanceof String) {
                 result[key] = String(value);
@@ -171,61 +186,61 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
             
             result[key] = value; // if the key is an object run it through the inner function - omitFromObject
         });
-        }
+    }
         
-        return runner(obj); // return the inner function result
-    }
+    return runner(obj); // return the inner function result
+}
 
 
-    export function forEachValueDeep<T extends IValues>(obj: T, callback: (value: unknown, path: FieldPath) => void): T {
-        const runner = (value: unknown, path: FieldPath): unknown => {
-            if (Array.isArray(value)) {
-                return value.forEach((val, i) => runner(val, [...path, i.toString()]));
-            } 
+export function forEachValueDeep<T extends IValues>(obj: T, callback: (value: unknown, path: FieldPath) => void): T {
+    const runner = (value: unknown, path: FieldPath): unknown => {
+        if (Array.isArray(value)) {
+            return value.forEach((val, i) => runner(val, [...path, i.toString()]));
+        } 
             
-            if (typeof value === "object" && value) {
+        if (typeof value === "object" && value) {
                 
-                for (const [key, item] of Object.entries(value)) {
-                    runner(item, [...path, key]);
-                }
-                return;
+            for (const [key, item] of Object.entries(value)) {
+                runner(item, [...path, key]);
             }
-            
-            return callback(value, path);
+            return;
         }
+            
+        return callback(value, path);
+    };
 
-        return runner(obj, []) as T;
-    }
+    return runner(obj, []) as T;
+}
 
 
 
-  export function alterValueByKeyName(obj: IValues, keysToAlter: Array<string>, transform: (key: string, value: unknown) => unknown): IValues {
+export function alterValueByKeyName(obj: IValues, keysToAlter: Array<string>, transform: (key: string, value: unknown) => unknown): IValues {
     var keysToAlterIndex =  _.keyBy(Array.isArray(keysToAlter) ? keysToAlter : [keysToAlter] ); // create an index object of the keys that should be omitted
   
     function runner(obj2: IValues): IValues { // the inner function which will be called recursively
-      return _.transform(obj2, function(result, value, key) { // transform to a new object
-        if (key in keysToAlterIndex) { // if the key is in the index skip it
-            result[key] =  transform(key, value);
-            return;
-        }
+        return _.transform(obj2, function(result, value, key) { // transform to a new object
+            if (key in keysToAlterIndex) { // if the key is in the index skip it
+                result[key] =  transform(key, value);
+                return;
+            }
 
-        if (_.isArray(value)) {
-            result[key] = value.map(val => {
-                if (_.isObject(val) && val.constructor === Object) {
-                    return runner(val as IValues);
-                }
-                return val;
-            });
-            return;
-        }
+            if (_.isArray(value)) {
+                result[key] = value.map(val => {
+                    if (_.isObject(val) && val.constructor === Object) {
+                        return runner(val as IValues);
+                    }
+                    return val;
+                });
+                return;
+            }
   
-        if (_.isObject(value) && value.constructor === Object) {
-            result[key] = runner(value as IValues);
-            return;
-        }
+            if (_.isObject(value) && value.constructor === Object) {
+                result[key] = runner(value as IValues);
+                return;
+            }
         
-        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
-      });
+            result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+        });
     }
     
     return runner(obj); // return the inner function result

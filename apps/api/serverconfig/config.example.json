@@ -14,7 +14,8 @@
         "consoleLogging": true
     },
     "configurationManagement": {
-        "path": "configurations"
+        "path": "configurations",
+        "writeEnsureMigrations": false
     },
     "app": {},
     "cloud": {
@@ -22,5 +23,8 @@
         "keyPath": "keys/cloud/instance.pem",
         "dataPath": "data/cloud",
         "auditRetentionDays": 90
+    },
+    "secrets": {
+        "externalApps": false
     }
 }

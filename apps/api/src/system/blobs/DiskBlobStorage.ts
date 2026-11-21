@@ -90,7 +90,7 @@ class DiskBlobStorage implements BlobStorageAdapter {
         try {
             await unlink(this._pathFor(key));
         } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") { throw error; }
         }
     }
 

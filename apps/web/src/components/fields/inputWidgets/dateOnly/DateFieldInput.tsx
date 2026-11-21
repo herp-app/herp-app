@@ -1,0 +1,85 @@
+import type { FieldPath, IField, IFormFieldState } from 'herp-types';
+import type { IFormOverrides } from '../../../forms/FormInterfaces';
+import { DatePicker } from 'herp-ui';
+import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
+import { useT } from '../../../translation/Translation';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides } from '../../FieldUtils';
+import { getHid } from '../../../../utils/helper';
+import { useDatePickerLocale } from '../../../../utils/dateFormats';
+import { useFieldPresentation } from '../../fieldPresentation';
+import styles from '../inputSpacing.module.css';
+
+/**
+ * @file The herp-ui DatePicker as the date and date-only fields use it, built like
+ * FieldStringDefault: label, required mark, description or error, the field's prefix and suffix,
+ * presence avatars in the end adornment, the label placement (a left label row labels it) and the compact `strip` size, the
+ * form override's hidden label and margin. The value is an ISO date ("2024-03-07" or null); the
+ * picker reports only complete dates, so the widgets need no mask checks. The segment order follows
+ * the translated `dateInputFormat` (useDatePickerLocale).
+ */
+
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormal,
+    dense: styles.spacingDense,
+    none: undefined,
+};
+
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormalLabelled,
+    dense: styles.spacingDenseLabelled,
+    none: undefined,
+};
+
+interface Props {
+    field: IField;
+    /** The day shown, as an ISO date, or null. */
+    value: string | null;
+    /** Called with a complete day or null. */
+    onValueChange: (value: string | null) => void;
+    onFocus: () => void;
+    onBlur: () => void;
+    error?: string | null;
+    errorShow?: boolean;
+    disabled: boolean;
+    focusingUsers?: IFormFieldState["focus"];
+    overrides?: IFormOverrides;
+    path: FieldPath;
+}
+
+export default function DateFieldInput(props: Props) {
+    const t = useT();
+    const locale = useDatePickerLocale();
+    const { field, value, onValueChange, onFocus, onBlur, error, errorShow, disabled, focusingUsers, overrides, path } = props;
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
+    const { externalLabel, compact } = useFieldPresentation();
+
+    const label = externalLabel ? undefined : t(field.label);
+    const hideLabel = externalLabel || !!textFieldOverrides.props.hideLabel;
+    const invalid = !!(errorShow && error);
+    const helperText = invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined;
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
+
+    return <DatePicker
+        id={getHid(field._hid)}
+        className={(label && !hideLabel ? labelledMarginClassName : marginClassName)[margin]}
+        label={label}
+        hideLabel={hideLabel}
+        size={compact ? "small" : undefined}
+        required={!field.optional}
+        disabled={disabled}
+        error={invalid}
+        helperText={helperText}
+        value={value}
+        onValueChange={onValueChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        locale={locale}
+        chooseYearLabel={t("Choose year")}
+        startAdornment={field.options?.prefix}
+        endAdornment={<>
+            {field.options?.suffix}
+            <FieldFocusingUsers focusing={focusingUsers} />
+        </>}
+    />;
+}

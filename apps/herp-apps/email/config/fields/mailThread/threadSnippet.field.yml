@@ -1,0 +1,10 @@
+# The beginning of the latest mail's own text (without the history it quotes), on one line: what a
+# conversation card shows below the subject. At most 200 characters, cut with "…".
+_hid: Field__string.6ae9e94316323a94496f0542
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadSnippet
+label: Last text
+description: The beginning of the latest mail's own text
+optional: true

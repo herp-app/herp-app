@@ -5,15 +5,16 @@ import { useEffect } from "react";
 import ViewKanban from "./kanban/ViewKanban";
 import ViewTable from "./table/ViewTable";
 import ViewCardList from "./cardList/ViewCardList";
+import ViewListDetail from "./listDetail/ViewListDetail";
 import ViewActions from "./ViewActions";
 import { useAtomValue } from "jotai";
-import { Box } from "@mui/material";
 import { viewContextWaitAtom, viewSelectedAtom } from "./ViewContext";
 import ContextWaitHint from "./ContextWaitHint";
+import styles from "./View.module.css";
 
 /**
  * @file A rendered view: its actions, why it loads nothing when its filter waits in vain for a
- * context value, and the table, kanban or card list of its view type.
+ * context value, and the table, kanban, card list or list + detail of its view type.
  */
 
 type Props = {
@@ -32,7 +33,7 @@ export default function View (props: Props) {
     const contextWait = useAtomValue(viewContextWaitAtom);
     // Above the view's own bars: the filter bar stays usable, so a saved filter
     // that waits in vain can be removed again.
-    const waitHint = contextWait && <Box sx={{ mb: 1.5 }}><ContextWaitHint {...contextWait} /></Box>;
+    const waitHint = contextWait && <div className={styles.waitHint}><ContextWaitHint {...contextWait} /></div>;
 
     useEffect(() => {
         if (onSelect) onSelect(selected);
@@ -59,6 +60,13 @@ export default function View (props: Props) {
                 {!disableActions && <ViewActions actions={view.actions} />}
                 {waitHint}
                 <ViewCardList {...props} slotComponents={props.slotComponents} />
+            </>
+
+        case "listDetail":
+            return <>
+                {!disableActions && <ViewActions actions={view.actions} />}
+                {waitHint}
+                <ViewListDetail {...props} />
             </>
     }
 

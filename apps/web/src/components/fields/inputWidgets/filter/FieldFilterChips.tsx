@@ -1,4 +1,5 @@
-import type { IBundle, IEntity, IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
+import type { IEntity, IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
+import { hidPattern } from "herp-types";
 import { useMemo, useRef, useState } from "react";
 import { Box, Chip, IconButton } from "@mui/material";
 import { Modal } from "../../../../app/modal/Modal";
@@ -8,13 +9,27 @@ import { getContextFilterFields, getHostContextFilterFields } from "../../../fil
 import { useDataContextSchemaById } from "../../../../app/dataContext/DataContext";
 import useDataContextResolver from "../../../../app/dataContext/useDataContextResolver";
 import T, { useT } from "../../../translation/Translation";
-import { getHid, isValidHid, parseContentType } from "../../../../utils/helper";
+import { getHid, parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
+import useBundleDirectory from "../../../../utils/useBundleDirectory";
+import { contentPathOf } from "../../../../utils/bundleDirectory";
 import HtmlComment from "../../../../utils/HtmlComment";
 import { isFieldInputDisabled } from "../../FieldUtils";
+import FieldFrame from "../../FieldFrame";
+
+/**
+ * @file Input widget of a filter field. It shows the conditions of the filter as chips in an
+ * outlined fieldset with the field's label (hidden with `hideLabel`) and description, like the other
+ * composite inputs, and edits the whole filter in a dialog. The filter schema is a content type or
+ * the hid of an entity. For an entity, the bundle directory gives the bundle name of its path.
+ */
+
+/** The shape of an Entity hid, the second form a filter schema can take. */
+const ENTITY_HID_PATTERN = hidPattern("Entity");
 
 interface IFieldFilterChipsConfiguration extends IValues {
     _hid: "";
+    hideLabel?: boolean;
 }
 
 type Props = IFieldsInputWidgetProps<string | null, IFieldFilter, IFieldWidget<IFieldFilterChipsConfiguration>>;
@@ -25,7 +40,7 @@ type Props = IFieldsInputWidgetProps<string | null, IFieldFilter, IFieldWidget<I
  * Value is stored as JSON string.
  */
 function FieldFilterChips(props: Props) {
-    const { value, field, onChange, path, formConfiguration } = props;
+    const { value, field, onChange, path, formConfiguration, widget, error, errorShow } = props;
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const t = useT();
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -53,18 +68,20 @@ function FieldFilterChips(props: Props) {
     if (resolvedSchema) lastGoodSchema.current = resolvedSchema;
     const schemaValue = resolvedSchema ?? lastGoodSchema.current;
 
-    // The resolved value is either a `Content__b__e` content type, or an Entity
-    // hid that we resolve to its bundle/entity names (bundle excluded from the
-    // entity populate, so fetched separately).
+    // The resolved value is either a `Content__b__e` content type, which names the
+    // bundle already, or an Entity hid. The entity keeps its bundle as a hid, so
+    // the bundle directory gives the name of its content path. The path stays
+    // empty until the directory knows it, and carries the hid only when the
+    // bundle list is forbidden (the api accepts both).
     const parsedContentType = schemaValue ? parseContentType(schemaValue) : undefined;
-    const resolvedEntityHid = !parsedContentType && schemaValue?.startsWith("Entity.") && isValidHid(schemaValue) ? schemaValue : undefined;
+    const resolvedEntityHid = !parsedContentType && schemaValue !== undefined && ENTITY_HID_PATTERN.test(schemaValue) ? schemaValue : undefined;
     const { data: resolvedEntity } = useConfiguration<IEntity>(resolvedEntityHid ? `/entities/${resolvedEntityHid}` : undefined);
-    const resolvedBundleHid = resolvedEntity ? getHid(resolvedEntity.bundle) : undefined;
-    const { data: resolvedBundle } = useConfiguration<IBundle>(resolvedBundleHid ? `/bundles/${resolvedBundleHid}` : undefined);
+    const { nameOf } = useBundleDirectory();
+    const entityContentPath = resolvedEntity ? contentPathOf(resolvedEntity, nameOf) : "";
 
-    const contentType = parsedContentType
-        ?? (resolvedEntity && resolvedBundle ? { bundle: resolvedBundle.name, entity: resolvedEntity.name } : undefined);
-    const filterSchemaPath = contentType ? `/content/${contentType.bundle}/${contentType.entity}/filter-schema` : undefined;
+    const filterSchemaPath = parsedContentType
+        ? `/content/${parsedContentType.bundle}/${parsedContentType.entity}/filter-schema`
+        : entityContentPath ? `/${entityContentPath}/filter-schema` : undefined;
     const {data: loadedFilterSchema} = useConfiguration<IFilter>(filterSchemaPath);
 
     const filter: IFilter | undefined = useMemo(() => {
@@ -172,7 +189,14 @@ function FieldFilterChips(props: Props) {
         } as unknown as IFilter;
     }, [loadedFilterSchema, hostContextSchema, (field as { contextFields?: boolean }).contextFields]);
 
-    return (<>
+    return (<FieldFrame
+        mode="fieldset"
+        id={getHid(field._hid)}
+        label={widget?.configuration?.hideLabel ? undefined : field.label}
+        description={field.description}
+        required={!field.optional}
+        error={!!(errorShow && error)}
+    >
         <HtmlComment text="Input Widget: FieldFilterChips" />
         <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, minHeight: 32 }}>
             {chips.map((chip) => (
@@ -214,7 +238,7 @@ function FieldFilterChips(props: Props) {
                 </Box>
             </Modal>
         </Box>
-    </>);
+    </FieldFrame>);
 }
 
 FieldFilterChips.hasDataInput = true;

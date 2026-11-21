@@ -1,15 +1,28 @@
 import Docker from "dockerode";
 import type { IAppFile } from "herp-types/app";
-import type { ContainerInfo, ContainerSpec, IContainerRuntime, RemoteDigest } from "./ContainerRuntime.js";
+import type { IAppLogLine } from "herp-types";
+import type { ContainerInfo, ContainerSpec, IContainerLogsOptions, IContainerRuntime, IReadFilesOptions, RemoteDigest } from "./ContainerRuntime.js";
 import { ContainerState } from "./ContainerRuntime.js";
 import AppError from "../AppError.js";
-import { readImageArchive } from "./readImageArchive.js";
+import { readImageArchive } from "./image/readImageArchive.js";
 import type { IContainerCloneOverrides } from "./containerClone.js";
 import { deriveCreateOptions } from "./containerClone.js";
-import { connectExtraNetworks } from "./containerNetworks.js";
-import type { IImageReference } from "./imageReference.js";
-import { parseImageReference } from "./imageReference.js";
-import { headManifestDigest } from "./registryClient.js";
+import { connectExtraNetworks, connectSpecNetworks, ensureDockerNetwork, removeDockerNetwork } from "./containerNetworks.js";
+import type { IImageReference } from "./image/imageReference.js";
+import { parseImageReference } from "./image/imageReference.js";
+import { headManifestDigest } from "./image/registryClient.js";
+import { demuxLogs } from "./demuxLogs.js";
+import { errorMessage } from '../../utils/errorMessage.js';
+
+/**
+ * @file The container runtime over a real docker daemon: pull, read files out of an image without
+ * running it (all of a path, or only the files a filter wants), run and steer containers, and
+ * inspect them (the tag they were created with and the id of the image they run). It also tells
+ * the id of the local image a tag points at, and reads the log of a container (see demuxLogs).
+ * A container can mount named volumes, run another command or user, carry labels, and join extra
+ * networks before it starts. It answers to more aliases in its main network when the spec has some.
+ * Inspect reports the labels too. The network of an app and its sidecars is created and removed here too.
+ */
 
 /** Docker `State.Status` strings that do NOT map 1:1 onto our vocabulary. Any status that already
  *  matches a {@link ContainerState} value is used verbatim; anything unrecognized falls back to Unknown. */
@@ -109,6 +122,15 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         }
     }
 
+    public async imageId(image: string): Promise<string | undefined> {
+        try {
+            return (await this._docker.getImage(image).inspect()).Id || undefined;
+        } catch {
+            // Not here (never pulled, or removed). That is an answer, not a failure.
+            return undefined;
+        }
+    }
+
     public async localDigests(image: string): Promise<Array<string>> {
         try {
             return (await this._docker.getImage(image).inspect()).RepoDigests ?? [];
@@ -135,7 +157,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         try {
             reference = parseImageReference(image);
         } catch (error) {
-            return { kind: "unknown", reason: error instanceof Error ? error.message : String(error) };
+            return { kind: "unknown", reason: errorMessage(error) };
         }
         return headManifestDigest(reference);
     }
@@ -148,7 +170,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
      * here. So the container is a way to address the image's filesystem, nothing more, and it is
      * removed again whatever happens.
      */
-    public async readFiles(image: string, paths: Array<string>): Promise<Map<string, Array<IAppFile>>> {
+    public async readFiles(image: string, paths: Array<string>, options?: IReadFilesOptions): Promise<Map<string, Array<IAppFile>>> {
         const files = new Map<string, Array<IAppFile>>();
         let container: Docker.Container | undefined;
 
@@ -159,14 +181,14 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 // A path the image does not have answers 404 — an absent folder, not a failure.
                 const stream = await container.getArchive({ path }).catch(() => undefined);
                 if (stream) {
-                    files.set(path, await readImageArchive(stream, path));
+                    files.set(path, await readImageArchive(stream, path, options?.only));
                 }
             }
         } catch (error) {
             if (error instanceof AppError) {
                 throw error;
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not read ${image}: ${message}`);
         } finally {
             await container?.remove({ force: true }).catch(() => undefined);
@@ -188,6 +210,9 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             Image: spec.image,
             name: spec.name,
             Env: env,
+            ...(spec.command ? { Cmd: spec.command } : {}),
+            ...(spec.user ? { User: spec.user } : {}),
+            ...(spec.labels ? { Labels: spec.labels } : {}),
             ExposedPorts: spec.ports?.length
                 ? Object.fromEntries(spec.ports.map((p) => [portKey(p), {}]))
                 : undefined,
@@ -195,26 +220,32 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 NetworkMode: network,
                 PortBindings: spec.ports?.length
                     ? Object.fromEntries(
-                          spec.ports.map((p) => [
-                              portKey(p),
-                              [{ HostIp: p.bindAddress ?? '', HostPort: String(p.host) }],
-                          ]),
-                      )
+                        spec.ports.map((p) => [
+                            portKey(p),
+                            [{ HostIp: p.bindAddress ?? '', HostPort: String(p.host) }],
+                        ]),
+                    )
                     : undefined,
                 // Bind-mount the app's persistent config folder (credentials survive recreation).
                 Binds: spec.configMount ? [`${spec.configMount.hostPath}:${spec.configMount.containerPath}`] : undefined,
+                // Named volumes only. Docker creates a volume the first time a container uses it.
+                Mounts: spec.volumes?.length
+                    ? spec.volumes.map((volume) => ({ Type: 'volume' as const, Source: volume.name, Target: volume.path, ReadOnly: volume.readOnly === true }))
+                    : undefined,
                 // Bring the app back after a host or daemon restart. A stop through the core is a
                 // manual stop for docker, so a stopped app stays stopped across reboots.
                 RestartPolicy: { Name: 'unless-stopped' },
             },
             NetworkingConfig: network
-                ? { EndpointsConfig: { [network]: { Aliases: [spec.name] } } }
+                ? { EndpointsConfig: { [network]: { Aliases: [spec.name, ...(spec.aliases ?? [])] } } }
                 : undefined,
         };
 
         let container: Docker.Container | undefined;
         try {
             container = await this._docker.createContainer(createOptions);
+            // createContainer joins only the NetworkMode network. The rest must be joined before start.
+            await connectSpecNetworks(this._docker, container.id, spec.extraNetworks);
             await container.start();
             return { containerId: container.id, state: ContainerState.Running, address: spec.name };
         } catch (error) {
@@ -222,7 +253,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 // Don't leave a created-but-unstarted container behind on a start failure.
                 await container.remove({ force: true }).catch(() => undefined);
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not run ${spec.image}: ${message}`);
         }
     }
@@ -232,7 +263,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         try {
             source = await this._docker.getContainer(sourceContainerId).inspect();
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not inspect ${sourceContainerId} to derive a container from it: ${message}`);
         }
 
@@ -248,7 +279,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             if (container) {
                 await container.remove({ force: true }).catch(() => undefined);
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not run ${overrides.image} derived from ${sourceContainerId}: ${message}`);
         }
     }
@@ -282,10 +313,53 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 // Config.Image keeps the reference the container was created with (tag included);
                 // info.Image would be the content digest, which nothing can follow for updates.
                 image: info.Config?.Image || undefined,
+                // …but the digest is what names the image that runs, after the tag moved on.
+                imageId: info.Image || undefined,
+                labels: info.Config?.Labels ?? undefined,
             };
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Could not inspect ${containerId}: ${message}`);
+        }
+    }
+
+    /**
+     * The log of a container, read once and not followed. The container runs without a TTY, so
+     * docker answers in frames (see demuxLogs). A log driver that keeps nothing to read (none,
+     * syslog) fails with the reason of the daemon in the message.
+     */
+    public async logs(containerId: string, options: IContainerLogsOptions = {}): Promise<Array<IAppLogLine>> {
+        try {
+            const raw: unknown = await this._docker.getContainer(containerId).logs({
+                stdout: true,
+                stderr: true,
+                timestamps: true,
+                follow: false,
+                ...(options.tail !== undefined ? { tail: options.tail } : {}),
+                ...(options.since !== undefined ? { since: options.since } : {}),
+            });
+            return demuxLogs(raw);
+        } catch (error) {
+            const message = errorMessage(error);
+            throw new AppError("runtimeError", `Could not read logs of ${containerId}: ${message}`);
+        }
+    }
+
+    public async ensureNetwork(name: string, labels?: Record<string, string>): Promise<void> {
+        try {
+            await ensureDockerNetwork(this._docker, name, labels);
+        } catch (error) {
+            const message = errorMessage(error);
+            throw new AppError("runtimeError", `Could not create the network ${name}: ${message}`);
+        }
+    }
+
+    public async removeNetwork(name: string): Promise<void> {
+        try {
+            await removeDockerNetwork(this._docker, name);
+        } catch (error) {
+            const message = errorMessage(error);
+            throw new AppError("runtimeError", `Could not remove the network ${name}: ${message}`);
         }
     }
 
@@ -297,7 +371,7 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             if (statusCode(error) === 304) {
                 return;
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             throw new AppError("runtimeError", `Container operation on ${containerId} failed: ${message}`);
         }
     }

@@ -1,5 +1,10 @@
 import type { IDisplay, ISchema, IViewType, LayoutField } from "herp-types";
 
+/**
+ * @file Builders of view configurations made in code (admin lists): a table view or a card list
+ * view from an entity schema, with the columns or card fields to show.
+ */
+
 export function getTableViewConfigFromSchema(name: string, schema: ISchema, options: { bundle?: string; label?: string; columnsByName?: Array<string>}): IViewType<"table"> {
     const bundle = options.bundle ? options.bundle : "system";
     const label = options.label ? options.label : name;
@@ -92,7 +97,6 @@ export function getCardListViewConfigFromSchema(name: string, schema: ISchema, o
         name: name + "Card",
         label,
         entity,
-        defaultFieldDesign: "boxWhenLabeled",
         // When provided, the cards render through this layout (title / meta
         // grid / …) instead of the default fields-in-order stack.
         ...(options.displayLayouts ? { layouts: options.displayLayouts } : {}),

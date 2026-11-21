@@ -1,6 +1,7 @@
 import type { IWorkflow } from "../Workflow.js";
 import type User from "../../user/User.js";
 import type { IWorkflowNode } from "herp-types";
+import { isHidOfType } from "herp-types";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import TestSetup from "../../../../test/TestSetup.js";
@@ -191,7 +192,7 @@ describe("Scan code e2e (form task with scanner presentation)", () => {
         await expect(createScanWorkflow({ config: { pattern: "(?<=A)\\d+" } })).rejects.toThrow(/lookahead or lookbehind/);
         await expect(createScanWorkflow({ config: { pattern: "a".repeat(201) } })).rejects.toThrow(/longer than 200 characters/);
         await expect(createScanWorkflow({ config: { pattern: 5 } })).rejects.toThrow(/pattern must be a text/);
-        await expect(createScanWorkflow({ config: { pattern: "PAL-(\\d{3}-){2}\\d{4}" } })).resolves.toMatch(/^Workflow\./);
+        expect(isHidOfType(await createScanWorkflow({ config: { pattern: "PAL-(\\d{3}-){2}\\d{4}" } }), "Workflow")).toBe(true);
     });
 
     it("a custom button completes without a code and fires its own branch", async () => {

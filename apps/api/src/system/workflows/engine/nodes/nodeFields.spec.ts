@@ -15,7 +15,7 @@ import { field } from "./nodeFields.js";
 /** Recursively collect `path → _hid` for every field of a schema, following
  *  nested `fields` (document) and object-shaped `items` (multiple). */
 function collectHids(schema: ISchema | undefined, prefix: string, out: Map<string, string | undefined>): void {
-    if (!schema) return;
+    if (!schema) { return; }
     for (const [name, fieldDef] of Object.entries(schema)) {
         const path = `${prefix}.${name}`;
         const hid = fieldDef._hid;

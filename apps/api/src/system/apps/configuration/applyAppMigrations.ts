@@ -5,7 +5,17 @@ import MigrationService from '../../migrations/MigrationService.js';
 import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
 import AdministrationError from '../../systemLogMessages/AdministrationError.js';
 import AppError from '../AppError.js';
+import { configNameParamsOf, configNameProblems } from '../../configTypes/configNames.js';
 import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
+import { errorMessage } from '../../utils/errorMessage.js';
+
+/**
+ * @file The migrations an app ships: which of them an install or update runs (selectMigrations),
+ * the identity each is tracked under (appMigrationKey), the validation that refuses a set before the
+ * first write of the installation (validateAppMigrations: actions outside the app contract or of no
+ * adapter, the system bundle, a workflow runAs, a value that is no config name, targets nothing
+ * knows), and applying them (applyAppMigrations).
+ */
 
 /**
  * Which of an app's migrations to apply.
@@ -79,6 +89,9 @@ export function selectMigrations(
 const ALLOWED_DATA_ACTIONS = new Set([
     'addField', 'removeField', 'renameField', 'changeFieldType', 'setDefault',
     'renameEntity', 'removeEntity',
+    // The one way an entry leaves a list a delivery only adds to (a placement, an action, a column,
+    // an enum item) — an app ships it when it stops delivering the entry.
+    'removeConfigurationListEntry',
 ]);
 
 function isAllowedServiceAction(action: string): boolean {
@@ -115,11 +128,14 @@ interface IDeliveredConfiguration {
  * Refuse a shipped migration set the core would not, or must not, run.
  *
  * Called from the install/update validation step — before the first write, where the operator sees
- * the reason — and again defensively by {@link applyAppMigrations}. Three classes of refusal:
+ * the reason — and again defensively by {@link applyAppMigrations}. Five classes of refusal:
  * an action outside the app contract (see {@link isAllowedServiceAction}); an action no
  * registered adapter supports at all — a typo that would otherwise be reported "done" without
- * anything having happened; and, when the delivered configurations are handed in, an operation
- * whose target entity or field exists neither today nor in the delivery. That last check is what
+ * anything having happened; an operation carrying a workflow's `runAs`, which only the operator
+ * picks; a migration bundle or an operation param that names a config file by something that is no
+ * config name (configNames), which the write would refuse only after the installation's earlier
+ * writes; and, when the delivered configurations are handed in, an operation whose target entity
+ * or field exists neither today nor in the delivery. That last check is what
  * keeps the migrations-before-configuration order honest: a migration referencing state that
  * nothing ships would wedge the update at apply time, in a retry loop far harder to read than a
  * validation message — and a typo'd setDefault target would otherwise write a bogus field onto
@@ -139,10 +155,13 @@ export async function validateAppMigrations(
 
     for (const migration of migrations) {
         // The system bundle is the core's own configuration and data (users, api keys, meta). No
-        // app delivery has business there — shared bundles like masterdata stay open, a full
-        // ownership model per bundle is a later step, but this line is unambiguous today.
+        // app delivery has business there. Shared bundles like masterdata stay open. There is no
+        // full ownership model per bundle yet, but the rule for the system bundle is already clear.
         if (String(migration.bundle) === 'system') {
             problems.push(`${migration.label} (${migration.version}): an app migration may not target the system bundle`);
+        }
+        for (const problem of configNameProblems({ bundle: migration.bundle }, ['bundle'])) {
+            problems.push(`${migration.label} (${migration.version}): ${problem}`);
         }
 
         for (const operation of migration.operations) {
@@ -158,6 +177,17 @@ export async function validateAppMigrations(
             }
             if (String(params?.bundle ?? '') === 'system') {
                 problems.push(`${migration.label} (${migration.version}): "${operation.action}" targets the system bundle, which no app may touch`);
+                continue;
+            }
+            // A workflow's runAs, refused as in validateAppConfigurations: a migration is only another
+            // road to the same yml key (ensureWorkflow writes it, setting and clearing alike).
+            if (params?.runAs !== undefined) {
+                problems.push(`${migration.label} (${migration.version}): "${operation.action}" carries runAs, which no app may ship — the operator alone picks the user a workflow runs as`);
+                continue;
+            }
+            const nameProblems = configNameProblems(params ?? {}, configNameParamsOf(operation.action));
+            if (nameProblems.length) {
+                problems.push(...nameProblems.map((problem) => `${migration.label} (${migration.version}): "${operation.action}" ${problem}`));
                 continue;
             }
 
@@ -198,7 +228,7 @@ async function knownMigrationTargets(
 
     const collect = (configuration: IDeliveredConfiguration): void => {
         if (configuration.type === 'entity') {
-            if (configuration.name) entities.add(String(configuration.name));
+            if (configuration.name) { entities.add(String(configuration.name)); }
             for (const key of Object.keys(configuration.fields ?? {})) {
                 fields.add(key);
             }
@@ -232,7 +262,8 @@ async function knownMigrationTargets(
  * Each is applied through {@link MigrationService.createAndApplyMigration}, which assigns the
  * sequence + `_mid` and writes it into `configurations/<bundle>/migrations/` — unlike the shipped
  * configuration, a migration is worth recording: it is the only trace of a change that the config
- * files cannot express. The app is trusted for its own `source` name only; sequencing stays
+ * files cannot express. A config-only one (all `ensure*`) is written only when the operator turned
+ * on `configurationManagement.writeEnsureMigrations`; the identity marked below covers it either way. The app is trusted for its own `source` name only; sequencing stays
  * collision-free because the core assigns it.
  *
  * Every selected migration is attempted, and then a single aggregate error names every failure —
@@ -303,7 +334,7 @@ export async function applyAppMigrations(
                 operations: migration.operations,
             });
         } catch (e) {
-            const message = e instanceof Error ? e.message : String(e);
+            const message = errorMessage(e);
             consoleError('App migration failed', message);
             failures.push(`${migration.label} (${migration.version}): ${message}`);
             // Migrations are an ordered history: a successor builds on this one and must stay

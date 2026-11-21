@@ -34,6 +34,12 @@ import { $createGenerateNode, $isGenerateNode, GenerateNode } from '../../../dat
 import { $createParentIndexNode, $isParentIndexNode, ParentIndexNode } from '../../../dataInputField/nodes/ParentIndexNode';
 import { $createMenuLinkNode, $isMenuLinkNode, MenuLinkNode } from '../../../dataInputField/nodes/MenuLinkNode';
 import { $createMentionNode, $isMentionNode, MentionNode } from '../../../dataInputField/nodes/MentionNode';
+import { dataPillExpression } from '../../../dataInputField/utils/dataPillTransform';
+
+/**
+ * @file MDXEditor plugin that renders herp-expression pills inside the markdown editor and
+ * round-trips their `{{...}}` syntax (a context pill with its value transform) through markdown.
+ */
 
 /**
  * MDXEditor plugin that teaches the editor about the herp expression
@@ -183,7 +189,7 @@ export const herpPillsPlugin = realmPlugin({
         // nominally distinct from ours (0.42); runtime is identical so
         // the visitor functions still execute against the right instance.
         const exportVisitors = [
-            makeExportVisitor<DataNode>((n) => $isDataNode(n as never), (n) => `{{context(${n.getContextKey()}:${n.getPath()};${n.getError()})}}`),
+            makeExportVisitor<DataNode>((n) => $isDataNode(n as never), dataNodeToMarkdown),
             makeExportVisitor<DateNode>((n) => $isDateNode(n as never), (n) => `{{date(${n.getDateType()})}}`),
             makeExportVisitor<IndexNode>((n) => $isIndexNode(n as never), (n) => `{{index(${n.getIndexName()};${n.getLength()})}}`),
             makeExportVisitor<ConfigNode>((n) => $isConfigNode(n as never), (n) => `{{config(${n.getPath()})}}`),
@@ -214,15 +220,21 @@ function makeExportVisitor<T>(
     };
 }
 
+/** The markdown text of a context pill: its `{{context(...)}}` with the
+ *  value transform, in the two-parameter form when it has none. */
+export function dataNodeToMarkdown(node: DataNode): string {
+    return stringify([dataPillExpression(node.getContextKey(), node.getPath(), node.getError(), node.getTransform())]);
+}
+
 /** Map a parsed `herp-expressions` `Expression` onto the matching Lexical
  *  node. Falls back to a plain TextNode for the `text` case so the import
  *  visitor can drive the full split-and-replace from one switch. */
-function expressionToLexicalNode(expr: Expression) {
+export function expressionToLexicalNode(expr: Expression) {
     switch (expr.type) {
         case 'text':
             return $createTextNode(expr.text);
         case 'context':
-            return $createDataNode(expr.contextKey, expr.path, expr.fallback);
+            return $createDataNode(expr.contextKey, expr.path, expr.fallback, expr.transform ?? '');
         case 'date':
             return $createDateNode(expr.dateType);
         case 'index':

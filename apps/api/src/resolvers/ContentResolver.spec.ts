@@ -15,8 +15,26 @@ import type { IValues } from "../system/fields/BaseCollection.js";
 import InMemorySearchAdapter from "../adapters/search/InMemorySearchAdapter.js";
 import { setSearchEngine } from "../system/search/SearchEngineFactory.js";
 import IndexerService from "../system/search/IndexerService.js";
+import SearchService from "../system/search/SearchService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import type EventLog from "../system/eventLogs/EventLog.js";
+import { eventToContentChange } from "../system/versions/eventToContentChange.js";
+import type { IContentChangeInput } from "../system/versions/buildVersionValues.js";
+
+/**
+ * @file Tests of ContentResolver: permission-checked reading, creating, updating and deleting of
+ * content, an update without a version (refused without `Special__content__skipVersion`), and the
+ * search across types — permission and tenant scoping, per-type mode and the free-text options,
+ * whose search-on paths are limited to what the viewer may read.
+ */
+
+/**
+ * @file Specs of the content resolver: registering the entities' permissions, reading, creating,
+ * updating and deleting content with field and record permissions, the audit fields (and their
+ * override), search and the content events — and that an administrator acting through an app
+ * writes in their own name, never replaying another author. A stored record's `_hid` names its own
+ * type, as every write stores it (see FieldHid).
+ */
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -263,6 +281,34 @@ describe("Test ContentResolver", () => {
             expect(content.updatedBy.toString()).toBe(user._hid.toString());
             expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
         });
+
+
+        it("an administrator acting through an app creates content in their own name and cannot replay another author", async () => {
+            const admin = test.createUser(ContentGenerator.users.user());
+            const acting = admin.withActingApp("App.aa0000000000000000000001");
+            const originalAuthor = "Content__system__users.60225da27a5b7d4bff0bf776";
+
+            const content = await ContentResolver.getInstance().createContent({user: acting, bundle: "foo", entity: "bar", content: exampleContent});
+            expect(createMock).toHaveBeenCalled();
+            expect(content.label).toBe("TV");
+            expect(content.createdBy.toString()).toBe(admin._hid.toString());
+
+            // The createdFields override is administration: the payload's author is not kept.
+            const replayed = await ContentResolver.getInstance().createContent({user: acting, bundle: "foo", entity: "bar", content: {
+                ...exampleContent,
+                createdBy: originalAuthor,
+                updatedBy: originalAuthor,
+            }});
+            expect(replayed.createdBy.toString()).toBe(admin._hid.toString());
+            expect(replayed.updatedBy.toString()).toBe(admin._hid.toString());
+
+            // The administrator themself may replay it.
+            const own = await ContentResolver.getInstance().createContent({user: admin, bundle: "foo", entity: "bar", content: {
+                ...exampleContent,
+                createdBy: originalAuthor,
+            }});
+            expect(own.createdBy.toString()).toBe(originalAuthor);
+        });
  
  
         it("should create a content with partial permission", async () => {
@@ -423,7 +469,7 @@ describe("Test ContentResolver", () => {
 
         beforeEach(() => {
             const exampleContent = {
-                _hid: "Content.5e46457051e6aab371ec6667",
+                _hid: "Content__foo__bar.5e46457051e6aab371ec6667",
                 label: "TV",
                 bills: [
                     {item:"repair", price: 100},
@@ -620,7 +666,7 @@ describe("Test ContentResolver", () => {
             // The payload-based check would have wrongly denied this.
             test.mocks.ContentService.getByNameAndId.mockReturnValue(Promise.resolve(
                 ContentService.getInstance().getContentSchemaByName("foo", "bar").build({
-                    _hid: "Content.5e46457051e6aab371ec6667", label: "TV",
+                    _hid: "Content__foo__bar.5e46457051e6aab371ec6667", label: "TV",
                     bills: [{item: "repair", price: 100}], calculation: 999, ...systemFieldsValues,
                 }),
             ));
@@ -636,6 +682,122 @@ describe("Test ContentResolver", () => {
 
             expect(updateMock).toHaveBeenCalled();
         });
+
+        describe("without a version", () => {
+            const id = "Content.5e46457051e6aab371ec6667";
+
+            /** The changes the Versions module would record for the updates `run` makes (see eventToContentChange). */
+            async function versionsRecorded(run: () => Promise<unknown>): Promise<Array<IContentChangeInput | null>> {
+                const changes: Array<IContentChangeInput | null> = [];
+                const listener = (event: EventLog) => { changes.push(eventToContentChange(event)); };
+                EventLogService.getInstance().on(["content", "foo", "bar"], listener);
+                try {
+                    await run();
+                } finally {
+                    EventLogService.getInstance().off(listener);
+                }
+                return changes;
+            }
+
+            it("refuses a requested skipVersion without the special permission and writes nothing", async () => {
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    // The createdFields override is another flag: it grants no skipVersion.
+                    ContentGenerator.users.permission("Special__content__createdFields", ["create", "update"]),
+                ]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipVersion: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("refuses it when the role editor's grant is set to disallow, next to an allow of the flat flag", async () => {
+                // Without the disallow the allow grants the flag (see the flat-flag case below), so the
+                // disallow decides here. It stands after the allow: within one role the checker lets
+                // the last entry setting access decide.
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Special__content__skipVersion", ["update"]),
+                    ContentGenerator.users.permission("Special", ["update"], {type: "disallow", fields: ["content", "skipVersion"]}),
+                ]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipVersion: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("honours it for an allowed administrator grant", async () => {
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+                ]));
+
+                const changes = await versionsRecorded(() => ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipVersion: true,
+                }));
+
+                expect(changes).toEqual([null]);
+            });
+
+            it("honours a requested skipVersion for a holder of the flat flag: the update lands, no version is recorded", async () => {
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Special__content__skipVersion", ["update"]),
+                ]));
+                let content: IValues | undefined;
+
+                const changes = await versionsRecorded(async () => {
+                    content = await ContentResolver.getInstance().updateContent({
+                        user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipVersion: true,
+                    });
+                });
+
+                expect(content?.label).toBe("Television");
+                expect(changes).toEqual([null]);
+            });
+
+            it("honours it for the role editor's shape of the grant too", async () => {
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Special", ["update"], {fields: ["content", "skipVersion"]}),
+                ]));
+
+                const changes = await versionsRecorded(() => ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipVersion: true,
+                }));
+
+                expect(changes).toEqual([null]);
+            });
+
+            it("records a version for a normal update, also by a holder of the permission", async () => {
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Special__content__skipVersion", ["update"]),
+                ]));
+
+                const changes = await versionsRecorded(() => ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" },
+                }));
+
+                expect(changes).toHaveLength(1);
+                expect(changes[0]).toMatchObject({ action: "update", before: { label: "TV" }, after: { label: "Television" } });
+            });
+
+            it("keeps the platform's own skipVersion (a workflow's Update node) free of the permission", async () => {
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                ]));
+
+                const changes = await versionsRecorded(() => ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, skipVersion: true,
+                }));
+
+                expect(changes).toEqual([null]);
+            });
+        });
     });
 
 
@@ -643,7 +805,7 @@ describe("Test ContentResolver", () => {
 
         beforeEach(() => {
             const exampleContent = {
-                _hid: "Content.5e46457051e6aab371ec6667",
+                _hid: "Content__foo__bar.5e46457051e6aab371ec6667",
                 label: "TV",
                 bills: [
                     {item:"repair", price: 100},
@@ -822,6 +984,40 @@ describe("Test ContentResolver", () => {
             // The disallow filter (text === "World") is reversed into the read-filter,
             // so the "World" document is excluded.
             expect(result.hits.map(h => h._hid).sort()).toEqual(["Content__foo__foo.1", "Content__foo__foo.3"]);
+        });
+
+        it("matches the free text only in the searchOn paths the viewer may read", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__foo", ["all"]),
+            ]));
+            const search = jest.spyOn(SearchService.getInstance(), "search");
+            // The roles of a nested user are kept from a viewer who does not manage identities.
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"], q: "World", searchOn: ["text", "createdBy.roles"] });
+            expect(search.mock.calls[0][1].searchOn).toEqual(["text"]);
+            expect(result.hits.map(h => h._hid)).toEqual(["Content__foo__foo.2"]);
+            search.mockRestore();
+        });
+
+        it("answers empty without searching when every searchOn path is left out", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__foo", ["all"]),
+            ]));
+            const search = jest.spyOn(SearchService.getInstance(), "search");
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"], q: "World", searchOn: ["createdBy.roles"], page: 2 });
+            expect(result).toEqual({ hits: [], total: 0, page: 2 });
+            expect(search).not.toHaveBeenCalled();
+            search.mockRestore();
+        });
+
+        it("forwards matchAllWords, minScore and withScore", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const resolver = ContentResolver.getInstance();
+            const scored = await resolver.search({ user, types: ["foo/foo"], q: "world nothing", withScore: true });
+            expect(scored.hits).toEqual([{ _hid: "Content__foo__foo.2", _type: "foo__foo", _score: 0.5 }]);
+            expect((await resolver.search({ user, types: ["foo/foo"], q: "world nothing", matchAllWords: true })).total).toBe(0);
+            expect((await resolver.search({ user, types: ["foo/foo"], q: "world nothing", minScore: 0.6 })).total).toBe(0);
         });
     });
 

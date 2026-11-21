@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { contentTypeOf, getHid } from "herp-types";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
 import ValidationError from "../system/schemas/ValidationError.js";
@@ -40,7 +41,7 @@ describe("Test EntityResolver", () => {
     let entity: IEntity;
     let bundle: IBundle;
     /** The content permission schema of the test entity: reading its config requires read on it. */
-    const contentSchema = () => `Content__${bundle.name}__${entity.name}`;
+    const contentSchema = () => contentTypeOf(bundle.name, entity.name);
 
     // Depth fixture: entity → field (hop 1) → the field's input widget (hop 2). Its own bundle
     // keeps it out of the bundle-scoped list assertions below.
@@ -102,7 +103,7 @@ describe("Test EntityResolver", () => {
             ]));
             const entities = await EntityResolver.getInstance().getEntities({user});
             const entitiesList = entities.data.filter(item => item.bundle.toString() === entity.bundle.toString());
-           expect(entitiesList.length).toBe(1);
+            expect(entitiesList.length).toBe(1);
         });
 
 
@@ -184,7 +185,7 @@ describe("Test EntityResolver", () => {
                 ContentGenerator.users.permission(contentSchema(), ["read"]),
             ]));
             const fetchedEntity = await EntityResolver.getInstance().getEntityById(entity._hid.toString(), user);
-           expect(fetchedEntity.name).toBe(entity.name);
+            expect(fetchedEntity.name).toBe(entity.name);
         });
 
 
@@ -249,7 +250,9 @@ describe("Test EntityResolver", () => {
             delete createdEntity._hid;
             delete newEntity._hid;
 
-           expect(createdEntity).toEqual(JSON.parse(JSON.stringify(newEntity)));
+            // The created entity holds each field as its hid. The input is not changed by the create.
+            const fieldsAsHids = Object.fromEntries(Object.entries(newEntity.fields).map(([key, field]) => [key, getHid(field)]));
+            expect(createdEntity).toEqual(JSON.parse(JSON.stringify({ ...newEntity, fields: fieldsAsHids })));
         });
 
 
@@ -307,10 +310,10 @@ describe("Test EntityResolver", () => {
             // persisted entities normalize `fields` to hid strings
             expectedEntity.fields.text = expectedEntity.fields.text._hid;
 
-           expect(updatedEntity).toEqual({
-               ...expectedEntity,
-               ...updateEntity,
-           });
+            expect(updatedEntity).toEqual({
+                ...expectedEntity,
+                ...updateEntity,
+            });
         });
 
 
@@ -325,8 +328,8 @@ describe("Test EntityResolver", () => {
             };
     
             const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid.toString(), newEntity, user);
-           expect(updatedEntity.label).toBe("My Entity");
-           expect(updatedEntity.description).toBe("my description");
+            expect(updatedEntity.label).toBe("My Entity");
+            expect(updatedEntity.description).toBe("my description");
         });
       
       

@@ -5,6 +5,12 @@ import { getHid } from '../../utils/helper';
 import Config from '../../Config';
 import { userAtom } from '../user/UserContext';
 
+/**
+ * @file The notification store of the web: the atoms of all notifications (local ones and the
+ * persisted records the /notifications socket pushes, mapped onto instances with their author and
+ * type), and the actions to add, hide, close, mark read and remove them.
+ */
+
 let idCounter: number = 0;
 const MAX_NOTIFICATIONS = 50;
 
@@ -27,6 +33,7 @@ function recordToInstance(record: INotificationRecord, pop: boolean): INotificat
         source: record.source,
         serverId: String(record._hid),
         author: record.createdBy ? getHid(record.createdBy as never) : undefined,
+        type: record.type,
         read: !!record.read,
         id: idCounter++,
         closed: !!record.read,

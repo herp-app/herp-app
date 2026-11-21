@@ -32,7 +32,7 @@ export default class ContextsNamespace extends NamespaceSocket {
         // document-default triggers room creation and join.
         // Shared contexts use a fixed ID (same across tabs), unique contexts append socket.id.
         socket.on("document-default", (document) => {
-            if (room) return; // already initialized
+            if (room) { return; } // already initialized
 
             const shared = document?.shared === true;
             const contextId = shared

@@ -6,10 +6,10 @@ import type { IJobContext } from "./types.js";
 import ContextService from "../../contexts/ContextService.js";
 
 /**
- * @file The layered job context (trigger/nodes/vars/workflow/currentUser) the workflow engine
- * resolves `{{context(…)}}` expressions against, and its loop-iteration child scopes: `loop` is
- * the innermost loop, `loops.<containerId>` every enclosing loop, nested scopes overlay their
- * parent scope.
+ * @file The job context of a workflow run: resolves node inputs (`{{context(…)}}` against the
+ * layers trigger, nodes, vars, workflow and currentUser), keeps node outputs and variables, and
+ * opens loop scopes: `loop` is the innermost loop, `loops.<containerId>` every enclosing loop, and
+ * a nested scope overlays its parent scope.
  */
 
 /** Resolve every {{...}} expression in a value tree against the given
@@ -118,7 +118,7 @@ export class JobContext {
     }
 
     /**
-     * Create one loop-iteration scope (loop containers, plan decision 3):
+     * Create one loop-iteration scope for a loop container:
      * fresh `nodes` area, a `loop` context key (`{{context(loop:item)}}`,
      * `{{context(loop:index)}}`) and own `vars` — writes stay local while
      * reads overlay the parent (trigger/nodes/vars/workflow/currentUser stay
@@ -163,7 +163,7 @@ export class JobContext {
      *  and the persisted trace. Context values are JSON-persisted, so the
      *  structured clone is lossless. */
     public resolveInputs(inputs: Record<string, unknown> | undefined): Record<string, unknown> {
-        if (!inputs) return {};
+        if (!inputs) { return {}; }
         const resolverContext = this.buildResolverContext();
         const resolved = resolveExpressionsDeep(inputs, resolverContext) as Record<string, unknown>;
         return structuredClone(resolved);

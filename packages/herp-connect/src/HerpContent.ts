@@ -5,6 +5,25 @@ import { getHidData } from "./utils.js";
 import BaseCollection from "./sdk/BaseCollection.js";
 import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
 
+/**
+ * @file The content client of herp-connect. It reads, lists, writes and bulk changes content
+ * records, gives their labels for messages, and reveals the secrets of the app's own records. Each
+ * call goes to a tenant as HerpRestApi decides it: the one named in `options`, else the tenant of
+ * the work in progress (the job of a workflow node), else the default tenant of the installation.
+ * An update may ask for no version (`skipVersion`). The core grants this only to callers with the
+ * special permission `Special__content__skipVersion`.
+ */
+
+/** Options of an update: its tenant, and whether the write records no version. */
+export type ContentUpdateOptions = RestReadOptions & {
+    /**
+     * Record no version for this write — for bookkeeping writes (summary fields, counters), never
+     * for an edit a user should be able to trace. The core refuses it (403) unless the caller
+     * holds the special permission `Special__content__skipVersion` with `update`.
+     */
+    skipVersion?: boolean;
+};
+
 export default class HerpContent {
 
     constructor(private _connector: HerpConnect) {
@@ -36,6 +55,16 @@ export default class HerpContent {
         return out;
     }
 
+    /**
+     * The value of a secret field of one of the app's own records, or undefined when none is
+     * stored. Only the app that owns the record's entity gets it; keep it in memory only, never in
+     * a config file or a log.
+     */
+    public async revealSecret(hid: string, path: Array<string>): Promise<string | undefined> {
+        const result = await this._connector.rest.post<{ value: string | null }>("/secrets/reveal", { owner: hid, path });
+        return result.data.value ?? undefined;
+    }
+
        /**
      * Get a List of Content
      */
@@ -53,25 +82,26 @@ export default class HerpContent {
         return result.data;
     }
 
-    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">): Promise<T> {
+    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: RestReadOptions): Promise<T> {
         const path = `/content/${bundle}/${entity}`;
-        const result = await this._connector.rest.post<T>(path, content);
+        const result = await this._connector.rest.post<T>(path, content, options);
 
         return result.data;
     }
 
-    public async updateRaw<T extends IValues>(id: string, content: Partial<T>): Promise<T> {
+    public async updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: ContentUpdateOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
-        const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.put<T>(path, content);
+        // The flag rides in the query string, which the signature covers; the body stays the content.
+        const path = `/content/${bundle}/${entity}/${id}` + (options?.skipVersion === true ? "?skipVersion=true" : "");
+        const result = await this._connector.rest.put<T>(path, content, options);
 
         return result.data;
     }
 
-    public async deleteRaw<T extends IValues>(id: string): Promise<T> {
+    public async deleteRaw<T extends IValues>(id: string, options?: RestReadOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.delete<T>(path);
+        const result = await this._connector.rest.delete<T>(path, options);
         return result.data;
     }
 
@@ -122,8 +152,8 @@ export default class HerpContent {
         return data;
     }
 
-    public async update<T extends IValues>(id: string, content: Partial<T>): Promise<BaseCollection<T>> {
-        const values = await this.updateRaw<T>(id, content);
+    public async update<T extends IValues>(id: string, content: Partial<T>, options?: ContentUpdateOptions): Promise<BaseCollection<T>> {
+        const values = await this.updateRaw<T>(id, content, options);
         const data = new BaseCollection(this._connector, values._hid.toString(), values);
         return data;
     }

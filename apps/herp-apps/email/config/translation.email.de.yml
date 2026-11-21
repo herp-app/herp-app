@@ -1,0 +1,298 @@
+# The German texts of the e-mail app: its entities, fields, forms, displays, menus, workflows,
+# workflow nodes and widgets. herp merges them with the tenant's other translations on install.
+_hid: Translation.6af60760b436969708bd880e
+type: translation
+language: de
+bundle: Bundle.6adbdc445f549b792fddbfa1
+strings:
+  # Conversations, replies, tags, cleanup and mailbox settings
+  Link records: Datensätze verlinken
+  Link every mail of this conversation to records: Alle Mails dieser Konversation mit Datensätzen verlinken
+  Link the conversation: Konversation verlinken
+  The records every mail of this conversation links: Die Datensätze, die jede Mail dieser Konversation verlinkt
+  Apply to all mails: Auf alle Mails anwenden
+  Linked records: Verlinkte Datensätze
+  Reply to: Antwort an
+  Reply to a mail: Auf eine Mail antworten
+  Cc: Cc
+  Reply text: Antworttext
+  Reply preview: Vorschau der Antwort
+  Addresses, separated by commas: Adressen, durch Kommas getrennt
+  Nothing to answer: Nichts zu beantworten
+  This conversation has no mail that was received or sent.: Diese Konversation hat keine empfangene oder gesendete Mail.
+  The addresses the sender asks replies to go to (the Reply-To header): Die Adressen, an die Antworten gehen sollen (Reply-To-Header)
+  Conversation card: Konversationskarte
+  The facts of the conversation in a card of three columns, its mails in a timeline below: Die Eckdaten der Konversation in einer Karte mit drei Spalten, darunter ihre Mails in einer Timeline
+  Last sender: Letzter Absender
+  Last sender name: Name des letzten Absenders
+  Last direction: Letzte Richtung
+  Last text: Letzter Text
+  Mails: Mails
+  Mailbox: Postfach
+  Mailboxes: Postfächer
+  Recompute conversations: Konversationen neu berechnen
+  The address of the sender of the latest mail: Die Adresse des Absenders der letzten Mail
+  The display name of the sender of the latest mail: Der Anzeigename des Absenders der letzten Mail
+  Whether the latest mail was received or sent: Ob die letzte Mail empfangen oder gesendet wurde
+  The beginning of the latest mail's own text: Der Anfang des eigenen Texts der letzten Mail
+  The number of mails in the conversation: Die Anzahl der Mails in der Konversation
+  The mailboxes the mails of the conversation belong to: Die Postfächer, zu denen die Mails der Konversation gehören
+  Mail as sent: Mail wie gesendet
+  Shows a mail's html from the mail server in a sandboxed frame, else its text.: Zeigt das HTML einer Mail vom Mailserver in einem abgeschotteten Rahmen, sonst ihren Text.
+  Mail in its conversation: Mail in ihrer Konversation
+  Show quoted text: Zitierten Text anzeigen
+  Hide quoted text: Zitierten Text ausblenden
+  Load images: Bilder laden
+  Read missing mail texts: Fehlende Mailtexte nachlesen
+  The IMAP password. It is kept encrypted and is not shown again.: Das IMAP-Passwort. Es wird verschlüsselt gespeichert und nicht mehr angezeigt.
+  The SMTP password. It is kept encrypted and is not shown again.: Das SMTP-Passwort. Es wird verschlüsselt gespeichert und nicht mehr angezeigt.
+  Move the passwords into secret fields: Passwörter in Geheimnisfelder verschieben
+  This mail is no longer on the mail server: Diese Mail ist nicht mehr auf dem Mailserver
+  Nothing to assign: Nichts zuzuordnen
+  Assignees: Zuständige
+  Conversation: Konversation
+  My conversations: Meine Konversationen
+  Assigned to me: Mir zugewiesen
+  Conversation card category: Konversationskarte Kategorie
+  Conversation card assignees: Konversationskarte Zuständige
+  The people who take care of the conversation: Die Personen, die sich um die Konversation kümmern
+  What kind of conversation it is: Welche Art von Konversation es ist
+  Whether the conversation still has to be assigned to a record, worked out from its mails: Ob die Konversation noch einem Datensatz zugeordnet werden muss, ermittelt aus ihren Mails
+  The category of the conversation and who takes care of it: Die Kategorie der Konversation und wer sich um sie kümmert
+  Set the category and the assignees of this conversation: Kategorie und Zuständige dieser Konversation setzen
+  The conversations assigned to you, newest first, beside the one you open: Die dir zugewiesenen Konversationen, neueste zuerst, neben der geöffneten
+  All mails: Alle Mails
+  Only mails with this tag: Nur Mails mit diesem Schlagwort
+  Only mails with a tag: Nur Mails mit einem Schlagwort
+  The tags (IMAP keywords) of the mail on the mail server: Die Schlagwörter (IMAP-Keywords) der Mail auf dem Mailserver
+  Which mails are read into herp. A mail that gets its tag later is read then, when it is not older than the import window.: Welche Mails in herp eingelesen werden. Eine Mail, die ihr Schlagwort später bekommt, wird dann eingelesen, wenn sie nicht älter als das Importfenster ist.
+  The tag (IMAP keyword) a mail needs. Only read with the import rule "Only mails with this tag".: Das Schlagwort (IMAP-Keyword), das eine Mail braucht. Wird nur mit der Importregel „Nur Mails mit diesem Schlagwort“ gelesen.
+  Mail tags: Mail-Schlagwörter
+  Timeline tags: Timeline-Schlagwörter
+  "The record the mail is about: the template reads it, and the sent mail is linked to it and marked assigned": "Der Datensatz, um den es in der Mail geht: Die Vorlage liest ihn, und die gesendete Mail wird mit ihm verlinkt und als zugeordnet markiert"
+  Inbox MODSEQ: MODSEQ Posteingang
+  Sent MODSEQ: MODSEQ Gesendet
+  Inbox import rule: Importregel Posteingang
+  Inbox mails read: Gelesene Mails Posteingang
+  The records the mails of the conversation are linked to: Die Datensätze, mit denen die Mails der Konversation verlinkt sind
+  The inbox's highest MODSEQ when its tags were last read; empty when the server does not support CONDSTORE: Die höchste MODSEQ des Posteingangs beim letzten Lesen der Schlagwörter; leer, wenn der Server CONDSTORE nicht kann
+  The Sent folder's highest MODSEQ when its tags were last read; empty when the server does not support CONDSTORE: Die höchste MODSEQ des Gesendet-Ordners beim letzten Lesen der Schlagwörter; leer, wenn der Server CONDSTORE nicht kann
+  The import rule the inbox's tags were last read under; after a change the app reads the import window once more: Die Importregel, unter der die Schlagwörter des Posteingangs zuletzt gelesen wurden; nach einer Änderung liest die App das Importfenster noch einmal
+  Inbox UIDs the app already read once and does not read again when they get a tag later (spam, unreadable, and with an import rule every mail read): UIDs im Posteingang, die die App schon einmal gelesen hat und nicht noch einmal liest, wenn sie später ein Schlagwort bekommen (Spam, Unlesbares und mit Importregel jede gelesene Mail)
+  Clean up old conversations: Alte Konversationen aufräumen
+  Clean up old conversations?: Alte Konversationen aufräumen?
+  # Common words the app uses (the core translates them too)
+  Received: Empfangen
+  Sent: Gesendet
+  Reply: Antworten
+  To: An
+  Subject: Betreff
+  Address: Adresse
+  Assignment: Zuordnung
+  Assigned: Zugeordnet
+  Import: Import
+  Clean up: Aufräumen
+  # Entities, fields, forms, displays, menus, workflows, nodes and widgets
+  Mail: Mail
+  One mail with its direction, headers, text and attachments (a timeline shows the compact "Mail in a timeline"): Eine Mail mit Richtung, Headern, Text und Anhängen (eine Timeline zeigt die kompakte „Mail in einer Timeline“)
+  A mail as an entry of its conversation — sender, direction, tags, the mail as sent and attachments: Eine Mail als Eintrag ihrer Konversation — Absender, Richtung, Schlagwörter, die Mail wie gesendet und Anhänge
+  A conversation with its mails in one timeline: Eine Konversation mit ihren Mails in einer Timeline
+  A conversation as an item of the Conversations list — last sender, date, subject, count, last text, assignment, category, assignees, direction and mailboxes: Eine Konversation als Eintrag der Liste „Konversationen“ — letzter Absender, Datum, Betreff, Anzahl, letzter Text, Zuordnung, Kategorie, Zuständige, Richtung und Postfächer
+  Mail in a timeline: Mail in einer Timeline
+  A mail as an entry of a timeline — sender, direction, tags, text and attachments: Eine Mail als Eintrag einer Timeline — Absender, Richtung, Schlagwörter, Text und Anhänge
+  A mailbox with its send account, its IMAP settings and its sync state: Ein Postfach mit seinem Versandkonto, seinen IMAP-Einstellungen und seinem Sync-Status
+  E-Mail Template: E-Mail-Vorlage
+  A mail template the sendMail workflow node renders: Eine Mail-Vorlage, die der Workflow-Knoten sendMail rendert
+  One e-mail, sent or received, with its headers, body and attachments: Eine E-Mail, gesendet oder empfangen, mit Headern, Inhalt und Anhängen
+  The mails that answer each other, shown together in one timeline: Die Mails, die aufeinander antworten, zusammen in einer Timeline angezeigt
+  An address mails are sent from and received at — the send account it sends with and the IMAP login it receives with: Eine Adresse, von der Mails gesendet und an der sie empfangen werden — das Versandkonto, über das sie sendet, und der IMAP-Login, mit dem sie empfängt
+  Send account: Versandkonto
+  An SMTP account mails go out through; every mailbox names the one it sends with: Ein SMTP-Konto, über das Mails verschickt werden; jedes Postfach gibt an, über welches es sendet
+  Mail attachments: Mail-Anhänge
+  Lists a mail's attachments and downloads them from the mail server.: Listet die Anhänge einer Mail auf und lädt sie vom Mailserver herunter.
+  Mail body: Mail-Inhalt
+  Shows the text body of a mail.: Zeigt den Textinhalt einer Mail.
+  Mail preview: Mail-Vorschau
+  Preview of an e-mail template with its editable texts; the edits become the field's value.: Vorschau einer E-Mail-Vorlage mit ihren bearbeitbaren Texten; die Änderungen werden zum Wert des Felds.
+  Template key: Vorlagenschlüssel
+  Machine name of the template; it is read in the tenant given below.: Maschinenname der Vorlage; sie wird im unten angegebenen Mandanten gelesen.
+  Template (pinned): Vorlage (fest gewählt)
+  One exact template record instead of the key — it belongs to a single tenant.: Ein bestimmter Vorlagen-Datensatz statt des Schlüssels — er gehört zu einem einzigen Mandanten.
+  Name of the rendering app (defaults to email.herp.app).: "Name der rendernden App (Standard: email.herp.app)."
+  Further sources: Weitere Quellen
+  Named sources for the template, an object of scope name → value — a reply's preview gets the answered mail as parent.: Benannte Quellen für die Vorlage, ein Objekt aus Scope-Name → Wert — die Vorschau einer Antwort bekommt die beantwortete Mail als parent.
+  Current user: Aktueller Benutzer
+  The value the workflow wires into the currentUser input of Send e-mail.: Der Wert, den der Workflow mit der Eingabe currentUser von „E-Mail senden“ verbindet.
+  Form fields: Formularfelder
+  "Fields of this form the template reads while they are typed, as an object of scope path → field key, e.g. {\"reply.subject\": \"subject\", \"reply.text\": \"text\"}.": "Felder dieses Formulars, die die Vorlage schon beim Tippen liest, als Objekt aus Scope-Pfad → Feldschlüssel, z. B. {\"reply.subject\": \"subject\", \"reply.text\": \"text\"}."
+  Machine readable name: Maschinenlesbarer Name
+  Conversation card sender: Konversationskarte Absender
+  Conversation card text: Konversationskarte Text
+  Conversation card mailboxes: Konversationskarte Postfächer
+  Timeline sender address: Timeline-Absenderadresse
+  Multiline text: Mehrzeiliger Text
+  Active: Aktiv
+  Inactive templates are skipped when a workflow selects them by key (the default tenant's template of that key is used instead, if there is one); a pinned template still renders: Inaktive Vorlagen werden übersprungen, wenn ein Workflow sie per Schlüssel auswählt (stattdessen wird die Vorlage mit diesem Schlüssel aus dem Standardmandanten verwendet, falls es eine gibt); eine fest gewählte Vorlage wird weiterhin gerendert
+  Template document: Vorlagendokument
+  The template as JSON (subject, preheader, styles, blocks): Die Vorlage als JSON (Betreff, Preheader, Stile, Blöcke)
+  Machine name the workflow selects this template by (e.g. "offer"); unique per tenant.: Maschinenname, über den der Workflow diese Vorlage auswählt (z. B. "offer"); eindeutig pro Mandant.
+  What this template sends, e.g. "Offer" or "Order confirmation": Was diese Vorlage sendet, z. B. „Angebot“ oder „Auftragsbestätigung“
+  Whether the mail still has to be assigned to a record, e.g. a customer or an order: Ob die Mail noch einem Datensatz zugeordnet werden muss, z. B. einem Kunden oder einem Auftrag
+  Attachments: Anhänge
+  The file names of the attachments; the files are loaded from the mail server when opened.: Die Dateinamen der Anhänge; die Dateien werden beim Öffnen vom Mailserver geladen.
+  Attachment: Anhang
+  Bcc: Bcc
+  Addresses in blind copy; only outgoing mails know them, a received mail does not reveal them: Adressen in Blindkopie; nur ausgehende Mails kennen sie, eine empfangene Mail verrät sie nicht
+  Addresses in copy: Adressen in Kopie
+  When the mail was sent or received: Wann die Mail gesendet oder empfangen wurde
+  From: Von
+  The sender's address: Die Adresse des Absenders
+  From name: Absendername
+  The sender's display name: Der Anzeigename des Absenders
+  HTML: HTML
+  The mail's html body as it was sent or received: Der HTML-Inhalt der Mail, wie er gesendet oder empfangen wurde
+  IMAP folder: IMAP-Ordner
+  The folder the mail was read from: Der Ordner, aus dem die Mail gelesen wurde
+  IMAP UIDVALIDITY: IMAP-UIDVALIDITY
+  The folder generation the UID belongs to: Die Ordnergeneration, zu der die UID gehört
+  IMAP UID: IMAP-UID
+  The mail's UID in its folder: Die UID der Mail in ihrem Ordner
+  IMAP key: IMAP-Schlüssel
+  Mailbox, folder, UIDVALIDITY and UID in one — a mail is stored once per place on the server: Postfach, Ordner, UIDVALIDITY und UID in einem — eine Mail wird pro Ort auf dem Server einmal gespeichert
+  In-Reply-To: In-Reply-To
+  Message-ID of the mail this one answers: Message-ID der Mail, auf die diese antwortet
+  The records this mail is about: Die Datensätze, um die es in dieser Mail geht
+  The mailbox the mail was sent from or received in: Das Postfach, aus dem die Mail gesendet oder in dem sie empfangen wurde
+  Message-ID: Message-ID
+  The mail's Message-ID header; a reply names it in In-Reply-To and References.: Der Message-ID-Header der Mail; eine Antwort nennt ihn in In-Reply-To und References.
+  The mail this one answers: Die Mail, auf die diese antwortet
+  References: References
+  Message-IDs of the conversation so far, oldest first (the References header): Message-IDs der bisherigen Konversation, älteste zuerst (der References-Header)
+  Send result: Sendeergebnis
+  What the mail server answered, or why sending failed: Was der Mailserver geantwortet hat oder warum das Senden fehlschlug
+  Where sending an outgoing mail stands; empty on received mails: Stand des Versands einer ausgehenden Mail; leer bei empfangenen Mails
+  The mail's plain-text body: Der Klartext-Inhalt der Mail
+  The conversation the mail belongs to: Die Konversation, zu der die Mail gehört
+  The recipients' addresses: Die Adressen der Empfänger
+  Category: Kategorie
+  First mail: Erste Mail
+  When the first mail of the conversation was sent or received: Wann die erste Mail der Konversation gesendet oder empfangen wurde
+  Last mail: Letzte Mail
+  When the latest mail of the conversation was sent or received: Wann die letzte Mail der Konversation gesendet oder empfangen wurde
+  The names of the mailboxes as text, so the card can show them without loading the mailbox records: Die Namen der Postfächer als Text, damit die Karte sie zeigen kann, ohne die Postfach-Datensätze zu laden
+  The subject of the mail that started the conversation: Der Betreff der Mail, mit der die Konversation begann
+  An inactive mailbox sends and receives nothing: Ein inaktives Postfach sendet und empfängt nichts
+  The address mails are sent from and received at, e.g. sales@example.com: Die Adresse, von der Mails gesendet und an der sie empfangen werden, z. B. sales@example.com
+  IMAP host: IMAP-Host
+  The incoming mail server, e.g. imap.example.com; empty when this mailbox only sends.: Der Posteingangsserver, z. B. imap.example.com; leer, wenn dieses Postfach nur sendet.
+  IMAP port: IMAP-Port
+  "Empty uses the port of the security mode: 993 for TLS, 143 for STARTTLS and none.": "Leer verwendet den Port des Sicherheitsmodus: 993 für TLS, 143 für STARTTLS und keine."
+  IMAP security: IMAP-Sicherheit
+  How the connection to the incoming mail server is encrypted: Wie die Verbindung zum Posteingangsserver verschlüsselt wird
+  Machine name a workflow sends through this mailbox by (e.g. "sales"); unique per tenant.: Maschinenname, mit dem ein Workflow über dieses Postfach sendet (z. B. "sales"); eindeutig pro Mandant.
+  What this mailbox is for, e.g. "Sales" or "Support": Wofür dieses Postfach da ist, z. B. „Vertrieb“ oder „Support“
+  Receive: Empfangen
+  Reads the inbox and the Sent folder into herp — needs the IMAP host and login.: Liest den Posteingang und den Gesendet-Ordner in herp ein — braucht den IMAP-Host und den Login.
+  Machine name of the e-mail template (e.g. "offerMail"), taken from the job's tenant; a tenant without one falls back to the default tenant's: Maschinenname der E-Mail-Vorlage (z. B. "offerMail"), aus dem Mandanten des Jobs; hat der Mandant keine, wird die des Standardmandanten verwendet
+  Save sent mails: Gesendete Mails speichern
+  Puts the mails herp sends into the Sent folder. Turn it off for Gmail and Microsoft 365, which do that themselves.: Legt die Mails, die herp sendet, im Gesendet-Ordner ab. Schalte es für Gmail und Microsoft 365 aus, die das selbst tun.
+  The SMTP account this mailbox sends with; without one it only receives.: Das SMTP-Konto, mit dem dieses Postfach sendet; ohne eines empfängt es nur.
+  Sender name: Absendername
+  Shown next to the address in the recipient's inbox; empty sends the address alone.: Wird neben der Adresse im Posteingang des Empfängers angezeigt; leer sendet nur die Adresse.
+  Sync state: Sync-Status
+  Where the app stopped reading the server, and its last error: Wo die App beim Lesen des Servers aufgehört hat, und ihr letzter Fehler
+  Inbox UIDVALIDITY: UIDVALIDITY Posteingang
+  The inbox generation the last UID belongs to; when the server changes it, the inbox is read again.: Die Posteingangs-Generation, zu der die letzte UID gehört; wenn der Server sie ändert, wird der Posteingang neu gelesen.
+  Inbox last UID: Letzte UID Posteingang
+  The highest inbox UID stored in herp: Die höchste in herp gespeicherte UID des Posteingangs
+  Sent folder: Gesendet-Ordner
+  The folder the server marks as Sent, as found on the last sync: Der Ordner, den der Server als Gesendet markiert, wie beim letzten Sync gefunden
+  Sent UIDVALIDITY: UIDVALIDITY Gesendet
+  Sent last UID: Letzte UID Gesendet
+  The highest Sent-folder UID stored in herp: Die höchste in herp gespeicherte UID des Gesendet-Ordners
+  Last sync: Letzter Sync
+  Last error: Letzter Fehler
+  Why the last connection or sync failed; empty after a sync that worked: Warum die letzte Verbindung oder der letzte Sync fehlgeschlagen ist; leer nach einem erfolgreichen Sync
+  The IMAP login the inbox and the Sent folder are read with.: Der IMAP-Login, mit dem der Posteingang und der Gesendet-Ordner gelesen werden.
+  SMTP host: SMTP-Host
+  The outgoing mail server, e.g. smtp.example.com: Der Postausgangsserver, z. B. smtp.example.com
+  What this account is, e.g. "Company mail server": Was dieses Konto ist, z. B. „Firmen-Mailserver“
+  SMTP port: SMTP-Port
+  "Empty uses the port of the security mode: 587 for STARTTLS, 465 for TLS, 25 for none.": "Leer verwendet den Port des Sicherheitsmodus: 587 für STARTTLS, 465 für TLS, 25 für keine."
+  SMTP security: SMTP-Sicherheit
+  How the connection to the server is encrypted: Wie die Verbindung zum Server verschlüsselt wird
+  The SMTP login; empty sends without authentication.: Der SMTP-Login; leer sendet ohne Authentifizierung.
+  Name the template and maintain its JSON document: Benenne die Vorlage und pflege ihr JSON-Dokument
+  Whether the mail still has to be assigned to a record: Ob die Mail noch einem Datensatz zugeordnet werden muss
+  The address, the send account it sends with and the IMAP login it receives with: Die Adresse, das Versandkonto, über das es sendet, und der IMAP-Login, mit dem es empfängt
+  The SMTP server mails go out through: Der SMTP-Server, über den Mails verschickt werden
+  Last sender and date in one row, subject and count, the last text, assignment with category and assignees, direction and mailboxes: Letzter Absender und Datum in einer Zeile, Betreff und Anzahl, der letzte Text, Zuordnung mit Kategorie und Zuständigen, Richtung und Postfächer
+  Sender and direction in one row, the tags below them, then the text and the attachments: Absender und Richtung in einer Zeile, darunter die Schlagwörter, dann der Text und die Anhänge
+  Mailboxes, mail templates and the mails sent and received: Postfächer, Mail-Vorlagen und die gesendeten und empfangenen Mails
+  E-Mail Templates: E-Mail-Vorlagen
+  Mail templates the sendMail workflow node renders: Mail-Vorlagen, die der Workflow-Knoten sendMail rendert
+  Conversations: Konversationen
+  The conversations, newest first, beside the one you open: Die Konversationen, neueste zuerst, neben der geöffneten
+  Table View: Tabellen Ansicht
+  All conversations in a table: Alle Konversationen in einer Tabelle
+  The addresses mails are sent from and received at: Die Adressen, von denen Mails gesendet und an denen sie empfangen werden
+  Every mail sent and received, newest first: Jede gesendete und empfangene Mail, neueste zuerst
+  Answer the latest mail of this conversation: Die letzte Mail dieser Konversation beantworten
+  Answer this mail: Diese Mail beantworten
+  Send accounts: Versandkonten
+  The SMTP accounts mails go out through: Die SMTP-Konten, über die Mails verschickt werden
+  The mails of a conversation: Die Mails einer Konversation
+  Open: Offen
+  Shows the records the mails of a conversation link, lets the user change the list and gives every mail of the conversation exactly that list. Received mails still open become "assigned".: Zeigt die Datensätze, die die Mails einer Konversation verlinken, lässt den Benutzer die Liste ändern und gibt jeder Mail der Konversation genau diese Liste. Empfangene Mails, die noch offen sind, werden „zugeordnet“.
+  The mails of the conversation: Die Mails der Konversation
+  Their links: Ihre Verlinkungen
+  All links, once each: Alle Verlinkungen, jede einmal
+  Which records?: Welche Datensätze?
+  User input form: Eingabeformular
+  One Column: Einspaltig
+  The chosen records: Die gewählten Datensätze
+  Every mail: Jede Mail
+  Received and open?: Empfangen und offen?
+  Links + assigned: Verlinkungen + zugeordnet
+  Links: Verlinkungen
+  "Answers a mail, or the latest mail of a conversation, from the mailbox it belongs to: the user checks recipients and subject, writes the text and sees the preview; the reply joins the conversation and links the records the answered mail links.": "Beantwortet eine Mail oder die letzte Mail einer Konversation aus dem Postfach, zu dem sie gehört: Der Benutzer prüft Empfänger und Betreff, schreibt den Text und sieht die Vorschau; die Antwort kommt in die Konversation und verlinkt die Datensätze, die die beantwortete Mail verlinkt."
+  Reply to a conversation: Auf eine Konversation antworten
+  Its latest mail: Ihre letzte Mail
+  A mail to answer?: Eine Mail zu beantworten?
+  Answer the latest: Die letzte beantworten
+  The mail answered: Die beantwortete Mail
+  Recipients, subject, mailbox: Empfänger, Betreff, Postfach
+  Write the reply: Antwort schreiben
+  Send the reply: Antwort senden
+  Its links: Ihre Verlinkungen
+  Links to copy?: Verlinkungen zu kopieren?
+  Link the reply: Antwort verlinken
+  Mailboxes, mails and conversations in herp; sends block-document templates as e-mails from workflows and receives mail over IMAP.: Postfächer, Mails und Konversationen in herp; sendet Blockdokument-Vorlagen als E-Mails aus Workflows und empfängt Mails über IMAP.
+  Asset records: Asset-Datensätze
+  Created fields: Erstellungsfelder
+  Update without a version: Ohne Version aktualisieren
+  Fetch new mail: Neue Mails abrufen
+  Loads the attachments of a received mail from its mail server and hands them on as files, e.g. to Add asset: Lädt die Anhänge einer empfangenen Mail von ihrem Mailserver und gibt sie als Dateien weiter, z. B. an „Add asset“
+  Also hand on the pictures inside the html — logos and signatures, usually not wanted: Auch die Bilder im HTML weitergeben — Logos und Signaturen, meist nicht gewünscht
+  Only files whose name matches, e.g. "*.pdf, druckdaten*" — * any text, ? one character, case-insensitive: Nur Dateien, deren Name passt, z. B. "*.pdf, druckdaten*" — * beliebiger Text, ? ein Zeichen, Groß-/Kleinschreibung egal
+  "The mail: its hid or the record": "Die Mail: ihre hid oder der Datensatz"
+  The attachments as files — the input of Add asset: Die Anhänge als Dateien — die Eingabe von „Add asset“
+  Prepare reply: Antwort vorbereiten
+  Reads a mail and hands on the recipients, the subject and the mailbox of an answer to it, for Send e-mail: Liest eine Mail und gibt die Empfänger, den Betreff und das Postfach einer Antwort darauf weiter, für „E-Mail senden“
+  "The mail to answer: its hid or the record": "Die zu beantwortende Mail: ihre hid oder der Datensatz"
+  Addresses, comma-separated: Adressen, durch Kommas getrennt
+  Addresses, comma-separated; empty for none: Adressen, durch Kommas getrennt; leer für keine
+  The mailbox the answered mail belongs to — the input of Send e-mail: Das Postfach, zu dem die beantwortete Mail gehört — die Eingabe von „E-Mail senden“
+  Sender name and address of that mailbox, to show: Absendername und Adresse dieses Postfachs, zur Anzeige
+  The answered mail — the parent input of Send e-mail: Die beantwortete Mail — die parent-Eingabe von „E-Mail senden“
+  Send e-mail: E-Mail senden
+  Renders an e-mail template with the given record, stores the mail and sends it from a mailbox: Rendert eine E-Mail-Vorlage mit dem angegebenen Datensatz, speichert die Mail und sendet sie aus einem Postfach
+  One exact template record instead of the key — only for a workflow that serves a single tenant: Ein bestimmter Vorlagen-Datensatz statt des Schlüssels — nur für einen Workflow, der einen einzigen Mandanten bedient
+  Machine name of the mailbox to send from, in the job's tenant: Maschinenname des Postfachs, aus dem gesendet wird, im Mandanten des Jobs
+  "The mail this one answers: the reply joins its conversation, and the template reads it as scope `parent`": "Die Mail, auf die diese antwortet: Die Antwort kommt in ihre Konversation, und die Vorlage liest sie als Scope `parent`"
+  Asset hids to attach: Asset-hids zum Anhängen
+  Reply (subject and text): Antwort (Betreff und Text)
+  Answered mail: Beantwortete Mail
+  Message (subject and text): Nachricht (Betreff und Text)
+  The attachment could not be loaded from the mail server: Der Anhang konnte nicht vom Mailserver geladen werden
+  Move the SMTP server from the mailbox to the send account: SMTP-Server vom Postfach ins Versandkonto verschieben

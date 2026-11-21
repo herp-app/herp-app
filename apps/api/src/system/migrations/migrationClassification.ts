@@ -1,6 +1,11 @@
 import type { IMigration } from 'herp-types';
 
 /**
+ * @file Tells config-only migrations (squashable, file optional) from data-bearing ones (run-once,
+ * always written).
+ */
+
+/**
  * A migration is "config-only" (squashable) when every operation is an idempotent `ensure*` op.
  *
  * This is the boundary of the two-layer model: config-only migrations only ensure declarative
@@ -12,7 +17,7 @@ import type { IMigration } from 'herp-types';
  * Keying off the `ensure` prefix (not an allow-list) keeps any future `ensure*` op squashable and
  * any future mutative op run-once by default. Empty ops ⇒ true (a no-op migration is squashable).
  */
-export function isConfigOnlyMigration(migration: IMigration): boolean {
+export function isConfigOnlyMigration(migration: Pick<IMigration, 'operations'>): boolean {
     if (!Array.isArray(migration.operations)) {
         return false;
     }

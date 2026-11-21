@@ -152,7 +152,7 @@ function companionSegments(path: string, suffix: string): Array<string> {
 
 /** Dotted paths of date-typed fields (`date` / `dateOnly`) in an entity schema. */
 export function dateFieldPaths(schema: SchemaBase | undefined): Array<string> {
-    if (!schema) return [];
+    if (!schema) { return []; }
     const paths: Array<string> = [];
     eachFieldDeep(schema, (path, _fieldName, field) => {
         const fieldType = (field as { fieldType?: string } | undefined)?.fieldType;
@@ -182,7 +182,7 @@ function epochOf(value: unknown): number | undefined {
  * Recurses through `$and`/`$or`/`$nor`. Non-date keys pass through untouched.
  */
 export function rewriteDateRangeFilters(filter: IFilter | undefined, datePaths: Array<string>): IFilter | undefined {
-    if (!filter?.fields || datePaths.length === 0) return filter;
+    if (!filter?.fields || datePaths.length === 0) { return filter; }
 
     const RANGE_OPS = new Set(["$gt", "$gte", "$lt", "$lte"]);
 
@@ -209,8 +209,8 @@ export function rewriteDateRangeFilters(filter: IFilter | undefined, datePaths: 
                 }
                 kept[op] = opValue;
             }
-            if (Object.keys(kept).length > 0) output[key] = kept;
-            if (Object.keys(ranged).length > 0) output[key + DATE_TS_SUFFIX] = ranged;
+            if (Object.keys(kept).length > 0) { output[key] = kept; }
+            if (Object.keys(ranged).length > 0) { output[key + DATE_TS_SUFFIX] = ranged; }
         }
         return output;
     };

@@ -8,6 +8,7 @@ import { consoleError, consoleLog } from "../system/utils/helper.js";
  * herp names its indexes (`herp_…`, plus the wildcard `$**_text`), so an index nobody asks for any
  * more can be told apart from one an operator made and is dropped; a changed definition is
  * rebuilt, and a failed build is reported in the system log and leaves the previous one in place.
+ * The changes of all collections go to the console as one line per action.
  */
 
 /** The prefix of every index name herp creates and therefore may drop. */
@@ -35,12 +36,37 @@ interface IStoredIndex {
     key: Record<string, unknown>;
     unique?: boolean;
     partialFilterExpression?: Record<string, unknown>;
+    /** The fields of a text index. Mongo lists them here and not in `key`. */
+    weights?: Record<string, unknown>;
 }
 
 const sameKey = (a: Record<string, unknown>, b: Record<string, unknown>) => JSON.stringify(a) === JSON.stringify(b);
 
+/**
+ * Whether a stored index has the wanted key. Mongo lists a text index with the key
+ * `{ _fts: "text", _ftsx: 1 }` in place of its text fields, and the text fields in `weights`.
+ * So a wanted text index is compared in that form.
+ */
+function sameKeyAs(stored: IStoredIndex, wanted: IWantedIndex): boolean {
+    const textFields = Object.keys(wanted.key).filter((path) => wanted.key[path] === "text");
+    if (textFields.length === 0) { return sameKey(stored.key, wanted.key); }
+    const listedKey: Record<string, unknown> = {};
+    for (const [path, direction] of Object.entries(wanted.key)) {
+        if (direction !== "text") {
+            listedKey[path] = direction;
+        } else if (!("_fts" in listedKey)) {
+            listedKey._fts = "text";
+            listedKey._ftsx = 1;
+        }
+    }
+    const weights = stored.weights ?? {};
+    return sameKey(stored.key, listedKey)
+        && Object.keys(weights).length === textFields.length
+        && textFields.every((path) => weights[path] === 1);
+}
+
 const sameDefinition = (stored: IStoredIndex, wanted: IWantedIndex) =>
-    sameKey(stored.key, wanted.key)
+    sameKeyAs(stored, wanted)
     && (stored.unique === true) === (wanted.unique === true)
     && JSON.stringify(stored.partialFilterExpression ?? null) === JSON.stringify(wanted.partialFilterExpression ?? null);
 
@@ -50,9 +76,11 @@ const optionsOf = (index: IWantedIndex | IStoredIndex): Mongoose.mongo.CreateInd
     ...index.partialFilterExpression ? { partialFilterExpression: index.partialFilterExpression } : {},
 });
 
+type ReconcileAction = "created" | "rebuilt" | "dropped";
+
 /** One step a reconcile took or failed at, for the log. */
-interface IReconcileStep {
-    action: "created" | "rebuilt" | "dropped" | "failed";
+export interface IReconcileStep {
+    action: ReconcileAction | "failed";
     index: string;
     message?: string;
 }
@@ -65,9 +93,10 @@ interface IReconcileStep {
  *   the new build fails (e.g. duplicates under a fresh unique flag);
  * - a `herp_…` index (or the wildcard text index) nobody asks for any more is dropped.
  * Indexes herp did not name (an operator's, `_id_`) are never touched. Every failure is logged to
- * the system log with the Mongo message; a failure never throws.
+ * the system log with the Mongo message; a failure never throws. It gives back the steps it took,
+ * for the console line of an IndexChangeLog.
  */
-export async function reconcileIndexes(collection: Mongoose.mongo.Collection, collectionName: string, wanted: ReadonlyArray<IWantedIndex>): Promise<void> {
+export async function reconcileIndexes(collection: Mongoose.mongo.Collection, collectionName: string, wanted: ReadonlyArray<IWantedIndex>): Promise<Array<IReconcileStep>> {
     let stored: Array<IStoredIndex> = [];
     try {
         stored = (await collection.indexes()) as unknown as Array<IStoredIndex>;
@@ -79,8 +108,8 @@ export async function reconcileIndexes(collection: Mongoose.mongo.Collection, co
 
     for (const index of wanted) {
         const current = stored.find((existing) => existing.name === index.name)
-            ?? stored.find((existing) => existing.name === index.legacyName && sameKey(existing.key, index.key));
-        if (current && current.name === index.name && sameDefinition(current, index)) continue;
+            ?? stored.find((existing) => existing.name === index.legacyName && sameKeyAs(existing, index));
+        if (current && current.name === index.name && sameDefinition(current, index)) { continue; }
         if (current) {
             steps.push(await rebuild(collection, current, index));
         } else {
@@ -90,7 +119,7 @@ export async function reconcileIndexes(collection: Mongoose.mongo.Collection, co
 
     for (const existing of stored) {
         const ours = existing.name.startsWith(HERP_INDEX_PREFIX) || existing.name === TEXT_INDEX_NAME;
-        if (!ours || wantedNames.has(existing.name)) continue;
+        if (!ours || wantedNames.has(existing.name)) { continue; }
         try {
             await collection.dropIndex(existing.name);
             steps.push({ action: "dropped", index: existing.name });
@@ -100,6 +129,7 @@ export async function reconcileIndexes(collection: Mongoose.mongo.Collection, co
     }
 
     report(collectionName, steps);
+    return steps;
 }
 
 async function create(collection: Mongoose.mongo.Collection, index: IWantedIndex, action: "created" | "rebuilt"): Promise<IReconcileStep> {
@@ -130,15 +160,13 @@ async function rebuild(collection: Mongoose.mongo.Collection, current: IStoredIn
     return step;
 }
 
+/** Writes the failures of one collection and the system log entry of its dropped indexes. */
 function report(collectionName: string, steps: ReadonlyArray<IReconcileStep>): void {
     for (const step of steps) {
-        if (step.action === "failed") {
-            const message = `Storage index "${step.index}" on "${collectionName}" could not be built: ${step.message}`;
-            consoleError(`MongoAdapter: ${message}`);
-            SystemLogMessageService.getInstance().log({ message, variant: "error", source: "server", category: "data" });
-        } else {
-            consoleLog(`MongoAdapter: index "${step.index}" on "${collectionName}" ${step.action}`);
-        }
+        if (step.action !== "failed") { continue; }
+        const message = `Storage index "${step.index}" on "${collectionName}" could not be built: ${step.message}`;
+        consoleError(`MongoAdapter: ${message}`);
+        SystemLogMessageService.getInstance().log({ message, variant: "error", source: "server", category: "data" });
     }
     const dropped = steps.filter((step) => step.action === "dropped").map((step) => step.index);
     if (dropped.length > 0) {
@@ -148,5 +176,48 @@ function report(collectionName: string, steps: ReadonlyArray<IReconcileStep>): v
             source: "server",
             category: "administration",
         });
+    }
+}
+
+const ACTIONS: ReadonlyArray<ReconcileAction> = ["created", "rebuilt", "dropped"];
+
+/**
+ * Collects the index changes of many collections and writes one console line per action, such as
+ * `MongoAdapter: indexes rebuilt on: a, b`. A boot reconciles the collections in the background,
+ * so the lines come once no change came in for a second (`_quietMs`).
+ */
+export class IndexChangeLog {
+    private readonly _collections = new Map<ReconcileAction, Set<string>>();
+    private _timer: ReturnType<typeof setTimeout> | undefined;
+
+    constructor(
+        private readonly _write: (line: string) => void = (line) => consoleLog(line),
+        private readonly _quietMs: number = 1000,
+    ) {}
+
+    public add(collectionName: string, steps: ReadonlyArray<IReconcileStep>): void {
+        let added = false;
+        for (const step of steps) {
+            if (step.action === "failed") { continue; }
+            const names = this._collections.get(step.action) ?? new Set<string>();
+            names.add(collectionName);
+            this._collections.set(step.action, names);
+            added = true;
+        }
+        if (!added) { return; }
+        clearTimeout(this._timer);
+        this._timer = setTimeout(() => this.flush(), this._quietMs);
+        this._timer.unref?.();
+    }
+
+    /** Writes the collected lines now. */
+    public flush(): void {
+        clearTimeout(this._timer);
+        this._timer = undefined;
+        for (const action of ACTIONS) {
+            const names = this._collections.get(action);
+            if (names) { this._write(`MongoAdapter: indexes ${action} on: ${[...names].join(", ")}`); }
+        }
+        this._collections.clear();
     }
 }

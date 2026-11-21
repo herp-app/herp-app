@@ -12,7 +12,7 @@ const __dirname  = Path.dirname(__filename);
 export function pluginStatic(fastify: FastifyInstance) {
 
     // Skip static UI serving when the server is configured to proxy to Vite.
-    if (getServerConfigs().dev) return;
+    if (getServerConfigs().dev) { return; }
 
     fastify.register((childContext, _, done) => {
         childContext.register(FastifyStatic, {

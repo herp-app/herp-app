@@ -1,4 +1,5 @@
 import type { IBundle, IListResponse, IMenu, IPersona, ISchema, IValues } from 'herp-types';
+import { CONFIG_TYPES } from 'herp-types';
 import {
     Box,
     Button,
@@ -22,9 +23,12 @@ import { Modal } from '../../../../app/modal/Modal';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useT } from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import { BUNDLE_LIST_PATH, unwrapList } from '../../../../utils/bundleDirectory';
+import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 
 /**
  * @file `MenuQuickCreate`: compact form that creates one menu entry with a pre-bound link target.
+ * Its target picker groups the targets under the bundle labels of the shared bundle list.
  */
 
 const BUNDLE_SYSTEM = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -126,18 +130,19 @@ export interface MenuQuickCreateProps {
 
 type ActionKind = 'link' | 'edit' | 'display' | 'delete';
 type TargetType = 'form' | 'display' | 'view' | 'dashboard';
+type TargetRow = Extract<(typeof CONFIG_TYPES)[number], { type: TargetType }>;
 const TARGET_TYPE_LABEL: Record<TargetType, string> = {
     form: 'Form',
     display: 'Display',
     view: 'View',
     dashboard: 'Dashboard',
 };
-const TARGET_TYPE_ENDPOINT: Record<TargetType, string> = {
-    form: '/forms',
-    display: '/displays',
-    view: '/views',
-    dashboard: '/dashboards',
-};
+// The list path a target type's resources are fetched from: the restPath of its CONFIG_TYPES row.
+const TARGET_TYPE_ENDPOINT = Object.fromEntries(
+    CONFIG_TYPES
+        .filter((row): row is TargetRow => row.type in TARGET_TYPE_LABEL)
+        .map((row) => [row.type, row.restPath]),
+) as Record<TargetType, string>;
 
 // Per action kind, the set of resource types the target picker should
 // offer. `link` ("Open") is permissive — any target makes sense as a
@@ -279,16 +284,17 @@ export default function MenuQuickCreate({
 
     // Group the target list by bundle, surfacing the active bundle (the one
     // persisted by the sticky bundle picker, see ACTIVE_BUNDLE_STORAGE_KEY)
-    // first so its entries are immediately reachable. Bundle labels come
-    // from /bundles; resources carry their bundle as a bare hid (the list
-    // endpoints exclude bundle from population).
+    // first so its entries are immediately reachable. Resources carry their
+    // bundle as a bare hid (the list endpoints exclude bundle from population).
+    // The bundle labels come from the shared bundle list of the bundle
+    // directory, read quietly like every reader of it.
     const { data: bundlesData } = useConfiguration<IBundle[] | IListResponse<IBundle>>(
-        (open && targetEditable) ? '/bundles' : undefined,
+        (open && targetEditable) ? BUNDLE_LIST_PATH : undefined,
+        QUIET_FORBIDDEN,
     );
     const bundleLabelByHid = useMemo<Record<string, string>>(() => {
-        const list = Array.isArray(bundlesData) ? bundlesData : bundlesData?.data ?? [];
         const out: Record<string, string> = {};
-        for (const b of list) out[String(b._hid)] = b.label || b.name;
+        for (const b of unwrapList(bundlesData)) out[String(b._hid)] = b.label || b.name;
         return out;
     }, [bundlesData]);
     const activeBundleHid = useMemo(
@@ -296,17 +302,10 @@ export default function MenuQuickCreate({
         [open],
     );
     const groupedResources = useMemo(() => {
-        const bundleHidOf = (r: TargetResource): string => {
-            const b = r.bundle;
-            if (!b) return '';
-            if (typeof b === 'string') return b;
-            if (typeof b === 'object' && '_hid' in b) return String((b as { _hid: unknown })._hid);
-            return '';
-        };
         const labelOf = (r: TargetResource) => r.label || r.name || String(r._hid);
         const groups = new Map<string, TargetResource[]>();
         for (const r of resources) {
-            const key = bundleHidOf(r);
+            const key = getHid(r.bundle);
             const arr = groups.get(key) ?? [];
             arr.push(r);
             groups.set(key, arr);
@@ -579,7 +578,7 @@ export default function MenuQuickCreate({
                                     onChange={(_, v) => setActionKindState(v as ActionKind)}
                                     sx={{ mb: 1 }}
                                 >
-                                    <FormControlLabel value="link" control={<Radio size="small" />} label={t('Open')} />
+                                    <FormControlLabel value="link" control={<Radio size="small" />} label={t('Open page')} />
                                     <FormControlLabel value="edit" control={<Radio size="small" />} label={t('Edit')} />
                                     <FormControlLabel value="display" control={<Radio size="small" />} label={t('Display')} />
                                     <FormControlLabel value="delete" control={<Radio size="small" />} label={t('Delete')} />

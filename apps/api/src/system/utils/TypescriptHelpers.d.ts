@@ -17,6 +17,6 @@ export type OverrideKeys<T extends IValues, Overrides extends Partial<Record<key
 // the index signature type (unknown), silently destroying the override.
 export type MakeHidOptional<T extends IValues> = {
     [K in keyof T as K extends '_hid' ? never : K]: T[K];
-  } & {
+} & {
     _hid?: T['_hid']; // Explicitly add _hid as optional
-  };
+};

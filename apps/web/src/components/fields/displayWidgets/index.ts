@@ -10,6 +10,7 @@ import FieldBlockDefault from "./block/FieldBlockDefault";
 import FieldNumberDefault from "./number/FieldNumberDefault";
 import FieldStringMarkdown from "./string/FieldStringMarkdown";
 import FieldMultipleEnumerationTags from "./enumeration/FieldMultipleEnumerationTags";
+import FieldEnumerationTag from "./enumeration/FieldEnumerationTag";
 import FieldDocumentDefault from "./document/FieldDocumentDefault";
 import FieldReferenceUser from "./reference/FieldReferenceUser";
 import FieldReferenceUsers from "./reference/FieldReferenceUsers";
@@ -18,6 +19,7 @@ import FieldDocumentContent from "./document/FieldDocumentContent";
 import FieldReferenceContent from "./reference/FieldReferenceContent";
 import FieldReferenceTextDisplay from "./reference/FieldReferenceTextDisplay";
 import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceBackwardsDefault";
+import FieldReferenceMultipleDefault from "./referenceMultiple/FieldReferenceMultipleDefault";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
 import FieldStringContentLink from "./string/FieldStringContentLink";
@@ -28,18 +30,34 @@ import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDocumentValuesDefault";
 import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
+import FieldMultipleVocabularyTags from "./vocabulary/FieldMultipleVocabularyTags";
 import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
+import FieldSecretDefault from "./secret/FieldSecretDefault";
+
+/**
+ * @file The registry of the display widgets: by component name for the default widget of a field
+ * type, and by field widget type hid.
+ */
+
+/**
+ * @file Registry of the display widgets: the default widget per field type (`Field<Type>Default`,
+ * for a multiple `FieldMultiple<ItemType>Default`) and the component of every display widget type
+ * hid the API defines.
+ */
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
     FieldDefaultDefault: FieldStringDefault,
     FieldDateDefault: FieldDateDefault,
+    // A date-only field without its own display widget shows its day in the locale, not the raw ISO.
+    FieldDateOnlyDefault: FieldDateOnlyDefault,
     FieldReferenceDefault: FieldReferenceDefault,
     FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
+    FieldReferenceMultipleDefault,
     FieldMultipleDefault: FieldMultipleDefault,
     FieldMultipleStringDefault: FieldMultipleStringDefault,
     FieldEnumerationDefault: FieldEnumerationDefault,
@@ -54,9 +72,13 @@ const Widgets: {[key: string]: any} = {
     FieldDynamicDocumentSchemaDefault: FieldDynamicDocumentSchemaDefault,
     FieldVocabularyDefault: FieldVocabularyDefault,
     FieldKeyValueDefault,
+    FieldSecretDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
+
+    // Secret
+    "FieldWidgetType.6aeb3b50bbc06c0cc3d3de9d": FieldSecretDefault,
 
     // String
     "FieldWidgetType.6278f377f8755779ff3fbb85": FieldStringDefault,
@@ -95,6 +117,7 @@ const WidgetsById: {[key: string]: any} = {
     // Enumeration
     "FieldWidgetType.6283a9f7ab7ea5c06a410dfb": FieldEnumerationDefault,
     "FieldWidgetType.61ee70a5399d147f6693b1ab": FieldMultipleEnumerationTags,
+    "FieldWidgetType.6af1d5afd88eb8163fd585f6": FieldEnumerationTag,
 
     // Reference
     "FieldWidgetType.627a2496d4c92b2920742dec": FieldReferenceUser,
@@ -108,6 +131,9 @@ const WidgetsById: {[key: string]: any} = {
     // (by hid / reference.type) and resolve the same way for a backwards field.
     "FieldWidgetType.6a0000000000000000000082": FieldReferenceTextDisplay,
     "FieldWidgetType.6a0000000000000000000083": FieldReferenceContent,
+
+    // Reference Multiple (one link to a record of one of several — or any — entities)
+    "FieldWidgetType.6283b01a50894e1fd60293c2": FieldReferenceMultipleDefault,
 
     // Block
     "FieldWidgetType.627cb9fb5b21665cf0af70ed": FieldBlockDefault,
@@ -127,6 +153,7 @@ const WidgetsById: {[key: string]: any} = {
 
     // Vocabulary
     "FieldWidgetType.6a8c5e12957ed61ad61a5739": FieldVocabularyDefault,
+    "FieldWidgetType.6af5e72bec7c3763eb554cac": FieldMultipleVocabularyTags,
 
     // Key value
     "FieldWidgetType.68123a01b3f4e7a1c0d6a002": FieldKeyValueDefault,

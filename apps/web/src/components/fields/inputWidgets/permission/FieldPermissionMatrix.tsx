@@ -35,6 +35,12 @@ import {
     removeRowFilter, rowFilters, rowStatesCached, rowSummaryActions, setRowFilter, visibleGroups,
 } from "./permissionMatrix";
 
+/**
+ * @file Input widget of a role's permissions as a matrix: one row per entity and field, one column
+ * per action, cells that grant, deny or inherit, filter lines for grants that hold for matching
+ * records only, and a windowed list so only the visible lines are rendered.
+ */
+
 type Props = IFieldsInputWidgetProps<Array<IRolePermission>, IFieldMultiple, IFieldWidget>;
 
 const TITLE_COLUMN_WIDTH = 360;
@@ -258,7 +264,7 @@ export default function FieldPermissionMatrix(props: Props) {
         </>;
     }
 
-    return <OutlinedFieldset label={label} required={!field.optional} error={!!error && errorShow}>
+    return <OutlinedFieldset variant="group" label={label} required={!field.optional} error={!!error && errorShow}>
         <HtmlComment text="Input Widget: FieldPermissionMatrix" />
 
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ my: 1 }}>

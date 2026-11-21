@@ -11,7 +11,16 @@ import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
-import { fieldsetSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
+import { fieldsetSettingsSchema, pageAreaSettingsSchema, sidebarRailSettingsSchema, slotSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
+
+/**
+ * @file Resolver of layouts and embedded layouts: lists, reads, creates and updates them and
+ * serves their schemas, behind the layout permissions; what a user reads, its `_label` included,
+ * goes through the user's read mask. A populated menu keeps its workflow arm's target as a bare
+ * hid (MENU_POPULATE_EXCLUSIONS). It also serves the per-element settings schemas (fieldset, wrapper,
+ * page area, slot) the layout designer's settings forms build from.
+ */
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -80,7 +89,7 @@ class LayoutResolver {
         const layouts = LayoutService.getInstance().getLayouts({skip, limit, sort, filter});
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(layouts.data), layouts.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(layouts.data), layouts.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: layouts.length,
         };
     }
@@ -94,7 +103,7 @@ class LayoutResolver {
             return undefined;
         }
 
-        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(layout), layout);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(layout), layout, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 
     public async createLayout(layout: ILayout, user: User, source: string = 'system'): Promise<Partial<ILayout>> {
@@ -156,12 +165,12 @@ class LayoutResolver {
 
         const populatedItems: Array<ILayoutEmbedded> = [];
         for (const item of embedded.data) {
-            const populated = await populateByLevel({ maxLevel: 1, data: item , exclude: [["bundle"]] }) as ILayoutEmbedded;
+            const populated = await populateByLevel({ maxLevel: 1, data: item, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS }) as ILayoutEmbedded;
             populatedItems.push(populated);
         }
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedItems), embedded.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedItems), embedded.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: populatedItems.length,
         };
     }
@@ -175,8 +184,8 @@ class LayoutResolver {
             return undefined;
         }
 
-        const output = await populateByLevel({ maxLevel: 1, data: embedded , exclude: [["parent"], ["bundle"]] }) as ILayoutEmbedded;
-        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), embedded);
+        const output = await populateByLevel({ maxLevel: 1, data: embedded, exclude: [["parent"], ["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS }) as ILayoutEmbedded;
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), embedded, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 
     public async getLayoutSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
@@ -200,12 +209,18 @@ class LayoutResolver {
      * Per-element-type settings schemas for the layout designer. Each is a
      * standalone field schema (widgets populated) so the designer's settings
      * <Form> builds itself from the backend definition instead of hand-coded
-     * controls. Currently the merged `fieldset` element (props minus region).
+     * controls: the merged `fieldset` element and the `wrapper` (props minus
+     * region), the `pageArea` (props minus region and the palette-fixed area),
+     * the structural `slot`'s presentation keys, and the layout's `sidebarRail`
+     * (enabled, sections).
      */
-    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema }> {
+    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema; pageArea: ISchema; slot: ISchema; sidebarRail: ISchema }> {
         return {
             fieldset: await populateSchemaWidgets(fieldsetSettingsSchema()),
             wrapper: await populateSchemaWidgets(wrapperSettingsSchema()),
+            pageArea: await populateSchemaWidgets(pageAreaSettingsSchema()),
+            slot: await populateSchemaWidgets(slotSettingsSchema()),
+            sidebarRail: await populateSchemaWidgets(sidebarRailSettingsSchema()),
         };
     }
 }

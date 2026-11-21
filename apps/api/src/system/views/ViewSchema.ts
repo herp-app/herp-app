@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IView } from "./View.js";
 import _ from 'lodash';
@@ -14,7 +15,15 @@ import FieldNumber from "../fields/fields/FieldNumber.js";
 import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { cardListSchema } from "./types/ViewCardList.js";
+import { listDetailSchema } from "./types/ViewListDetail.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a view configuration: identity, the view type block (table, kanban, card list,
+ * list + detail), entity, header actions, the default filter, sort and limit, the default field
+ * design and the predefined filters. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Views
@@ -52,6 +61,7 @@ export default class ViewSchema extends Schema {
                 table: tableSchema,
                 kanban: kanbanSchema,
                 cardList: cardListSchema,
+                listDetail: listDetailSchema,
             }
         }));
 
@@ -124,23 +134,6 @@ export default class ViewSchema extends Schema {
             optional: true,
         }));
 
-        // View-level default field-design (box) for every rendered field (table
-        // cells, kanban cards). A per-slot `fieldDesign` overrides it.
-        this.setField("defaultFieldDesign", new FieldEnumeration({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "enumeration",
-            name: "defaultFieldDesign",
-            label: "Field design",
-            description: "Default framing for every field in this view. A per-field override in the layout wins.",
-            items: {
-                boxWhenLabeled: "Box when labelled (default)",
-                box: "Always show in a box",
-                none: "No box (plain value)",
-            },
-            optional: true,
-        }));
-
         // Author-defined reusable filters offered in the filter bar's saved-filter
         // menu (not user-deletable). Each carries a label + a JSON-serialized
         // IFilter whose values may hold herp-expressions, resolved at fetch time.
@@ -190,8 +183,8 @@ export default class ViewSchema extends Schema {
      * @return {*}  {View}
      * @memberof ViewSchema
      */
-    build(data: IView, dataBeforeUpdate?: IValues): View {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IView, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): View {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new View(fieldsValues.values as IView, this);
     }
 }

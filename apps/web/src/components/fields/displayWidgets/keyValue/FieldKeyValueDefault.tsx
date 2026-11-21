@@ -1,9 +1,16 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldKeyValue, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { useT } from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { isNestedKeyValue, stringifyKeyValueScalar, toKeyValueEntries, type KeyValueMap } from './keyValueModel';
+import styles from './FieldKeyValueDefault.module.css';
+
+/**
+ * @file Default display widget of a key-value field: every stored key with its value as a
+ * definition list (muted key, value beside it, nested maps as indented rows), in the herp-ui text
+ * style of the configured variant.
+ */
 
 interface IFieldKeyValueDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -36,23 +43,23 @@ function nestedEntries(value: unknown): Array<[string, unknown]> {
 function KeyValueRows({ entries, variant, t }: IRowsProps) {
     const textVariant = variant === 'default' ? 'body1' : variant;
     return (
-        <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 2, rowGap: 0.25 }}>
+        <dl className={styles.rows}>
             {entries.map(([key, entry]) => {
                 const nested = isNestedKeyValue(entry);
                 return (
-                    <Box key={key} sx={{ display: 'contents' }}>
-                        <Typography component="dt" variant={textVariant} sx={{ color: 'text.secondary' }}>
+                    <div key={key} className={styles.row}>
+                        <Text component="dt" variant={textVariant} color="muted">
                             {key}
-                        </Typography>
-                        <Typography component="dd" variant={textVariant} sx={{ m: 0, overflowWrap: 'anywhere' }}>
+                        </Text>
+                        <Text component="dd" variant={textVariant} className={styles.value}>
                             {nested
                                 ? <KeyValueRows entries={nestedEntries(entry)} variant={variant} t={t} />
                                 : leafText(entry, t)}
-                        </Typography>
-                    </Box>
+                        </Text>
+                    </div>
                 );
             })}
-        </Box>
+        </dl>
     );
 }
 

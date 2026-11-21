@@ -1,6 +1,6 @@
 {
     "name": "herp-app-pdf",
-    "version": "0.1.5",
+    "version": "0.4.0",
     "description": "Renders documents from JSON templates to PDF (html via Chromium) and hands the file to the workflow.",
     "main": "build/index.js",
     "type": "module",
@@ -17,14 +17,13 @@
     "author": "Johannes Hoffmann",
     "license": "",
     "devDependencies": {
-        "@emotion/react": "^11.10.0",
-        "@emotion/styled": "^11.10.0",
         "@jest/globals": "^30.4.1",
-        "@mui/material": "^5.18.0",
         "@types/jest": "^30.0.0",
         "@types/node": "^24.1.0",
+        "@types/qrcode": "^1.5.6",
         "@types/react": "^18.3.15",
         "@vitejs/plugin-react": "^5.0.4",
+        "herp-ui": "workspace:*",
         "jest": "^30.2.0",
         "react": "^18.3.1",
         "ts-jest": "^29.4.0",
@@ -36,11 +35,12 @@
         "@napi-rs/canvas": "^1.0.2",
         "fastify": "^5.5.0",
         "herp-app": "workspace:*",
+        "herp-blocks": "workspace:*",
         "herp-connect": "workspace:*",
-        "herp-expressions": "workspace:*",
         "herp-types": "workspace:*",
         "herp-widget": "workspace:*",
         "pdf-lib": "^1.17.1",
-        "pdfjs-dist": "^6.1.200"
+        "pdfjs-dist": "^6.1.200",
+        "qrcode": "^1.5.4"
     }
 }

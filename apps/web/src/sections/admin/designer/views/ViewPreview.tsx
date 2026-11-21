@@ -1,12 +1,21 @@
-import type { IMenu, IView } from 'herp-types';
+import type { IDisplay, IMenu, IView } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo } from 'react';
 import T from '../../../../components/translation/Translation';
 import View from '../../../../components/views/View';
 import { ViewProvider } from '../../../../components/views/ViewContext';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getBundleName, getHid } from '../../../../utils/helper';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { contentPathOf } from '../../../../utils/bundleDirectory';
+import { getHid } from '../../../../utils/helper';
 import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionActions';
+
+/**
+ * @file Live preview of the edited view in the view designer. It renders the runtime view
+ * of every view type, also list and detail, in its own scoped provider. The action and
+ * display hids of the unsaved view are swapped for their menus and displays. The records load
+ * from `content/<bundle name>/<entity>`, so the preview waits for the bundle list.
+ */
 
 /**
  * Live-preview wrapper around the runtime `<View>`. Mounts a scoped
@@ -23,8 +32,8 @@ import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionAction
  * the **designer's** `SectionHeader` — so the preview's action buttons
  * would land next to the Save button instead of above the preview
  * table. We override the context with a locally-managed element so the
- * actions stay inside the preview area. Same architectural fix the
- * BUG_BACKLOG calls out for embedded views in Dashboards / Displays.
+ * actions stay inside the preview area. Embedded views in dashboards and
+ * displays use the same fix (`ScopedSectionActions`).
  */
 export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewLimit?: number }) {
     // The designer keeps `actions` / `rowActions` / `itemActions` as
@@ -35,12 +44,21 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
     // matching menu loaded from `/menus`. Unresolved hids drop out
     // rather than crashing `MenuAction.menu.action.delete`.
     const { data: allMenus } = useConfiguration<IMenu[]>('/menus');
+    // A display just picked rides as a hid as well; the runtime draws with its layout.
+    const cardDisplayHid = typeof view.viewType?.cardList?.display === 'string' ? view.viewType.cardList.display : '';
+    const listDisplayHid = typeof view.viewType?.listDetail?.display === 'string' ? view.viewType.listDetail.display : '';
+    const { data: cardDisplay } = useConfiguration<IDisplay>(cardDisplayHid ? `/displays/${cardDisplayHid}` : undefined);
+    const { data: listDisplay } = useConfiguration<IDisplay>(listDisplayHid ? `/displays/${listDisplayHid}` : undefined);
     const populatedView = useMemo<IView>(
-        () => allMenus ? populateActionMenus(view, allMenus) : view,
-        [view, allMenus],
+        () => withPickedDisplays(allMenus ? populateActionMenus(view, allMenus) : view, cardDisplay, listDisplay),
+        [view, allMenus, cardDisplay, listDisplay],
     );
+    // The entity keeps its bundle as a hid, but records are addressed by the bundle name.
+    // The path stays empty until the bundle list is there.
+    const { nameOf } = useBundleDirectory();
+    const requestPath = useMemo(() => contentPathOf(view.entity, nameOf), [view.entity, nameOf]);
 
-    if (!view.viewType?.table && !view.viewType?.kanban && !view.viewType?.cardList) {
+    if (!view.viewType?.table && !view.viewType?.kanban && !view.viewType?.cardList && !view.viewType?.listDetail) {
         return (
             <Box sx={{ p: 4 }}>
                 <Typography variant="body2" color="text.secondary">
@@ -58,7 +76,8 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
             </Box>
         );
     }
-    const requestPath = `content/${getBundleName(view.entity.bundle)}/${view.entity.name}`;
+    // Mount the provider only once the path is final, so the list loads once under the bundle name.
+    if (!requestPath) return null;
     return (
         <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <ScopedSectionActions anchorSx={{ px: 1 }}>
@@ -79,6 +98,23 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
             </ScopedSectionActions>
         </Box>
     );
+}
+
+/** The card list's and the list + detail view's display swapped in for the hid the designer holds. */
+function withPickedDisplays(view: IView, cardDisplay: IDisplay | undefined, listDisplay: IDisplay | undefined): IView {
+    const card = view.viewType?.cardList;
+    const list = view.viewType?.listDetail;
+    const swapCard = !!card && typeof card.display === 'string' && !!cardDisplay;
+    const swapList = !!list && typeof list.display === 'string' && !!listDisplay;
+    if (!swapCard && !swapList) return view;
+    return {
+        ...view,
+        viewType: {
+            ...view.viewType,
+            ...(swapCard && card && cardDisplay ? { cardList: { ...card, display: cardDisplay } } : {}),
+            ...(swapList && list && listDisplay ? { listDetail: { ...list, display: listDisplay } } : {}),
+        },
+    };
 }
 
 /**
@@ -126,6 +162,16 @@ function populateActionMenus(view: IView, allMenus: IMenu[]): IView {
     const cardListItemActions = view.viewType?.cardList
         ? resolveList((view.viewType.cardList as { itemActions?: unknown }).itemActions)
         : undefined;
+    const listDetailItemActions = view.viewType?.listDetail
+        ? resolveList((view.viewType.listDetail as { itemActions?: unknown }).itemActions)
+        : undefined;
+    // The detail action rides as a hid too; swap in the loaded menu so the pane
+    // can read its display / edit link. An unresolved hid stays as it is — the
+    // pane then reports it instead of silently falling back to the default display.
+    const rawDetailAction: unknown = view.viewType?.listDetail?.detailAction;
+    const listDetailAction = typeof rawDetailAction === 'string' && rawDetailAction
+        ? byHid.get(rawDetailAction)
+        : undefined;
 
     // Bail out early when nothing actually changed — keeps reference
     // equality for ViewProvider's one-shot init.
@@ -134,6 +180,8 @@ function populateActionMenus(view: IView, allMenus: IMenu[]): IView {
         && tableRowActions === undefined
         && kanbanItemActions === undefined
         && cardListItemActions === undefined
+        && listDetailItemActions === undefined
+        && listDetailAction === undefined
     ) {
         return view;
     }
@@ -150,6 +198,13 @@ function populateActionMenus(view: IView, allMenus: IMenu[]): IView {
         }
         if (cardListItemActions && next.viewType.cardList) {
             next.viewType.cardList = { ...next.viewType.cardList, itemActions: cardListItemActions } as IView['viewType']['cardList'];
+        }
+        if (next.viewType.listDetail && (listDetailItemActions || listDetailAction)) {
+            next.viewType.listDetail = {
+                ...next.viewType.listDetail,
+                ...(listDetailItemActions ? { itemActions: listDetailItemActions } : {}),
+                ...(listDetailAction ? { detailAction: listDetailAction } : {}),
+            } as IView['viewType']['listDetail'];
         }
     }
     return next;

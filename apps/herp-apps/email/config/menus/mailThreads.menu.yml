@@ -1,0 +1,73 @@
+# The sidebar entries of the conversations — all of them and the ones assigned to you, each a list
+# beside the open conversation —, the table view switched to from the list's header (as a kanban board
+# switches to its table), the table's row action, which also opens a conversation in the list's pane,
+# and the conversation's Edit action (category and assignees).
+---
+_hid: Menu.6ae2d45b9b2aaed3eeae0873
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: conversations
+label: Conversations
+tooltip: The conversations, newest first, beside the one you open
+icon: question_answer
+parent: Menu.6adbdc511080fd044f084bb7
+weight: 2
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ae2d45cb6e4c9ad64341bf3
+  link: View.6ae2d45b2de68a423baf5e86
+
+---
+_hid: Menu.6af57614ad5803ea76588152
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: myConversations
+label: My conversations
+tooltip: The conversations assigned to you, newest first, beside the one you open
+icon: assignment_ind
+parent: Menu.6adbdc511080fd044f084bb7
+weight: 3
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6af57619b426f9c9c6310b38
+  link: View.6af576141f42dbfeb7c142f8
+
+---
+_hid: Menu.6adbdc56b269f34cadb23c0d
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreads
+label: Table View
+tooltip: All conversations in a table
+icon: table_rows
+parent: Menu.6ae2d45b9b2aaed3eeae0873
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc56788165ba99258d4e
+  link: View.6adbdc510768aa64963dfcb0
+
+---
+_hid: Menu.6adbdc564e8d3d9096186e11
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: show_mail_thread
+label: Show
+icon: remove_red_eye
+parent: Menu.6adbdc56b269f34cadb23c0d
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/threadSubject;defaultValue:Conversation)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6adbdc57a517f37c0ba933d0
+  display: Display.6adbdc503837a14989bc7e50
+
+---
+_hid: Menu.6af57614b8800ead47551f32
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: edit_mail_thread
+label: Edit
+icon: edit
+tooltip: Set the category and the assignees of this conversation
+parent: Menu.6adbdc56b269f34cadb23c0d
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6af576144cab2857a8f89b73
+  edit: Form.6af5761362517c4241424747

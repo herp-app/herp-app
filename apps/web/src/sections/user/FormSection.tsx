@@ -25,12 +25,32 @@ import useConfiguration from "../../utils/useConfiguration";
 import useContentById, { isNotFoundError } from "../../utils/useContentById";
 import LoadingButton from '@mui/lab/LoadingButton';
 import { getSchemaValidation } from "../../components/forms/SchemaValidator";
-import { getBundleName, getHid } from "../../utils/helper";
+import { getHid } from "../../utils/helper";
+import useBundleDirectory from "../../utils/useBundleDirectory";
+import { contentPathOf } from "../../utils/bundleDirectory";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { getEntityFormOverrides } from "./entityFormOverrides";
 import { useRevealOnce } from "../../components/forms/SensitiveValueRevealDialog";
 import { recordCapabilities, useReadOnlyFields } from "../../components/forms/readOnlyFields";
+import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
+import { useEmbeddedSection } from "../../ui/section/EmbeddedSection";
+import { refetchSettled } from "../../utils/refetchSettled";
+
+/**
+ * @file The form page of a menu: create or edit a record with the form's layout, save, "Save &
+ * Back", the form's own actions, prefill, out-of-sync reload and read-only states (a record the
+ * user may not update in its current state is greyed out). Embedded in another page (a list +
+ * detail pane) it leaves "Save & Back" out — back would leave that page. The reload after a save
+ * waits for a fetch that really finished, also when a live refresh cancels it, so the form re-seeds
+ * from the saved values. A save goes to the bundle name of the entity (`contentPathOf`), so the
+ * page shows the form once that name is known. The page header offers the layout's page areas
+ * their targets (header media and meta), and the layout's sidebar rail sits right of the whole
+ * page; all disabled together with the form when the record may not be updated.
+ */
+
+/** The answer of the api to a value the schema refuses. */
+type ValidationErrorAnswer = { name: string; type: string; path: FieldPath; message: string; schemaName: string; errorText: string };
 
 type Props = {
     form: {
@@ -91,6 +111,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);
     const actionRef = useRef<FormActionRef>(null);
     const {data: loadedValues, refetch: reloadValues, remove: removeValues, error: loadError } = useContentById(contentId ? contentId.toString() : undefined, undefined);
+    const { nameOf } = useBundleDirectory();
+    // Empty until the bundle name is known. The form shows only then, so a save never goes out
+    // under the bundle hid.
+    const contentPath = useMemo(() => contentPathOf(configuration?.entity, nameOf), [configuration?.entity, nameOf]);
 
     const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
     const [saving, setSaving] = useState(false);
@@ -106,11 +130,21 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // shown until the user closes the dialog.
     const { reveal, revealDialog } = useRevealOnce();
     const { backOne, promoteToEdit } = useTabNavigate();
+    const embedded = useEmbeddedSection();
     let [searchParams] = useSearchParams();
 
     // Refetch server values and re-seed the form atoms (discards local edits).
+    // refetchSettled waits for a fetch that really finished. The live refresh of the
+    // content:update event of a save can cancel our fetch, and then a plain refetch
+    // comes back with the old values.
     const triggerReload = async () => {
-        await reloadValues();
+        const reloaded = await refetchSettled(reloadValues);
+        // Still fetching means every fetch we joined was cancelled again, so the data is still
+        // the old one. Then the form keeps the values it has now. After a save these are the
+        // values that were just sent.
+        if (reloaded.isFetching) {
+            return;
+        }
         setResetSignal(s => s + 1);
         setIsOutOfSync(false);
     };
@@ -131,8 +165,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         const validator = getSchemaValidation(configuration.entity.fields as ISchema, {mode: FormValidationModes.edit, forceOptional: true});
         try {
             return validator.validateSync(merged) as IValues;
-        } catch (e: any) {
-            console.log("The prefill data is not valid", e.message);
+        } catch (e) {
+            console.log("The prefill data is not valid", e instanceof Error ? e.message : e);
             return {_hid: ""};
         }
     }, [searchParams, contextPrefill, configuration, contentId])
@@ -189,6 +223,9 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const updateForbidden = !!contentId
         && recordCapabilities(loadedValues)?.update === false;
     const readonlyReason = t("You don't have permission to update this record in its current state.");
+    // Targets of the layout's page areas; a portalled page area is disabled with the form.
+    const pageHost = usePageHostTargets({ disabled: updateForbidden });
+    const { targets: pageTargets, headerMedia, headerMeta, sidebarRail } = pageHost;
 
     // A record the user may update can still hold fields they may only read (`_can.readOnlyFields`:
     // a role's field-level update deny, or the profile fields only on their own user record).
@@ -217,7 +254,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             loading={saving}
             loadingPosition="start"
         >
-            {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
+            {isOutOfSync ? t("Reload required") : t("Save")}
         </LoadingButton>
             </span>
         </Tooltip>
@@ -260,7 +297,11 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const baseLayout = (configuration?.actionLayout && configuration.actionLayout.length > 0)
         ? configuration.actionLayout
         : ["save", "saveBack", ...customHids];
-    const finalLayout = [...baseLayout, ...customHids.filter((h) => !baseLayout.includes(h))];
+    // Embedded, "Save & Back" becomes "Save" (back would leave the host page) — once, so a layout
+    // with both keeps one save button, and one with only "Save & Back" keeps a way to save.
+    const finalLayout = [...baseLayout, ...customHids.filter((h) => !baseLayout.includes(h))]
+        .map((token) => (embedded && token === "saveBack" ? "save" : token))
+        .filter((token, index, all) => token !== "save" || all.indexOf("save") === index);
 
     const headerActionNodes = finalLayout.map((token) => {
         if (token === "save") return saveButton;
@@ -271,11 +312,13 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     });
 
     return (
-        <Section>
+        <Section rail={sidebarRail}>
             <SectionHeader
                 title={headerTitle}
                 subtitle={form.description ? t(form.description) : undefined}
                 actions={<>{headerActionNodes}</>}
+                avatar={headerMedia}
+                meta={headerMeta}
             />
            <SectionContent>
 
@@ -285,10 +328,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             </Alert>}
 
             {/* LOADING FORM SCREEN */}
-            {!loadError && (!configuration || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
+            {!loadError && (!configuration || !contentPath || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
 
             {/* DISPLAY FORM */}
-            {configuration && ((contentId && loadedValues) || contentId === undefined) && <div>
+            {configuration && contentPath && ((contentId && loadedValues) || contentId === undefined) && <PageAreaTargetProvider value={pageTargets}><div>
                     {updateForbidden && (
                         <Alert severity="info" sx={{ mb: 2 }}>{readonlyReason}</Alert>
                     )}
@@ -306,14 +349,14 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         actionRef={actionRef}
                         values={{...prefilledValues, ...loadedValues}}
                         onSubmit={async (values, dispatch) => {
-                            let valuesToSend: any = {
+                            const valuesToSend: Partial<IValues> = {
                                 ...values,
-                            }
+                            };
                             delete valuesToSend._hid;
                             try {
                                 // Create Content
                                 if (!contentId) {
-                                   const result = await Axios.post<IValues>(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}`, valuesToSend);
+                                   const result = await Axios.post<IValues>(`${Config.backend_uri}/${contentPath}`, valuesToSend);
                                     addMessage({
                                         id: randomId(),
                                         title: t(configuration.entity.label),
@@ -363,7 +406,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     justSavedRef.current = true;
                                     setTimeout(() => { justSavedRef.current = false; }, 5000);
 
-                                    await Axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
+                                    await Axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
 
                                     addMessage({
                                         id: randomId(),
@@ -378,9 +421,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     // The save was the user's own action — reload is the immediate consequence.
                                     await triggerReload();
                                 }
-                            } catch (e: any) {
-                                if (e.response.data.name === "ValidationError") {
-                                    const validationError: {name: string, type: string, path: FieldPath, message: string, schemaName: string, errorText: string} = e.response.data;
+                            } catch (e) {
+                                const answer = (e as { response?: { data?: Partial<ValidationErrorAnswer> } }).response?.data;
+                                if (answer?.name === "ValidationError") {
+                                    const validationError = answer as ValidationErrorAnswer;
                                     dispatch({
                                         type: "SHOW_ERROR", 
                                         fieldPath: validationError.path,
@@ -404,7 +448,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         resetSignal={resetSignal}
                     />
                     </fieldset>
-            </div>}
+            </div></PageAreaTargetProvider>}
             </SectionContent>
             {revealDialog}
         </Section>

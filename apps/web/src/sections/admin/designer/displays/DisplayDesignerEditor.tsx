@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IEntity, IField, ILayout, IValues } from 'herp-types';
+import type { IEntity, IField, ILayout, IValues } from 'herp-types';
 import { Box, Button, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
 import SaveIcon from '@mui/icons-material/Save';
@@ -29,21 +29,23 @@ import {
     useLayoutDesignerEditable,
 } from '../_shared/layout/LayoutDesigner';
 import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
+import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
 import FieldEdit from '../_shared/field/FieldEdit';
 import { PlacementSettings } from '../_shared/layout/PlacementSettings';
 import { DisplayFieldsPalette } from './DisplayFieldsPalette';
 import { DisplayPreviewControls } from './DisplayPreviewControls';
 import { useDisplayPreview } from './DisplayPreviewContext';
-import DisplaySettingsSidebar from './DisplaySettingsSidebar';
+import DisplaySettingsSidebar, { type DisplayMetadata } from './DisplaySettingsSidebar';
+import { FieldPresentationBoundary } from '../../../../components/fields/fieldPresentation';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 import { get } from 'lodash';
 
 /**
- * Display Designer editor UI. Mirrors `FormDesignerEditor` — Section header
- * (title + actions: layout chooser / advanced / history / save) plus a
- * three-pane editor body (left palette tabs · center canvas · right
- * context-aware sidebar).
+ * @file Display Designer editor UI. Mirrors `FormDesignerEditor` — Section header
+ * (title + actions: layout chooser / page-area preview / advanced / history / save) plus a
+ * three-pane editor body (left palette tabs · center canvas inside the display's presentation
+ * boundary · right context-aware sidebar).
  *
  * Sidebar resolution:
  *   - `selectedPath` (LayoutDesigner) wins → `LayoutDesignerSettings`
@@ -64,7 +66,8 @@ export function DisplayDesignerEditor({
     onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
     saveActions?: SaveAction[];
-    displayMetadata: { label?: string; name?: string; bundle?: string; description?: string; defaultFieldDesign?: FieldDesignMode };
+    /** Merged display metadata; its presentation defaults also open the canvas's host boundary. */
+    displayMetadata: DisplayMetadata;
     onMetadataChange: (next: IValues) => void;
     /** Resolved temp→real hids after a save — lets the host reconcile the
      *  chosen layout's own (possibly temp) hid so the next save updates it. */
@@ -131,6 +134,11 @@ export function DisplayDesignerEditor({
                     const realWidgetHid = tempToReal.get(el.widget);
                     if (realWidgetHid) patch.widget = realWidgetHid;
                 }
+                // Same for the placement's read widget (`slot.displayWidget`).
+                if (el.displayWidget) {
+                    const realDisplayWidgetHid = tempToReal.get(el.displayWidget);
+                    if (realDisplayWidgetHid) patch.displayWidget = realDisplayWidgetHid;
+                }
                 if (Object.keys(patch).length > 0) {
                     placer.dispatch({ type: 'PLACED_UPDATE', id: el.id, data: patch });
                 }
@@ -188,6 +196,7 @@ export function DisplayDesignerEditor({
                                 <ViewQuiltIcon fontSize="small" />
                             </IconButton>
                         </Tooltip>
+                        <PageAreaPreviewToggle />
                         <Tooltip title="Advanced mode">
                             <IconButton
                                 size="small"
@@ -312,7 +321,13 @@ export function DisplayDesignerEditor({
                             }
                         >
                             <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%' }}>
-                                <LayoutDesignerCanvas />
+                                {/* Host boundary with the display's own defaults, like Display at
+                                    runtime; slots and placements re-provide on top. */}
+                                <FieldPresentationBoundary
+                                    labelPlacement={displayMetadata.defaultLabelPlacement}
+                                >
+                                    <LayoutDesignerCanvas />
+                                </FieldPresentationBoundary>
                             </Box>
                         </SidebarRight>
                     </Box>

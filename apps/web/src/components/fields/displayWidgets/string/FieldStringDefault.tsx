@@ -1,7 +1,13 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import styles from './FieldStringDefault.module.css';
+
+/**
+ * @file Default display widget of a string field: the value with the field's prefix and suffix, in
+ * the herp-ui text style of the configured variant; past `maxLength` the last characters fade out.
+ */
 
 interface IFieldStringDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -14,7 +20,7 @@ function FieldStringDefault(props: IFieldsDisplayWidgetProps<string, IFieldStrin
 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const maxLength = widget?.configuration?.maxLength ? widget.configuration.maxLength : -1;
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     const valueStringified = value !== undefined && value !== null ? String(value).split('') : [];
@@ -35,22 +41,16 @@ function FieldStringDefault(props: IFieldsDisplayWidgetProps<string, IFieldStrin
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {field?.options?.prefix && field.options.prefix}
                     {valueToPrint}
                     {lastCharacters && (
-                        <Typography
-                            variant={effectiveVariant}
-                            component="span"
-                            sx={{
-                                maskImage: 'linear-gradient(to left, rgba(0, 0, 0, 0), rgba(0, 0, 0, 1))',
-                            }}
-                        >
+                        <span className={styles.fadeOut}>
                             {lastCharacters}
-                        </Typography>
+                        </span>
                     )}
                     {field?.options?.suffix && field.options.suffix}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

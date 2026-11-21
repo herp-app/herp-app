@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import type { ICloudConnectClaimRequest } from 'herp-types';
+import type { ICloudConnectClaimRequest, ICloudConnectTunnelRequest } from 'herp-types';
 import CloudResolver from '../../../resolvers/CloudResolver.js';
 import { CloudConnectError } from '../../../system/cloud/cloudErrors.js';
 
@@ -102,6 +102,28 @@ export function routeCloud(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             await answer(reply, () => CloudResolver.getInstance().disconnect(request.User));
+        },
+    });
+
+    fastify.route<{ Body: ICloudConnectTunnelRequest }>({
+        method: 'PUT',
+        url: '/api/cloud/tunnel',
+        schema: {
+            description: 'Switch the herp Cloud tunnel on or off; off, nothing of this instance is reachable from outside',
+            tags: ['cloud'],
+            body: {
+                type: 'object',
+                required: ['enabled'],
+                properties: {
+                    enabled: { type: 'boolean' },
+                },
+                additionalProperties: false,
+            },
+            response: 200,
+            security,
+        },
+        handler: async function (request, reply) {
+            await answer(reply, () => CloudResolver.getInstance().setTunnel(request.User, request.body));
         },
     });
 

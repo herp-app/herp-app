@@ -1,0 +1,62 @@
+_hid: Form.6af3210525361ad4ddd3d1ab
+type: form
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointForm
+label: Endpoint
+description: Define a route of the public api
+entity: Entity.6af3210542851c0bda5b0c40
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6af32108c2cfa2b167c8f589
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6af32108a66a2e5ff5688817
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6af3210873f66fa83248b060
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__reference.6af32109150edf0c11de7f84
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__reference.6af32109dbbbfa02a69c61a8
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__block.6af32109cfed6d696e6ef43c
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.6af3210c5ec6069b99f51dbf
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.6af3210c70ce17a1eeda4063
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__boolean.6af3210dfb9577e3c950deac
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

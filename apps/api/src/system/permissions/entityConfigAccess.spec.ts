@@ -1,4 +1,5 @@
 import type { IEntity } from "../entities/Entity.js";
+import { contentTypeOf } from "herp-types";
 import type { IBundle } from "../bundles/Bundle.js";
 import type Role from "../user/Role.js";
 import type User from "../user/User.js";
@@ -22,7 +23,7 @@ describe("userHasEntityContentAccess", () => {
 
     let bundle: IBundle;
     let entity: IEntity;
-    const contentSchema = () => `Content__${bundle.name}__${entity.name}`;
+    const contentSchema = () => contentTypeOf(bundle.name, entity.name);
     const entityHid = () => entity._hid.toString();
 
     beforeAll(async () => {
@@ -76,6 +77,7 @@ describe("userHasEntityContentAccess", () => {
         const outsider = userWith([]);
         const reader = userWith(["read"]);
         const unreadable: Array<[string, unknown]> = [
+            // eslint-disable-next-line no-new-wrappers -- a String object is the case under test
             ["String object", new String(entityHid())],
             ["array", [entityHid()]],
             ["record without _hid", { name: "gated" }],

@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IDisplay } from "./Display.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
@@ -11,6 +12,15 @@ import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import FieldBoolean from "../fields/fields/FieldBoolean.js";
+import { labelPlacementItems } from "../layout/presentationItems.js";
+
+/**
+ * @file The schema of a Display config document: its identity, header title, the host presentation
+ * defaults (label placement, hiding empty fields), entity, layouts, actions (section
+ * header, and each timeline entry the display renders) and context schema. Its build passes the
+ * validation options on (e.g. a build without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Displays
@@ -41,21 +51,28 @@ export default class DisplaySchema extends Schema {
             optional: true,
         }));
 
-        // Display-level default field-design (box) for every field. Cascades to
-        // each FieldDisplay via `resolveFieldDesign`; a per-slot `fieldDesign`
-        // overrides it. Optional: unset resolves to "box when labelled".
-        this.setField("defaultFieldDesign", new FieldEnumeration({
+        // Display-level default label placement. A slot, placement or widget
+        // setting wins; unset falls back to the system default (top).
+        this.setField("defaultLabelPlacement", new FieldEnumeration({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "enumeration",
-            name: "defaultFieldDesign",
-            label: "Field design",
-            description: "Default framing for every field in this display. A per-field override in the layout wins.",
-            items: {
-                boxWhenLabeled: "Box when labelled (default)",
-                box: "Always show in a box",
-                none: "No box (plain value)",
-            },
+            name: "defaultLabelPlacement",
+            label: "Label position",
+            description: "Default label position for fields in this display; a slot or placement wins",
+            items: labelPlacementItems(),
+            optional: true,
+        }));
+
+        // Opt-in: hide empty fields in read mode. No default — absent means false
+        // (a default would make boot rewrite every display yml).
+        this.setField("hideEmptyFields", new FieldBoolean({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "hideEmptyFields",
+            label: "Hide empty fields",
+            description: "Hide fields without a value in read mode; the person can show them again",
             optional: true,
         }));
 
@@ -80,7 +97,7 @@ export default class DisplaySchema extends Schema {
             fieldType: "multiple",
             name: "actions",
             label: "Actions",
-            description: "Add actions to the display. Actions appear in the section header.",
+            description: "Add actions to the display. Actions appear in the section header and act on the shown record; when the display renders timeline entries, they also appear on each entry and act on that entry's record.",
             optional: true,
             items: {
                 type: "field",
@@ -115,8 +132,8 @@ export default class DisplaySchema extends Schema {
      * @return {*}  {Display}
      * @memberof DisplaySchema
      */
-    build(data: IDisplay, dataBeforeUpdate?: IValues): Display {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IDisplay, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Display {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Display(fieldsValues.values as IDisplay, this);
     }
 }

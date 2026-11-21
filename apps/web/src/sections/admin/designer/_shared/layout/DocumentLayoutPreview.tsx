@@ -1,4 +1,4 @@
-import type { FieldDesignMode, IField, IFieldWidget, ILayout, ILayoutCondition, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues } from 'herp-types';
+import type { IField, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues } from 'herp-types';
 import { Box, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
@@ -6,7 +6,6 @@ import { isEqual } from 'lodash';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getHid } from '../../../../../utils/helper';
 import LayoutDesigner, {
     LayoutDesignerCanvas,
     LayoutDesignerSettings,
@@ -32,12 +31,11 @@ import {
     placedFieldHid,
     type PlacedField,
 } from './placedField';
-import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../../components/layout/elementUtils';
 import FieldEdit from '../field/FieldEdit';
-import { asSlotElementBlock } from '../../../../../components/layout/elementUtils';
+import { placementsFromWidgetSlots, widgetSlotsFromPlacements } from './documentLayoutSlots';
 
 /**
- * Layout-aware preview for layout-capable widgets (FieldDocumentDefault and
+ * @file Layout-aware preview for layout-capable widgets (FieldDocumentDefault and
  * peers). Mirrors the FormDesigner composition — the same `LayoutDesigner +
  * ElementPlacer` stack, the same FieldsPalette / FieldChip / sidebar tabs —
  * just wired against a widget's `configuration.layout` instead of a form's
@@ -47,14 +45,16 @@ import { asSlotElementBlock } from '../../../../../components/layout/elementUtil
  *
  * Reusing the formDesigner palette/chip/sidebar pieces directly keeps both
  * surfaces visually + behaviourally identical: drag-from-palette, click-to-
- * select, layout-element placement, advanced-mode toggle, etc.
+ * select, layout-element placement, advanced-mode toggle, etc. Page areas are
+ * left out of the palette: a widget's embedded layout is never a page.
  *
  * Wire format the host (e.g. WidgetConfigurator) commits back via
  * `onSlotsChange`:
  *   widget.configuration.layout = {
  *     layout: <layoutHid>,
- *     slots:  [{ slotId, element }, …]   // element = sub-field hid
+ *     slots:  [{ slotId, element, widget, displayWidget, labelPlacement, condition }, …]
  *   }
+ * (element = the sub-field; the overrides as every host writes them, see documentLayoutSlots.ts)
  */
 
 /** Default template hid — One Column layout from the standard config set. */
@@ -199,57 +199,13 @@ export default function DocumentLayoutPreview({
         return out;
     }, [subFieldsList]);
 
-    // Seed placer state from current widget slot config — `widget.configuration.layout.slots`.
-    // `slot.element` may be a Block (post-migration) or a legacy hid string;
-    // `asSlotElementBlock` normalizes both. Widget configs only carry `field`
-    // and `embeddedLayout` placements today.
-    const widgetSlots = useMemo<Array<{ slotId: string; element: string; fieldDesign?: FieldDesignMode; condition?: ILayoutCondition; widget?: string }>>(() => {
-        const cfg = widget?.configuration as { layout?: { slots?: Array<ILayoutSlotMapping> } } | undefined;
-        const raw = cfg?.layout?.slots ?? [];
-        return raw
-            .map((s) => {
-                const block = asSlotElementBlock(s.element as ILayoutSlotMapping['element']);
-                const ref = block.field?.fieldReference
-                    ?? block.embeddedLayout?.embeddedReference;
-                const element = typeof ref === 'string'
-                    ? ref
-                    : ref
-                        ? getHid(ref as Parameters<typeof getHid>[0])
-                        : '';
-                // Carry the per-placement overrides so field-design / visibility
-                // (and any widget override) survive the round-trip into placer
-                // state and back out through DocumentLayoutSync.
-                return {
-                    slotId: String(s.slotId),
-                    element,
-                    fieldDesign: s.fieldDesign ?? undefined,
-                    condition: s.condition ?? undefined,
-                    widget: typeof s.widget === 'string' ? s.widget : undefined,
-                };
-            })
-            .filter((s) => s.slotId && s.element);
-    }, [widget]);
-
+    // Seed placer state from current widget slot config — `widget.configuration.layout.slots`,
+    // with every per-placement override, so they survive the round-trip back out through
+    // DocumentLayoutSync.
     const initialPlacements = useMemo(() => {
-        const elements: PlacedField[] = [];
-        const assignments: Record<string, string[]> = {};
-        let counter = 0;
-        for (const slot of widgetSlots) {
-            const sub = fieldsByHid[slot.element];
-            const id = `placed-${++counter}`;
-            elements.push({
-                id,
-                element: fieldPlacementElement(slot.element),
-                ...(sub?.name ? { fieldName: sub.name } : {}),
-                label: sub?.label,
-                ...(slot.fieldDesign ? { fieldDesign: slot.fieldDesign } : {}),
-                ...(slot.condition ? { condition: slot.condition } : {}),
-                ...(slot.widget ? { widget: slot.widget } : {}),
-            });
-            (assignments[slot.slotId] ??= []).push(id);
-        }
-        return { initialElements: elements, initialSlotAssignments: assignments };
-    }, [widgetSlots, fieldsByHid]);
+        const cfg = widget?.configuration as { layout?: { slots?: Array<ILayoutSlotMapping> } } | undefined;
+        return placementsFromWidgetSlots(cfg?.layout?.slots, fieldsByHid);
+    }, [widget, fieldsByHid]);
 
     if (!widget) {
         return (
@@ -377,11 +333,11 @@ function DocumentLayoutPreviewInner({
                 type: 'field',
                 op: { kind: 'create', tempHid, data: data as unknown as IValues },
             });
-            // Parent's embedded `fields` map — spread `liveParent`, not the
-            // (possibly stale) prop — so unrelated parent edits (label, etc.)
-            // from the FieldEdit above survive the merge. P4 keeps the
-            // embedded shape and provides live updates via the change-set
-            // overlay in `useResolvedField`.
+            // Parent's embedded `fields` map: spread `liveParent`, not the
+            // (possibly stale) prop, so unrelated parent edits (label, etc.)
+            // from the FieldEdit above survive the merge. The embedded shape
+            // stays, and `useResolvedField` gives live updates through the
+            // change-set overlay.
             pushChange({
                 type: 'field',
                 op: {
@@ -426,11 +382,10 @@ function DocumentLayoutPreviewInner({
                 onPlacedDelete={(element) => {
                     // Cancel a *new* sub-field's create + any nested sub-resource
                     // creates when its placement gets dropped on the delete-zone.
-                    // Existing (real-hid) fields aren't touched. The
-                    // EmbeddedSubFieldsSync below picks up the cancellation on
-                    // its next pass and removes the orphan entry from
-                    // `parent.fields[key]`. Only `field` variants can carry a
-                    // tempHid create here.
+                    // Existing (real-hid) fields aren't touched. The delete
+                    // reaches the DesignerStore, which also removes the entry
+                    // from `parent.fields[key]`, so no orphan stays. Only
+                    // `field` variants can carry a tempHid create here.
                     const fHid = placedFieldHid(element);
                     if (!fHid) return;
                     const toCancel = collectTempCreatesToCancel('field', fHid, getChanges());
@@ -562,7 +517,7 @@ function DocumentLayoutEditor({
                         )}
                         {tab === 'layout' && editable && (
                             <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                                <LayoutPaletteItems />
+                                <LayoutPaletteItems allowPageAreas={false} />
                             </Box>
                         )}
                         {tab === 'layout' && !editable && (
@@ -594,7 +549,7 @@ function DocumentLayoutEditor({
                 <Box sx={{ display: 'flex', flexGrow: 1, minWidth: 0 }}>
                     <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                         <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                            <LayoutDesignerCanvas />
+                            <LayoutDesignerCanvas sidebarRail={false} />
                         </Box>
                     </Box>
 
@@ -611,7 +566,7 @@ function DocumentLayoutEditor({
                     >
                         {selection.fieldHid && !selectedPath
                             ? <FieldEdit hid={selection.fieldHid} placementId={selection.placementId} />
-                            : <LayoutDesignerSettings />}
+                            : <LayoutDesignerSettings sidebarRail={false} />}
                     </Box>
                 </Box>
             </Box>
@@ -629,27 +584,10 @@ function DocumentLayoutSync({
     const placer = useElementPlacer<PlacedField>();
     const lastRef = useRef<ILayoutSlotMapping[]>([]);
 
-    const slots = useMemo<ILayoutSlotMapping[]>(() => {
-        const out: ILayoutSlotMapping[] = [];
-        for (const [slotId, ids] of Object.entries(placer.state.slotAssignments)) {
-            for (const id of ids) {
-                const el = placer.state.elements.find((e) => e.id === id);
-                if (!el) continue;
-                // Persist the per-placement overrides alongside the element so
-                // field-design / visibility (and widget) aren't dropped on save.
-                // Unset ones go as null, never omitted (see ILayoutSlotMapping):
-                // the API keeps an omitted key's previous value per array index.
-                out.push({
-                    slotId,
-                    element: el.element,
-                    fieldDesign: el.fieldDesign ?? null,
-                    condition: el.condition ?? null,
-                    widget: el.widget ?? null,
-                });
-            }
-        }
-        return out;
-    }, [placer.state.slotAssignments, placer.state.elements]);
+    const slots = useMemo<ILayoutSlotMapping[]>(
+        () => widgetSlotsFromPlacements(placer.state.slotAssignments, placer.state.elements),
+        [placer.state.slotAssignments, placer.state.elements],
+    );
 
     useEffect(() => {
         if (isEqual(slots, lastRef.current)) return;

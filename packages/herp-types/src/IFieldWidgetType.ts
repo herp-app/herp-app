@@ -1,5 +1,11 @@
 import type { ISchema } from "./ISchema.js";
 import type { IValues } from "./general.js";
+import type { WidgetLabelPlacement } from "./IFields.js";
+
+/**
+ * @file Shared widget-type contracts: the registry record `GET /api/fieldWidgets/types` serves
+ * (incl. the type's frame and label-placement default) and an app widget's source.
+ */
 
 /**
  * Where an app-provided widget's code comes from, as authored in the `fieldWidgetType` yml.
@@ -40,11 +46,16 @@ export interface IFieldWidgetTypeRecord extends IValues {
     source?: IFieldWidgetTypeResolvedSource;
     /**
      * The frame the web draws around an app-provided input widget: `card` (label, description and
-     * a card, the document look), `fieldset` (the outlined fieldset of composite inputs) or
-     * `none`. Unset: `card` for document fields, else `fieldset`. An instance may override it
-     * with `configuration.frame`.
+     * a card, the document look) or `fieldset` (the label above the widget, no visible frame, like
+     * composite inputs). Unset: `card` for document fields, else `fieldset`. An instance may
+     * override it with `configuration.frame`.
      */
     frame?: WidgetFrame;
+    /**
+     * The type's label-placement default. `inherit` (or unset) takes the container's proposal;
+     * `top`/`left` win over it. An instance may override it with `configuration.labelPlacement`.
+     */
+    labelPlacement?: WidgetLabelPlacement;
 }
 
-export type WidgetFrame = "card" | "fieldset" | "none";
+export type WidgetFrame = "card" | "fieldset";

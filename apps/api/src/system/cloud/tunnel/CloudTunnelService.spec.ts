@@ -4,7 +4,8 @@ import * as Https from 'node:https';
 import * as Tls from 'node:tls';
 import type { SystemLogVariant } from 'herp-types';
 import { CLOUD_PROTOCOL_VERSION, CLOUD_TUNNEL_LIMITS, isCloudInstanceId } from 'herp-types/cloud';
-import type { CloudInstanceId, CloudPublicJwk, ICloudFingerprint, ICloudResponse } from 'herp-types/cloud';
+import type { CloudInstanceId, CloudPublicJwk, CloudTransferOpenAnswer, ICloudFingerprint, ICloudResponse, ICloudTransferOpen } from 'herp-types/cloud';
+import type WebSocket from 'ws';
 import { instanceTokenProblems } from '../../../../test/cloudContract.js';
 import { ManualScheduler } from '../../../../test/manualScheduler.js';
 import { StubRelay } from '../../../../test/stubRelay.js';
@@ -15,6 +16,12 @@ import { cloudJwkThumbprint, cloudPublicJwkOf } from '../cloudKeys.js';
 import CloudTunnelService, { CLOUD_TUNNEL_MAX_UNANSWERED, CLOUD_TUNNEL_SERVICE_TIMING, relaySocketOptions } from './CloudTunnelService.js';
 import type { ICloudTunnelServiceOptions } from './CloudTunnelService.js';
 import { cloudTunnelSocketParser } from './socketParser.js';
+
+/**
+ * @file Spec of the tunnel against a stub relay: the handshake (with the transfer capability when a
+ * transfer handler is there), liveness, the relay's notices, limits, transfers handed over with a
+ * dial, and stopping.
+ */
 
 const { heartbeatIntervalMs: HEARTBEAT_MS, heartbeatTimeoutMs: HEARTBEAT_TIMEOUT_MS, closeTimeoutMs: CLOSE_TIMEOUT_MS } = CLOUD_TUNNEL_SERVICE_TIMING;
 const HOUR = 60 * 60 * 1000;
@@ -168,6 +175,41 @@ describe('CloudTunnelService', () => {
 
             expect(relay.entitlementChanged(instanceId)).toBe(true);
             await relay.waitFor(() => heard.entitlementChanged === 1, 'the entitlement push');
+        });
+
+        it('announces the transfer channel and hands a transfer over with a dial to the relay, signed by the instance', async () => {
+            const transfers: Array<{ raw: unknown; socket?: WebSocket }> = [];
+            tunnel = create({
+                envelopes: Object.assign(envelopes, {
+                    async handleTransfer(raw: unknown, ack: (answer: CloudTransferOpenAnswer) => void, dial: (id: string) => Promise<WebSocket>): Promise<void> {
+                        const seen: { raw: unknown; socket?: WebSocket } = { raw };
+                        transfers.push(seen);
+                        ack({ id: idOf(raw), accepted: true });
+                        seen.socket = await dial(idOf(raw));
+                    },
+                }),
+            });
+            tunnel.start();
+            await online();
+            expect(relay.accepted()[0].auth).toMatchObject({ capabilities: ['transfer'] });
+
+            const open: ICloudTransferOpen = { id: 'q1-_Zz09q1-_Zz09q1-_Zz', method: 'GET', path: '/api/assets/a1/blob', headers: { authorization: 'Bearer abc' }, maxBytes: 1024, maxSeconds: 60 };
+            expect(await relay.transfer(instanceId, open)).toEqual({ id: open.id, accepted: true });
+            await relay.waitFor(() => relay.transferDials.length === 1 && transfers[0]?.socket !== undefined, 'the transfer socket');
+            expect(transfers[0].raw).toEqual(open);
+            const [dialled] = relay.transferDials;
+            expect(dialled.id).toBe(open.id);
+            const token = dialled.authorization?.replace(/^Bearer /, '') ?? '';
+            expect(instanceTokenProblems(token, { audience: 'relay', publicJwk })).toEqual([]);
+            transfers[0].socket?.terminate();
+        });
+
+        it('announces no capability without a transfer handler, and leaves a transfer unanswered', async () => {
+            tunnel.start();
+            await online();
+            expect(relay.accepted()[0].auth).not.toHaveProperty('capabilities');
+            const open: ICloudTransferOpen = { id: 'q1-_Zz09q1-_Zz09q1-_Zz', method: 'GET', path: '/api/assets/a1/blob', headers: {}, maxBytes: 1024, maxSeconds: 60 };
+            expect(await relay.transfer(instanceId, open, 200)).toBeUndefined();
         });
 
         it("asks for websocket only, without deflate, with capped frames and attachments, and checks the relay's certificate against Node's bundled CAs", () => {

@@ -1,6 +1,8 @@
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import { generateNewId } from "../../utils/idProvider/IdProvider.js";
 
+/** @file The refire guard store of the scheduled-query trigger: one state per trigger and record, written before the job. */
+
 const COLLECTION = "workflow__triggerState";
 
 /** Per-(trigger, record) refire state: when the scheduled query last fired
@@ -18,8 +20,8 @@ export interface ITriggerStateRecord {
 
 /**
  * Owns the `workflow__triggerState` MongoDB collection (raw, like
- * `workflow__jobs`): the refire guard of the scheduled-query trigger (plan
- * decision #7). A record fires once per record state — the guard is written
+ * `workflow__jobs`): the refire guard of the scheduled-query trigger. A
+ * record fires once per record state — the guard is written
  * BEFORE the job is created (at-most-once), so a reminder can never go out
  * twice even if the process crashes in between.
  */
@@ -92,7 +94,7 @@ class TriggerStateStore {
         } catch (e) {
             // 11000: a doc exists that fails the updatedAt condition, or a
             // concurrent claim won the insert — lost the race, do not fire.
-            if ((e as { code?: number })?.code === 11000) return false;
+            if ((e as { code?: number })?.code === 11000) { return false; }
             throw e;
         }
     }

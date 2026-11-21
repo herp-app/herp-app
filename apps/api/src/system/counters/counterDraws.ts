@@ -56,7 +56,7 @@ export function collectCounterDraws(prepared?: PreparedFieldValues): Array<ICoun
  */
 export async function releaseCounterDraws(prepared?: PreparedFieldValues): Promise<void> {
     const draws = collectCounterDraws(prepared);
-    if (draws.length === 0) return;
+    if (draws.length === 0) { return; }
     const { default: CounterService } = await import("./CounterService.js");
     // Latest first: two values of one counter can only both be given back in reverse order.
     for (const draw of draws.reverse()) {
@@ -70,9 +70,9 @@ export async function releaseCounterDraws(prepared?: PreparedFieldValues): Promi
 
 /** Results may nest a sub-schema's own preparation map (dynamic document values). */
 function collectFrom(result: unknown, draws: Array<ICounterDraw>, depth: number): void {
-    if (depth > 8 || result === null || typeof result !== "object") return;
+    if (depth > 8 || result === null || typeof result !== "object") { return; }
     if (result instanceof Map) {
-        for (const nested of result.values()) collectFrom(nested, draws, depth + 1);
+        for (const nested of result.values()) { collectFrom(nested, draws, depth + 1); }
         return;
     }
     const counterDraws = (result as Partial<IPreparedCounters>).counterDraws;

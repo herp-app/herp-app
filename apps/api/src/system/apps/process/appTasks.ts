@@ -11,14 +11,14 @@ import AppError from '../AppError.js';
  * once), while a start says plainly when the app named no such task or did not answer.
  */
 
-/**
- * gets status information from a task of an app
- *
- * @param {string} id identification of an registered app
- * @return {*}  {App}
- * @memberof AppService
- */
-export async function getTaskStatus(service: AppService, id: string, taskName: string): Promise<IAppTaskResponse<any>> {
+/** How long the core waits for the status of a task. */
+const STATUS_TIMEOUT_MS = 5000;
+
+/** How long the core waits for an app to answer the start of a task. */
+const START_TIMEOUT_MS = 15000;
+
+/** The status of one task of an app. An unknown task or an app that does not answer counts as done. */
+export async function getTaskStatus(service: AppService, id: string, taskName: string): Promise<IAppTaskResponse<unknown>> {
     const app = service.requireAppById(id);
     const endpoints = (app.endpoints ?? []) as Array<{ task?: { name: string; path: string } }>;
     const task = endpoints.find(e => e.task && e.task.name === taskName);
@@ -34,24 +34,18 @@ export async function getTaskStatus(service: AppService, id: string, taskName: s
     }
 
     try {
-        const response = await Axios.get<IAppTaskResponse<any>>(
+        const response = await Axios.get<IAppTaskResponse<unknown>>(
             `http://${app.host}:${app.port}${task.task.path}`,
-            { timeout: 5000 },
+            { timeout: STATUS_TIMEOUT_MS },
         );
         return response.data;
-    } catch (e) {
+    } catch {
         return { data: undefined, done: true };
     }
 }
 
-/**
- * starts a task of an app
- *
- * @param {string} id identification of an registered app
- * @return {*}  {App}
- * @memberof AppService
- */
-export async function startTask(service: AppService, id: string, taskName: string): Promise<IAppTaskResponse<any>> {
+/** Starts one task of an app. Throws when the app has no such task or does not answer. */
+export async function startTask(service: AppService, id: string, taskName: string): Promise<IAppTaskResponse<unknown>> {
     const app = service.requireAppById(id);
     const task = app.endpoints.find(e => e.task && e.task.name === taskName);
 
@@ -65,10 +59,10 @@ export async function startTask(service: AppService, id: string, taskName: strin
     // work), so an app that does not answer within this is simply not reachable. An app that DID
     // answer, with an error status, is reachable and failed on its side — say so, with what it
     // sent, instead of reporting a connection problem the operator then hunts in the network.
-    const response = await Axios.post<IAppTaskResponse<any>>(
+    const response = await Axios.post<IAppTaskResponse<unknown>>(
         `http://${app.host}:${app.port}${task.task.path}`,
         {},
-        { timeout: 15000 },
+        { timeout: START_TIMEOUT_MS },
     ).catch((error: unknown) => {
         if (Axios.isAxiosError(error) && error.response) {
             throw new AppError(

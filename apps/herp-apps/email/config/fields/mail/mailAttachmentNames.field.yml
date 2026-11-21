@@ -1,0 +1,12 @@
+# The file names of a mail's attachments, comma-separated — enough to see and search what came with
+# it. The files stay on the IMAP server: the widget lists and downloads them from there, and the
+# workflow node "Mail attachments" hands them to a workflow that decides which to keep as assets.
+_hid: Field__string.6ae1b2464dc6cac9574e04f9
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAttachmentNames
+label: Attachments
+description: The file names of the attachments; the files are loaded from the mail server when opened.
+optional: true
+defaultDisplayWidget: FieldWidget.6ae1b2469bdc2f8c61edd7a2

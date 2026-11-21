@@ -1,0 +1,131 @@
+/**
+ * @file Styles of the herp-ui Avatar and AvatarGroup: a circle (or rounded / square box) per
+ * `data-size`, filled neutral or from the accent palette per `data-accent`, holding an image or the
+ * fallback in the label text style. In a group the avatars overlap, each ringed in the surface
+ * colour so they stay apart.
+ */
+@layer herp.components {
+    .root {
+        --avatar-fill: var(--herp-color-neutral-fill);
+        --avatar-on-fill: var(--herp-color-text-muted);
+
+        box-sizing: border-box;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-avatar-medium);
+        height: var(--herp-size-avatar-medium);
+        overflow: hidden;
+        border-radius: var(--herp-radius-round);
+        background-color: var(--avatar-fill);
+        color: var(--avatar-on-fill);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        vertical-align: middle;
+        user-select: none;
+    }
+
+    .root[data-variant="rounded"] {
+        border-radius: var(--herp-radius-sm);
+    }
+
+    .root[data-variant="square"] {
+        border-radius: 0;
+    }
+
+    .root[data-size="small"] {
+        width: var(--herp-size-avatar-small);
+        height: var(--herp-size-avatar-small);
+    }
+
+    .root[data-size="large"] {
+        width: var(--herp-size-avatar-large);
+        height: var(--herp-size-avatar-large);
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    }
+
+    .root[data-accent="primary"] {
+        --avatar-fill: var(--herp-color-accent-primary-fill);
+        --avatar-on-fill: var(--herp-color-accent-primary-on-fill);
+    }
+
+    .root[data-accent="secondary"] {
+        --avatar-fill: var(--herp-color-accent-secondary-fill);
+        --avatar-on-fill: var(--herp-color-accent-secondary-on-fill);
+    }
+
+    .root[data-accent="indigo"] {
+        --avatar-fill: var(--herp-color-accent-indigo-fill);
+        --avatar-on-fill: var(--herp-color-accent-indigo-on-fill);
+    }
+
+    .root[data-accent="teal"] {
+        --avatar-fill: var(--herp-color-accent-teal-fill);
+        --avatar-on-fill: var(--herp-color-accent-teal-on-fill);
+    }
+
+    .root[data-accent="green"] {
+        --avatar-fill: var(--herp-color-accent-green-fill);
+        --avatar-on-fill: var(--herp-color-accent-green-on-fill);
+    }
+
+    .root[data-accent="amber"] {
+        --avatar-fill: var(--herp-color-accent-amber-fill);
+        --avatar-on-fill: var(--herp-color-accent-amber-on-fill);
+    }
+
+    .root[data-accent="red"] {
+        --avatar-fill: var(--herp-color-accent-red-fill);
+        --avatar-on-fill: var(--herp-color-accent-red-on-fill);
+    }
+
+    .root[data-accent="pink"] {
+        --avatar-fill: var(--herp-color-accent-pink-fill);
+        --avatar-on-fill: var(--herp-color-accent-pink-on-fill);
+    }
+
+    .root[data-accent="brown"] {
+        --avatar-fill: var(--herp-color-accent-brown-fill);
+        --avatar-on-fill: var(--herp-color-accent-brown-on-fill);
+    }
+
+    .root[data-accent="grey"] {
+        --avatar-fill: var(--herp-color-accent-grey-fill);
+        --avatar-on-fill: var(--herp-color-accent-grey-on-fill);
+    }
+
+    .image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .fallback {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+    }
+
+    .group {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    /* In reading order, each avatar overlapping its left neighbour by 8px. */
+    .group > .root {
+        outline: 2px solid var(--herp-color-surface);
+    }
+
+    .group > .root + .root {
+        margin-left: calc(var(--herp-space-1) * -1);
+    }
+}

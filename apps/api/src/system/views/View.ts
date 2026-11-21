@@ -2,11 +2,17 @@ import type { IEntity } from "../entities/Entity.js";
 import type { IViewKanban } from "./types/ViewKanban.js";
 import type { IViewTable } from "./types/ViewTable.js";
 import type { IViewCardList } from "./types/ViewCardList.js";
+import type { IViewListDetail } from "./types/ViewListDetail.js";
 import type { IView as IViewBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import type { ISchema } from "../schemas/ISchema.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import ViewSchema from "./ViewSchema.js";
+
+/**
+ * @file The view configuration record: label, entity, the view type (table, kanban, card list or
+ * list + detail with its settings), default filter, sort and limit, and the actions.
+ */
 
 export interface IView extends OverrideKeys<IViewBase, {
     bundle: string | Hid<"Bundle">;
@@ -15,6 +21,7 @@ export interface IView extends OverrideKeys<IViewBase, {
         table?: IViewTable;
         kanban?: IViewKanban;
         cardList?: IViewCardList;
+        listDetail?: IViewListDetail;
     };
     filterSchema?: ISchema;
 }> {}

@@ -1,6 +1,11 @@
 import { SETUP_MENU_HID, SETUP_PERSONA_HID } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file The personas the core ships in code (standard, setup and administration), each with its
+ * label, icon, colour (a herp-ui colour or a semantic name) and primary menu.
+ */
+
 export enum SystemMenusHid {
     Admin = "Persona.6391eb3bca5c6aff4902e155",
     Default = "Persona.6391ea3b2c579172bc2cc640",
@@ -67,7 +72,7 @@ export default function personaSystemConfiguration() {
             name: "administration",
             label: "Administration",
             icon: "admin_panel_settings",
-            color: "deepOrange",
+            color: "red",
             primaryMenu: "Menu.611b822edddd2e37591acf25",
             // Listed after an installation's own personas by default. Not
             // protected: reordering in the menu designer writes real weights

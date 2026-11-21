@@ -69,7 +69,7 @@ describe("Test FormResolver", () => {
         it("should get all Forms with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const formsList = await FormResolver.getInstance().getForms({user});
-           expect(formsList.length).toBeGreaterThan(0);
+            expect(formsList.length).toBeGreaterThan(0);
         });
     
     
@@ -149,8 +149,8 @@ describe("Test FormResolver", () => {
             let createdForm = await FormResolver.getInstance().createForm(newForm, user);
             delete createdForm._hid;
     
-           expect(allReferenceValuesToString({...createdForm,  entity: entity._hid})).toStrictEqual(newForm);
-           expect(Object.keys(createdForm.entity["fields"])).toEqual(Object.keys(entity.fields));
+            expect(allReferenceValuesToString({...createdForm,  entity: entity._hid})).toStrictEqual(newForm);
+            expect(Object.keys(createdForm.entity["fields"])).toEqual(Object.keys(entity.fields));
 
         });
 
@@ -175,9 +175,9 @@ describe("Test FormResolver", () => {
     
             const createdForm = await FormResolver.getInstance().createForm(newForm, user);
     
-           expect(createdForm.name).toBe("my2");
-           expect(createdForm.label).toBe("My Form");
-           expect(createdForm.description).toBeUndefined();
+            expect(createdForm.name).toBe("my2");
+            expect(createdForm.label).toBe("My Form");
+            expect(createdForm.description).toBeUndefined();
         });
       
       
@@ -221,9 +221,9 @@ describe("Test FormResolver", () => {
 
             const updatedForm = await FormResolver.getInstance().updateForm(form._hid, newForm, user);
     
-           expect(updatedForm.label).toEqual("My Form");
-           expect(updatedForm.entity["_hid"]).toEqual(entity._hid);
-           expect(Object.keys(updatedForm.entity["fields"])).toEqual(Object.keys(entity.fields));
+            expect(updatedForm.label).toEqual("My Form");
+            expect(updatedForm.entity["_hid"]).toEqual(entity._hid);
+            expect(Object.keys(updatedForm.entity["fields"])).toEqual(Object.keys(entity.fields));
         });
 
 

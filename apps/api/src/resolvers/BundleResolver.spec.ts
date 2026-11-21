@@ -16,6 +16,13 @@ import User from "../system/user/User.js";
 import BundleResolver from "./BundleResolver.js";
 import contentSystemConfiguration from "../system/content/ContentSystemConfigurations.js";
 import FieldService from "../system/fields/FieldService.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file BundleResolver: reading, creating and updating bundles under the permissions of the user.
+ * Bundle is a registered config type, so SchemaService answers it only once the registry has loaded
+ * its schema classes.
+ */
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => {
@@ -59,14 +66,15 @@ describe("Test BundleResolver", () => {
     const socketServiceGetNamespaceMock = jest.spyOn(SocketService.getInstance(), "getNamespace");
     socketServiceGetNamespaceMock.mockImplementation(() => ({
         sendEvent: jest.fn(),
-    } as any));
+    } as unknown as ReturnType<SocketService["getNamespace"]>));
 
-   let user: User;
+    let user: User;
 
     beforeAll(async () => {
         contentSystemConfiguration();
         configurationServiceMock.mockResolvedValueOnce([]);
         await FieldService.getInstance().init();
+        await ConfigTypeRegistry.getInstance().loadRuntime();
         await BundleService.getInstance().init();
 
         user = new User({
@@ -95,12 +103,12 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
     
             const bundlesList = await bundleResolver.getBundles({user});
     
-           expect(bundlesList.length).toBeGreaterThan(0);
+            expect(bundlesList.length).toBeGreaterThan(0);
         });
     
     
@@ -113,7 +121,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
     
             expect.assertions(1);
@@ -136,11 +144,11 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
             const bundle = await bundleResolver.getBundleById("Bundle.5e464570b8bb5fe826741c97", user);
     
-           expect(bundle.name).toBe("test");
+            expect(bundle.name).toBe("test");
         });
     
     
@@ -153,7 +161,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
     
             expect.assertions(1);
@@ -177,7 +185,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
 
             const newBundle: IBundle = {
@@ -190,7 +198,7 @@ describe("Test BundleResolver", () => {
             let bundle = await bundleResolver.createBundle(newBundle, user);
             delete bundle._hid;
             
-           expect(bundle).toStrictEqual(newBundle);
+            expect(bundle).toStrictEqual(newBundle);
         });
 
 
@@ -204,7 +212,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
 
             const newBundle: IBundle = {
@@ -216,9 +224,9 @@ describe("Test BundleResolver", () => {
     
             const bundle = await bundleResolver.createBundle(newBundle, user);
     
-           expect(bundle.name).toBe("my2");
-           expect(bundle.label).toBe("My Bundle");
-           expect(bundle.description).toBeUndefined();
+            expect(bundle.name).toBe("my2");
+            expect(bundle.label).toBe("My Bundle");
+            expect(bundle.description).toBeUndefined();
         });
       
       
@@ -232,7 +240,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
 
             const newBundle: IBundle = {
@@ -265,7 +273,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
 
             const newBundle: IBundle = {
@@ -276,10 +284,10 @@ describe("Test BundleResolver", () => {
 
             const bundle = await bundleResolver.updateBundle("Bundle.5e464570b8bb5fe826741c97", newBundle, user);
     
-           expect(bundle).toStrictEqual({
-               _hid: "Bundle.5e464570b8bb5fe826741c97",
-               ...newBundle
-           });
+            expect(bundle).toStrictEqual({
+                _hid: "Bundle.5e464570b8bb5fe826741c97",
+                ...newBundle
+            });
         });
 
 
@@ -293,7 +301,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
 
             const newBundle: Partial<IBundle> = {
@@ -302,9 +310,9 @@ describe("Test BundleResolver", () => {
             };
     
             const bundle = await bundleResolver.updateBundle("Bundle.5e464570b8bb5fe826741c97", newBundle, user);
-           expect(bundle.name).toBe("test");
-           expect(bundle.label).toBe("My Bundle");
-           expect(bundle.description).toBe("my description");
+            expect(bundle.name).toBe("test");
+            expect(bundle.label).toBe("My Bundle");
+            expect(bundle.description).toBe("my description");
         });
       
       
@@ -318,7 +326,7 @@ describe("Test BundleResolver", () => {
                     ],
                     type: "custom",
                 }, roleSchema)
-             ]
+                ]
             ));
 
             const newBundle: IBundle = {

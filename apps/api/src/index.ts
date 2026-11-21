@@ -23,7 +23,14 @@ import { runUpdateCandidate } from "./system/coreUpdate/updateCandidate.js";
 import CloudConnectService from "./system/cloud/CloudConnectService.js";
 import CloudAuditLog from "./system/cloud/CloudAuditLog.js";
 import { reportCloudConfigWarnings } from "./system/cloud/cloudSettings.js";
+import SecretService from "./system/secrets/SecretService.js";
+import { reconcileApiKeySecrets } from "./system/secrets/apiKeySecrets.js";
 import { getCloudConfig } from "./serverconfig/index.js";
+
+/**
+ * @file The entry point of the serving core: boots the system layer, starts REST, websockets,
+ * schedulers, the workflow runner and Cloud Connect, and reports config and secret store problems once.
+ */
 
 consoleLog(`Running environment ${process.env.NODE_ENV || "dev"}`);
 
@@ -32,12 +39,12 @@ const CLOUD_SHUTDOWN_GRACE_MS = 1000;
 
 // Catch unhandling unexpected exceptions
 process.on("uncaughtException", (error: Error) => {
-  console.error(`uncaughtException ${error.message}`, error);
+    console.error(`uncaughtException ${error.message}`, error);
 });
 
 // Catch unhandling rejected promises
 process.on("unhandledRejection", (reason: any) => {
-  consoleError(`unhandledRejection ${reason}`, reason);
+    consoleError(`unhandledRejection ${reason}`, reason);
 });
 
 
@@ -63,6 +70,11 @@ const start = async () => {
     // pairing in the background and opens its tunnel, whose envelopes go into the REST stack that
     // listens now; whatever fails there is the cloud status's to show, never a dead boot.
     reportCloudConfigWarnings();
+    // Api key secrets still in their records move into the secret store first (it may make the
+    // keyring), then the store's state is reported.
+    reconcileApiKeySecrets()
+        .then(() => SecretService.getInstance().reportAtBoot())
+        .catch((error: Error) => consoleError(`The secret store could not be checked: ${error?.message}`, error));
     const cloud = getCloudConfig().enabled ? CloudConnectService.getInstance() : undefined;
     if (cloud) {
         CloudAuditLog.getInstance().init();
@@ -130,7 +142,7 @@ if (isUpdateCandidateBoot()) {
 } else {
     // Start the server
     start().catch((e) => {
-        // eslint-disable-next-line no-console
+         
         console.error("FATAL during start:", e?.message, "\n", e?.stack ?? e);
         process.exit(1);
     });

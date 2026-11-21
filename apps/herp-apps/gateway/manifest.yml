@@ -1,0 +1,40 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: gateway.herp.app
+label: API Gateway
+description: Publishes endpoints an administrator defines (data of one entity, or an action that starts a workflow) as a REST api with OpenAPI docs, reachable through herp Cloud for websites, shops and other servers.
+
+# Identity the core registers the app under.
+hid: App.6af32105788722a307823177
+bundle: Bundle.6af32105ed2d91df82a48f32
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 1.0.4
+
+# What the app asks to be allowed to do. Content access and workflow starts happen as the caller,
+# so their own permissions apply.
+permissions:
+  # The app itself only reads its endpoint definitions.
+  - label: Endpoints
+    type: allow
+    schema: Content__gateway
+    actions: [read]
+  # An endpoint stores its target bundle and entity as references; the app reads their names to
+  # know which content an endpoint works on. Structure only: no content of the target is read.
+  - label: Bundles
+    type: allow
+    schema: Bundle
+    actions: [read]
+  - label: Entities
+    type: allow
+    schema: Entity
+    actions: [read]
+
+# Every endpoint runs as the user whose api key calls it. The operator grants this in the review.
+actAsUser: true
+
+# The app's api is reachable through herp Cloud as https://<slug>.cloud.herp.app/<prefix>/...
+# The operator grants this in the review; the prefix below is the suggestion.
+publicApi:
+  prefix: gateway
+

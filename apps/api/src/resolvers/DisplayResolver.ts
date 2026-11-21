@@ -9,6 +9,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
@@ -17,6 +18,14 @@ import DisplaySchema from "../system/displays/DisplaySchema.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
+
+/**
+ * @file Resolver of display configurations: lists, reads, creates and updates displays and serves
+ * their schema, behind the display permissions; what a user reads, its `_label` included, goes
+ * through the user's read mask. A populated menu keeps its workflow arm's target as a bare hid
+ * (MENU_POPULATE_EXCLUSIONS). The entity merged under `entity` is populated one level below the
+ * answer's top (depthOffset 1), so none of its records sits deeper than MAX_VALUE_DEPTH in the answer.
+ */
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -75,13 +84,14 @@ class DisplayResolver {
         // Top-level populate: shallow (matches FormResolver). Going deep here triggers a
         // ValidationError on Field__multiple's defaultInputWidget — widgets must be populated
         // separately via populateSchemaWidgets.
-        let output: IDisplay = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]]}) as IDisplay;
+        let output: IDisplay = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IDisplay;
 
         // Populate entity. `noFieldWidgets: true` skips widget refs in the field tree so the
         // generic populate doesn't try to validate them; populateSchemaWidgets resolves them
         // properly on the field schemas afterwards.
         const entity = await Resolver.resolve("Entity", data.entity);
-        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
+        // Merged under `entity`, one level below the answer's top.
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, noFieldWidgets: true, depthOffset: 1}) as IEntity;
         (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
 
@@ -147,7 +157,7 @@ class DisplayResolver {
         }
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedDisplays), displays.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedDisplays), displays.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: populatedDisplays.length,
         };
     }
@@ -182,7 +192,7 @@ class DisplayResolver {
             }
         }
 
-        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), display) : undefined;
+        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), display, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
 

@@ -1,4 +1,4 @@
-import type { ISchema, IValues } from 'herp-types';
+import type { ISchema, IValues, LabelPlacement } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
@@ -12,8 +12,10 @@ import { FormActionsList } from './FormActionsList';
 import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
 
 /**
- * Right-sidebar panel that lets the user edit form-level metadata
- * (label / name / bundle / description) when nothing else is selected.
+ * @file Right-sidebar panel that lets the user edit form-level metadata
+ * (label / name / bundle / description, and the presentation default
+ * `defaultLabelPlacement` for the form's fields)
+ * when nothing else is selected.
  *
  * Pattern mirrors `FieldEdit`: fetch the Form schema once, filter to the
  * allow-listed fields, mount a `<Form>` with the current metadata as
@@ -30,11 +32,23 @@ import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
  * on the Form schema.
  */
 
-const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description'] as const;
+const ALLOWED_FIELDS = [
+    'label', 'name', 'bundle', 'description',
+    'defaultLabelPlacement',
+] as const;
+
+/** The form metadata this sidebar edits (loaded values merged with pending edits). */
+export interface FormMetadata {
+    label?: string;
+    name?: string;
+    bundle?: string;
+    description?: string;
+    defaultLabelPlacement?: LabelPlacement;
+}
 
 export interface FormSettingsSidebarProps {
     /** Current merged form metadata (loaded + pending edits). */
-    metadata: { label?: string; name?: string; bundle?: string; description?: string };
+    metadata: FormMetadata;
     /** Called with the full aggregated form values on every keystroke. */
     onMetadataChange: (next: IValues) => void;
     /** Form hid (used to locate the form's nav menu for created actions). */

@@ -1,0 +1,10 @@
+_hid: Field__string.6adbdc467b7c6754bf4aff9f
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxAddress
+label: Address
+description: The address mails are sent from and received at, e.g. sales@example.com
+optional: false
+options:
+  format: email

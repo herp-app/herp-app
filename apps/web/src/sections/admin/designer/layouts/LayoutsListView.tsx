@@ -12,6 +12,11 @@ import MenuAction from '../../../../components/menus/MenuAction';
 import { getAdminMenu } from '../../adminMenuItems';
 import T from '../../../../components/translation/Translation';
 
+/**
+ * @file Admin list of the layouts: a card per layout with a mini preview of its structure
+ * (regions, tabs, fieldsets, wrappers, page areas, headings, slots); system layouts are locked.
+ */
+
 const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 interface ILayoutSummary {
@@ -86,11 +91,14 @@ function MiniElement({ element, depth }: { element: any; depth: number }) {
             </Box>
         );
     }
-    if (key === 'collapse' || key === 'fieldset' || key === 'wrapper' || key === 'fixToTop') {
+    if (key === 'collapse' || key === 'fieldset' || key === 'wrapper' || key === 'fixToTop' || key === 'pageArea') {
+        const caption = key === 'pageArea'
+            ? `Page area · ${data.props?.area ?? ''}`
+            : data.props?.title ?? data.props?.label ?? key;
         return (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                 <Box sx={{ fontSize: '5px', lineHeight: '7px', color: 'text.secondary' }}>
-                    {data.props?.title ?? data.props?.label ?? key}
+                    {caption}
                 </Box>
                 {data.props?.region && (
                     <MiniRegion region={data.props.region} depth={depth + 1} />

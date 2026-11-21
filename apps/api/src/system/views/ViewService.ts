@@ -12,6 +12,14 @@ import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
+/**
+ * @file The view registry (`*.view.yml`): boots and reloads the documents, answers them by hid and
+ * filter, and writes a create or an update as an `ensureView` migration through its own params
+ * builders (view.configType.ts says why they stay hand-written). An update sends the description as
+ * null when the build dropped one the view held, so a description cleared in the designer leaves
+ * the yml.
+ */
+
 class ViewService {
     private static instance: ViewService;
     private constructor() {}
@@ -65,7 +73,7 @@ class ViewService {
      * @return {*}  {Array<View>}
      * @memberof ViewService
      */
-     getViews(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<View> {
+    getViews(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<View> {
         if (args) {
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -85,7 +93,7 @@ class ViewService {
             // Hid-keyed map preserves the cursor's sort order
             // (the previous `intersectionWith` lost it).
             const byHid = new Map<string, View>();
-            for (const v of this._views) byHid.set(v._hid.toString(), v);
+            for (const v of this._views) { byHid.set(v._hid.toString(), v); }
 
             const sorted = query.find<IView>(docs)
                 .sort(queryParams.sort)
@@ -95,9 +103,9 @@ class ViewService {
 
             const data: View[] = [];
             for (const raw of sorted) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const v = byHid.get(String(raw._hid));
-                if (v) data.push(v);
+                if (v) { data.push(v); }
             }
 
             return { data, length: count };
@@ -133,12 +141,12 @@ class ViewService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
 
-        public async createView(viewConfiguration: IView, source: string = 'system'): Promise<View> {
+    public async createView(viewConfiguration: IView, source: string = 'system'): Promise<View> {
         const schema = SchemaService.getInstance().getSchema("view");
         const newView = schema.build(viewConfiguration);
 
@@ -176,12 +184,13 @@ class ViewService {
      * @return {*}  {Promise<View>}
      * @memberof ViewService
      */
-     public async updateView(id: string, viewConfiguration: IView, source: string = 'system'): Promise<View> {
+    public async updateView(id: string, viewConfiguration: IView, source: string = 'system'): Promise<View> {
 
         const existingViewArrayIndex = this._views.findIndex(view => view._hid.toString() === id); // name property has to be unique
 
         if (existingViewArrayIndex >= 0) {
-            this._views[existingViewArrayIndex] = this._views[existingViewArrayIndex].schema.build(viewConfiguration, this._views[existingViewArrayIndex].values);
+            const previous = this._views[existingViewArrayIndex].values;
+            this._views[existingViewArrayIndex] = this._views[existingViewArrayIndex].schema.build(viewConfiguration, previous);
             const values = this._views[existingViewArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
@@ -194,7 +203,8 @@ class ViewService {
                     bundle: bundleName,
                     bundleHid: values.bundle.toString(),
                     label: values.label,
-                    description: values.description,
+                    // A description the build dropped as cleared travels as null, so the yml loses it.
+                    description: values.description === undefined && previous.description !== undefined ? null : values.description,
                     entity: values.entity?.toString(),
                     // The structural fields — without these the columns,
                     // viewType variant and toolbar actions never reach
@@ -205,7 +215,6 @@ class ViewService {
                     defaultSort: values.defaultSort,
                     defaultLimit: values.defaultLimit,
                     predefinedFilters: values.predefinedFilters,
-                    defaultFieldDesign: values.defaultFieldDesign,
                 }}],
             );
             return this._views[existingViewArrayIndex];

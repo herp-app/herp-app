@@ -76,7 +76,7 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
 
     return <>
         <HtmlComment text="Input Widget: FieldMultipleBlockDefault" />
-        <OutlinedFieldset
+        <OutlinedFieldset variant="group"
             id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}

@@ -1,0 +1,20 @@
+/**
+ * @file Styles of the mailPreview widget: the spinner centred while the mail renders, and the mail
+ * itself in a framed, scrolling box (its own styles stay in a shadow root).
+ */
+.loading {
+    display: flex;
+    justify-content: center;
+    padding-block: var(--herp-space-4);
+}
+
+.mail {
+    max-height: 70vh;
+    overflow: auto;
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+}
+
+.mail[hidden] {
+    display: none;
+}

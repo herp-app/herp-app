@@ -9,6 +9,9 @@ import { readManifestFromImage } from '../package/installationSource.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import { consoleLog, consoleWarn } from '../../utils/helper.js';
 import { decidePull } from './pullDecision.js';
+import { announceAppState } from '../live/appState.js';
+import { reconcileApps } from '../registration/reconcile.js';
+import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Is there a newer version? — asked of one app, of all of them, and of the list badge.
@@ -16,10 +19,10 @@ import { decidePull } from './pullDecision.js';
  * Three questions that look alike and are not. Reading the manifest of the image as it lies on this
  * host is cheap and commits to nothing; pulling first is discovery and changes what the host holds;
  * arming a consent is the operator's review. Only the first two live here — and discovery asks the
- * registry whether a tag moved before it pulls.
+ * registry whether a tag moved before it pulls. The sweep announces an app with `app:state` only
+ * when a pulled image changed its pending update. A registry that cannot be asked means a pull every
+ * hour, and a pull that brought nothing new must not reload every open browser.
  */
-
-import { reconcileApps } from '../registration/reconcile.js';
 
 /**
  * Which installed apps have a newer version waiting — one answer for the whole list.
@@ -31,11 +34,11 @@ import { reconcileApps } from '../registration/reconcile.js';
  */
 export async function getPendingUpdates(service: AppService): Promise<{ updates: Array<{ appHid: string; version: string }>; checkedAt: number }> {
     const CACHE_TTL_MS = 60_000;
-    if (service.pendingUpdatesCache && Date.now() - service.pendingUpdatesCache.at < CACHE_TTL_MS) {
-        return { updates: service.pendingUpdatesCache.updates, checkedAt: service.pendingUpdatesCache.at };
+    if (service.pendingUpdateState.cache && Date.now() - service.pendingUpdateState.cache.at < CACHE_TTL_MS) {
+        return { updates: service.pendingUpdateState.cache.updates, checkedAt: service.pendingUpdateState.cache.at };
     }
 
-    const generation = service.pendingUpdatesGeneration;
+    const generation = service.pendingUpdateState.generation;
     const updates: Array<{ appHid: string; version: string }> = [];
     for (const app of [...service.allApps]) {
         if (!app.values.installed) {
@@ -53,8 +56,8 @@ export async function getPendingUpdates(service: AppService): Promise<{ updates:
 
     // Cache only when nothing invalidated while this was computing: a slow recompute that
     // started before an update finished must not re-cache the pre-change answer over it.
-    if (generation === service.pendingUpdatesGeneration) {
-        service.pendingUpdatesCache = { at: Date.now(), updates };
+    if (generation === service.pendingUpdateState.generation) {
+        service.pendingUpdateState.cache = { at: Date.now(), updates };
     }
     return { updates, checkedAt: Date.now() };
 }
@@ -71,6 +74,8 @@ export async function getPendingUpdates(service: AppService): Promise<{ updates:
  */
 export async function checkAllForUpdates(service: AppService): Promise<void> {
     const heard: ISweepHearing = { raised: new Map(), answered: new Set() };
+    const pulled: Array<string> = [];
+    const pendingBefore = pendingVersions((await getPendingUpdates(service)).updates);
     for (const app of [...service.allApps]) {
         if (!app.values.managed || !app.values.installed || !app.values.image) {
             continue;
@@ -91,19 +96,31 @@ export async function checkAllForUpdates(service: AppService): Promise<void> {
         }
         try {
             await service.containerRuntime.pull(image);
+            pulled.push(appHid);
         } catch (e) {
-            consoleWarn(`Update check: pulling ${image} failed — ${e instanceof Error ? e.message : String(e)}`);
+            consoleWarn(`Update check: pulling ${image} failed — ${errorMessage(e)}`);
         }
     }
     settleNotes(service, heard);
 
     service.forgetPendingUpdates();
-    await getPendingUpdates(service);
+    const pendingAfter = pendingVersions((await getPendingUpdates(service)).updates);
+    for (const appHid of pulled) {
+        if (pendingBefore.get(appHid) !== pendingAfter.get(appHid)) {
+            announceAppState(appHid);
+        }
+    }
 
     // The reconcile's retry ride: whatever boot could not converge (registry down, daemon
     // still starting) gets another chance every sweep. In-sync apps cost three local
     // reads and no pull.
     await reconcileApps(service).catch(() => undefined);
+}
+
+
+/** The pending version per app hid, to see which apps a sweep changed. */
+function pendingVersions(updates: Array<{ appHid: string; version: string }>): Map<string, string> {
+    return new Map(updates.map((update) => [update.appHid, update.version]));
 }
 
 
@@ -145,7 +162,7 @@ function noteOnce(service: AppService, heard: ISweepHearing, app: App, image: st
 
     const subject = note.scope === 'registry' && registrySubject ? registrySubject : imageSubject;
     // Known already: from an earlier image of this sweep, or else from the sweeps before.
-    const known = heard.raised.get(subject) ?? service.sweepNotes.get(subject);
+    const known = heard.raised.get(subject) ?? service.pendingUpdateState.sweepNotes.get(subject);
     heard.raised.set(subject, note.key);
     if (known === note.key) {
         return;
@@ -157,11 +174,11 @@ function noteOnce(service: AppService, heard: ISweepHearing, app: App, image: st
 function settleNotes(service: AppService, heard: ISweepHearing): void {
     for (const subject of heard.answered) {
         if (!heard.raised.has(subject)) {
-            service.sweepNotes.delete(subject);
+            service.pendingUpdateState.sweepNotes.delete(subject);
         }
     }
     for (const [subject, key] of heard.raised) {
-        service.sweepNotes.set(subject, key);
+        service.pendingUpdateState.sweepNotes.set(subject, key);
     }
 }
 

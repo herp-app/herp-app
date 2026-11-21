@@ -1,0 +1,19 @@
+---
+_hid: Field__multiple.6af425fabac89fb371a43629
+type: field
+fieldType: multiple
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointActionInputFields
+label: Input Fields
+optional: true
+items: Field__string.6af425fabef7c44af06d72a6
+description: The body keys passed to the workflow as its trigger data; any other key is refused. Empty passes the whole body.
+
+---
+_hid: Field__string.6af425fabef7c44af06d72a6
+type: field
+fieldType: string
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointActionInputField
+label: Key
+options: {}

@@ -4,6 +4,11 @@ import { getContainerRuntimeConfig } from "../../../serverconfig/index.js";
 import DockerContainerRuntime from "./DockerContainerRuntime.js";
 import NoneContainerRuntime from "./NoneContainerRuntime.js";
 
+/**
+ * @file Gives access to the container runtime the server is configured with: docker, or none.
+ * Every flow asks this service for the runtime, so tests can put a fake one in its place.
+ */
+
 /** Build the runtime an operator configured. `none` (default) yields the off-switch. */
 export function createContainerRuntime(config: IContainerRuntimeConfiguration): IContainerRuntime {
     if (config.provider === "docker") {

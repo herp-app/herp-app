@@ -85,7 +85,7 @@ const DOC_SAFE_OPERATORS = new Set([
  *  non-empty string parsing to one. Everything else is not
  *  numeric-representable. */
 function numericValue(value: unknown): number | undefined {
-    if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+    if (typeof value === "number") { return Number.isFinite(value) ? value : undefined; }
     if (typeof value === "string" && value.trim() !== "") {
         const parsed = Number(value);
         return Number.isFinite(parsed) ? parsed : undefined;
@@ -96,9 +96,9 @@ function numericValue(value: unknown): number | undefined {
 /** The boolean a value represents: a boolean itself, or the literal
  *  "true"/"false" string. */
 function booleanValue(value: unknown): boolean | undefined {
-    if (typeof value === "boolean") return value;
-    if (value === "true") return true;
-    if (value === "false") return false;
+    if (typeof value === "boolean") { return value; }
+    if (value === "true") { return true; }
+    if (value === "false") { return false; }
     return undefined;
 }
 
@@ -138,7 +138,7 @@ function collectKeyComparisons(query: Record<string, unknown>, byKey: Map<string
                 } else if (ORDERING_OPERATORS.has(op)) {
                     entry.pairs.push({ operand, ordering: true });
                 } else if (SET_OPERATORS.has(op) && Array.isArray(operand)) {
-                    for (const element of operand) entry.pairs.push({ operand: element, ordering: false });
+                    for (const element of operand) { entry.pairs.push({ operand: element, ordering: false }); }
                 }
             }
         } else {
@@ -160,10 +160,10 @@ function docCoercionTarget(value: string, pairs: Array<{ operand: unknown; order
     const asBoolean = booleanValue(value);
     for (const { operand, ordering } of pairs) {
         if (asNumber !== undefined) {
-            if (typeof operand === "number" && numericValue(operand) !== undefined) return asNumber;
-            if (ordering && typeof operand === "string" && numericValue(operand) !== undefined) return asNumber;
+            if (typeof operand === "number" && numericValue(operand) !== undefined) { return asNumber; }
+            if (ordering && typeof operand === "string" && numericValue(operand) !== undefined) { return asNumber; }
         }
-        if (asBoolean !== undefined && typeof operand === "boolean") return asBoolean;
+        if (asBoolean !== undefined && typeof operand === "boolean") { return asBoolean; }
     }
     return undefined;
 }
@@ -174,7 +174,7 @@ function docCoercionTarget(value: string, pairs: Array<{ operand: unknown; order
 function withValueAtPath(root: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> {
     const segments = path.split(".");
     const clone = (container: unknown, depth: number): unknown => {
-        if (depth === segments.length) return value;
+        if (depth === segments.length) { return value; }
         if (Array.isArray(container)) {
             const copy = [...container];
             copy[Number(segments[depth])] = clone(container[Number(segments[depth])], depth + 1);
@@ -196,11 +196,11 @@ function withValueAtPath(root: Record<string, unknown>, path: string, value: unk
 function coerceDocumentValues(document: Record<string, unknown>, byKey: Map<string, IKeyComparisons>): Record<string, unknown> {
     let out = document;
     for (const [key, { operators, pairs }] of byKey) {
-        if (![...operators].every(op => DOC_SAFE_OPERATORS.has(op))) continue;
+        if (![...operators].every(op => DOC_SAFE_OPERATORS.has(op))) { continue; }
         const observed: unknown = _.get(out, key);
-        if (typeof observed !== "string") continue; // numbers/booleans already ARE the loose targets
+        if (typeof observed !== "string") { continue; } // numbers/booleans already ARE the loose targets
         const target = docCoercionTarget(observed, pairs);
-        if (target === undefined) continue;
+        if (target === undefined) { continue; }
         out = withValueAtPath(out, key, target);
     }
     return out;
@@ -211,14 +211,14 @@ function coerceDocumentValues(document: Record<string, unknown>, byKey: Map<stri
  *  "true"/"false" strings become booleans against a boolean. Everything
  *  else stays strict. */
 function coerceOperand(observed: unknown, operand: unknown): unknown {
-    if (typeof operand !== "string") return operand;
+    if (typeof operand !== "string") { return operand; }
     if (typeof observed === "number") {
         const asNumber = numericValue(operand);
-        if (asNumber !== undefined) return asNumber;
+        if (asNumber !== undefined) { return asNumber; }
     }
     if (typeof observed === "boolean") {
         const asBoolean = booleanValue(operand);
-        if (asBoolean !== undefined) return asBoolean;
+        if (asBoolean !== undefined) { return asBoolean; }
     }
     return operand;
 }
@@ -284,7 +284,7 @@ function applyLooseComparison(
     document: Record<string, unknown>,
 ): { query: Record<string, unknown>; document: Record<string, unknown> } {
     const byKey = collectKeyComparisons(query, new Map());
-    if (byKey.size === 0) return { query, document };
+    if (byKey.size === 0) { return { query, document }; }
     const coercedDocument = coerceDocumentValues(document, byKey);
     return { query: rewriteLooseOperands(query, coercedDocument), document: coercedDocument };
 }
@@ -316,7 +316,7 @@ function applyLooseComparison(
  * BEFORE calling this.
  */
 export function evaluateConditions(conditions: Record<string, unknown>, context: JobContext): IEvaluatedConditions {
-    if (Object.keys(conditions).length === 0) return { matched: true, inspected: {} };
+    if (Object.keys(conditions).length === 0) { return { matched: true, inspected: {} }; }
 
     const snapshot = context.buildEvaluationSnapshot();
     const inspected: Record<string, unknown> = {};

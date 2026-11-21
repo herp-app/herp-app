@@ -14,7 +14,7 @@ describe("Context App Tests", () => {
 
     beforeAll(async () => {
         await test.beforeAll();
-        test.spy(SystemConfigurationService.getInstance() , "getConfigurationsByType");
+        test.spy(SystemConfigurationService.getInstance(), "getConfigurationsByType");
     });
 
     beforeEach(() => {

@@ -137,9 +137,9 @@ class NotificationService {
         const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
         const dismissed = await this.list({ deleted: { $eq: true } });
         for (const n of dismissed) {
-            if (n.deleted !== true) continue;
+            if (n.deleted !== true) { continue; }
             const ts = n.updatedAt ? new Date(n.updatedAt).getTime() : 0;
-            if (!ts || ts >= cutoff) continue;
+            if (!ts || ts >= cutoff) { continue; }
             try {
                 await ContentService.getInstance().deleteByNameAndId(NOTIFICATION_BUNDLE, NOTIFICATION_ENTITY, String(n._hid));
             } catch {

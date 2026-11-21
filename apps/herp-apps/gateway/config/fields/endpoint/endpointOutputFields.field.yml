@@ -1,0 +1,20 @@
+---
+_hid: Field__multiple.6af3210aed10f0925023daea
+type: field
+fieldType: multiple
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointOutputFields
+label: Output Fields
+optional: true
+defaultInputWidget: FieldWidget.6af43532aa92dae0ca3b818b
+items: Field__string.6af3210ade780e0bec7848a8
+description: The fields of the target entity an answer holds besides _hid, flat as stored (a reference as its hid). Empty returns every field.
+
+---
+_hid: Field__string.6af3210ade780e0bec7848a8
+type: field
+fieldType: string
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointOutputField
+label: Field
+options: {}

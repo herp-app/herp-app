@@ -60,12 +60,12 @@ class VersionResolver extends ModulePermissionResolver<VersionAction> {
         const data: IVersion[] = [];
         for (const version of versions) {
             const parent = String(version.parent ?? "");
-            if (!this.can(roles, parent, "read")) continue;
+            if (!this.can(roles, parent, "read")) { continue; }
             if (!readers.has(parent)) {
                 readers.set(parent, await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid: parent }));
             }
             const history = readers.get(parent);
-            if (!history?.visible) continue;
+            if (!history?.visible) { continue; }
             data.push(history.projectVersion(version));
         }
         return { data, length: data.length };

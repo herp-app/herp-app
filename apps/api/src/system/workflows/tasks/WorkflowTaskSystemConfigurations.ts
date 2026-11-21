@@ -3,13 +3,14 @@ import SystemConfigurationService from "../../configurations/SystemConfiguration
 /**
  * @file System configuration of the `system__workflowTasks` entity and its fields: title, form
  * schema, assignee role, status, job/node correlation, buttons, dialog size, kind, open-on,
- * presentation hint, display target, prefill and the submission.
+ * presentation hint, display target, prefill, the submission, the file intake, the parked files
+ * and the revision of optimistic writes.
  */
 
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
- * System configurations for the workflow user-task module (Phase 4).
+ * System configurations for the workflow user-task module.
  *
  * `system__workflowTasks` is a regular content entity holding one record per
  * Ask-user-input node that suspended a job. Assignment is **per Role** (like
@@ -285,6 +286,64 @@ export default function workflowTaskSystemConfiguration() {
         protectedFields: [],
     });
 
+    // Which files the task takes (Capture photo node): {minFiles, maxFiles, maxBytes,
+    // contentTypes}. keyValue for the same Mongoose-cast reason as `values` below.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__keyValue.6adfc7ee76c93757b7fd73ec",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskFileIntake",
+            fieldType: "keyValue",
+            label: "File intake",
+            description: "Which files the task takes ({minFiles, maxFiles, maxBytes, contentTypes}); absent = the task takes no files.",
+            optional: true,
+            items: {
+                type: "field", bundle: SYSTEM_BUNDLE, name: "items", fieldType: "unknown",
+                label: "Value", optional: true,
+            },
+        },
+        protectedFields: [],
+    });
+
+    // The files uploaded to the task, by file id: {key, filename, contentType, size, uploadedBy,
+    // at}. `key` is the blob key and never leaves the API (WorkflowTaskResolver projects the
+    // entries to `files`); emptied once the task's job has ended.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__keyValue.6adfc7eeb033f99b3dde7ad6",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskParkedFiles",
+            fieldType: "keyValue",
+            label: "Parked files",
+            description: "Files uploaded to the task, by file id; released when the task's job has ended.",
+            optional: true,
+            items: {
+                type: "field", bundle: SYSTEM_BUNDLE, name: "items", fieldType: "unknown",
+                label: "Value", optional: true,
+            },
+        },
+        protectedFields: [],
+    });
+
+    // Optimistic concurrency: every write of a task replaces the record only while its
+    // revision is unchanged and counts it up (WorkflowTaskService), so concurrent writes on
+    // any number of API instances never overwrite each other.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__number.6adfc7eec79654218ce6e05a",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskRevision",
+            fieldType: "number",
+            label: "Revision",
+            description: "Counts every write of the task; a write only lands on the revision it read.",
+            optional: true,
+        },
+        protectedFields: [],
+    });
+
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__string.6a000000000000000000006d",
@@ -361,7 +420,7 @@ export default function workflowTaskSystemConfiguration() {
             bundle: SYSTEM_BUNDLE,
             name: "workflowTasks",
             label: "Workflow task",
-            description: "User tasks created by suspended Ask-user-input and Show-information workflow nodes.",
+            description: "User tasks created by suspended Ask-user-input, Show-information, Scan-code and Capture-photo workflow nodes.",
             disableVersionSnapshot: true,
             // Assignment is per Role, not per tenant — mirrors notifications:
             // no create path carries a tenant, so an injected REQUIRED tenant
@@ -386,6 +445,9 @@ export default function workflowTaskSystemConfiguration() {
                 values: sysConf.getHid("field", "system", "workflowTaskValues"),
                 submittedBy: sysConf.getHid("field", "system", "workflowTaskSubmittedBy"),
                 button: sysConf.getHid("field", "system", "workflowTaskButton"),
+                fileIntake: sysConf.getHid("field", "system", "workflowTaskFileIntake"),
+                parkedFiles: sysConf.getHid("field", "system", "workflowTaskParkedFiles"),
+                revision: sysConf.getHid("field", "system", "workflowTaskRevision"),
             },
         },
         protectedFields: [

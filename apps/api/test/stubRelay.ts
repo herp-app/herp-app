@@ -4,9 +4,12 @@ import * as Net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import type { ExtendedError, Socket } from 'socket.io';
-import { CLOUD_PROTOCOL_VERSION, CLOUD_RELAY_ROUTES, CLOUD_SOCKET_EVENTS, CLOUD_TUNNEL_LIMITS, isCloudInstanceId } from 'herp-types/cloud';
+import { WebSocketServer } from 'ws';
+import type WebSocket from 'ws';
+import { CLOUD_CAPABILITIES, CLOUD_PROTOCOL_VERSION, CLOUD_RELAY_ROUTES, CLOUD_SOCKET_EVENTS, CLOUD_TUNNEL_LIMITS, cloudTransferIdOfPath, isCloudInstanceId } from 'herp-types/cloud';
 import type {
     CloudInstanceId,
+    ICloudTransferOpen,
     CloudSocketNoticeCode,
     ICloudHeartbeat,
     ICloudHeartbeatAck,
@@ -27,11 +30,12 @@ import { cloudResponseProblems, decodeJwt } from './cloudContract.js';
  * It enforces nothing. It verifies no token, limits no rate, spends no token id, meters no bytes and
  * keeps no say over which socket holds an instance: it takes every handshake unless the spec scripted
  * a refusal (`refuseNext` once, `refuseAll` until lifted), and it sends a notice, a request or a push
- * only when the spec asks (`closing`, `request`, `entitlementChanged`). Requests and pushes go to the
+ * only when the spec asks (`closing`, `request`, `transfer`, `entitlementChanged`). Requests and pushes go to the
  * instance's newest open socket, which is how a spec reaches the tunnel the core holds now.
  *
  * It records what the core sent: handshakes with their tokens decoded but unverified, heartbeats,
- * answers and disconnects. What departs from the public contract in `herp-types/cloud` (the
+ * answers, disconnects and the transfer sockets the core dials (`/transfer/<id>`, taken as they come).
+ * What departs from the public contract in `herp-types/cloud` (the
  * handshake's `ICloudSocketAuth`, a packet's JSON part above `maxJsonPartBytes`, a heartbeat that is
  * no `ICloudHeartbeat`, an answer that is no `ICloudResponse`) is noted in `contractProblems` and
  * otherwise passed on as it came, so the specs see the core's own behaviour and assert the list empty.
@@ -64,6 +68,14 @@ export interface IStubHandshake {
     /** The scripted notice the handshake was refused with; absent when it connected. */
     refusal?: ICloudSocketNotice;
     socketId?: string;
+}
+
+/** A transfer socket the core dialled. */
+export interface IStubTransferDial {
+    id: string;
+    /** The upgrade's `Authorization`, as sent. */
+    authorization?: string;
+    socket: WebSocket;
 }
 
 /** How a request handed to the tunnel ended. */
@@ -137,6 +149,9 @@ export class StubRelay {
     readonly disconnects: Array<{ instanceId?: CloudInstanceId; socketId: string; reason: string }> = [];
     /** Everything the core sent that departs from the public contract, in words. */
     readonly contractProblems: Array<string> = [];
+    /** The transfer sockets the core dialled, in order. */
+    readonly transferDials: Array<IStubTransferDial> = [];
+    private readonly _transferServer = new WebSocketServer({ noServer: true, perMessageDeflate: false });
 
     private readonly _now: () => number;
     private readonly _http: Http.Server;
@@ -167,6 +182,15 @@ export class StubRelay {
             next(refusal ? new NoticeError(refusal) : undefined);
         });
         relay.on('connection', (socket) => this._attach(socket));
+        this._http.on('upgrade', (request: Http.IncomingMessage, socket: Net.Socket, head: Buffer) => {
+            const id = cloudTransferIdOfPath(request.url ?? '');
+            if (id === undefined) {
+                return;
+            }
+            this._transferServer.handleUpgrade(request, socket, head, (webSocket) => {
+                this.transferDials.push({ id, ...(request.headers.authorization !== undefined ? { authorization: request.headers.authorization } : {}), socket: webSocket });
+            });
+        });
     }
 
     /** Starts a stub relay on a free port of 127.0.0.1, behind its proxy. */
@@ -326,7 +350,29 @@ export class StubRelay {
         }
     }
 
+    /**
+     * Sends `transfer` to the instance's newest socket and resolves with its ack, or undefined
+     * without a socket or an ack within `timeoutMs`.
+     */
+    transfer(instanceId: CloudInstanceId, open: ICloudTransferOpen, timeoutMs: number = 5_000): Promise<unknown> {
+        const socket = this._newest(instanceId);
+        if (!socket) {
+            return Promise.resolve(undefined);
+        }
+        return new Promise((resolve) => {
+            const timer = setTimeout(() => resolve(undefined), timeoutMs);
+            socket.emit(CLOUD_SOCKET_EVENTS.transfer, open, (raw: unknown) => {
+                clearTimeout(timer);
+                resolve(raw);
+            });
+        });
+    }
+
     async close(): Promise<void> {
+        for (const dial of this.transferDials) {
+            dial.socket.terminate();
+        }
+        this._transferServer.close();
         const network = this._network;
         if (network) {
             network.cut();
@@ -348,7 +394,12 @@ export class StubRelay {
         const auth: unknown = socket.handshake.auth;
         const handshake: IStubHandshake = { at: this.now(), headers: { ...socket.handshake.headers }, auth };
         this.handshakes.push(handshake);
-        if (isRecord(auth) && Object.keys(auth).sort().join(',') === 'protocol,token' && typeof auth.token === 'string') {
+        const keys = isRecord(auth) ? Object.keys(auth).filter((key) => key !== 'capabilities').sort().join(',') : '';
+        if (isRecord(auth) && keys === 'protocol,token' && typeof auth.token === 'string') {
+            const capabilities = auth.capabilities;
+            if (capabilities !== undefined && (!Array.isArray(capabilities) || !capabilities.every((capability) => (CLOUD_CAPABILITIES as ReadonlyArray<unknown>).includes(capability)))) {
+                this.contractProblems.push(`A handshake named capabilities outside the protocol: ${JSON.stringify(capabilities)}.`);
+            }
             handshake.token = auth.token;
             handshake.protocol = auth.protocol;
             if (auth.protocol !== CLOUD_PROTOCOL_VERSION) {
@@ -360,7 +411,7 @@ export class StubRelay {
                 handshake.claims = decoded.payload as IStubHandshake['claims'];
             }
         } else {
-            this.contractProblems.push('A handshake carried no ICloudSocketAuth ({ token, protocol }).');
+            this.contractProblems.push('A handshake carried no ICloudSocketAuth ({ token, protocol, capabilities? }).');
         }
 
         const scripted = this._refusals.shift() ?? this._refuseAll;

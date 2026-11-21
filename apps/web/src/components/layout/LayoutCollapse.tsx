@@ -1,8 +1,13 @@
 import type { ILayoutCollapseData } from 'herp-types';
 import { LayoutFieldsetRaw } from '../layout/components/LayoutFieldset';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from './LayoutFormInfoContext';
+import { useAtomValue } from 'jotai';
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, useForwardToParent } from './LayoutFormInfoContext';
 import LayoutRegion from './LayoutRegion';
+
+/**
+ * @file The legacy collapse layout element: a collapsible titled container with its own container
+ * scope (forwarding field paths and empty-field marks to its parent) and the source's header badge.
+ */
 
 type Props = {
     data: ILayoutCollapseData;
@@ -10,13 +15,11 @@ type Props = {
 };
 
 export default function LayoutCollapse({ data, slotMap }: Props) {
-    const parentAddPath = useSetAtom(addPathAtom);
+    const forwardToParent = useForwardToParent();
     const { title, defaultOpen, region } = data.props;
 
     return (
-        <FormLayoutFormInfoProvider onDispatch={(action) => {
-            if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
-        }}>
+        <FormLayoutFormInfoProvider onDispatch={forwardToParent}>
             <CollapseWithErrors title={title} defaultOpen={defaultOpen} region={region} slotMap={slotMap} />
         </FormLayoutFormInfoProvider>
     );

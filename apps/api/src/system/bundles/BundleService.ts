@@ -7,10 +7,18 @@ import ConfigurationService from "../configurations/ConfigurationService.js";
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { Query } from "mingo";
-import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import { buildQueryParameters, matchesFreeText } from "../utils/query/QueryUtils.js";
 import SchemaService from "../schemas/SchemaService.js";
 import type { Hid } from "herp-types";
 import Filter from "../filters/Filter.js";
+
+/**
+ * @file The bundle registry (`<name>/<name>.bundle.yml`): boots and reloads the bundles, answers them
+ * by hid, name and filter, and writes a create, an update or a delete as an `ensureBundle` /
+ * `removeBundle` migration through its own params builder (a system bundle is never deleted). An
+ * update sends the description as null when the build dropped one the bundle held, so a description
+ * cleared in the designer leaves the yml.
+ */
 
 /**
  * Service singleton to work with bundles
@@ -49,26 +57,26 @@ class BundleService {
     }
 
     public async init() {
-            // Load system bundles
-            const systemBundles = SystemConfigurationService.getInstance().getConfigurationsByType("bundle");
-            for (const configuration of systemBundles) {
-                const schema = new BundleSchema();
-                schema.protectFields(configuration.protectedFields);
-                let newBundle = schema.build(configuration.configuration as IBundle);
-                this.bundles.push(newBundle);
-            }
+        // Load system bundles
+        const systemBundles = SystemConfigurationService.getInstance().getConfigurationsByType("bundle");
+        for (const configuration of systemBundles) {
+            const schema = new BundleSchema();
+            schema.protectFields(configuration.protectedFields);
+            let newBundle = schema.build(configuration.configuration as IBundle);
+            this.bundles.push(newBundle);
+        }
 
-            // Load bundles from configurations
-            const configurationService = ConfigurationService.getInstance();
-            const configBundles = await configurationService.getConfigurationsByType("bundle");
-            for (const configuration of configBundles) {
-                await setConfiguration<IBundle, BundleSchema, Bundle>(
-                    configuration as IBundle,
-                    SchemaService.getInstance().getSchema("bundle") as BundleSchema,
-                    this.bundles,
-                    bundle => bundle.name === (configuration as IBundle).name,
-                );
-            }
+        // Load bundles from configurations
+        const configurationService = ConfigurationService.getInstance();
+        const configBundles = await configurationService.getConfigurationsByType("bundle");
+        for (const configuration of configBundles) {
+            await setConfiguration<IBundle, BundleSchema, Bundle>(
+                configuration as IBundle,
+                SchemaService.getInstance().getSchema("bundle") as BundleSchema,
+                this.bundles,
+                bundle => bundle.name === (configuration as IBundle).name,
+            );
+        }
     }
 
     /**
@@ -122,7 +130,8 @@ class BundleService {
             throw new Error(`The Bundle ${bundleConfiguration.name} with the id ${id} does not exist.`);
         }
 
-        this.bundles[existingBundleArrayIndex] = this.bundles[existingBundleArrayIndex].schema.build(bundleConfiguration, this.bundles[existingBundleArrayIndex].values);
+        const previous = this.bundles[existingBundleArrayIndex].values;
+        this.bundles[existingBundleArrayIndex] = this.bundles[existingBundleArrayIndex].schema.build(bundleConfiguration, previous);
         const updatedBundle = this.bundles[existingBundleArrayIndex];
 
         await MigrationService.getInstance().createAndApplyMigration(
@@ -134,7 +143,8 @@ class BundleService {
                 params: {
                     name: updatedBundle.name,
                     label: updatedBundle.label,
-                    description: updatedBundle.description,
+                    // A description the build dropped as cleared travels as null, so the yml loses it.
+                    description: updatedBundle.description === undefined && previous.description !== undefined ? null : updatedBundle.description,
                     icon: updatedBundle.values.icon,
                     _hid: updatedBundle._hid.toString(),
                 }
@@ -189,7 +199,7 @@ class BundleService {
      * @return {*}  {Array<Bundle>}
      * @memberof BundleService
      */
-    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter,  }): IListResponse<Bundle> {
+    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; q?: string; }): IListResponse<Bundle> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -200,13 +210,14 @@ class BundleService {
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            let cursor = query.find<Bundle>(this.bundles);
+            const bundles = this.bundles.filter(b => matchesFreeText(b, args.q));
+            let cursor = query.find<Bundle>(bundles);
 
-            const count = query.find(this.bundles).count();
+            const count = query.find(bundles).count();
             
             cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
             
             const list = cursor.all();
 

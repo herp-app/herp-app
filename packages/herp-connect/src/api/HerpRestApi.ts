@@ -2,29 +2,62 @@ import { ConnectionDetails } from "../HerpConnect.js";
 import axios, { type AxiosResponse } from "axios";
 import * as Crypto from "node:crypto";
 import { RestApiQueryString } from "herp-types";
-import { TENANT_HEADER } from "herp-types/utils";
+import { APP_USER_TOKEN_HEADER, TENANT_HEADER } from "herp-types/utils";
 import NodeCache from "node-cache";
+import { currentTenant } from "../tenantScope.js";
 
 /**
- * @file Signed REST client of herp-connect: builds the query string of a read from
- * RestApiQueryString under the parameter names the core's REST routes accept, signs each
- * request (HMAC over the exact request target), carries the tenant header and caches GETs
- * briefly per tenant, path and query string.
+ * @file The signed REST client of herp-connect: every call carries the app's
+ * HMAC signature, GETs are cached briefly (a single GET can skip it), and every call — read or write —
+ * goes to a tenant: the one it names, else the tenant of the work in progress
+ * (a workflow node's job, see tenantScope), else the installation's default.
+ * A call scope (HerpConnect.asUser / appApi) adds the delegated user token the
+ * core forwarded — sent and covered by the signature — or another route prefix,
+ * `/apps/<safe>/api` for another app behind the core's proxy. A read builds its query string
+ * under the parameter names the core's REST routes accept.
  */
 
-/** Read options shared by the fetching calls. */
+/** Options shared by every call. */
 export type RestReadOptions = {
-    /** Read in this tenant instead of the installation's default one. */
-    tenant?: string;
+    /**
+     * The tenant to read or write in. Left out, the call goes to the tenant of the work in
+     * progress (inside a workflow node: the job's) or, outside one, the installation's default.
+     * `null` asks for the default tenant on purpose — a shared template a tenant falls back to.
+     */
+    tenant?: string | null;
 };
 
-/** The tenant header of a read, or nothing when it reads the default tenant. */
-function tenantHeader(options?: RestReadOptions): Record<string, string> {
-    return options?.tenant ? { [TENANT_HEADER]: options.tenant } : {};
+/** The tenant a call goes to, or nothing for the installation's default. */
+function tenantOfCall(options?: RestReadOptions): string | undefined {
+    if (options?.tenant === null) return undefined;
+    return options?.tenant || currentTenant();
 }
 
-type RestOptions = {
+/** The tenant header of a call, or nothing when it goes to the default tenant. */
+function tenantHeader(options?: RestReadOptions): Record<string, string> {
+    const tenant = tenantOfCall(options);
+    return tenant ? { [TENANT_HEADER]: tenant } : {};
+}
+
+/** Options of a GET. */
+export type RestGetOptions = RestReadOptions & {
+    /**
+     * `false` reads past the cache and does not put the answer in it: for an answer that has to be
+     * fresh or must not stay in memory, like the app's own settings with its secrets.
+     */
+    cache?: boolean;
+};
+
+type RestOptions = RestReadOptions & {
     authentication?: boolean;
+}
+
+/** What a connector view adds to every call (HerpConnect.asUser / appApi). */
+export interface RestCallScope {
+    /** The delegated user token the core forwarded; sent and signed with every call. */
+    userToken?: string;
+    /** Replaces connection.routePrefix — `/apps/<safe>/api` reaches another app through the core's proxy. */
+    routePrefix?: string;
 }
 
 export interface RestCacheOptions {
@@ -40,17 +73,23 @@ export default class HerpRestApi {
     private _uri: string;
     private _cache: NodeCache;
     private _cacheEnabled: boolean;
+    private readonly _scope: RestCallScope;
 
     /**
      *
-     * @param connectionDetails
+     * @param connectionDetails kept by reference: credentials an install writes into it in place
+     * apply to every client built on it
+     * @param scope what every call adds (a user token, another route prefix)
      */
-    constructor(connectionDetails: ConnectionDetails, cacheOptions?: RestCacheOptions) {
+    constructor(connectionDetails: ConnectionDetails, cacheOptions?: RestCacheOptions, scope: RestCallScope = {}) {
         this._config = connectionDetails;
-        this._uri = `${connectionDetails.host}:${connectionDetails.port}${connectionDetails.routePrefix ? connectionDetails.routePrefix : ""}`;
+        this._scope = scope;
+        this._uri = `${connectionDetails.host}:${connectionDetails.port}${scope.routePrefix ?? connectionDetails.routePrefix ?? ""}`;
         this._cacheEnabled = cacheOptions?.enabled ?? true;
         const ttl = cacheOptions?.ttl ?? 1;
-        this._cache = new NodeCache({ stdTTL: ttl, checkperiod: ttl * 2, useClones: false });
+        // Without caching no housekeeping timer: it re-arms itself for good, and asUser/appApi build
+        // an uncached client per call.
+        this._cache = new NodeCache({ stdTTL: ttl, checkperiod: this._cacheEnabled ? ttl * 2 : 0, useClones: false });
     }
 
 
@@ -63,13 +102,32 @@ export default class HerpRestApi {
     private _apiSignature(method: "get" | "post" | "put" | "delete", path: string): string {
         // Form the signing string from the request data
         const signingString = `(request-target): ${method} ${path}\nhost: ${this._config.host.replace("http://", "").replace("https://", "") + ":" + this._config.port}`;
-        
+        // A user token is covered by the signature (the core takes it only then); without one the
+        // signature is exactly what it always was.
+        const userToken = this._scope.userToken;
+        const signedString = userToken ? `${signingString}\n${APP_USER_TOKEN_HEADER}: ${userToken}` : signingString;
+        const signedHeaders = userToken ? `(request-target) host ${APP_USER_TOKEN_HEADER}` : "(request-target) host";
+
         // Generate a signature using the same method the client would use
         const hmac = Crypto.createHmac('sha256', this._config.apiSecret);
-        hmac.update(signingString);
+        hmac.update(signedString);
         const signature = hmac.digest('base64');
 
-        return `Signature keyId="${this._config.apiKey}",algorithm="hmac-sha256",headers="(request-target) host",signature="${signature}"`;
+        return `Signature keyId="${this._config.apiKey}",algorithm="hmac-sha256",headers="${signedHeaders}",signature="${signature}"`;
+    }
+
+    /** The path as the core sees it — the route prefix included — which the signature covers. */
+    private _signedPath(path: string): string {
+        return (this._scope.routePrefix ?? this._config.routePrefix ?? "") + path;
+    }
+
+    /** The headers of a call: its signature (unless `sign` is false), its tenant and the scope's user token. */
+    private _headers(method: "get" | "post" | "put" | "delete", signedPath: string, options?: RestReadOptions, sign = true): Record<string, string> {
+        return {
+            Authorization: sign ? this._apiSignature(method, signedPath) : "",
+            ...tenantHeader(options),
+            ...(this._scope.userToken ? { [APP_USER_TOKEN_HEADER]: this._scope.userToken } : {}),
+        };
     }
 
     // Values are percent-encoded HERE so the query string is byte-identical in
@@ -109,17 +167,19 @@ export default class HerpRestApi {
     /**
      * Generic get method to fetch any endpoint.
      *
-     * `options.tenant` reads in that tenant (the `X-Tenant` header) instead of the installation's
-     * default one — what an app needs whenever it acts for a job: the templates, settings or
-     * records it looks up are the tenant's, not the first one that was created.
+     * It reads in the call's tenant (the `X-Tenant` header, see {@link RestReadOptions}) — what an
+     * app needs whenever it acts for a job: the templates, settings or records it looks up are
+     * the tenant's, not the first one that was created.
      */
-    public async get<T>(path: string, params?: RestApiQueryString, options?: RestReadOptions) {
+    public async get<T>(path: string, params?: RestApiQueryString, options?: RestGetOptions) {
         const queryString = this._toQueryString(params ?? {});
         // The tenant belongs in the cache key: the same path answers differently per tenant, and a
         // shared entry would hand one tenant's records to another.
-        const cacheKey = (options?.tenant ? `${options.tenant}|` : "") + path + queryString;
+        const tenant = tenantOfCall(options);
+        const cacheKey = (tenant ? `${tenant}|` : "") + path + queryString;
+        const useCache = this._cacheEnabled && options?.cache !== false;
 
-        if (this._cacheEnabled) {
+        if (useCache) {
             const cached = this._cache.get<AxiosResponse<T>>(cacheKey);
             if (cached !== undefined) {
                 return cached;
@@ -127,13 +187,10 @@ export default class HerpRestApi {
         }
 
         const result = await axios.get<T>(this._uri + path + queryString, {
-            headers: {
-                Authorization: this._apiSignature("get", this._config.routePrefix + path + queryString),
-                ...tenantHeader(options),
-            },
+            headers: this._headers("get", this._signedPath(path + queryString), options),
         });
 
-        if (this._cacheEnabled) {
+        if (useCache) {
             this._cache.set(cacheKey, result);
         }
 
@@ -148,10 +205,7 @@ export default class HerpRestApi {
     public async getBinary(path: string, options?: RestReadOptions): Promise<{ data: Buffer; contentType?: string }> {
         const result = await axios.get<ArrayBuffer>(this._uri + path, {
             responseType: "arraybuffer",
-            headers: {
-                Authorization: this._apiSignature("get", this._config.routePrefix + path),
-                ...tenantHeader(options),
-            },
+            headers: this._headers("get", this._signedPath(path), options),
         });
 
         const contentType = result.headers["content-type"];
@@ -164,31 +218,25 @@ export default class HerpRestApi {
     public async post<T>(path: string, content: any, options?: RestOptions) {
         this._cache.flushAll();
         const result = await axios.post<T>(this._uri + path, content, {
-            headers: {
-                Authorization: options?.authentication ? "" : this._apiSignature("post", this._config.routePrefix + path),
-            }
+            headers: this._headers("post", this._signedPath(path), options, !options?.authentication),
         });
 
         return result;
     }
 
-    public async put<T>(path: string, content: any) {
+    public async put<T>(path: string, content: any, options?: RestReadOptions) {
         this._cache.flushAll();
         const result = await axios.put<T>(this._uri + path, content, {
-            headers: {
-                Authorization: this._apiSignature("put", this._config.routePrefix + path),
-            }
+            headers: this._headers("put", this._signedPath(path), options),
         });
 
         return result;
     }
 
-    public async delete<T>(path: string) {
+    public async delete<T>(path: string, options?: RestReadOptions) {
         this._cache.flushAll();
         const result = await axios.delete<T>(this._uri + path, {
-            headers: {
-                Authorization: this._apiSignature("delete", this._config.routePrefix + path),
-            }
+            headers: this._headers("delete", this._signedPath(path), options),
         });
 
         return result;

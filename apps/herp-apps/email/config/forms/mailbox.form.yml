@@ -1,0 +1,86 @@
+_hid: Form.6adbdc4f0ca8f5cdeb1682fc
+type: form
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxForm
+label: Mailbox
+description: The address, the send account it sends with and the IMAP login it receives with
+entity: Entity.6adbdc449f6155467e479896
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc45a8f7bb32ea83cc00
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4569a504e19ae1d304
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc467b7c6754bf4aff9f
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4616a37c4d0f5f45ce
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__reference.6ae1b240815b467a68db2ec1
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ae1b2404f6b762bf8880290
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__number.6ae1b241757d9c7e49581433
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.6ae1b241925c6383281770b5
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc47a6c0f1c5a1cb7d84
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__secret.6aed93280d8def1167a19bdb
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6adbdc46dc37e4678eaf7dc3
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6ae1b241067307c6cb6a6bb8
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__enumeration.6af57691f6c929e40bbfad11
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__vocabulary.6af5926011ed9fd787bc29f0
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6ae1b2420a63acf5a090f6aa
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

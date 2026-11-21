@@ -1,10 +1,17 @@
-import type { SelectChangeEvent } from "@mui/material";
-import { FormControl, IconButton, InputLabel, MenuItem, Select } from "@mui/material";
-import T, { useT } from "../../translation/Translation";
+import { Button, Divider, Icon, ListItemText, Menu, MenuItem } from "herp-ui";
+import { useState } from "react";
+import { useT } from "../../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { viewConfigAtom, viewQueryAtom, setViewQueryAtom } from "../ViewContext";
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import styles from "./ViewKanbanToolbar.module.css";
+
+/**
+ * @file The sort of the kanban view on herp-ui: a text button with the sort icon and the field it
+ * sorts by (no "Sort:" word; the accessible name says it), of fixed width with the drop-down arrow at
+ * its right edge (a long field name ends in "…"; neither the bar nor the arrow jumps) opening a menu of the entity's fields (the custom
+ * order first, the current one selected) and, while a field is the sort, the direction (ascending /
+ * descending). The custom order has no direction.
+ */
 
 export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
     const t = useT();
@@ -12,69 +19,56 @@ export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
     const configuration = useAtomValue(viewConfigAtom);
     const query = useAtomValue(viewQueryAtom);
     const setQuery = useSetAtom(setViewQueryAtom);
+    const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     const selected = query.sort ? Object.keys(query.sort)[0] : "";
     const direction = query.sort && query.sort[selected] ? query.sort[selected] : 1;
 
     const fields = Object.entries(configuration.entity.fields).map(([fieldName, field]) => ({
         value: fieldName,
-        label: field.label,
+        label: t(field.label),
     }));
+    const options = [
+        ...fields.filter(field => field.value === orderFieldKey).map(field => ({ value: field.value, label: t("Custom Order") })),
+        ...fields.filter(field => field.value !== orderFieldKey),
+    ];
+    const current = options.find(option => option.value === selected)?.label ?? t("Custom Order");
 
-    const handleChange = (event: SelectChangeEvent) => {
-        const value = event.target.value as string;
-
-        let directionToSet  = direction;
-        // when custom ordering is set only one direction is allowed to prevent ordering confusion
-        if (value === orderFieldKey) {
-            directionToSet = -1;
-        }
-
-        setQuery({
-            skip: 0,
-            sort: {
-                [event.target.value]: directionToSet,
-            }
-        });
+    const sortBy = (value: string) => {
+        // The custom order runs one way only.
+        setQuery({ skip: 0, sort: { [value]: value === orderFieldKey ? -1 : direction } });
     };
-
-    const handleDirection = () => {
-            const newDirection = direction === 1 ? -1 : 1
-            
-            if (selected) {
-                setQuery({
-                    skip: 0,
-                    sort: {
-                        [selected]: newDirection,
-                    }
-                });
-            }
-
-            return newDirection;
-    }
+    const setDirection = (next: 1 | -1) => {
+        if (!selected) return;
+        setQuery({ skip: 0, sort: { [selected]: next } });
+    };
+    const fieldSort = !!selected && selected !== orderFieldKey;
 
     return <>
-    <FormControl>
-        <InputLabel id="sort-by-label"><T>Sort by</T></InputLabel>
-        <Select
-            labelId="sort-by-label"
-            id="sort-by-select"
-            value={selected}
-            label={t("Sort by")}
-            onChange={handleChange}
-            sx={{minWidth: "200px"}}
-            startAdornment={<IconButton
-                sx={{ml: -1.6}}
-                onClick={handleDirection}
-                disabled={selected === orderFieldKey}
+        <span className={styles.sort}>
+            <Button
+                startIcon={<Icon name="sort" size="md" />}
+                aria-label={`${t("Sort by")}: ${current}`}
+                aria-haspopup="menu"
+                aria-expanded={anchorEl !== null}
+                className={styles.sortButton}
+                onClick={(event) => setAnchorEl(event.currentTarget)}
             >
-                {direction === 1 ? <ArrowDownwardIcon /> : <ArrowUpwardIcon />}
-            </IconButton>}
-        >
-            {fields.find(field => field.value === orderFieldKey) && <MenuItem value={orderFieldKey} key={orderFieldKey}><strong><T>Custom Order</T></strong></MenuItem>}
-            {fields.filter(field => field.value !== orderFieldKey).map(field => <MenuItem value={field.value} key={field.value}><T>{field.label}</T></MenuItem>)}
-        </Select>
-    </FormControl>
-    {/* To prevent confusion in custom ordering to the users only one direction is allowed */}
-    
-    </>
+                {current}
+            </Button>
+            {/* The arrow stays at the button's right edge whatever the field's length. */}
+            <span className={styles.sortArrow} aria-hidden="true"><Icon name="arrow_drop_down" size="md" /></span>
+        </span>
+        <Menu open={anchorEl !== null} anchorEl={anchorEl} onClose={() => setAnchorEl(null)} aria-label={t("Sort by")}>
+            {options.map(option => <MenuItem key={option.value} selected={option.value === selected} onClick={() => sortBy(option.value)}>
+                <ListItemText>{option.label}</ListItemText>
+            </MenuItem>)}
+            {fieldSort && <Divider />}
+            {fieldSort && <MenuItem selected={direction === 1} onClick={() => setDirection(1)}>
+                <ListItemText>{t("Ascending")}</ListItemText>
+            </MenuItem>}
+            {fieldSort && <MenuItem selected={direction === -1} onClick={() => setDirection(-1)}>
+                <ListItemText>{t("Descending")}</ListItemText>
+            </MenuItem>}
+        </Menu>
+    </>;
 }

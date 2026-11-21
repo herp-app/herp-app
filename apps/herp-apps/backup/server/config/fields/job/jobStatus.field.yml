@@ -19,11 +19,21 @@ bundle: Bundle.6438f93c9893109d5aaa5aea
 name: jobStatusTag
 label: Tag
 items:
-  running: Running
-  completed: Completed
-  failed: failed
-  queued: Queued
-  incomplete: incomplete
+  running:
+    label: Running
+    color: primary
+  completed:
+    label: Completed
+    color: green
+  failed:
+    label: failed
+    color: red
+  queued:
+    label: Queued
+    color: teal
+  incomplete:
+    label: incomplete
+    color: amber
 
 ---
 _hid: FieldWidget.644017cf92b863d3deca34fc
@@ -33,13 +43,7 @@ name: backupJobStatusInputWidget
 label: Job Status Input Widget
 forField: Field__multiple.644016efdf3468bc3c720de9
 widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
-configuration:
-  colors:
-    running: '#0276aa'
-    completed: '#4caf50'
-    failed: '#aa2e25'
-    queued: '#35baf6'
-    incomplete: '#ff5722'
+configuration: {}
 
 ---
 _hid: FieldWidget.644018baea8f3aecc4f32fc7
@@ -51,9 +55,3 @@ forField: Field__multiple.644016efdf3468bc3c720de9
 widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
 configuration:
   displayLabel: disable
-  colors:
-    running: '#0276aa'
-    completed: '#4caf50'
-    failed: '#aa2e25'
-    queued: '#35baf6'
-    incomplete: '#ff5722'

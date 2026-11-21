@@ -1,6 +1,12 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
 
+/**
+ * @file The "Tags" display widget type of a multiple enumeration: each value as a chip in the colour
+ * and with the icon of its item. The colour comes from the field's items (the widget no longer
+ * holds a key → colour map); "Tag" is the single-value variant.
+ */
+
 const DisplayEnumerationMultipleTags: IFieldWidgetType = {
     _hid: "FieldWidgetType.61ee70a5399d147f6693b1ab",
     type: "fieldWidgetType",
@@ -12,23 +18,6 @@ const DisplayEnumerationMultipleTags: IFieldWidgetType = {
     multiple: true,
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        colors: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "keyValue",
-            name: "colors",
-            label: "Colors of the tags",
-            optional: true,
-            items: {
-                type: "field",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                fieldType: "string",
-                name: "color",
-                label: "Color of the tag",
-                defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e040",
-                defaultDisplayWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e041",
-            }
-        },
     }
 };
 

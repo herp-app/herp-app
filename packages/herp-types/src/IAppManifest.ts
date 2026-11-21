@@ -1,6 +1,13 @@
 import type { HerpId } from "./general.js";
-import type { IAppInstallationData } from "./IApp.js";
+import type { IAppInstallationData, IAppPublicApi } from "./IApp.js";
 import type { IPermission } from "./IPermission.js";
+
+/**
+ * @file The shape of `manifest.yml`. It says what an app is (identity, version), what it asks for
+ * (permissions, ingress ports, settings, volumes, sidecars, and whether it may act as the user it
+ * works for) and where it keeps what it ships, its readme and its documentation included. Read by `parseManifest` in
+ * `appFiles`, which both the SDK and the core use.
+ */
 
 /**
  * A permission an app requests, plus a `required` flag.
@@ -45,6 +52,69 @@ export interface IAppManifestIngress {
 }
 
 /**
+ * A named docker volume of the app. It keeps data that has to outlive the containers, and it is
+ * the only kind of storage a sidecar may mount. A host folder is never possible.
+ *
+ * The core creates it as `herp-app-<alias>-<name>` on the docker host. An uninstall keeps it.
+ */
+export interface IAppManifestVolume {
+    /** The name, like a sidecar name: `/^[a-z][a-z0-9_]{0,15}$/`. */
+    name: string;
+    /** Where the app container mounts it, an absolute path. Absent means only sidecars mount it. */
+    path?: string;
+}
+
+/** A volume a sidecar mounts: one the manifest declares under `volumes`. */
+export interface IAppManifestSidecarVolume {
+    /** The name of a volume declared under `volumes`. */
+    name: string;
+    /** Where the sidecar mounts it, an absolute path. */
+    path: string;
+    /** Mount it read only. */
+    readOnly?: boolean;
+}
+
+/**
+ * A helper container the core runs next to the app, like Gotenberg for rendering or Samba for a
+ * file share. It runs in the network of the app only, so only the app reaches it. The app finds
+ * it in the env `HERP_SIDECAR_<NAME>_HOST` and `HERP_SIDECAR_<NAME>_PORT`.
+ *
+ * Asking, not taking: the operator sees the sidecars at the review, and the consent covers them.
+ * A sidecar gets no privileges, no devices, no host network and no host folder. The manifest
+ * parser refuses every key that is not listed here.
+ */
+export interface IAppManifestSidecar {
+    /** The name, `/^[a-z][a-z0-9_]{0,15}$/`, so the env names above are valid. Not `next`. */
+    name: string;
+    /** What the sidecar is, in the operator's words. Shown at the review. */
+    label: string;
+    description?: string;
+    /** The image with a pinned tag or a digest. `latest` or no tag is refused. */
+    image: string;
+    /** The port the sidecar serves on inside the app network. Given to the app as `_PORT`. */
+    port?: number;
+    /** Environment of the sidecar. Values are strings. */
+    env?: Record<string, string>;
+    /** Command override, as a list of arguments. */
+    command?: Array<string>;
+    /** The user the sidecar runs as, like `1000` or `1000:1000`. */
+    user?: string;
+    /** Volumes the sidecar mounts. */
+    volumes?: Array<IAppManifestSidecarVolume>;
+    /** Ports of the sidecar that must be reachable from outside, like the ingress of the app. */
+    ingress?: Array<IAppManifestIngress>;
+    /** Whether the app works at all without it. Default true. */
+    required?: boolean;
+    /** Only for an optional sidecar: whether it runs when nobody chose. Default false. */
+    enabledByDefault?: boolean;
+    /**
+     * Start it only after the app registered. For a sidecar that reads what the app writes at its
+     * boot, like a Samba config in a shared volume.
+     */
+    startAfterApp?: boolean;
+}
+
+/**
  * Where an app keeps the things it ships, relative to its working directory.
  *
  * Every entry is optional and every area has a default folder of the same name. Declaring one is
@@ -71,6 +141,50 @@ export interface IAppManifestPaths {
      * than being an error, because this folder is an output, not a delivery.
      */
     configuration?: string;
+    /**
+     * The documentation, markdown pages with `index.md` as the entry page. Default: `docs`.
+     *
+     * Not read at install like the folders above. The core reads it only when the page of the app
+     * shows it. A folder without `index.md` is no documentation, and no error either.
+     */
+    docs?: string;
+}
+
+/**
+ * One setting as a manifest declares it: the compact form of a herp field definition.
+ *
+ * Only what an author decides: the type, how it reads, whether it may stay empty, its default. The
+ * core fills in the rest (hid, bundle, name) when it reads the package at install, update and
+ * redeploy, and refuses a block it cannot use.
+ */
+export interface IAppSettingsFieldDefinition {
+    /**
+     * string, number, boolean, enumeration, date, document, block, multiple or secret. A secret is
+     * only for an app the core runs, never inside a multiple, and has no default. Its value lives
+     * in the core's secret store, and only the app itself reads it.
+     */
+    fieldType: string;
+    /** What the admin form shows. Defaults to the key. */
+    label?: string;
+    description?: string;
+    /** Settings are required unless they say otherwise, like every herp field. */
+    optional?: boolean;
+    defaultValue?: unknown;
+    /** The field type's own options (`min`/`max`, `format`, …). */
+    options?: Record<string, unknown>;
+    /** An enumeration's choices (key → label), or the definition of one item of a multiple. */
+    items?: Record<string, string> | IAppSettingsFieldDefinition;
+    /** The sub-settings of a document or block. */
+    fields?: Record<string, IAppSettingsFieldDefinition>;
+    /** A field widget hid (`FieldWidget.<hex>`) the admin form renders the setting with. */
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}
+
+/** The settings an app needs an administrator to decide; the values are kept by the core, never in this file. */
+export interface IAppManifestSettings {
+    /** The settings, by key. Keys are identifiers: a letter, then letters, digits or `_`. */
+    fields: Record<string, IAppSettingsFieldDefinition>;
 }
 
 /**
@@ -91,8 +205,8 @@ export interface IAppManifest {
     /** The bundle this app owns and installs into. */
     bundle: string;
     /**
-     * App identity. Authored today; will become optional and be minted by the core at first
-     * registration in a later H1 step.
+     * App identity. The app author writes it today. Later it may become optional, and the core
+     * would then mint it at the first registration.
      */
     hid: HerpId;
     /**
@@ -105,6 +219,14 @@ export interface IAppManifest {
     version: string;
     /** Permissions the app needs, each flagged required (default) or optional. */
     permissions?: Array<IAppManifestPermission>;
+    /**
+     * What every user gets on the content this app brings: permissions the first install adds to
+     * the default user role (DEFAULT_USER_ROLE_HID). Only `allow` entries on the app's own content
+     * are taken, `Content__<own bundle>` or one of its entities. The operator sees them in the
+     * install review and may switch the grant off there. An update grants nothing: what the role
+     * holds after the install is the operator's.
+     */
+    userRolePermissions?: Array<Omit<IPermission, "_hid">>;
     /** Where the shipped configuration, migrations and release notes live. */
     paths?: IAppManifestPaths;
     /**
@@ -115,11 +237,18 @@ export interface IAppManifest {
      * exactly the rule the folders follow.
      */
     icon?: string;
+    /**
+     * Path to the app's readme, relative to the working directory.
+     *
+     * Usually left out: a `README.md`, `Readme.md` or `readme.md` next to the manifest is found by
+     * convention. A declared readme that is missing fails like a declared icon.
+     */
+    readme?: string;
     /** Configurations delivered at install (unchanged wire shape). */
     configurations?: IAppInstallationData["configurations"];
     /**
-     * Ensure migrations the app ships. Hand-authored for now; generated from the app's
-     * config by the capture tool in a later step. Applied via MigrationService at install.
+     * Ensure migrations the app ships, written by hand. They are merged with the ones in the
+     * migrations folder. Applied via MigrationService at install.
      */
     migrations?: IAppInstallationData["migrations"];
     /**
@@ -130,7 +259,7 @@ export interface IAppManifest {
      * assembles its manifest programmatically should not have to write files to say something.
      */
     releases?: IAppInstallationData["releases"];
-    /** Declared outbound destinations. Declaration only — not enforced until H2. */
+    /** Declared outbound destinations. Only declared for now, not enforced yet. */
     egress?: Array<string>;
     /**
      * Ports the app needs reachable from outside the core's network. Asking, not taking: the
@@ -138,4 +267,26 @@ export interface IAppManifest {
      * on which interface.
      */
     ingress?: Array<IAppManifestIngress>;
+    /**
+     * Asks to act as the user the app works for: requests through the core's proxy and node calls
+     * carry a short-lived token with that user's data permissions — no administration, except
+     * through workflows the app starts, which run as the user. Shown in the install and update
+     * review; granted only by the operator.
+     */
+    actAsUser?: boolean;
+    /**
+     * Asks for a public api through herp Cloud: `<slug>.cloud.herp.app/<prefix>/…` reaches the app's
+     * own api. Asking, not taking: shown in the install and update review, granted by the operator,
+     * and only reachable while the instance's entitlement names the app.
+     */
+    publicApi?: IAppPublicApi;
+    /**
+     * The settings an administrator decides for this app. The schema travels with the package;
+     * the values are kept by the core and edited by administrators only.
+     */
+    settings?: IAppManifestSettings;
+    /** Named volumes of the app. The only storage a sidecar may mount. */
+    volumes?: Array<IAppManifestVolume>;
+    /** Helper containers the core runs next to the app, in the network of the app. */
+    sidecars?: Array<IAppManifestSidecar>;
 }

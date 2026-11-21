@@ -14,9 +14,9 @@ export function routeTranslations(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const languages = TranslationResolver.getInstance().getLanguages();
@@ -34,7 +34,7 @@ export function routeTranslations(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -61,7 +61,7 @@ export function routeTranslations(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {

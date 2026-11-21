@@ -4,6 +4,11 @@ import { useState } from 'react';
 import { SectionPortalProvider } from './SectionPortalContext';
 
 /**
+ * @file Local portal target for section header actions, so an embedded view
+ * shows its action buttons above itself and not in the host's header.
+ */
+
+/**
  * Local anchor for `SectionHeaderActions` portals.
  *
  * Components that render a runtime `<View>` (`LayoutView` inside
@@ -18,9 +23,6 @@ import { SectionPortalProvider } from './SectionPortalContext';
  * `SectionPortalContext` so child views portal into the element it
  * renders above them. Outside that wrapper nothing changes — top-level
  * `ViewSection` keeps using the host `SectionHeader`'s slot.
- *
- * See notes/BUG_BACKLOG.md "Embedded view action menus escape to the
- * host section header" for context.
  */
 export function ScopedSectionActions({
     children, anchorSx,
@@ -40,6 +42,8 @@ export function ScopedSectionActions({
                     flexWrap: 'wrap',
                     gap: 1,
                     minHeight: 40,
+                    // No actions portalled in: no empty 40px row above the embedded view.
+                    '&:empty': { minHeight: 0 },
                     ...(anchorSx ?? {}),
                 }}
             />

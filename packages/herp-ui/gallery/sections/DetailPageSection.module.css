@@ -1,0 +1,65 @@
+/**
+ * @file Styles of the detail page gallery section: a framed page with the main column and the
+ * activity rail side by side (the rail below on narrow panes), three auto-fitting section columns,
+ * the rail's width and the padding of its comment box and filters. Token-only and unlayered, like
+ * every gallery stylesheet.
+ */
+.page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    overflow: hidden;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.main {
+    display: flex;
+    flex: 999 1 560px;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    min-width: 0;
+    padding: var(--herp-space-3);
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--herp-space-2);
+    align-items: start;
+}
+
+.rail {
+    flex: 1 1 320px;
+    max-width: 360px;
+    min-height: 560px;
+}
+
+.railCollapsed {
+    flex: 0 0 auto;
+}
+
+.comment {
+    padding: var(--herp-space-1-5) var(--herp-space-2);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.filters {
+    padding: var(--herp-space-1-5) var(--herp-space-2) var(--herp-space-0-5);
+}
+
+.related {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--herp-space-2);
+    align-items: start;
+}
+
+.entry {
+    padding-top: var(--herp-space-0-5);
+}
+
+/* The reading order button at the end of the filter chips. */
+.sortButton {
+    margin-left: auto;
+}

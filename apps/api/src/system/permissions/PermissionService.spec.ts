@@ -31,11 +31,11 @@ describe("PermissionService tests", () => {
         const ps = PermissionService.getInstance();
 
         ps.register(ps.schema.build({
-           label: "Test Permission",
-           type: "allow",
-           schema: "Content",
-           fields: ["bundle", "entity"],
-           actions: ["all",  "read", "update", "delete", "create"] ,
+            label: "Test Permission",
+            type: "allow",
+            schema: "Content",
+            fields: ["bundle", "entity"],
+            actions: ["all",  "read", "update", "delete", "create"],
         }));
 
         expect(ps.getPermissions()).toHaveLength(1);
@@ -45,11 +45,11 @@ describe("PermissionService tests", () => {
         const ps = PermissionService.getInstance();
 
         ps.register(ps.schema.build({
-           label: "Test Permission",
-           type: "allow",
-           schema: "Content",
-           fields: ["field1", "field2"],
-           actions: ["all",  "read", "update", "delete", "create"] ,
+            label: "Test Permission",
+            type: "allow",
+            schema: "Content",
+            fields: ["field1", "field2"],
+            actions: ["all",  "read", "update", "delete", "create"],
         }));
 
         expect(ps.getPermissions()).toHaveLength(1);
@@ -59,7 +59,7 @@ describe("PermissionService tests", () => {
             type: "allow",
             schema: "Content",
             fields: ["field1", "field2"],
-            actions: ["all",  "read", "update", "delete", "create"] ,
+            actions: ["all",  "read", "update", "delete", "create"],
         }));
 
         expect(ps.getPermissions()).toHaveLength(1);

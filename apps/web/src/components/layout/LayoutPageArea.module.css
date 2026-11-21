@@ -1,0 +1,11 @@
+/**
+ * @file Styles of a portalled page area: its wrapping fieldset (which carries the host's disabled
+ * state into the portal) is reset so it adds no frame, spacing or minimum width of its own.
+ */
+
+.reset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+}

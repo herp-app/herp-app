@@ -2,11 +2,14 @@ import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../../serverconfig/index.js';
-import { appConfigDirectory } from '../package/appCredentials.js';
-import { portsToPublish } from './publishedPorts.js';
+import { appConfigDirectory } from './appCredentials.js';
+import { portsToPublish } from '../ingress/publishedPorts.js';
+import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
 import { DEFAULT_CONFIGURATION_PATH } from 'herp-types/app';
 import { mkdir } from 'fs/promises';
 import * as Path from 'path';
+import { appCandidateContainerName, appContainerName, withInstanceLabels } from './containerNames.js';
+import { removeOwnContainerByName } from './ownContainers.js';
 
 /**
  * @file Creating the container a managed app runs in — and the one an update runs as a candidate.
@@ -15,10 +18,36 @@ import * as Path from 'path';
  * network alias and config folder are all that one string), what it is told about where the core
  * is, the folder mounted into it, and which ports are published.
  *
+ * With `containerRuntime.namespace` the container name on the docker host carries the prefix of
+ * the instance (see `containerNames.ts`). The alias then stays the name the app answers to in the
+ * network, and the container carries the label of the instance. A container under the name that is
+ * not from this instance is not removed (see `ownContainers.ts`).
+ *
  * The one place a real container is created, so install, update, redeploy and the boot reconcile
  * reach it by the same road. The candidate is the deliberate exception — same image, temporary
  * name, no published port, because the container it may replace still holds it.
+ *
+ * What the sidecars add comes in as extras (see sidecars.ts): the env with their addresses, the
+ * network the app shares with them, and the named volumes of the app.
  */
+
+/** What the sidecars of an app add to its container. */
+export interface IAppContainerExtras {
+    /** More env, on top of what every managed container is told. */
+    env?: Record<string, string>;
+    /** The network of the app and its sidecars. */
+    extraNetworks?: ContainerSpec['extraNetworks'];
+    /** The named volumes the app mounts. */
+    volumes?: ContainerSpec['volumes'];
+}
+
+/** The extras as spec keys, without the empty ones. */
+function extrasOf(extras: IAppContainerExtras | undefined): Pick<ContainerSpec, 'extraNetworks' | 'volumes'> {
+    return {
+        ...(extras?.extraNetworks?.length ? { extraNetworks: extras.extraNetworks } : {}),
+        ...(extras?.volumes?.length ? { volumes: extras.volumes } : {}),
+    };
+}
 
 /**
  * The port a managed container serves on.
@@ -41,31 +70,37 @@ export const MANAGED_APP_PORT = 6100;
  *
  * @returns the container id the app runs under afterwards
  */
-export async function runContainer(service: AppService, app: App): Promise<string> {
+export async function runContainer(service: AppService, app: App, extras?: IAppContainerExtras): Promise<string> {
     const runtimeConfig = getContainerRuntimeConfig();
     const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
     const image = String(app.values.image ?? '');
     const alias = appAlias(app);
+    const name = appContainerName(alias);
     const port = Number(app.values.port ?? 6100);
 
     if (app.values.containerId) {
         await service.containerRuntime.remove(String(app.values.containerId)).catch(() => undefined);
     }
-    // Also by name: the id on the record and the container holding the alias can drift apart —
+    // Also by name: the id on the record and the container holding the name can drift apart —
     // a swallowed remove failure, a hand-created container, a cleared id after a failed swap.
-    // Whatever holds the name has to go, or the run below dies on a name conflict forever.
-    await service.containerRuntime.remove(alias).catch(() => undefined);
+    // Whatever holds the name has to go, or the run below dies on a name conflict forever. With a
+    // namespace only a container of this instance goes.
+    await removeOwnContainerByName(service.containerRuntime, name).catch(() => undefined);
 
     const configDir = appConfigDirectory(alias);
     await mkdir(configDir, { recursive: true });
 
     const info = await service.containerRuntime.run({
         image,
-        name: alias,
+        name,
         network: runtimeConfig.network,
-        env: containerEnvironment(alias, hostReachable),
+        // With a namespace the container name carries the prefix. The app still answers to its alias.
+        ...(name !== alias ? { aliases: [alias] } : {}),
+        ...withInstanceLabels(),
+        env: { ...containerEnvironment(alias, hostReachable), ...extras?.env },
         ports: portsToPublish(app, hostReachable, port),
         configMount: { hostPath: configDir, containerPath: await configMountPath(service, app) },
+        ...extrasOf(extras),
     });
 
     return info.containerId;
@@ -81,35 +116,37 @@ export async function runContainer(service: AppService, app: App): Promise<strin
  * container still holds it — and its temporary name keeps it out of the alias; the api it has
  * to reach, it reaches outbound, which is the same road the real container takes.
  */
-export async function runCandidate(service: AppService, app: App): Promise<string> {
+export async function runCandidate(service: AppService, app: App, extras?: IAppContainerExtras): Promise<string> {
     const runtimeConfig = getContainerRuntimeConfig();
     const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
     const alias = appAlias(app);
-    const candidateName = `${alias}-next`;
+    const name = appCandidateContainerName(alias);
 
     // A candidate a previous failed attempt left behind still holds the name.
-    await service.containerRuntime.remove(candidateName).catch(() => undefined);
+    await removeOwnContainerByName(service.containerRuntime, name).catch(() => undefined);
 
     const configDir = appConfigDirectory(alias);
     await mkdir(configDir, { recursive: true });
 
     const info = await service.containerRuntime.run({
         image: String(app.values.image ?? ''),
-        name: candidateName,
+        name,
         network: runtimeConfig.network,
-        env: containerEnvironment(alias, hostReachable),
+        ...withInstanceLabels(),
+        env: { ...containerEnvironment(alias, hostReachable), ...extras?.env },
         configMount: { hostPath: configDir, containerPath: await configMountPath(service, app) },
+        ...extrasOf(extras),
     });
     return info.containerId;
 }
 
 
 /**
- * The one name a managed app's container lives under.
+ * The one name a managed app's container lives under inside this herp instance.
  *
- * Assigned at add time and persisted as `alias`; the container name, its network alias
- * (`HERP_APP_HOST`), the recorded host and the config folder on this host all have to be
- * this same value — the record's host is what the core calls, and docker's DNS resolves the
+ * Assigned at add time and persisted as `alias`; the container name (with the prefix of the
+ * namespace when one is set), its network alias (`HERP_APP_HOST`), the recorded host and the
+ * config folder on this host all have to be this same value — the record's host is what the core calls, and docker's DNS resolves the
  * container *name*. Using the manifest's name for some of them, as the code once did, left a
  * app unreachable whenever the two differed. Falling back to the name covers records from
  * before the field existed, whose containers ran under the name.

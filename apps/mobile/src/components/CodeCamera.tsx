@@ -9,13 +9,14 @@ import { colors, font, radius, spacing } from "../theme/theme";
 import { Button } from "./Button";
 
 /**
- * @file Reusable camera code reader (follow-ups plan §4/§6): the camera permission flow (asked once,
- * re-read on foreground, a text hint when it is off — no link to the system settings), the
- * viewfinder, and a scanned guard so one code is reported once. `onCode` decides: an invalid code
- * shows a red badge for 2 s and scanning resumes; a skipped one (not the code wanted, e.g. another
- * code in view) shows a neutral hint briefly while scanning goes on at once; an accepted one keeps
- * the guard set until `paused` toggles or the camera remounts. A refused or skipped read may name its
- * own badge text (`ICodeRefusal`), e.g. why this code does not fit here. Used by the scan-to-connect
+ * @file Reusable camera code reader. It holds the camera permission flow, the viewfinder, and a
+ * scanned guard so one code is reported once. The permission is asked once and read again on
+ * foreground. When it is off, a text hint shows, with no link to the system settings.
+ * `onCode` decides what happens next. An invalid code shows a red badge for 2 s, then scanning
+ * resumes. A skipped code is not the one wanted, for example another code in view. It shows a
+ * neutral hint briefly and scanning goes on at once. An accepted code keeps the guard set until
+ * `paused` toggles or the camera remounts. A refused or skipped read may name its own badge text
+ * (`ICodeRefusal`), for example why this code does not fit here. Used by the scan-to-connect
  * screen, the settings, the code scan task (`ScannerOverlay`) and the home scan button
  * (`TriggerScanOverlay`).
  */

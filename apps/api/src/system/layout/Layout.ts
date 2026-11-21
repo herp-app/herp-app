@@ -1,9 +1,17 @@
 import type { ILayout as ILayoutBase, Hid } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
-import type { ILayoutRegion, ILayoutConfiguration as ILayoutConfigurationBase } from "herp-types";
+import type { IFieldWidget, ILayoutRegion, ILayoutSidebarRail, ILayoutConfiguration as ILayoutConfigurationBase, LabelPlacement } from "herp-types";
 import BaseCollection from "../fields/BaseCollection.js";
 import LayoutSchema from "./LayoutSchema.js";
+
+/**
+ * @file The layout document (`Layout`, a BaseCollection over the region tree and the sidebar rail) and the api-side
+ * layout configuration shape hosts (forms, displays, dashboards) carry in their `layouts` field.
+ */
+
+/** A placement's widget as the api holds it: a FieldWidget hid, or the populated widget. */
+type SlotWidgetValue = string | Hid<"FieldWidget"> | IFieldWidget | null;
 
 export interface ILayout extends IValues {
     type: "layout";
@@ -11,6 +19,8 @@ export interface ILayout extends IValues {
     name: string;
     label: string;
     root: ILayoutRegion;
+    /** The layout's sidebar rail (sections as slots); unset = no rail. */
+    sidebarRail?: ILayoutSidebarRail;
 }
 
 export interface ILayoutConfiguration extends OverrideKeys<ILayoutConfigurationBase, {
@@ -19,7 +29,10 @@ export interface ILayoutConfiguration extends OverrideKeys<ILayoutConfigurationB
     slots: Array<{
         slotId: string;
         element: string | Hid<"Layout">;
-        widget?: any;
+        widget?: SlotWidgetValue;
+        /** Read widget of the placement (display hosts render `displayWidget ?? widget`). */
+        displayWidget?: SlotWidgetValue;
+        labelPlacement?: LabelPlacement | null;
     }>
 }> {}
 

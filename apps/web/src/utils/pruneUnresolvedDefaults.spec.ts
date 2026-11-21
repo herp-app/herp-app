@@ -1,4 +1,5 @@
 import type { IField, IFieldExpressions, ISchema, IValues } from "herp-types";
+import { fieldTypeOf, toHid } from "herp-types";
 import pruneUnresolvedDefaults from "./pruneUnresolvedDefaults";
 
 /**
@@ -19,7 +20,7 @@ interface IFieldStub {
 }
 
 const makeField = (stub: IFieldStub): IField => ({
-    _hid: `Field__${stub.fieldType}.000000000000000000000000`,
+    _hid: toHid(fieldTypeOf(stub.fieldType), "000000000000000000000000"),
     type: "field",
     bundle: "Bundle.000000000000000000000000",
     name: "stub",

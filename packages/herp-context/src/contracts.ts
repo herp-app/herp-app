@@ -64,6 +64,20 @@ export const formValues = defineContext({
     description: 'The current values of the enclosing form.',
 });
 
+/** How the enclosing host presents its record (`PresentationMode` from herp-types):
+ *  displays publish `read`, forms `edit` or `create`. FE-only; layout visibility
+ *  (conditions, visibility groups) reads it as the `ctx_presentation` pseudo field.
+ *  Value shape `{ _hid: '', mode }`. */
+export const presentation = defineContext({
+    key: 'presentation',
+    availability: { hostScope: 'host' },
+    schemaSource: 'static',
+    valueSource: 'props',
+    side: 'fe',
+    synced: false,
+    description: 'How the enclosing host presents its record: read (display) | edit | create (form).',
+});
+
 /** A Document/Block field's own resolved sub-field values. Replaces the
  *  off-chain `field`-only resolver of the "Subfields as String" widget. */
 export const documentValues = defineContext({

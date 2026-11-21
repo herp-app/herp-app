@@ -1,0 +1,12 @@
+/**
+ * @file Styles of the table view's head: the actions column's title, kept for screen readers only
+ * (the designer's table board shows no text there).
+ */
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

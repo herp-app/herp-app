@@ -1,5 +1,12 @@
 import * as Path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dockerName } from '../apps/container/containerNames.js';
+
+/**
+ * @file What the core knows about its own boot and its own update before any service runs: where
+ * its package lies, whether this process is an update candidate, and the names of the two
+ * containers a core update starts.
+ */
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
@@ -32,3 +39,17 @@ export const CORE_CANDIDATE_CONTAINER = 'herp-core-next';
 
 /** The one-shot updater container's fixed name. */
 export const CORE_UPDATER_CONTAINER = 'herp-updater';
+
+/**
+ * The name of the candidate container on the docker host: the fixed name, with the prefix of
+ * `containerRuntime.namespace` when one is set. Two herp instances on one docker daemon would
+ * otherwise remove each other's candidate.
+ */
+export function coreCandidateContainerName(): string {
+    return dockerName(CORE_CANDIDATE_CONTAINER);
+}
+
+/** The name of the updater container on the docker host, with the prefix of the namespace. */
+export function coreUpdaterContainerName(): string {
+    return dockerName(CORE_UPDATER_CONTAINER);
+}

@@ -1,0 +1,44 @@
+/**
+ * @file Styles of the app layout's own parts: the brand block on the left of the app bar (logo, the
+ * hERP wordmark with the tenant switcher under it, a divider before the personas) and the line in the
+ * active persona's colour along the bottom edge of the app bar.
+ */
+
+.brand {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--herp-space-1);
+    align-items: center;
+}
+
+.logoLink {
+    display: flex;
+}
+
+.logoLink img {
+    height: var(--herp-size-logo-height);
+}
+
+.brandText {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.brandDivider {
+    flex-shrink: 0;
+    align-self: stretch;
+    width: 1px;
+    margin: var(--herp-space-2);
+    background-color: var(--herp-color-divider);
+}
+
+.personaLine {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background-color: var(--persona-color);
+}

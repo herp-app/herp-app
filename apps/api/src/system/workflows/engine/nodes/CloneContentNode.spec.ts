@@ -1,4 +1,5 @@
 import type { IWorkflowNode } from "herp-types";
+import { hidPattern } from "herp-types";
 import type { INodeExecuteArgs } from "../NodeType.js";
 import type { JobContext } from "../JobContext.js";
 import type Workflow from "../../Workflow.js";
@@ -198,14 +199,14 @@ describe("CloneContentNode", () => {
             const clonePositions = clone.positions ?? [];
             expect(clonePositions.map(p => p.label)).toEqual(["Shirt", "Cap"]);
             clonePositions.forEach((position, index) => {
-                expect(position._hid).toMatch(/^Item\.[0-9a-f]{24}$/);
+                expect(position._hid).toMatch(hidPattern("Item"));
                 expect(position._hid).not.toBe(sourcePositions[index]._hid);
             });
             expect(clone.address?.street).toBe("Main St 1");
-            expect(clone.address?._hid).toMatch(/^Address\.[0-9a-f]{24}$/);
+            expect(clone.address?._hid).toMatch(hidPattern("Address"));
             expect(clone.address?._hid).not.toBe(source.address?._hid);
             expect(clone.blocks?.[0]?.size?.width).toBe(10);
-            expect(clone.blocks?.[0]?._hid).toMatch(/^Item\.[0-9a-f]{24}$/);
+            expect(clone.blocks?.[0]?._hid).toMatch(hidPattern("Item"));
             expect(clone.blocks?.[0]?._hid).not.toBe(source.blocks?.[0]?._hid);
             // … and every reference to them inside the record follows (bindings key, plain value).
             const newFirst = clonePositions[0]._hid;
@@ -241,7 +242,7 @@ describe("CloneContentNode", () => {
             expect(clone.customer).toBe(customerHid);
             expect(clone.positions?.[0]?._hid).toBe(customerHid);
             // A real sub-record id is still regenerated.
-            expect(clone.positions?.[1]?._hid).toMatch(/^Item\.[0-9a-f]{24}$/);
+            expect(clone.positions?.[1]?._hid).toMatch(hidPattern("Item"));
             expect(clone.positions?.[1]?._hid).not.toBe(order.positions?.[1]?._hid);
         });
 

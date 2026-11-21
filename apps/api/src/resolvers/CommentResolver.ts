@@ -12,6 +12,12 @@ import User from "../system/user/User.js";
 import { viewerOf } from "../system/permissions/guardedEntities.js";
 import ContentResolver from "./ContentResolver.js";
 import ModulePermissionResolver from "./ModulePermissionResolver.js";
+import { typeOfHidOrType } from "herp-types";
+
+/**
+ * @file The comment resolver. It checks the permissions of the Comment module and lets only the
+ * author edit or delete a comment.
+ */
 
 /**
  * Comment permissions form their own hierarchy, mirroring Content (see
@@ -58,7 +64,7 @@ class CommentResolver extends ModulePermissionResolver<CommentAction> {
         const data: IComment[] = [];
         for (const comment of comments) {
             const parent = String(comment.parent ?? "");
-            if (!this.can(roles, parent, "read")) continue;
+            if (!this.can(roles, parent, "read")) { continue; }
             if (!readable.has(parent)) {
                 readable.set(parent, await this._parentReadable(roles, viewer, parent));
             }
@@ -158,7 +164,7 @@ class CommentResolver extends ModulePermissionResolver<CommentAction> {
             throw new PermissionError(PermissionService.getInstance().createPermission({
                 label: `Read the record ${parentHid} the comment belongs to`,
                 type: "allow",
-                schema: parentHid.split(".")[0],
+                schema: typeOfHidOrType(parentHid),
                 actions: ["read"],
             }));
         }

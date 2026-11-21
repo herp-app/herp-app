@@ -1,4 +1,5 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import {
     Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
     IconButton, Tooltip, Typography,
@@ -23,6 +24,11 @@ import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator } from './WidgetConfigurator';
 
 /**
+ * @file The widget chooser of a field settings panel, one per role (input or display). It shows the
+ * default widget of the field or a widget that is set only for this placement.
+ */
+
+/**
  * Unified widget chooser (one per role) for a field-settings panel. Replaces
  * the old split of `WidgetChooserButton` (default) + `PlacementWidgetChooserButton`
  * (override) with a single stateful control:
@@ -40,6 +46,12 @@ import { WidgetConfigurator } from './WidgetConfigurator';
  * Plugged into a Form via `overrides.componentByPath` for `defaultInputWidget`
  * / `defaultDisplayWidget`. The host wraps the form in `FieldEditContext` so
  * the chooser sees the outer field + the active placement.
+ *
+ * The placement key a chooser overrides follows its role: the input chooser
+ * always writes `widget`; the display chooser writes `widget` in the display
+ * designer and `displayWidget` (captioned "Read widget") when the context sets
+ * `displayOverrideKey: 'displayWidget'` — the form designer's read widget of a
+ * form placement, which display hosts render instead of `widget`.
  */
 
 interface FieldEditCtx {
@@ -65,22 +77,44 @@ interface FieldEditCtx {
      *  authorable types (e.g. a dynamic document schema's
      *  `allowedFieldTypes`); absent → all types offered. */
     fieldTypeFilter?: (type: IFieldTypeInformation, role: 'items' | 'structure') => boolean;
+    /** Placement key the DISPLAY chooser overrides: `widget` (default; the display
+     *  designer) or `displayWidget` (the form designer's read widget). The input
+     *  chooser always overrides `widget`. */
+    displayOverrideKey?: PlacementOverrideKey;
 }
+
+/** Placement keys a widget chooser can override. */
+export type PlacementOverrideKey = 'widget' | 'displayWidget';
 
 export const FieldEditContext = createContext<FieldEditCtx | null>(null);
 
 type Mode = 'input' | 'display';
 type WidgetValue = IFieldWidget | string | null | undefined;
 
-interface Props extends IFieldsInputWidgetProps<WidgetValue> {
+interface Props {
     mode: Mode;
+    /** Commits an edit of the field's DEFAULT widget (the form value of the
+     *  `defaultInputWidget` / `defaultDisplayWidget` setting it stands in for). */
+    onChange: (value: WidgetValue) => void;
+    onBlur?: (value: WidgetValue) => void;
+}
+
+/** The placement key a chooser of `mode` overrides (see FieldEditCtx.displayOverrideKey). */
+export function placementOverrideKey(mode: Mode, displayOverrideKey?: PlacementOverrideKey): PlacementOverrideKey {
+    return mode === 'display' ? (displayOverrideKey ?? 'widget') : 'widget';
+}
+
+/** Caption of a chooser: its role, or "Read widget" for a placement's read widget. */
+export function widgetChooserCaption(mode: Mode, overrideKey: PlacementOverrideKey): string {
+    if (overrideKey === 'displayWidget') return 'Read widget';
+    return mode === 'input' ? 'Input Widget' : 'Display Widget';
 }
 
 /** What the configurator modal is currently editing. */
 type EditTarget = { hidOverride: string | null | undefined; isDefault: boolean };
 
 function WidgetChooser(props: Props) {
-    const { value, onChange, onBlur, mode } = props;
+    const { onChange, onBlur, mode } = props;
     const t = useT();
     const ctx = useContext(FieldEditContext);
     const placer = useElementPlacerStateOptional<PlacedField>();
@@ -96,7 +130,8 @@ function WidgetChooser(props: Props) {
         () => (ctx?.placementId && placer ? placer.state.elements.find((e) => e.id === ctx.placementId) : undefined),
         [ctx?.placementId, placer],
     );
-    const overrideHid = placement?.widget;
+    const overrideKey = placementOverrideKey(mode, ctx?.displayOverrideKey);
+    const overrideHid = placement?.[overrideKey];
     const isOverridden = !!overrideHid;
     const canOverride = !!ctx?.placementId && !!placer;
 
@@ -108,7 +143,7 @@ function WidgetChooser(props: Props) {
 
     // Active widget TYPE label, matched from the field-type's widget catalogue.
     const fieldType = ctx?.field?.fieldType ?? '';
-    const typesFilter = fieldType ? JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${fieldType}` }) : '';
+    const typesFilter = fieldType ? JSON.stringify({ widgetType: mode, forFieldsOf: fieldTypeOf(fieldType) }) : '';
     const typesQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         typesFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(typesFilter)}` : undefined,
     );
@@ -128,7 +163,7 @@ function WidgetChooser(props: Props) {
     }
 
     const locked = mode === 'input' ? ctx.lockInputWidgets : ctx.lockDisplayWidgets;
-    const caption = mode === 'input' ? 'Input Widget' : 'Display Widget';
+    const caption = widgetChooserCaption(mode, overrideKey);
 
     if (locked) {
         return (
@@ -146,7 +181,8 @@ function WidgetChooser(props: Props) {
 
     const dispatchPlacement = (widgetHid: string | undefined) => {
         if (!ctx.placementId || !placer) return;
-        placer.dispatch({ type: 'PLACED_UPDATE', id: ctx.placementId, data: { widget: widgetHid } as Partial<PlacedField> });
+        const data: Partial<PlacedField> = { [overrideKey]: widgetHid };
+        placer.dispatch({ type: 'PLACED_UPDATE', id: ctx.placementId, data });
     };
 
     // Override this placement: seed a placement-only widget from the current
@@ -168,7 +204,7 @@ function WidgetChooser(props: Props) {
         if (!editTarget) return;
         if (editTarget.isDefault) {
             onChange(widget);
-            onBlur(widget);
+            onBlur?.(widget);
         } else {
             dispatchPlacement(widget && widget._hid ? String(widget._hid) : undefined);
         }
@@ -239,7 +275,7 @@ function WidgetChooser(props: Props) {
 
             <Modal
                 open={editTarget !== null}
-                label={mode === 'input' ? t('Input Widget') : t('Display Widget')}
+                label={t(caption)}
                 size={isLayoutCapableField ? 'fullscreen' : 'lg'}
                 onApply={() => setEditTarget(null)}
                 onClose={() => setEditTarget(null)}
@@ -266,12 +302,12 @@ function WidgetChooser(props: Props) {
 
 /** Stable component for `componentByPath` overrides — input-widget chooser. */
 export const InputWidgetChooser: React.ComponentType<IFieldsInputWidgetProps<WidgetValue>> = (props) => (
-    <WidgetChooser {...props} mode="input" />
+    <WidgetChooser mode="input" onChange={props.onChange} onBlur={props.onBlur} />
 );
 
 /** Stable component for `componentByPath` overrides — display-widget chooser. */
 export const DisplayWidgetChooser: React.ComponentType<IFieldsInputWidgetProps<WidgetValue>> = (props) => (
-    <WidgetChooser {...props} mode="display" />
+    <WidgetChooser mode="display" onChange={props.onChange} onBlur={props.onBlur} />
 );
 
 export default WidgetChooser;

@@ -1,5 +1,10 @@
-import type { Hid } from "./Hid.js";
+import type { Hid } from "./hid/index.js";
 import type { HerpId, IValues } from "./general.js";
+
+/**
+ * @file The asset contract: one stored file with its metadata, its blob handle in the store and its
+ * cached preview image.
+ */
 
 /**
  * Storage handle of an Asset's bytes. `key` is the content hash in the blob

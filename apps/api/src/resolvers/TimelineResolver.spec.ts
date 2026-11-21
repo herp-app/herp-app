@@ -13,9 +13,11 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 
 /**
- * @file Unit tests of TimelineResolver: the per-source permission filtering of the feed and the
- * designer preview, the gate on the timeline's target entity (config reads on read, create or
- * update; the feed on read), and the Timeline permission on config CRUD.
+ * @file Unit tests of TimelineResolver: the per-source permission filtering of the feed, of the
+ * count of its events and of the designer preview, the gate on the timeline's target entity (config reads on read, create or
+ * update; the feed on read), the Timeline permission on config CRUD, and what a designer update
+ * hands the service. A cleared count or description goes on as null, and any other cleared value
+ * is dropped. Without a body the service gets the stored timeline.
  */
 
 void ConfigurationGenerator;
@@ -135,6 +137,52 @@ describe("TimelineResolver", () => {
 
             expect(mock).not.toHaveBeenCalled();
             expect(result).toEqual(EMPTY_PAGE);
+        });
+    });
+
+    describe("count", () => {
+        const TIMELINE = "Timeline.6a16fadff77f06604de51400";
+        const bothSourcesConfig = storedTimeline({ sources: { versions: true, comments: true } });
+
+        it("counts only the sources the user may read", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig);
+            const user = userWith("Version__his__order", ["read"]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "countTimeline").mockResolvedValue(7);
+
+            const count = await TimelineResolver.getInstance().getTimelineCount({ user, timelineId: TIMELINE, parentHid: PARENT });
+
+            expect(count).toBe(7);
+            expect(mock.mock.calls[0][0]).toBe(PARENT);
+            const fetch = mock.mock.calls[0][1];
+            expect(fetch.versions).toBe(true);   // Version read granted + source enabled
+            expect(fetch.comments).toBe(false);  // Comment read missing
+            expect(fetch.plugins).toEqual([]);
+        });
+
+        it("counts 0 when the timeline config does not exist or no parent is given", async () => {
+            const user = userWith("Version__his__order", ["read"]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "countTimeline").mockResolvedValue(7);
+
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(undefined);
+            const missingConfig = await TimelineResolver.getInstance().getTimelineCount({ user, timelineId: "Timeline.missing", parentHid: PARENT });
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig);
+            const noParent = await TimelineResolver.getInstance().getTimelineCount({ user, timelineId: TIMELINE, parentHid: "" });
+
+            expect([missingConfig, noParent]).toEqual([0, 0]);
+            expect(mock).not.toHaveBeenCalled();
+        });
+
+        it("counts 0 for a user who may not read the timeline's target entity", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(
+                storedTimeline({ target: usersEntityHid(), sources: { versions: true, comments: true } }),
+            );
+            const user = userWith("Version__his__order", ["read"]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "countTimeline").mockResolvedValue(7);
+
+            const count = await TimelineResolver.getInstance().getTimelineCount({ user, timelineId: TIMELINE, parentHid: PARENT });
+
+            expect(mock).not.toHaveBeenCalled();
+            expect(count).toBe(0);
         });
     });
 
@@ -269,6 +317,39 @@ describe("TimelineResolver", () => {
             await expect(
                 TimelineResolver.getInstance().createTimeline({ type: "timeline" } as ITimeline, user),
             ).rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it("updateTimeline hands a cleared count or description on to the service as null, 0 and a count not sent as they are, and drops any other cleared value", async () => {
+            const stored = storedTimeline({
+                type: "timeline", name: "userTimeline", label: "Users", description: "Feed of a user", target: usersEntityHid(),
+                sources: { comments: true }, pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1,
+            });
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(stored);
+            const update = jest.spyOn(TimelineConfigService.getInstance(), "updateTimeline").mockResolvedValue(stored);
+            const designer = { pageSize: null, collapseThreshold: 0, collapseVisibleAfter: null, description: null, sources: null } as unknown as Partial<ITimeline>;
+
+            await TimelineResolver.getInstance().updateTimeline("Timeline.6a16fadff77f06604de51400", designer, userWith("Timeline", ["update"]));
+
+            const configuration = update.mock.calls[0][1] as unknown as Record<string, unknown>;
+            expect([configuration.pageSize, configuration.collapseThreshold, configuration.collapseVisibleBefore, configuration.collapseVisibleAfter]).toEqual([null, 0, 1, null]);
+            // The description's writer deletes a cleared one: it travels on as null.
+            expect(configuration.description).toBeNull();
+            // The sources' writer would keep a cleared value in the yml: the build drops it, and the service keeps the stored one.
+            expect("sources" in configuration).toBe(false);
+        });
+
+        it("updateTimeline without a body hands the service the stored timeline", async () => {
+            const stored = storedTimeline({ type: "timeline", name: "userTimeline", label: "Users", target: usersEntityHid(), pageSize: 20 });
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(stored);
+            const update = jest.spyOn(TimelineConfigService.getInstance(), "updateTimeline").mockResolvedValue(stored);
+
+            // A PUT without a body, or with a JSON null, reaches the resolver as undefined or null.
+            for (const body of [undefined, null]) {
+                await TimelineResolver.getInstance().updateTimeline("Timeline.6a16fadff77f06604de51400", body as unknown as Partial<ITimeline>, userWith("Timeline", ["update"]));
+            }
+
+            const pageSizes = update.mock.calls.map(([, configuration]) => (configuration as unknown as Record<string, unknown>).pageSize);
+            expect(pageSizes).toEqual([20, 20]);
         });
     });
 });

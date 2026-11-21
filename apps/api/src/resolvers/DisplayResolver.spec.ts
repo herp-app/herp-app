@@ -60,7 +60,7 @@ describe("Test DisplayResolver", () => {
         it("should get all Displays with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const displaysList = await DisplayResolver.getInstance().getDisplays({user});
-           expect(displaysList.length).toBeGreaterThan(0);
+            expect(displaysList.length).toBeGreaterThan(0);
         });
     
     
@@ -125,7 +125,7 @@ describe("Test DisplayResolver", () => {
     
             const createdDisplay = await DisplayResolver.getInstance().createDisplay(newDisplay, user);
             const populatedEntity = EntityService.getInstance().getEntityById(entity._hid);
-           expect(allReferenceValuesToString(omit(createdDisplay, ["_hid"]))).toEqual({
+            expect(allReferenceValuesToString(omit(createdDisplay, ["_hid"]))).toEqual({
                 ...newDisplay, 
                 bundle: bundle._hid.toString(), 
                 entity: JSON.parse(JSON.stringify(await populateByLevel({data: populatedEntity, exclude: [["bundle"]]})))
@@ -153,9 +153,9 @@ describe("Test DisplayResolver", () => {
     
             const createdDisplay = await DisplayResolver.getInstance().createDisplay(newDisplay, user);
     
-           expect(createdDisplay.name).toBe("my2");
-           expect(createdDisplay.label).toBe("My Display");
-           expect(createdDisplay.description).toBeUndefined();
+            expect(createdDisplay.name).toBe("my2");
+            expect(createdDisplay.label).toBe("My Display");
+            expect(createdDisplay.description).toBeUndefined();
         });
       
       
@@ -203,8 +203,8 @@ describe("Test DisplayResolver", () => {
 
             const updatedDisplay = await DisplayResolver.getInstance().updateDisplay(display._hid, newDisplay, user);
 
-           expect(updatedDisplay.name).toEqual("user_display");
-           expect(updatedDisplay.label).toEqual(newDisplay.label);
+            expect(updatedDisplay.name).toEqual("user_display");
+            expect(updatedDisplay.label).toEqual(newDisplay.label);
         });
 
 

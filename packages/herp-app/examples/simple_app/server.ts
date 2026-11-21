@@ -1,7 +1,7 @@
-import HerpApp from "../../src/HerpApp";
+import HerpApp from "../../src/index";
 
 /**
- * The smallest complete app. Everything it *is* — identity, version, permissions — and
+ * @file The smallest complete app. Everything it *is* — identity, version, permissions — and
  * everything it *ships* — the config folder next to this file — is declared in manifest.yml.
  * The code only says what the app does at runtime.
  */

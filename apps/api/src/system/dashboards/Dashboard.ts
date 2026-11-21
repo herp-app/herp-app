@@ -4,6 +4,8 @@ import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import DashboardSchema from "./DashboardSchema.js";
 
+/** @file The Dashboard configuration class: a saved layout with standalone elements, bound to no entity or record. */
+
 export interface IDashboard extends OverrideKeys<IDashboardBase, {
     bundle: string | Hid<"Bundle">;
     layouts?: LayoutField;
@@ -13,7 +15,7 @@ export interface IDashboard extends OverrideKeys<IDashboardBase, {
 /**
  * A saved Layout configuration hosting standalone layout elements
  * (text / display / view / embeddedLayout) without binding to any
- * entity or content record. See notes/DASHBOARD_DESIGNER_PLAN.md.
+ * entity or content record.
  */
 export default class Dashboard extends BaseCollection {
 

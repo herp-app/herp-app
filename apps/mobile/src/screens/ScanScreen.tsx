@@ -43,9 +43,9 @@ type ScanState =
     | { kind: "result"; target: IMobileConnectionTarget; outcome: Exclude<PairOutcome, { kind: "paired" }> };
 
 /**
- * Scan to connect (plan §4 "Scan"): the camera reads the browser's connection QR code, the code is
- * parsed with `parseMobileConnection` (`connectScanRead`), and the session client pairs (health
- * probe first, so the one-time token is never spent on an unreachable server).
+ * Scan to connect. The camera reads the browser's connection QR code, the code is parsed with
+ * `parseMobileConnection` (`connectScanRead`), and the session client pairs. The client runs a
+ * health probe first, so the one-time token is never spent on an unreachable server.
  */
 export function ScanScreen() {
     const { pair, notice } = useSession();

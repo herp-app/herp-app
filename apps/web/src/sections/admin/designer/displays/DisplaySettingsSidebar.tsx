@@ -1,4 +1,4 @@
-import type { FieldDesignMode, ISchema, IValues } from 'herp-types';
+import type { ISchema, IValues, LabelPlacement } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
@@ -12,16 +12,31 @@ import { ActionsList } from '../views/viewSidebar/ActionsList';
 import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
 
 /**
- * Display-level metadata editor — mirrors `FormSettingsSidebar`. Edits
+ * @file Display-level metadata editor — mirrors `FormSettingsSidebar`. Edits
  * are routed up to `DisplayDesignerInner` and merged into the `display`
  * prop fed to `DisplaySync`, which owns the single `display:update`
- * push channel for this hid.
+ * push channel for this hid. Besides label/name/bundle/description it edits
+ * the display's presentation default (`defaultLabelPlacement`) and the
+ * opt-in `hideEmptyFields`.
  */
 
-const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description', 'defaultFieldDesign'] as const;
+const ALLOWED_FIELDS = [
+    'label', 'name', 'bundle', 'description',
+    'defaultLabelPlacement', 'hideEmptyFields',
+] as const;
+
+/** The display metadata this sidebar edits (loaded values merged with pending edits). */
+export interface DisplayMetadata {
+    label?: string;
+    name?: string;
+    bundle?: string;
+    description?: string;
+    defaultLabelPlacement?: LabelPlacement;
+    hideEmptyFields?: boolean;
+}
 
 export interface DisplaySettingsSidebarProps {
-    metadata: { label?: string; name?: string; bundle?: string; description?: string; defaultFieldDesign?: FieldDesignMode };
+    metadata: DisplayMetadata;
     onMetadataChange: (next: IValues) => void;
     /** Display hid (used to locate the display's nav menu for created actions). */
     displayHid: string;

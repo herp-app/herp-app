@@ -85,7 +85,7 @@ export class WhileNode extends WorkflowNodeType {
             const childContext = context.createChildContext({ containerId: node.id, loop: { index }, vars });
             const { matched, inspected } = evaluateConditions(conditions, childContext);
             traceInputs[String(index)] = inspected;
-            if (!matched) break;
+            if (!matched) { break; }
             if (index >= maxIterations) {
                 throw new Error(`While node exceeded the iteration limit of ${maxIterations} — conditions `
                     + `still match; refusing to continue (no silent cap)`);

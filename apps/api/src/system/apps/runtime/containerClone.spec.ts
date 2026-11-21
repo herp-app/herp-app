@@ -1,6 +1,11 @@
 import type Docker from 'dockerode';
 import { deriveCreateOptions, deriveNetworkAttachments } from './containerClone.js';
 
+/**
+ * @file Tests how the options of a new container are taken from an inspected one: what is copied,
+ * what is left out, which labels it gets, and how its networks are attached again.
+ */
+
 /** A multi-network inspect answer: the core's real shape — DB net + app-proxy net (herp-api). */
 const multiNetworkInspect = (): Docker.ContainerInspectInfo => ({
     Id: 'abcdef123456abcdef123456',
@@ -60,6 +65,34 @@ describe('deriveCreateOptions', () => {
         expect(options.ExposedPorts).toBeUndefined();
         expect(options.HostConfig?.PortBindings).toBeUndefined();
         expect(options.NetworkingConfig?.EndpointsConfig?.herp?.Aliases).toEqual(['herp-core-next']);
+    });
+
+    // The candidate and the updater of a core update carry the label of the herp instance
+    // (containerRuntime.namespace). The compose labels of the source still stay with the source.
+    it('a sibling carries the labels it is given, and none of the source', () => {
+        const options = deriveCreateOptions(inspectInfo(), {
+            image: 'herpapp/herp-app:latest',
+            name: 'acme-herp-core-next',
+            labels: { 'herp.instance': 'acme' },
+        });
+
+        expect(options.Labels).toEqual({ 'herp.instance': 'acme' });
+    });
+
+    it('a sibling with an empty set of labels gets no labels at all', () => {
+        const options = deriveCreateOptions(inspectInfo(), { image: 'img', name: 'herp-core-next', labels: {} });
+
+        expect(options.Labels).toBeUndefined();
+    });
+
+    it('labels that are given go on top of the labels an identity-assuming clone takes over', () => {
+        const options = deriveCreateOptions(inspectInfo(), {
+            image: 'img', name: 'herp-app', assumeIdentity: true, labels: { 'herp.instance': 'acme' },
+        });
+
+        expect(options.Labels).toEqual({
+            'com.docker.compose.project': 'herp', 'com.docker.compose.service': 'app', 'herp.instance': 'acme',
+        });
     });
 
     it('an override wins over the source env entry with the same key', () => {

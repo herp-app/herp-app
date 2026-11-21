@@ -1,0 +1,23 @@
+# Where the sender wants answers to go (the Reply-To header) when that is not the From address — a
+# shop system that sends in a customer's name, a mailing list. Reply answers these addresses instead
+# of the sender. Empty when the mail has no Reply-To.
+---
+_hid: Field__multiple.6ae9e940e1b029567866b342
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailReplyTo
+label: Reply to
+description: The addresses the sender asks replies to go to (the Reply-To header)
+optional: true
+items: Field__string.6ae9e941e1e97540ce669c9b
+defaultValue: []
+
+---
+_hid: Field__string.6ae9e941e1e97540ce669c9b
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailReplyToAddress
+label: Address
+optional: false

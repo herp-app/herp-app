@@ -127,7 +127,7 @@ class ContextService {
             const count = query.find(contextsRaw).count();
 
             const byHid = new Map<string, ContextDocument>();
-            for (const c of allContexts) byHid.set(c.name, c);
+            for (const c of allContexts) { byHid.set(c.name, c); }
 
             const sorted = query.find<IContext>(contextsRaw)
                 .sort(queryParams.sort)
@@ -138,9 +138,9 @@ class ContextService {
             const data: ContextDocument[] = [];
             for (const raw of sorted) {
                 const hid = (raw as IContext)._hid;
-                if (!hid) continue;
+                if (!hid) { continue; }
                 const c = byHid.get(String(hid));
-                if (c) data.push(c);
+                if (c) { data.push(c); }
             }
 
             return {

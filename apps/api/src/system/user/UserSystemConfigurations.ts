@@ -1,5 +1,11 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file The system configurations of users and roles: the user entity and its fields (the user
+ * type among them: human, app, technical, as tags whose colours come from the type items), forms,
+ * views and menus.
+ */
+
 
 
 export default function userSystemConfiguration() {
@@ -132,9 +138,13 @@ export default function userSystemConfiguration() {
             name: "userTypeItem",
             fieldType: "enumeration",
             label: "User Type",
+            // The tags widgets colour each type by its item.
             items: {
-                human: "Human",
-                app: "App",
+                human: { label: "Human", color: "primary" },
+                app: { label: "App", color: "amber" },
+                // A user for a machine, e.g. the api key holder of a shop server: gets user tokens
+                // like a person, but is not counted as a billable user.
+                technical: { label: "Technical", color: "grey" },
             },
         },
         protectedFields: [],
@@ -171,10 +181,6 @@ export default function userSystemConfiguration() {
             widgetType: "FieldWidgetType.61ee701cab7c017edfedf4b3",
             configuration: {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b1",
-                colors: {
-                    human: "#2E8BC4",
-                    app: "#C46A2E",
-                },
             },
         },
         protectedFields: [],
@@ -193,10 +199,6 @@ export default function userSystemConfiguration() {
             configuration: {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b2",
                 displayLabel: "disable",
-                colors: {
-                    human: "#2E8BC4",
-                    app: "#C46A2E",
-                },
             },
         },
         protectedFields: [],
@@ -365,41 +367,49 @@ export default function userSystemConfiguration() {
                         // avatar field
                         {
                             element: { field: { fieldReference: "Field__asset.627a11e389e02ee60d83c5ef" } },
+                            _hid: "Item.6aff1490d2d385bf7ccb17b7",
                             slotId: "middle"
                         },
                         // real name field
                         {
                             element: { field: { fieldReference: "Field__string.613731682a4f572e33758d22" } },
+                            _hid: "Item.6aff1490865668155e4febbd",
                             slotId: "middle"
                         },
                         // username field
                         {
                             element: { field: { fieldReference: "Field__string.61372d863a3ab42bcec801a5" } },
+                            _hid: "Item.6aff1490632d77e832027865",
                             slotId: "middle"
                         },
                         // email field
                         {
                             element: { field: { fieldReference: "Field__string.607440215a461512f98b1a3c" } },
+                            _hid: "Item.6aff14915401d5f620026781",
                             slotId: "middle"
                         },
                         // email password
                         {
                             element: { field: { fieldReference: "Field__password.60744519c1ee1614c73199e6" } },
+                            _hid: "Item.6aff1491a58726b62903ed6f",
                             slotId: "middle"
                         },
                         // language
                         {
                             element: { field: { fieldReference: "Field__enumeration.60744674d910fa1620a17eb7" } },
+                            _hid: "Item.6aff14911132811445ecf455",
                             slotId: "middle"
                         },
                         // userType
                         {
                             element: { field: { fieldReference: "Field__multiple.69efd80100000000000000a2" } },
+                            _hid: "Item.6aff14913ea73e7613e429d9",
                             slotId: "middle"
                         },
                         // roles
                         {
                             element: { field: { fieldReference: "Field__multiple.607445fcb2cf1a15b3ca6daa" } },
+                            _hid: "Item.6aff149120f7fa7e083ce25a",
                             slotId: "middle"
                         },
                     ]
@@ -433,31 +443,37 @@ export default function userSystemConfiguration() {
                         // avatar field
                         {
                             element: { field: { fieldReference: "Field__asset.627a11e389e02ee60d83c5ef" } },
+                            _hid: "Item.6aff1492b2f141f6cc284595",
                             slotId: "middle"
                         },
                         // real name field
                         {
                             element: { field: { fieldReference: "Field__string.613731682a4f572e33758d22" } },
+                            _hid: "Item.6aff1492f281b4ffc79308c4",
                             slotId: "middle"
                         },
                         // username field
                         {
                             element: { field: { fieldReference: "Field__string.61372d863a3ab42bcec801a5" } },
+                            _hid: "Item.6aff1492b7a0a79b0ad689bd",
                             slotId: "middle"
                         },
                         // email field
                         {
                             element: { field: { fieldReference: "Field__string.607440215a461512f98b1a3c" } },
+                            _hid: "Item.6aff1492d2a4d65ffb967399",
                             slotId: "middle"
                         },
                         // password field
                         {
                             element: { field: { fieldReference: "Field__password.60744519c1ee1614c73199e6" } },
+                            _hid: "Item.6aff1492dd8c775182ad7c28",
                             slotId: "middle"
                         },
                         // language
                         {
                             element: { field: { fieldReference: "Field__enumeration.60744674d910fa1620a17eb7" } },
+                            _hid: "Item.6aff149354ca68b5b945a267",
                             slotId: "middle"
                         },
                     ]

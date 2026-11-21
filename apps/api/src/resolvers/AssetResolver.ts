@@ -97,7 +97,7 @@ class AssetResolver {
         PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, { assetType: args.assetType, filename });
 
         const assetType = this._requireAssetType(args.assetType);
-        if (meta) this._validateMeta(assetType, meta);
+        if (meta) { this._validateMeta(assetType, meta); }
 
         const blob = await AssetService.getInstance().storeBlob(assetType, filename, mimeType, data);
 
@@ -208,19 +208,19 @@ class AssetResolver {
         const preview = asset.preview as { key?: string; mimeType?: string } | null | undefined;
         if (preview?.key) {
             const stream = await ThumbnailService.getInstance().getStream(preview.key);
-            if (stream) return { stream, mimeType: preview.mimeType ?? "image/png", key: preview.key };
+            if (stream) { return { stream, mimeType: preview.mimeType ?? "image/png", key: preview.key }; }
         }
 
         const cached = await ThumbnailService.getInstance().findByHid(args.id);
         if (cached) {
             const stream = await ThumbnailService.getInstance().getStream(cached.key);
-            if (stream) return { stream, mimeType: cached.mimeType, key: cached.key };
+            if (stream) { return { stream, mimeType: cached.mimeType, key: cached.key }; }
         }
 
         const generated = await this._generateThumbnail(args.id, asset.blob as IAssetBlob | undefined);
         if (generated) {
             const stream = await ThumbnailService.getInstance().getStream(generated.key);
-            if (stream) return { stream, mimeType: generated.mimeType, key: generated.key };
+            if (stream) { return { stream, mimeType: generated.mimeType, key: generated.key }; }
         }
 
         return undefined;
@@ -256,7 +256,7 @@ class AssetResolver {
     private _releaseGenerationSlot(): void {
         this._generationSlotsInUse--;
         const next = this._generationQueue.shift();
-        if (next) next();
+        if (next) { next(); }
     }
 
     private _generateThumbnail(assetHid: string, blob: IAssetBlob | undefined): Promise<{ key: string; mimeType: string } | undefined> {
@@ -265,14 +265,14 @@ class AssetResolver {
         }
 
         const inFlight = this._generating.get(assetHid);
-        if (inFlight) return inFlight;
+        if (inFlight) { return inFlight; }
 
         const generation = (async () => {
             await this._acquireGenerationSlot();
             try {
                 const source = await this._readBlob(blob.key);
                 const thumbnail = await ThumbnailGenerator.getInstance().generate(source, blob.mimeType, assetHid);
-                if (!thumbnail) return undefined;
+                if (!thumbnail) { return undefined; }
                 return await ThumbnailService.getInstance().put(assetHid, thumbnail.mimeType, Readable.from(thumbnail.buffer));
             } finally {
                 this._releaseGenerationSlot();
@@ -431,13 +431,13 @@ class AssetResolver {
      */
     private _validateMeta(assetType: AssetType, meta: IValues): void {
         const fields = assetType.values.fields as Record<string, unknown> | undefined;
-        if (!fields || Object.keys(fields).length === 0) return;
+        if (!fields || Object.keys(fields).length === 0) { return; }
 
         const schema = new Schema("AssetMeta");
         for (const [name, definition] of Object.entries(fields)) {
             if (typeof definition === "string") {
                 const field = FieldService.getInstance().getFieldById(definition);
-                if (field) schema.setField(name, field);
+                if (field) { schema.setField(name, field); }
             } else if (definition && typeof definition === "object") {
                 schema.setField(name, getFieldInstance(definition as IField) as unknown as Field);
             }

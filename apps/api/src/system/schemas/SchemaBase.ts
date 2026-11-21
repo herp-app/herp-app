@@ -8,6 +8,12 @@ import ValidationError from "./ValidationError.js";
 import { isLabelTemplate, LABEL_FIELD_TEMPLATE } from "../labels/referenceLabelTemplate.js";
 
 /**
+ * @file The base class of Schema and SchemaStarter: the fields of a schema, its path, protections
+ * and a plain build that hands each field its own value and its stored value. A value is found by
+ * an own key only, so data with a key named "hasOwnProperty" builds like any other data.
+ */
+
+/**
  *The general schema behavior and base class for the other two schema classes
  *
  * @export
@@ -48,7 +54,7 @@ export default abstract class SchemaBase {
 
     /** The declared template, else the `label` field when the schema has one. */
     public getReferenceLabel(): string | undefined {
-        if (this._referenceLabel) return this._referenceLabel;
+        if (this._referenceLabel) { return this._referenceLabel; }
         return this._fields.label ? LABEL_FIELD_TEMPLATE : undefined;
     }
 
@@ -94,8 +100,8 @@ export default abstract class SchemaBase {
     build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): BaseCollection {
         const validationMode: ValidationMode = 
             options?.validationMode ? options.validationMode : 
-            data && dataBeforeUpdate ? ValidationMode.update : 
-            ValidationMode.create;
+                data && dataBeforeUpdate ? ValidationMode.update : 
+                    ValidationMode.create;
 
         // check for non existing fields
         if (options?.strict) {
@@ -104,19 +110,20 @@ export default abstract class SchemaBase {
                 throw new ValidationError({
                     path: [notIncludedFields[0]],
                     message: "This field is not valid",
-                })
+                });
             }
         }
         
         let output: IValues = {};
 
-        // validate fields by schema
+        // validate fields by schema. Own keys are checked with Object.prototype.hasOwnProperty.call,
+        // because the data can hold a key named "hasOwnProperty" itself.
         for (const [fieldName, field] of Object.entries(this._fields)) {
             try {
                 const val =  field.validate(
                     {...options, validationMode},
-                    data && data.hasOwnProperty(fieldName) ? data[fieldName]  : undefined, 
-                    dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
+                    data && Object.prototype.hasOwnProperty.call(data, fieldName) ? data[fieldName]  : undefined, 
+                    dataBeforeUpdate && Object.prototype.hasOwnProperty.call(dataBeforeUpdate, fieldName) ? dataBeforeUpdate[fieldName] : undefined,
                 );
                 if (val !== undefined) {
                     output[fieldName] = val;

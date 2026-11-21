@@ -1,0 +1,24 @@
+/**
+ * @file Styles of the FieldDisplayLabel branches: the label above a value in the herp-ui label
+ * style and the inline "Label: value". A value is never framed in a box.
+ */
+
+/* The label above a value, in the label style of the herp-ui fields (muted, weight 500). */
+.aboveLabel {
+    color: var(--herp-color-text-muted);
+    font-size: var(--herp-text-label-size);
+    line-height: var(--herp-text-label-line-height);
+    font-weight: var(--herp-text-label-weight);
+    letter-spacing: var(--herp-text-label-letter-spacing);
+}
+
+.above {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+}
+
+/* "Label: value" in one line: the label in the strong weight of the surrounding text. */
+.inlineLabel {
+    font-weight: var(--herp-text-body-strong-weight);
+}

@@ -45,18 +45,18 @@ export async function writeWithCounters<T>(
                 source: "server",
                 category: "data",
             });
-            if (attempt >= MAX_ATTEMPTS) throw error;
+            if (attempt >= MAX_ATTEMPTS) { throw error; }
         }
     }
 }
 
 /** The fields of a unique refusal that hold a counter-drawn value, with their counters. */
 function takenCounterFields(error: unknown, prepared: PreparedFieldValues): Array<{ field: string; names: Array<string> }> {
-    if (!(error instanceof UniqueViolationError) || error.fields.length === 0) return [];
+    if (!(error instanceof UniqueViolationError) || error.fields.length === 0) { return []; }
     const taken: Array<{ field: string; names: Array<string> }> = [];
     for (const [path, result] of prepared) {
         const draws = (result as Partial<IPreparedCounters> | undefined)?.counterDraws;
-        if (!Array.isArray(draws) || draws.length === 0) continue;
+        if (!Array.isArray(draws) || draws.length === 0) { continue; }
         const field = path.split("/").join(".");
         if (error.fields.includes(field)) {
             taken.push({ field, names: draws.map((draw) => draw.name) });

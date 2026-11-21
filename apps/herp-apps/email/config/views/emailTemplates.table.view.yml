@@ -1,0 +1,22 @@
+_hid: View.6adbdc5149d406ab879b30ee
+type: view
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: emailTemplates
+label: E-Mail Templates
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6adbdc4e2377b3537008e8e8
+      - sortable: true
+        field: Field__string.6adbdc4e8a826ee78f98dba5
+      - sortable: true
+        field: Field__string.6adbdc4e70f69b6c682e3608
+      - sortable: true
+        field: Field__boolean.6adbdc4e7b2de0c6cf911882
+    rowActions:
+      - Menu.6adbdc55979d30378fe43474
+      - Menu.6adbdc56aa58fe4135600d8e
+entity: Entity.6adbdc450a13074f246b8718
+actions:
+  - Menu.6adbdc5557baa3726a02f02e

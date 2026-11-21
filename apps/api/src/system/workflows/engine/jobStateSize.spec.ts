@@ -84,23 +84,23 @@ describe("jobStateSize", () => {
 
         it("marks large values without room to show anything and summarizes beyond the listed ones", () => {
             const record: Record<string, unknown> = {};
-            for (let index = 0; index < 30; index++) record[`field${index}`] = "w".repeat(10 * KB);
+            for (let index = 0; index < 30; index++) { record[`field${index}`] = "w".repeat(10 * KB); }
             const { value, size } = shrinkRecord(record, 2 * KB);
 
             const listed = Object.keys(value).filter(key => key !== OMITTED_KEY);
             expect(listed).toHaveLength(20);
             // A share too small to show anything gives a marker; what the markers leave is shared.
             expect(value.field0).toBe("[omitted: string, 10.0 KB]");
-            for (const key of listed) expect(value[key]).toMatch(/^\[omitted: string, 10\.0 KB\]$|… \[truncated: string of 10\.0 KB\]$/);
+            for (const key of listed) { expect(value[key]).toMatch(/^\[omitted: string, 10\.0 KB\]$|… \[truncated: string of 10\.0 KB\]$/); }
             expect(value[OMITTED_KEY]).toMatch(/^10 more fields, 100\.\d KB$/);
             expect(size).toBeLessThanOrEqual(2 * KB);
         });
 
         it("never replaces values smaller than their marker", () => {
             const record: Record<string, unknown> = { large: "v".repeat(100 * KB) };
-            for (let index = 0; index < 10; index++) record[`id${index}`] = `#${index}`;
+            for (let index = 0; index < 10; index++) { record[`id${index}`] = `#${index}`; }
             const { value } = shrinkRecord(record, 0);
-            for (let index = 0; index < 10; index++) expect(value[`id${index}`]).toBe(`#${index}`);
+            for (let index = 0; index < 10; index++) { expect(value[`id${index}`]).toBe(`#${index}`); }
             expect(value.large).toMatch(/^\[omitted: string/);
         });
     });
@@ -120,7 +120,7 @@ describe("jobStateSize", () => {
             const budget = TraceSnapshotBudget.forRuns([]);
             const snapshots = Math.ceil(TRACE_JOB_BUDGET_BYTES / TRACE_SNAPSHOT_MAX_BYTES) + 2;
             let last: Record<string, unknown> = {};
-            for (let index = 0; index < snapshots; index++) last = budget.snapshot({ payload: "x".repeat(200 * KB) });
+            for (let index = 0; index < snapshots; index++) { last = budget.snapshot({ payload: "x".repeat(200 * KB) }); }
 
             expect(budget.spent).toBeLessThanOrEqual(TRACE_JOB_BUDGET_BYTES);
             expect(last).toEqual({ [OMITTED_KEY]: "trace snapshot budget of this job (4.0 MB) is used up" });
@@ -151,7 +151,7 @@ describe("jobStateSize", () => {
             const budget = TraceSnapshotBudget.forRuns([]);
             const messages = Math.ceil(TRACE_JOB_BUDGET_BYTES / TRACE_SNAPSHOT_MAX_BYTES) + 2;
             let last = "";
-            for (let index = 0; index < messages; index++) last = budget.logMessage("x".repeat(200 * KB));
+            for (let index = 0; index < messages; index++) { last = budget.logMessage("x".repeat(200 * KB)); }
 
             expect(bsonSize(last)).toBeLessThanOrEqual(TRACE_LOG_EXHAUSTED_BYTES);
             expect(last).toMatch(/^x+… \[truncated: string of 200\.0 KB\]$/);

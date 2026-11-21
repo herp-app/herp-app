@@ -11,7 +11,13 @@ import FormService from "../system/forms/FormService.js";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
 import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
+import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
 
+/**
+ * @file Specs of ViewResolver: reading, creating and updating views with their permissions. A view
+ * read also caches the dynamic filter entries of its entity, and that cache is keyed by the bundle
+ * name, never by the bundle hid the view config carries.
+ */
 
 describe("Test ViewResolver", () => {
 
@@ -58,7 +64,7 @@ describe("Test ViewResolver", () => {
         it("should get all Views with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const viewsList = await ViewResolver.getInstance().getViews({user});
-           expect(viewsList.length).toBeGreaterThan(0);
+            expect(viewsList.length).toBeGreaterThan(0);
         });
     
     
@@ -106,6 +112,17 @@ describe("Test ViewResolver", () => {
         });
 
 
+        it("caches the dynamic filter entries under the bundle name, not the bundle hid of the view's entity", async () => {
+            const aggregate = test.spy(DynamicFilterSchemaService.getInstance(), "getAggregateEntries");
+            const admin = test.createUser(ContentGenerator.users.user());
+
+            await ViewResolver.getInstance().getViewById(view._hid.toString(), admin);
+
+            // The user table sits on system/users, its config names the bundle by hid.
+            expect(aggregate).toHaveBeenCalledWith("system", "users");
+        });
+
+
         it("should not get a not existing View", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const fetchedView = await ViewResolver.getInstance().getViewById("View.5e464570b8bb5fe826741c97", user);
@@ -131,8 +148,8 @@ describe("Test ViewResolver", () => {
             const createdView = await ViewResolver.getInstance().createView(newView, user);
     
             expect(createdView).toBeDefined();
-           expect(createdView.entity).toHaveProperty("fields");
-           expect(createdView.name).toEqual("my");
+            expect(createdView.entity).toHaveProperty("fields");
+            expect(createdView.name).toEqual("my");
         });
 
 
@@ -156,9 +173,9 @@ describe("Test ViewResolver", () => {
     
             const createdView = await ViewResolver.getInstance().createView(newView, user);
     
-           expect(createdView.name).toBe("my2");
-           expect(createdView.label).toBe("My View");
-           expect(createdView.description).toBeUndefined();
+            expect(createdView.name).toBe("my2");
+            expect(createdView.label).toBe("My View");
+            expect(createdView.description).toBeUndefined();
         });
       
       

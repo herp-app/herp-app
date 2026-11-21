@@ -30,7 +30,7 @@ export const MAX_LOOP_ITERATIONS_PER_JOB = 10_000;
 /** The effective iteration limit of a loop container: the configured
  *  `maxIterations` (default 100), hard-capped at 1000. The cap bounds the
  *  CONFIGURABLE limit — exceeding the effective limit at runtime is always a
- *  loud failure, never a silent truncation (plan decision: hard limits). */
+ *  loud failure, never a silent truncation. */
 export function effectiveMaxIterations(config: Record<string, unknown>): number {
     const configured = typeof config.maxIterations === "number" && Number.isFinite(config.maxIterations)
         ? Math.floor(config.maxIterations)

@@ -1,6 +1,10 @@
 import type { IApp } from '../system/apps/model/App.js';
+import type App from '../system/apps/model/App.js';
 import LabelService from "../system/labels/LabelService.js";
-import type { IAppPublishedPort } from 'herp-types';
+import type { IAppCapabilities, IAppDocs, IAppLogLine, IAppOwnSettings, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
+import type { IAppLogsQuery } from '../system/apps/container/containerControl.js';
+import type { IAppSettingsViewData } from '../system/apps/settings/AppSettingsService.js';
+import type { RequestCredential } from '../system/user/UserService.js';
 import type { ISchema } from '../system/schemas/ISchema.js';
 import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
 import type { IFilter } from '../system/filters/Filter.js';
@@ -8,13 +12,28 @@ import PermissionService from '../system/permissions/PermissionService.js';
 import User from '../system/user/User.js';
 import _ from 'lodash';
 import AppSchema from '../system/apps/model/AppSchema.js';
-import AppService from '../system/apps/AppService.js';
+import AppService, { type IAppInstallOptions } from '../system/apps/AppService.js';
 import FilterService from '../system/filters/FilterService.js';
 import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
 import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
-import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
-import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
+import type { AppInstallDocument } from '../system/apps/live/AppInstallDocument.js';
+import AppInstallDocumentService from '../system/apps/live/AppInstallDocument.js';
+import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
+import UserService from '../system/user/UserService.js';
+import { appUserEmail } from '../system/apps/model/appUser.js';
+
+/**
+ * @file Resolver of apps: lists and reads installed apps and their readme and documentation,
+ * registers, installs (with the choice of optional sidecars), updates and removes them, and steers
+ * their managed containers, ports, sidecar choices and tasks, behind the app permissions. What a
+ * user reads, its `_label` included, goes through the user's read mask. The app settings
+ * (`getSettings`/`setSettings`) sit behind the registered right App settings, and an app reads its
+ * own settings (`getOwnSettings`, an identity check on its own api key), its secret settings in
+ * plain text. People only ever see the status of a secret setting. The single read carries
+ * `_can`, which tells the viewer whether they hold App settings and App logs. The container log of
+ * an app (`getLogs`) sits behind App logs. Routes only call these.
+ */
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: 'List apps',
@@ -38,6 +57,38 @@ const permissionTasks = PermissionService.getInstance().createPermission({
 });
 
 /**
+ * Read and save the settings of an app. A registered right, seeded on no role: an administrator
+ * holds it through the administrator grant and hands it out by hand.
+ */
+const permissionSettings = PermissionService.getInstance().createPermission({
+    label: 'Manage the settings of an app',
+    type: "allow",
+    schema: `App`,
+    actions: ['settings'],
+});
+
+/**
+ * Read the container log of an app (`getLogs`). A registered right, seeded on no role. The single
+ * read also tells the viewer whether they hold it (`_can.logs`).
+ */
+const permissionLogs = PermissionService.getInstance().createPermission({
+    label: 'Read the container log of an app',
+    type: "allow",
+    schema: `App`,
+    actions: ['logs'],
+});
+
+/** Why a request was refused as not coming from an installed app itself — the route maps each to a status. */
+export type OwnSettingsRefusal =
+    /** Not an api key — a person's session, however privileged, is not the app. */
+    | 'credential'
+    /** The key does not belong to an app's own user. */
+    | 'identity'
+    /** The app is not installed — its key should not even exist any more. */
+    | 'notInstalled';
+
+
+/**
  * Service singleton to work with apps
  *
  * @class AppResolver
@@ -53,6 +104,8 @@ class AppResolver {
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionRead);
         permissionService.register(permissionInstall);
+        permissionService.register(permissionSettings);
+        permissionService.register(permissionLogs);
     }
 
     public static getInstance(): AppResolver {
@@ -76,8 +129,9 @@ class AppResolver {
         limit?: number; 
         skip?: number; 
         sort?: IListSort;
+        q?: string;
     }): Promise<IListResponse<Partial<IApp>>> {
-        const { user, limit, skip, sort } = args;
+        const { user, limit, skip, sort, q } = args;
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
@@ -93,43 +147,66 @@ class AppResolver {
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
-        const apps = AppService.getInstance().getApps({ filter, limit, sort, skip });
+        const apps = AppService.getInstance().getApps({ filter, limit, sort, skip, q });
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: apps.length,
         };
     }
 
     /**
      * Returns a specific App by id for api endpoints
-     * This considers the Permission and later filter selection.
+     * This considers the Permission and later filter selection. The app carries `_can`: whether the
+     * viewer may open its settings and read its container log.
      *
      * @param {User} user
      * @return {*}  {Promise<App>}
      * @memberof AppResolver
      */
-    public async getServiceById(id: string, user: User): Promise<Partial<IApp>> {
+    public async getAppById(id: string, user: User): Promise<(Partial<IApp> & { _can: IAppCapabilities }) | undefined> {
         const roles = await user.getRoles();
+        const permissionService = PermissionService.getInstance();
 
         // check general read permission
-        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+        const permissionReadChecker = permissionService.checkPermission(permissionRead, roles);
 
         const app = AppService.getInstance().getAppById(id);
+        if (!app) {
+            return undefined;
+        }
 
-        return app ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app) : undefined;
+        const read = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app, (values) => permissionReadChecker.applyPermissionOnContent(values));
+        // hasAccess() leaves a denied check undefined, so compare with true for a plain boolean.
+        const capabilities: IAppCapabilities = {
+            settings: permissionService.permission(permissionSettings, roles).hasAccess() === true,
+            logs: permissionService.permission(permissionLogs, roles).hasAccess() === true,
+        };
+        return { ...read, _can: capabilities };
     }
 
     /**
      * register a new app in the system with permission check
      *
      * @param {IApp} appConfiguration
-     * @param {User} user
+     * @param {User} signedBy the user whose api key signed the registration, if a valid one did
      * @memberof AppResolver
      */
-    public async registerApp(appConfiguration: IApp, user: User) {
-        const registeredApp = await AppService.getInstance().registerApp(appConfiguration);
-        return registeredApp.cloneValues();
+    public async registerApp(appConfiguration: IApp, signedBy?: User): Promise<Pick<IApp, '_hid' | 'type' | 'name' | 'bundle' | 'label' | 'version' | 'installed'>> {
+        const registeredApp = await AppService.getInstance().registerApp(appConfiguration, signedBy?.email);
+        // The answer goes to whoever called — the route takes no credentials. So it says which
+        // record the registration landed on, and nothing of what the core or the operator keep
+        // there: no host, image or consent. (The SDK reads none of the answer.)
+        const values = registeredApp.values;
+        return {
+            _hid: values._hid,
+            type: values.type,
+            name: values.name,
+            bundle: values.bundle,
+            label: values.label,
+            version: values.version,
+            installed: Boolean(values.installed),
+        };
     }
 
     /**
@@ -248,18 +325,19 @@ class AppResolver {
 
 
     /**
-     * installs a registered app with permission check
+     * installs a registered app with permission check. `options` carries the choice of optional
+     * sidecars; the same install right covers it.
      *
      * @param {string} id
      * @param {User} user
      * @return {*} 
      * @memberof AppResolver
      */
-    public async installApp(id: string, user: User) {
+    public async installApp(id: string, user: User, options?: IAppInstallOptions) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().installApp(id);
+        return await AppService.getInstance().installApp(id, options);
     }
 
 
@@ -315,11 +393,11 @@ class AppResolver {
      * @param {User} user
      * @memberof AppResolver
      */
-    public async startService(id: string, user: User) {
+    public async startApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionTasks, roles);
 
-        return (await AppService.getInstance().startService(id)).cloneValues();
+        return (await AppService.getInstance().startApp(id)).cloneValues();
     }
 
     /**
@@ -329,11 +407,11 @@ class AppResolver {
      * @param {User} user
      * @memberof AppResolver
      */
-    public async stopService(id: string, user: User) {
+    public async stopApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionTasks, roles);
 
-        return (await AppService.getInstance().stopService(id)).cloneValues();
+        return (await AppService.getInstance().stopApp(id)).cloneValues();
     }
 
     /**
@@ -343,11 +421,11 @@ class AppResolver {
      * @param {User} user
      * @memberof AppResolver
      */
-    public async restartService(id: string, user: User) {
+    public async restartApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionTasks, roles);
 
-        return (await AppService.getInstance().restartService(id)).cloneValues();
+        return (await AppService.getInstance().restartApp(id)).cloneValues();
     }
 
     /**
@@ -356,11 +434,11 @@ class AppResolver {
      * Install-level, not task-level: unlike a restart this brings whatever the tag holds *now* to
      * execution, which is the same trust decision installing is.
      */
-    public async redeployService(id: string, user: User) {
+    public async redeployApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().redeployService(id);
+        return await AppService.getInstance().redeployApp(id);
     }
 
     /**
@@ -394,6 +472,31 @@ class AppResolver {
     }
 
     /**
+     * Move an app's public api to another prefix, or take it away with `null`.
+     *
+     * Install-level like the ports: where the internet reaches an app is the operator's decision.
+     */
+    public async setPublicApiPrefix(id: string, prefix: string | null, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return (await AppService.getInstance().setPublicApiPrefix(id, prefix)).cloneValues();
+    }
+
+    /**
+     * Change which optional sidecars run on this installation. Applied at the next redeploy.
+     *
+     * Install-level like the ports: which helper containers run next to an app, maybe with a
+     * published port, is the operator's decision.
+     */
+    public async setSidecarChoices(id: string, choices: Record<string, boolean>, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return (await AppService.getInstance().setSidecarChoices(id, choices)).cloneValues();
+    }
+
+    /**
      * Re-apply the delivered configuration under the consent on record — drift repair.
      */
     public async reapplyConfiguration(id: string, user: User) {
@@ -408,21 +511,21 @@ class AppResolver {
      *
      * Same gate as installing: granting and revoking an app's access are the same decision.
      */
-    public async uninstallService(id: string, user: User) {
+    public async uninstallApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().uninstallService(id);
+        return await AppService.getInstance().uninstallApp(id);
     }
 
     /**
      * Remove a not-installed app's record from the list.
      */
-    public async removeService(id: string, user: User) {
+    public async removeApp(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        await AppService.getInstance().removeService(id);
+        await AppService.getInstance().removeApp(id);
         return { removed: true };
     }
 
@@ -438,6 +541,18 @@ class AppResolver {
         PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         return await AppService.getInstance().getContainerState(id);
+    }
+
+    /**
+     * The readme, the documentation and the release note of the running version of an app, for
+     * its page. A read like the app itself, so it needs App read. An unknown app is a 404.
+     */
+    public async getDocs(id: string, user: User): Promise<IAppDocs> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+        this._requireApp(id);
+
+        return await AppService.getInstance().getAppDocs(id);
     }
 
     /**
@@ -487,6 +602,98 @@ class AppResolver {
         return await AppService.getInstance().startTask(id, taskName);
     }
     
+
+    /**
+     * An app's settings as the admin form reads them: the schema to render (widgets populated) and
+     * the values to start from — the stored ones as stored, with the path and rule they break, when
+     * they do not fit the schema. Needs App settings.
+     */
+    public async getSettings(id: string, user: User): Promise<IAppSettingsViewData> {
+        await this._assertSettings(user);
+        this._requireApp(id);
+        return AppService.getInstance().getSettings(id);
+    }
+
+    /**
+     * Save an app's settings — the whole document; the last write wins. Needs App settings. The
+     * user is named in the audit of the secret settings the save sets or clears.
+     */
+    public async setSettings(id: string, update: IAppSettingsUpdate, user: User): Promise<IAppSettingsViewData> {
+        await this._assertSettings(user);
+        this._requireApp(id);
+        return AppService.getInstance().setSettings(id, update, user._hid.toString());
+    }
+
+    /**
+     * The container log of an app the core runs, oldest line first, as a list answer. Needs App
+     * logs. An unknown app is a 404, an app without a container is refused by the app service.
+     */
+    public async getLogs(id: string, query: IAppLogsQuery, user: User): Promise<IListResponse<IAppLogLine>> {
+        PermissionService.getInstance().checkPermission(permissionLogs, await user.getRoles());
+        this._requireApp(id);
+        const data = await AppService.getInstance().getLogs(id, query);
+        return { data, length: data.length };
+    }
+
+    /**
+     * What an app reads about its own settings — and only its own, its secret settings in plain
+     * text. The caller is checked by {@link appOfCaller}.
+     */
+    public async getOwnSettings(user: User | undefined, credential: RequestCredential | undefined): Promise<IAppOwnSettings | { refused: OwnSettingsRefusal }> {
+        const caller = await this.appOfCaller(user, credential);
+        if ('refused' in caller) {
+            return caller;
+        }
+        return AppService.getInstance().getOwnSettings(caller.app);
+    }
+
+    /**
+     * The installed app a request comes from, for what only the app itself may read (its settings,
+     * the secrets of its records).
+     *
+     * No role permission is involved: this is an identity check. The caller has to be an app's
+     * own user — the one user under `<name>@herp.app`, user type `app`, exactly as the installation
+     * created and looks it up — authenticated by that user's api key, and the app has to be
+     * installed. Anyone allowed to create users could create another app-typed user under that
+     * address (or the same one in other letters) and mint it a key; that user is not the app. A
+     * person's session never qualifies, an administrator's neither. Refusals come back as a reason
+     * for the route to map, never as an exception.
+     */
+    public async appOfCaller(user: User | undefined, credential: RequestCredential | undefined): Promise<{ app: App } | { refused: OwnSettingsRefusal }> {
+        if (credential?.kind !== 'apiKey') {
+            return { refused: 'credential' };
+        }
+        const userTypes = user?.values.userType;
+        if (!user || !Array.isArray(userTypes) || !userTypes.includes('app')) {
+            return { refused: 'identity' };
+        }
+        const app = AppService.getInstance().findAppOfUserEmail(String(user.email ?? ''));
+        if (!app) {
+            return { refused: 'identity' };
+        }
+        // The app's user is the one the installation's exact lookup finds — none when the address
+        // is held twice, which the installation refuses too.
+        const appUser = await UserService.getInstance().getUserByEmail(appUserEmail(app.name)).catch(() => undefined);
+        if (!appUser || appUser._hid.toString() !== user._hid.toString()) {
+            return { refused: 'identity' };
+        }
+        if (!app.values.installed) {
+            return { refused: 'notInstalled' };
+        }
+        return { app };
+    }
+
+    /** The right App settings. An administrator holds it, an app acting for a user never does. */
+    private async _assertSettings(user: User): Promise<void> {
+        PermissionService.getInstance().checkPermission(permissionSettings, await user.getRoles());
+    }
+
+    /** An unknown app is a 404, not a failed operation. */
+    private _requireApp(id: string): void {
+        if (!AppService.getInstance().getAppById(id)) {
+            throw new NotFoundError({ message: `There is no app ${id}.` });
+        }
+    }
 
     /**
      * Returns the schema of an app

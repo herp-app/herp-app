@@ -1,0 +1,6 @@
+/**
+ * @file Layout of a view: 12px below the context wait hint.
+ */
+.waitHint {
+    margin-bottom: var(--herp-space-1-5);
+}

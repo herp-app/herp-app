@@ -4,9 +4,11 @@ import FieldReferenceDefault from '../../../../../components/fields/inputWidgets
 import { useFormField } from '../../../../../components/forms/formContext/FormContext';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { isOfType } from '../../../../../utils/helper';
+import { BUNDLE_LIST_PATH, unwrapList } from '../../../../../utils/bundleDirectory';
+import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 
 /**
- * Thin wrapper around the UNCHANGED standard reference widget for the
+ * @file Thin wrapper around the UNCHANGED standard reference widget for the
  * `entity` NAME binding of workflow node configs: it only injects a resolved
  * `reference.filter` scoping the entity options to the SIBLING `bundle`
  * config value.
@@ -25,15 +27,11 @@ import { isOfType } from '../../../../../utils/helper';
  * FieldReferenceDefault (valueKey mode keeps a foreign-bundle or legacy
  * stored name displayable and never wipes it — save-time validation owns
  * mismatches).
+ *
+ * The list is the shared one of the bundle directory (same query, read quietly
+ * like every reader of it). The directory looks names up by hid, this widget
+ * needs the other way round, so it reads the list itself.
  */
-
-/** `/bundles` can return either a raw array or an `IListResponse` envelope
- *  depending on backend version — normalize. */
-export function unwrapConfigList<T>(response: T[] | IListResponse<T> | undefined | null): T[] {
-    if (!response) return [];
-    if (Array.isArray(response)) return response;
-    return response.data ?? [];
-}
 
 /**
  * Serialized entity filter for the sibling bundle binding, or `undefined`
@@ -56,13 +54,13 @@ export function entityBundleFilterJson(bundles: IBundle[], rawBundleValue: unkno
 }
 
 export default function WorkflowEntityReferenceWidget(props: IFieldsInputWidgetProps<string>) {
-    const bundlesQuery = useConfiguration<IBundle[] | IListResponse<IBundle>>('/bundles');
+    const bundlesQuery = useConfiguration<IBundle[] | IListResponse<IBundle>>(BUNDLE_LIST_PATH, QUIET_FORBIDDEN);
     // Sibling `bundle` config value — the widget renders inside the node
     // config <Form>, so the sibling lives at the root-level 'bundle' path.
     const bundleField = useFormField('bundle');
 
     const filter = useMemo(
-        () => entityBundleFilterJson(unwrapConfigList(bundlesQuery.data), bundleField?.value),
+        () => entityBundleFilterJson(unwrapList(bundlesQuery.data), bundleField?.value),
         [bundlesQuery.data, bundleField?.value],
     );
 

@@ -1,23 +1,44 @@
 import type { IFieldNumber, IFieldsInputWidgetProps } from 'herp-types';
-import { TextField, InputAdornment } from '@mui/material';
+import { TextField } from 'herp-ui';
 import React, { useEffect, useRef, useState } from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { evaluateNumberExpression, isPlainNumber } from './numberExpression';
 import { getHid } from '../../../../utils/helper';
+import { useFieldPresentation } from '../../fieldPresentation';
+import styles from '../inputSpacing.module.css';
 
 /**
- * @file Default input widget of a number field.
+ * @file Default input widget of a number field, on the herp-ui TextField: plain numbers commit while
+ * typing, an arithmetic expression ("10*2") resolves on blur. Honours the label placement (in a left
+ * label row the container labels the input) and renders a compact input without
+ * the field description in a `strip` wrapper (the `compact` presentation flag).
  */
+
+/** The class giving the TextField root its outer spacing; `none` needs none (the root has no margin). */
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormal,
+    dense: styles.spacingDense,
+    none: undefined,
+};
+
+/** The same spacing while the label shows: the label above the box takes the top space itself. */
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormalLabelled,
+    dense: styles.spacingDenseLabelled,
+    none: undefined,
+};
 
 function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>) {
     const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration } = props;
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
     const path = props.path ? props.path : [];
-    const overrideProps = getOverrides("TextField", overrides, path);
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
+    const { externalLabel, compact } = useFieldPresentation();
 
     // Local text so the user can type an arithmetic expression (e.g. "10*2").
     // Plain numbers commit live; expressions resolve on blur. Kept in sync when
@@ -33,8 +54,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
         setText(toText(value));
     }, [value, decimalSeparator]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const raw = e.target.value;
+    const handleChange = (raw: string) => {
         setText(raw);
         if (raw.trim() === "") {
             lastCommitted.current = null;
@@ -57,52 +77,49 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
         props.onBlur(result);
     };
 
-    let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
+    const prefix = field.options?.prefix;
+    const suffix = field.options?.suffix;
+    const invalid = !!(errorShow && error);
+    const helperText = invalid && error
+        ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999})
+        : field.description && !compact ? t(field.description) : "";
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
-    }
-
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
-    }
-
+    // Under an external label (left label row) the container's `<label htmlFor>` names the input.
+    const label = externalLabel ? undefined : t(field.label);
+    const labelVisible = !!label && !textFieldOverrides.props.hideLabel;
+    // A `strip` wrapper (compact) or a label row brings its own spacing.
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <TextField
             id={getHid(field._hid)}
-            label={t(field.label)}
-            type="text"
+            className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
+            label={label}
+            hideLabel={externalLabel}
+            size={compact ? "small" : undefined}
             disabled={isFieldInputDisabled(field, formConfiguration)}
-            required={field.optional ? false : true}
-            error={errorShow && error ? true : false}
-            helperText={(errorShow && error) ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999}) : field.description ? t(field.description) : ""}
-            margin="normal"
-            style={{width: "100%"}}
-            onChange={handleChange}
+            required={!field.optional}
+            error={invalid}
+            helperText={helperText || undefined}
+            value={text}
+            onValueChange={handleChange}
             onBlur={handleBlur}
             onFocus={onFocus}
-            value={text}
-            InputProps={{
-                ...adornments,
-                endAdornment: (
-                    <React.Fragment>
-                        {adornments.endAdornment}
-                        <InputAdornment position="end">
-                            <FieldFocusingUsers focusing={focusingUsers} />
-                        </InputAdornment>
-                    </React.Fragment>
-                )
-            }}
-            inputProps={{
-                inputMode: 'text',
-                // Browsers compile `pattern` with the `v` flag: `(`, `)`, `/`
-                // and `-` must be escaped inside a character class.
-                pattern: '[\\-+*\\/\\(\\).,0-9 ]*',
-            }}
-            {...overrideProps ? overrideProps : {}}
+            inputMode="text"
+            // Browsers compile `pattern` with the `v` flag: `(`, `)`, `/` and `-` must be escaped
+            // inside a character class.
+            pattern={'[\\-+*\\/\\(\\).,0-9 ]*'}
+            startAdornment={prefix}
+            endAdornment={<React.Fragment>
+                {suffix}
+                <FieldFocusingUsers focusing={focusingUsers} />
+            </React.Fragment>}
+            {...textFieldOverrides.props}
         />
     </FieldEditedUsersDefaultWrapper>;
 }
+
+// Can drop its own label for a left label row: the container decides.
+FieldNumberDefault.labelPlacement = 'inherit' as const;
 
 export default FieldNumberDefault;

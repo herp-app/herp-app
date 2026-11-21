@@ -1,0 +1,13 @@
+# A fixed restriction of a data endpoint, over its target entity. A list adds it to the caller's
+# filters, a get or update reaches only a record that matches it, and a create sets its "equals"
+# values. A condition on tenant meets the tenant of the request (x-tenant, or the default one):
+# both apply, so an endpoint fixed to one tenant answers only for requests in that tenant.
+_hid: Field__filter.6af425fa65da0f2a50acada0
+type: field
+fieldType: filter
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: endpointFilter
+label: Fixed Filter
+optional: true
+filterSchema: '{{context(formValues:/targetEntity)}}'
+description: Restricts the endpoint to the records that match, whatever the caller asks. A create sets its "equals" values. A tenant condition only matches requests in that tenant.

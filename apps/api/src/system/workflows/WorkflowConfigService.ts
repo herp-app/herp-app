@@ -17,7 +17,18 @@ import BundleService from "../bundles/BundleService.js";
 import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
 import TriggerStateStore from "./engine/TriggerStateStore.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { consoleError } from "../utils/helper.js";
+import { matchesFreeText } from "../utils/query/QueryUtils.js";
+
+/**
+ * @file The workflow registry (`*.workflow.yml`): boots and reloads the documents, answers them by
+ * hid, name and filter, gates a save (cron schedules, the container graph, each node's configuration)
+ * and writes the designer's changes as `ensureWorkflow` / `removeWorkflow` migrations, arming and
+ * disarming the triggers around them; the params of a create and an update are built from Workflow's
+ * registered descriptor (workflow.configType.ts), and an update hands it the description before, so
+ * a description cleared in the designer leaves the yml.
+ */
 
 /**
  * @file Workflow configuration documents (`*.workflow.yml`): boot-time loading, CRUD through
@@ -78,27 +89,8 @@ class WorkflowConfigService {
 
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
-    }
-
-    private _migrationParams(values: IWorkflow, bundleName: string) {
-        return {
-            _hid: values._hid.toString(),
-            name: values.name,
-            bundle: bundleName,
-            bundleHid: values.bundle.toString(),
-            label: values.label,
-            description: values.description,
-            icon: values.icon,
-            debug: values.debug,
-            disabled: values.disabled,
-            concurrency: values.concurrency,
-            timeout: values.timeout,
-            runAs: values.runAs?.toString(),
-            nodes: values.nodes,
-            edges: values.edges,
-        };
     }
 
     public async createWorkflow(configuration: IWorkflow, source: string = "system"): Promise<Workflow> {
@@ -121,7 +113,7 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Create workflow ${values.name}`,
-            [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName) }],
         );
         // Arm cron/scheduled-query triggers of the new workflow right away
         // (re-registration replaces; removed triggers stay as dead cron jobs
@@ -136,7 +128,8 @@ class WorkflowConfigService {
             throw new Error(`The Workflow with the id ${id} does not exist.`);
         }
 
-        const updated = this._workflows[index].schema.build(configuration, this._workflows[index].values);
+        const previous = this._workflows[index].values;
+        const updated = this._workflows[index].schema.build(configuration, previous);
         // The yml is rebuilt in create mode at boot (init above); update mode
         // skips validating appended multiple-items, so gate on a create-mode
         // rebuild here — reject now instead of silently dropping the workflow
@@ -151,7 +144,8 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update workflow ${values.name}`,
-            [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
+            // A key the build dropped as cleared travels as null, so the yml loses it.
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName, previous) }],
         );
         // Schedules may have changed — re-register (replaces armed crons).
         WorkflowTriggerService.getInstance().syncScheduledTriggers();
@@ -238,7 +232,7 @@ class WorkflowConfigService {
             }
             // Depth: every container counts, empty ones and nodes acting as
             // a parent (unknown node types) included.
-            if (nodeTypes.getNodeType(node.nodeType)?.container !== true && !parentIds.has(node.id)) continue;
+            if (nodeTypes.getNodeType(node.nodeType)?.container !== true && !parentIds.has(node.id)) { continue; }
             const chain = this._containerChain(workflow, node, byId);
             if (chain.length > WORKFLOW_MAX_CONTAINER_DEPTH) {
                 throw new Error(`Workflow "${workflow.name}": container "${node.id}" is nested ${chain.length} levels deep `
@@ -300,19 +294,19 @@ class WorkflowConfigService {
         return this._workflows.find(w => w.name === name && w.bundle.toString() === bundleHid);
     }
 
-    public getWorkflows(args?: { filter?: Filter }): IListResponse<Workflow> {
-        if (args?.filter) {
-            const filter = args.filter.cloneValues();
-            const query = new Query(filter.fields ?? {});
-            const docs = this._workflows.map(w => w.values);
+    public getWorkflows(args?: { filter?: Filter; q?: string }): IListResponse<Workflow> {
+        if (args?.filter || args?.q) {
+            const filter = args.filter?.cloneValues();
+            const query = new Query(filter?.fields ?? {});
+            const docs = this._workflows.map(w => w.values).filter(w => matchesFreeText(w, args.q));
             const byHid = new Map<string, Workflow>();
-            for (const w of this._workflows) byHid.set(w._hid.toString(), w);
+            for (const w of this._workflows) { byHid.set(w._hid.toString(), w); }
             const matched = query.find<IWorkflow>(docs).all() as IWorkflow[];
             const data: Workflow[] = [];
             for (const raw of matched) {
-                if (!raw?._hid) continue;
+                if (!raw?._hid) { continue; }
                 const w = byHid.get(String(raw._hid));
-                if (w) data.push(w);
+                if (w) { data.push(w); }
             }
             return { data, length: data.length };
         }

@@ -1,4 +1,10 @@
 import UserService from "../../../user/UserService.js";
+import { contentTypeOf, isHidOfType } from "herp-types";
+
+/**
+ * @file Turns the recipient of a task or a notification into a role. A user hid becomes the
+ * personal role of that user.
+ */
 
 /**
  * The role a task/notification target resolves to. Role hids pass through;
@@ -9,7 +15,7 @@ import UserService from "../../../user/UserService.js";
  * that addresses recipients (askUser assignee, Notify recipient).
  */
 export async function resolveRecipientRole(raw: string, nodeLabel: string): Promise<string> {
-    if (!raw.startsWith("Content__system__users.")) return raw;
+    if (!isHidOfType(raw, contentTypeOf("system", "users"))) { return raw; }
     const user = await UserService.getInstance().getUserById(raw);
     if (!user) {
         throw new Error(`${nodeLabel}: recipient user ${raw} not found`);

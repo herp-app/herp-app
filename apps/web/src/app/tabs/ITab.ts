@@ -1,5 +1,10 @@
 import type { IMenuAction } from "herp-types";
 
+/**
+ * @file Tab model: a tab's navigation entries (menu, action, record), split panels, the helpers
+ * reading the current entry and the reducer actions of the tab state.
+ */
+
 export interface ITabNavEntry {
     menuHid: string;
     action: IMenuAction;
@@ -63,6 +68,17 @@ export function getTabAction(tab: ITab): IMenuAction {
 
 export function getTabContentId(tab: ITab): string | undefined {
     return tab.navStack[tab.navStack.length - 1].contentId;
+}
+
+/**
+ * The record the tab's page stands for, as its data context publishes it: the current entry's
+ * record — except on a view's page, where the entry's record is the one a list + detail view shows
+ * beside its list (for the URL). That pane carries it in its own context; published for the whole
+ * page it would turn the view's own actions, prefills and filters into ones of that record.
+ */
+export function getTabContextContentId(tab: ITab): string | undefined {
+    const top = tab.navStack[tab.navStack.length - 1];
+    return top.action?.link?.type === "view" ? undefined : top.contentId;
 }
 
 export function getTabMenuHid(tab: ITab): string {
@@ -157,6 +173,17 @@ type TabSetLabelAction = {
     label: string;
 };
 
+/** Sets or clears the record of a tab's current entry without navigating — no new history step.
+ *  Applies only while `menuHid` is still the tab's current entry (a late dispatch after the tab
+ *  moved on changes nothing). A list + detail view keeps the record it shows there, so the URL
+ *  names it (`<view path>/<hid>`). */
+type TabSetContentIdAction = {
+    type: "TAB_SET_CONTENT_ID";
+    tabId: string;
+    menuHid: string;
+    contentId?: string;
+};
+
 type TabSetBreadcrumbAction = {
     type: "TAB_SET_BREADCRUMB";
     menuHid: string;
@@ -206,6 +233,7 @@ export type TabAction =
     | TabReorderAction
     | TabMoveToPanelAction
     | TabSetLabelAction
+    | TabSetContentIdAction
     | TabSetBreadcrumbAction
     | TabSetMenuExpansionAction
     | PanelCloseAction

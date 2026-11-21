@@ -1,7 +1,17 @@
-import type { IMigration, IMigrationOperation, IMigrationOperationEvent, ConfigChangeKind } from 'herp-types';
+import type { IMigration, IMigrationOperation, IMigrationOperationEvent, ConfigChangeKind, MigrationAction } from 'herp-types';
 import type MigrationAdapter from './MigrationAdapter.js';
+import type { MigrationOperationHandler } from './MigrationAdapter.js';
 import MigrationTracker from './MigrationTracker.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { consoleLog, consoleError } from '../utils/helper.js';
+
+/**
+ * @file Runs migrations, and loose operations, through the registered adapters in registration
+ * order (config first, then the data stores), marks migrations applied or failed, reports each
+ * operation's progress and says what operations would change. An action of a config type
+ * registered in ConfigTypeRegistry goes to an adapter's `run` when it has one, every other action
+ * to the method named like it.
+ */
 
 /** Reports each operation of a running migration. Optional — nothing depends on being observed. */
 export type MigrationProgress = (event: IMigrationOperationEvent) => void;
@@ -13,6 +23,20 @@ function describeTarget(operation: IMigrationOperation): string {
         .filter(Boolean)
         .map(String)
         .join(' · ');
+}
+
+/**
+ * How `adapter` runs `action`: through its `run` when the action belongs to a registered config
+ * type and the adapter has one, otherwise through the method named like the action. Undefined
+ * when that method is missing.
+ */
+function handlerOf(adapter: MigrationAdapter, action: MigrationAction, registered: boolean): MigrationOperationHandler | undefined {
+    const run = adapter.run;
+    if (registered && typeof run === 'function') {
+        return (params) => run.call(adapter, action, params);
+    }
+    const method = adapter[action];
+    return typeof method === 'function' ? (params) => method.call(adapter, params) : undefined;
 }
 
 /**
@@ -108,7 +132,7 @@ class MigrationExecutor {
 
             let claimed: ConfigChangeKind | undefined;
             for (const adapter of handlers) {
-                if (typeof adapter.changeKind !== 'function') continue;
+                if (typeof adapter.changeKind !== 'function') { continue; }
 
                 const adapterKind = await adapter.changeKind(action, params);
                 // Several adapters may claim one action — a config write and a data migration for
@@ -179,18 +203,19 @@ class MigrationExecutor {
             const progress = { index: position + 1, total, action, target: describeTarget(operation) };
 
             try {
+                const registered = ConfigTypeRegistry.getInstance().operationFor(action) !== undefined;
                 for (const adapter of this._adapters) {
-                    if (!adapter.supports(action)) continue;
+                    if (!adapter.supports(action)) { continue; }
 
-                    const handler = adapter[action];
-                    if (typeof handler !== 'function') {
+                    const handler = handlerOf(adapter, action, registered);
+                    if (!handler) {
                         throw new Error(
                             `Adapter "${adapter.name}" claims to support "${action}" but has no implementation`,
                         );
                     }
 
                     try {
-                        await handler.call(adapter, params);
+                        await handler(params);
                     } catch (error) {
                         const msg = error instanceof Error ? error.message : String(error);
                         throw new Error(

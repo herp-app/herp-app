@@ -4,11 +4,16 @@ import type { IEntity } from "../../../system/entities/Entity.js";
 import EntityResolver from "../../../resolvers/EntityResolver.js";
 import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
+/**
+ * @file REST routes of entity configurations: list (with filter and free-text `q`),
+ * read, create, update and the entity schema. Routes only call the EntityResolver.
+ */
+
 export function routeEntities(fastify: FastifyInstance) {
 
 
     // Login
-    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string; populate: string | string[], populateLevel: number; }}>({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string; populate: string | string[], populateLevel: number; q: string; }}>({
         method: 'GET',
         url: '/api/entities',
         schema: {
@@ -17,7 +22,7 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -29,6 +34,7 @@ export function routeEntities(fastify: FastifyInstance) {
                     skip: { type: "number" },
                     sort: { type: "string" },
                     filter: { type: "string" },
+                    q: { type: "string" },
                 },
                 additionalProperties: false
             },
@@ -41,6 +47,7 @@ export function routeEntities(fastify: FastifyInstance) {
                 filter: request.query.filter,
                 populate: request.query.populate,
                 populateLevel: request.query.populateLevel,
+                q: request.query.q,
             });
 
             const entities = await EntityResolver.getInstance().getEntities({
@@ -66,7 +73,7 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -93,7 +100,7 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -120,9 +127,9 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const entity = await EntityResolver.getInstance().createEntity({...request.body as IEntity, type: "entity"}, request.User);
@@ -140,10 +147,10 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
-              params: {
+            ],
+            params: {
                 type: 'object',
                 properties: {
                     id: { type: "string"}
@@ -171,9 +178,9 @@ export function routeEntities(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const entitySchema = await EntityResolver.getInstance().getEntitySchema(request.User);

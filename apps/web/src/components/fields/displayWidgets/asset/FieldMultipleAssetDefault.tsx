@@ -1,11 +1,12 @@
 import type { DisplayLabelMode, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from "herp-types";
 import { useState } from "react";
-import { Box } from "@mui/material";
 import { getHid } from "../../../../utils/helper";
 import { FieldDisplayLabel, resolveDisplayLabel } from "../FieldDisplayLabel";
 import AssetThumb from "../../../assets/AssetThumb";
 import AssetViewer from "../../../assets/AssetViewer";
+import AssetClickArea from "./AssetClickArea";
 import { tileSizePx } from "../../../assets/assetUtils";
+import styles from "./FieldAssetDisplays.module.css";
 
 interface IFieldMultipleAssetDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -14,8 +15,9 @@ interface IFieldMultipleAssetDefaultWidgetConfiguration extends IValues {
 }
 
 /**
- * Combined display widget for `FieldMultiple` with `items: asset` — a
- * wrapping thumbnail gallery with click-through to the asset viewer.
+ * @file Combined display widget for `FieldMultiple` with `items: asset` — a
+ * wrapping thumbnail gallery with click-through to the asset viewer; clicks
+ * stay with the pictures, also in a list row.
  */
 function FieldMultipleAssetDefault(props: IFieldsDisplayWidgetProps<Array<string | IValues> | null | undefined, IFieldMultiple, IFieldWidget<IFieldMultipleAssetDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
@@ -26,14 +28,16 @@ function FieldMultipleAssetDefault(props: IFieldsDisplayWidgetProps<Array<string
     const size = tileSizePx(widget?.configuration?.size);
 
     return <FieldDisplayLabel field={field} hasValue={items.length > 0} mode={labelMode}>
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-            {items.map((item, index) => (
-                <AssetThumb key={`${getHid(item)}-${index}`} asset={item} size={size} onClick={() => setViewer(item)} />
-            ))}
-        </Box>
-        {viewer && (
-            <AssetViewer asset={viewer} open={!!viewer} onClose={() => setViewer(undefined)} />
-        )}
+        <AssetClickArea>
+            <div className={styles.gallery}>
+                {items.map((item, index) => (
+                    <AssetThumb key={`${getHid(item)}-${index}`} asset={item} size={size} onClick={() => setViewer(item)} />
+                ))}
+            </div>
+            {viewer && (
+                <AssetViewer asset={viewer} open={!!viewer} onClose={() => setViewer(undefined)} />
+            )}
+        </AssetClickArea>
     </FieldDisplayLabel>;
 }
 

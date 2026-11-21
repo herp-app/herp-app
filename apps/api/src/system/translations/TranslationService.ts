@@ -123,7 +123,7 @@ class TranslationService {
      */
     public getLanguages = (): Array<string> => {
         return Object.keys(this._translations);
-    }
+    };
 
 
     public translate(language: string, stringId: string) {
@@ -164,7 +164,7 @@ class TranslationService {
      */
     private _scheduleUntranslatedWrite(language: string): void {
         this._untranslatedDirty.add(language);
-        if (this._untranslatedFlushTimer) return;
+        if (this._untranslatedFlushTimer) { return; }
         this._untranslatedFlushTimer = setTimeout(() => {
             this._untranslatedFlushTimer = undefined;
             void this.flushUntranslated();
@@ -182,7 +182,7 @@ class TranslationService {
         this._untranslatedDirty.clear();
         for (const language of languages) {
             const untranslated = this._untranslated[language];
-            if (!untranslated) continue;
+            if (!untranslated) { continue; }
             await FileAdapter.getInstance().writeFile(
                 untranslated.values,
                 this._configurationDir,

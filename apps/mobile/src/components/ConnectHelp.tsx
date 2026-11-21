@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { colors, font, radius, spacing } from "../theme/theme";
 
 /**
- * @file Connect help (follow-ups plan §6 "Help"): what herp is and how a phone connects to it. Shown
- * in a sheet from the "?" on the scan-to-connect screen and from the settings.
+ * @file Connect help. It explains what herp is and how a phone connects to it. It shows in a sheet
+ * from the "?" on the scan-to-connect screen and from the settings.
  */
 
 const STEPS = [

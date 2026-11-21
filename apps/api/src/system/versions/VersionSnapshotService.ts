@@ -75,7 +75,7 @@ class VersionSnapshotService {
 
     /** Delete the snapshots belonging to the given version records. */
     public async deleteForVersions(versionHids: string[]): Promise<void> {
-        if (versionHids.length === 0) return;
+        if (versionHids.length === 0) { return; }
         const filter = FilterService.getInstance().getFilterSchema(this._schema).build({ _hid: "", fields: { version: { $in: versionHids } } });
         await MongoAdapter.getInstance().deleteDocumentHard(SNAPSHOT_COLLECTION, filter, "versions");
     }

@@ -4,6 +4,11 @@ import type AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import { startTask } from './appTasks.js';
 
+/**
+ * @file Tests the start of an app task: an unknown task, an app that answers with an error and an
+ * app that does not answer each give their own error.
+ */
+
 const TASK = { name: 'article-import', path: '/tasks/article-import' };
 
 function serviceWith(endpoints: Array<{ task?: { name: string; path: string } }>): AppService {

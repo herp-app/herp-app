@@ -20,6 +20,8 @@ my-app/
 ├── migrations/         # versioned history for updates — NNNN__name.migration.yml
 ├── releases/           # release notes per version — <version>.md
 │   └── assets/         # images the notes reference, relative paths — shipped, never fetched
+├── Readme.md           # shown on the Info tab of the app page (README.md / readme.md work too)
+├── docs/               # documentation, shown on the Documentation tab — needs docs/index.md
 ├── src/index.ts        # what it DOES — the process
 └── Dockerfile          # how it runs — WORKDIR is the contract, see below
 ```
@@ -49,11 +51,20 @@ permissions:                # what the app asks to be allowed to do; the operato
     schema: Content__mybundle
     actions: [all]
 
+userRolePermissions:        # what every user gets on the content your app brings. The first
+  - label: My Data          # install adds it to the default user role; the operator sees it in
+    type: allow             # the review and can switch it off. Only `allow` on your own
+    schema: Content__mybundle  # content is taken (Content__<your bundle> or one of its
+    actions: [all]          # entities). An update grants nothing.
+
 ingress:                    # ports that have to be reachable from OUTSIDE herp — a client on
   - port: 7100              # another machine, a mount in a file manager. Talking to the core
     label: Client API       # needs none of this; that runs over the internal network.
     description: What clients connect to. Without it the app runs, but nothing reaches it.
     required: false         # default true — false means the app degrades instead of breaking
+
+actAsUser: true             # asks to act as the user the app works for — granted only by the
+                            # operator at the review (see below); leave it out to act as itself
 ```
 
 ### ingress — ask, never take
@@ -81,6 +92,49 @@ The parser validates all of this at your own startup — a broken manifest never
 Everything the file means is shared code between the SDK and the core
 (`herp-types/app`), so the two can never disagree about a package.
 
+### actAsUser — act as the user, granted by the operator
+
+An app acts as itself by default: its own user (`<name>@herp.app`) with the permissions its
+manifest asks for. An app that works *for* someone — a page showing the user's records, a node
+writing on the job user's behalf — asks with `actAsUser: true` instead. Asking grants nothing: the
+operator sees a warning in the install or update review and grants it by confirming that review; an
+update that drops the key revokes it, and so does an uninstall.
+
+Once granted, the core hands the app a short-lived token of the user it works for:
+
+- requests through the core's proxy (`/apps/<app>/api/…`) carry one that lives two minutes;
+- workflow node calls carry the job user's, living the node's `timeout` plus a minute (at most an
+  hour), as `request.userToken`.
+
+The core takes the token only together with the app's own signature, so it is worth nothing outside
+the app. It carries the user's **data** rights — records, assets, comments, workflow tasks, the
+configuration reads — never administration: identities, apps, the instance, herp Cloud and every
+configuration write stay refused, an administrator's token included. The one exception: a workflow
+the app starts (a manual trigger, or a content event its writes fire) runs as the user with all of
+their rights. Records written with it name the user as their author.
+
+```ts
+app.routes((instance) => {
+    instance.get("/my-notes", async (request) => {
+        const user = app.userConnector(request);    // nothing without a token
+        if (!user) return [];
+        return (await user.rest.get("/content/mybundle/notes")).data;
+    });
+});
+
+node.onExecute(async (request) => {
+    const user = app.userConnector(request);        // reads request.userToken
+    // …
+});
+```
+
+A user connector speaks REST only and never caches. `connector.appApi(name)` calls another app's
+api through the core's proxy, as the connector it is called on — the user's, on a user connector.
+
+Never log, store or prompt the token: while it lives, it is the user's credential. Adding
+`actAsUser` changes what the operator consents to, so it ships with a version bump — without one,
+reconcile and reapply refuse the changed package.
+
 ### config/ — ship state, not operations
 
 Put the bundle's configuration files in `config/` exactly as they look in a herp configurations
@@ -88,6 +142,48 @@ tree (entities, fields, views, forms, …). The core derives idempotent ensure-o
 at install: it merges into what exists, shows the operator per object what would change, and a
 re-install that changes nothing writes nothing. Ship the *current* state — after a rename, the
 files carry the new name; the move itself is a migration's job.
+
+**What an update keeps.** The installation and other apps add to what you deliver: a field in one
+of your entities, a placement in your form, a column in your view, an item in your enumeration, a
+source in your timeline. These are *configuration lists*, and a delivery only ever adds to them:
+your entries are written, the entries of others stay where they are. The lists are
+
+- `fields` and the search fields (`search.fields`) of an entity,
+- `layouts[].slots`, `actions` and `actionLayout` of a form, display or dashboard,
+- `viewType` (`columns`, `rowActions`, `itemActions`) and `actions` of a view,
+- `sources.plugins` of a timeline,
+- `items` of an enumeration field.
+
+The price: an entry you stop delivering stays on the instance. Take it out with a
+`removeConfigurationListEntry` operation in a migration (see below). Every other key of an object is
+yours: the update writes it. The exception is the `format` of a serial field, which is written at
+the first install only and belongs to the installation after that.
+
+**Placement ids.** Every placement in `layouts[].slots` carries a stable id, `_hid: Item.<24 hex>`.
+Ship the ids in your ymls (`herp-cli hid` makes one, or save the form once in a designer). The
+merge knows a placement by this id, so a text you reword stays the same placement on every
+instance. Two placements of one layout must not share an id.
+
+**Adding to another app (docking).** Your own bundle is the `bundle` of your manifest, and every
+bundle whose bundle config you ship. A config object with the `bundle` of another app is a *dock*:
+it carries only `_hid`, `type`, `bundle` and `name` of the object it adds to, and what it adds.
+
+```yaml
+# config/docks/product.entity.yml — adds a field of your bundle to the product of masterdata
+_hid: Entity.<the product entity>
+type: entity
+bundle: Bundle.<the masterdata bundle>
+name: product
+fields:
+  priceTable: Field__document.<a field your app delivers>
+```
+
+An entity dock may also carry `search.fields` for the fields it docks, so they are searchable.
+
+A dock may only place objects your app delivers in its own bundle, never takes a key somebody else
+holds and never creates or changes the object itself. The install is refused with a message when
+the other app is not installed. A menu, a workflow or a widget type has no list to add to: deliver
+those in your own bundle (a menu names its `parent` itself, so it can hang below a menu of another app).
 
 ### migrations/ — versioned history for updates
 
@@ -105,8 +201,12 @@ Rules, all enforced at your startup or at the operator's review — never silent
 
 - `version` must be semantic and must not exceed the manifest's version.
 - Allowed operations: everything `ensure*`, plus `addField`, `removeField`, `renameField`,
-  `changeFieldType`, `setDefault`, `renameEntity`, `removeEntity`. No `script`, no
-  `databaseScript`, nothing in the `system` bundle.
+  `changeFieldType`, `setDefault`, `renameEntity`, `removeEntity`,
+  `removeConfigurationListEntry`. No `script`, no `databaseScript`, nothing in the `system` bundle.
+- `removeConfigurationListEntry` takes one entry out of a configuration list:
+  `{ configType: form, name: articleForm, bundle: mybundle, list: layouts, entry: Item.<id> }`. `entry`
+  is the id of a placement, the hid an entry places (a field, a menu, an entity) or the key of an
+  enumeration item. For a field use `configType: field` and `list: items`.
 - Every target (entity, `setDefault` field) must exist — or arrive in the same delivery.
 
 ### releases/ — one note per version
@@ -121,6 +221,25 @@ the 8 MB an image read allows). They travel with the review and render from the 
 an external URL is never fetched (a changelog must not learn when an operator reads it) and shows
 as its alt text instead. A referenced file that is missing fails at startup, like a declared icon;
 the core reading an already-published image is tolerant and renders such a note's alt text.
+
+### Readme.md and docs/ — what the app page shows
+
+The app page in herp shows the readme on its Info tab and the docs folder on a Documentation tab.
+Both are optional and are read only when someone opens the page, never at install, so they do
+not count against the 8 MB an install reads.
+
+- The readme is `README.md`, `Readme.md` or `readme.md` next to the manifest, or the file
+  `readme:` names in the manifest.
+- The docs folder is `docs/`, or the folder `paths.docs` names. Its entry page is `index.md`.
+  Without `index.md` there is no Documentation tab. Subfolders are fine, every `*.md` is a page.
+- A page gets its title from the frontmatter `title`, or from its first `#` heading.
+- Links to other pages (`[setup](guide/setup.md)`) and images resolve relative to the page.
+  Nothing may leave the docs folder (readme images stay in the working directory).
+- Images ship with the package like release-note images: svg/png/jpeg/gif/webp, ≤1 MB each, at
+  most 50 for readme and docs together. An external image URL is never fetched.
+- The SDK answers both on `GET /install/docs` for the core. A declared readme or docs folder that
+  is missing, a declared docs folder without `index.md` or a missing image fails at startup.
+  `GET /docs` stays free for the app's own page.
 
 ## The process
 
@@ -150,6 +269,106 @@ await app.app.start();
 underlying fastify instance for your own routes, `app.configuration` the config manager backed
 by the mounted `configuration/config.json` — which is also where the core writes your credentials
 at install. Never commit that file with real values.
+
+## Reading your settings
+
+The settings an admin sets for the app in herp (the `settings` block of the manifest) are read with
+`app.settings()`. A `secret` setting comes with its plain value. Only the app itself gets it, with
+its own api key on `GET /api/apps/self/settings`, and the core writes each read to its system log.
+
+```ts
+import { AppSettingsError } from "herp-app";
+
+interface SmbSettings { share: string; user: string; password: string }
+
+app.onReady(async () => {
+    try {
+        // The core marks the app installed before it starts the container, so this works
+        // already at the first boot.
+        const settings = await app.settings<SmbSettings>();
+        await connectShare(settings.share, settings.user, settings.password);
+    } catch (error) {
+        if (error instanceof AppSettingsError) {
+            // The message names the problem, never a value.
+            console.error(`No settings (${error.reason}): ${error.message}`);
+            return;
+        }
+        throw error;
+    }
+});
+```
+
+- **Read on demand.** Every call asks the core, past the connector's GET cache, and the SDK keeps
+  nothing. Read them again when you need them (for example before each job) instead of once at
+  startup.
+- **Act when an admin saves them.** `app.onSettingsChanged(handler)` runs the handler each time an
+  admin saves the settings in herp, also when only a secret changed. Use it for work that cannot wait
+  for the next read, for example a config file a sidecar reads from a shared volume:
+
+  ```ts
+  async function writeSambaConfig() {
+      const settings = await app.settings<SmbSettings>();
+      await writeFile("/shared/smb.conf", sambaConfigOf(settings));
+  }
+
+  app.onReady(writeSambaConfig);              // at start, the core does not try again
+  app.onSettingsChanged(writeSambaConfig);    // and each time an admin saves
+  ```
+
+  The core sends a `POST /install/settings-changed` on the core-facing port, signed with the api
+  key the app holds now (the same scheme the app signs its calls to the core with). The SDK checks
+  the signature and the date and answers 401 to anything else. So only a caller that holds the
+  app's current key can trigger the handler. `POST /install` still takes new credentials without a
+  check, so keep the core-facing port inside the core's network. The call carries no value and no
+  secret. It holds only the app's hid and the time (`{ app, changedAt }`). Read the values in the
+  handler with `app.settings()`. The SDK answers 204
+  at once and runs the handlers after that. A handler that throws is logged and does not reach the
+  core. Without a handler the call is answered and nothing else happens.
+
+  It is best effort. The core tells only an app that runs, waits at most five seconds and does not
+  try again. An app on an older SDK has no such route. The core skips it without a warning. A save
+  never fails because of it, and an app that did not take the call is a warning in
+  the core's system log. So read the settings at start as well, as above.
+- **Keep the values in memory only.** Never put them into `app.configuration`: its `save()` writes
+  config.json. Never log them.
+- **No waiting at the first boot.** The core marks the app installed before it hands over the
+  credentials and before it starts the container. So a read in `onReady` works at the first boot,
+  and a read asks the core only once.
+- **A read can fail** with an `AppSettingsError` (exported by `herp-app`) whose `reason` says why:
+
+| reason | when | what to do |
+|---|---|---|
+| `notInstalled` | no credentials yet, or the core answers 401, for example after an uninstall | without credentials, read in `onReady` or later. After a 401 the app is not installed, and reading again does not help |
+| `refused` | 403, the key is not the app's own | nothing the app can fix |
+| `invalid` | 400, the stored values do not fit the schema. The message is the core's own. It names the setting and the rule, never a value | an admin fixes them on the app page |
+| `failed` | anything else, for example the core is not reachable | retry |
+
+## Finding your sidecars
+
+A sidecar is a container the core starts next to the app, declared under `sidecars` in
+manifest.yml. The core tells the app where each one is reached when it starts the container.
+`app.sidecar(name)` reads that:
+
+```ts
+interface PdfSettings { gotenbergUrl?: string }
+
+const settings = await app.settings<PdfSettings>();
+// An own Gotenberg in the settings wins, else the sidecar the core started.
+const url = settings.gotenbergUrl || app.sidecar("gotenberg")?.url;
+```
+
+- **What you get.** `{ host, port, url }`. `host` is the container name of the sidecar in the
+  network of the app. `port` and `url` (`http://<host>:<port>`) are only there when the manifest
+  gives the sidecar a port.
+- **No address** (`undefined`) when the core did not start the sidecar: an admin switched an
+  optional one off, the core does not run the app, or it runs as a local dev process. Fall back to
+  a setting then, like above.
+- **Don't put the address into a setting.** It is fresh at every start and follows the alias of
+  the app and the admin's choice. A stored address would win over the sidecar even after it moved.
+- **A typo throws.** A name the manifest does not declare is a mistake in the code, so
+  `app.sidecar()` throws instead of returning nothing.
+- Under the hood it reads `HERP_SIDECAR_<NAME>_HOST` and `HERP_SIDECAR_<NAME>_PORT`. Code without a
+  `HerpApp` (a pure function, a spec) can use `sidecarAddress(name, env)` with its own env.
 
 ## Handing a produced file to the core
 

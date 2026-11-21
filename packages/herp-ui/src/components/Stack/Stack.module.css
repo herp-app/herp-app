@@ -1,0 +1,95 @@
+/**
+ * @file Styles of the herp-ui Stack: a flex container whose direction, token gap, alignment,
+ * distribution and wrapping come from data attributes. List elements lose their bullets and indent,
+ * because a Stack rendered as `ul`/`ol` is a layout, not a bulleted list. No outer margin.
+ */
+@layer herp.components {
+    .root {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .root:is(ul, ol, fieldset, dl) {
+        padding: 0;
+        list-style: none;
+        border: 0;
+    }
+
+    .root[data-direction="row"] {
+        flex-direction: row;
+    }
+
+    .root[data-direction="column-reverse"] {
+        flex-direction: column-reverse;
+    }
+
+    .root[data-direction="row-reverse"] {
+        flex-direction: row-reverse;
+    }
+
+    .root[data-spacing="0-5"] {
+        gap: var(--herp-space-0-5);
+    }
+
+    .root[data-spacing="1"] {
+        gap: var(--herp-space-1);
+    }
+
+    .root[data-spacing="1-5"] {
+        gap: var(--herp-space-1-5);
+    }
+
+    .root[data-spacing="2"] {
+        gap: var(--herp-space-2);
+    }
+
+    .root[data-spacing="3"] {
+        gap: var(--herp-space-3);
+    }
+
+    .root[data-spacing="4"] {
+        gap: var(--herp-space-4);
+    }
+
+    .root[data-align="flex-start"] {
+        align-items: flex-start;
+    }
+
+    .root[data-align="center"] {
+        align-items: center;
+    }
+
+    .root[data-align="flex-end"] {
+        align-items: flex-end;
+    }
+
+    .root[data-align="baseline"] {
+        align-items: baseline;
+    }
+
+    .root[data-justify="center"] {
+        justify-content: center;
+    }
+
+    .root[data-justify="flex-end"] {
+        justify-content: flex-end;
+    }
+
+    .root[data-justify="space-between"] {
+        justify-content: space-between;
+    }
+
+    .root[data-justify="space-around"] {
+        justify-content: space-around;
+    }
+
+    .root[data-justify="space-evenly"] {
+        justify-content: space-evenly;
+    }
+
+    .root[data-wrap] {
+        flex-wrap: wrap;
+    }
+}

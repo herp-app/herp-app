@@ -1,9 +1,7 @@
 import type {IUser} from 'herp-types';
 import type { IFieldMultiple, IFieldReference, IFieldsInputWidgetProps } from 'herp-types';
-import { TextField, InputAdornment, CircularProgress, Chip } from '@mui/material';
-import Autocomplete from '@mui/material/Autocomplete';
-import { Box } from '@mui/system';
-import React, { useState } from 'react';
+import { Autocomplete, Avatar, Chip, Stack } from 'herp-ui';
+import React from 'react';
 import { getHid, isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useContent from '../../../../utils/useContent';
@@ -11,42 +9,81 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import { useT } from '../../../translation/Translation';
-import UserAvatar from '../../../user/UserAvatar';
+import { assetPreviewUrl } from '../../../assets/assetUtils';
 import { useAtomValue } from 'jotai';
 import { userAtom } from '../../../user/UserContext';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import type { FieldInputMargin } from '../../FieldUtils';
+import { getTextFieldOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { useFieldPresentation } from '../../fieldPresentation';
+import styles from '../inputSpacing.module.css';
 import { showOnlyHumanUsersAtom } from '../../../../app/AppContext';
-import { isHumanUser } from '../../../../utils/userTypes';
+import { isHumanUser, isUserOfTypes } from '../../../../utils/userTypes';
 
 /**
- * @file Input widget of a user reference (single or multiple): a user picker with avatars.
+ * @file Input widget of a user reference (single or multiple): a user picker with avatars, on
+ * herp-ui's Autocomplete. A single reference shows the chosen user's avatar in the box, a multiple
+ * one chips with avatars; "Assign me" adds the current user. Honours the label placement like
+ * FieldStringDefault and leaves the field description out in a `strip` wrapper.
  */
+
+/** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
+const marginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormal,
+    dense: styles.spacingDense,
+    none: undefined,
+};
+
+const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
+    normal: styles.spacingNormalLabelled,
+    dense: styles.spacingDenseLabelled,
+    none: undefined,
+};
+
+/** A user's small avatar: the profile picture's preview, the initial while it loads or fails. */
+function UserChipAvatar({ user }: { user: Pick<IUser, "avatar" | "realName"> }) {
+    const hid = getHid(user.avatar);
+    return <Avatar size="small" src={hid ? assetPreviewUrl(hid) : undefined} alt="">{user.realName[0]?.toUpperCase()}</Avatar>;
+}
 
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;
 
-function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
+/**
+ * `userTypes` limits the offered users to those types (a user without a type counts as human), for
+ * a form that names them itself, such as the api key form (humans and technical users, no app
+ * users). Without it the picker follows the app-wide human-only switch. Pass a stable array.
+ */
+type UserReferenceProps = (FieldSingle | FieldMultiple) & { userTypes?: ReadonlyArray<string> };
+
+function FieldReferenceUser(props: UserReferenceProps) {
     const t = useT();
-    const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration } = props;
+    const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, userTypes } = props;
     const isMultiple = props.field.fieldType === "multiple";
     const disabled = isFieldInputDisabled(field, formConfiguration);
-    const [open, setOpen] = React.useState(false);
     const [fieldValue, setFieldValue] = React.useState<Array<IUser>>([]);
-    const overrideProps = getOverrides("TextField", overrides, path);
+    const textFieldOverrides = getTextFieldOverrides(overrides, path);
+    // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
+    const { externalLabel, compact } = useFieldPresentation();
     const currentUser = useAtomValue(userAtom);
-    const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
     const formActions = useFormActions();
     const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
     // The picker reads only _hid, realName, avatar and userType, so the roles are
     // not populated (the server leaves them out of other users' records anyway).
     const {data: rawOptions, isLoading} = useContent<IUser>("/content/system/users");
     const options = React.useMemo(() => {
-        if (!rawOptions || !showOnlyHumanUsers) return rawOptions;
+        if (!rawOptions) return rawOptions;
+        if (userTypes) return { ...rawOptions, data: rawOptions.data.filter((user) => isUserOfTypes(user, userTypes)) };
+        if (!showOnlyHumanUsers) return rawOptions;
         return { ...rawOptions, data: rawOptions.data.filter(isHumanUser) };
-    }, [rawOptions, showOnlyHumanUsers]);
+    }, [rawOptions, showOnlyHumanUsers, userTypes]);
 
-    // Match value with options to set the fieldValue as full IUser object
+    // Match value with options to set the fieldValue as full IUser object. An empty value (cleared,
+    // or reset by the form) empties it too, so the box and a later blur never bring the old user back.
     React.useEffect(() => {
+        if (value === null || value === undefined || value === "") {
+            setFieldValue([]);
+            return;
+        }
         if (!isMultiple && options && value && !Array.isArray(value)) {
             const foundOption = options.data.find(item => getHid(item) === value);
             setFieldValue(foundOption ? [foundOption] : []);
@@ -71,21 +108,23 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
         }
     }
 
-    const onChangeHandler = (newValue: IUser[]) => { 
+    const onChangeHandler = (newValue: IUser[]) => {
         if (isOfType<FieldSingle>(props, (p) => p.field.fieldType === "reference")) {
             const lastIndex = newValue.length - 1;
-            props.onBlur(newValue.length > 0 ? newValue[lastIndex]._hid : null); 
-            props.onChange(newValue.length > 0 ? newValue[lastIndex]._hid : null); 
+            props.onBlur(newValue.length > 0 ? newValue[lastIndex]._hid : null);
+            props.onChange(newValue.length > 0 ? newValue[lastIndex]._hid : null);
         }
-        if (isOfType<FieldMultiple>(props,  (p) => p.field.fieldType === "multiple")) {
-            if (Array.isArray(newValue)) {
-                if (newValue.length > fieldValue.length) {
-                    // @ts-ignore
-                    addElement(newValue[newValue.length - 1]._hid);
-                }
-                if (newValue.length <= fieldValue.length) {
-                    // @ts-ignore
-                    removeElement(newValue.length);
+        if (isOfType<FieldMultiple>(props, (p) => p.field.fieldType === "multiple")) {
+            // The Autocomplete reports the whole new list; the form takes one change at a time.
+            const nextHids = newValue.map((user) => getHid(user));
+            const removedIndex = fieldValue.findIndex((user) => !nextHids.includes(getHid(user)));
+            if (removedIndex >= 0) {
+                removeElement(removedIndex);
+                return;
+            }
+            for (const user of newValue) {
+                if (!fieldValue.some((chosen) => getHid(chosen) === getHid(user))) {
+                    addElement(user._hid);
                 }
             }
         }
@@ -102,28 +141,12 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
 
     const removeElement = (index: number) => {
         formActions.touched(path);
-        setNumberOfElements(elementsCount => {
-            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
-            return elementsCount - 1;
-        });
+        formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
     };
 
     const addElement = (value: string) => {
-        setNumberOfElements(elementsCount => {
-            formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value });
-            return elementsCount + 1;
-        });
+        formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value });
     };
-
-    let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
-
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
-    }
-
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
-    }
 
     if (
         (isOfType<FieldSingle>(props, (p) => p.field.fieldType === "reference") && props.field.reference.type !== "Content__system__users")
@@ -132,77 +155,68 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
         return <>This widget is only for User references</>
     }
 
+    const label = externalLabel ? undefined : t(field.label);
+    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel;
+    const labelVisible = !!label && !hideLabel;
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
+    const invalid = !!(errorShow && error);
+    const canAssignMe = !disabled && !fieldValue.find(user => user._hid === getHid(currentUser));
+    const shared = {
+        id: getHid(field._hid),
+        className: (labelVisible ? labelledMarginClassName : marginClassName)[margin],
+        label,
+        hideLabel,
+        placeholder: textFieldOverrides.props.placeholder,
+        size: compact ? "small" as const : undefined,
+        required: !field.optional,
+        disabled,
+        error: invalid,
+        helperText: invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined,
+        options: options ? options.data : [],
+        loading: isLoading,
+        loadingText: t("Loading…"),
+        noOptionsText: t("No $reference to select.", {"$reference": field.label}),
+        getOptionLabel: (user: IUser) => user.realName,
+        getOptionKey: (user: IUser) => getHid(user),
+        isOptionEqualToValue: (option: IUser, selected: IUser) => option._hid === selected._hid,
+        renderOption: (user: IUser) => <Stack direction="row" spacing={1} alignItems="center" component="span">
+            <UserChipAvatar user={user} />
+            <span>{user.realName}</span>
+        </Stack>,
+        endAdornment: <>
+            {field.options?.suffix}
+            <FieldFocusingUsers focusing={focusingUsers} />
+            {canAssignMe && <Chip label={t("Assign Me")} variant="outlined" onClick={assignMe} />}
+        </>,
+        onBlur: onBlurHandler,
+        onFocus,
+        openLabel: t("Show options"),
+        clearLabel: t("Clear"),
+    };
+
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldReferenceUser" />
-        <Autocomplete
-            id={getHid(field._hid)}
-            open={open}
-            multiple
-            onOpen={() => {
-                setOpen(true);
-            }}
-            onClose={() => {
-                setOpen(false);
-            }}
-            value={fieldValue ? fieldValue : []}
-            isOptionEqualToValue={(option, value) => {
-                return option._hid === value._hid;
-            }}
-            getOptionLabel={(option) => option.realName}
-            renderOption={(props, option) => {
-                return (
-                  <Box component="li" {...props} key={option._hid}>
-                    <UserAvatar sx={{width: 25, height: 25, mr: 2}} user={option} />  {option.realName}
-                  </Box>
-                );
-              }}
-            noOptionsText={t("No $reference to select.", {"$reference": field.label})}
-            options={options ? options.data : []}
-            loading={isLoading}
-            renderInput={(params) => (
-                <TextField
-                    {...params}
-                    label={t(field.label)}
-                    error={errorShow && error ? true : false}
-                    helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
-                    InputProps={{
-                    ...params.InputProps,
-                    endAdornment: (
-                        <React.Fragment>
-                            <InputAdornment position="end">
-                                <FieldFocusingUsers focusing={focusingUsers} />
-                            </InputAdornment>
-                            {adornments.endAdornment}
-                            {!fieldValue.find(values => values._hid === getHid(currentUser)) && !disabled && <Chip size="small" label={t("Assign Me")} onClick={assignMe} />}
-                            {isLoading ? <CircularProgress color="inherit" size={20} /> : null}
-                            {params.InputProps.endAdornment}
-                        </React.Fragment>
-                        ),
-                    }}
-                    required={field.optional ? false : true}
-                    margin="normal"
-                    style={{width: "100%"}}
-                    fullWidth
-                    onBlur={onBlurHandler}
-                    onFocus={onFocus}
-                    {...overrideProps ? overrideProps : {}}
-                />
-            )}
-            renderTags={(tagValue, getTagProps) =>
-                tagValue.map((option, index) => {
-                    const { key, ...tagProps } = getTagProps({ index });
-                    return <Chip {...tagProps}
-                        key={key}
-                        avatar={<UserAvatar user={option} />}
-                        label={option.realName}
-                        onDelete={isMultiple && !disabled ? () => { removeElement(index)} : undefined}
-                    />;
-                })
-              }
-            onChange={(e, newValue) => onChangeHandler(newValue)} 
-            disabled={disabled}
-        />
+        {isMultiple
+            ? <Autocomplete<IUser>
+                {...shared}
+                multiple
+                value={fieldValue}
+                onChange={onChangeHandler}
+                startAdornment={field.options?.prefix}
+                renderChipIcon={(user) => <UserChipAvatar user={user} />}
+                getRemoveLabel={(name) => t("Remove $value", { "$value": name })}
+                disableClearable
+            />
+            : <Autocomplete<IUser>
+                {...shared}
+                value={fieldValue[0] ?? null}
+                onChange={(user) => onChangeHandler(user ? [user] : [])}
+                startAdornment={fieldValue[0] ? <UserChipAvatar user={fieldValue[0]} /> : field.options?.prefix}
+            />}
     </FieldEditedUsersDefaultWrapper>
 }
+
+// Can drop its own label for a left label row: the container decides.
+FieldReferenceUser.labelPlacement = 'inherit' as const;
 
 export default FieldReferenceUser;

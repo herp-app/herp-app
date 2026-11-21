@@ -47,13 +47,13 @@ describe("ContentSchema Tests", () => {
 
     it("should build valid data", async () => {
         const values: IValues = {
-           text: "test",
-           createdBy: "Content__system__users.60225da27a5b7d4bff0bf776",
-           updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
-           createdAt: new Date(),
-           updatedAt: new Date(),
-           // Unregistered entity ("system/bundle") defaults to tenant-scoped.
-           tenant: "Content__system__tenants.5e46457051e6aab371ec6667",
+            text: "test",
+            createdBy: "Content__system__users.60225da27a5b7d4bff0bf776",
+            updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            // Unregistered entity ("system/bundle") defaults to tenant-scoped.
+            tenant: "Content__system__tenants.5e46457051e6aab371ec6667",
         };
 
         const data = schema.build(values);

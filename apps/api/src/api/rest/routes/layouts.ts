@@ -13,9 +13,9 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const layouts = await LayoutResolver.getInstance().getLayouts({user: request.User});
@@ -33,7 +33,7 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -59,9 +59,9 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const layout = await LayoutResolver.getInstance().createLayout({...request.body as ILayout, type: "layout", _hid: undefined}, request.User, 'rest-api');
@@ -79,7 +79,7 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -107,9 +107,9 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const embedded = await LayoutResolver.getInstance().getLayoutEmbedded({ user: request.User });
@@ -126,7 +126,7 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -152,9 +152,9 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const layoutSchema = await LayoutResolver.getInstance().getLayoutSchema(request.User);
@@ -171,9 +171,9 @@ export function routeLayouts(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const elementSchemas = await LayoutResolver.getInstance().getElementSchemas();

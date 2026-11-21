@@ -22,6 +22,12 @@ import PermissionChecker from "./PermissionChecker.js";
 import type { IPermissionSubject } from "./PermissionChecker.js";
 import Resolver from "../resolver/Resolver.js";
 import { isAdministratorGrant } from "herp-types/utils";
+import { FIELD_TYPE_ROOT, isHidOfType, typeFamilyOf } from "herp-types";
+
+/**
+ * @file The permission service. It registers the permissions of the system and creates them, also
+ * from a schema. It checks the permissions of roles and tells if roles belong to an administrator.
+ */
 
 /**
  * Service singleton to work with content
@@ -110,23 +116,23 @@ class PermissionService {
         
         // go here through all cases to create the depending permission.
         if (schema instanceof ContentSchema) {
-            const bundle = schema.bundle.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(schema.bundle) : BundleService.getInstance().getBundleByName(schema.bundle);
+            const bundle = isHidOfType(schema.bundle, "Bundle") ? BundleService.getInstance().getBundleById(schema.bundle) : BundleService.getInstance().getBundleByName(schema.bundle);
             // All contents have same context
             permissionSchema = "content";
             fields = [bundle.name, schema.entity];
-            label = `Permission for the Content  {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`;
+            label = `Permission for the Content {{t(${schema.entity})}} of bundle {{t(${bundle.name})}}`;
             return this.createPermission({label, schema: permissionSchema, type: "allow", fields, actions});
-        } else if (schema instanceof SchemaStarter && schema.name.startsWith("Field__")) {
+        } else if (schema instanceof SchemaStarter && typeFamilyOf(schema.name) === FIELD_TYPE_ROOT) {
             // all fields has same context
             permissionSchema = "field";
             fields = [];
-            label = `Permission for the Field {{t(${schema.name}}}`;
+            label = `Permission for the Field {{t(${schema.name})}}`;
             return this.createPermission({label, schema: permissionSchema, type: "allow", fields, actions});
         } else if (schema instanceof Schema) {
             const hidField = schema.getDefinition()._hid;
             if (isOfType<IFieldHid>(hidField, "idType")) {
                 permissionSchema = hidField.idType.toLowerCase();
-                label = `Permission for {{t(${hidField.idType}}}`;
+                label = `Permission for {{t(${hidField.idType})}}`;
             }
         }
 

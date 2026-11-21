@@ -70,7 +70,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidgetsList = await fieldWidgetResolver.getFieldWidgets({user});
     
-           expect(fieldWidgetsList.length).toBeGreaterThan(0);
+            expect(fieldWidgetsList.length).toBeGreaterThan(0);
         });
     
     
@@ -98,7 +98,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidget = await fieldWidgetResolver.getFieldWidgetById(widget1["_hid"].toString(), user);
     
-           expect(fieldWidget.name).toBe(widget1.name);
+            expect(fieldWidget.name).toBe(widget1.name);
         });
     
         it("should get no FieldWidget without permission", async () => {
@@ -150,9 +150,9 @@ describe("Test FieldWidgetResolver", () => {
     
             const fieldWidget = await fieldWidgetResolver.createFieldWidget(newFieldWidget, user);
     
-           expect(fieldWidget.name).toBe("my2");
-           expect(fieldWidget.label).toBe("My FieldWidget");
-           expect(fieldWidget.description).toBeUndefined();
+            expect(fieldWidget.name).toBe("my2");
+            expect(fieldWidget.label).toBe("My FieldWidget");
+            expect(fieldWidget.description).toBeUndefined();
         });
       
       
@@ -221,8 +221,8 @@ describe("Test FieldWidgetResolver", () => {
             };
     
             const fieldWidget = await fieldWidgetResolver.updateFieldWidget(widget1["_hid"].toString(), newFieldWidget, user);
-           expect(fieldWidget.label).toBe("My FieldWidget");
-           expect(fieldWidget.description).toBe("my description");
+            expect(fieldWidget.label).toBe("My FieldWidget");
+            expect(fieldWidget.description).toBe("my description");
         });
       
       
@@ -256,7 +256,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidgetsList = await fieldWidgetResolver.getFieldWidgetTypes({user});
     
-           expect(fieldWidgetsList.length).toBeGreaterThan(0);
+            expect(fieldWidgetsList.length).toBeGreaterThan(0);
         });
     
     
@@ -335,7 +335,22 @@ describe("Test FieldWidgetResolver", () => {
 
 
     describe("systemOnly widgets", () => {
-        const SYSTEM_ONLY_TYPE = "FieldWidgetType.6a27e00200000000000000d1"; // stringFieldSelector
+        const SYSTEM_ONLY_TYPE = "FieldWidgetType.6a0000000000000000000070"; // stringContentLink
+        const FIELD_SELECTOR_TYPE = "FieldWidgetType.6a27e00200000000000000d1";
+
+        // Apps pick fields of an entity in their own configuration (the gateway's output fields),
+        // so the field selector is a widget like any other.
+        it("offers the field selector in the chooser", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("FieldWidget", ["read"]),
+            ]));
+
+            const list = await fieldWidgetResolver.getFieldWidgetTypes({ user });
+            expect(list.data.some((w) => w._hid?.toString() === FIELD_SELECTOR_TYPE)).toBe(true);
+            // Its list form picks several fields at once, for a multiple of strings.
+            const multiple = list.data.find((w) => w._hid?.toString() === "FieldWidgetType.6af43532ca6cf70b30b86064");
+            expect(multiple).toMatchObject({ forFieldsOf: "Field__string", multiple: true, widgetType: "input" });
+        });
 
         it("excludes system-only widgets from the chooser list", async () => {
             const user = test.createUser(ContentGenerator.users.user([
@@ -383,7 +398,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const fieldWidget = await fieldWidgetResolver.getFieldWidgetTypeById("FieldWidgetType.61b9e2a62bc24cb4aa9440e7", user);
     
-           expect(fieldWidget.name).toBe("multiLine");
+            expect(fieldWidget.name).toBe("multiLine");
         });
     
     

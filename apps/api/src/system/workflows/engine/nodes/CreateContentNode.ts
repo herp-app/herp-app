@@ -93,7 +93,7 @@ export class CreateContentNode extends WorkflowNodeType {
     public override compensationSnapshot(outputs: Record<string, unknown>): Record<string, unknown> {
         const created = outputs.content as IValues | undefined;
         const content: Record<string, unknown> = { _hid: hidOf(created) };
-        if (created?.tenant !== undefined && created.tenant !== null) content.tenant = hidOf(created.tenant) || String(created.tenant);
+        if (created?.tenant !== undefined && created.tenant !== null) { content.tenant = hidOf(created.tenant) || String(created.tenant); }
         return { content };
     }
 

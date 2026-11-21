@@ -1,5 +1,9 @@
-import type { Hid } from "../Hid.js";
+import type { Hid } from "../hid/index.js";
 import type { IField, IFieldOptions } from "../IFields.js";
+
+/**
+ * @file The vocabulary field contract: a field that stores a stable term key from a shared vocabulary.
+ */
 
 export interface IFieldVocabularyOptions extends IFieldOptions {
     /**
@@ -17,6 +21,18 @@ export interface IFieldVocabularyOptions extends IFieldOptions {
      * (subset), never widen or drop it.
      */
     allowedTerms?: Array<string>;
+}
+
+/**
+ * One term of a vocabulary as it is stored and read. Older records carry no
+ * `color`; a missing colour means "no colour".
+ */
+export interface IVocabularyTerm {
+    label?: string;
+    /** False once a curator retired the term. Missing means active. */
+    active?: boolean;
+    /** Chip colour: a herp-ui colour, a semantic name or `#rrggbb` (see `isColorValue`). */
+    color?: string;
 }
 
 /**

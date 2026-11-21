@@ -1,5 +1,77 @@
 # herp-app-shipping
 
+## 1.3.9
+
+### Patch Changes
+
+- Updated dependencies [8c139d1]
+- Updated dependencies [1933813]
+- Updated dependencies [75a2814]
+- Updated dependencies [92f9773]
+- Updated dependencies [75a2814]
+- Updated dependencies [6759d10]
+  - herp-types@0.2.0
+  - herp-app@1.3.2
+  - herp-connect@1.2.2
+
+## 1.3.8
+
+### Patch Changes
+
+- Updated dependencies [9395f38]
+  - herp-types@0.1.1
+  - herp-app@1.3.1
+  - herp-connect@1.2.1
+
+## 1.3.7
+
+### Patch Changes
+
+- Updated dependencies [61e0081]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [66a8734]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [a5885f0]
+- Updated dependencies [5cee604]
+- Updated dependencies [3cbb3ea]
+- Updated dependencies [3cbb3ea]
+  - herp-types@0.1.0
+  - herp-app@1.3.0
+  - herp-connect@1.2.0
+
+## 1.3.6
+
+### Patch Changes
+
+- Updated dependencies
+  - herp-app@1.2.0
+
+## 1.3.5
+
+### Patch Changes
+
+- Updated dependencies [3932320]
+- Updated dependencies [1eb8903]
+- Updated dependencies [eebd112]
+- Updated dependencies [eebd112]
+- Updated dependencies [3932320]
+- Updated dependencies [6d05389]
+  - herp-app@1.1.0
+  - herp-connect@1.1.0
+  - herp-types@0.0.2
+
+## 1.3.4
+
+### Patch Changes
+
+- ab5e080: 🚚 The shipping main menu opens the parcels list. Before, it opened the ordermanagement inquiries list, from which it had been copied.
+  🤝 The app may join live forms: its grant reads `FormCollaboration` with read and join. Before, it was spelled `formCollaboration`, matched nothing, and every join was refused.
+- Updated dependencies [ab5e080]
+  - herp-connect@1.0.1
+  - herp-app@1.0.3
+
 ## 1.3.2
 
 ### Patch Changes

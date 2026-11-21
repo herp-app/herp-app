@@ -47,13 +47,32 @@ export interface ContextExpression {
   contextKey: string;
   path: string;
   fallback: string;
-  /** Optional value transform applied AFTER resolution (incl. non-error
-   *  fallbacks): currently `count` — array length, string length (code
-   *  semantics), object key count; nil counts as 0. */
+  /** Optional value transform, the expression's third and last parameter
+   *  (`{{context(key:path;fallback;transform)}}`). Order: the value is resolved first; when it is
+   *  nil an `error:` fallback throws (no transform runs), a `defaultValue:` fallback takes its
+   *  place — and only then the transform runs on whatever came out, fallback included.
+   *
+   *  One transform per expression: a chain such as `count;truncate:5` is rejected, as is a
+   *  malformed transform (unknown name, a bad truncate length). The parser has no error channel,
+   *  so a rejected transform is left out — as it always did for an unknown name — and the value
+   *  resolves untransformed.
+   *   - `count` — array length, string length (code semantics), object key count; nil counts as 0.
+   *   - `truncate:N` — N a positive integer: a string has its whitespace runs (line breaks too)
+   *     collapsed to single spaces and is trimmed; when it is still longer than N characters (code
+   *     units, as `count` measures) it is cut, at the last word boundary within the last fifth of N
+   *     when there is one, and ends in `…`, which counts within N. Numbers and booleans become
+   *     strings first; arrays, objects and nil pass through unchanged. */
   transform?: ContextTransform;
 }
 
-export type ContextTransform = 'count';
+/** A context transform as written in the template. The parser only keeps the canonical form
+ *  (`truncate:` with a positive integer without leading zeros); see `readContextTransform`. */
+export type ContextTransform = 'count' | `truncate:${number}`;
+
+/** A ContextTransform decoded into its name and, for `truncate`, the maximum length. */
+export type ContextTransformSpec =
+  | { name: 'count' }
+  | { name: 'truncate'; length: number };
 
 export interface ConfigExpression {
   type: 'config';

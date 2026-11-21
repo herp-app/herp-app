@@ -24,9 +24,16 @@
         "^build"
       ]
     },
+    "lint": {},
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "NODE_ENV",
+        "HERP_API_HOST",
+        "HERP_API_PORT",
+        "HERP_APP_HOST"
+      ]
     }
   }
 }

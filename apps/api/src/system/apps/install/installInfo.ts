@@ -6,9 +6,8 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import { persistApp } from '../model/appInstance.js';
 import { setConfiguration } from '../../configurations/ConfigurationUtils.js';
 import { selectMigrations } from '../configuration/applyAppMigrations.js';
-import { selectReleases } from '../package/appReleases.js';
 import { appConfigurationChanges } from '../configuration/appConfigurationChanges.js';
-import { releaseImagesFor } from '../package/releaseImages.js';
+import { installationChecksum } from '../package/consent.js';
 
 /**
  * @file What installing this app would apply — and the consent that arms the install.
@@ -27,7 +26,7 @@ import { releaseImagesFor } from '../package/releaseImages.js';
 export async function getInstallInfo(service: AppService, id: string) {
     const app = service.requireAppById(id);
 
-    const { data: result, releaseImages } = await service.readInstallation(app);
+    const { data: result } = await service.readInstallation(app);
 
     // Arming is for an app that can still be installed. On an installed one the recorded
     // checksum IS the consent — drift repair verifies against it, and looking at the install
@@ -35,7 +34,7 @@ export async function getInstallInfo(service: AppService, id: string) {
     // says today.
     if (!app.values.installed) {
         const newApp = app.values;
-        newApp.installationChecksum = service.installationChecksum(result, String(app.values.version ?? ''));
+        newApp.installationChecksum = installationChecksum(result, String(app.values.version ?? ''));
 
         await setConfiguration<IApp, AppSchema, App>(
             newApp,
@@ -48,18 +47,19 @@ export async function getInstallInfo(service: AppService, id: string) {
         await persistApp(changedApp.values);
     }
 
-    // The raw notes stay out of the review: an app ships its whole history, and what is worth
-    // reading here is what this one version says about itself. Built after the checksum, which
-    // must keep hashing what the app actually answered.
-    const { releases, ...manifest } = result;
-    const releaseNotes = selectReleases(releases, { to: String(app.values.version ?? '') });
+    // The review of an install shows no release notes. A note says what changed from the version
+    // before, and a first install has no version before it. The notes belong to the review of an
+    // update (`update/updateInfo.ts`), and the page of the app shows the note of the version that
+    // runs. The raw notes are taken out after the checksum, which must keep hashing what the app
+    // actually answered.
+    const { releases: _releases, ...manifest } = result;
     return {
         ...manifest,
-        releaseNotes,
-        releaseImages: releaseImagesFor(releaseNotes, releaseImages),
+        releaseNotes: [],
+        releaseImages: [],
         // A fresh installation applies no migration — the shipped configuration already is the
         // target state — and the review says what *will happen*, not what the package carries.
         migrations: [],
-        changes: await appConfigurationChanges(result.configurations ?? []),
+        changes: await appConfigurationChanges(result.configurations ?? [], app.bundle),
     };
 }

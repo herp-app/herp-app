@@ -3,13 +3,24 @@ import * as Path from 'path';
 import * as os from 'os';
 import * as yaml from 'js-yaml';
 import Mongoose from 'mongoose';
+import nconf from 'nconf';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { IAppMigration } from 'herp-types';
+import { fieldTypeOf, hidPattern } from 'herp-types';
 import MigrationService from '../../migrations/MigrationService.js';
 import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import { applyAppMigrations, selectMigrations, appMigrationKey, validateAppMigrations } from './applyAppMigrations.js';
 import { applyAppConfigurations } from './applyAppConfigurations.js';
 import AppError from '../AppError.js';
+
+/**
+ * @file Tests of applying an app's shipped migrations against an in-memory Mongo and a temp
+ * configuration tree: merge into existing config, version-range selection, retry identity, and that
+ * config-only ones are written only when writeEnsureMigrations is on; and the validation of a shipped
+ * set, which refuses an action outside the app contract or of no adapter, the system bundle, a
+ * workflow runAs, a migration bundle or operation param that is no config name, and targets nothing
+ * knows.
+ */
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
 const ADMIN_FIELD_HID = 'Field__string.adminadminadminadmin000000';
@@ -76,8 +87,8 @@ describe('applyAppMigrations', () => {
 
     afterEach(async () => {
         await Fs.promises.rm(tmpDir, { recursive: true, force: true });
-        for (const key in Mongoose.connection.collections) {
-            await Mongoose.connection.collections[key].deleteMany({});
+        for (const collection of Object.values(Mongoose.connection.collections)) {
+            await collection.deleteMany({});
         }
     });
 
@@ -87,7 +98,7 @@ describe('applyAppMigrations', () => {
     });
 
 
-    it('merges ensure ops into existing config and writes a tracked migration to the versioned folder', async () => {
+    it('merges ensure ops into existing config without writing a migration file by default', async () => {
         await seedBundle(tmpDir, 'shipping');
         await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
@@ -96,21 +107,41 @@ describe('applyAppMigrations', () => {
         // MERGE: the admin-added field survives and the ensured field is added
         const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
         expect(entity.fields.adminNote).toBe(ADMIN_FIELD_HID);
-        expect(entity.fields.parcelWidth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+        expect(entity.fields.parcelWidth).toMatch(hidPattern(fieldTypeOf('number')));
 
-        // LANDED in the versioned config folder as an app-sourced migration
-        const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
-        const files = Fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.migration.yml'));
-        expect(files).toHaveLength(1);
-        const migration = readYaml<MigrationYaml>(Path.join(migrationsDir, files[0]));
-        expect(migration.source).toBe(SERVICE);
-        expect(migration.bundle).toBe('shipping');
-        expect(migration._mid).toBe('Migration.shipping.1');
-
-        // TRACKED — the file's own mid, plus the stable AppMigration identity the retry skips by
+        // Config-only: the ymls already hold it, so no file — only the identity the retry skips by
+        expect(Fs.existsSync(Path.join(tmpDir, 'shipping', 'migrations'))).toBe(false);
         const status = await MigrationService.getInstance().getStatus();
-        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(0);
         expect(status.applied.filter((entry) => entry._mid.startsWith('AppMigration.'))).toHaveLength(1);
+    });
+
+
+    it('writes a tracked migration to the versioned folder when writeEnsureMigrations is on', async () => {
+        nconf.set('configurationManagement:writeEnsureMigrations', true);
+        try {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
+            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
+
+            // LANDED once in the versioned config folder as an app-sourced migration
+            const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
+            const files = Fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.migration.yml'));
+            expect(files).toHaveLength(1);
+            const migration = readYaml<MigrationYaml>(Path.join(migrationsDir, files[0]));
+            expect(migration.source).toBe(SERVICE);
+            expect(migration.bundle).toBe('shipping');
+            expect(migration._mid).toBe('Migration.shipping.1');
+
+            // TRACKED — the file's own mid, plus the stable AppMigration identity the retry skips by
+            const status = await MigrationService.getInstance().getStatus();
+            expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+            expect(status.applied.filter((entry) => entry._mid.startsWith('AppMigration.'))).toHaveLength(1);
+        } finally {
+            nconf.set('configurationManagement:writeEnsureMigrations', undefined);
+        }
     });
 
 
@@ -121,10 +152,10 @@ describe('applyAppMigrations', () => {
         await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
         await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
 
-        const files = Fs.readdirSync(Path.join(tmpDir, 'shipping', 'migrations')).filter((f) => f.endsWith('.migration.yml'));
-        expect(files).toHaveLength(1);
+        const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+        expect(Object.keys(entity.fields)).toEqual(['adminNote', 'parcelWidth']);
         const status = await MigrationService.getInstance().getStatus();
-        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+        expect(status.applied.filter((entry) => entry._mid.startsWith('AppMigration.'))).toHaveLength(1);
     });
 
 
@@ -290,7 +321,7 @@ describe('applyAppMigrations', () => {
             ];
 
             await applyAppMigrations(SERVICE, migrations, UPDATE_RANGE);
-            await applyAppConfigurations(SERVICE, configurations);
+            await applyAppConfigurations({ name: SERVICE, bundle: BUNDLE_HID }, configurations);
 
             const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
             expect(entity.fields.remark).toBe(NOTE_HID);
@@ -360,6 +391,46 @@ describe('applyAppMigrations', () => {
             };
 
             await expect(validateAppMigrations([migration])).rejects.toThrow(/system bundle/);
+        });
+
+
+        // A migration is only another road to the yml key the configuration check refuses: runAs
+        // names a user of this installation, which only the operator picks.
+        it('refuses an ensureWorkflow that carries runAs', async () => {
+            const migration: IAppMigration = {
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Nightly as someone',
+                operations: [{
+                    action: 'ensureWorkflow',
+                    params: { bundle: 'shipping', name: 'workflowNightly', label: 'Nightly', runAs: 'Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa' },
+                }],
+            };
+
+            await expect(validateAppMigrations([migration])).rejects.toThrow(/"ensureWorkflow" carries runAs/);
+        });
+
+
+        // What would name a config file — the migration's bundle, a document's name, a rename target,
+        // a docked key — is checked before the installation's first write, not by the write itself.
+        it('refuses a migration bundle or an operation param that is no config name, and only those', async () => {
+            const view = (name: string, bundle = 'shipping'): IAppMigration => ({
+                bundle, version: '1.1.0', label: 'Ships a view',
+                operations: [{ action: 'ensureView', params: { bundle, name, label: 'Parcels' } }],
+            });
+            const rename: IAppMigration = {
+                bundle: 'shipping', version: '1.1.0', label: 'Renames weight',
+                operations: [{ action: 'renameField', params: { bundle: 'shipping', entity: 'parcel', from: 'weight', to: '../../x' } }],
+            };
+
+            await expect(validateAppMigrations([view('parcels_list'), withOperation('renameField')])).resolves.toBeUndefined();
+            await expect(validateAppMigrations([view('../../x')])).rejects.toThrow(
+                'The shipped migrations cannot be applied: Ships a view (1.1.0): "ensureView" name "../../x" is no config name',
+            );
+            await expect(validateAppMigrations([rename])).rejects.toThrow(/"renameField" to "\.\.\/\.\.\/x" is no config name/);
+            await expect(validateAppMigrations([view('parcels', 'a/b')])).rejects.toThrow(
+                /Ships a view \(1\.1\.0\): bundle "a\/b" is no config name.*\| Ships a view \(1\.1\.0\): "ensureView" bundle "a\/b" is no config name/s,
+            );
         });
 
 

@@ -1,0 +1,26 @@
+/**
+ * @file Styles of the herp-ui Collapse panel: its height follows Base UI's
+ * `--collapsible-panel-height` with a short transition, from and to 0 while starting or ending.
+ */
+@layer herp.components {
+    .panel {
+        height: var(--collapsible-panel-height);
+        overflow: hidden;
+        transition: height 180ms ease-out;
+    }
+
+    .panel[data-starting-style],
+    .panel[data-ending-style] {
+        height: 0;
+    }
+
+    .panel[hidden]:not([hidden="until-found"]) {
+        display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .panel {
+            transition: none;
+        }
+    }
+}

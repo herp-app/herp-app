@@ -184,7 +184,7 @@ describe("Incomplete compensation e2e", () => {
     function failLineUndo(): jest.SpiedFunction<typeof CreateContentNode.prototype.compensate> {
         const original = CreateContentNode.prototype.compensate;
         return jest.spyOn(CreateContentNode.prototype, "compensate").mockImplementation(async function (this: CreateContentNode, args: ICompensateArgs) {
-            if (args.node.id === "line") throw new Error("no permission to delete lines");
+            if (args.node.id === "line") { throw new Error("no permission to delete lines"); }
             return original.call(this, args);
         });
     }

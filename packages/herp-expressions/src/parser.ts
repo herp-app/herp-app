@@ -15,6 +15,13 @@ import type {
   TranslateExpression,
 } from './types.js';
 import { decodeBase64 } from './base64.js';
+import { normalizeContextTransform } from './contextTransforms.js';
+
+/**
+ * @file Parses template strings with `{{function(args)}}` expressions into typed Expression
+ * objects. Parsing never throws: a malformed parameter falls back to a safe default (an unknown or
+ * malformed context transform is left out, an unknown function stays text).
+ */
 
 /**
  * Registry of expression parsers.
@@ -27,11 +34,15 @@ import { decodeBase64 } from './base64.js';
 const expressionParsers: Record<string, (paramString: string) => Expression> = {
 
   context(paramString: string): ContextExpression {
-    const [context, fallback = '', transform = ''] = paramString.split(';');
+    // Syntax: context(<key>:<path>;<fallback>;<transform>). The transform is the last parameter
+    // and holds one transform: a chain (`count;truncate:5`) is rejected like a malformed one —
+    // left out, so the value resolves untransformed.
+    const [context, fallback = '', written = '', ...chained] = paramString.split(';');
     const [contextKey, path = ''] = context.split(':');
+    const transform = chained.length === 0 ? normalizeContextTransform(written) : undefined;
     return {
       type: 'context', contextKey, path, fallback,
-      ...(transform === 'count' ? { transform } : {}),
+      ...(transform ? { transform } : {}),
     };
   },
 

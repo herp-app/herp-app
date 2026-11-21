@@ -1,6 +1,6 @@
 import type { FormActionRef } from "../../forms/FormAction";
-import type { FieldPath, IEntity, IForm } from "herp-types";
-import { useEffect, useRef, useState } from "react";
+import type { FieldPath, IEntity, IForm, IValues } from "herp-types";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import axios from "axios";
 import Config from "../../../Config";
@@ -12,8 +12,18 @@ import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
 import useContentById, { isNotFoundError } from "../../../utils/useContentById";
 import T from "../../translation/Translation";
-import { getBundleName } from "../../../utils/helper";
+import useBundleDirectory from "../../../utils/useBundleDirectory";
+import { contentPathOf } from "../../../utils/bundleDirectory";
 import { DataContextProvider } from "../../../app/dataContext/DataContext";
+
+/**
+ * @file The sidebar of a kanban card: the record in the view's form, saved a moment after each
+ * change. It saves under the bundle name of the entity (`contentPathOf`), so the form shows once
+ * that name is known.
+ */
+
+/** The answer of the api to a value the schema refuses. */
+type ValidationErrorAnswer = { name: string; type: string; path: FieldPath; message: string; schemaName: string; errorText: string };
 
 type Props = {
     form: IForm;
@@ -29,6 +39,9 @@ export default function ViewKanbanSidebar (props: Props) {
     const changeTimeout = useRef<ReturnType<typeof setTimeout>>();
     const viewConfiguration = useAtomValue(viewConfigAtom);
     const {data: loadedValues, error: loadError} = useContentById(contentId);
+    const { nameOf } = useBundleDirectory();
+    // Empty until the bundle name is known. The form shows only then.
+    const contentPath = useMemo(() => contentPathOf(configuration.entity, nameOf), [configuration.entity, nameOf]);
 
     // Clear timeout when unmounting
     useEffect(() => () => {
@@ -43,7 +56,7 @@ export default function ViewKanbanSidebar (props: Props) {
         </Alert>}
 
         {/* LOADING FORM SCREEN */}
-        {!loadedValues && !loadError && <Grid container spacing={3}>
+        {(!loadedValues || !contentPath) && !loadError && <Grid container spacing={3}>
             {Array.from(Array(10).keys()).map(item => <Grid key={item} item xs={12}>
                 <Skeleton variant="rectangular" width="100%" height={50} />
             </Grid>
@@ -56,7 +69,7 @@ export default function ViewKanbanSidebar (props: Props) {
             contentId from the tab. Publish the selected row's contentId into its
             own context layer so context-aware layout elements (e.g. a Timeline)
             resolve the selected record — the form fields read values by prop. */}
-        {loadedValues && <DataContextProvider
+        {loadedValues && contentPath && <DataContextProvider
                 contextName="view-sidebar"
                 initialData={{ contentId: { values: { _hid: "", contentId }, schema: {} } }}
             ><>
@@ -91,22 +104,23 @@ export default function ViewKanbanSidebar (props: Props) {
                             }, 1200);
                         }}
                         onSubmit={async (values, dispatch) => {
-                            let valuesToSend: any = {
+                            const valuesToSend: Partial<IValues> = {
                                 ...values,
-                            }
+                            };
                             delete valuesToSend._hid;
 
                             try {
                                 // update content
                                 setSaveStatus("saving");
-                                const result = await axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
+                                const result = await axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
                                 if (result.data._hid) {
                                     setSaveStatus("saved");
                                 }
                                 
-                            } catch (e: any) {
-                                if (e.response.data.name === "ValidationError") {
-                                    const validationError: {name: string, type: string, path: FieldPath, message: string, schemaName: string, errorText: string} = e.response.data;
+                            } catch (e) {
+                                const answer = (e as { response?: { data?: Partial<ValidationErrorAnswer> } }).response?.data;
+                                if (answer?.name === "ValidationError") {
+                                    const validationError = answer as ValidationErrorAnswer;
                                     dispatch({
                                         type: "SHOW_ERROR", 
                                         fieldPath: validationError.path,

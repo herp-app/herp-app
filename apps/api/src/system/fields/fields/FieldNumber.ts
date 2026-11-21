@@ -7,6 +7,7 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import type { IFieldNumber as IFieldNumberBase, IFieldNumberOptions } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import { resolve as resolveExpression, hasExpressions, parse } from "herp-expressions";
@@ -50,7 +51,7 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
         })
         .id('FieldNumber');
 
-    static schema = new SchemaStarter("Field__" + FieldNumber.fieldType, FieldNumber.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldNumber.fieldType), FieldNumber.schemaRaw);
 
     /**
      * Creates an instance of FieldNumber.
@@ -63,7 +64,7 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
 
     /** The counters the string default draws from; empty for plain or counter-free defaults. */
     private _counterNames(): Array<string> {
-        if (typeof this.defaultValue !== "string" || !hasExpressions(this.defaultValue)) return [];
+        if (typeof this.defaultValue !== "string" || !hasExpressions(this.defaultValue)) { return []; }
         return this._defaultCounters ??= counterNamesOf(parse(this.defaultValue));
     }
     private _defaultCounters?: Array<string>;
@@ -74,17 +75,17 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
      * Every other pass draws nothing, and `validate` then leaves the field empty.
      */
     public async prepare({ values, valuesBefore, path, allocateCounters }: IFieldPreparation): Promise<IPreparedCounters | undefined> {
-        if (allocateCounters !== true) return undefined;
+        if (allocateCounters !== true) { return undefined; }
         const names = this._counterNames();
-        if (names.length === 0) return undefined;
+        if (names.length === 0) { return undefined; }
         const fieldPath = path ?? this._path;
         const ownKey = fieldPath[fieldPath.length - 1] ?? this.name;
-        if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) return undefined;
+        if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) { return undefined; }
         return drawCounters(names);
     }
 
     private _generateDefaultValue(format: string, validationOptions: IValidationOptions): number | undefined {
-        if (!format) return 1;
+        if (!format) { return 1; }
 
         // No herp-expression in the string → take it as a literal number.
         if (!hasExpressions(format)) {
@@ -98,13 +99,18 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
         let indices: Record<string, number> | undefined;
         if (this._counterNames().length > 0) {
             const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedCounters | undefined;
-            if (!prepared) return undefined;
+            if (!prepared) { return undefined; }
             indices = prepared.indices;
         }
         const ctx: ResolverContext = { indices };
         const resolved = resolveExpression(format, ctx);
         const num = Number(resolved as string | number);
         return Number.isFinite(num) ? num : 1;
+    }
+
+    /** A counter default (`{{index(name)}}`) draws a number; a literal default is a plain default. */
+    public get generatesValue(): boolean {
+        return this._counterNames().length > 0;
     }
 
     /**

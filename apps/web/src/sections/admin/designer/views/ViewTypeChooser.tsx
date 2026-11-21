@@ -10,6 +10,11 @@ import { Modal } from '../../../../app/modal/Modal';
 import { ViewTypeTilePreview, type ViewTypeKind } from './ViewTypeTilePreview';
 
 /**
+ * @file The view type chooser: one tile per view type (table, kanban, card list, list and detail),
+ * as an inline grid or in a modal.
+ */
+
+/**
  * Tile-based viewType chooser. Single-select; picking a tile fires the
  * callback so the host can stage the appropriate `view:update` (and for
  * kanban, allocate the two `field:create` ops for column + weight).
@@ -39,6 +44,11 @@ const TILES: Array<{ kind: ViewTypeKind; label: string; description: string }> =
         kind: 'cardList',
         label: 'Card List',
         description: 'A flat, paginated grid of cards rendered by a Display. Configurable column count, filter, sort and pagination.',
+    },
+    {
+        kind: 'listDetail',
+        label: 'List and detail',
+        description: 'A list beside the record it opens. Each item is drawn by a Display; a click shows the record in the pane next to the list.',
     },
 ];
 

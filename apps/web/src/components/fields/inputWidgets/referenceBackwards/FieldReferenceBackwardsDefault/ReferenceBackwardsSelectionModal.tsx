@@ -13,6 +13,12 @@ import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceBackwardsSelectionView from "./ReferenceBackwardsSelectionView";
 import { styled } from '@mui/material/styles';
 
+/**
+ * @file The modal of the backwards-reference list: tabs to select an existing record (applied with
+ * the modal's Apply), create a new one or edit the chosen one, each offered only when its view or
+ * form is configured; it opens on the tab the caller asks for.
+ */
+
 type Props = {
     title: string;
     open?: boolean;
@@ -96,7 +102,7 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
         size="xl"
         onApply={apply}
         onClose={handleClose}
-        applyLabel={activeTab === "create" ? t("Create") : activeTab === "edit" ? t("Update") : undefined}
+        applyLabel={activeTab === "create" ? t("Create") : activeTab === "edit" ? t("Save") : undefined}
     >
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>

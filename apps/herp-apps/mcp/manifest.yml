@@ -9,17 +9,31 @@ bundle: Bundle.f49adb913c5b5c7696d529eb
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 1.1.3
+version: 1.2.5
 
 # What the app asks to be allowed to do. The operator sees this list before installing and may
 # revoke anything marked `required: false` without disabling the app.
 permissions:
-  # The app itself only reads its task definitions. Content access happens with the
-  # calling user's api key, so their own permissions apply — never the app's.
+  # The app itself only reads its task definitions. Content access happens as the caller, so their
+  # own permissions apply: their api key on the public port, the user token on /api/mcp.
   - label: AI Tasks
     type: allow
     schema: Content__mcp
     actions: [read]
+  # A task stores its target bundle and entity as references; the app reads their names to know
+  # which content a task's tool works on. Structure only: no content of the target is read.
+  - label: Bundles
+    type: allow
+    schema: Bundle
+    actions: [read]
+  - label: Entities
+    type: allow
+    schema: Entity
+    actions: [read]
+
+# Lets the app act as the user who calls through herp: POST /api/mcp runs the tool list and every
+# tool with that user's data rights. The operator grants this in the install or update review.
+actAsUser: true
 
 # Ports this app needs reachable from outside herp. Asking, not taking: nothing is published until
 # the operator maps it, and they decide the host port and the interface.

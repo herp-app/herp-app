@@ -1,18 +1,20 @@
 import type { IElementViewVariant, ISchema, IValues, IView } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getBundleName, getHid, isValidHid } from '../../../../../utils/helper';
+import { getHid, isHidOrTempId } from '../../../../../utils/helper';
+import useBundleDirectory from '../../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { action, contentId, contentValues, formValues, hostContext } from 'herp-context';
 
 /**
- * @file Settings panel of the `view` slot-element variant: the picked View and its settings.
+ * @file Settings panel of the `view` slot-element variant: the picked View and its settings. The
+ * default filter uses the view entity's content type with the bundle name.
  */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -36,18 +38,20 @@ export function ViewElementSettings({
     const actionRef = useRef<FormActionRef>(null);
 
     // Resolve the referenced view's entity so the default-filter field can load
-    // the matching filterable-fields schema (Content__bundle__entity).
+    // the matching filterable-fields schema (Content__<bundle name>__<entity>).
     const viewHid = typeof value.viewReference === 'string'
         ? value.viewReference
         : value.viewReference ? getHid(value.viewReference) : '';
     const { data: viewDoc } = useConfiguration<IView>(
-        isValidHid(viewHid) ? `/views/${viewHid}` : undefined,
+        isHidOrTempId(viewHid) ? `/views/${viewHid}` : undefined,
     );
-    const contentType = useMemo<string | undefined>(() => {
-        const entity = viewDoc?.entity;
-        if (!entity || !entity.name || !entity.bundle) return undefined;
-        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
-    }, [viewDoc]);
+    // The entity keeps its bundle as a hid. There is no type while the bundle list loads or when
+    // the list does not know the bundle.
+    const { strictNameOf } = useBundleDirectory();
+    const contentType = useMemo<string | undefined>(
+        () => entityContentTypeOf(viewDoc?.entity, strictNameOf),
+        [viewDoc, strictNameOf],
+    );
 
     const schema = useMemo<ISchema>(() => ({
         viewReference: {

@@ -1,6 +1,12 @@
 import { jest } from '@jest/globals';
+import { isHidOfType } from 'herp-types';
 import _ from "lodash";
 import type { ITranslation } from "./Translation.js";
+
+/**
+ * @file Tests of TranslationSchema. They build valid translation data with a Translation hid and
+ * check that invalid data is refused.
+ */
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
@@ -9,7 +15,7 @@ jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
             return {
                 toString: () => {
                     return 'Translation.60225da27a5b7d4bff0bf776';
-                 },
+                },
             };
         }),
     };
@@ -26,17 +32,17 @@ describe("TranslationSchema Tests", () => {
 
     it("should build valid data", async () => {
         const values: ITranslation = {
-           type: "translation",
-           language: "de",
-           strings: {
+            type: "translation",
+            language: "de",
+            strings: {
                 "hello world": "Hallo Welt",
                 "How are you doing?": "Wie geht es dir?",
-           }
+            }
         };
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Translation);
-        expect(data.values._hid).toMatch(/^Translation\./);
+        expect(isHidOfType(data.values._hid, "Translation")).toBe(true);
         expect(_.omit(data.values, "_hid")).toEqual(values);
     });
 

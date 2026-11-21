@@ -1,0 +1,20 @@
+---
+_hid: Field__multiple.6adbdc49f6717cd50d83eadf
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTo
+label: To
+description: The recipients' addresses
+optional: true
+items: Field__string.6adbdc499aaa08fd4572b8b0
+defaultValue: []
+
+---
+_hid: Field__string.6adbdc499aaa08fd4572b8b0
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailToAddress
+label: Address
+optional: false

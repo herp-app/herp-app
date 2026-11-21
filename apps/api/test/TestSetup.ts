@@ -32,10 +32,17 @@ import AssetTypeService from "../src/system/assetTypes/AssetTypeService.js";
 import FieldWidgetService from "../src/system/fieldWidgets/FieldWidgetService.js";
 import FieldWidgetTypeService from "../src/system/fieldWidgets/FieldWidgetTypeService.js";
 import MigrationService from "../src/system/migrations/MigrationService.js";
+import ConfigTypeRegistry from "../src/system/configTypes/ConfigTypeRegistry.js";
 import chalk from 'chalk';
 // Legacy @types/jest helper types — the @jest/globals import above shadows
 // the global `jest` types namespace in this module.
 import type { FunctionPropertyNames, SpyInstance } from "./jestTypes.js";
+
+/**
+ * @file TestSetup boots a minimal system for a spec the way bootstrap does: configuration DAO,
+ * migrations and (unless enabled) the MongoAdapter mocked, the system configurations seeded, the
+ * schema classes of the registered config types loaded, and the structural services initialised.
+ */
 
 export default class TestSetup {
 
@@ -182,6 +189,9 @@ export default class TestSetup {
             assetTypeSystemConfiguration();
         }
         await SystemConfigurationService.getInstance().init();
+        // The registered config types' schema classes, before any service asks SchemaService for
+        // one: SchemaService answers a registered type only after this.
+        await ConfigTypeRegistry.getInstance().loadRuntime();
 
         
         if (!this._disabledSystemConfigurations) {

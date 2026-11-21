@@ -9,7 +9,9 @@
     "test:coverage": "turbo run test:coverage",
     "dev": "turbo dev",
     "build": "turbo run build",
-    "type-check": "turbo run type-check"
+    "type-check": "turbo run type-check",
+    "lint": "turbo run lint",
+    "lint:css": "stylelint --allow-empty-input \"packages/herp-ui/{src,gallery}/**/*.css\" \"apps/web/src/**/*.module.css\" \"apps/herp-apps/*/src/**/*.module.css\" \"packages/herp-widget/examples/**/*.css\""
   },
   "repository": {
     "type": "git",
@@ -26,6 +28,8 @@
     "@vitejs/plugin-react": "^5.0.4",
     "dotenv-cli": "^10.0.0",
     "nyc": "^17.1.0",
+    "stylelint": "^17.16.0",
+    "stylelint-config-standard": "^40.0.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.20.6",
     "turbo": "^2.5.5",

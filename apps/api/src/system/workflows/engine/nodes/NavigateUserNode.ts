@@ -60,7 +60,7 @@ export class NavigateUserNode extends WorkflowNodeType {
     public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
         // Statically bound menu references must exist.
         const menu = (node.config as { menu?: unknown } | undefined)?.menu;
-        if (!checkableName(menu)) return;
+        if (!checkableName(menu)) { return; }
         if (!MenuService.getInstance().getMenuById(menu)) {
             throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown menu "${menu}"`);
         }

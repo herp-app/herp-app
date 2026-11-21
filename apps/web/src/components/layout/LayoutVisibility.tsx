@@ -3,14 +3,17 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { Query } from 'mingo';
 import { useAtomValue } from 'jotai';
 import { userAtom } from '../user/UserContext';
+import { deviceAtom } from '../../app/AppContext';
 import { useDataContextById, useMergedDataContext } from '../../app/dataContext/DataContext';
 import { resolveContext } from '../../app/dataContext/useDataContextResolver';
-import { buildContextFilterValues } from '../filter/contextFilterFields';
+import { buildContextFilterValues, type ContextFilterExtras } from '../filter/contextFilterFields';
+import { presentation } from 'herp-context';
+import type { PresentationValues } from '../../app/dataContext/presentationContext';
 
 /**
- * Conditional-visibility runtime for layouts (see
- * notes/LAYOUT_CONDITIONS_PLAN.md). All visibility lives on the consumer
- * `ILayoutConfiguration` — never in the reusable `ILayout` structure:
+ * @file Conditional-visibility runtime for layouts. All visibility lives on
+ * the consumer `ILayoutConfiguration` — never in the reusable `ILayout`
+ * structure:
  *
  *  - **Structural / shared** — `config.visibilityGroups`: each group's filter
  *    gates the node `id`s / `slotId`s it lists. Resolved here into a
@@ -23,6 +26,18 @@ import { buildContextFilterValues } from '../filter/contextFilterFields';
  * default form→content) pulled from the surrounding data context. A missing
  * rule / unparsable filter → visible (fail-open: a reused template never
  * accidentally hides content a consumer didn't gate).
+ *
+ * Besides the record, a filter can match the `ctx_*` pseudo fields (see
+ * `contextFilterFields`): the current user, the time, the enclosing host's
+ * presentation mode (`ctx_presentation`, read from the `presentation` data
+ * context — `read` in a display, `edit` / `create` in a form), the device
+ * (`ctx_device`, from `deviceAtom` — `mobile` in the phone app, else `desktop`)
+ * and the placement of the enclosing page area (`ctx_pageArea` — `placed` /
+ * `inline`). The page-area value is no layout-wide fact: `withContext` derives
+ * an API with extra pseudo values, which `LayoutPageArea` provides to the
+ * structural nodes of its region and `Layout` uses for the placement conditions
+ * of the slots inside it. Everything outside a page area — the page area's own
+ * group membership included — is evaluated without it (`ctx_pageArea` unset).
  */
 
 export interface LayoutVisibilityApi {
@@ -30,9 +45,13 @@ export interface LayoutVisibilityApi {
     isNodeVisible: (nodeId: string | undefined) => boolean;
     /** Per-placement inline condition. */
     isConditionVisible: (condition?: ILayoutCondition) => boolean;
+    /** The same rules, evaluated with these pseudo values on top (e.g. the
+     *  enclosing page area's placement). Returns a new API on every call, so a
+     *  consumer memoises it. */
+    withContext: (extra: ContextFilterExtras) => LayoutVisibilityApi;
 }
 
-const NOOP: LayoutVisibilityApi = { isNodeVisible: () => true, isConditionVisible: () => true };
+const NOOP: LayoutVisibilityApi = { isNodeVisible: () => true, isConditionVisible: () => true, withContext: () => NOOP };
 
 const LayoutVisibilityContext = createContext<LayoutVisibilityApi>(NOOP);
 
@@ -84,6 +103,11 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
     // evaluation pass; time-based conditions re-evaluate on the next render, not
     // on a live clock.
     const user = useAtomValue(userAtom);
+    // How the nearest host presents its record (`read` / `edit` / `create`) —
+    // the `ctx_presentation` pseudo field. Unset outside display/form hosts.
+    const presentationMode = useDataContextById<PresentationValues>(presentation.key)?.mode;
+    // The device the page runs on — the `ctx_device` pseudo field.
+    const device = useAtomValue(deviceAtom);
 
     // memberId → rule. First group to claim a member wins (deterministic).
     const memberRules = useMemo(() => {
@@ -97,7 +121,6 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
     }, [config?.visibilityGroups]);
 
     return useMemo<LayoutVisibilityApi>(() => {
-        const contextValues = buildContextFilterValues(user);
         const valuesFor = (source?: ConditionSource): IValues => {
             if (source === 'form') return (formValues ?? {}) as IValues;
             if (source === 'content') return (contentValues ?? {}) as IValues;
@@ -108,35 +131,41 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
             // no `source` needs to be authored for the common cases.
             return (formValues ?? contentValues ?? currentUser ?? {}) as IValues;
         };
-        const passes = (filterJson: string | undefined, source?: ConditionSource): boolean => {
-            const fields = parseFilterFields(filterJson);
-            if (!fields) return true;
-            // Resolve herp-expression comparands against the live context only
-            // when present (keeps literal filters cheap). `{{date(...)}}` uses the
-            // resolver's current date; ISO output compares correctly via $lt/$gt.
-            const effective = filterJson && filterJson.includes('{{')
-                ? (resolveContext(fields as IValues, mergedContext) as Record<string, unknown>)
-                : fields;
-            try {
-                // Merge the app-context pseudo-fields so a condition can match
-                // `ctx_currentUser`, `ctx_currentRoles`, `ctx_currentHour`, … in
-                // addition to the record's own fields. `hostContext` keys go
-                // first (lowest priority) so a real record field never gets
-                // shadowed by a same-named declared context key.
-                return new Query(effective).find([{ ...hostCtx, ...valuesFor(source), ...contextValues }]).count() > 0;
-            } catch {
-                return true;
-            }
+        // One evaluation scope; `withContext` derives another with more pseudo values.
+        const build = (extras: ContextFilterExtras): LayoutVisibilityApi => {
+            const contextValues = buildContextFilterValues(user, extras);
+            const passes = (filterJson: string | undefined, source?: ConditionSource): boolean => {
+                const fields = parseFilterFields(filterJson);
+                if (!fields) return true;
+                // Resolve herp-expression comparands against the live context only
+                // when present (keeps literal filters cheap). `{{date(...)}}` uses the
+                // resolver's current date; ISO output compares correctly via $lt/$gt.
+                const effective = filterJson && filterJson.includes('{{')
+                    ? (resolveContext(fields as IValues, mergedContext) as Record<string, unknown>)
+                    : fields;
+                try {
+                    // Merge the app-context pseudo-fields so a condition can match
+                    // `ctx_currentUser`, `ctx_currentRoles`, `ctx_currentHour`, … in
+                    // addition to the record's own fields. `hostContext` keys go
+                    // first (lowest priority) so a real record field never gets
+                    // shadowed by a same-named declared context key.
+                    return new Query(effective).find([{ ...hostCtx, ...valuesFor(source), ...contextValues }]).count() > 0;
+                } catch {
+                    return true;
+                }
+            };
+            return {
+                isNodeVisible: (nodeId?: string) => {
+                    if (!nodeId) return true;
+                    const rule = memberRules.get(nodeId);
+                    return rule ? passes(rule.filter, rule.source) : true;
+                },
+                isConditionVisible: (condition?: ILayoutCondition) => {
+                    return condition ? passes(condition.filter, condition.source) : true;
+                },
+                withContext: (extra: ContextFilterExtras) => build({ ...extras, ...extra }),
+            };
         };
-        return {
-            isNodeVisible: (nodeId?: string) => {
-                if (!nodeId) return true;
-                const rule = memberRules.get(nodeId);
-                return rule ? passes(rule.filter, rule.source) : true;
-            },
-            isConditionVisible: (condition?: ILayoutCondition) => {
-                return condition ? passes(condition.filter, condition.source) : true;
-            },
-        };
-    }, [memberRules, formValues, contentValues, currentUser, hostCtx, mergedContext, user]);
+        return build({ presentation: presentationMode, device });
+    }, [memberRules, formValues, contentValues, currentUser, hostCtx, mergedContext, user, presentationMode, device]);
 }

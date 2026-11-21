@@ -3,20 +3,28 @@ import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
 import AdministrationError from '../../systemLogMessages/AdministrationError.js';
 import { consoleError } from '../../utils/helper.js';
 import { appConfigurationGroups, type ServiceConfiguration } from './appConfigurationGroups.js';
+import { errorMessage } from '../../utils/errorMessage.js';
+
+/**
+ * @file Applies the bundle configurations an app ships in its install manifest. Each bundle group
+ * runs as ensure operations, one group after the other: the app's own bundles as their owner, the
+ * bundles of other parties as docks (appConfigurationGroups).
+ */
 
 /**
  * Apply the bundle configuration an app ships in its install manifest.
  *
  * The app delivers plain config objects — its current state — and the core derives the
- * `ensure*` operations from them here, via the same {@link captureBundle} that backs the capture
- * CLI. That keeps an app free of generated operation lists: it maintains readable config ymls,
- * and sequencing, `_mid` and change detection stay where they belong, with the core.
+ * `ensure*` operations from them here, via the same {@link bundleToEnsureOperations} that backs the
+ * export-bundle-migration CLI (cli/exportBundleMigration.ts). That keeps an app free of generated
+ * operation lists. The app maintains readable config ymls. Sequencing, `_mid` and change detection
+ * stay where they belong, with the core.
  *
  * Configurations are grouped by bundle because an app may legitimately deliver into more than
- * one: its own, plus shared bundles such as masterdata that several apps extend. Each group
- * becomes one migration through {@link MigrationService.createAndApplyMigration}, which merges into
- * existing config (preserving operator edits), tracks the result and is idempotent — a re-install
- * that changes nothing writes nothing.
+ * one: its own, plus bundles of other parties it docks into, such as masterdata. Each group is
+ * applied through {@link MigrationService.applyConfigurationOperations}, which merges into existing
+ * config and is idempotent — a re-install that changes nothing writes nothing. Lists (placements,
+ * actions, columns, enum items) merge additively, so what the instance or another app added stays.
  *
  * A group's bundle name comes from the shipped bundle config when the app owns the bundle, and
  * from the local configuration when it only extends an existing one. A bundle that is neither
@@ -28,7 +36,8 @@ import { appConfigurationGroups, type ServiceConfiguration } from './appConfigur
  * between iterations, so concurrent applies would compute duplicate sequence numbers.
  */
 export async function applyAppConfigurations(
-    appName: string,
+    /** The app delivering: its name for the messages, the bundle of its manifest as its own. */
+    app: { name: string; bundle: string },
     configurations?: Array<ServiceConfiguration>,
     onOperation?: MigrationProgress,
 ): Promise<void> {
@@ -36,7 +45,7 @@ export async function applyAppConfigurations(
         return;
     }
 
-    const { groups, unresolved } = await appConfigurationGroups(configurations);
+    const { groups, unresolved } = await appConfigurationGroups(configurations, app.bundle);
     const failures: Array<string> = [...unresolved];
 
     for (const group of unresolved) {
@@ -50,7 +59,7 @@ export async function applyAppConfigurations(
             // only compete with them for being the truth.
             await MigrationService.getInstance().applyConfigurationOperations(group.operations, onOperation);
         } catch (e) {
-            const message = e instanceof Error ? e.message : String(e);
+            const message = errorMessage(e);
             consoleError('App configuration failed', message);
             failures.push(`${group.bundleName}: ${message}`);
         }
@@ -62,7 +71,7 @@ export async function applyAppConfigurations(
     // through a half-configured UI. Every bundle is attempted first so one call names every problem.
     if (failures.length) {
         throw new AdministrationError({
-            message: `The configuration of "${appName}" was only applied in part. `
+            message: `The configuration of "${app.name}" was only applied in part. `
                 + `A migration stops at its first failing operation, so everything after it is missing. `
                 + `Affected: ${failures.join(' | ')}`,
             readableOnUi: true,

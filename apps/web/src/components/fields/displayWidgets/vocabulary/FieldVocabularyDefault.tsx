@@ -1,8 +1,13 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldVocabulary, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import useConfiguration from '../../../../utils/useConfiguration';
+
+/**
+ * @file Default display widget of a vocabulary field: the stored term key resolved to its
+ * label, in the herp-ui text style of the configured variant.
+ */
 
 interface IConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -22,7 +27,7 @@ interface ITermsResponse {
 function FieldVocabularyDefault(props: IFieldsDisplayWidgetProps<string | undefined, IFieldVocabulary, IFieldWidget<IConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     const { data } = useConfiguration<ITermsResponse>(
@@ -40,9 +45,9 @@ function FieldVocabularyDefault(props: IFieldsDisplayWidgetProps<string | undefi
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {label}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

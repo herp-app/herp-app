@@ -16,7 +16,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -62,7 +62,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -90,7 +90,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -136,7 +136,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -162,9 +162,9 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const field = await FieldWidgetResolver.getInstance().createFieldWidget({...request.body as IFieldWidget, type: "fieldWidget"}, request.User, 'rest-api');
@@ -182,7 +182,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -212,7 +212,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {

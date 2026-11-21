@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import type { IField } from "../Field.js";
+import type { RecordReader } from "../../schemas/ISchema.js";
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
@@ -10,8 +11,22 @@ jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
     };
 });
 
+// The inherited schema is loaded lazily through ContentService — mocked, so the preparation tests
+// stay unit tests. Which record a load reads is seen through the id it is asked for.
+const getByHerpId = jest.fn<(id: unknown) => Promise<unknown>>();
+jest.unstable_mockModule('../../content/ContentService.js', () => ({
+    default: { getInstance: () => ({ getByHerpId }) },
+}));
+
 const { default: FieldDynamicDocumentSchema } = await import("./FieldDynamicDocumentSchema.js");
 const { ValidationMode } = await import("../../schemas/ISchema.js");
+
+/**
+ * @file Unit tests of FieldDynamicDocumentSchema: which entries a record-authored schema accepts,
+ * inheritance (the inherited schema read from the record the sibling reference stores, at its
+ * declared type and with system context, so the add-only rule holds for every writer), updates,
+ * embedded widgets, and errors that name what an entry lacks.
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -258,6 +273,48 @@ describe("FieldDynamicDocumentSchema", () => {
 
             expect(await field.prepare({ values: { _hid: "", productType: "Content__masterdata__productType.6124a5058788c5b5028d3391" } })).toBeUndefined();
         });
+
+
+        describe("the inherited schema", () => {
+            const TYPE_HID = "Content__masterdata__productType.6124a5058788c5b5028d3391";
+            const SECRET_HID = "Content__masterdata__secret.6124a5058788c5b5028d3391";
+            const INHERITED = { width: entry("number") };
+            const productType: IField = {
+                type: "field", bundle: BUNDLE, name: "productType", label: "Product type", fieldType: "reference", optional: true,
+                reference: { type: "Content__masterdata__productType" },
+            };
+            const fieldOf = (name: string): IField | undefined => name === "productType" ? productType : undefined;
+            const inheriting = () => makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+
+            /** The content hids the preparation loaded, in order. */
+            const loadedHids = (): Array<string> => getByHerpId.mock.calls.map(([id]) => String(id));
+
+            beforeEach(() => {
+                getByHerpId.mockReset();
+                getByHerpId.mockResolvedValue({ values: { attributes: INHERITED } });
+            });
+
+            it("is read from the record the sibling reference stores, never from one of another type", async () => {
+                expect(await inheriting().prepare({ values: { _hid: "", productType: SECRET_HID }, fieldOf })).toEqual(INHERITED);
+                expect(loadedHids()).toEqual([TYPE_HID]);
+            });
+
+            it("is read with system context, also from a record the writer may not read", async () => {
+                const readRecord = jest.fn<RecordReader>().mockReturnValue(undefined);
+
+                expect(await inheriting().prepare({ values: { _hid: "", productType: TYPE_HID }, fieldOf, readRecord })).toEqual(INHERITED);
+                expect(readRecord).not.toHaveBeenCalled();
+                expect(loadedHids()).toEqual([TYPE_HID]);
+            });
+
+            it("is not read through a sibling that is no reference", async () => {
+                const asText = (name: string): IField | undefined => name === "productType" ? { ...productType, fieldType: "string" } : undefined;
+
+                expect(await inheriting().prepare({ values: { _hid: "", productType: TYPE_HID }, fieldOf: asText })).toBeUndefined();
+                expect(await inheriting().prepare({ values: { _hid: "", productType: TYPE_HID } })).toBeUndefined();
+                expect(getByHerpId).not.toHaveBeenCalled();
+            });
+        });
     });
 
 
@@ -305,6 +362,16 @@ describe("FieldDynamicDocumentSchema", () => {
         const field = makeField();
 
         expect(() => field.validate(CREATE, { broken: null })).toThrow(/not a field definition/);
+    });
+
+
+    // Joi's own errors carry their text in the detail, not in its context: the entry's message
+    // read "undefined for field [printFile.assetType]".
+    it("names the setting an entry lacks", () => {
+        const field = makeField();
+
+        expect(() => field.validate(CREATE, { printFile: entry("asset") })).toThrow(/"Asset type" is required/);
+        expect(() => field.validate(CREATE, { printFile: entry("asset", { assetType: "AssetType.6b0000000000000000000121" }) })).not.toThrow();
     });
 
 

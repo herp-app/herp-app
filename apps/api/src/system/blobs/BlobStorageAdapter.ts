@@ -1,5 +1,7 @@
 import type { Readable } from "node:stream";
 
+/** @file The byte-storage contract of the blob store, its handle types and its not-found error. */
+
 /**
  * Handle returned when bytes enter the blob store. The key is the sha256
  * content hash — identical bytes always map to the same key (dedup), and the
@@ -27,7 +29,7 @@ export interface IBlobStat {
  * The byte-storage contract of the asset module. Implementations store raw,
  * content-addressed bytes and nothing else — filenames, mime types and all
  * other metadata live on the Asset content record. `DiskBlobStorage` is the
- * v1 implementation; an S3/MinIO adapter is the documented scale-out behind
+ * only implementation today. An S3/MinIO adapter can be added later behind
  * the same surface.
  *
  * Not to be confused with the document `StorageAdapter` (adapters/) — that

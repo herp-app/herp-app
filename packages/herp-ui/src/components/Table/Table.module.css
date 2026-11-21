@@ -1,0 +1,146 @@
+/**
+ * @file Styles of the herp-ui Table (the designer's table board): the container scrolls, `outlined`
+ * adds a 1px divider frame with 4px corners; the table fills it in body text, its cells padded 12px
+ * (small: 4px above and below) with a divider below; head cells on the paper ground in bodyStrong
+ * with the table head rule below, sticky with `data-sticky-header`; right-aligned cells in tabular
+ * figures; rows tinted on hover (`data-hover`) and when selected; inside an outlined container the
+ * last row drops its divider. The sort label shows its arrow when active and faintly on hover.
+ */
+@layer herp.components {
+    .container {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        overflow: auto;
+    }
+
+    .container[data-variant="outlined"] {
+        border: 1px solid var(--herp-color-divider);
+        border-radius: var(--herp-radius-sm);
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+
+    .cell {
+        padding: var(--herp-space-1-5);
+        border-bottom: 1px solid var(--herp-color-divider);
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    .cell[data-size="small"] {
+        padding-top: var(--herp-space-0-5);
+        padding-bottom: var(--herp-space-0-5);
+    }
+
+    .cell[data-padding="checkbox"] {
+        width: 0;
+        padding: 0 var(--herp-space-0-5) 0 var(--herp-space-1);
+    }
+
+    .cell[data-padding="none"] {
+        padding: 0;
+    }
+
+    .cell[data-align="center"] {
+        text-align: center;
+    }
+
+    .cell[data-align="right"] {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
+    .cell[data-align="inherit"] {
+        text-align: inherit;
+    }
+
+    .cell[data-head] {
+        border-bottom-color: var(--herp-color-table-head-rule);
+        background-color: var(--herp-color-surface-paper);
+        white-space: nowrap;
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    }
+
+    .table[data-sticky-header] .cell[data-head] {
+        position: sticky;
+        z-index: 1;
+        top: 0;
+    }
+
+    @media (hover: hover) {
+        .row[data-hover]:hover > .cell {
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .row[data-selected] > .cell {
+        background-color: var(--herp-color-selected-tint);
+    }
+
+    .container[data-variant="outlined"] .body > .row:last-child > .cell {
+        border-bottom: 0;
+    }
+
+    .sortLabel {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--herp-radius-sm);
+        background: none;
+        color: inherit;
+        font: inherit;
+        letter-spacing: inherit;
+        text-align: inherit;
+        cursor: pointer;
+    }
+
+    .sortLabel:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .sortIcon {
+        color: var(--herp-color-text-muted);
+        opacity: 0;
+        transition: opacity 150ms ease-out;
+    }
+
+    @media (hover: hover) {
+        .sortLabel:hover .sortIcon {
+            opacity: 0.6;
+        }
+    }
+
+    .sortLabel:focus-visible .sortIcon {
+        opacity: 0.6;
+    }
+
+    .sortLabel[data-active] .sortIcon {
+        color: var(--herp-color-text);
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sortIcon {
+            transition: none;
+        }
+    }
+}

@@ -1,30 +1,14 @@
 import type { Theme } from '@mui/material/styles';
-import { blueGrey } from '@mui/material/colors';
 import { createTheme } from '@mui/material/styles';
 import herpGeneralTheme from "./herpGeneral";
 
-const themeGeneral = herpGeneralTheme("dark");
+/**
+ * @file The dark MUI theme: herp-ui's dark tokens (herpGeneral), dialogs on the page ground.
+ */
 
-const colors: Theme = createTheme(themeGeneral, {
-    palette: {
-          primary: {
-              main: "#73BBDC",
-          },
-          secondary: {
-              main: "#328dc5",
-          },
-          background: {
-              paper: "#2B2A33",
-              default: "#1C1B22",
-          },
-          bar: {
-              main: blueGrey[900],
-          },
-          mode: 'dark',
-      }, 
-  });
-  
-  const herpDark: Theme = createTheme(colors, {
+const colors: Theme = herpGeneralTheme("dark");
+
+const herpDark: Theme = createTheme(colors, {
     components: {
         MuiDialog: {
             styleOverrides: {
@@ -37,6 +21,6 @@ const colors: Theme = createTheme(themeGeneral, {
             }
         }
     }
-  });
+});
 
-  export default herpDark;
+export default herpDark;

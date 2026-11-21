@@ -6,6 +6,12 @@ import ContextService from "../contexts/ContextService.js";
 import FilterFormSchema from "./FilterFormSchema.js";
 import FilterSchema from "./FilterSchema.js";
 
+/**
+ * @file The filter schemas of every schema, built once per schema name and kept: building a
+ * request filter, and the filter form of a view. A rebuilt content schema (a field added or removed
+ * at runtime) drops its filter schemas through `forget`, so they follow its fields.
+ */
+
 class FilterService {
     private static instance: FilterService;
 
@@ -31,6 +37,16 @@ class FilterService {
         const filterSchema = new FilterSchema(schema);
         this._filterSchemas.push(filterSchema);
         return filterSchema;
+    }
+
+    /**
+     * Drops the filter schemas built from the schema of that name. Called when a content schema is
+     * rebuilt: the cached filter schema would still know only the old fields, and a condition on a
+     * new one would be left out of every filter without a word — which widens the filter.
+     */
+    public forget(schemaName: string): void {
+        this._filterSchemas = this._filterSchemas.filter((schema) => schema.name !== "Filter" + schemaName);
+        this._filterFormSchemas = this._filterFormSchemas.filter((schema) => schema.name !== "FilterForm" + schemaName);
     }
 
     /**

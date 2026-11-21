@@ -41,7 +41,7 @@ export default class Filter extends BaseCollection {
 
     constructor(values: IFilter, schema: FilterSchema) {
         super(values, schema);
-}
+    }
 
 
     public get schema(): FilterSchema {

@@ -21,10 +21,16 @@ import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
 import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
 import { ShowMessageNode } from "./nodes/ShowMessageNode.js";
 import { SearchContentNode } from "./nodes/SearchContentNode.js";
+import { FindReferencesNode } from "./nodes/FindReferencesNode.js";
+import { NewListNode } from "./nodes/list/NewListNode.js";
+import { AppendToListNode } from "./nodes/list/AppendToListNode.js";
+import { RemoveFromListNode } from "./nodes/list/RemoveFromListNode.js";
 import { CommentNode } from "./nodes/CommentNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { ShowInformationNode } from "./nodes/ShowInformationNode.js";
 import { ScanCodeNode } from "./nodes/ScanCodeNode.js";
+import { CapturePhotoNode } from "./nodes/CapturePhotoNode.js";
+import { ScanDocumentNode } from "./nodes/ScanDocumentNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
 import { ForEachNode } from "./nodes/ForEachNode.js";
@@ -39,15 +45,16 @@ import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
  * @file Registry of workflow node types: the core types (triggers incl. the mobile and scan
- * triggers, data nodes incl. the user-task nodes ask user input, show information and scan code,
- * flow and utility nodes) register at init, apps add theirs through the same `register()` call;
- * the designer reads their descriptors via `GET /api/workflows/nodeTypes`.
+ * triggers, data nodes incl. find references, the list nodes new list / add to list / remove
+ * from list and the user-task nodes ask user input, show information, scan code, capture photo and
+ * scan document, flow and utility nodes) register at init, apps add theirs through the same
+ * `register()` call; the designer reads their descriptors via `GET /api/workflows/nodeTypes`.
  */
 
 /**
  * Registry of executable node types. Core types register here at init;
- * apps deliver additional descriptors at install time (Phase 5) through
- * the same register() call.
+ * apps deliver additional descriptors at install time through the same
+ * register() call.
  */
 class NodeTypeService {
     private static instance: NodeTypeService;
@@ -81,6 +88,10 @@ class NodeTypeService {
             new FetchNode(),
             new FetchListNode(),
             new SearchContentNode(),
+            new FindReferencesNode(),
+            new NewListNode(),
+            new AppendToListNode(),
+            new RemoveFromListNode(),
             new CreateContentNode(),
             new CloneContentNode(),
             new UpdateContentNode(),
@@ -94,6 +105,8 @@ class NodeTypeService {
             new AskUserInputNode(),
             new ShowInformationNode(),
             new ScanCodeNode(),
+            new CapturePhotoNode(),
+            new ScanDocumentNode(),
             new IfNode(),
             new SwitchNode(),
             new ForEachNode(),
@@ -125,10 +138,10 @@ class NodeTypeService {
     public registerAppNodeTypes(): void {
         const serviceNodes: Array<AppNode> = [];
         for (const app of AppService.getInstance().getApps().data) {
-            if (!app.installed) continue;
+            if (!app.installed) { continue; }
             const endpoints = app.endpoints ?? [];
             for (const endpoint of endpoints) {
-                if (!endpoint.node?.path) continue;
+                if (!endpoint.node?.path) { continue; }
                 serviceNodes.push(new AppNode({
                     appHid: app._hid.toString(),
                     appName: app.name,
@@ -152,7 +165,7 @@ class NodeTypeService {
 
         for (const serviceNode of serviceNodes) {
             const existing = this._nodeTypes.get(serviceNode.meta.id);
-            if (existing && !(existing instanceof AppNode)) continue; // never shadow core node types
+            if (existing && !(existing instanceof AppNode)) { continue; } // never shadow core node types
             if (existing instanceof AppNode && existing.appHid !== serviceNode.appHid) {
                 consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple apps `
                     + `(${existing.appHid} and ${serviceNode.appHid}; app uniqueness is name+bundle `
@@ -169,7 +182,7 @@ class NodeTypeService {
 
     public getNodeTypeStrict(id: string): WorkflowNodeType {
         const nodeType = this._nodeTypes.get(id);
-        if (!nodeType) throw new Error(`Node type "${id}" is not registered`);
+        if (!nodeType) { throw new Error(`Node type "${id}" is not registered`); }
         return nodeType;
     }
 

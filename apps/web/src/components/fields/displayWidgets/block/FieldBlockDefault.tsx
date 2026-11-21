@@ -1,8 +1,13 @@
 import type { DisplayLabelMode, IFieldBlock, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Default display widget of a block field: the label of the selected block, in the
+ * herp-ui body text style.
+ */
 
 interface IFieldBlockDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -18,9 +23,9 @@ function FieldBlockDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock
         <div>
             <HtmlComment text="Display Widget: FieldBlockDefault " />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                <Typography variant="body1" component="span">
+                <Text variant="body1" component="span">
                     {hasValue && <T>{field.fields[selectedKey]?.label ? field.fields[selectedKey].label : selectedKey}</T>}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

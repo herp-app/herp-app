@@ -1,20 +1,31 @@
-import type { ILayoutRegion, ILayoutElement, ISchema, LayoutGridSpan } from 'herp-types';
+import type { ILayoutRegion, ILayoutElement, ILayoutPageAreaData, ILayoutSidebarRail, ISchema, LayoutGridSpan, PageAreaKind } from 'herp-types';
+import { canPlacePageArea } from 'herp-types/utils';
 import React, { useContext, useEffect, useMemo } from 'react';
 import { produce } from 'immer';
 import _ from 'lodash';
-import { buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
 import { createScopedReducerStore } from '../_shared/history/createScopedReducerStore';
 import { useHistory } from '../_shared/history/HistoryProvider';
 
+/**
+ * @file State of the layout designer: the layout tree and the layout's sidebar rail, its reducer
+ * (element add / move / update, with the page-area guard — a `pageArea` only directly in the root,
+ * each area once — and the sidebar rail update), the
+ * session-only UI flags (selection, advanced mode, page-area preview), the history bridge, the
+ * editable-mode context of the designer shell, and the tree helpers every designer walker shares
+ * (ids, default elements, type labels).
+ */
+
 // ── Types ─────────────────────────────────────────────────────────────
 
-export type LayoutElementType = 'slot' | 'heading' | 'region' | 'tabs' | 'collapse' | 'fieldset' | 'wrapper' | 'fixToTop';
+export type LayoutElementType = 'slot' | 'heading' | 'region' | 'tabs' | 'collapse' | 'fieldset' | 'wrapper' | 'fixToTop' | 'pageArea';
 
 /** Path to navigate the layout tree. e.g. ["root", "elements", 0, "region", "elements", 1] */
 export type ElementPath = (string | number)[];
 
 export interface ILayoutDesignerState {
     root: ILayoutRegion;
+    /** The layout's sidebar rail (enabled, sections as slots); unset = the layout has none yet. */
+    sidebarRail?: ILayoutSidebarRail;
     name: string;
     label: string;
     bundle: string;
@@ -23,6 +34,9 @@ export interface ILayoutDesignerState {
     selectedPath?: ElementPath;
     layoutSchema?: ISchema;
     advancedMode?: boolean;
+    /** Canvas view of the page areas (session only, never saved): `false` = inline where they
+     *  sit in the tree (view A, for editing), `true` = at their page position (view B). */
+    pageAreaPreview?: boolean;
 }
 
 // ── Actions ───────────────────────────────────────────────────────────
@@ -37,25 +51,21 @@ export type LayoutDesignerAction =
     | { type: 'REGION_UPDATE'; path: ElementPath; region: Partial<ILayoutRegion> }
     // Root operations
     | { type: 'ROOT_UPDATE'; root: Partial<ILayoutRegion> }
+    | { type: 'SIDEBAR_RAIL_UPDATE'; sidebarRail: ILayoutSidebarRail }
     | { type: 'META_UPDATE'; name?: string; label?: string; bundle?: string; template?: boolean }
     // UI (no history)
     | { type: 'SELECT'; path: ElementPath }
     | { type: 'DESELECT' }
     | { type: 'SET_SCHEMA'; schema: ISchema }
     | { type: 'TOGGLE_ADVANCED' }
+    | { type: 'TOGGLE_PAGE_AREA_PREVIEW' }
     // History
     | { type: 'UNDO' }
     | { type: 'REDO' };
 
 export const NON_HISTORY_ACTIONS = new Set<LayoutDesignerAction['type']>([
-    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
+    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'TOGGLE_PAGE_AREA_PREVIEW', 'UNDO', 'REDO',
 ]);
-
-// Fields preserved from current state when undoing/redoing
-const PRESERVE_ON_UNDO_REDO: (keyof ILayoutDesignerState)[] = [
-    'selectedPath',
-    'layoutSchema',
-];
 
 // Coalescing: repeated UPDATE actions on the same target merge into the last history entry,
 // so text-field edits + rapid slider tweaks don't flood the undo stack.
@@ -64,6 +74,7 @@ const getCoalesceKey = (action: LayoutDesignerAction): string | null => {
         case 'ELEMENT_UPDATE': return `ELEMENT_UPDATE:${action.path.join('.')}`;
         case 'REGION_UPDATE': return `REGION_UPDATE:${action.path.join('.')}`;
         case 'ROOT_UPDATE': return 'ROOT_UPDATE';
+        case 'SIDEBAR_RAIL_UPDATE': return 'SIDEBAR_RAIL_UPDATE';
         case 'META_UPDATE': return 'META_UPDATE';
         default: return null;
     }
@@ -102,11 +113,57 @@ export function redistributeColumns(count: number): Array<{ span: LayoutGridSpan
     }));
 }
 
-/** If the region at `path` is a grid, adjust its columns to match its element count */
-export function adjustGridColumns(draft: any, regionPath: ElementPath) {
+/** The path the designers select the layout's sidebar rail with (its settings, not a tree element). */
+export const SIDEBAR_RAIL_PATH: ElementPath = ['sidebarRail'];
+
+/** Whether a path selects the layout's sidebar rail. */
+export function isSidebarRailPath(path: ElementPath | undefined): boolean {
+    return !!path && path.length === 1 && path[0] === 'sidebarRail';
+}
+
+/** Whether a region path points at the layout root (`['root']`). */
+export function isRootRegionPath(path: ElementPath | undefined): boolean {
+    return !!path && path.length === 1 && path[0] === 'root';
+}
+
+/** Whether a layout element is a page area. */
+export function isPageAreaElement(element: ILayoutElement | undefined | null): element is { pageArea: ILayoutPageAreaData } {
+    return !!element && typeof element === 'object' && 'pageArea' in element && !!element.pageArea;
+}
+
+/** The page-area kinds placed directly in the root (where page areas belong). */
+export function rootPageAreaKinds(root: ILayoutRegion | undefined): Set<PageAreaKind> {
+    const kinds = new Set<PageAreaKind>();
+    for (const element of root?.elements ?? []) {
+        if (isPageAreaElement(element)) kinds.add(element.pageArea.props.area);
+    }
+    return kinds;
+}
+
+/**
+ * The designer's drop guard (single source for add and move): a page area may only land directly
+ * in the root, and only when no other page area of its kind exists (`fromPath` = the element is
+ * moved, so it does not block itself). Every other element may go anywhere.
+ */
+export function canPlaceElement(
+    root: ILayoutRegion,
+    element: ILayoutElement | undefined,
+    toParentPath: ElementPath,
+    fromPath?: ElementPath,
+): boolean {
+    if (!isPageAreaElement(element)) return true;
+    const { id, props } = element.pageArea;
+    return canPlacePageArea(root, props.area, isRootRegionPath(toParentPath), fromPath ? id : undefined);
+}
+
+/** If the region at `path` is a grid, adjust its columns to match its element count. Root page
+ *  areas do not count: on a page they sit at their page position, not in a root column. */
+export function adjustGridColumns(draft: object, regionPath: ElementPath) {
     const region = getByPath(draft, regionPath) as ILayoutRegion | undefined;
     if (!region || region.layout !== 'grid' || !region.columns) return;
-    const count = region.elements.length;
+    const count = isRootRegionPath(regionPath)
+        ? region.elements.filter((element) => !isPageAreaElement(element)).length
+        : region.elements.length;
     if (count !== region.columns.length) {
         region.columns = redistributeColumns(count);
     }
@@ -118,6 +175,7 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
     return produce(state, draft => {
         switch (action.type) {
             case 'ELEMENT_ADD': {
+                if (!canPlaceElement(state.root, action.element, action.parentPath)) break;
                 const elements = getByPath(draft, [...action.parentPath, 'elements']) as ILayoutElement[];
                 if (elements) {
                     const idx = action.index ?? elements.length;
@@ -127,6 +185,8 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
                 break;
             }
             case 'ELEMENT_REMOVE': {
+                // Only elements of the tree can be removed (the sidebar rail is switched off instead).
+                if (action.path[0] !== 'root') break;
                 const arrPath = parentElementsPath(action.path);
                 const idx = elementIndex(action.path);
                 const elements = getByPath(draft, arrPath) as ILayoutElement[];
@@ -143,6 +203,8 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
                 break;
             }
             case 'ELEMENT_MOVE': {
+                const movedElement = getByPath(state, action.fromPath) as ILayoutElement | undefined;
+                if (!canPlaceElement(state.root, movedElement, action.toParentPath, action.fromPath)) break;
                 const fromArr = getByPath(draft, parentElementsPath(action.fromPath)) as ILayoutElement[];
                 const fromIdx = elementIndex(action.fromPath);
                 if (!fromArr || fromIdx < 0) break;
@@ -182,6 +244,10 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
                 Object.assign(draft.root, action.root);
                 break;
             }
+            case 'SIDEBAR_RAIL_UPDATE': {
+                draft.sidebarRail = action.sidebarRail;
+                break;
+            }
             case 'META_UPDATE': {
                 if (action.name !== undefined) draft.name = action.name;
                 if (action.label !== undefined) draft.label = action.label;
@@ -205,28 +271,13 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
                 draft.advancedMode = !draft.advancedMode;
                 break;
             }
+            case 'TOGGLE_PAGE_AREA_PREVIEW': {
+                draft.pageAreaPreview = !draft.pageAreaPreview;
+                break;
+            }
         }
     });
 };
-
-// ── History ───────────────────────────────────────────────────────────
-// Re-export IHistoryState shape for consumers that still import it here
-// (ElementPlacer / FormDesigner — migrated later in this phase). The shared
-// type from utils/jotai has additional optional coalesce fields but is
-// structurally compatible.
-
-export type IHistoryState<S> = IHistoryStateShared<S>;
-
-export const MAX_HISTORY = 50;
-
-/** Legacy history reducer, exported for ElementPlacer/FormDesigner which still wrap it.
- *  After those are migrated to createHistoryAtomStore this can be removed. */
-export const historyReducer = buildHistoryReducer<ILayoutDesignerState, LayoutDesignerAction>({
-    innerReducer,
-    nonHistoryActions: NON_HISTORY_ACTIONS,
-    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
-    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
-});
 
 // ── Contexts (embeddable API) ────────────────────────────────────────
 //
@@ -257,6 +308,16 @@ export const LayoutDispatchContext = React.createContext<(action: LayoutDesigner
 const useLayoutDesignerState = (): ILayoutDesignerContextState => useContext(LayoutStateContext);
 const useLayoutDesignerDispatch = () => useContext(LayoutDispatchContext);
 
+// Editable mode: the `<LayoutDesigner>` shell provides it, descendants (palette, sync, drop
+// handlers, the canvas rail) read it. It lives here, in a leaf module, so the canvas does not
+// import the shell (that closed an import cycle through ElementPlacer).
+export const LayoutDesignerEditableContext = React.createContext<boolean>(true);
+
+/** Whether the surrounding `<LayoutDesigner>` allows structural edits. */
+export function useLayoutDesignerEditable(): boolean {
+    return useContext(LayoutDesignerEditableContext);
+}
+
 // ── Standalone Store + Provider ──────────────────────────────────────
 //
 // State-only Pattern-P store; history is managed by the central <HistoryProvider>
@@ -278,6 +339,7 @@ const MODULE_ID = 'layout';
 interface LayoutDesignerProviderProps {
     children: React.ReactNode;
     root: ILayoutRegion;
+    sidebarRail?: ILayoutSidebarRail;
     name: string;
     label: string;
     bundle: string;
@@ -331,6 +393,9 @@ export function normalizeLayoutCollapse(region: ILayoutRegion): ILayoutRegion {
         if ('fixToTop' in el && el.fixToTop) {
             return { ...el, fixToTop: { ...el.fixToTop, props: { ...el.fixToTop.props, region: mapRegion(el.fixToTop.props.region) } } };
         }
+        if ('pageArea' in el && el.pageArea) {
+            return { ...el, pageArea: { ...el.pageArea, props: { ...el.pageArea.props, region: mapRegion(el.pageArea.props.region) } } };
+        }
         return el;
     };
     return mapRegion(region);
@@ -339,6 +404,7 @@ export function normalizeLayoutCollapse(region: ILayoutRegion): ILayoutRegion {
 function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
     const initialState: ILayoutDesignerState = {
         root: normalizeLayoutCollapse(props.root),
+        sidebarRail: props.sidebarRail,
         name: props.name,
         label: props.label,
         bundle: props.bundle,
@@ -359,7 +425,7 @@ function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
  *  - Wraps dispatch to record (prevState → action → nextState) snapshots into
  *    the central HistoryProvider for history-eligible actions.
  *  - Registers a setter that restores state during undo/redo, preserving
- *    UI-only fields (selectedPath, layoutSchema, advancedMode) by merging
+ *    UI-only fields (selectedPath, layoutSchema, advancedMode, pageAreaPreview) by merging
  *    them from the current state.
  */
 function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
@@ -382,6 +448,7 @@ function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
                 selectedPath: current?.selectedPath,
                 layoutSchema: current?.layoutSchema ?? incomingState.layoutSchema,
                 advancedMode: current?.advancedMode,
+                pageAreaPreview: current?.pageAreaPreview,
             };
             setCurrentState(instanceId, merged);
         });
@@ -475,7 +542,7 @@ export function nextId(prefix: string): string {
 
 /** Walk a layout root and collect every element id (including nested
  *  regions, tabs, etc.) so new IDs can be picked without collisions. */
-function collectExistingIds(root: ILayoutRegion): Set<string> {
+export function collectExistingIds(root: ILayoutRegion): Set<string> {
     const ids = new Set<string>();
     const walkRegion = (region: ILayoutRegion) => {
         ids.add(region.id);
@@ -506,6 +573,9 @@ function collectExistingIds(root: ILayoutRegion): Set<string> {
         } else if ('fixToTop' in el) {
             ids.add(el.fixToTop.id);
             walkRegion(el.fixToTop.props.region);
+        } else if ('pageArea' in el) {
+            ids.add(el.pageArea.id);
+            walkRegion(el.pageArea.props.region);
         }
     };
     walkRegion(root);
@@ -533,7 +603,7 @@ function nextFreeId(prefix: string, used: Set<string>): string {
  *  re-using `slot-1` and breaking placements. */
 export function createDefaultElement(
     type: LayoutElementType,
-    options?: { regionLayout?: 'stack' | 'grid'; root?: ILayoutRegion },
+    options?: { regionLayout?: 'stack' | 'grid'; pageArea?: PageAreaKind; root?: ILayoutRegion },
 ): ILayoutElement {
     const used = options?.root ? collectExistingIds(options.root) : null;
     const id = (prefix: string) => {
@@ -619,6 +689,16 @@ export function createDefaultElement(
                     },
                 },
             };
+        case 'pageArea':
+            return {
+                pageArea: {
+                    id: id('pageArea'),
+                    props: {
+                        area: options?.pageArea ?? 'headerMedia',
+                        region: { id: id('region'), layout: 'stack', gap: 'sm', elements: [] },
+                    },
+                },
+            };
     }
 }
 
@@ -632,6 +712,13 @@ export const ELEMENT_TYPE_LABELS: Record<LayoutElementType, string> = {
     fieldset: 'Fieldset',
     wrapper: 'Wrapper',
     fixToTop: 'Fix to Top',
+    pageArea: 'Page Area',
+};
+
+/** Human-readable names of the page areas (palette, canvas caption, settings). */
+export const PAGE_AREA_LABELS: Record<PageAreaKind, string> = {
+    headerMedia: 'Header media',
+    headerMeta: 'Header meta line',
 };
 
 export {

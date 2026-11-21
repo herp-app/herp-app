@@ -101,7 +101,7 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
 
     return <>
         <HtmlComment text="Input Widget: FieldMultipleDefault" />
-        <OutlinedFieldset
+        <OutlinedFieldset variant="group"
             id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}

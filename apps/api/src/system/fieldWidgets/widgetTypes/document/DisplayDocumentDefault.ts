@@ -1,6 +1,12 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
 import { buildSlotElementField } from "../../../layout/slotElementSchema.js";
+import { buildSlotOverrideFields } from "../../../layout/slotOverrideSchema.js";
+
+/**
+ * @file The default display widget type for document fields: it shows the subfields, placed in the
+ * slots of a layout; each slot keeps its per-placement overrides like the slots of displays.
+ */
 
 const DisplayDocumentDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.627ccec6bfd48e67365264fe",
@@ -56,7 +62,7 @@ const DisplayDocumentDefault: IFieldWidgetType = {
                                 label: "Slot ID",
                             },
                             // Block-shape element (`field`/`embeddedLayout`/…).
-                            // Same schema as top-level layouts; see notes/STANDALONE_LAYOUT_ELEMENTS.md.
+                            // Same schema as the slot element of top-level layouts.
                             element: buildSlotElementField({ hid: "Field__block.627ccec6bfd48e6736526506" }),
                             widget: {
                                 _hid: "Field__reference.627ccec6bfd48e6736526507",
@@ -68,6 +74,15 @@ const DisplayDocumentDefault: IFieldWidgetType = {
                                 optional: true,
                                 reference: { type: "FieldWidget" },
                             },
+                            // Read widget, label placement and visibility condition, as in the
+                            // `layouts` slots of forms and displays.
+                            ...buildSlotOverrideFields({
+                                displayWidget: "Field__reference.6afe9f9050aded5d8265b08c",
+                                labelPlacement: "Field__enumeration.6afe9f90fadd03603dc92966",
+                                condition: "Field__document.6afe9f91caaa001a43c0c86f",
+                                conditionFilter: "Field__string.6afe9f910196d3b9c19459aa",
+                                conditionSource: "Field__enumeration.6afe9f9153dfbc822aaa8b7e",
+                            }),
                         },
                     },
                 },

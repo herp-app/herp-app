@@ -1,0 +1,8 @@
+_hid: Field__string.6adbdc45a8f7bb32ea83cc00
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxName
+label: Name
+optional: false
+description: What this mailbox is for, e.g. "Sales" or "Support"

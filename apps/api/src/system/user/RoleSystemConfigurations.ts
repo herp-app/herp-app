@@ -1,6 +1,11 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import PermissionSchemaDefinition from "../permissions/PermissionSchemaDefinition.js";
 
+/**
+ * @file The system configurations of roles: the entity, its fields, the form and the views. Each
+ * placement of the form carries its stable id.
+ */
+
 
 
 export default function roleSystemConfiguration() {
@@ -177,14 +182,17 @@ export default function roleSystemConfiguration() {
                     slots: [
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "roleTitle") } },
+                            _hid: "Item.6aff149853382778ba4fbbb4",
                             slotId: "middle"
                         },
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "roleType") } },
+                            _hid: "Item.6aff1498340b3dbf964dfb4a",
                             slotId: "middle"
                         },
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "rolePermissions") } },
+                            _hid: "Item.6aff1498799165548b6f9815",
                             slotId: "middle"
                         },
                     ]

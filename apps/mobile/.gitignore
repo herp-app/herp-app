@@ -43,3 +43,8 @@ yarn-error.*
 # pnpm island: only pnpm-lock.yaml is committed (npm rejects the link: dependency)
 package-lock.json
 yarn.lock
+
+# local EAS build output
+*.ipa
+*.apk
+*.aab

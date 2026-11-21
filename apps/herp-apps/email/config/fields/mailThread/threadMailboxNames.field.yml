@@ -1,0 +1,23 @@
+# The names of the conversation's mailboxes as text, in the order of `threadMailboxes` — a mailbox
+# without a name by its address, one that is gone left out. The conversation card shows these: a
+# reference would load the mailbox record with its IMAP login into the viewer's browser, and a viewer
+# who may not read mailboxes would see a hid. `threadMailboxes` stays the reference to filter by.
+---
+_hid: Field__multiple.6aea532e2bb44c20948fbd95
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadMailboxNames
+label: Mailboxes
+description: The names of the mailboxes as text, so the card can show them without loading the mailbox records
+optional: true
+items: Field__string.6aea532eced1a382df85863f
+
+---
+_hid: Field__string.6aea532eced1a382df85863f
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadMailboxName
+label: Mailbox
+optional: false

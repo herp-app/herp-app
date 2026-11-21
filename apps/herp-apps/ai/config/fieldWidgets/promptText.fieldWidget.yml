@@ -1,0 +1,9 @@
+# The prompt inputs of the AI Prompt node: the core's markdown editor, whose pills keep line breaks —
+# the single-line data input every other string input gets joins a multi-line prompt into one line.
+_hid: FieldWidget.6ae1ccbf0cd4d7012bc8aa49
+type: fieldWidget
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: aiPromptText
+label: Prompt text
+widgetType: FieldWidgetType.61e53d8783cb2a7fa58547c1
+configuration: {}

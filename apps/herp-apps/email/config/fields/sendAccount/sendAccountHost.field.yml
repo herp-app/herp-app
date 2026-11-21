@@ -1,0 +1,8 @@
+_hid: Field__string.6ae1b23b73b1307ab2222be0
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: sendAccountHost
+label: SMTP host
+description: The outgoing mail server, e.g. smtp.example.com
+optional: false

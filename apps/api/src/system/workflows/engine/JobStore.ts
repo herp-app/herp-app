@@ -186,12 +186,12 @@ class JobStore {
                     updatedAt: new Date(),
                 },
                 // startedAt is cleared like in release(): suspended/waiting
-                // time is excluded from the timeout window (plan decision) —
+                // time is excluded from the timeout window —
                 // the next claim's $min starts a fresh active segment.
                 $unset: { claimedBy: "", claimHeartbeat: "", startedAt: "" },
             },
         );
-        if (result.matchedCount !== 1) return false;
+        if (result.matchedCount !== 1) { return false; }
 
         // Apply a buffered early callback (resume() raced the suspend while
         // the job was still running): when its token matches the freshly
@@ -216,7 +216,7 @@ class JobStore {
                 { $unset: ["waitState", "earlyResume"] },
             ],
         );
-        if (applied.modifiedCount === 1) RunnerHost.getInstance().poke();
+        if (applied.modifiedCount === 1) { RunnerHost.getInstance().poke(); }
         return true;
     }
 
@@ -240,23 +240,23 @@ class JobStore {
      *  (see suspend()), preserving the non-leaking refusal semantics. */
     public async resume(id: string, args: { token?: string; payload: Record<string, unknown> }): Promise<boolean> {
         const job = await this.getById(id);
-        if (!job) return false;
+        if (!job) { return false; }
         if (job.status === "running" && args.token) {
             const buffered = await this._collection().updateOne(
                 { _id: id, status: "running" },
                 { $set: { earlyResume: { token: args.token, payload: args.payload }, updatedAt: new Date() } },
             );
-            if (buffered.matchedCount === 1) return true;
+            if (buffered.matchedCount === 1) { return true; }
             // The job left "running" between the read and the buffer write
             // (the suspend just landed) — retry on the fresh state. Bounded:
             // every retry requires another concurrent status transition.
             return this.resume(id, args);
         }
-        if (job.status !== "suspended" || !job.waitState) return false;
+        if (job.status !== "suspended" || !job.waitState) { return false; }
         // Token-less waits (delays) are woken exclusively by wakeDueDelays —
         // without this, any caller knowing a job id could wake them early
         // with an arbitrary payload.
-        if (!job.waitState.token || job.waitState.token !== args.token) return false;
+        if (!job.waitState.token || job.waitState.token !== args.token) { return false; }
 
         const result = await this._collection().updateOne(
             {
@@ -351,12 +351,12 @@ class JobStore {
      *  run that was not persisted yet (the node that crashed, an unfinished
      *  loop) are not known. */
     public async failPreservingProgress(id: string, instanceId: string, error: string): Promise<boolean> {
-        if (await this._finishPreserving({ _id: id, claimedBy: instanceId, status: "compensating" }, "failed", error, { compensationIncomplete: true })) return true;
+        if (await this._finishPreserving({ _id: id, claimedBy: instanceId, status: "compensating" }, "failed", error, { compensationIncomplete: true })) { return true; }
         const running = { _id: id, claimedBy: instanceId, status: "running" as const };
         // The crashed engine wrote its last progress already; while this
         // runner holds the claim nobody else writes the runs.
         const job = await this._collection().findOne(running);
-        if (!job) return false;
+        if (!job) { return false; }
         const leftovers = jobLeftovers("crashed", job.nodeRuns, job.context);
         return this._finishPreserving(running, "failed", error, { compensationIncomplete: leftovers !== undefined, leftovers });
     }
@@ -396,7 +396,7 @@ class JobStore {
             { _id: id, status: { $in: ["pending", "running", "suspended"] } },
             { $set: { cancellationRequested: true, updatedAt: new Date() } },
         );
-        if (result.matchedCount !== 1) return false;
+        if (result.matchedCount !== 1) { return false; }
         // Pending/suspended jobs have no runner polling the flag — transition
         // them terminally right away (running jobs cancel between nodes).
         await this._cancelUnclaimed(id);
@@ -416,7 +416,7 @@ class JobStore {
     private async _cancelUnclaimed(id: string): Promise<void> {
         for (;;) {
             const job = await this.getById(id);
-            if (!job || (job.status !== "pending" && job.status !== "suspended")) return;
+            if (!job || (job.status !== "pending" && job.status !== "suspended")) { return; }
             const leftovers = jobLeftovers("cancelled", job.nodeRuns, job.context);
             const now = new Date();
             const result = await this._collection().updateOne(
@@ -429,8 +429,8 @@ class JobStore {
                     $unset: { waitState: "" },
                 },
             );
-            if (result.matchedCount !== 1) continue;
-            if (leftovers) logLeftovers(job, leftovers);
+            if (result.matchedCount !== 1) { continue; }
+            if (leftovers) { logLeftovers(job, leftovers); }
             return;
         }
     }
@@ -530,7 +530,7 @@ class JobStore {
             { ...occurrence, status: { $in: [...ACTIVE_STATUSES, "done"] } },
             { projection: { _id: 1 } },
         );
-        if (ran) return { jobId: ran._id, reason: "ran" };
+        if (ran) { return { jobId: ran._id, reason: "ran" }; }
         const leftovers = await this._collection().findOne({ ...occurrence, ...UNRESOLVED_LEFTOVERS }, { projection: { _id: 1 } });
         return leftovers ? { jobId: leftovers._id, reason: "leftovers" } : undefined;
     }

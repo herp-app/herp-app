@@ -1,11 +1,11 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { parseContentType } from 'herp-types';
-import { Typography, Skeleton } from '@mui/material';
+import { CONTENT_TYPE_ROOT, parseContentType, typeFamilyOf } from 'herp-types';
+import { Skeleton, Text } from 'herp-ui';
 import { useMemo } from 'react';
 import { has } from 'lodash';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths, withPopulate } from '../../../../utils/referenceTemplate';
@@ -31,7 +31,7 @@ interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
 function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     // Label template: the widget's own, else the referenced entity's
@@ -52,16 +52,18 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     let contentUrl: string | undefined;
     if (value && !embedded) {
-        if (field.reference.type.startsWith('Content__')) {
+        if (typeFamilyOf(field.reference.type) === CONTENT_TYPE_ROOT) {
             const referenceRef = parseContentType(field.reference.type);
             contentUrl = referenceRef
                 ? withPopulate(`/content/${referenceRef.bundle}/${referenceRef.entity}/${getHid(value)}`, templatePopulate)
                 : undefined;
         } else {
-            // Config-type reference (Entity / Bundle / View / Form / AssetType / …):
-            // resolve via the config endpoint (getFetchPathById) so the label
-            // renders instead of a blank — configs carry a `label`.
-            contentUrl = `${getFetchPathById(field.reference.type)}/${getHid(value)}`;
+            // A reference to a config type, like Entity, Bundle, View, Form or AssetType.
+            // Fetch it from its config endpoint (getRestPath) so the label shows
+            // instead of a blank. Configs carry a `label`. A type that no
+            // endpoint serves by hid has nothing to fetch.
+            const fetchPath = getRestPath(field.reference.type);
+            contentUrl = fetchPath ? `${fetchPath}/${getHid(value)}` : undefined;
         }
     }
 
@@ -83,7 +85,8 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     const hasValue = !!value && !!referenceLabel;
 
-    if (value && !embedded && isLoading) {
+    // Only for a request on its way: a query without a path stays `isLoading` for good.
+    if (contentUrl && isLoading) {
         return <Skeleton variant="circular" width={40} height={40} />;
     }
 
@@ -96,9 +99,9 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {String(referenceLabel)}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

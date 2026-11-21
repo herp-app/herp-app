@@ -34,7 +34,7 @@ export function toRuntimeSchemaDefinition(schema: ISchemaBase, name: string): IS
 }
 
 function hydrateEntry(key: string, entry: unknown, name: string): unknown {
-    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return entry;
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) { return entry; }
     const { order, ...entryWithoutOrder } = entry as Record<string, unknown>;
     const { stripped, widgets } = extractEmbeddedWidgets(entryWithoutOrder);
     try {

@@ -1,0 +1,9 @@
+# The server's tags of a mail in the mail display: chips in one row under the field label. A tag whose
+# term has a colour in the vocabulary shows in that colour.
+_hid: FieldWidget.6af5e72ce12fa10ad9a683b0
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTagChips
+label: Mail tags
+widgetType: FieldWidgetType.6af5e72bec7c3763eb554cac
+configuration: {}

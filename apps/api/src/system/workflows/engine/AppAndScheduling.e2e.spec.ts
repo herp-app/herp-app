@@ -3,6 +3,7 @@ import type { IAppNodeRequest } from "herp-types";
 import type User from "../../user/User.js";
 import type { IWorkflowJobRecord } from "./types.js";
 import Axios from "axios";
+import jwt from "jsonwebtoken";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import TestSetup from "../../../../test/TestSetup.js";
@@ -11,6 +12,8 @@ import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import AppService from "../../apps/AppService.js";
+import { verifyDelegatedToken } from "../../apps/delegation/userDelegation.js";
+import { appUserEmail } from "../../apps/model/appUser.js";
 import CronService from "../../cron/CronService.js";
 import EventLogService from "../../eventLogs/EventLogService.js";
 import UserService from "../../user/UserService.js";
@@ -21,16 +24,26 @@ import JobStore from "./JobStore.js";
 import TriggerStateStore from "./TriggerStateStore.js";
 import RunnerHost from "./RunnerHost.js";
 
+/**
+ * @file End-to-end tests for app node types and scheduling: sync and async app nodes, the user
+ * token an app granted actAsUser gets, cron triggers and scheduled query triggers, including the
+ * credential-free runAs user in conditions.
+ */
+
 // Content events go out via the events socket namespace — irrelevant here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
 
 const SERVICE_NODE_ID = "workflow/app/pdf/render";
+const ACTING_NODE_ID = "workflow/app/acting.app/act";
+const COLLIDING_NODE_ID = "workflow/app/acting-app/act";
 
 /**
- * Phase-5 milestone: app-provided node types (sync + async execution via
- * the callback resume channel) and scheduling (cron trigger, scheduled query
- * trigger with the per-record refire guard).
+ * End to end: app-provided node types (sync + async execution via the callback resume channel,
+ * the job's user and tenant as headers, one idempotency key per loop pass, the user token an app
+ * granted actAsUser gets — minted for exactly its record, never for an app's service user, fresh
+ * on a re-issued call) and scheduling (cron trigger, scheduled query trigger with the per-record
+ * refire guard).
  */
 describe("App nodes + scheduling e2e", () => {
 
@@ -77,6 +90,34 @@ describe("App nodes + scheduling e2e", () => {
         ],
     };
 
+    // Installed, and the operator granted its actAsUser: its node calls carry a token of the job's user.
+    const actingService = {
+        ...ConfigurationGenerator.apps.app(),
+        name: "acting.app",
+        label: "Acting app",
+        host: "127.0.0.1",
+        port: 9913,
+        installed: true,
+        actAsUser: true,
+        endpoints: [
+            { node: { path: "/act", timeout: 5000 } },
+        ],
+    };
+
+    // Installed, without the grant — and its safe name ("acting-app") collides with the granted
+    // app's: the token is bound to the record, so this one never gets the other's.
+    const collidingService = {
+        ...ConfigurationGenerator.apps.app(),
+        name: "acting-app",
+        label: "Colliding app",
+        host: "127.0.0.1",
+        port: 9914,
+        installed: true,
+        endpoints: [
+            { node: { path: "/act" } },
+        ],
+    };
+
     beforeAll(async () => {
         test.addConfiguration(bundle);
         test.addConfiguration({
@@ -87,8 +128,19 @@ describe("App nodes + scheduling e2e", () => {
                 label: { ...ConfigurationGenerator.fields.fieldString(), name: "label", label: "Label" },
             },
         });
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "tenantOffers",
+            disableTenantScope: false,
+            fields: {
+                label: { ...ConfigurationGenerator.fields.fieldString(), name: "label", label: "Label" },
+            },
+        });
         test.addConfiguration(pdfService);
         test.addConfiguration(ghostService);
+        test.addConfiguration(actingService);
+        test.addConfiguration(collidingService);
         await test.enableMongoAdapter();
         await test.beforeAll();
         NodeTypeService.getInstance().clear();
@@ -191,6 +243,61 @@ describe("App nodes + scheduling e2e", () => {
         expect(options.timeout).toBe(5000);
         // The job's user travels along, so the app can act in that user's name.
         expect(options.headers).toEqual({ "x-herp-caller": user._hid.toString() });
+    });
+
+    it("hands the app the job's tenant, so what it reads and writes for the job lands there", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: { pdf: "ok" } } });
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-42" }, tenant: "Content__system__tenants.6adbdcb190edf70c5e52b94f",
+        });
+
+        await RunnerHost.getInstance().drainOnce();
+
+        const [, , options] = axiosPost.mock.calls[0] as unknown as [string, IAppNodeRequest, { headers?: Record<string, string> }];
+        expect(options.headers).toEqual({
+            "x-herp-caller": user._hid.toString(),
+            "x-tenant": "Content__system__tenants.6adbdcb190edf70c5e52b94f",
+        });
+    });
+
+    it("gives an app node in a loop one idempotency key per pass, so no pass looks like a re-run", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: { pdf: "ok" } } });
+
+        const created = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `renderEach${counter++}`,
+            label: "Render each",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "loop", nodeType: "workflow/logic/forEach", inputs: { items: "{{context(trigger:data/orders)}}" } },
+                {
+                    id: "render", nodeType: SERVICE_NODE_ID, parent: "loop",
+                    config: { template: "invoice" },
+                    inputs: { orderHid: "{{context(loop:item)}}" },
+                },
+            ],
+            edges: [{ from: "start", to: "loop" }],
+        } as unknown as IWorkflow, "test");
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(created._hid.toString())!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orders: ["order-1", "order-2"] },
+        });
+
+        await RunnerHost.getInstance().drainOnce();
+
+        const keys = axiosPost.mock.calls.map(call => (call[1] as IAppNodeRequest).idempotencyKey);
+        expect(keys).toEqual([`${job!._id}:render:loop[0]`, `${job!._id}:render:loop[1]`]);
     });
 
     it("suspends on an async response and completes via the callback resume", async () => {
@@ -380,6 +487,121 @@ describe("App nodes + scheduling e2e", () => {
         expect(axiosPost).toHaveBeenCalledTimes(1);
     });
 
+    // ── User token (actAsUser) ──────────────────────────────────────────
+
+    /** A workflow of a manual trigger and one app node without inputs, optionally run as `runAs`. */
+    async function createAppNodeWorkflow(nodeType: string, runAs?: string): Promise<string> {
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `act${counter++}`,
+            label: "Act as the user",
+            ...(runAs ? { runAs } : {}),
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "act", nodeType },
+            ],
+            edges: [{ from: "start", to: "act" }],
+        } as unknown as IWorkflow, "test");
+        return workflow._hid.toString();
+    }
+
+    /** Triggers the workflow by hand as `userHid` and runs it. */
+    async function runAppNodeWorkflow(workflowHid: string, userHid: string): Promise<IWorkflowJobRecord> {
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({ workflow, userHid });
+        await RunnerHost.getInstance().drainOnce();
+        return job!;
+    }
+
+    /** The headers of the n-th app node call. */
+    function headersOfCall(axiosPost: ReturnType<typeof test.spy>, index: number): Record<string, string> {
+        const [, , options] = axiosPost.mock.calls[index] as unknown as [string, IAppNodeRequest, { headers?: Record<string, string> }];
+        return options.headers ?? {};
+    }
+
+    /** An app's service user, as the install creates it: userType `app`, the app's address. */
+    function appServiceUser(appName: string): User {
+        return test.createUser({ ...ContentGenerator.users.user(), email: appUserEmail(appName), userType: ["app"] });
+    }
+
+    it("hands a granted app a token of the job's user, bound to its record and living timeout + 60 s", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: {} } });
+
+        const job = await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID), user._hid.toString());
+
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("done");
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+        const headers = headersOfCall(axiosPost, 0);
+        expect(headers["x-herp-caller"]).toBe(user._hid.toString());
+        const token = headers["x-herp-user-token"];
+        expect(token).toEqual(expect.any(String));
+        expect(verifyDelegatedToken(token)).toMatchObject({ id: user._hid.toString(), sid: actingService._hid.toString() });
+        const { iat, exp } = jwt.decode(token) as { iat: number; exp: number };
+        expect(exp - iat).toBe(65);
+    });
+
+    it("hands an app without the grant no token, though its safe name collides with a granted app's", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: {} } });
+
+        await runAppNodeWorkflow(await createAppNodeWorkflow(COLLIDING_NODE_ID), user._hid.toString());
+
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+        const [url] = axiosPost.mock.calls[0] as unknown as [string];
+        expect(url).toBe("http://127.0.0.1:9914/act");
+        expect(headersOfCall(axiosPost, 0)).toEqual({ "x-herp-caller": user._hid.toString() });
+    });
+
+    it("mints no token when the job runs as an app's service user, as the trigger user or as runAs", async () => {
+        const person = privilegedUser();
+        const serviceUser = appServiceUser("acting.app");
+        test.spy(UserService.getInstance(), "getUserById").mockImplementation(async (hid: unknown) =>
+            String(hid) === serviceUser._hid.toString() ? serviceUser : person);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: {} } });
+
+        // Triggered by the service user.
+        await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID), serviceUser._hid.toString());
+        // Triggered by a person, run as the service user.
+        await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID, serviceUser._hid.toString()), person._hid.toString());
+
+        expect(axiosPost).toHaveBeenCalledTimes(2);
+        expect(headersOfCall(axiosPost, 0)).toEqual({ "x-herp-caller": serviceUser._hid.toString() });
+        expect(headersOfCall(axiosPost, 1)).toEqual({ "x-herp-caller": serviceUser._hid.toString() });
+    });
+
+    it("a payload-less wake re-issues the call with a fresh token", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { async: true } });
+
+        const job = await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID), user._hid.toString());
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("suspended");
+
+        // Tokens carry whole seconds: let one pass, so the re-issued token is told apart.
+        await new Promise(resolve => setTimeout(resolve, 1100));
+        expect(await JobStore.getInstance().wake(job._id)).toBe(true);
+        await RunnerHost.getInstance().drainOnce();
+
+        expect(axiosPost).toHaveBeenCalledTimes(2);
+        const first = headersOfCall(axiosPost, 0)["x-herp-user-token"];
+        const second = headersOfCall(axiosPost, 1)["x-herp-user-token"];
+        expect(second).not.toBe(first);
+        const firstClaims = jwt.decode(first) as { iat: number; exp: number };
+        const secondClaims = jwt.decode(second) as { iat: number; exp: number };
+        expect(secondClaims.iat).toBeGreaterThan(firstClaims.iat);
+        expect(secondClaims.exp - secondClaims.iat).toBe(65);
+        expect(verifyDelegatedToken(second)).toMatchObject({ id: user._hid.toString(), sid: actingService._hid.toString() });
+    });
+
     // ── Cron trigger ────────────────────────────────────────────────────
 
     it("cron trigger: sync registers the cron job, a tick creates a job", async () => {
@@ -564,6 +786,38 @@ describe("App nodes + scheduling e2e", () => {
         expect(String(jobs[0].context.trigger.contentHid)).toBe(String(offerA._hid));
     });
 
+    it("scheduled query runs each job in the matching record's tenant", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const tenant = "Content__system__tenants.6adbe61e9069701cdea5616a";
+        await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "tenantOffers", content: { label: "Offer of tenant B" }, tenant,
+        });
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `remindTenant${counter++}`,
+            label: "Remind per tenant",
+            runAs: user._hid.toString(),
+            nodes: [
+                {
+                    id: "sq", nodeType: "workflow/trigger/scheduledQuery",
+                    config: { schedule: "0 7 * * *", bundle: "sched", entity: "tenantOffers", conditions: {}, limit: 100 },
+                },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+            ],
+            edges: [{ from: "sq", to: "v1" }],
+        } as unknown as IWorkflow, "test");
+
+        await WorkflowTriggerService.getInstance().fireScheduledQueryTrigger(workflow._hid.toString(), "sq");
+
+        const jobs = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
+        expect(jobs).toHaveLength(1);
+        // What the job's nodes read and write — a reminder from the tenant's mailbox — is that tenant's.
+        expect(jobs[0].context.trigger.tenant).toBe(tenant);
+    });
+
     it("scheduled query fires nothing for a runAs identity without read permission", async () => {
         const privileged = privilegedUser();
         const getUserById = test.spy(UserService.getInstance(), "getUserById");
@@ -692,6 +946,47 @@ describe("App nodes + scheduling e2e", () => {
         expect(jobs).toHaveLength(1);
         expect(String(jobs[0].context.trigger.contentHid)).toBe(String(offerOld._hid));
         expect(String(jobs[0].context.trigger.contentHid)).not.toBe(String(offerNew._hid));
+    });
+
+    it("scheduled query conditions see the runAs user without its credentials", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const values = user.cloneValues() as { email: string, password: string };
+
+        const byEmail = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: values.email },
+        });
+        await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: values.password },
+        });
+
+        const jobsFor = async (pill: string): Promise<IWorkflowJobRecord[]> => {
+            const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+                _hid: undefined,
+                type: "workflow",
+                bundle: bundle._hid.toString(),
+                name: `credentials${counter++}`,
+                label: "Credentials",
+                runAs: user._hid.toString(),
+                nodes: [
+                    {
+                        id: "sq", nodeType: "workflow/trigger/scheduledQuery",
+                        config: { schedule: "0 7 * * *", bundle: "sched", entity: "offers", conditions: { label: { $in: [pill] } } },
+                    },
+                    { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+                ],
+                edges: [{ from: "sq", to: "v1" }],
+            } as unknown as IWorkflow, "test");
+            const workflowHid = workflow._hid.toString();
+            await WorkflowTriggerService.getInstance().fireScheduledQueryTrigger(workflowHid, "sq");
+            return JobStore.getInstance().list({ workflowHid });
+        };
+
+        const byEmailJobs = await jobsFor("{{context(currentUser:/email)}}");
+        expect(byEmailJobs).toHaveLength(1);
+        expect(String(byEmailJobs[0].context.trigger.contentHid)).toBe(String(byEmail._hid));
+        // The password hash never reaches the condition, so it matches nothing.
+        expect(await jobsFor("{{context(currentUser:/password)}}")).toHaveLength(0);
     });
 
     it("scheduled query fires NOTHING on unreadable conditions (hand-edited yml) instead of match-all", async () => {

@@ -3,6 +3,11 @@ import * as Mongoose from 'mongoose';
 import type { ICloudConnectPairing } from 'herp-types';
 import type { CloudInstanceId, CloudPublicJwk } from 'herp-types/cloud';
 
+/**
+ * @file Cloud Connect's installation-local state in one MongoDB document: identity, pairing,
+ * entitlement, the user count, the `instance-unknown` answers and the operator's tunnel switch.
+ */
+
 /** The instance identity's public half: the private key lives only in the key file (`cloud.keyPath`). */
 export interface ICloudIdentityRecord {
     /** Minted once with `new HerpId('Instance')` and kept for good, across lost keys and re-pairing. */
@@ -45,6 +50,8 @@ export interface ICloudState {
     /** The billable users the last refresh reported. */
     activeUsers?: number;
     instanceUnknown?: ICloudInstanceUnknownRecord;
+    /** The operator switched the tunnel off; absent means on. Kept when the pairing is forgotten. */
+    tunnelDisabled?: boolean;
 }
 
 /** A change to the state: a value replaces its part, `null` removes it. */
@@ -123,6 +130,7 @@ class CloudStateStore {
                 }, subdocument),
             },
             activeUsers: { type: Number },
+            tunnelDisabled: { type: Boolean },
             instanceUnknown: {
                 type: new Mongoose.Schema({
                     since: { type: String, required: true },

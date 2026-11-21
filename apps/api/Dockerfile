@@ -23,7 +23,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 
 # Build shared packages → web SPA → api (compile, copy configs, write manifest, bundle the UI).
-# build:lint (tslint) is intentionally skipped — linting is a CI gate, not an image concern.
+# build:lint (eslint) is intentionally skipped — linting is a CI gate, not an image concern.
 RUN pnpm --filter herp-expressions --filter herp-context --filter herp-types --filter herp-widget run build \
  && pnpm --filter web run build \
  && pnpm --filter api run build:compile \

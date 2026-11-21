@@ -15,8 +15,8 @@ export interface IForegroundHandlers {
 }
 
 /**
- * Tracks the app's foreground state (plan §5 "Background"). `inactive` (iOS app switcher, a
- * system sheet) does not count as background; sockets only close on `background`.
+ * Tracks the app's foreground state. The app is `inactive` in the iOS app switcher or under a
+ * system sheet, for example. That does not count as background. Sockets only close on `background`.
  * Returns whether the app is in the foreground.
  */
 export function useForeground(handlers: IForegroundHandlers = {}): boolean {

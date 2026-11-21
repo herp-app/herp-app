@@ -15,9 +15,9 @@ import { consoleError } from "../../utils/helper.js";
 /**
  * @file Runs the body of a loop container (its child nodes) once per iteration with the main
  * scheduler's ready/dead-edge semantics against the iteration's child scope. Child containers get
- * a nested runner one level deeper (up to WORKFLOW_MAX_CONTAINER_DEPTH levels); every child run
- * joins the job trace with its full iteration path, all levels share the job's trace budget and
- * one per-job budget of body node executions and iterations, and cancellation and the job
+ * a nested runner one level deeper (up to WORKFLOW_MAX_CONTAINER_DEPTH levels); every child learns
+ * its full iteration path and joins the job trace with it, all levels share the job's trace budget
+ * and one per-job budget of body node executions and iterations, and cancellation and the job
  * deadline are polled between iterations at every level.
  */
 
@@ -200,7 +200,7 @@ export class SubgraphRunner implements ISubgraphRunner {
                 + `(${path.map(step => step.containerId).join(" > ")}) — loop containers can be nested at most `
                 + `${WORKFLOW_MAX_CONTAINER_DEPTH} levels`);
         }
-        if (await this._args.shouldAbort()) throw new SubgraphCancelledError();
+        if (await this._args.shouldAbort()) { throw new SubgraphCancelledError(); }
         const where = formatWorkflowIterationPath(path);
         if (this._args.deadline !== undefined && Date.now() > this._args.deadline) {
             throw new SubgraphFailedError(`Job timed out — loop container aborted between iterations (before ${where})`);
@@ -244,7 +244,7 @@ export class SubgraphRunner implements ISubgraphRunner {
                 iterationPath: path.map(step => ({ ...step })),
             });
 
-            if (cancelled) throw error;
+            if (cancelled) { throw error; }
             if (run.status === "suspended") {
                 throw new SubgraphFailedError(`Node "${next.id}" tried to suspend in iteration ${where} — `
                     + "suspending nodes inside loop containers are not supported");
@@ -252,7 +252,7 @@ export class SubgraphRunner implements ISubgraphRunner {
             if (run.status === "failed") {
                 // A nested container's failure already names its innermost
                 // cause and path — pass it on instead of wrapping it again.
-                if (error instanceof SubgraphFailedError) throw error;
+                if (error instanceof SubgraphFailedError) { throw error; }
                 throw new SubgraphFailedError(`Node "${next.id}" failed in iteration ${where}: ${run.error}`);
             }
         }
@@ -263,7 +263,7 @@ export class SubgraphRunner implements ISubgraphRunner {
      *  whose outgoing edges point at the roots. */
     private _subgraph(containerId: string): ISubgraph {
         const memoized = this._subgraphs.get(containerId);
-        if (memoized) return memoized;
+        if (memoized) { return memoized; }
 
         const children = this._args.workflow.nodes.filter(n => n.parent === containerId);
         if (children.some(n => n.id === VIRTUAL_START_ID)) {

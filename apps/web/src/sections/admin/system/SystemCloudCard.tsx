@@ -1,7 +1,7 @@
 import type { ChipProps } from "@mui/material";
 import type {
     CloudConnectEntitlementState, CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectClaimRequest,
-    ICloudConnectStatus, ISchema, IValues,
+    ICloudConnectStatus, ICloudConnectTunnelRequest, ISchema, IValues,
 } from "herp-types";
 import type { ICloudFeatures } from "herp-types/cloud";
 import type { ReactNode } from "react";
@@ -29,7 +29,8 @@ import { isNotFoundError } from "../../../utils/useContentById";
 
 /**
  * @file The Cloud Connect card on the System dashboard: the pairing state, the public address, the
- * tunnel and the entitlement as status rows, problem lines as warnings, the pairing form (code and
+ * tunnel and the entitlement as status rows, the switch whether the instance is reachable from
+ * outside (saved at once), problem lines as warnings, the pairing form (code and
  * instance name, a hard-coded schema in the Form component) and reconnect / disconnect for those who
  * manage Cloud Connect. Renders nothing while Cloud Connect is switched off.
  */
@@ -67,6 +68,18 @@ const PAIRING_SCHEMA: ISchema = {
     } as unknown as ISchema[string],
 };
 
+/** The operator's switch whether the instance is reachable from outside through the tunnel. */
+const TUNNEL_SCHEMA: ISchema = {
+    enabled: {
+        _hid: "Field__boolean.6af2ad28dbc0ea94450f7f31",
+        type: "field",
+        fieldType: "boolean",
+        bundle: BUNDLE,
+        name: "enabled",
+        label: "Reachable from outside (tunnel)",
+    } as unknown as ISchema[string],
+};
+
 type ChipColor = ChipProps["color"];
 
 const PAIRING_CHIPS: Record<CloudPairingState, { label: string; color: ChipColor }> = {
@@ -99,6 +112,7 @@ const TUNNEL_REASONS: Record<CloudConnectTunnelReason, string> = {
     "rate-limited": "Too many connection attempts",
     "replaced": "Another connection took over",
     "relay-shutdown": "The relay is restarting",
+    "disabled": "Switched off",
 };
 
 const ENTITLEMENT_CHIPS: Record<CloudConnectEntitlementState, { label: string; color: ChipColor }> = {
@@ -164,7 +178,7 @@ const SystemCloudCard = () => {
     const t = useT();
     const queryClient = useQueryClient();
     const pairingForm = useRef<FormActionRef>(null);
-    const [busy, setBusy] = useState<"pair" | "reconnect" | "disconnect">();
+    const [busy, setBusy] = useState<"pair" | "reconnect" | "disconnect" | "tunnel">();
     const [failure, setFailure] = useState<string>();
     const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
@@ -223,6 +237,28 @@ const SystemCloudCard = () => {
             setBusy(undefined);
         }
     };
+
+    // The switch saves at once; the form answers with all its values on every change, so only a real
+    // change of the switch goes out.
+    const tunnelEnabled = status?.tunnel.enabled ?? true;
+    const tunnelValues = useMemo<IValues>(() => ({ _hid: "", enabled: tunnelEnabled }), [tunnelEnabled]);
+    const switchTunnel = useCallback(async (values: IValues) => {
+        const enabled = values.enabled === true;
+        if (enabled === tunnelEnabled) {
+            return;
+        }
+        setBusy("tunnel");
+        setFailure(undefined);
+        try {
+            const request: ICloudConnectTunnelRequest = { enabled };
+            const { data } = await Axios.put<ICloudConnectStatus>(`${Config.backend_uri}/cloud/tunnel`, request);
+            await settle(data);
+        } catch (e) {
+            setFailure(messageOf(e, t("Switching the tunnel failed")));
+        } finally {
+            setBusy(undefined);
+        }
+    }, [settle, t, tunnelEnabled]);
 
     const disconnect = async () => {
         setConfirmDisconnect(false);
@@ -289,6 +325,17 @@ const SystemCloudCard = () => {
                         </Row>
                         <Divider sx={{ my: 1.5 }} />
 
+                        {actions?.tunnel && (
+                            <Form
+                                hid="cloudTunnel"
+                                name="cloudTunnel"
+                                schema={TUNNEL_SCHEMA}
+                                values={tunnelValues}
+                                showSaveButton={false}
+                                publishContext={false}
+                                onChange={switchTunnel}
+                            />
+                        )}
                         <Row label={t("Connection")}>
                             <Chip size="small" label={t(tunnelChip.label)} color={tunnelChip.color} />
                         </Row>

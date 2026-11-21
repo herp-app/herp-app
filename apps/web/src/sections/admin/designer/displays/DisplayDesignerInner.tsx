@@ -1,9 +1,10 @@
-import type { FieldDesignMode, IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues } from 'herp-types';
-import { contentTypeOf } from 'herp-types';
+import type { IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues, LabelPlacement } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get } from 'lodash';
 import useConfiguration from '../../../../utils/useConfiguration';
+import useBundleDirectory from '../../../../utils/useBundleDirectory';
+import { entityContentTypeOf } from '../../../../utils/bundleDirectory';
 import { useHistory } from '../_shared/history/HistoryProvider';
 import LayoutDesigner from '../_shared/layout/LayoutDesigner';
 import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
@@ -15,11 +16,13 @@ import { FieldChip } from '../_shared/field/FieldChip';
 import {
     fieldPlacementElement,
     placedFieldHid,
+    placementOverridesFromSlot,
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
+import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
-import { newPlacementId } from '../_shared/layout/placementId';
+import { newPlacementId, newPlacementItemHid } from '../_shared/layout/placementId';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
@@ -29,12 +32,24 @@ import { DataContextProvider, useDataContextClear, useDataContextSet } from '../
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
-import { FieldDesignContext } from '../../../../components/fields/displayWidgets/FieldDisplayLabel';
+import { FieldPresentationProvider, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
- * @file The display designer's inner shell: loads the display, builds its placements and mounts
- * the layout designer with the display editor, plus the designer data scope its pills read.
+ * @file The display designer's inner shell: loads the display, builds its placements (each with
+ * its stable id; a new one gets it on the drop) and mounts
+ * the layout designer with the display editor, plus the designer data scope its pills read. The
+ * `contentId` of that scope is typed with the entity's content type, built from the bundle name.
+ * Display-level metadata edits (incl. the presentation defaults and `hideEmptyFields`) are held
+ * here and merged into the display DisplaySync pushes.
  */
+
+/** Display-level metadata edits. A cleared presentation default is sent as null (an omitted key
+ *  would keep the stored value), `hideEmptyFields` as true/false (the service normalises false). */
+type DisplayMetadataEdits = Omit<Partial<IDisplay>, 'description' | 'defaultLabelPlacement'> & {
+    description?: string | null;
+    defaultLabelPlacement?: LabelPlacement | null;
+};
+
 
 const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
 
@@ -60,7 +75,7 @@ export function DisplayDesignerInner({
     // Display-level metadata edits — held here so the merged result feeds
     // both `DisplaySync` (single `display:update` push channel) and the
     // `DisplayDesignerEditor` UI (live label in section header).
-    const [metadataEdits, setMetadataEdits] = useState<Partial<IDisplay>>({});
+    const [metadataEdits, setMetadataEdits] = useState<DisplayMetadataEdits>({});
     // Header-title / header-action edits — see FormDesignerInner. Action menu
     // refs are kept as bare hids so DisplaySync pushes clean references.
     const [headerTitleEdit, setHeaderTitleEdit] = useState<string | undefined>(undefined);
@@ -78,10 +93,13 @@ export function DisplayDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
-            // FieldDesignMode enum ('none'|'box'|'boxWhenLabeled'); an untouched
-            // value stays undefined so it never forces a design on the display.
-            defaultFieldDesign: typeof next.defaultFieldDesign === 'string' ? next.defaultFieldDesign as FieldDesignMode : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
+            // Presentation default: the settings form omits an empty value, so
+            // absent = cleared → null (an omitted key would keep the stored one).
+            defaultLabelPlacement: toLabelPlacement(next.defaultLabelPlacement) ?? null,
+            // Opt-in flag, sent as true/false; the service stores false as absent.
+            hideEmptyFields: next.hideEmptyFields === true,
         });
     }, []);
     const handleHeaderTitleChange = useCallback((next: string) => setHeaderTitleEdit(next), []);
@@ -178,6 +196,9 @@ export function DisplayDesignerInner({
             name: `${display.name}Layout`,
             label: `${display.label} Layout`,
             root: seedRoot,
+            // An own layout of a record page starts with the sidebar rail switched on: the
+            // template's rail, or the default one (activity section).
+            sidebarRail: forkSidebarRail(chosenLayoutRef.current?.sidebarRail, seedRoot, true),
             template: false,
         } as unknown as ILayout;
         pushChange({
@@ -235,6 +256,7 @@ export function DisplayDesignerInner({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
+                    itemHid: newPlacementItemHid(),
                     element: emptyStandaloneElement(layoutKind),
                 },
             });
@@ -251,6 +273,7 @@ export function DisplayDesignerInner({
             type: 'PLACED_SET',
             element: {
                 id,
+                itemHid: newPlacementItemHid(),
                 element: fieldPlacementElement(fieldHid),
                 ...(fieldName ? { fieldName } : {}),
                 ...(label ? { label } : {}),
@@ -282,23 +305,16 @@ export function DisplayDesignerInner({
             if (!kind) continue;
             const fieldHidStr = normalized.field?.fieldReference as string | undefined;
             const field = fieldHidStr ? fieldsByHid[fieldHidStr] : undefined;
-            const widgetRef = (slot as { widget?: unknown }).widget;
-            const widgetHid = typeof widgetRef === 'string'
-                ? widgetRef
-                : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
-                    ? String((widgetRef as { _hid?: unknown })._hid ?? '')
-                    : undefined;
-            const condition = (slot as { condition?: unknown }).condition;
-            const fieldDesign = (slot as { fieldDesign?: unknown }).fieldDesign;
+            // Carry every saved per-placement override (widget, read widget,
+            // labelPlacement, condition) — DisplaySync writes them
+            // back through the mirrored wire builder.
             const id = newPlacementId();
             elements.push({
                 id,
                 element: normalized,
                 ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label,
-                ...(widgetHid ? { widget: widgetHid } : {}),
-                ...(fieldDesign ? { fieldDesign: fieldDesign as PlacedField['fieldDesign'] } : {}),
-                ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
+                ...placementOverridesFromSlot(slot),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }
@@ -338,19 +354,20 @@ export function DisplayDesignerInner({
                     const value = renderAsPreview && schemaKey && previewValues
                         ? get(previewValues, schemaKey)
                         : undefined;
-                    // Preview the effective field-design (per-slot override →
-                    // display default → fallback) so the canvas matches runtime.
+                    // The canvas mirrors the runtime cascade: the editor opens the
+                    // display's host boundary, the slot box re-provides the slot's
+                    // proposal, and the placement's own override lands here.
                     // FieldChip renders the widget directly (not via FieldDisplay),
-                    // so the context wouldn't otherwise be set here.
+                    // so the context wouldn't otherwise be set.
                     return (
-                        <FieldDesignContext.Provider value={el.fieldDesign ?? editedDisplay.defaultFieldDesign ?? 'boxWhenLabeled'}>
+                        <FieldPresentationProvider labelPlacement={el.labelPlacement}>
                             <FieldChip
                                 placement={el}
                                 field={fHid ? fieldsByHid[fHid] : undefined}
                                 structureMode={!renderAsPreview}
                                 previewValue={value}
                             />
-                        </FieldDesignContext.Provider>
+                        </FieldPresentationProvider>
                     );
                 }}
                 onPaletteDrop={handlePaletteDrop}
@@ -385,7 +402,8 @@ export function DisplayDesignerInner({
                         name: editedDisplay.name,
                         bundle: editedDisplay.bundle,
                         description: typeof editedDisplay.description === 'string' ? editedDisplay.description : undefined,
-                        defaultFieldDesign: typeof editedDisplay.defaultFieldDesign === 'string' ? editedDisplay.defaultFieldDesign : undefined,
+                        defaultLabelPlacement: toLabelPlacement(editedDisplay.defaultLabelPlacement),
+                        hideEmptyFields: editedDisplay.hideEmptyFields === true,
                     }}
                     onMetadataChange={handleMetadataChange}
                     displayHid={String(display._hid)}
@@ -416,14 +434,17 @@ export function DisplayDesignerInner({
  *  - `contentId`: schema = synthetic `{ contentId: FieldReference }` so
  *    the picker can offer the `contentId:/contentId` path; values =
  *    `{ contentId: previewContentId }`. The reference type is built from
- *    the entity (`Content__<bundle>__<entity>`) so type-narrowed reference
- *    pickers downstream match against it.
+ *    the entity (`Content__<bundle name>__<entity>`) so type-narrowed
+ *    reference pickers downstream match against it. While the bundle name
+ *    is not known it is the generic `Content`.
  *
  * Sits inside `<DataContextProvider contextName="displayDesignerScope">`
  * so its writes land on the inner instance and don't leak into the outer
  * page-navigation context.
+ *
+ * Exported for its spec.
  */
-function DisplayDesignerScopePublisher({
+export function DisplayDesignerScopePublisher({
     entityFields,
     entityBundle,
     entityName,
@@ -441,16 +462,13 @@ function DisplayDesignerScopePublisher({
     const [setContentIdContext, setContentIdValues] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentIdContext = useDataContextClear("contentId");
 
-    const contentReferenceType = useMemo(() => {
-        if (!entityName) return 'Content';
-        const bundleStr = typeof entityBundle === 'string'
-            ? entityBundle
-            : entityBundle && typeof entityBundle === 'object' && '_hid' in (entityBundle as object)
-                ? String((entityBundle as { _hid?: unknown })._hid ?? '')
-                : '';
-        if (!bundleStr) return 'Content';
-        return contentTypeOf(bundleStr, entityName);
-    }, [entityBundle, entityName]);
+    // The entity keeps its bundle as a hid, a content type carries the bundle name. Without a known
+    // name the picker narrows to any content, never to a type with the hid in it.
+    const { strictNameOf } = useBundleDirectory();
+    const contentReferenceType = useMemo(
+        () => entityContentTypeOf({ bundle: entityBundle, name: entityName }, strictNameOf) ?? 'Content',
+        [entityBundle, entityName, strictNameOf],
+    );
 
     const contentIdSchema = useMemo<ISchema>(() => ({
         contentId: {

@@ -12,9 +12,11 @@ import { newTempHid } from '../_shared/save/references';
 import { FieldChip } from '../_shared/field/FieldChip';
 import {
     placedFieldHid,
+    placementOverridesFromSlot,
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
+import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DashboardDesignerEditor } from './DashboardDesignerEditor';
@@ -22,7 +24,14 @@ import { DashboardSync } from './DashboardSync';
 import { useDashboardPreview } from './DashboardPreviewContext';
 import { DataContextProvider } from '../../../../app/dataContext/DataContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
+import { newPlacementItemHid } from '../_shared/layout/placementId';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
+
+/**
+ * @file The dashboard designer's inner shell and editing surface: loads the dashboard, seeds its
+ * placements (with their stable id and every per-placement override; a new one gets its id here) and mounts the layout designer with the dashboard
+ * editor and settings sidebar, with its metadata edits (an emptied description is saved as null).
+ */
 
 const LAYOUT_CHOICE_MODULE_ID = 'dashboardDesigner.layoutChoice';
 
@@ -53,7 +62,7 @@ export function DashboardDesignerInner({
     // Metadata edits — held here so the merged result feeds `DashboardSync`
     // (single `dashboard:update` push channel) and the editor UI (live label
     // in the section header).
-    const [metadataEdits, setMetadataEdits] = useState<Partial<IDashboard>>({});
+    const [metadataEdits, setMetadataEdits] = useState<Omit<Partial<IDashboard>, 'description'> & { description?: string | null }>({});
     const editedDashboard = useMemo<IDashboard>(
         () => ({ ...dashboard, ...metadataEdits } as IDashboard),
         [dashboard, metadataEdits],
@@ -63,7 +72,8 @@ export function DashboardDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
         });
     }, []);
 
@@ -152,6 +162,9 @@ export function DashboardDesignerInner({
             name: `${dashboard.name}Layout`,
             label: `${dashboard.label} Layout`,
             root: seedRoot,
+            // A dashboard's own layout starts without a rail (the template's sections are kept,
+            // switched off).
+            sidebarRail: forkSidebarRail(chosenLayoutRef.current?.sidebarRail, seedRoot, false),
             template: false,
         } as unknown as ILayout;
         pushChange({
@@ -181,6 +194,7 @@ export function DashboardDesignerInner({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
+                    itemHid: newPlacementItemHid(),
                     element: emptyStandaloneElement(layoutKind),
                 },
             });
@@ -200,19 +214,13 @@ export function DashboardDesignerInner({
             const normalized = normalizeSlotElementRefs(slot.element);
             const kind = getSlotElementKind(normalized);
             if (!kind) continue;
-            const widgetRef = (slot as { widget?: unknown }).widget;
-            const widgetHid = typeof widgetRef === 'string'
-                ? widgetRef
-                : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
-                    ? String((widgetRef as { _hid?: unknown })._hid ?? '')
-                    : undefined;
-            const condition = (slot as { condition?: unknown }).condition;
             const id = `placed-${++counter}`;
+            // Every saved per-placement override, written back by DashboardSync
+            // through the mirrored wire builder.
             elements.push({
                 id,
                 element: normalized,
-                ...(widgetHid ? { widget: widgetHid } : {}),
-                ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
+                ...placementOverridesFromSlot(slot),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }

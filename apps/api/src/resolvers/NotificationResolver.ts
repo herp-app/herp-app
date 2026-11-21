@@ -55,7 +55,7 @@ class NotificationResolver {
      *  caller's roles (delivery ownership). Throws PermissionError otherwise. */
     private async _loadOwned(user: User, id: string): Promise<INotificationRecord> {
         const notification = await NotificationService.getInstance().getById(id);
-        if (!notification) throw new Error(`Notification ${id} not found`);
+        if (!notification) { throw new Error(`Notification ${id} not found`); }
         const roleHids = user.roles.map((r) => String(r));
         if (!roleHids.includes(String(notification.recipientRole))) {
             throw new PermissionError(PermissionService.getInstance().createPermission({
@@ -69,7 +69,7 @@ class NotificationResolver {
     public async list(args: { user: User }): Promise<IListResponse<INotificationRecord>> {
         await this._check(args.user, "read");
         const roleHids = args.user.roles.map((r) => String(r));
-        if (roleHids.length === 0) return { data: [], length: 0 };
+        if (roleHids.length === 0) { return { data: [], length: 0 }; }
         const data = await NotificationService.getInstance().list({
             recipientRole: { $in: roleHids },
             deleted: { $ne: true },

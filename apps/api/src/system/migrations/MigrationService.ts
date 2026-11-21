@@ -10,14 +10,21 @@ import MigrationExecutor from './MigrationExecutor.js';
 import type { MigrationProgress } from './MigrationExecutor.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
-import { configEvents } from './configEventSource.js';
+import { configEvents } from './configEvents.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import { isConfigOnlyMigration } from './migrationClassification.js';
+import { configNameParamsOf, configNameProblems } from '../configTypes/configNames.js';
 
 /**
  * @file Runs the migrations of the configuration tree: every pending one at boot (on-demand ones
- * excepted), one on an operator's request (runMigration), and the version bookkeeping.
+ * excepted), one on an operator's request (runMigration), and the version bookkeeping. Writes the
+ * migrations designers and apps create — config-only ones only when writeEnsureMigrations is on —
+ * into their bundle's folder, which a bundle that is no config name (configNames) never steers. A
+ * migration created here one of whose operations names a config file by something that is no config
+ * name — the params ConfigMigrationAdapter checks (configNameParamsOf) — is refused before anything
+ * is written, its file and folder included; a file already on disk, run at boot or by runMigration,
+ * is refused by the adapter operation by operation.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -177,9 +184,10 @@ class MigrationService {
     /**
      * Creates a migration file, saves it to disk, and applies it.
      * Used by the UI (Form Designer) when a user changes entity structure.
-     * Returns null if the operations would not produce any changes.
+     * Returns null if the operations would not produce any changes, or if they were config-only
+     * and applied without a file (configurationManagement.writeEnsureMigrations off).
      *
-     * @returns The created migration, or null if no changes detected
+     * @returns The created migration, or null if no file was written
      */
     public async createAndApplyMigration(
         bundle: string,
@@ -212,10 +220,30 @@ class MigrationService {
         onOperation?: MigrationProgress,
         options?: { reloadConfiguration?: boolean },
     ): Promise<IMigration | null> {
+        // Asked of every operation before anything is written. Left to the adapter, a refusal would
+        // come only after the operations before it ran and, where a migration file is kept, after
+        // that file and its folder exist: the file is taken back out, the folder is not, and a crash
+        // before the file is gone leaves a migration that fails every boot.
+        this._refuseNonNames(label, operations);
+
         // Check if operations would actually change anything
         const wouldChange = await this._executor.wouldOperationsChange(operations);
         if (!wouldChange) {
             consoleLog(`No changes detected for "${label}", skipping migration creation`);
+            return null;
+        }
+
+        // A config-only migration says nothing the ymls it writes do not already say: an instance
+        // that receives those ymls is in this state without replaying anything. So its file is the
+        // operator's choice (configurationManagement.writeEnsureMigrations), and without one it is
+        // applied untracked, like applyConfigurationOperations. Anything that changes data keeps
+        // its file — it is the only trace of a change another database still has to make.
+        if (isConfigOnlyMigration({ operations }) && !configs.getWriteEnsureMigrations()) {
+            await this._executor.applyOperations(operations, onOperation);
+            if (options?.reloadConfiguration) {
+                await this._reloadConfiguration();
+            }
+            await this._emitConfigChanges(operations);
             return null;
         }
 
@@ -259,6 +287,20 @@ class MigrationService {
 
 
     /**
+     * Refuse a migration one of whose operations names a config file by something that is no config
+     * name, with the params ConfigMigrationAdapter refuses it by (configNameParamsOf). An operation
+     * no config operation implements, a data store's script, is left to its own adapter.
+     */
+    private _refuseNonNames(label: string, operations: IMigration['operations']): void {
+        const problems = operations.flatMap(({ action, params }) => configNameProblems(params, configNameParamsOf(action))
+            .map((problem) => `${action} ${problem}`));
+        if (problems.length) {
+            throw new Error(`Migration "${label}" refused: ${problems.join('; ')}`);
+        }
+    }
+
+
+    /**
      * Apply operations without writing a migration for them.
      *
      * For state the caller already holds in another form: an app delivers its bundle as config
@@ -270,17 +312,26 @@ class MigrationService {
      * Nothing is tracked either: without a file on disk there is nothing a later boot could
      * re-apply, and no sequence number is consumed for a migration that does not exist.
      *
+     * Only the operations that would change something are run, so a yml the delivery leaves as it
+     * is is not rewritten and keeps its comments.
+     *
      * @returns whether anything was applied
      */
     public async applyConfigurationOperations(
         operations: IMigration['operations'],
         onOperation?: MigrationProgress,
     ): Promise<boolean> {
-        if (!await this._executor.wouldOperationsChange(operations)) {
+        // Only the operations that change something run. A delivery ships every object of its
+        // bundle every time, and an ensure rewrites the yml it names: running all of them because
+        // one changed rewrote every file, and a rewritten yml loses the comments an operator keeps
+        // in it. An operation the detectors cannot judge counts as a change and runs.
+        const kinds = await this._executor.classifyOperations(operations);
+        const changing = operations.filter((_operation, index) => kinds[index] !== 'unchanged');
+        if (changing.length === 0) {
             return false;
         }
 
-        await this._executor.applyOperations(operations, onOperation);
+        await this._executor.applyOperations(changing, onOperation);
 
         // Unconditional here, unlike above: this method exists for callers that produce config files
         // and nothing else — an app delivering its bundle — so there is no registry that already
@@ -288,7 +339,7 @@ class MigrationService {
         // registries were still the old ones would cache that answer, and the web client holds
         // configuration queries with staleTime Infinity.
         await this._reloadConfiguration();
-        await this._emitConfigChanges(operations);
+        await this._emitConfigChanges(changing);
         return true;
     }
 
@@ -397,7 +448,7 @@ class MigrationService {
             return;
         }
 
-        if (!diskManifest) return;
+        if (!diskManifest) { return; }
 
         const dbManifest = await this._tracker.getVersionManifest();
 
@@ -501,11 +552,16 @@ class MigrationService {
 
 
     /**
-     * Saves a migration to disk as a YAML file.
+     * Saves a migration to disk as a YAML file, in `<bundle>/migrations/`: a bundle that is no config
+     * name is refused before anything is written, as the bundle of a config operation is.
      *
      * @returns the full path it was written to, so a failed execution can take it back out
      */
     private async _saveMigrationToDisk(migration: IMigration): Promise<string> {
+        const problems = configNameProblems({ bundle: migration.bundle }, ['bundle']);
+        if (problems.length) {
+            throw new Error(`Migration "${migration.label}" refused: ${problems.join('; ')}`);
+        }
         const dirPath = Path.join(this._configurationsPath, migration.bundle, 'migrations');
         await Fs.promises.mkdir(dirPath, { recursive: true });
 

@@ -9,7 +9,15 @@ import SchemaCache from "./SchemaCache.js";
 
 /**
  * @file Schema and validation contracts of the api core: validation modes, the options a schema
- * build hands to every field, field paths and the asynchronous field preparation pass.
+ * build hands to every field (among them whether the build may stage the populated records it
+ * holds in the shared Resolver cache, `primeResolver`, whether defaults fill missing keys,
+ * `applyDefaults`, and whether a null in a create empties a field, `nullEmpties`), field paths
+ * and the asynchronous field preparation pass, which follows only what the record stores (the
+ * fields of its level say which values are references) and reads a serial's record path as the
+ * writer reads it (`RecordReader`); a dynamic document's schema source is read with system
+ * context, so a stored record keeps its schema and values. A pass for a record that is already
+ * stored says so (`existingRecord`): there a serial the writer's read cannot fill stays missing
+ * instead of being refused or given a stand-in.
  */
 
 export enum ValidationMode {
@@ -41,6 +49,31 @@ export interface ISchemaValidationOptions {
      * report of FieldReference).
      */
     keyValuePaths?: ReadonlyArray<FieldPath>;
+    /**
+     * The build is server code's own record, loaded by it: what the database returned for a read
+     * (references the storage populated, backwards lookups) or a configuration file. Only then do
+     * the reference fields (reference, referenceMultiple, referenceBackwards, asset) stage a
+     * populated record of their type in the shared Resolver cache, so the next `resolve` of its hid
+     * builds it instead of reading it again. Never set for what a request carries — a payload, a
+     * filter, a task submission, a scan: the client's copy of a record would stand in for the
+     * stored one for every later reader.
+     */
+    primeResolver?: boolean;
+    /**
+     * `false`: a key the data does not hold stays absent, no default fills it. What a field
+     * generates for itself (a missing hid, a serial, a counter default) is still generated (see
+     * Field.generatesValue). Used where defaults must not reach the stored value: content reads
+     * and the revalidation of an update (a default belongs to creating a record), and the
+     * comparison of a configuration's save-back. Default `true`.
+     */
+    applyDefaults?: boolean;
+    /**
+     * A `null` in the data of a create means "empty" as it does in an update: the key is left
+     * out, no default fills it, and a required field refuses it. The contract of records
+     * (content, workflow task forms, app settings); a configuration file loads in create mode and
+     * keeps its nulls as written. Carried into nested builds.
+     */
+    nullEmpties?: boolean;
 }
 
 export interface IValidationOptions extends ISchemaValidationOptions {
@@ -82,12 +115,50 @@ export interface IFieldPreparation {
      * drawn for a value that is not stored, and `validate` generates nothing without a draw.
      */
     allocateCounters?: boolean;
+    /**
+     * The field of this level a value belongs to, by its name — by its index or key inside a list or
+     * a keyValue, whose entries all belong to the list's `items`. It says which of the level's values
+     * are references and which type each one takes: a preparation that loads a record by a value
+     * follows only a reference, at the hid its field stores (see storedReferences.followedReference),
+     * never a hid-shaped value of any other field. Absent only for direct calls outside
+     * `Schema.prepare` (tests): such a call then follows no reference.
+     */
+    fieldOf?: (name: string) => IField | undefined;
+    /** How the writer reads a record the pass loads (see RecordReader); absent for server code's own writes. */
+    readRecord?: RecordReader;
+    /**
+     * The pass is for a write to a record that is already stored (an update, a delete, a kanban
+     * move, a bulk edit), not a create. A value still missing there (a serial stored before its field
+     * existed) is generated only from what the writer reads: when their read withholds what it needs
+     * (a record they may not read, a value their roles hide), it stays missing and the write goes on.
+     * A create keeps its own rule (the format's fallback, or a refused create).
+     */
+    existingRecord?: boolean;
 }
+
+/**
+ * How the writer reads a record a write's preparation pass loads by a value of the write (a serial's
+ * `{{context(record:…)}}`): `values` is the record as stored, loaded under `hid`; the answer is what
+ * the writer reads of it — their roles' field rules and the guarded-entity projection applied — or
+ * undefined when they may not read the record at all (no read on its type, a record filter, the row
+ * rule of a guarded entity). On a create the pass then treats it as a record that does not exist; on
+ * a write to a stored record (IFieldPreparation.existingRecord) what the read withholds leaves a
+ * missing serial missing. The resolvers that write for a user hand one in (ContentResolver: create,
+ * update, delete, bulk preview; ViewResolver: the kanban move); without one the pass reads with
+ * system context, as server code writing its own records does. A dynamic document's schema source and what it inherits are read
+ * with system context whatever is handed in, so a stored record keeps its schema and values (see
+ * FieldDynamicDocumentValues).
+ */
+export type RecordReader = (hid: string, values: IValues) => IValues | undefined;
 
 /** Options of `Schema.prepare`. */
 export interface IPrepareOptions {
     /** See IFieldPreparation.allocateCounters. */
     allocateCounters?: boolean;
+    /** See RecordReader. */
+    readRecord?: RecordReader;
+    /** See IFieldPreparation.existingRecord. */
+    existingRecord?: boolean;
 }
 
 /**

@@ -1,24 +1,28 @@
 import React from "react";
-import { useAtom, useAtomValue } from "jotai";
-import type { WorkflowTaskDialogSize } from "herp-types";
-import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskKind } from "herp-types";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import type { IWorkflowTaskButton, IWorkflowTaskFileWire, WorkflowTaskDialogSize } from "herp-types";
+import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import type { DialogProps } from "@mui/material";
 import { Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import Form from "../forms/Form";
-import T from "../translation/Translation";
+import T, { translateKnown } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
 import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
 import WorkflowTaskButton from "./WorkflowTaskButton";
 import TaskDisplayBody from "./TaskDisplayBody";
+import TaskCaptureFiles from "./TaskCaptureFiles";
 import useAutofocusFirstField from "./useAutofocusFirstField";
+import { fetchMyWorkflowTasks } from "./workflowTasksApi";
 
 /**
  * @file Desktop dialog of an open workflow user task: renders the task's form (`form` task) or
- * its record read-only through a display (`display` task) with its configured buttons, and
- * submits / acknowledges through useWorkflowTaskSubmit. A form task opens with the caret in its
- * first field (keyboard-wedge scanners type straight into it, e.g. a Scan code task's code).
+ * its record read-only through a display (`display` task) with its configured buttons, plus the
+ * file area of a task that takes files (Capture photo), and submits / acknowledges through
+ * useWorkflowTaskSubmit. A form task opens with the caret in its first field (keyboard-wedge
+ * scanners type straight into it, e.g. a Scan code task's code). The title and the description of
+ * a task show in the user's language when they have a translation.
  */
 
 // Stable component (module scope, see Form's memo note): presence chips of
@@ -48,10 +52,15 @@ const DIALOG_WIDTHS: Record<WorkflowTaskDialogSize, DialogProps["maxWidth"]> = {
  * signal.
  * A `display` task shows its record through a display instead of a form; only its acknowledge
  * buttons complete it — closing (X, Escape, backdrop) leaves the task open in the inbox.
+ * A task that takes files shows its file area (above the form, if it has one); without a form
+ * its submit carries no values. The standard button waits for running uploads and the task's
+ * minimum of files.
  */
 export default function TaskFormDialog() {
     const [task, setTask] = useAtom(activeWorkflowTaskAtom);
     const tasks = useAtomValue(workflowTasksAtom);
+    const setTasks = useSetAtom(workflowTasksAtom);
+    const [uploading, setUploading] = React.useState(false);
 
     const isDisplay = workflowTaskKind(task?.kind) === "display";
     const config = React.useMemo(
@@ -66,14 +75,30 @@ export default function TaskFormDialog() {
         () => (workflowTaskKind(task?.kind) === "display" ? workflowTaskAcknowledgeButtons(task?.buttons) : workflowTaskButtons(task?.buttons)),
         [task],
     );
+    const intake = React.useMemo(
+        () => (task && workflowTaskKind(task.kind) === "form" ? workflowTaskFileIntake(task.fileIntake) : undefined),
+        [task],
+    );
     const taskHid = task ? String(task._hid) : undefined;
 
     const { actionRef, onSubmit, press, reset, busy, error } = useWorkflowTaskSubmit({
         taskHid,
         buttons,
-        withoutForm: isDisplay,
+        // A task that only takes files has no form: its buttons complete it without values.
+        withoutForm: isDisplay || (!config && Boolean(intake)),
         onSuccess: () => setTask(undefined),
     });
+
+    // The files come from the live inbox entry (refreshed on every task event), not from the
+    // snapshot the dialog opened with.
+    const liveTask = taskHid !== undefined ? tasks.find((entry) => String(entry._hid) === taskHid) : undefined;
+    const files: IWorkflowTaskFileWire[] = liveTask?.files ?? task?.files ?? [];
+    const refreshFiles = React.useCallback(() => {
+        fetchMyWorkflowTasks().then(setTasks).catch(() => { /* the next task event re-syncs */ });
+    }, [setTasks]);
+    const waitsForFiles = React.useCallback((button: IWorkflowTaskButton) => (
+        Boolean(intake) && button.submit !== false && (uploading || files.length < (intake?.minFiles ?? 0))
+    ), [intake, uploading, files.length]);
 
     const close = React.useCallback(() => {
         setTask(undefined);
@@ -93,14 +118,14 @@ export default function TaskFormDialog() {
     return (
         <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close}>
             <DialogTitle sx={{ pr: 6 }}>
-                {task.title}
+                {translateKnown(task.title)}
                 <IconButton onClick={close} sx={{ position: "absolute", right: 8, top: 8 }} size="small">
                     <CloseIcon fontSize="small" />
                 </IconButton>
             </DialogTitle>
             <DialogContent ref={setContentElement}>
                 {task.description && (
-                    <Typography color="text.secondary" sx={{ mb: 1 }}>{task.description}</Typography>
+                    <Typography color="text.secondary" sx={{ mb: 1 }}>{translateKnown(task.description)}</Typography>
                 )}
                 {task.due && (
                     <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
@@ -113,7 +138,7 @@ export default function TaskFormDialog() {
                     </Alert>
                 )}
                 {error && <Alert severity="error" sx={{ my: 1 }}>{error}</Alert>}
-                {stillOpen && !isDisplay && !config && (
+                {stillOpen && !isDisplay && !config && !intake && (
                     <Alert severity="error" sx={{ my: 1 }}>
                         <T>The task form cannot be rendered</T>
                     </Alert>
@@ -125,6 +150,17 @@ export default function TaskFormDialog() {
                 )}
                 {stillOpen && displayTarget && (
                     <TaskDisplayBody key={taskHid} contentHid={displayTarget.contentId} displayHid={displayTarget.display} />
+                )}
+                {stillOpen && intake && (
+                    <TaskCaptureFiles
+                        key={taskHid}
+                        taskHid={taskHid}
+                        intake={intake}
+                        files={files}
+                        onChanged={refreshFiles}
+                        onUploadingChange={setUploading}
+                        disabled={busy}
+                    />
                 )}
                 {stillOpen && config && (
                     <Form
@@ -142,10 +178,10 @@ export default function TaskFormDialog() {
                     />
                 )}
             </DialogContent>
-            {stillOpen && (config || displayTarget) && (
+            {stillOpen && (config || displayTarget || intake) && (
                 <DialogActions>
                     {buttons.map((button) => (
-                        <WorkflowTaskButton key={button.key} button={button} onPress={press} disabled={busy} />
+                        <WorkflowTaskButton key={button.key} button={button} onPress={press} disabled={busy || waitsForFiles(button)} />
                     ))}
                 </DialogActions>
             )}

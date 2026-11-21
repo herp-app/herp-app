@@ -126,7 +126,7 @@ function pathOf(run: INodeRun): string | undefined {
 }
 
 /**
- * Phase-6 milestone: loop containers (ForEach/While subgraphs), best-effort
+ * End to end: loop containers (ForEach/While subgraphs), best-effort
  * compensation (failed → compensated) and job/trigger-state retention.
  */
 describe("Loop containers, compensation and retention e2e", () => {
@@ -1125,12 +1125,12 @@ describe("Loop containers, compensation and retention e2e", () => {
         const requests = axiosPost.mock.calls.map(call => call[1] as IAppNodeRequest);
         expect(requests.map(r => r.idempotencyKey)).toEqual([
             `${jobId}:top`,
-            `${jobId}:outerApp:positions.0`,
-            `${jobId}:innerApp:positions.0:steps.0`,
-            `${jobId}:innerApp:positions.0:steps.1`,
-            `${jobId}:outerApp:positions.1`,
-            `${jobId}:innerApp:positions.1:steps.0`,
-            `${jobId}:innerApp:positions.1:steps.1`,
+            `${jobId}:outerApp:positions[0]`,
+            `${jobId}:innerApp:positions[0]:steps[0]`,
+            `${jobId}:innerApp:positions[0]:steps[1]`,
+            `${jobId}:outerApp:positions[1]`,
+            `${jobId}:innerApp:positions[1]:steps[0]`,
+            `${jobId}:innerApp:positions[1]:steps[1]`,
         ]);
         // The node id on the wire stays the plain node id.
         expect(requests.map(r => r.nodeId)).toEqual(["top", "outerApp", "innerApp", "innerApp", "outerApp", "innerApp", "innerApp"]);
@@ -1168,8 +1168,8 @@ describe("Loop containers, compensation and retention e2e", () => {
         expect(done?.status).toBe("done");
         const keys = axiosPost.mock.calls.map(call => (call[1] as IAppNodeRequest).idempotencyKey);
         const firstPass = [
-            `${jobId}:plan:positions.0:steps.0`, `${jobId}:plan:positions.0:steps.1`,
-            `${jobId}:plan:positions.1:steps.0`, `${jobId}:plan:positions.1:steps.1`,
+            `${jobId}:plan:positions[0]:steps[0]`, `${jobId}:plan:positions[0]:steps[1]`,
+            `${jobId}:plan:positions[1]:steps[0]`, `${jobId}:plan:positions[1]:steps[1]`,
         ];
         expect(keys).toEqual([...firstPass, ...firstPass]);
         // Top-level progress before the container ran once; the trace holds

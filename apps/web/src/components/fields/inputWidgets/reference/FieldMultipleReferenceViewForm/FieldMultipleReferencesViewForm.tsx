@@ -119,7 +119,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
 
     return <>
         <HtmlComment text="Input Widget: FieldMultipleDefault" />
-        <OutlinedFieldset
+        <OutlinedFieldset variant="group"
             id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}

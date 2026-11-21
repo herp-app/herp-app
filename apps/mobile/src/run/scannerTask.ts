@@ -8,9 +8,11 @@ import { HttpError, OfflineError } from "../session/sessionClient";
  * functions: the barcode types the camera looks for (the task's formats, none = every format),
  * whether a read code is taken or skipped (format and full-match pattern — scanner hints only, the
  * workflow checks the content; the iOS-stripped UPC-A / EAN-13 zero is normalised), the body of the
- * normal task submit, the task's custom buttons (they complete it without a code, like the page's
- * dismiss buttons) with their submit body, and the inline error text of a failed submit. Used by
- * `ScannerOverlay`.
+ * normal task submit, the custom buttons' submit body, and the inline error text of a failed
+ * submit. Used by `ScannerOverlay`. Also the renderer-neutral task buttons every native view
+ * draws (`taskCustomButtons`: they complete the task without values, like the page's dismiss
+ * buttons; `taskSubmitButton`: the standard submit as a view that draws it shows it), used by
+ * `useRun` for the scanner, the camera and the document scanner.
  */
 
 /** The standard submit button of every form task (`WORKFLOW_TASK_SUBMIT_KEY`, a value of the root barrel). */
@@ -85,13 +87,14 @@ export function scannerSubmitBody(presentation: IWorkflowTaskScannerPresentation
 }
 
 /**
- * The task's custom buttons for the scanner, as the shell draws them: every configured button but
- * the standard submit (the scanned code is that one) that completes the task without values
- * (`submit: false`; the Scan code node makes every custom button one). The label falls back to the
- * key like the page's; buttons the bar contract cannot carry are left out, at most
- * `MOBILE_TASK_BUTTONS_MAX`. `raw` is the task's `buttons` as the server sent it.
+ * The task's custom buttons for a native view, as the shell draws them: every configured button but
+ * the standard submit (the view's own action: a scanned code, the uploaded photos, the uploaded
+ * scan) that completes the task without values (`submit: false`; the Scan code, Capture photo and
+ * Scan document nodes make every custom button one). The label falls back to the key like the
+ * page's; buttons the bar contract cannot carry are left out, at most `MOBILE_TASK_BUTTONS_MAX`.
+ * `raw` is the task's `buttons` as the server sent it.
  */
-export function scannerCustomButtons(raw: unknown): MobileTaskButton[] {
+export function taskCustomButtons(raw: unknown): MobileTaskButton[] {
     if (!Array.isArray(raw)) return [];
     const buttons: MobileTaskButton[] = [];
     for (const entry of raw as unknown[]) {
@@ -109,6 +112,33 @@ export function scannerCustomButtons(raw: unknown): MobileTaskButton[] {
         if (button) buttons.push(button);
     }
     return buttons;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Label of the standard submit button when the task names none. */
+const TASK_SUBMIT_LABEL = "Submit";
+
+/**
+ * The task's standard submit button for a native view that draws it (the camera's and the document
+ * scanner's hand-over), as the main action: its configured label (falling back to "Submit" like
+ * the page's), colour and icon. `raw` is the task's `buttons` as the server sent it; without a
+ * usable entry the plain "Submit".
+ */
+export function taskSubmitButton(raw: unknown): MobileTaskButton {
+    const entry = Array.isArray(raw)
+        ? (raw as unknown[]).filter(isRecord).find((candidate) => candidate.key === SCANNER_SUBMIT_BUTTON)
+        : undefined;
+    const label = typeof entry?.label === "string" && entry.label.trim().length > 0 ? entry.label : TASK_SUBMIT_LABEL;
+    return toMobileTaskButton({
+        key: SCANNER_SUBMIT_BUTTON,
+        label,
+        primary: true,
+        ...(typeof entry?.color === "string" ? { color: entry.color } : {}),
+        ...(typeof entry?.icon === "string" ? { icon: entry.icon } : {}),
+    }) ?? { key: SCANNER_SUBMIT_BUTTON, label: TASK_SUBMIT_LABEL, primary: true };
 }
 
 /** Body of `POST /workflows/tasks/:id/submit` for a custom button: no values, that button. */

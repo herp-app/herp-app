@@ -7,21 +7,21 @@ import {
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useTheme } from '@mui/material/styles';
 import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
-import { resolvePersonaColor, getHid } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
+import { personaColorValue } from '../../../../components/app/PersonaSwitcher';
 
 /**
- * @file Sortable persona list of the menu designer.
+ * @file Sortable persona list of the menu designer. Each persona shows in its colour, the same token
+ * colour the persona switcher uses (`personaColorValue`).
  */
 
 function SortablePersonaItem({ persona }: { persona: IPersona }) {
     const { selectedPersonaId, personas } = useMenuDesignerState();
     const dispatch = useMenuDesignerDispatch();
-    const theme = useTheme();
-    const resolvedColor = resolvePersonaColor(persona.color, theme.palette.mode, theme.palette);
+    const resolvedColor = personaColorValue(persona.color);
     const isLocked = persona.name === 'administration';
     const hid = getHid(persona._hid);
     const {

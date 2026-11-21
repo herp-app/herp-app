@@ -1,8 +1,16 @@
 import TestSetup from "../../../../test/TestSetup.js";
 import App, { type IApp } from "./App.js";
 import AppSchema from "./AppSchema.js";
+import AppInstanceSchema, { AppInstance } from "./AppInstanceSchema.js";
+import { APP_INSTANCE_FIELDS, splitAppRecord } from "./appInstance.js";
 
-
+/**
+ * @file Specs for AppSchema — what an app record builds to, the installation-local fields optional,
+ * the container ledger, the icon asset and the operator's optional grant to act as the user — and
+ * for AppInstanceSchema: the instance document's fields are the record's installation fields as
+ * AppSchema defines them, under the record's identifiers, its app and its derived hid, which the
+ * schema never generates. No field of the record that travels points at content of one instance.
+ */
 
 describe("AppSchema Tests", () => {
 
@@ -111,6 +119,90 @@ describe("AppSchema Tests", () => {
         expect(schema.build({ ...values, icon: "" }).cloneValues().icon).toBeUndefined();
     });
 
+    // The grant is the operator's answer to the manifest's ask — a record without it, every
+    // record written before it existed included, still builds.
+    it("keeps the operator's grant to act as the user, and builds without it", async () => {
+        const values: IApp = {
+            _hid: "App.5e464570b8bb5fe826741c9b",
+            label: "Acting",
+            name: "acting",
+            type: "app",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+            installed: true,
+            actAsUser: true,
+        };
+
+        expect(schema.fields.actAsUser?.optional).toBe(true);
+        expect(schema.build(values).cloneValues().actAsUser).toBe(true);
+        const { actAsUser: _granted, ...withoutGrant } = values;
+        expect(schema.build(withoutGrant).cloneValues().actAsUser).toBeUndefined();
+        expect(() => schema.build({ ...values, actAsUser: "yes" } as unknown as IApp)).toThrow();
+    });
+
+    it("keeps the granted public api prefix as an optional field", () => {
+        const schema = new AppSchema();
+        const values: IApp = {
+            _hid: "App.6af31a73a74da51491c8f143",
+            label: "Gateway",
+            name: "gateway",
+            type: "app",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+            installed: true,
+            publicApiPrefix: "shop",
+        };
+
+        expect(schema.fields.publicApiPrefix?.optional).toBe(true);
+        expect(schema.build(values).cloneValues().publicApiPrefix).toBe("shop");
+    });
+
+    // The order of the fields is the order of the keys in the written record. A refactor of the
+    // schema must not change it.
+    it("keeps its fields in a fixed order", () => {
+        expect(Object.keys(schema.fields)).toEqual([
+            "_hid", "type", "bundle", "name", "label", "description",
+            "host", "port", "frontendURI",
+            "installationChecksum", "installed", "actAsUser", "publicApiPrefix", "version", "updateChecksum", "installedVersion",
+            "managed", "alias", "image", "pullSource", "configurationPath", "icon", "publishedPorts", "containerId", "containerStatus",
+            "sidecars", "volumes", "sidecarsEnabled", "sidecarContainers",
+            "settingsSchema", "endpoints",
+        ]);
+    });
+
+    // The record travels with the configuration tree to other instances. Content lives in the
+    // database of one instance, so a hid of it means nothing on the next one. A field that holds
+    // such a hid must be a field of the instance.
+    it("keeps every field that points at content out of the record that travels", () => {
+        const pointsAtContent = (definition: unknown): boolean => {
+            if (Array.isArray(definition)) {
+                return definition.some(pointsAtContent);
+            }
+            if (!definition || typeof definition !== "object") {
+                return false;
+            }
+            const entry = definition as { fieldType?: unknown; reference?: { type?: unknown } };
+            if (entry.fieldType === "asset") {
+                return true;
+            }
+            if (entry.fieldType === "reference" && String(entry.reference?.type ?? "").startsWith("Content")) {
+                return true;
+            }
+            return Object.values(definition).some(pointsAtContent);
+        };
+        const instanceFields = new Set<string>(APP_INSTANCE_FIELDS);
+
+        const travelling = Object.keys(schema.fields)
+            .filter((name) => !instanceFields.has(name))
+            .filter((name) => pointsAtContent(schema.fields[name].getDefinition()));
+
+        expect(travelling).toEqual([]);
+    });
+
     it("should not build invalid data", async () => {
         // @ts-expect-error
         const values: IApp = {text2: "Test Text"};
@@ -119,4 +211,78 @@ describe("AppSchema Tests", () => {
         }).toThrow();
     });
 
+});
+
+
+describe("AppInstanceSchema", () => {
+
+    /** A field definition without the hids an inline field (and each of its sub-fields) gets anew per schema instance. */
+    function withoutHids(definition: unknown): unknown {
+        if (Array.isArray(definition)) {
+            return definition.map(withoutHids);
+        }
+        if (definition && typeof definition === "object") {
+            return Object.fromEntries(Object.entries(definition).filter(([key]) => key !== "_hid").map(([key, value]) => [key, withoutHids(value)]));
+        }
+        return definition;
+    }
+
+    const test = new TestSetup();
+    const record: IApp = {
+        _hid: "App.6ae0c02db369e2a6951eec0b",
+        label: "Managed",
+        name: "managed.herp.app",
+        type: "app",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        host: "managed-herp-app",
+        port: 6100,
+        version: "1.0",
+        managed: true,
+        alias: "managed-herp-app",
+        image: "registry.his/managed:1.0",
+        containerId: "c1",
+        containerStatus: "running",
+        publishedPorts: [{ container: 8080, host: 18080 }],
+    };
+
+    beforeAll(async () => {
+        await test.beforeAll();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+
+    it("takes the installation fields over from AppSchema, under the identifiers, the app and the hid", () => {
+        const schema = new AppInstanceSchema();
+        const appSchema = new AppSchema();
+
+        expect(schema.name).toBe("AppInstance");
+        expect(Object.keys(schema.fields)).toEqual(["_hid", "type", "bundle", "name", "app", ...APP_INSTANCE_FIELDS, "deleted"]);
+        for (const key of APP_INSTANCE_FIELDS) {
+            expect([key, withoutHids(schema.fields[key].getDefinition())]).toEqual([key, withoutHids(appSchema.fields[key].getDefinition())]);
+        }
+        expect(schema.fields.app.getDefinition()).toMatchObject({ fieldType: "reference", reference: { type: "App" } });
+        expect(schema.fields._hid.optional).toBe(true);
+    });
+
+    it("builds the instance a split writes, exactly", () => {
+        const { instance } = splitAppRecord(record);
+        const built = new AppInstanceSchema().build(instance);
+
+        expect(built).toBeInstanceOf(AppInstance);
+        expect(built.values).toStrictEqual(instance);
+        expect(built.values._hid).toBe("AppInstance.676f6129a621895a03d3ae33");
+    });
+
+    it("never generates a hid, and needs its app", () => {
+        const { _hid, ...withoutHid } = splitAppRecord(record).instance;
+        expect(_hid).toBeDefined();
+        expect(new AppInstanceSchema().build(withoutHid).values._hid).toBeUndefined();
+
+        const { app, ...withoutApp } = withoutHid;
+        expect(app).toBe(record._hid);
+        expect(() => new AppInstanceSchema().build(withoutApp)).toThrow();
+    });
 });

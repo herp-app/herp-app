@@ -1,28 +1,22 @@
-import type { DisplayLabelMode, FieldDesignMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
+import { resolveLabelPlacement } from 'herp-types/utils';
+import { Text } from 'herp-ui';
 import { createContext, useContext, type ReactNode } from 'react';
 import T from '../../translation/Translation';
+import { useFieldPresentation } from '../fieldPresentation';
+import { FieldLabelRow } from '../FieldLabelRow';
+import styles from './FieldDisplayLabel.module.css';
 
-/** Effective field-design (box) mode for the current field. Provided by
- *  `FieldDisplay` (which reads it from the view/display config + per-slot
- *  override) and consumed by `FieldDisplayLabel` — so the framing honours the
- *  per-view / per-display / per-slot setting without threading a prop through
- *  every display widget. Render contexts without an explicit setting fall back
- *  to `'boxWhenLabeled'`. */
-export const FieldDesignContext = createContext<FieldDesignMode>('boxWhenLabeled');
+/**
+ * @file The label wrapper every display widget renders its value in: resolves the label mode and
+ * places the label by the field's resolved label placement (on top, or in a left label column via
+ * `FieldLabelRow`). A value is never framed in a box.
+ */
 
 /** When true, the current subtree is a data view (e.g. a table) where column
  *  headers already carry the field labels — `FieldDisplayLabel` forces the label
- *  off, overriding the widget's own `displayLabel`. The box framing is
- *  unaffected (that stays on the orthogonal `FieldDesignContext`). */
+ *  off, overriding the widget's own `displayLabel`. */
 export const DataViewContext = createContext<boolean>(false);
-
-/** Resolve the effective field-design from a display config, defaulting to
- *  `'boxWhenLabeled'`. The widget no longer influences the box — it owns only
- *  the value and (via `displayLabel`) the label. */
-export function resolveFieldDesign(display: { fieldDesign?: FieldDesignMode } | undefined): FieldDesignMode {
-    return display?.fieldDesign ?? 'boxWhenLabeled';
-}
 
 /**
  * Shared label/variant wrapper used by every display widget. Resolves the
@@ -40,7 +34,7 @@ export function resolveFieldDesign(display: { fieldDesign?: FieldDesignMode } | 
  * empty value (a placeholder, an empty box, or nothing).
  *
  * `inlineVariant`: when set in inline modes, the wrapper renders the label
- * AND children inside a single `<Typography variant={inlineVariant}>` so the
+ * AND children inside a single herp-ui `<Text variant={inlineVariant}>` so the
  * widget's text-styling applies to both. Block modes always render the label
  * as a small caption; the widget's own typography styles the body below.
  */
@@ -48,7 +42,6 @@ export type { DisplayLabelMode } from 'herp-types';
 
 export interface BaseDisplayConfig extends IValues {
     displayLabel?: DisplayLabelMode;
-    fieldDesign?: FieldDesignMode;
     variant?: FieldDisplayVariant;
 }
 
@@ -81,7 +74,10 @@ interface FieldDisplayLabelProps {
 export function FieldDisplayLabel({
     field, hasValue, mode = 'above', inlineVariant, children,
 }: FieldDisplayLabelProps) {
-    const fieldDesign = useContext(FieldDesignContext);
+    // The field's resolved label placement (FieldDisplay provides it); without a FieldDisplay
+    // around (designer chips) the nearest container proposal decides.
+    const { labelPlacement: resolvedPlacement, labelProposal: proposal } = useFieldPresentation();
+    const placement = resolvedPlacement ?? resolveLabelPlacement({ proposal });
     // Data views (table) render values in a grid whose column headers already
     // carry the labels — force the label off, overriding the widget's own mode.
     const dataView = useContext(DataViewContext);
@@ -92,7 +88,7 @@ export function FieldDisplayLabel({
     const inline = effectiveMode === 'inline' || effectiveMode === 'inlineHide';
 
     if (inline) {
-        const labelPart = showLabel ? <strong><T>{field.label}</T>: </strong> : null;
+        const labelPart = showLabel ? <span className={styles.inlineLabel}><T>{field.label}</T>: </span> : null;
         // When the host widget passes a Typography variant, wrap both label
         // and children in one Typography so the same style applies. Without a
         // variant, fall back to a transparent span so widgets that render
@@ -100,70 +96,54 @@ export function FieldDisplayLabel({
         const inlineVariantSafe: FieldDisplayVariant = inlineVariant ?? 'body1';
         if (inlineVariant) {
             return (
-                <Typography variant={inlineVariantSafe === 'default' ? 'body1' : inlineVariantSafe} component="span">
+                <Text variant={inlineVariantSafe === 'default' ? 'body1' : inlineVariantSafe} component="span">
                     {labelPart}
                     {children}
-                </Typography>
+                </Text>
             );
         }
         return (
-            <Box component="span">
+            <span>
                 {labelPart}
                 {children}
-            </Box>
+            </span>
         );
     }
 
-    // Block layout. The field-design frames the value:
-    //   - 'box'            → always a filled box;
-    //   - 'none'           → never a box;
-    //   - 'boxWhenLabeled' → a box only when a label is shown (the default).
-    // The box has the same rounded corners as an input, but NO border and a
-    // subtle fill, so a read-only display reads clearly as not-an-input.
-    const showBox = fieldDesign === 'box' || (fieldDesign === 'boxWhenLabeled' && showLabel);
-
-    // The label, when shown, sits as a small caption above the value.
+    // Block layout. The label, when shown, sits as a small caption above the value.
     const labelCaption = showLabel ? (
-        <Typography
-            variant="caption"
-            component="div"
-            sx={{ color: 'text.secondary', fontWeight: 600, lineHeight: 1.4 }}
-        >
-            <T>{field.label}</T>
-        </Typography>
+        <div className={styles.aboveLabel}><T>{field.label}</T></div>
     ) : null;
 
-    // Boxed display: the input-like vertical margin (16px/8px) only applies
-    // here — it gives stacked boxes breathing room without bloating box-less
-    // widgets (e.g. table cells).
-    if (showBox) {
+    // Label on the left: the row draws the label column.
+    if (placement === 'left' && showLabel) {
         return (
-            <Box
-                sx={{
-                    bgcolor: 'action.hover',
-                    borderRadius: 1,
-                    px: 1.5,
-                    py: 1,
-                    mt: 2,
-                    mb: 1,
-                }}
-            >
-                {labelCaption}
+            <FieldLabelRow label={<T>{field.label}</T>}>
                 {children}
-            </Box>
+            </FieldLabelRow>
         );
     }
 
-    // No box. Without a label, emit just the bare value (tight for dense
-    // contexts like table cells / nested items). With a label, keep a light
-    // block wrapper so the caption sits above the value.
+    // A widget whose label must sit on top (an attribute list) among left-labelled rows: still a
+    // row of that list — its divider and spacing — with the label above the value.
+    if (placement === 'top' && proposal === 'left' && showLabel) {
+        return (
+            <FieldLabelRow label={<T>{field.label}</T>} labelPlacement="top">
+                {children}
+            </FieldLabelRow>
+        );
+    }
+
+    // Without a label, emit just the bare value (tight for dense contexts like
+    // table cells / nested items). With a label, keep a light block wrapper so
+    // the caption sits above the value.
     if (!showLabel) {
         return <>{children}</>;
     }
     return (
-        <Box>
+        <div className={styles.above}>
             {labelCaption}
             {children}
-        </Box>
+        </div>
     );
 }

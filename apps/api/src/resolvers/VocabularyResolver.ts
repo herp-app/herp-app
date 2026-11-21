@@ -1,5 +1,7 @@
 import type User from "../system/user/User.js";
-import type { IListResponse } from "herp-types";
+import type { IListResponse, IVocabularyTerm } from "herp-types";
+import { contentTypeOf } from "herp-types";
+import { isColorValue, toColorValue } from "herp-types/utils";
 import PermissionService from "../system/permissions/PermissionService.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import ContentService from "../system/content/ContentService.js";
@@ -9,6 +11,11 @@ import HerpId from "../system/utils/idProvider/IdProvider.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import { ValidationMode } from "../system/schemas/ISchema.js";
 import { isVocabularyHid } from "../system/fields/fields/FieldVocabulary.js";
+
+/**
+ * @file The vocabulary resolver. It lists and creates vocabularies, reads their terms, adds terms
+ * while data is entered and renames, colours or retires terms. Each step checks its own permission.
+ */
 
 const VOCABULARY_BUNDLE = "system";
 const VOCABULARY_ENTITY = "vocabularies";
@@ -33,11 +40,11 @@ const permissionExtend = PermissionService.getInstance().createPermission({
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read vocabularies",
     type: "allow",
-    schema: `Content__${VOCABULARY_BUNDLE}__${VOCABULARY_ENTITY}`,
+    schema: contentTypeOf(VOCABULARY_BUNDLE, VOCABULARY_ENTITY),
     actions: ["read"],
 });
 
-/** Renaming labels and deactivating terms — the curating half. */
+/** Renaming labels, colouring and deactivating terms — the curating half. */
 const permissionManage = PermissionService.getInstance().createPermission({
     label: "Manage vocabularies",
     type: "allow",
@@ -45,10 +52,12 @@ const permissionManage = PermissionService.getInstance().createPermission({
     actions: ["manage"],
 });
 
-interface IVocabularyTerm {
-    label?: string;
-    active?: boolean;
-}
+/**
+ * A term as a write hands it to the schema. A `null` colour removes a stored
+ * one: the update merges each term with its stored state, so a colour that is
+ * just left out would stay.
+ */
+type ITermWrite = Omit<IVocabularyTerm, "color"> & { color?: string | null };
 
 /** One vocabulary as the manager lists it. */
 export interface IVocabularySummary {
@@ -71,10 +80,10 @@ export function toTermKey(label: string, taken: Array<string>): string {
         .replace(/^[0-9]+/, "");
 
     const candidate = base ? base[0].toLowerCase() + base.slice(1) : "term";
-    if (!taken.includes(candidate)) return candidate;
+    if (!taken.includes(candidate)) { return candidate; }
 
     let index = 2;
-    while (taken.includes(`${candidate}${index}`)) index++;
+    while (taken.includes(`${candidate}${index}`)) { index++; }
     return `${candidate}${index}`;
 }
 
@@ -152,7 +161,7 @@ class VocabularyResolver {
     private _changeTerms<T>(
         user: User,
         id: string,
-        change: (current: Record<string, IVocabularyTerm>) => { terms?: Record<string, IVocabularyTerm>, result: T },
+        change: (current: Record<string, IVocabularyTerm>) => { terms?: Record<string, ITermWrite>, result: T },
     ): Promise<T> {
         const run = (this._termWrites.get(id) ?? Promise.resolve()).then(async () => {
             const contentService = ContentService.getInstance();
@@ -164,7 +173,7 @@ class VocabularyResolver {
             });
 
             const outcome = change((loaded.values.terms ?? {}) as Record<string, IVocabularyTerm>);
-            if (!outcome.terms) return outcome.result;
+            if (!outcome.terms) { return outcome.result; }
 
             // Snapshot BEFORE anything of the write pipeline runs — `before`
             // must be the persisted state, not a view onto mutated values.
@@ -344,15 +353,20 @@ class VocabularyResolver {
     }
 
     /**
-     * Relabels or (de)activates a term. The key is never touched: records store
-     * it, so it is the one part of a term that has to stay put.
+     * Relabels, colours or (de)activates a term. The key is never touched:
+     * records store it, so it is the one part of a term that has to stay put.
+     *
+     * `color` left out keeps the colour, `null` or an empty string removes it,
+     * anything else must be a colour a chip can show (see `isColorValue`). An
+     * older MUI colour name is stored as its herp-ui colour.
      *
      * A term is never DELETED. Records holding it would be left pointing at
      * nothing, and no read path could tell that from a typo — deactivating
      * retires it from new input while keeping history legible.
      */
-    public async updateTerm(args: { user: User, vocabulary: string, key: string, label?: string, active?: boolean }): Promise<{ key: string, label: string, active: boolean }> {
+    public async updateTerm(args: { user: User, vocabulary: string, key: string, label?: string, active?: boolean, color?: string | null }): Promise<{ key: string, label: string, active: boolean, color?: string }> {
         const { user, vocabulary, key, label, active } = args;
+        const color = toColorValue(args.color) as string | null | undefined;
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermissionStrict(permissionManage, roles, { vocabulary });
 
@@ -366,6 +380,14 @@ class VocabularyResolver {
             throw new ValidationError({ path: ["label"], message: "A term needs a label." });
         }
 
+        const clearColor = color === null || color === "";
+        if (color !== undefined && !clearColor && !isColorValue(color)) {
+            throw new ValidationError({
+                path: ["color"],
+                message: `"${String(color)}" is not a color. Use #rrggbb, a herp colour like teal or grey, or info, success, warning or error.`,
+            });
+        }
+
         // Existence is checked INSIDE the serialized write, against the state
         // the previous write left behind — see _changeTerms.
         return this._changeTerms(user, record._hid.toString(), (terms) => {
@@ -374,14 +396,24 @@ class VocabularyResolver {
                 throw new ValidationError({ path: ["key"], message: `"${key}" is not a term of "${vocabulary}".` });
             }
 
+            // A removed colour is written as null, so the stored term keeps no
+            // colour key and looks exactly like one that never had a colour.
+            const nextColor = clearColor ? undefined : (color ?? term.color);
             const updated: IVocabularyTerm = {
                 label: trimmed ?? term.label,
                 active: active === undefined ? term.active !== false : active,
+                ...(nextColor ? { color: nextColor } : {}),
             };
+            const written: ITermWrite = clearColor ? { ...updated, color: null } : updated;
 
             return {
-                terms: { ...terms, [key]: updated },
-                result: { key, label: String(updated.label ?? key), active: updated.active !== false },
+                terms: { ...terms, [key]: written },
+                result: {
+                    key,
+                    label: String(updated.label ?? key),
+                    active: updated.active !== false,
+                    ...(updated.color ? { color: updated.color } : {}),
+                },
             };
         });
     }

@@ -5,6 +5,12 @@ import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import BaseCollection from "../../fields/BaseCollection.js";
 import AppSchema from "./AppSchema.js";
 
+/**
+ * @file The record of one app as the api holds it in memory: the values of the app configuration
+ * together with its schema. `IApp` is the shared type from herp-types, with the field types the
+ * api uses.
+ */
+
 /** The shared `node` endpoint contract, narrowed to the API's local ISchema:
  *  the schemas pass through AppSchema.build, so at runtime they are
  *  API field-definition maps (local IField shape). */

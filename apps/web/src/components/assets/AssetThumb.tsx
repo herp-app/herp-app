@@ -1,10 +1,17 @@
 import type { IValues } from "herp-types";
+import type { CSSProperties } from "react";
 import { useState } from "react";
-import { Box, Tooltip, Typography } from "@mui/material";
-import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
+import { Icon, Text, Tooltip } from "herp-ui";
 import useConfiguration from "../../utils/useConfiguration";
 import { getHid } from "../../utils/helper";
 import { assetPreviewUrl, extensionOf, fileTypeColor } from "./assetUtils";
+import styles from "./AssetThumb.module.css";
+
+/**
+ * @file The preview tile of an asset on herp-ui parts: the preview image (or a file icon until one
+ * exists) in a square framed tile, the file-type flag on its top-right corner coloured by type family,
+ * optionally the filename below, the filename as a tooltip.
+ */
 
 export interface AssetThumbProps {
     /** Asset hid string or a populated asset record. */
@@ -37,72 +44,29 @@ function AssetThumb({ asset, size = 80, showFilename = true, onClick }: AssetThu
     const extension = extensionOf(filename);
 
     const thumb = previewFailed || !hid
-        ? <InsertDriveFileOutlinedIcon sx={{ fontSize: size * 0.6, color: "text.secondary" }} />
+        ? <Icon name="insert_drive_file" size="lg" className={styles.fileIcon} />
         : <img
             src={assetPreviewUrl(hid)}
             alt={filename}
-            style={{ width: size, height: size, objectFit: "contain" }}
+            className={styles.image}
             onError={() => setPreviewFailed(true)}
         />;
 
+    // Size and type colour are per tile; the CSS reads them as custom properties.
+    const tileStyle = { "--thumb-size": `${size}px`, "--thumb-flag": extension ? fileTypeColor(extension) : undefined } as CSSProperties;
+
     return (
         <Tooltip title={filename}>
-            <Box
-                onClick={onClick}
-                sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    width: size + 16,
-                    cursor: onClick ? "pointer" : "default",
-                    gap: 0.5,
-                }}
-            >
-                <Box sx={{ position: "relative", width: size, height: size }}>
-                    <Box sx={{
-                        width: size,
-                        height: size,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        border: "1px solid",
-                        borderColor: "divider",
-                        borderRadius: 1,
-                        overflow: "hidden",
-                        backgroundColor: "background.default",
-                    }}>
-                        {thumb}
-                    </Box>
-                    {extension && (
-                        // File-type flag: overlaps the tile border top-right,
-                        // color-coded by type family.
-                        <Box sx={{
-                            position: "absolute",
-                            top: -7,
-                            right: -7,
-                            px: 0.5,
-                            py: "1px",
-                            borderRadius: "4px",
-                            backgroundColor: fileTypeColor(extension),
-                            color: "#fff",
-                            fontSize: Math.max(8, Math.min(11, size * 0.13)),
-                            fontWeight: 700,
-                            letterSpacing: "0.03em",
-                            textTransform: "uppercase",
-                            lineHeight: 1.4,
-                            boxShadow: 1,
-                            pointerEvents: "none",
-                        }}>
-                            {extension}
-                        </Box>
-                    )}
-                </Box>
+            <span className={styles.root} style={tileStyle} data-clickable={onClick ? "" : undefined} onClick={onClick}>
+                <span className={styles.tile}>
+                    <span className={styles.frame}>{thumb}</span>
+                    {/* File-type flag: overlaps the tile border top-right, coloured by type family. */}
+                    {extension && <span className={styles.flag}>{extension}</span>}
+                </span>
                 {showFilename && (
-                    <Typography variant="caption" noWrap sx={{ maxWidth: size + 16 }}>
-                        {filename}
-                    </Typography>
+                    <Text variant="caption" noWrap className={styles.filename}>{filename}</Text>
                 )}
-            </Box>
+            </span>
         </Tooltip>
     );
 }

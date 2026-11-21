@@ -1,5 +1,6 @@
 import type { IFieldPreparation, IFieldWithPreparation, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldVocabulary as IFieldVocabularyBase } from "herp-types";
+import { fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -9,6 +10,11 @@ import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+
+/**
+ * @file The vocabulary field type. Its value is the key of a term from a shared list that users can
+ * extend. Only writes check the term.
+ */
 
 export interface IFieldVocabulary extends OverrideKeys<IFieldVocabularyBase, {
     bundle: string | Hid<"Bundle">;
@@ -89,7 +95,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
         }),
     }).id("FieldVocabulary");
 
-    static schema = new SchemaStarter("Field__" + FieldVocabulary.fieldType, FieldVocabulary.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldVocabulary.fieldType), FieldVocabulary.schemaRaw);
 
     constructor(field: IFieldVocabulary) {
         super(field, FieldVocabulary.schema);
@@ -103,7 +109,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
      * missing list.
      */
     public async prepare(_preparation: IFieldPreparation): Promise<IPreparedVocabulary | undefined> {
-        if (!this.vocabulary) return undefined;
+        if (!this.vocabulary) { return undefined; }
 
         // Lazily imported: ContentService pulls in the schema/field stack, so a
         // static import would close a cycle back onto this module.
@@ -133,7 +139,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
                 }))?.data?.[0];
 
             const terms = record?.values?.terms;
-            if (!terms || typeof terms !== "object") return undefined;
+            if (!terms || typeof terms !== "object") { return undefined; }
             return { terms: terms as Record<string, IVocabularyTerm> };
         } catch {
             return undefined;
@@ -193,7 +199,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
         }
 
         const key = joiValidation.value as string | undefined | null;
-        if (!key) return key === null ? undefined : key;
+        if (!key) { return key === null ? undefined : key; }
 
         // Only AUTHORING checks the term: a stored value must stay readable even
         // after its term was deactivated or the vocabulary was renamed.

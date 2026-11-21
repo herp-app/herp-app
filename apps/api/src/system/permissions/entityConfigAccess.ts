@@ -4,6 +4,7 @@ import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
 import PermissionService from "./PermissionService.js";
 import { hidOf } from "../utils/helper.js";
+import { contentTypeOf } from "herp-types";
 
 /**
  * @file The gate coupling a config read (form / view / display / entity / timeline) to the content
@@ -49,19 +50,19 @@ export const ENTITY_STRUCTURE_ACTIONS: ReadonlyArray<string> = ["read", "create"
  */
 export function userHasEntityContentAccess(entityRef: unknown, roles: Array<Role>, actions: ReadonlyArray<string>, subject: IPermissionSubject): boolean {
     const entityHid = hidOf(entityRef);
-    if (!entityHid) return entityRef === undefined || entityRef === null || entityRef === "";
+    if (!entityHid) { return entityRef === undefined || entityRef === null || entityRef === ""; }
 
     const entity = EntityService.getInstance().getEntityById(entityHid);
-    if (!entity) return true;
+    if (!entity) { return true; }
 
     const bundleName = BundleService.getInstance().getBundleById(entity.bundle.toString())?.name;
-    if (!bundleName) return true;
+    if (!bundleName) { return true; }
 
     for (const action of actions) {
         const permission = PermissionService.getInstance().createPermission({
             label: `Content ${action} gate for entity config`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity.name}`,
+            schema: contentTypeOf(bundleName, entity.name),
             actions: [action],
         });
         if (PermissionService.getInstance().permission(permission, roles, subject).hasAccess()) {

@@ -1,6 +1,11 @@
 import type { IAppRelease } from 'herp-types';
 import { parseAppRelease, selectReleases } from './appReleases.js';
 
+/**
+ * @file Tests the release notes of an app: how one release file is read, and which releases are
+ * picked for a range of versions.
+ */
+
 
 describe('parseAppRelease', () => {
 
@@ -135,20 +140,19 @@ describe('selectReleases', () => {
     const versions = (selected: Array<{ version: string }>) => selected.map((entry) => entry.version);
 
 
-    // Unlike the migrations, which get nothing on a fresh installation: what is being installed
-    // right now is worth reading, the versions before it are not.
-    it('returns the notes of the version being installed on a fresh installation', () => {
+    // Without a `from` there is no range. The page of an app asks like this for the version that runs.
+    it('returns only the note of the version when no range is given', () => {
         expect(versions(selectReleases(ALL, { to: '1.3.0' }))).toEqual(['1.3.0']);
     });
 
 
-    it('returns nothing on a fresh installation of a version that ships no notes', () => {
+    it('returns nothing without a range for a version that ships no notes', () => {
         expect(selectReleases(ALL, { to: '1.4.0' })).toEqual([]);
     });
 
 
     // Matched as a plain string, so an app versioning itself outside semver still gets read.
-    it('matches a non-semver version by name on a fresh installation', () => {
+    it('matches a non-semver version by name when no range is given', () => {
         expect(versions(selectReleases([release('v1')], { to: 'v1' }))).toEqual(['v1']);
     });
 

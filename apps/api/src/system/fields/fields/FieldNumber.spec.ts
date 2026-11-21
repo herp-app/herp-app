@@ -5,7 +5,7 @@ describe("FieldNumber Tests", () => {
 
     const fieldConfiguration: IFieldNumber = {
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         fieldType: "number",
         label: "Test Field",

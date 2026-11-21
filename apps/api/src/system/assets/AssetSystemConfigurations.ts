@@ -1,5 +1,10 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file System configurations of the Asset module: the `system__assets` entity with its fields, its
+ * image field widgets and its displays.
+ */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
@@ -19,7 +24,7 @@ const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
  *
  * Byte-replace writes a new `blob.key` on the record — the Versions module
  * picks that up as a normal field change, which is exactly the file history
- * (each version = a content-addressed blob). See notes/FILE_MANAGEMENT_PLAN.md.
+ * (each version = a content-addressed blob).
  */
 export default function assetSystemConfiguration() {
 
@@ -150,7 +155,6 @@ export default function assetSystemConfiguration() {
             label: "Asset detail",
             description: "Meta information of an asset, rendered in the asset browser sidebar.",
             entity: "Entity.6b0000000000000000000110",
-            defaultFieldDesign: "boxWhenLabeled",
         },
         protectedFields: [
             "type",
@@ -204,15 +208,14 @@ export default function assetSystemConfiguration() {
             label: "Asset search result",
             description: "Compact search-result row: preview thumb, filename and audit info.",
             entity: "Entity.6b0000000000000000000110",
-            defaultFieldDesign: "none",
             layouts: [
                 {
                     layout: "Layout.69bbb78109dc646706b8eeb1", // sidebar left (narrow left, wide right)
                     slots: [
-                        { slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000211" },
-                        { slotId: "right", element: { field: { fieldReference: "Field__string.6b0000000000000000000102" } } },
-                        { slotId: "right", element: { field: { fieldReference: "Field__date.6075958f7f15687dd627c75e" } } },
-                        { slotId: "right", element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } } },
+                        { _hid: "Item.6aff1493233590ebecfed441", slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000211" },
+                        { _hid: "Item.6aff149351d768112cefabae", slotId: "right", element: { field: { fieldReference: "Field__string.6b0000000000000000000102" } } },
+                        { _hid: "Item.6aff1493d60893770220a17e", slotId: "right", element: { field: { fieldReference: "Field__date.6075958f7f15687dd627c75e" } } },
+                        { _hid: "Item.6aff1494ee0550db21f579f6", slotId: "right", element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } } },
                     ],
                 },
             ],
@@ -233,22 +236,21 @@ export default function assetSystemConfiguration() {
             label: "Asset",
             description: "Full asset detail: large preview, version history, metadata and usages.",
             entity: "Entity.6b0000000000000000000110",
-            defaultFieldDesign: "boxWhenLabeled",
             layouts: [
                 {
                     layout: "Layout.70866b7a6a08f4edbfecbd62", // three columns
                     slots: [
                         // left: the large original image.
-                        { slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000212", fieldDesign: "none" },
+                        { _hid: "Item.6aff149418f4be84c7fedd4b", slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000212" },
                         // middle: version history + previous-file download.
-                        { slotId: "middle", element: { versions: { title: "Versions" } } },
+                        { _hid: "Item.6aff1494c1fa0bc4d4d2c607", slotId: "middle", element: { versions: { title: "Versions" } } },
                         // right: metadata (read-only) + audit info + "used in".
-                        { slotId: "right", element: { field: { fieldReference: "Field__string.6b0000000000000000000102" } } },
-                        { slotId: "right", element: { field: { fieldReference: "Field__reference.6b0000000000000000000101" } } },
-                        { slotId: "right", element: { field: { fieldReference: "Field__date.6075958f7f15687dd627c75e" } } },
-                        { slotId: "right", element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } } },
-                        { slotId: "right", element: { field: { fieldReference: "Field__keyValue.6b0000000000000000000104" } } },
-                        { slotId: "right", element: { usages: { title: "Used in" } } },
+                        { _hid: "Item.6aff14949d0bb1e7e4c9c2b5", slotId: "right", element: { field: { fieldReference: "Field__string.6b0000000000000000000102" } } },
+                        { _hid: "Item.6aff1495cafb5417fddd3713", slotId: "right", element: { field: { fieldReference: "Field__reference.6b0000000000000000000101" } } },
+                        { _hid: "Item.6aff14951e3abafe9293de13", slotId: "right", element: { field: { fieldReference: "Field__date.6075958f7f15687dd627c75e" } } },
+                        { _hid: "Item.6aff1495e9d2925e2a64143d", slotId: "right", element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } } },
+                        { _hid: "Item.6aff14959c17a86ccba62c1d", slotId: "right", element: { field: { fieldReference: "Field__keyValue.6b0000000000000000000104" } } },
+                        { _hid: "Item.6aff1495796d0b233682ec7d", slotId: "right", element: { usages: { title: "Used in" } } },
                     ],
                 },
             ],

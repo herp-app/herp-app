@@ -1,0 +1,33 @@
+# The mail's tags: the IMAP keywords a person or a mail client set on the mail on the server (for
+# example "Invoice" or "$label1"). System flags (\Seen, \Flagged …) and technical markers ($Junk,
+# $Forwarded, $MDNSent …) are left out. The app writes them when it reads a mail and again when they
+# change on the server, as a normal update, so a workflow can react to a new tag.
+#
+# Each tag is a term of the vocabulary "mailTags". The app adds a keyword it does not know yet as a
+# term, with the keyword as its label, and creates the vocabulary when it is missing. The core makes
+# the term's key from that first label (for example "$label1" becomes "label1") and never changes it;
+# the label can be renamed under Administration > Vocabularies. A term an admin retired is left out.
+---
+_hid: Field__multiple.6af576902dff8fa646c810e7
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTags
+label: Tags
+description: The tags (IMAP keywords) of the mail on the mail server
+optional: true
+index: true
+items: Field__vocabulary.6af5925f47ff7d15147fd825
+defaultValue: []
+
+---
+_hid: Field__vocabulary.6af5925f47ff7d15147fd825
+type: field
+fieldType: vocabulary
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTagTerm
+label: Tag
+optional: true
+vocabulary: mailTags
+options:
+  allowExtend: true

@@ -1,0 +1,58 @@
+/**
+ * @file Styles of the enumeration items editor: the hint and the add button in a head row, one row per
+ * item (drag handle, the label with the item's colour and icon pickers below it, the remove button),
+ * set apart by a divider.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+}
+
+.hint {
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    font-weight: var(--herp-text-caption-weight);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
+    color: var(--herp-color-text-muted);
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+}
+
+.row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--herp-space-0-5);
+    padding-block: var(--herp-space-1);
+    border-top: 1px solid var(--herp-color-divider);
+}
+
+.handle {
+    display: flex;
+    align-items: center;
+    padding-top: var(--herp-space-0-5);
+    color: var(--herp-color-text-muted);
+    cursor: grab;
+}
+
+.handle:active {
+    cursor: grabbing;
+}
+
+.fields {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}

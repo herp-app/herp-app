@@ -5,6 +5,7 @@ import FieldReferenceDefault from "./reference/FieldReferenceDefault";
 import FieldBooleanDefault from "./boolean/FieldBooleanDefault";
 import FieldMultipleStringDefault from "./string/FieldMultipleStringDefault";
 import FieldPasswordDefault from "./password/FieldPasswordDefault";
+import FieldSecretDefault from "./secret/FieldSecretDefault";
 import FieldSerialDefault from "./serial/FieldSerialDefault";
 import FieldEnumerationDefault from "./enumeration/FieldEnumerationDefault";
 import FieldBlockDefault from "./block/FieldBlockDefault";
@@ -30,6 +31,7 @@ import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
 import FieldStringMachineName from "./string/FieldStringMachineName";
 import FieldStringFieldSelector from "./string/FieldStringFieldSelector";
+import FieldMultipleFieldSelector from "./string/FieldMultipleFieldSelector";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 import FieldKeyValueBindings from "./keyValue/FieldKeyValueBindings";
 import FieldFilterChips from "./filter/FieldFilterChips";
@@ -46,9 +48,9 @@ import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
 
 /**
- * @file The registry of the input widgets built into the web: default widgets by field type
- * (`Widgets`) and every core widget type hid wired to its component (`WidgetsById`, the hids the
- * api's code widget types declare). A hid not listed here is an app-provided widget type.
+ * @file The registry of the input widgets: by component name for the default widget of a field
+ * type (`Widgets`), and by field widget type hid (`WidgetsById`, the hids the api's core widget
+ * types declare). A hid not listed here is an app-provided widget type.
  */
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
@@ -61,6 +63,7 @@ const Widgets: {[key: string]: any} = {
     FieldBooleanDefault,
     FieldReferenceDefault,
     FieldPasswordDefault,
+    FieldSecretDefault,
     FieldSerialDefault,
     FieldEnumerationDefault,
     FieldBlockDefault,
@@ -93,7 +96,8 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e001": FieldStringIcon,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003": FieldStringColor,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005": FieldStringMachineName,
-    "FieldWidgetType.6a27e00200000000000000d1": FieldStringFieldSelector, // system-only
+    "FieldWidgetType.6a27e00200000000000000d1": FieldStringFieldSelector,
+    "FieldWidgetType.6af43532ca6cf70b30b86064": FieldMultipleFieldSelector,
 
     // Field__boolean
     "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,
@@ -177,6 +181,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__password
     "FieldWidgetType.6283af6f93ddb3e2ad0ba1f2": FieldPasswordDefault,
+
+    // Field__secret
+    "FieldWidgetType.6aeb3b4f5af8b14516276327": FieldSecretDefault,
     
 }
 

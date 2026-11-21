@@ -13,11 +13,42 @@ import useContextRequestGate, { type IContextRequestGate } from '../../app/dataC
 import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
 
 /**
- * @file State of a rendered view: data, query, settings and selection atoms, their persistence, and the
- * provider that loads the view's data.
+ * @file State of a rendered view: data, query, settings, selection and open-record atoms, their
+ * persistence, and the provider that loads the view's data. The request path carries the bundle
+ * NAME (see `contentPathOf`), like the content events do. Every view loads again a short random
+ * time after a record of its entity is created or deleted. A list + detail view and a view with a
+ * fixed filter (its own `defaultFilter` or the filter of its placement) also load again after an
+ * update, because an update can move a record into them. A delete of a row the view shows loads
+ * at once instead. An update of a shown row loads at once, too, and a list + detail view loads
+ * again after the wait as well. A view that waits for a context value at that time loads nothing.
  */
 
 const localStorageKey = "views";
+
+/** Whether a serialized filter holds at least one condition. Text that is no filter holds none. */
+export function hasFilterConditions(serialized: string | undefined): boolean {
+    if (!serialized) return false;
+    try {
+        const filter = JSON.parse(serialized) as IFilter | undefined;
+        return !!filter && typeof filter === "object" && Object.keys(filter.fields ?? {}).length > 0;
+    } catch {
+        return false;
+    }
+}
+
+/** Shortest wait before a view loads again after a record of its entity arrived or went away.
+ *  Keep it at least the staleTime of useContent (see the arrival refetch in ViewProviderInner). */
+export const ARRIVAL_REFETCH_MIN_MS = 1000;
+/** Longest wait before a view loads again after a record of its entity arrived or went away. */
+export const ARRIVAL_REFETCH_MAX_MS = 3000;
+
+/** How long a view waits before it loads again after a record of its entity arrived or went away, in whole
+ *  milliseconds from ARRIVAL_REFETCH_MIN_MS to ARRIVAL_REFETCH_MAX_MS. It is random, so the open
+ *  views of many clients do not ask the core at the same moment. `random` gives a number from 0
+ *  to 1, like Math.random. */
+export function arrivalRefetchDelay(random: () => number = Math.random): number {
+    return Math.round(ARRIVAL_REFETCH_MIN_MS + random() * (ARRIVAL_REFETCH_MAX_MS - ARRIVAL_REFETCH_MIN_MS));
+}
 
 // --- State Atoms (scoped per ViewProvider via ScopeProvider) ---
 
@@ -33,6 +64,12 @@ viewQueryAtom.debugLabel = 'View:query';
 export const viewSelectedAtom = atom<string[]>([]);
 viewSelectedAtom.debugLabel = 'View:selected';
 
+/** The record a list + detail view shows beside its list when the view keeps it itself (embedded,
+ *  outside a tab page — see ViewRecordBindingContext). Apart from the selection: a search or a
+ *  filter change leaves it open. */
+export const viewOpenRecordAtom = atom<string | undefined>(undefined);
+viewOpenRecordAtom.debugLabel = 'View:openRecord';
+
 /** Selection mode of this view instance — undefined outside selection mode.
  *  Injected by a host (reference picker, `host: true`) or started by the user
  *  through the "Select multiple" toggle. `options.max === 1` is single mode. */
@@ -45,7 +82,7 @@ viewSelectionAtom.debugLabel = 'View:selection';
 export const viewSelectionApplyAtom = atom<((hids: string[]) => void) | undefined>(undefined);
 viewSelectionApplyAtom.debugLabel = 'View:selectionApply';
 
-/** The request path the view loads from (`content/<bundle>/<entity>`), for
+/** The request path the view loads from (`content/<bundle name>/<entity>`), for
  *  sibling endpoints like `…/hids`. */
 export const viewRequestPathAtom = atom<string | undefined>(undefined);
 viewRequestPathAtom.debugLabel = 'View:requestPath';
@@ -352,7 +389,7 @@ viewContextWaitAtom.debugLabel = 'View:contextWait';
 // --- All atoms that must be scoped per ViewProvider instance ---
 
 const scopedAtoms = [
-    viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom,
+    viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom, viewOpenRecordAtom,
     viewSelectionAtom, viewSelectionApplyAtom, viewRequestPathAtom, viewEffectiveQueryAtom,
     viewSettingsAtom, viewConfigAtom, viewUserFiltersAtom, activeFilterLabelAtom,
     setViewDataAtom, setViewDataItemAtom, kanbanSetIndexAtom,
@@ -376,6 +413,9 @@ type ViewProviderProps = {
     /** Host callback for "select and apply" (a double-click on an entry): receives
      *  the selection including the double-clicked entry. Pickers commit with it. */
     onSelectionApply?: (hids: string[]) => void;
+    /** Where the view loads its list from: `content/<bundle name>/<entity>`, built with
+     *  `contentPathOf`. The arrival refetch listens to the content events of this bundle and
+     *  entity. Empty means "not yet": the view loads nothing until the host hands the path. */
     requestPath?: string;
     /** Placement-level always-appended base filter (JSON-serialized IFilter,
      *  may contain herp-expressions). ANDed with the view's own `defaultFilter`
@@ -433,6 +473,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const blockSettings = (configuration.viewType?.table?.settings
         ?? configuration.viewType?.kanban?.settings
         ?? configuration.viewType?.cardList?.settings
+        ?? configuration.viewType?.listDetail?.settings
         ?? {}) as { disableSorting?: boolean; disablePagination?: boolean };
     let configDefaultSort: IQuery["sort"];
     if (configuration.defaultSort) {
@@ -489,6 +530,12 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         setUserFilters(loadedViewData.userFilters ?? []);
         setActiveFilterLabel(loadedViewData.activeFilterLabel);
     }
+
+    // A host may hand the final path later: it renders the view with an empty path while it
+    // waits for the bundle name. Sibling endpoints (`…/hids`, `…/filter-schema`) follow it.
+    useEffect(() => {
+        setRequestPath(requestPath);
+    }, [requestPath, setRequestPath]);
 
     // Re-apply the config-level sort/limit when they CHANGE after init. The
     // init block seeds them once; the designer preview re-renders this provider
@@ -661,11 +708,55 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         setFetching(isInitialLoading || awaitingFirstQuery);
     }, [isInitialLoading, awaitingFirstQuery, setFetching]);
 
-    // Fetch data on update Event
+    // An update or a delete of a row the view shows loads the list again at once.
+    const showsRow = (hid: unknown): boolean => typeof hid === "string" && loadedIds.current.includes(hid);
     useSystemEvents(["content"], ["update", "delete"], (updateEvent) => {
-        if (loadedIds.current?.indexOf(updateEvent.payload?.content || "") >= 0) {
+        if (showsRow(updateEvent.payload?.content)) {
             refetch();
         }
+    });
+
+    // Every view shows a new record of its entity, also when it was created somewhere else: in
+    // another tab, through the API or by a workflow. A delete of a record the view does not show
+    // loads the list again, too, because the total and the rows of the next page move up.
+    // A delete of a row the view shows loads at once through the row listener above, so it gives
+    // no second load here. A list + detail view also loads again on an update, because an update
+    // can move a record into its page (a conversation's latest date). Other views load an update
+    // only for the rows they show (see above).
+    // A view with a fixed filter loads again on an update as well, after the same wait: the update
+    // can move a record into the filter (a ticket that is checked in now shows up in "who is in
+    // the hall"). An update of a row it shows already loads at once, so it gives no second load.
+    // Views without a fixed filter stay as they are, an update of another record is not theirs.
+    // The source of a content event carries the bundle name, so the request path must carry it
+    // too (see contentPathOf). A path with a bundle hid hears nothing.
+    // The view waits a random time between 1 and 3 seconds, so many clients do not ask the core
+    // at the same moment. More events in this time give no second load.
+    // A view that has no query yet (it waits for a context value) loads nothing. Its refetch
+    // would send a request without a path, and its first load comes later anyway.
+    // A view that waits for a context value when the time is over loads nothing, too. Its refetch
+    // would send the old filter, and a stalled view does not show the rows. The record is not
+    // lost: the wait is never shorter than the staleTime of useContent (1 second), so React Query
+    // loads the list again when the value comes back.
+    const viewFilter = (configuration as IView).defaultFilter;
+    const hasFixedFilter = useMemo(() => hasFilterConditions(viewFilter) || hasFilterConditions(placementFilter), [viewFilter, placementFilter]);
+    const arrivalRefetch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(arrivalRefetch.current), []);
+    // The timer reads the gate of the latest render, not of the render that started it.
+    const requestBlocked = useRef(contextGate.blocked);
+    requestBlocked.current = contextGate.blocked;
+    const [, listBundle, listEntity] = (requestPath ?? "").split("/");
+    useSystemEvents(["content", listBundle ?? "", listEntity ?? ""], ["create", "update", "delete"], (event) => {
+        if (event.action === "update" && !configuration.viewType?.listDetail) {
+            if (!hasFixedFilter || showsRow(event.payload?.content)) return;
+        }
+        if (event.action === "delete" && showsRow(event.payload?.content)) return;
+        if (!listBundle || !requestQuery || arrivalRefetch.current) return;
+        arrivalRefetch.current = setTimeout(() => {
+            arrivalRefetch.current = undefined;
+            if (!requestBlocked.current) {
+                void refetch();
+            }
+        }, arrivalRefetchDelay());
     });
 
     return <>{children}</>;

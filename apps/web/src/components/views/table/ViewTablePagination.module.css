@@ -1,0 +1,6 @@
+/**
+ * @file Spacing of the table view's paging row: 8px below the table.
+ */
+.root {
+    padding-top: var(--herp-space-1);
+}

@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import Schema from "../schemas/Schema.js";
 import Persona from "./Persona.js";
@@ -8,6 +9,11 @@ import FieldReference from "../fields/fields/FieldReference.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a persona configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 
 /**
@@ -62,8 +68,8 @@ export default class PersonaSchema extends Schema {
      * @return {*}  {Persona}
      * @memberof PersonaSchema
      */
-    build(data: IPersona, dataBeforeUpdate?: IValues): Persona {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IPersona, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Persona {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Persona(fieldsValues.values as IPersona, this);
     }
 }

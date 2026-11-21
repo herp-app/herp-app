@@ -1,4 +1,5 @@
 import type { ITimelineEntry, ITimelinePage, ITimelineSources, IValues as IValuesEntry } from "herp-types";
+import { joinType } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -21,11 +22,13 @@ import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
 import { viewerOf } from "../system/permissions/guardedEntities.js";
 import ContentResolver from "./ContentResolver.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Timeline resolver: config CRUD on timeline documents and the permission-filtered feed of a
- * record, gated on the content of the timeline's target entity (config reads on read, create or
- * update, the feed on read).
+ * record (and the count of its events), gated on the content of the timeline's target entity (config reads on read, create or
+ * update, the feed on read). A designer update hands the counts and the description it clears on
+ * to the service as null.
  */
 
 const TIMELINE_SCHEMA = "Timeline";
@@ -111,10 +114,14 @@ class TimelineResolver {
     public async updateTimeline(id: string, timeline: Partial<ITimeline>, user: User, source = "rest-api"): Promise<ITimeline> {
         await this._checkConfig(user, "update");
         const existing = TimelineConfigService.getInstance().getTimelineById(id);
-        if (!existing) throw new Error(`Timeline ${id} not found`);
+        if (!existing) { throw new Error(`Timeline ${id} not found`); }
         const schema = SchemaService.getInstance().getSchema("timeline");
         const toUpdate = schema.build({ ...existing.values, ...timeline } as ITimeline, existing.values);
-        const updated = await TimelineConfigService.getInstance().updateTimeline(id, toUpdate.values as ITimeline, source);
+        // The build drops a value the designer cleared, and the service's build would take the stored
+        // one back. So a cleared count or description travels on as null, and the yml loses its key.
+        // A request without a body clears nothing.
+        const cleared = ConfigTypeRegistry.getInstance().clearedValues("timeline", timeline ?? {});
+        const updated = await TimelineConfigService.getInstance().updateTimeline(id, { ...toUpdate.values, ...cleared } as ITimeline, source);
         return updated.cloneValues();
     }
 
@@ -142,11 +149,25 @@ class TimelineResolver {
      */
     public async getTimeline(args: { user: User; timelineId: string; parentHid: string; before?: string }): Promise<ITimelinePage> {
         const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
-        if (!config || !args.parentHid) return { entries: [], hasMore: false };
+        if (!config || !args.parentHid) { return { entries: [], hasMore: false }; }
         const fetch = await this._buildFetch(args.user, config.values.target, config.values.sources as ITimelineSources | undefined, args.parentHid);
-        if (!fetch) return { entries: [], hasMore: false };
+        if (!fetch) { return { entries: [], hasMore: false }; }
         const pageSize = typeof config.values.pageSize === "number" ? config.values.pageSize : undefined;
         return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, before: args.before, pageSize });
+    }
+
+    /**
+     * The number of events of a specific timeline for a content document, without loading them
+     * (a count badge). Same config lookup and per-source permission filtering as the feed: no
+     * config, no parent or no readable feed counts 0. Rows hidden from the caller only by the
+     * per-row projection still count (see TimelineService.countTimeline).
+     */
+    public async getTimelineCount(args: { user: User; timelineId: string; parentHid: string }): Promise<number> {
+        const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
+        if (!config || !args.parentHid) { return 0; }
+        const fetch = await this._buildFetch(args.user, config.values.target, config.values.sources as ITimelineSources | undefined, args.parentHid);
+        if (!fetch) { return 0; }
+        return TimelineService.getInstance().countTimeline(args.parentHid, fetch);
     }
 
     /**
@@ -156,7 +177,7 @@ class TimelineResolver {
      * per-source permission filtering as the live feed.
      */
     public async previewTimeline(args: { user: User; config: ITimeline; parentHid: string; limitPerSource?: number }): Promise<ITimelineEntry[]> {
-        if (!args.parentHid) return [];
+        if (!args.parentHid) { return []; }
         const sources = args.config?.sources as ITimelineSources | undefined;
 
         // Validate the in-flight config through the timeline schema itself —
@@ -178,7 +199,7 @@ class TimelineResolver {
         }
 
         const fetch = await this._buildFetch(args.user, args.config?.target, sources, args.parentHid);
-        if (!fetch) return [];
+        if (!fetch) { return []; }
         const page = await TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, limitPerSource: args.limitPerSource ?? 2 });
         return page.entries;
     }
@@ -199,10 +220,10 @@ class TimelineResolver {
      */
     private async _buildFetch(user: User, target: unknown, sources: ITimelineSources | undefined, parentHid: string): Promise<ITimelineFetch | undefined> {
         const roles = await user.getRoles();
-        if (!userHasEntityContentAccess(target, roles, ["read"], subjectOf(user))) return undefined;
+        if (!userHasEntityContentAccess(target, roles, ["read"], subjectOf(user))) { return undefined; }
         const viewer = viewerOf(user, roles);
         const history = await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid });
-        if (!history?.visible) return undefined;
+        if (!history?.visible) { return undefined; }
         // Permission schemas derive from the parent content's type.
         const [, bundleName, entityName] = new HerpId(parentHid).getType().split("__");
 
@@ -217,10 +238,10 @@ class TimelineResolver {
         const pluginAccess: Record<string, ITimelinePluginAccess> = {};
         for (const p of sources?.plugins ?? []) {
             const e = EntityService.getInstance().getEntityById(String(p.entity));
-            if (!e) continue;
+            if (!e) { continue; }
             const bundle = BundleService.getInstance().getBundleById(String(e.bundle));
             const reader = ContentResolver.getInstance().readerFor({ roles, viewer, bundleName: bundle.name, entity: e.name });
-            if (!reader.checker.hasAccess()) continue;
+            if (!reader.checker.hasAccess()) { continue; }
             allowedPlugins.push(p);
             pluginAccess[String(p.entity)] = {
                 scope: reader.scope(),
@@ -229,8 +250,8 @@ class TimelineResolver {
         }
 
         return {
-            versions: Boolean(sources?.versions === true && can(`Version__${bundleName}__${entityName}`, "read")),
-            comments: Boolean(sources?.comments === true && can(`Comment__${bundleName}__${entityName}`, "read")),
+            versions: Boolean(sources?.versions === true && can(joinType("Version", bundleName, entityName), "read")),
+            comments: Boolean(sources?.comments === true && can(joinType("Comment", bundleName, entityName), "read")),
             plugins: allowedPlugins,
             pluginAccess,
             projectVersion: (version) => history.projectVersion(version),

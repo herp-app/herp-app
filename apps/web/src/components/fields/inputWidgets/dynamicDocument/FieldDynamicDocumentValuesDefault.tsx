@@ -1,6 +1,6 @@
 import type { FieldPath, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentValues } from 'herp-types';
-import { parseContentHid, sortSchema } from 'herp-types';
+import { hidType, parseContentType, sortSchema } from 'herp-types';
 import { Box, FormHelperText, IconButton, Tooltip, Typography } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
@@ -93,7 +93,7 @@ function FieldDynamicDocumentValuesDefault(
     // own entries with whatever they inherit (e.g. a product extending its
     // product type). Resolving that chain here would mean three requests and a
     // second implementation of a rule the backend already applies on save.
-    const sourceRef = sourceHid.includes('.') ? parseContentHid(sourceHid) : undefined;
+    const sourceRef = parseContentType(hidType(sourceHid));
     const schemaUrl = sourceRef?.bundle && sourceRef.entity && schemaField
         ? `/content/${sourceRef.bundle}/${sourceRef.entity}/${sourceHid}/schema/${schemaField}`
         : undefined;
@@ -196,7 +196,7 @@ function FieldDynamicDocumentValuesDefault(
     const prefillSourceValue = prefillReferenceField && prefillValuesField ? prefillReferenceState?.value : undefined;
     const prefillSourceHid = getHid(prefillSourceValue) || (prefillSourceValue ? String(prefillSourceValue) : '');
 
-    const prefillRef = prefillSourceHid.includes('.') ? parseContentHid(prefillSourceHid) : undefined;
+    const prefillRef = parseContentType(hidType(prefillSourceHid));
     const prefillUrl = prefillRef?.bundle && prefillRef.entity
         ? `/content/${prefillRef.bundle}/${prefillRef.entity}/${prefillSourceHid}`
         : undefined;
@@ -379,7 +379,7 @@ function FieldDynamicDocumentValuesDefault(
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-            <OutlinedFieldset
+            <OutlinedFieldset variant="group"
                 id={getHid(field._hid) || undefined}
                 error={showError}
                 required={!field.optional}

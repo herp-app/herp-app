@@ -9,5 +9,5 @@ export function pluginCookie(fastify: FastifyInstance) {
         secret: Configs.getServerConfigs().jwtSecret,
         hook: 'onRequest',
         parseOptions: {}, 
-      });
+    });
 }

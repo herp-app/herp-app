@@ -7,7 +7,7 @@ name: aiTaskFilterFields
 label: Filter Fields
 optional: true
 items: Field__string.b9786100c6256aaa617d9040
-description: For list tasks — field paths the LLM may filter on exactly (e.g. machineName, inUse). Each becomes an optional tool parameter.
+description: Field paths the LLM may filter on exactly (e.g. machineName, inUse, customer.existingCustomer). Each becomes an optional tool parameter; a call sets at least one.
 
 ---
 _hid: Field__string.b9786100c6256aaa617d9040

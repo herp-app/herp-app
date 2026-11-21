@@ -4,7 +4,13 @@ import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import type { IAssetPreview } from "herp-types";
+import { isHidHex } from "herp-types";
 import { getBlobConfig } from "../../serverconfig/index.js";
+
+/**
+ * @file The preview thumbnails of assets. It stores, finds and removes one thumbnail per asset in
+ * its own folder, named by the id part of the asset hid.
+ */
 
 /** Mime types a preview image may carry, mapped to the stored extension. */
 const EXTENSION_BY_MIME: Record<string, string> = {
@@ -61,7 +67,7 @@ class ThumbnailService {
 
     /** Stream a stored thumbnail; undefined when it does not exist. */
     public async getStream(key: string): Promise<Readable | undefined> {
-        if (!KEY_PATTERN.test(key)) return undefined;
+        if (!KEY_PATTERN.test(key)) { return undefined; }
         const target = path.join(this._root, key);
         try {
             await stat(target);
@@ -84,7 +90,7 @@ class ThumbnailService {
             return undefined;
         }
         const key = entries.find((entry) => entry.startsWith(`${objectId}.`) && KEY_PATTERN.test(entry));
-        if (!key) return undefined;
+        if (!key) { return undefined; }
         const extension = key.split(".").pop() ?? "";
         const mimeType = Object.entries(EXTENSION_BY_MIME).find(([, ext]) => ext === extension)?.[0] ?? "image/png";
         return { key, mimeType };
@@ -109,7 +115,7 @@ class ThumbnailService {
 
     private _objectIdOf(assetHid: string): string {
         const objectId = assetHid.split(".").pop() ?? "";
-        if (!/^[a-f0-9]{24}$/.test(objectId)) {
+        if (!isHidHex(objectId)) {
             throw new Error(`Invalid asset hid for thumbnail: ${assetHid}`);
         }
         return objectId;

@@ -1,0 +1,8 @@
+/**
+ * @file Styles of AssetClickArea: the wrapper takes no box of its own, so the tiles lay out as if
+ * it were not there.
+ */
+
+.root {
+    display: contents;
+}

@@ -1,0 +1,24 @@
+/**
+ * @file Styles of the list gallery section: the menu sample on the paper surface at the menu width,
+ * list rows that only hold a ListItemButton, and the indent of nested entries. Token-only and
+ * unlayered, like every gallery stylesheet.
+ */
+.menu {
+    width: var(--herp-size-menu-width);
+    max-width: 100%;
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.row {
+    display: flex;
+    flex-direction: column;
+}
+
+.nested {
+    padding-left: var(--herp-space-4);
+}
+
+.fill {
+    width: 100%;
+}

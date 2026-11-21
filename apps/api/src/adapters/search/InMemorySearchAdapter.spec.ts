@@ -2,6 +2,12 @@ import InMemorySearchAdapter from "./InMemorySearchAdapter.js";
 import type { SearchDocument } from "../../system/search/SearchEngine.js";
 import type { IFilterFields, IValuesFilter } from "herp-types";
 
+/**
+ * @file Unit tests of the in-memory search engine: structured filters, free text per query word
+ * (all values, searchable attributes or search-on paths), relevance score and minimum score,
+ * sort, pagination, facets, highlights and federated search.
+ */
+
 const docs: SearchDocument[] = [
     { _hid: "Content__order.1", _type: "order", _tenant: "t1", status: "open", total: 100, customer: { name: "Acme GmbH", city: "Berlin" }, tags: ["urgent", "vip"] },
     { _hid: "Content__order.2", _type: "order", _tenant: "t1", status: "closed", total: 250, customer: { name: "Globex", city: "Munich" }, tags: ["vip"] },
@@ -155,6 +161,129 @@ describe("InMemorySearchAdapter", () => {
         expect(res.hits.map((h) => h._hid).sort()).toEqual([
             "Content__customer.9", "Content__order.1", "Content__order.3",
         ]);
+    });
+
+    describe("free text per word", () => {
+        /** The same documents in an index with the default searchable attributes (`*`). */
+        async function seedAll(): Promise<InMemorySearchAdapter> {
+            const engine = new InMemorySearchAdapter();
+            await engine.defineIndex("content__all", { searchableAttributes: ["*"] });
+            await engine.upsert("content__all", docs);
+            return engine;
+        }
+
+        it("matches every value of the document with the default searchable attributes (*)", async () => {
+            const engine = await seedAll();
+            // customer.city is nested — "*" covers it.
+            expect((await engine.search("content__all", { q: "munich" })).hits.map((h) => h._hid)).toEqual(["Content__order.2"]);
+            // Array values count too.
+            expect((await engine.search("content__all", { q: "urgent" })).hits.map((h) => h._hid)).toEqual(["Content__order.1"]);
+        });
+
+        it("leaves the meta attributes out of the default match", async () => {
+            const engine = await seedAll();
+            expect((await engine.search("content__all", { q: "t2" })).total).toBe(0);
+        });
+
+        it("matches a document when at least one word matches, by default", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { q: "globex nowhere" });
+            expect(res.hits.map((h) => h._hid)).toEqual(["Content__order.2"]);
+            const both = await engine.search("content__order", { q: "acme globex" });
+            expect(both.total).toBe(3);
+        });
+
+        it("ranks a document matching more of the words first, without a sort or scores", async () => {
+            const engine = await seed();
+            // Stored first, Acme GmbH matches one word; Acme Inc matches both.
+            const res = await engine.search("content__order", { q: "acme inc" });
+            expect(res.hits.map((h) => h._hid)).toEqual(["Content__order.3", "Content__order.1"]);
+            expect(res.hits[0]._score).toBeUndefined();
+        });
+
+        it("requires every word with matchAllWords", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { q: "acme gmbh", matchAllWords: true });
+            expect(res.hits.map((h) => h._hid)).toEqual(["Content__order.1"]);
+            expect((await engine.search("content__order", { q: "acme globex", matchAllWords: true })).total).toBe(0);
+        });
+
+        it("matches the words across the searched paths", async () => {
+            const engine = await seed();
+            // "open" lives in status, "acme" in customer.name.
+            const res = await engine.search("content__order", { q: "open acme", matchAllWords: true });
+            expect(res.hits.map((h) => h._hid).sort()).toEqual(["Content__order.1", "Content__order.3"]);
+        });
+
+        it("restricts the free text to the searchOn paths", async () => {
+            const engine = await seed();
+            // customer.city is no searchable attribute, but searchOn names it.
+            expect((await engine.search("content__order", { q: "berlin", searchOn: ["customer.city"] })).total).toBe(2);
+            // customer.name is searchable, but searchOn leaves it out.
+            expect((await engine.search("content__order", { q: "acme", searchOn: ["status"] })).total).toBe(0);
+            expect((await engine.search("content__order", { q: "acme", searchOn: [] })).total).toBe(0);
+        });
+
+        it("recurses into an object value of a searchOn path", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { q: "munich", searchOn: ["customer"] });
+            expect(res.hits.map((h) => h._hid)).toEqual(["Content__order.2"]);
+        });
+
+        it("returns the share of matched words as the score, best first", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { q: "acme gmbh", withScore: true });
+            expect(res.hits.map((h) => [h._hid, h._score])).toEqual([["Content__order.1", 1], ["Content__order.3", 0.5]]);
+        });
+
+        it("leaves the score out unless asked for", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { q: "acme gmbh" });
+            expect(res.hits.every((h) => !("_score" in h))).toBe(true);
+        });
+
+        it("drops hits below minScore", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { q: "acme gmbh", minScore: 0.6 });
+            expect(res.hits.map((h) => h._hid)).toEqual(["Content__order.1"]);
+            expect(res.total).toBe(1);
+        });
+
+        it("scores every document 1 without a query", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { withScore: true, minScore: 0.5, sort: [{ field: "total", dir: "asc" }] });
+            expect(res.hits.map((h) => [h._hid, h._score])).toEqual([["Content__order.3", 1], ["Content__order.1", 1], ["Content__order.2", 1]]);
+        });
+
+        it("keeps the explicit sort among hits of the same score", async () => {
+            const engine = await seed();
+            const res = await engine.search("content__order", { q: "acme vip", searchOn: ["customer.name", "tags"], withScore: true, sort: [{ field: "total", dir: "desc" }] });
+            // order 1: acme + vip; order 2: vip; order 3: acme — the two halves by total, descending.
+            expect(res.hits.map((h) => [h._hid, h._score])).toEqual([
+                ["Content__order.1", 1], ["Content__order.2", 0.5], ["Content__order.3", 0.5],
+            ]);
+        });
+
+        it("federates with each target's own searchOn and orders by score", async () => {
+            const engine = await seed();
+            await engine.defineIndex("content__customer", { searchableAttributes: ["name"] });
+            await engine.upsert("content__customer", [{ _hid: "Content__customer.9", _type: "customer", name: "Acme GmbH", number: "A-2644001" }]);
+            const res = await engine.multiSearch(
+                [{ index: "content__order", searchOn: ["customer.name"] }, { index: "content__customer", searchOn: ["number"] }],
+                { q: "a-2644001 acme", withScore: true },
+            );
+            // The customer is searched on its number only, the orders on the customer's name.
+            expect(res.hits.map((h) => [h._hid, h._score])).toEqual([
+                ["Content__order.1", 0.5], ["Content__order.3", 0.5], ["Content__customer.9", 0.5],
+            ]);
+            const scored = await engine.multiSearch(
+                [{ index: "content__order", searchOn: ["customer.name"] }, { index: "content__customer" }],
+                { q: "acme gmbh", withScore: true },
+            );
+            expect(scored.hits.map((h) => [h._hid, h._score])).toEqual([
+                ["Content__order.1", 1], ["Content__customer.9", 1], ["Content__order.3", 0.5],
+            ]);
+        });
     });
 
     it("drops an index and rejects queries against unknown indexes", async () => {

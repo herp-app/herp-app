@@ -1,5 +1,11 @@
 import HerpApp from "herp-app";
-import { registerMcpRoutes } from "./mcpRoutes.js";
+import { createTaskRegistry } from "./taskRegistry.js";
+import { wireRoutes } from "./wireRoutes.js";
+
+/**
+ * @file Entry of the MCP app: builds the task registry, puts the MCP routes on their listeners and
+ * starts the app.
+ */
 
 export interface IMcpAppConfiguration {
     /**
@@ -13,18 +19,14 @@ export interface IMcpAppConfiguration {
 // next to this source and read from the working directory at startup.
 const app = new HerpApp<IMcpAppConfiguration>();
 
-// The MCP endpoint serves outside clients, so it lives on the public listener —
-// the ingress port from the manifest, carrying nothing of the SDK's surface.
-app.publicRoutes((instance) => {
-    registerMcpRoutes(instance, app);
-});
+wireRoutes(app, createTaskRegistry(app.connector.content));
 
 const start = async () => {
     try {
         await app.app.start();
         console.log("MCP app started");
     } catch (error) {
-        console.error("Failed to start the MCP app:", error);
+        console.error("Failed to start the MCP app:", error instanceof Error ? error.message : String(error));
     }
 };
 start();

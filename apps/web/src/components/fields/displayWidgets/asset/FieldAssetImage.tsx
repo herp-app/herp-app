@@ -1,12 +1,17 @@
 import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from "herp-types";
 import { useState } from "react";
 import { useAtomValue } from "jotai";
-import { Box } from "@mui/material";
 import { getHid } from "../../../../utils/helper";
 import { displayStateAtom } from "../../../displays/DisplayContext";
 import AssetThumb from "../../../assets/AssetThumb";
 import AssetViewer from "../../../assets/AssetViewer";
 import { assetBlobUrl, assetPreviewUrl, tileSizePx } from "../../../assets/assetUtils";
+import styles from "./FieldAssetDisplays.module.css";
+
+/**
+ * @file Display widget of an asset's own file bytes (the asset display's `blob` field): a preview
+ * tile, or the large original centred; a click opens the asset viewer.
+ */
 
 interface IFieldAssetImageConfiguration extends IValues {
     /** thumb = small preview tile (search rows); full = large original image. */
@@ -47,19 +52,16 @@ function FieldAssetImage(props: IFieldsDisplayWidgetProps<BlobValue, IFieldDocum
     // full: the large original for images, the preview (icon fallback) otherwise.
     const src = isImage ? assetBlobUrl(hid) : assetPreviewUrl(hid);
     return <>
-        <Box
-            onClick={() => setViewerOpen(true)}
-            sx={{ display: "flex", justifyContent: "center", cursor: "pointer", width: "100%" }}
-        >
+        <div className={styles.full} onClick={() => setViewerOpen(true)}>
             {failed
                 ? <AssetThumb asset={record} size={240} showFilename={false} />
                 : <img
                     src={src}
                     alt=""
-                    style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain" }}
+                    className={styles.fullImage}
                     onError={() => setFailed(true)}
                 />}
-        </Box>
+        </div>
         {viewerOpen && <AssetViewer asset={record} open={viewerOpen} onClose={() => setViewerOpen(false)} />}
     </>;
 }

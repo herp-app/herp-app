@@ -1,0 +1,35 @@
+/**
+ * @file Styles of the herp-ui Breadcrumbs: one wrapping row in the caption text style and the muted
+ * colour, items and separators 4px apart. Links inside keep their own colour.
+ */
+@layer herp.components {
+    .root {
+        color: var(--herp-color-text-muted);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        font-weight: var(--herp-text-caption-weight);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .list {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .item,
+    .separator {
+        display: inline-flex;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .separator {
+        user-select: none;
+    }
+}

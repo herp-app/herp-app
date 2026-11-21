@@ -1,5 +1,6 @@
 import type { IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldString as IFieldStringBase, Hid } from "herp-types";
+import { fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
@@ -7,6 +8,14 @@ import Field from "../Field.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import { isColorValue, toColorValue } from "herp-types/utils";
+
+/**
+ * @file The string field type. Its value is text, also with line breaks. An option can check it as
+ * an email, a url or a color when it is written. A color field turns an older MUI color name into
+ * its herp-ui colour, also when the value is loaded.
+ */
 
 
 
@@ -15,7 +24,6 @@ export interface IFieldString extends OverrideKeys<IFieldStringBase, {
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
-import HerpId from "../../utils/idProvider/IdProvider.js";
 
 
 
@@ -39,12 +47,12 @@ export default class FieldString extends Field {
         fieldType: Joi.string().valid('string').required().label("Field Type"),
         defaultValue: Joi.string().optional().label("Default Value"),
         options: Field.schemaOptions.keys({
-            format: Joi.string().valid("email", "url").optional().label("Format")
-                .description("Normal-form validation: email (lowercased on write) or url"),
+            format: Joi.string().valid("email", "url", "color").optional().label("Format")
+                .description("Normal-form validation: email (lowercased on write), url or color (#rrggbb, primary, secondary or a MUI color name)"),
         }),
     }).id('FieldString');
 
-    static schema = new SchemaStarter("Field__" + FieldString.fieldType, FieldString.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldString.fieldType), FieldString.schemaRaw);
 
 
     /**
@@ -69,7 +77,7 @@ export default class FieldString extends Field {
      * @return {*}  {unknown}
      * @memberof Field
      */
-    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
         // its a non changing update - no value should be updated
@@ -168,7 +176,19 @@ export default class FieldString extends Field {
         }
         output = output.value;
 
-        return output;
+        // A color is put into the style of chips and badges, so only the known
+        // values may be written. Empty stays allowed: it means "no color". An older
+        // MUI color name becomes its herp-ui colour first, also when it is loaded.
+        const written: unknown = format === "color" ? toColorValue(output) : output;
+        if (isAuthoring && format === "color" && typeof written === "string" && written !== "" && !isColorValue(written)) {
+            throw new ValidationError({
+                path: this._path,
+                message: `"${written}" is not a color. Use #rrggbb, a herp colour like teal or grey, or info, success, warning or error.`,
+                value,
+            });
+        }
+
+        return written;
     }
 
 

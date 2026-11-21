@@ -74,7 +74,7 @@ export async function resolveAssignee(args: {
     nodeLabel: string;
 }): Promise<string> {
     const configured = optionalString(args.nodeLabel, args.raw, args.key);
-    if (configured) return resolveRecipientRole(configured, args.nodeLabel);
+    if (configured) { return resolveRecipientRole(configured, args.nodeLabel); }
     const rawActor = args.context.data.trigger?.actor;
     const actor = rawActor === undefined || rawActor === null ? "" : String(rawActor);
     if (actor.length === 0) {
@@ -95,7 +95,7 @@ export async function createOrReuseTask(args: {
     build: () => Promise<Omit<IWorkflowTaskInput, "jobId" | "nodeId">>;
 }): Promise<{ task: IWorkflowTaskRecord; created: boolean }> {
     const existing = await WorkflowTaskService.getInstance().findOpenForNode(args.jobId, args.nodeId);
-    if (existing) return { task: existing, created: false };
+    if (existing) { return { task: existing, created: false }; }
     const input = await args.build();
     const task = await WorkflowTaskService.getInstance().create({ ...input, jobId: args.jobId, nodeId: args.nodeId });
     return { task, created: true };
@@ -121,7 +121,7 @@ export async function deliverTask(args: {
         WorkflowTaskService.getInstance().announceDirectOpen(args.task);
         return;
     }
-    if (args.openOn === "triggerDevice") return;
+    if (args.openOn === "triggerDevice") { return; }
     try {
         await NotificationResolver.getInstance().createNotification({
             user: args.user,

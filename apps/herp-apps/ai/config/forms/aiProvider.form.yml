@@ -1,0 +1,50 @@
+_hid: Form.6ae1ccbcdc99c0b70594bd50
+type: form
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: aiProviderForm
+label: AI provider
+description: The connection to an LLM provider and the model it answers with by default
+entity: Entity.6ae1ccbb435e89e89be777bf
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ae1ccbbca3000e803067c55
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.6ae1ccbb249a1e9a13cbb6d9
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ae1ccbb5abdfaceeb417377
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ae1ccbb858a8b1435b58f94
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ae1ccbc3784ed8d16168baa
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6ae1ccbcf44f0f71a75cb880
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

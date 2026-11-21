@@ -16,13 +16,13 @@ import BulkOperationNamespace from "./namespaces/BulkOperationNamespace.js";
 
 declare module 'socket.io' {
     interface Socket {
-      User: User;
-      checkDisconnect?: NodeJS.Timeout;
-      checkValidity?: NodeJS.Timeout;
-      token?: string;
-      signature?: string;
-      /** Until when the api-key signature counts as verified (see NamespaceSocket._validateApiKey). */
-      apiKeyValidUntil?: number;
+        User: User;
+        checkDisconnect?: NodeJS.Timeout;
+        checkValidity?: NodeJS.Timeout;
+        token?: string;
+        signature?: string;
+        /** Until when the api-key signature counts as verified (see NamespaceSocket._validateApiKey). */
+        apiKeyValidUntil?: number;
     }
 }
 
@@ -103,9 +103,9 @@ class SocketService {
         server.removeAllListeners("upgrade");
         server.on("upgrade", (req, socket, head) => {
             if (req.url && req.url.startsWith(enginePath)) {
-                for (const listener of engineUpgradeListeners) listener.call(server, req, socket, head);
+                for (const listener of engineUpgradeListeners) { listener.call(server, req, socket, head); }
             } else if (otherUpgradeListeners.length > 0) {
-                for (const listener of otherUpgradeListeners) listener.call(server, req, socket, head);
+                for (const listener of otherUpgradeListeners) { listener.call(server, req, socket, head); }
             } else {
                 socket.destroy();
             }

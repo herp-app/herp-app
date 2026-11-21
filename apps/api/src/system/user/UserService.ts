@@ -2,6 +2,7 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type { IRole } from './Role.js';
 import type { IUser } from './User.js';
 import type { IPairingStatus } from 'herp-types';
+import { DEFAULT_USER_ROLE_HID, DEFAULT_USER_ROLE_TITLE, hidHex, isHidHex, toHid, typeMemberOf } from 'herp-types';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ContentSchema from '../content/ContentSchema.js';
 import ContentService from '../content/ContentService.js';
@@ -10,7 +11,7 @@ import FilterService from '../filters/FilterService.js';
 import Role from './Role.js';
 import User from './User.js';
 import jwt from "jsonwebtoken";
-import * as Configs from '../../serverconfig/index.js';;
+import * as Configs from '../../serverconfig/index.js'; ;
 import { addSeconds } from "date-fns";
 import Bcrypt from "bcryptjs";
 import _ from 'lodash';
@@ -18,20 +19,32 @@ import crypto from 'crypto';
 import EventLogService from "../eventLogs/EventLogService.js";
 import NotFoundError from "../systemLogMessages/NotFoundError.js";
 import { hidOf } from "../utils/helper.js";
-import HerpId from "../utils/idProvider/IdProvider.js";
 import Resolver from "../resolver/Resolver.js";
+import { apiKeySecretOf } from "../secrets/apiKeySecrets.js";
 
 /**
- * @file User and session service: user and role creation, the user cache, api-key lookup (including
- * whether a key may be used through the herp Cloud tunnel), and the device sessions behind every
+ * @file User and session service: user and role creation, the default user role (found by its
+ * fixed hid, permissions added to it), the user cache, api-key lookup (including
+ * whether a key may be used through the herp Cloud tunnel, and the key an app holds, which the core
+ * signs its calls to the app with), and the device sessions behind every
  * login — access and refresh tokens, the device whitelist (`userDevicesLoggedIn`), refresh-token
  * verification (revoked devices and deleted users refused, transient errors rethrown) and the
  * in-memory one-time pairing tokens for phones (sha256 digest, 120 s, one live token per user,
- * consumed once).
+ * consumed once). Neither the access nor the refresh check takes a delegated user token (`act`, see
+ * apps/delegation/userDelegation).
  */
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
+
+/**
+ * The Mongo collection of a content schema. It is the content type without its `Content` family,
+ * such as `system__userApiKeys`. A content schema name always has that family. The fallback only
+ * keeps the result a string.
+ */
+function collectionOf(schema: ContentSchema): string {
+    return typeMemberOf(schema.name) ?? schema.name;
+}
 
 /** How a session came about, signed into its tokens as the claim `src`. `pair`: a phone that
  *  exchanged a pairing token (see DeviceSessionResolver.pair). Absent on a password login. */
@@ -47,10 +60,11 @@ export interface IAccessTokenClaims {
     src?: SessionSource;
 }
 
-/** Which credential authenticated a request (set by plugins/apiKey.ts and plugins/jwt.ts). */
+/** Which credential authenticated a request (set by plugins/apiKey.ts, plugins/jwt.ts and plugins/delegatedUser.ts). */
 export type RequestCredential =
     | { kind: "apiKey" }
-    | { kind: "accessToken"; /** The session was created by pairing a phone. */ paired: boolean };
+    | { kind: "accessToken"; /** The session was created by pairing a phone. */ paired: boolean }
+    | { kind: "delegated"; /** Hid of the app record acting as the user (signature + token). */ app: string; /** When its token expires (epoch seconds); a token minted on from it never outlives it. */ expiresAt: number };
 
 /** A refresh token that still holds: signed, a whitelisted device, a user that exists. */
 export interface IVerifiedRefreshToken {
@@ -127,7 +141,7 @@ class UserService {
     private _cacheInvalidationRegistered = false;
 
     private _registerCacheInvalidation(): void {
-        if (this._cacheInvalidationRegistered) return;
+        if (this._cacheInvalidationRegistered) { return; }
         this._cacheInvalidationRegistered = true;
         // One callback per source: EventLogService.on dedupes by callback, so a shared callback
         // would keep only the last source and user writes would no longer drop the cache.
@@ -214,7 +228,7 @@ class UserService {
     public async revokeAppUserAccess(email: string): Promise<number> {
         const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
         const users: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
-        const apiKeysCollection = this._userApiKeysSchema.name.replace("Content__", "");
+        const apiKeysCollection = collectionOf(this._userApiKeysSchema);
 
         // "Not there any more" is done; every OTHER failure must propagate, because a key whose
         // deletion silently failed would stay a working credential.
@@ -257,11 +271,35 @@ class UserService {
             await MongoAdapter.getInstance().updateDocumentById(userCollectionName, userHid, scrambled);
             // Written past the content events that would invalidate the Resolver's copies.
             Resolver.invalidate(userHid);
-        this.clearUserCache();
+            this.clearUserCache();
             revoked += 1;
         }
 
         return revoked;
+    }
+
+    /**
+     * The api key an app holds, for the core to sign its calls to the app with. It is the newest
+     * live key of the one app-typed user under the address, with the hex id the install handed over
+     * and its secret. Other users under the address (a person) do not count. Nothing comes back when
+     * there is no app user, when two app users hold the address, or when it has no key.
+     */
+    async getAppApiKey(email: string): Promise<{ keyId: string, secret: string } | undefined> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const users: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+        const appUsers = users.filter((user) => Array.isArray(user.userType) && user.userType.includes('app'));
+        if (appUsers.length !== 1) {
+            return undefined;
+        }
+        const userHid = String(appUsers[0]._hid);
+        const keyFilter = FilterService.getInstance().getFilterSchema(this._userApiKeysSchema).build({fields: {createdBy: {$eq: userHid}}});
+        const keys: Array<IValues> = await MongoAdapter.getInstance().findDocuments(collectionOf(this._userApiKeysSchema), this._userApiKeysSchema, { filter: keyFilter });
+        const newest = _.maxBy(keys.filter((key) => key.deleted !== true), (key) => new Date(String(key.createdAt ?? 0)).getTime() || 0);
+        if (!newest) {
+            return undefined;
+        }
+        const secret = await apiKeySecretOf(newest);
+        return secret ? { keyId: hidHex(String(newest._hid)), secret } : undefined;
     }
 
     /**
@@ -393,9 +431,60 @@ class UserService {
     }
 
 
+    /**
+     * The default user role of this installation: the role of the fixed hid every new installation
+     * creates (DEFAULT_USER_ROLE_HID), or on an installation older than that hid the system role
+     * titled "User". Undefined when there is neither.
+     */
+    public async getDefaultUserRole(): Promise<Role | undefined> {
+        const byHid: IValues | null | undefined = await MongoAdapter.getInstance().findDocumentById(rolesCollectionName, DEFAULT_USER_ROLE_HID);
+        if (byHid) {
+            return this.getRoleByData(byHid);
+        }
+        const filter = FilterService.getInstance().getFilterSchema(this._roleSchema).build({
+            fields: { type: { $eq: "system" }, title: { $eq: DEFAULT_USER_ROLE_TITLE } },
+        });
+        const older: Array<IValues> = await MongoAdapter.getInstance().findDocuments(rolesCollectionName, this._roleSchema, { filter });
+        return older.length ? this.getRoleByData(older[0]) : undefined;
+    }
+
+    /**
+     * Adds permissions to the default user role, the ones it does not have yet. Nothing is taken
+     * away and nothing is granted twice, so what an operator changed on the role stays.
+     *
+     * @returns `granted` when something was added, `unchanged` when the role had all of it,
+     *          `noRole` when this installation has no default user role
+     */
+    public async grantDefaultUserRolePermissions(permissions: IRole["permissions"]): Promise<"granted" | "unchanged" | "noRole"> {
+        const role = await this.getDefaultUserRole();
+        if (!role) {
+            return "noRole";
+        }
+        const signature = (permission: IRole["permissions"][number]): string => JSON.stringify([
+            permission.type, permission.schema, permission.actions, permission.fields ?? null, permission.filter ?? null,
+        ]);
+        const present = new Set((role.permissions ?? []).map(signature));
+        const missing = permissions.filter((permission) => !present.has(signature(permission)));
+        if (missing.length === 0) {
+            return "unchanged";
+        }
+
+        const roleId = String(role.values._hid);
+        const updated = this._roleSchema.build({ ...role.values, permissions: [...(role.permissions ?? []), ...missing], updatedAt: new Date() });
+        await ContentService.getInstance().update(roleId, updated);
+        // As in setAppRolePermissions: roles are read through the Resolver, whose cache only an
+        // event invalidates, and this write sends none.
+        Resolver.invalidate(roleId);
+        this.clearUserCache();
+        return "granted";
+    }
+
+
     public async createRole(data: IRole, creatorUserId: string) {
         const date = new Date();
         const newRole = this._roleSchema.build({
+            // Only the installation names a hid: the default user role gets the one every instance shares.
+            ...(data._hid ? { _hid: String(data._hid) } : {}),
             title: data.title,
             type: data.type,
             permissions: data.permissions,
@@ -528,10 +617,10 @@ class UserService {
 
         const deviceName = data.deviceName ? data.deviceName : "Unknown Device";
         const refreshExpiry = source === "pair"
-                                ? Configs.getMobileSessionDays() * 24 * 60 * 60
-                                : !!remember
-                                ? Configs.getServerConfigs().jwtRefreshExpiration
-                                :8 * 60 * 60; // limit a session to 8 hours
+            ? Configs.getMobileSessionDays() * 24 * 60 * 60
+            : !!remember
+                ? Configs.getServerConfigs().jwtRefreshExpiration
+                : 8 * 60 * 60; // limit a session to 8 hours
         const sourceClaim = source ? {src: source} : {};
 
         const refreshToken = jwt.sign({id: user.id.toString(), jti: crypto.randomUUID(), ...sourceClaim}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
@@ -553,15 +642,15 @@ class UserService {
         await ContentService.getInstance().create(device);
         
         // Remove all expired logins and deleted ones
-        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {deleted: {$eq: true}}} ));
+        await MongoAdapter.getInstance().deleteDocumentHard(collectionOf(this._userDevicesSchema), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {deleted: {$eq: true}}} ));
         
         return {accessToken, refreshToken, refreshExpiresAt};
     }
 
     /**
      * Checks a refresh token on every path that spends one — refresh, logout and the embedded
-     * token: the signature must hold and the token must be a refresh token (a `jti`, no `access`
-     * and no `sid`), its user must exist and not be deleted, and its digest must still be
+     * token: the signature must hold and the token must be a refresh token (a `jti`, no `access`,
+     * no `sid` and no `act`), its user must exist and not be deleted, and its digest must still be
      * whitelisted as a device of that user. A device logged out under Devices or a deleted user
      * therefore fails here, however long the token itself would still be valid.
      *
@@ -569,7 +658,7 @@ class UserService {
      * @throws when the check itself fails (database unreachable), so no session is ended on it
      */
     public async verifyRefreshToken(refreshToken: string): Promise<IVerifiedRefreshToken | undefined> {
-        let claims: string | { id?: unknown; jti?: unknown; access?: unknown; sid?: unknown; src?: unknown };
+        let claims: string | { id?: unknown; jti?: unknown; access?: unknown; sid?: unknown; act?: unknown; src?: unknown };
         try {
             claims = jwt.verify(refreshToken, Configs.getServerConfigs().jwtSecret) as typeof claims;
         } catch (e) {
@@ -581,6 +670,7 @@ class UserService {
             || typeof claims.jti !== "string"
             || claims.access !== undefined
             || claims.sid !== undefined
+            || claims.act !== undefined
         ) {
             return undefined;
         }
@@ -608,7 +698,7 @@ class UserService {
         const availableToken = await MongoAdapter
             .getInstance()
             .findDocuments(
-                this._userDevicesSchema.name.replace("Content__", ""),
+                collectionOf(this._userDevicesSchema),
                 this._userDevicesSchema,
                 {
                     filter: userFilter,
@@ -633,7 +723,7 @@ class UserService {
     public async refreshAccessToken(refreshToken: string): Promise<{accessToken: string, refreshToken: string, user: User} | undefined> {
         // remove expired tokens — best effort: housekeeping must not fail the refresh itself
         try {
-            await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
+            await MongoAdapter.getInstance().deleteDocumentHard(collectionOf(this._userDevicesSchema), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
         } catch {
             // the next refresh tries again
         }
@@ -653,12 +743,15 @@ class UserService {
      * (plugins/jwt.ts) and the websocket namespaces (NamespaceSocket): the signature must hold, the
      * token must not have expired, and it must be an access token. The refresh token is signed
      * without `access`; it only buys a new access token at /api/users/refresh and authenticates
-     * nothing on its own. Throws when the token does not qualify; the caller loads the user the
-     * claims name (getUserById), so a failed load stays apart from a refused token.
+     * nothing on its own; neither does a delegated user token (`act`). Throws when the token does
+     * not qualify; the caller loads the user the claims name (getUserById), so a failed load stays
+     * apart from a refused token.
      */
     public verifyAccessToken(token: string): IAccessTokenClaims {
-        const claims = jwt.verify(token, Configs.getServerConfigs().jwtSecret) as string | { id?: unknown; access?: unknown; sid?: unknown; src?: unknown };
-        if (typeof claims === "string" || claims.access !== true || typeof claims.id !== "string") {
+        const claims = jwt.verify(token, Configs.getServerConfigs().jwtSecret) as string | { id?: unknown; access?: unknown; sid?: unknown; act?: unknown; src?: unknown };
+        // `act` marks a delegated user token (apps/delegation/userDelegation): it counts only
+        // together with its app's signature, never as an access token on its own.
+        if (typeof claims === "string" || claims.access !== true || claims.act !== undefined || typeof claims.id !== "string") {
             throw new Error("unauthorized");
         }
         return {
@@ -682,7 +775,7 @@ class UserService {
 
         await MongoAdapter
             .getInstance()
-            .deleteDocumentHardById(this._userDevicesSchema.name.replace("Content__", ""), verified.deviceHid);
+            .deleteDocumentHardById(collectionOf(this._userDevicesSchema), verified.deviceHid);
         return true;
     }
 
@@ -695,7 +788,7 @@ class UserService {
         const apiKey = await MongoAdapter
             .getInstance()
             .findDocumentById(
-                this._userApiKeysSchema.name.replace("Content__", ""), 
+                collectionOf(this._userApiKeysSchema), 
                 keyId,
                 null,
                 {
@@ -716,8 +809,16 @@ class UserService {
         const user = this._userSchema.build(apiKey.createdBy as IValues, undefined, { validationMode: ValidationMode.saveLoad });
         const userData = user.values as IUser;
 
+        // The secret lives in the secret store; a key written while the store had no keyring
+        // still holds it in its record (apiKeySecrets).
+        const secret = await apiKeySecretOf(apiKey);
+        if (!secret) {
+            throw Error("Unauthenticated");
+        }
+
         return {
-            ...apiKey as {secret: string, name: string, _hid: string},
+            ...apiKey as {name: string, _hid: string},
+            secret,
             user: new User(userData, this._userSchema),
         };
     }
@@ -732,7 +833,7 @@ class UserService {
         try {
             apiKey = await MongoAdapter
                 .getInstance()
-                .findDocumentById(this._userApiKeysSchema.name.replace("Content__", ""), keyId);
+                .findDocumentById(collectionOf(this._userApiKeysSchema), keyId);
         } catch {
             return undefined;
         }
@@ -741,7 +842,7 @@ class UserService {
         }
         // Stored, the owner reference is the user's ObjectId; only a populated one names its hid.
         const owner = String(apiKey.createdBy ?? "");
-        const ownerHid = hidOf(apiKey.createdBy) || (/^[0-9a-f]{24}$/.test(owner) ? new HerpId(this._userSchema.name, owner).toString() : "");
+        const ownerHid = hidOf(apiKey.createdBy) || (isHidHex(owner) ? toHid(this._userSchema.name, owner) : "");
         return { ownerHid, cloudAccess: apiKey.cloudAccess === true };
     }
 }

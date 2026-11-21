@@ -11,6 +11,11 @@ import { getAdminMenu } from '../../adminMenuItems';
 import T, { useT } from '../../../../components/translation/Translation';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
 
+/**
+ * @file Admin listing of all views as cards, each naming its view type (table, kanban, card list,
+ * list and detail) and opening the view designer.
+ */
+
 interface ViewListResponse {
     data: IView[];
     length: number;
@@ -56,7 +61,9 @@ export default function ViewsListView() {
                                 ? 'Kanban'
                                 : view.viewType?.cardList
                                     ? 'Card List'
-                                    : '—';
+                                    : view.viewType?.listDetail
+                                        ? 'List and detail'
+                                        : '—';
                         return (
                             <Card key={hid} variant="outlined">
                                 <CardActionArea

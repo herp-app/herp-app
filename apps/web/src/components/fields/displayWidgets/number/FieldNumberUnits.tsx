@@ -1,13 +1,19 @@
 import type { Unit } from '../../inputWidgets/number/FieldNumberUnits';
 import type { toStringConversion } from '../toStringifiedValue';
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import { useAtomValue } from 'jotai';
 import { widgetsAtom } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { t } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Display widget of a number field with units: the value converted into the selected
+ * unit (with prefix and suffix), in the herp-ui text style of the configured variant; also exports the
+ * string conversion `toStringUnits`.
+ */
 
 interface IFieldNumberUnitsConfiguration extends IValues {
     default: string;
@@ -51,7 +57,7 @@ function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber,
     const widgets = useAtomValue(widgetsAtom);
 
     const variant = widget?.configuration?.variant ?? 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
     return (
@@ -63,11 +69,11 @@ function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber,
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
+                <Text variant={effectiveVariant} component="span">
                     {field?.options?.prefix && field.options.prefix}
                     {value !== undefined && value !== null && value !== '' ? toStringUnits(value, field, { widgets }) : ''}
                     {field?.options?.suffix && field.options.suffix}
-                </Typography>
+                </Text>
             </FieldDisplayLabel>
         </div>
     );

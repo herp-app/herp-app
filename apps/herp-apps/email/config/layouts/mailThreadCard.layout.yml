@@ -1,0 +1,71 @@
+# A conversation as a list item: who wrote last and when in one row, the subject with the number of
+# mails, the beginning of the last text, then whether it is assigned with its category and assignees,
+# then which way the last mail went with the mailboxes beside it — tight gaps, the item is one of many.
+_hid: Layout.6ae9e94a1e4ee2839d4e33b8
+type: layout
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadCardLayout
+label: Conversation card
+description: Last sender and date in one row, subject and count, the last text, assignment with category and assignees, direction and mailboxes
+root:
+  id: root
+  layout: stack
+  gap: xs
+  elements:
+    - region:
+        id: region-head
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - slot:
+              id: sender
+          - slot:
+              id: date
+              align: right
+    - region:
+        id: region-subject
+        layout: grid
+        columns:
+          - span: 10
+          - span: 2
+        gap: sm
+        elements:
+          - slot:
+              id: subject
+          - slot:
+              id: count
+              align: right
+    - slot:
+        id: snippet
+    - region:
+        id: region-state
+        layout: grid
+        columns:
+          - span: 4
+          - span: 5
+          - span: 3
+        gap: sm
+        elements:
+          - slot:
+              id: assignment
+          - slot:
+              id: category
+          - slot:
+              id: assignees
+              align: right
+    - region:
+        id: region-foot
+        layout: grid
+        columns:
+          - span: 4
+          - span: 8
+        gap: sm
+        elements:
+          - slot:
+              id: direction
+          - slot:
+              id: mailboxes
+              align: right

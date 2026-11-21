@@ -5,6 +5,12 @@ import { useChange, useDesignerSave } from '../_shared/save/DesignerSave';
 import { getHid } from '../../../../utils/helper';
 
 /**
+ * @file Pushes the view designer's edited view as one `view:update` change, in the persisted wire
+ * shape: every reference (entity, columns, displays, forms, menus of all view types incl. list and
+ * detail) collapsed to its hid, the derived `filterSchema` dropped.
+ */
+
+/**
  * Collapses populated cross-resource references (`entity`, kanban
  * `cardDisplay` / `editForm`, table column `field`, action menus, …) back
  * to bare hid strings so `isEqual` against the in-memory edited view
@@ -24,12 +30,13 @@ function normalizeLoadedView(view: IView): IValues {
             ? a
             : (a ? getHid(a as Parameters<typeof getHid>[0]) : a));
     }
-    const viewType = v.viewType as { table?: unknown; kanban?: unknown; cardList?: unknown } | undefined;
+    const viewType = v.viewType as { table?: unknown; kanban?: unknown; cardList?: unknown; listDetail?: unknown } | undefined;
     if (viewType) {
-        const next: { table?: unknown; kanban?: unknown; cardList?: unknown } = {};
+        const next: { table?: unknown; kanban?: unknown; cardList?: unknown; listDetail?: unknown } = {};
         if (viewType.table) next.table = normalizeTable(viewType.table);
         if (viewType.kanban) next.kanban = normalizeKanban(viewType.kanban);
         if (viewType.cardList) next.cardList = normalizeCardList(viewType.cardList);
+        if (viewType.listDetail) next.listDetail = normalizeListDetail(viewType.listDetail);
         out.viewType = next;
     }
     // `filterSchema` is DERIVED by the backend from the entity for the runtime
@@ -84,6 +91,24 @@ function normalizeCardList(raw: unknown): unknown {
     return {
         ...c,
         display: flatten(c.display),
+        ...(itemActions !== undefined ? { itemActions } : {}),
+    };
+}
+
+function normalizeListDetail(raw: unknown): unknown {
+    const l = raw as Record<string, unknown>;
+    const flatten = (v: unknown) => v === undefined || typeof v === 'string'
+        ? v
+        : getHid(v);
+    const itemActions = Array.isArray(l.itemActions) ? l.itemActions.map((a) => typeof a === 'string'
+        ? a
+        : (a ? getHid(a) : a)) : l.itemActions;
+    // `detailAction` is optional: only carried when set (or explicitly cleared
+    // to ''), so a view without one keeps the clean persisted shape.
+    return {
+        ...l,
+        display: flatten(l.display),
+        ...(l.detailAction !== undefined ? { detailAction: flatten(l.detailAction) } : {}),
         ...(itemActions !== undefined ? { itemActions } : {}),
     };
 }

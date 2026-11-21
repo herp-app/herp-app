@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
@@ -5,14 +6,17 @@ import * as yaml from 'js-yaml';
 import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import MigrationExecutor from '../../migrations/MigrationExecutor.js';
 import MigrationTracker from '../../migrations/MigrationTracker.js';
+import ConfigurationService from '../../configurations/ConfigurationService.js';
 import { appConfigurationChanges } from './appConfigurationChanges.js';
 
 /**
- * The question an operator asks of an update: not "what does this package contain" but "what does
+ * @file Tests what an update changes on this instance. The question an operator asks of an update: not "what does this package contain" but "what does
  * it do to my instance". An app ships its bundle as state, so on the second install almost
  * nothing in it is a change — and a review that cannot say which is no review at all.
  *
- * Written against real config files, because that is what the detectors read.
+ * Written against real config files, because that is what the detectors read. What the app delivers
+ * into a bundle of another party is reported as a dock: never as created, an update while its
+ * entries are missing, unchanged once they are there.
  */
 describe('appConfigurationChanges', () => {
 
@@ -46,7 +50,7 @@ describe('appConfigurationChanges', () => {
 
     /** Verdict per config object, keyed by hid, for readable assertions. */
     const verdicts = async (configurations: Array<Record<string, unknown>>): Promise<Record<string, string>> => {
-        const changes = await appConfigurationChanges(configurations as never, executor);
+        const changes = await appConfigurationChanges(configurations as never, BUNDLE_HID, executor);
         return Object.fromEntries(changes.map((change) => [change.hid, change.kind]));
     };
 
@@ -147,5 +151,65 @@ describe('appConfigurationChanges', () => {
         ];
 
         expect((await verdicts(changed))[FORM_HID]).toBe('update');
+    });
+
+
+    // ordermanagement docks its price field into masterdata's product and places it in its form.
+    describe('a dock into the bundle of another party', () => {
+        const MD_HID = 'Bundle.b00000000000000000000001';
+        const PRODUCT_HID = 'Entity.b00000000000000000000010';
+        const PRODUCT_FORM_HID = 'Form.b00000000000000000000030';
+        const LAYOUT = 'Layout.b00000000000000000000040';
+        const slot = (slotId: string, field: string): Record<string, unknown> => ({ slotId, element: { field: { fieldReference: field } } });
+
+        const masterdata = (folder: string, name: string, data: Record<string, unknown>): void => {
+            const directory = Path.join(tmpDir, 'masterdata', folder);
+            Fs.mkdirSync(directory, { recursive: true });
+            Fs.writeFileSync(Path.join(directory, `${name}.yml`), yaml.dump(data));
+        };
+
+        const delivered = (): Array<Record<string, unknown>> => [
+            ...shipped(),
+            { type: 'entity', _hid: PRODUCT_HID, bundle: MD_HID, name: 'product', fields: { carrier: CARRIER_HID } },
+            { type: 'form', _hid: PRODUCT_FORM_HID, bundle: MD_HID, name: 'productForm', layouts: [{ layout: LAYOUT, slots: [slot('extra', CARRIER_HID)] }] },
+        ];
+
+        beforeEach(() => {
+            jest.spyOn(ConfigurationService.getInstance(), 'getConfigurationsByType').mockResolvedValue([
+                { _hid: MD_HID, type: 'bundle', name: 'masterdata', label: 'Masterdata' },
+            ] as never);
+            masterdata('', 'masterdata.bundle', { type: 'bundle', _hid: MD_HID, name: 'masterdata', label: 'Masterdata' });
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        it('is an update while its entries are missing, and never a create', async () => {
+            masterdata('entities', 'product.entity', { type: 'entity', _hid: PRODUCT_HID, bundle: MD_HID, name: 'product', label: 'Product', fields: {} });
+            masterdata('forms', 'productForm.form', { type: 'form', _hid: PRODUCT_FORM_HID, bundle: MD_HID, name: 'productForm', label: 'Product', layouts: [{ layout: LAYOUT, slots: [] }] });
+
+            const changes = await appConfigurationChanges(delivered() as never, BUNDLE_HID, executor);
+            expect(changes.filter((change) => change.dock)).toEqual([
+                { hid: PRODUCT_HID, kind: 'update', dock: true },
+                { hid: PRODUCT_FORM_HID, kind: 'update', dock: true },
+            ]);
+            // The app's own objects are no docks.
+            expect(changes.find((change) => change.hid === ENTITY_HID)).toEqual({ hid: ENTITY_HID, kind: 'create' });
+        });
+
+        it('is unchanged once its entries are there, whatever else the owner or the instance has', async () => {
+            masterdata('entities', 'product.entity', { type: 'entity', _hid: PRODUCT_HID, bundle: MD_HID, name: 'product', label: 'Product', fields: { title: 'Field__string.b00000000000000000000020', carrier: CARRIER_HID } });
+            masterdata('forms', 'productForm.form', {
+                type: 'form', _hid: PRODUCT_FORM_HID, bundle: MD_HID, name: 'productForm', label: 'Product',
+                layouts: [{ layout: LAYOUT, slots: [slot('top', 'Field__string.b00000000000000000000020'), slot('extra', CARRIER_HID)] }],
+            });
+
+            const changes = await appConfigurationChanges(delivered() as never, BUNDLE_HID, executor);
+            expect(changes.filter((change) => change.dock)).toEqual([
+                { hid: PRODUCT_HID, kind: 'unchanged', dock: true },
+                { hid: PRODUCT_FORM_HID, kind: 'unchanged', dock: true },
+            ]);
+        });
     });
 });

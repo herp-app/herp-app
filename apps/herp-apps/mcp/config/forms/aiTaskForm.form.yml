@@ -23,15 +23,15 @@ layouts:
       - slotId: left
         element:
           field:
-            fieldReference: Field__enumeration.f5898d97b883654e5fa88a94
+            fieldReference: Field__reference.6ae9b9104dd2ddbe4947ef67
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.608e6d68294c65bc6d6c150d
+            fieldReference: Field__reference.6ae9b9106b6f870fd5836acc
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.a7fe0ab443f0b2668bb014f2
+            fieldReference: Field__block.6ae9adcb22dd6cc5aa806bf0
       - slotId: left
         element:
           field:
@@ -40,14 +40,6 @@ layouts:
         element:
           field:
             fieldReference: Field__multiple.11d981888bbec6c8ffd21c5e
-      - slotId: left
-        element:
-          field:
-            fieldReference: Field__multiple.e8b90441055d2f14f2188078
-      - slotId: left
-        element:
-          field:
-            fieldReference: Field__number.2cf47176af98a582154f099c
       - slotId: left
         element:
           field:

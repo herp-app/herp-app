@@ -12,14 +12,14 @@ like built-in widgets: same props, same form hooks, same theme — no iframe, no
    direction (`widgetType: input | display`); one bundle may carry several exports.
 2. **Build** the bundle with the preset from `herp-widget/vite`
    (`examples/vite.widgets.config.ts`): every shared module stays a bare import, the file names are
-   stable, MUI deep imports are refused.
+   stable, MUI deep imports and herp-ui subpath imports are refused.
 3. **Serve** the output folder from the app: `await service.static({ root: "build/ui/widgets" })`
    (herp-app). The core proxies `/apps/<safeName>/ui/widgets/<file>` to it without authentication.
 4. **Use** it: the widget type appears in the designer's widget chooser for its field type, with the
    settings form from `configurationSchema`; fields and forms reference it by its hid.
 
 At runtime the host publishes an import map: `react`, `@mui/material`, `@tanstack/react-query`,
-`jotai`, `@emotion/*` and `herp-widget` itself resolve to the host's own instances under
+`jotai`, `@emotion/*`, `herp-ui` and `herp-widget` itself resolve to the host's own instances under
 `/herp-shared/`. The `herp-widget` module is the host's implementation of `HerpWidgetRuntime`
 (`src/contract.ts`): form hooks, data context, translation, configuration queries, the app API
 client. Import it like any module; nothing of it ends up in the bundle.
@@ -43,13 +43,22 @@ export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number 
   `widgetApiVersion`; the host refuses a bundle built for another major.
 - Import MUI from `@mui/material` (or `/styles`, `/utils`); icons from `@mui/icons-material/<Icon>`
   are bundled and share the host's MUI through `@mui/material/utils`.
+- Import herp-ui (the host's component kit, shared next to MUI during the transition) from
+  `herp-ui` only, `herpTokens` included; the host loads the kit's stylesheet. Style your own
+  layout with CSS Modules (see "Styling a widget"). Add `herp-ui` as a devDependency: the bundle
+  never contains it, but the type check needs its types. herp-widget names it as an optional peer
+  dependency in the version the host ships, so a mismatch shows up on install.
 - Call the app's own API with `useAppQuery` / `createAppApi`; both authenticate as the current user.
 - Diagnostics go through `useSystemLogMessage`, never a notification.
 - A widget that shows a computed value leads to the record behind it with `useOpenRecord()(hid)`:
   the host shows the entity's default display in a modal over the current tab (`mode: "tab"` /
   `"pane"` open it elsewhere). The widget never renders another entity's display itself.
+- A widget that loads a file (from its app) shows it with `useOpenFile()({ blob, filename })`: the
+  host opens it in the viewer assets open in — pictures, PDF, video, audio and text, with a
+  download button — and downloads a type the browser cannot show. Text is shown as plain text; an
+  html file never runs. (Since 1.3.0.)
 - Draw no frame of your own: the host frames an input widget with the field's label and
-  description — a card for a document field, an outlined fieldset for any other, or what the
+  description — a card for a document field, a fieldset (label above, no visible frame) for any other, or what the
   widget type's `frame` and the instance's `frame` / `hideLabel` say — and labels a display
   widget like every core display (`displayLabel`). `OutlinedFieldset` stays available for groups
   inside a widget. (Widgets built against 1.1.0 that framed themselves show a double frame until
@@ -59,6 +68,49 @@ export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number 
   with its path (`calculationBlocks.0.blocks.1.size.width`), which is unique per instance where
   the field hid is not. `useFormAllFields()` turns the path into values and labels; items of a
   `multiple` with `stableItemIds` carry their id at `<item path>._hid`.
+
+## Styling a widget
+
+Build the widget from herp-ui parts first (`Stack`, `Grid`, `Text`, `Table`, …). What they do not
+cover, the widget styles with a **CSS Module** next to the component:
+
+```tsx
+import styles from "./PriceTable.module.css";
+
+export function PriceTableInput(props: InputWidgetProps<PriceTable>) {
+    return <div className={styles.grid}>…</div>;
+}
+```
+
+```css
+/* PriceTable.module.css */
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+    gap: var(--herp-space-2);
+}
+```
+
+`defineWidgetConfig` (`herp-widget/vite`) takes care of the rest (since 1.4.0):
+
+- **Bundled.** The CSS goes into the widget's JS and is injected into the host once, as a `<style>`
+  element, when the widget loads. No CSS file is left next to the bundle: the host never loads one.
+- **Scoped to the app.** Class names become `<app>_<class>_<hash>`, `<app>` from the `name` of the
+  app's package.json (or the `appName` option), so two apps never share a class.
+- **Layered.** The CSS sits in the `herp.widgets` layer, after the kit's layers: a widget may style
+  the kit parts it renders, but never anything outside its own classes.
+
+Rules:
+
+- **CSS Modules only** (`*.module.css`). The build refuses a plain stylesheet (`import "./x.css"`):
+  global CSS would style the whole host. `herp-ui/styles.css` is allowed and stays empty (the host
+  loads the kit's stylesheet).
+- **Tokens only** for colours, spacing, radii, shadows and type: `var(--herp-*)`, so dark mode and
+  the density follow the host. The repo's `lint:css` checks the widget CSS of the herp apps.
+- **Types:** add `"vite/client"` to `types` in the widget tsconfig, so `import styles from
+  "./x.module.css"` is typed.
+- No `sx`: herp-ui parts take props, not style objects; a one-off value (a fixed width) may go into
+  `style` with a token variable.
 
 ## Behaviour when things go wrong
 
@@ -82,6 +134,6 @@ field type's default widget, so the data stays visible and editable.
 | `herp-widget/version` | `HERP_WIDGET_API_VERSION`, `apiMajor`. |
 | `herp-widget/shared` | The shared-module list and the import map. |
 | `herp-widget/runtime` | `createAppApi`, `useAppApi`, `useAppQuery` (real code, also used by `herp-app/ui`). |
-| `herp-widget/vite` | `defineWidgetConfig`, `muiDeepImportGuard`. |
+| `herp-widget/vite` | `defineWidgetConfig`, `muiDeepImportGuard`, `herpUiDeepImportGuard`, `deepImportError`. |
 
 `pnpm --filter herp-widget test` builds, runs the specs and type-checks the examples against the built contract.

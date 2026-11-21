@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import _ from 'lodash';
 import type { IValues } from "../fields/BaseCollection.js";
 import Form from "./Form.js";
@@ -10,6 +11,15 @@ import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
+import { labelPlacementItems } from "../layout/presentationItems.js";
+
+/**
+ * @file The schema of a form configuration: identity, header title, the host presentation default
+ * (label placement), entity, layouts, header actions and their order, and the
+ * declared host context. Its build passes the validation options on (e.g. a build without defaults
+ * for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Forms
@@ -37,6 +47,19 @@ export default class FormSchema extends Schema {
             name: "headerTitle",
             label: "Header title",
             description: "Optional herp-expression overriding the section header title. Resolved against the form values. Falls back to the label when empty.",
+            optional: true,
+        }));
+
+        // Form-level presentation default for every field. A slot's or placement's
+        // setting wins. No default: unset resolves in the renderer.
+        this.setField("defaultLabelPlacement", new FieldEnumeration({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "defaultLabelPlacement",
+            label: "Label position",
+            description: "Default label position for fields in this form; a slot or placement wins",
+            items: labelPlacementItems(),
             optional: true,
         }));
 
@@ -115,8 +138,8 @@ export default class FormSchema extends Schema {
      * @return {*}  {Form}
      * @memberof FormSchema
      */
-    build(data: IForm, dataBeforeUpdate?: IValues): Form {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IForm, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Form {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Form(fieldsValues.values as IForm, this);
     }
 }

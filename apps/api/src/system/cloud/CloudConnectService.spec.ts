@@ -17,6 +17,11 @@ import { CloudConnectError } from './cloudErrors.js';
 import CloudIdentityService from './CloudIdentityService.js';
 import CloudStateStore from './CloudStateStore.js';
 
+/**
+ * @file Specs of Cloud Connect's orchestrator against a stub cloud-api: pairing, disconnect, a lost
+ * key, an instance the cloud no longer knows, the operator's tunnel switch, boot and reconnect.
+ */
+
 const HOUR = 60 * 60 * 1000;
 const CODE = '7K3M-Q9WX-T2VR';
 const SECOND_CODE = 'H4ND-8BRQ-5ZTW';
@@ -120,7 +125,7 @@ describe('CloudConnectService', () => {
                 canManage: true,
                 identity: 'none',
                 entitlement: { state: 'none' },
-                tunnel: { state: 'idle', since: new Date(scheduler.now()).toISOString(), inFlight: 0 },
+                tunnel: { enabled: true, state: 'idle', since: new Date(scheduler.now()).toISOString(), inFlight: 0 },
                 clockOffsetMs: {},
             });
             expect(cloud.requests).toHaveLength(0);
@@ -357,6 +362,29 @@ describe('CloudConnectService', () => {
 
             expect((await store.load()).instanceUnknown).toBeUndefined();
             expect((await service.getStatus(true)).tunnel.state).toBe('idle');
+        });
+    });
+
+    describe('the tunnel switch', () => {
+        it('is on by default, and off is kept in the state and shown with its reason', async () => {
+            await paired();
+            expect((await service.getStatus(true)).tunnel).toMatchObject({ enabled: true });
+
+            await service.setTunnelEnabled(false);
+
+            expect((await store.load()).tunnelDisabled).toBe(true);
+            expect((await service.getStatus(true)).tunnel).toMatchObject({ enabled: false, state: 'stopped', reason: 'disabled' });
+            expect((await service.getStatus(true)).entitlement.state).toBe('valid');
+            await service.setTunnelEnabled(true);
+            expect((await store.load()).tunnelDisabled).toBeUndefined();
+            expect((await service.getStatus(true)).tunnel).toMatchObject({ enabled: true });
+        });
+
+        it('keeps the switch when the pairing is forgotten', async () => {
+            await paired();
+            await service.setTunnelEnabled(false);
+            await service.disconnect();
+            expect((await store.load()).tunnelDisabled).toBe(true);
         });
     });
 

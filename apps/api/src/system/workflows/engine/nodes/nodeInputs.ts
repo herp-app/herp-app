@@ -11,27 +11,27 @@ import type { JobContext } from "../JobContext.js";
 /** Required string input: rejects absent values and non-primitives. */
 export function requiredString(nodeLabel: string, inputs: Record<string, unknown>, key: string): string {
     const value = inputs[key];
-    if (typeof value === "string" && value.length > 0) return value;
-    if (typeof value === "number") return String(value);
+    if (typeof value === "string" && value.length > 0) { return value; }
+    if (typeof value === "number") { return String(value); }
     throw new Error(`${nodeLabel} requires a string \`${key}\` input`);
 }
 
 /** Optional string input: absent/empty yields undefined, non-primitives throw. */
 export function optionalString(nodeLabel: string, inputs: Record<string, unknown>, key: string): string | undefined {
     const value = inputs[key];
-    if (value === undefined || value === null || value === "") return undefined;
-    if (typeof value === "string" || typeof value === "number") return String(value);
+    if (value === undefined || value === null || value === "") { return undefined; }
+    if (typeof value === "string" || typeof value === "number") { return String(value); }
     throw new Error(`${nodeLabel} input \`${key}\` must be a string`);
 }
 
 /** Optional date input: absent/empty yields undefined, unparsable throws. */
 export function optionalDate(nodeLabel: string, inputs: Record<string, unknown>, key: string): Date | undefined {
     const value = inputs[key];
-    if (value === undefined || value === null || value === "") return undefined;
-    if (value instanceof Date) return value;
+    if (value === undefined || value === null || value === "") { return undefined; }
+    if (value instanceof Date) { return value; }
     if (typeof value === "string" || typeof value === "number") {
         const date = new Date(value);
-        if (!Number.isNaN(date.getTime())) return date;
+        if (!Number.isNaN(date.getTime())) { return date; }
     }
     throw new Error(`${nodeLabel} input \`${key}\` must be a date`);
 }

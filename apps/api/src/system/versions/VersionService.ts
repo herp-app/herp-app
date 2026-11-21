@@ -2,7 +2,7 @@ import EventLogService from "../eventLogs/EventLogService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import FilterService from "../filters/FilterService.js";
-import { consoleError } from "../utils/helper.js";
+import { consoleError, hidIdPart } from "../utils/helper.js";
 import { buildVersionValues } from "./buildVersionValues.js";
 import type { IContentChangeInput } from "./buildVersionValues.js";
 import { eventToContentChange } from "./eventToContentChange.js";
@@ -14,7 +14,7 @@ import type EventLog from "../eventLogs/EventLog.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFilter } from "../filters/Filter.js";
 import type { IFieldChange, IVersion as IVersionBase, Hid } from "herp-types";
-import { parseContentHid } from "herp-types";
+import { contentTypeOf, hidHex, isHidOfType, parseContentHid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 
 /**
@@ -53,23 +53,9 @@ interface IEntityVersionSettings {
     versionSquashWindowMinutes?: number;
 }
 
-/**
- * The ID part of a reference in any of its shapes (hid string, HerpId,
- * ReferenceValue, bare ObjectId, populated record) — the same normalisation
- * `pickReplayedAuditFields` uses, so a populated `createdBy` compares equal
- * to the actor hid it came from.
- */
-function hidIdPart(value: unknown): string {
-    if (value === null || value === undefined) return "";
-    const raw = typeof value === "object" && "_hid" in (value as Record<string, unknown>)
-        ? String((value as Record<string, unknown>)._hid)
-        : String(value);
-    return raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
-}
-
 /** The stored `changes` JSON of a version as IFieldChange[]; anything unreadable counts as no diff. */
 function parseChanges(changes: unknown): IFieldChange[] {
-    if (typeof changes !== "string" || changes === "") return [];
+    if (typeof changes !== "string" || changes === "") { return []; }
     try {
         const parsed: unknown = JSON.parse(changes);
         return Array.isArray(parsed) ? (parsed as IFieldChange[]) : [];
@@ -135,9 +121,9 @@ class VersionService {
     private _onEvent(event: EventLog) {
         try {
             const input = eventToContentChange(event);
-            if (!input) return;
+            if (!input) { return; }
             // Never version the version store itself.
-            if (this._isVersionContent(input.parentHid)) return;
+            if (this._isVersionContent(input.parentHid)) { return; }
             void this.record(input).catch((e) => consoleError("VersionService.record failed", e));
         } catch (e) {
             consoleError("VersionService._onEvent failed", e);
@@ -160,14 +146,14 @@ class VersionService {
     /** The entity definition behind a content hid (`Content__<bundle>__<entity>.<id>`), if known. */
     private _entityDefinitionOf(parentHid: string): IEntityVersionSettings | undefined {
         const ref = parseContentHid(parentHid);
-        if (!ref?.bundle || !ref.entity) return undefined;
+        if (!ref?.bundle || !ref.entity) { return undefined; }
         return EntityService.getInstance().getEntityByName(ref.bundle, ref.entity)?.values as IEntityVersionSettings | undefined;
     }
 
     private _isVersionContent(hid: string): boolean {
-        // Version hids are minted under the versions content collection; the
-        // hid type prefix encodes the entity, so a string check suffices.
-        return hid.startsWith("Content__system__versions.");
+        // A version hid has the content type of the versions entity. The type of a hid names its
+        // entity, so checking the type is enough.
+        return isHidOfType(hid, contentTypeOf(VERSION_BUNDLE, VERSION_ENTITY));
     }
 
     /**
@@ -179,7 +165,7 @@ class VersionService {
      * Public so the write path can be exercised directly in tests.
      */
     public record(input: IContentChangeInput): Promise<void> {
-        if (!this._shouldVersion(input)) return Promise.resolve();
+        if (!this._shouldVersion(input)) { return Promise.resolve(); }
 
         const previous = this._recordChains.get(input.parentHid) ?? Promise.resolve();
         const run = previous.then(() => this._record(input));
@@ -188,7 +174,7 @@ class VersionService {
         const link = run.then(() => undefined, () => undefined);
         this._recordChains.set(input.parentHid, link);
         void link.then(() => {
-            if (this._recordChains.get(input.parentHid) === link) this._recordChains.delete(input.parentHid);
+            if (this._recordChains.get(input.parentHid) === link) { this._recordChains.delete(input.parentHid); }
         });
         return run;
     }
@@ -239,7 +225,7 @@ class VersionService {
     private async _squashWindowMs(input: IContentChangeInput): Promise<number> {
         for (const resolver of this._squashResolvers) {
             const claimed = await resolver(input.parentHid, input.actor);
-            if (claimed !== undefined) return Math.max(0, claimed);
+            if (claimed !== undefined) { return Math.max(0, claimed); }
         }
         const entityMinutes = this._entityDefinitionOf(input.parentHid)?.versionSquashWindowMinutes;
         const minutes = typeof entityMinutes === "number" && Number.isFinite(entityMinutes) && entityMinutes >= 0
@@ -256,12 +242,12 @@ class VersionService {
      */
     private async _squashPreviousVersion(input: IContentChangeInput, now: Date): Promise<IFieldChange[] | undefined> {
         const actorId = hidIdPart(input.actor);
-        if (!actorId) return undefined;
+        if (!actorId) { return undefined; }
         const windowMs = await this._squashWindowMs(input);
-        if (windowMs <= 0) return undefined;
+        if (windowMs <= 0) { return undefined; }
 
         const [latest] = await this.list({ parent: { $eq: input.parentHid } });
-        if (!latest) return undefined;
+        if (!latest) { return undefined; }
         const createdAt = latest.createdAt ? new Date(String(latest.createdAt)).getTime() : 0;
         if (
             latest.action !== "update"
@@ -277,7 +263,7 @@ class VersionService {
     /** Hard-delete version records + their snapshots. */
     private async _deleteVersions(versionHids: string[]): Promise<void> {
         for (const hid of versionHids) {
-            const objectId = hid.split(".").pop() ?? "";
+            const objectId = hidHex(hid);
             await MongoAdapter.getInstance().deleteDocumentHardById(VERSION_COLLECTION, objectId);
         }
         await VersionSnapshotService.getInstance().deleteForVersions(versionHids);
@@ -293,11 +279,11 @@ class VersionService {
         const versions = await this.list({ parent: { $eq: args.parent } });
         const now = Date.now();
         const prunable = versions.filter((version, index) => {
-            if (args.all) return true;
-            if (args.keep !== undefined && index >= args.keep) return true;
+            if (args.all) { return true; }
+            if (args.keep !== undefined && index >= args.keep) { return true; }
             if (args.maxAgeMs !== undefined) {
                 const createdAt = version.createdAt ? new Date(String(version.createdAt)).getTime() : 0;
-                if (now - createdAt > args.maxAgeMs) return true;
+                if (now - createdAt > args.maxAgeMs) { return true; }
             }
             return false;
         });
@@ -312,7 +298,7 @@ class VersionService {
      * and the changed entity hasn't opted out via `disableVersionSnapshot: true`.
      */
     private _shouldSnapshot(input: IContentChangeInput): boolean {
-        if (input.after === undefined) return false;
+        if (input.after === undefined) { return false; }
         return this._entityDefinitionOf(input.parentHid)?.disableVersionSnapshot !== true;
     }
 
@@ -334,6 +320,17 @@ class VersionService {
     }
 
     /**
+     * The number of light-history records matching a generic filter (see {@link list}), without
+     * loading them.
+     */
+    public async count(filterFields: IFilter["fields"] = {}): Promise<number> {
+        const schema = ContentService.getInstance().getContentSchemaByName(VERSION_BUNDLE, VERSION_ENTITY);
+        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: filterFields });
+        const result = await ContentService.getInstance().getHids(VERSION_BUNDLE, VERSION_ENTITY, { limit: 1, filter });
+        return result.length;
+    }
+
+    /**
      * Reconstruct the full content state at a given version from its snapshot.
      * Without `versionHid` the most recent snapshot is returned. Returns
      * undefined when no snapshot exists (e.g. the entity opted out).
@@ -343,7 +340,7 @@ class VersionService {
         const match = versionHid
             ? snapshots.find((s) => String(s.version) === versionHid)
             : snapshots[0];
-        if (!match || typeof match.snapshot !== "string") return undefined;
+        if (!match || typeof match.snapshot !== "string") { return undefined; }
         try {
             return JSON.parse(match.snapshot) as IValues;
         } catch {

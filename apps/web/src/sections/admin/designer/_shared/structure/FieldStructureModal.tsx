@@ -7,7 +7,9 @@ import FieldStructureEditor from './FieldStructureEditor';
 import { Modal } from '../../../../../app/modal/Modal';
 
 /**
- * P4: modal is **chrome only**. There is one DesignerSave for the whole
+ * @file Modal that edits the sub-fields of a document or block field.
+ *
+ * The modal is **chrome only**. There is one DesignerSave for the whole
  * designer (FormDesigner / DisplayDesigner) — every edit inside the modal
  * pushes directly into that outer scope and is reflected in the global
  * DesignerStore. Closing the modal therefore does nothing destructive:
@@ -29,9 +31,9 @@ export interface FieldStructureModalProps {
 export default function FieldStructureModal({
     open, onClose, parentField, breadcrumb,
 }: FieldStructureModalProps) {
-    // The former in-title breadcrumb is now the global modal path bar: each
-    // nested structure modal is its own crumb, so we only carry this level's
-    // label (the innermost breadcrumb segment = this field).
+    // The global modal path bar shows the breadcrumb. Each nested structure
+    // modal is its own crumb, so we only carry this level's label (the
+    // innermost breadcrumb segment = this field).
     const label = breadcrumb[breadcrumb.length - 1] ?? String(parentField.label ?? '');
     return (
         // 90vw × 80vh — big enough for 3-pane editing without going fullscreen

@@ -15,12 +15,13 @@ import { getHid, isOfType } from "../../../../utils/helper";
 import AssetThumb from "../../../assets/AssetThumb";
 import AssetBrowserModal from "../../../assets/AssetBrowserModal";
 import AssetViewer from "../../../assets/AssetViewer";
-import { tileSizePx, uploadAsset } from "../../../assets/assetUtils";
+import { tileSizePx, uploadAsset, uploadErrorMessage } from "../../../assets/assetUtils";
+import UploadTile from "../../../assets/UploadTile";
 import { isFieldInputDisabled } from "../../FieldUtils";
 
 /**
  * @file Default input widget of a multiple field of assets: the files as previews plus an upload
- * drop-zone that appends the created Assets.
+ * drop-zone (the shared UploadTile) that appends the created Assets.
  */
 
 /** The items definition rides on the multiple field — embedded IFieldAsset. */
@@ -74,8 +75,8 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
                 if (hid) {
                     formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value: hid });
                 }
-            } catch (uploadFailure: any) {
-                setUploadError(uploadFailure?.response?.data?.message ?? uploadFailure?.message ?? "Upload failed");
+            } catch (uploadFailure: unknown) {
+                setUploadError(uploadErrorMessage(uploadFailure));
             } finally {
                 setUploads((current) => {
                     const { [file.name]: _finished, ...rest } = current;
@@ -92,7 +93,7 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
     const active = Object.entries(uploads);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <OutlinedFieldset id={getHid(field._hid)} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
+        <OutlinedFieldset variant="group" id={getHid(field._hid)} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }} onFocus={onFocus}>
                 {fieldValue.map((item, index) => (
                     <Box key={`${getHid(item)}-${index}`} sx={{ position: "relative" }}>
@@ -110,52 +111,17 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
                 ))}
 
                 {!disabled && <>
-                <Box
+                <UploadTile
+                    size={size}
+                    icon={<UploadFileOutlinedIcon />}
+                    label={<T>Upload</T>}
                     onClick={() => inputRef.current?.click()}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                        event.preventDefault();
-                        if (event.dataTransfer.files?.length) void handleFiles(event.dataTransfer.files);
-                    }}
-                    sx={{
-                        width: size,
-                        height: size,
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        border: "1px dashed",
-                        borderColor: "divider",
-                        borderRadius: 1,
-                        cursor: "pointer",
-                        color: "text.secondary",
-                        "&:hover": { borderColor: "primary.main", color: "primary.main" },
-                    }}
-                >
-                    <UploadFileOutlinedIcon />
-                    <Typography variant="caption"><T>Upload</T></Typography>
-                </Box>
+                    onDropFiles={(files) => void handleFiles(files)}
+                />
                 <Tooltip title={t("Link existing assets")}>
-                    <Box
-                        onClick={() => setPickerOpen(true)}
-                        sx={{
-                            width: size,
-                            height: size,
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            border: "1px dashed",
-                            borderColor: "divider",
-                            borderRadius: 1,
-                            cursor: "pointer",
-                            color: "text.secondary",
-                            "&:hover": { borderColor: "primary.main", color: "primary.main" },
-                        }}
-                    >
-                        <LinkIcon />
-                        <Typography variant="caption"><T>Link</T></Typography>
-                    </Box>
+                    <span>
+                        <UploadTile size={size} icon={<LinkIcon />} label={<T>Link</T>} onClick={() => setPickerOpen(true)} />
+                    </span>
                 </Tooltip>
                 </>}
             </Box>

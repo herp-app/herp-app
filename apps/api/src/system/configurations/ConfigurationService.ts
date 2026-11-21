@@ -4,7 +4,12 @@ import _ from 'lodash';
 import { getConfigurationValues } from '../../serverconfig/index.js';
 
 /**
- * Handles loading and writing of configurations
+ * @file Loads the configurations through ConfigurationDAO and hands out the documents of a type with
+ * their `{{config(path)}}` wild tags replaced by the server config's values. It writes none.
+ */
+
+/**
+ * Handles loading of configurations
  *
  * @class ConfigurationService
  */
@@ -42,41 +47,41 @@ class ConfigurationService {
         const configValues = getConfigurationValues();
 
         function runner(obj2: IValues): IValues { // the inner function which will be called recursively
-          return _.transform(obj2, function(result, value, key) { // transform to a new object
-            if (typeof value === "string") {
-                const matches = value.match(/(\{\{config\()(.*?)(\)\}\})/g);
-                if (matches) {
-                    for (const match of matches) {
-                        const keyToSearchFor = match.replace("{{config(", "").replace(")}}", "");
-                        if (configValues && configValues[keyToSearchFor]) {
-                            result[key] = configValues[keyToSearchFor];
-                            return;
+            return _.transform(obj2, function(result, value, key) { // transform to a new object
+                if (typeof value === "string") {
+                    const matches = value.match(/(\{\{config\()(.*?)(\)\}\})/g);
+                    if (matches) {
+                        for (const match of matches) {
+                            const keyToSearchFor = match.replace("{{config(", "").replace(")}}", "");
+                            if (configValues && configValues[keyToSearchFor]) {
+                                result[key] = configValues[keyToSearchFor];
+                                return;
+                            }
                         }
                     }
                 }
-            }
     
-            if (_.isArray(value)) {
-                result[key] = value.map(val => {
-                    if (_.isObject(val) && val.constructor === Object) {
-                        return runner(val as IValues);
-                    }
-                    return val;
-                });
-                return;
-            }
+                if (_.isArray(value)) {
+                    result[key] = value.map(val => {
+                        if (_.isObject(val) && val.constructor === Object) {
+                            return runner(val as IValues);
+                        }
+                        return val;
+                    });
+                    return;
+                }
       
-            if (_.isObject(value) && value.constructor === Object) {
-                result[key] = runner(value as IValues);
-                return;
-            }
+                if (_.isObject(value) && value.constructor === Object) {
+                    result[key] = runner(value as IValues);
+                    return;
+                }
             
-            result[key] = value; // if the key is an object run it through the inner function - omitFromObject
-          });
+                result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+            });
         }
         
         return runner(obj); // return the inner function result
-      }
+    }
 
     /**
      * Returns all configurations of a specific configuration type
@@ -92,16 +97,6 @@ class ConfigurationService {
         const output = configurations.map(config => this._replaceWildTags(config));
         
         return output;
-    }
-
-    /**
-     * saves configuration to file
-     *
-     * @param {IValues} data
-     * @memberof ConfigurationService
-     */
-    public async saveConfiguration(data: IValues) {
-        await ConfigurationDAO.getInstance().set(data);
     }
 }
 

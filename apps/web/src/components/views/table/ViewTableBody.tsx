@@ -1,7 +1,6 @@
 import type { IView, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
-import { Box, TableBody, TableCell, TableRow } from "@mui/material";
-import { Skeleton } from '@mui/material';
+import { Skeleton, TableBody, TableCell, TableRow, Text } from "herp-ui";
 import T from "../../translation/Translation";
 import { useAtomValue } from "jotai";
 import { viewDataAtom, viewQueryAtom, viewDataFetchingAtom } from "../ViewContext";
@@ -9,9 +8,11 @@ import ViewTableRow from "./ViewTableRow";
 import { countSyntheticColumns } from "./viewColumnComponents";
 import { useViewSelection } from "../viewSelection/useViewSelection";
 import { getHid } from "../../../utils/helper";
+import styles from "./ViewTableBody.module.css";
 
 /**
- * @file Body of the table view: one row per item.
+ * @file Body of the table view on herp-ui's TableBody: one row per item, skeleton rows while it loads,
+ * and a muted "No entries available" row when the list is empty.
  */
 
 type Props = {
@@ -32,20 +33,22 @@ export default function ViewTableBody(props: Props) {
         <TableBody>
             {dataFetching && Array.from(Array(query.limit).keys()).map(item => <TableRow key={item}>
                 {Array.from(Array(table.columns.length + syntheticCount).keys()).map(cellIndex =>  <TableCell key={"skeleton" + cellIndex} >
-                    <Skeleton variant="rectangular" width="100%" height={10}/>
+                    <Skeleton variant="text" />
                 </TableCell>)}
 
                 {table.rowActions && table.rowActions.length > 0 && <TableCell>
-                    <Skeleton variant="rectangular" width="100%" height={10}/>
+                    <Skeleton variant="text" />
                 </TableCell>}
             </TableRow>
             )}
 
             {!dataFetching && data && data.data.length === 0 && <TableRow>
-                <TableCell colSpan={(table.columns.length) + syntheticCount + Number((table?.rowActions && table?.rowActions.length > 0) ? 1 : 0)}>
-                    <Box padding={4} style={{textAlign: "center"}}>
-                        <T>No entries available</T>
-                    </Box>
+                <TableCell
+                    colSpan={(table.columns.length) + syntheticCount + Number((table?.rowActions && table?.rowActions.length > 0) ? 1 : 0)}
+                    align="center"
+                    className={styles.empty}
+                >
+                    <Text color="muted"><T>No entries available</T></Text>
                 </TableCell>
             </TableRow>}
 

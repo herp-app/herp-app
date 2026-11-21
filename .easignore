@@ -1,0 +1,26 @@
+# EAS build archive of the phone app (apps/mobile). EAS reads this file only at the repository
+# root and uses it INSTEAD of every .gitignore. The archive holds just the app and the built
+# herp-types it links (`link:../../packages/herp-types`, read from lib/, which git ignores) —
+# nothing of the api, the web app, configurations, data or secrets. Build herp-types first.
+# No trailing slashes: eas-cli checks every path with the `ignore` package WITHOUT a trailing
+# slash for folders, so a `dir/` rule would never match (and `!dir/` never re-include) a folder.
+/*
+!/apps
+/apps/*
+!/apps/mobile
+/apps/mobile/node_modules
+/apps/mobile/ios
+/apps/mobile/android
+/apps/mobile/.expo
+/apps/mobile/dist
+!/packages
+/packages/*
+!/packages/herp-types
+/packages/herp-types/node_modules
+/packages/herp-types/src
+.DS_Store
+*.log
+.env*
+*.ipa
+*.apk
+*.aab

@@ -29,17 +29,22 @@ import MentionTypeahead from '../../dataInputField/mention/MentionTypeahead';
 import { normalizeEditorMarkdown } from '../../../../utils/markdownText';
 import { isFieldInputDisabled } from '../../FieldUtils';
 
+/**
+ * @file Markdown input widget. It edits markdown in a WYSIWYG editor and,
+ * where the form allows data input, inserts herp expression pills.
+ */
+
 interface IFieldStringMarkdownConfiguration extends IValues {}
 
 /**
  * Markdown input widget powered by MDXEditor (Lexical under the hood).
- * Replaces the legacy react-mde write/preview split with a WYSIWYG
- * editor.
+ * It is a WYSIWYG editor, with no separate write and preview views.
  *
- * Pill integration (`herpPillsPlugin`) is layered on top in a follow-up
- * phase. When that's wired, this widget will set `hasDataInput = true`
- * so the surrounding `Field` skips the `DataInputWrapper` (the
- * editor handles pill insertion natively).
+ * Pills come from `herpPillsPlugin` and its toolbar button. So the widget
+ * sets `hasDataInput = true`, and the surrounding `Field` skips the
+ * `DataInputWrapper`. The button shows only where the form allows data input
+ * (`formConfiguration.allowDataInput`), as the wrapper does for other widgets:
+ * in a plain form, such as a reply text, a pill would be sent as it is.
  */
 function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMarkdownConfiguration>>) {
     const t = useT();
@@ -55,6 +60,7 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
     // `@`-mention is opt-in per field: enabled when the field allows the
     // `mention` expression (e.g. the comment widget). Default off.
     const allowMention = !!field.expressions?.allowed?.includes('mention');
+    const allowPills = formConfiguration?.allowDataInput === true;
     // Capture initial markdown — MDXEditor reads `markdown` only on mount;
     // subsequent setValue must go through the imperative ref. We don't push
     // outside-driven updates back into the editor here because the only
@@ -97,14 +103,18 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     <ListsToggle />
                     <Separator />
                     <CreateLink />
-                    <Separator />
-                    <HerpPillsToolbarButton acceptData={field} scope={formConfiguration?.dataInputScope} />
+                    {allowPills ? (
+                        <>
+                            <Separator />
+                            <HerpPillsToolbarButton acceptData={field} scope={formConfiguration?.dataInputScope} />
+                        </>
+                    ) : null}
                     {/* Renders nothing in the toolbar — only a caret popover on `@`. */}
                     <MentionTypeahead allowMention={allowMention} />
                 </>
             ),
         }),
-    ], [field, allowMention, formConfiguration?.dataInputScope]);
+    ], [field, allowMention, allowPills, formConfiguration?.dataInputScope]);
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>

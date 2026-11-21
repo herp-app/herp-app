@@ -1,0 +1,67 @@
+# The sidebar entry of the mailboxes and the row actions of their table.
+---
+_hid: Menu.6adbdc52bc86fec3ea6d9811
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxes
+label: Mailboxes
+tooltip: The addresses mails are sent from and received at
+icon: inbox
+parent: Menu.6adbdc511080fd044f084bb7
+weight: 0
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc52cbc990592de7f041
+  link: View.6adbdc50ca40d4fb08124555
+
+---
+_hid: Menu.6ae1b24461ee3bd96643d2f6
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: show_mailbox
+label: Show
+icon: remove_red_eye
+parent: Menu.6adbdc52bc86fec3ea6d9811
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/mailboxName;defaultValue:Mailbox)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6ae1b244dd1c7c9d1b914901
+  display: Display.6ae1b244116d72467973ceb0
+
+---
+_hid: Menu.6adbdc538733f9131b96c436
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: add_mailbox
+label: Add
+icon: add
+parent: Menu.6adbdc52bc86fec3ea6d9811
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc53ccc11a7bb2de2823
+  link: Form.6adbdc4f0ca8f5cdeb1682fc
+
+---
+_hid: Menu.6adbdc53c3cd077e23161a94
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: edit_mailbox
+label: Edit
+icon: edit
+parent: Menu.6adbdc52bc86fec3ea6d9811
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6adbdc5316e3bdac7d1939c1
+  edit: Form.6adbdc4f0ca8f5cdeb1682fc
+
+---
+_hid: Menu.6adbdc542346198d105e9ef9
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: delete_mailbox
+label: Delete
+icon: delete
+parent: Menu.6adbdc52bc86fec3ea6d9811
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6adbdc54d63cca61c7e32907
+  delete: Entity.6adbdc449f6155467e479896

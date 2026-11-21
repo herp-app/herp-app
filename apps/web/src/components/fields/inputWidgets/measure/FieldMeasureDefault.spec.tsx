@@ -6,6 +6,11 @@ import type { IFieldEnumeration, IFieldMeasure, IFieldsInputWidgetProps, IFieldW
 
 import FieldMeasureDefault from './FieldMeasureDefault';
 
+/**
+ * @file Specs of the measure input widget: amounts and arithmetic expressions commit as numbers with
+ * their unit, and switching the unit in the herp-ui unit menu converts the amount.
+ */
+
 // The decimal separator comes from the translation; tests switch it per case.
 const i18n = vi.hoisted(() => ({ decimalSeparator: '.' }));
 
@@ -19,9 +24,8 @@ vi.mock('../../../forms/fieldsLayer/FieldEditedUsersDefault', () => ({
     default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('../../enumerationItemText', () => ({
-    enumerationItemText: (_field: unknown, key: string) => key,
-}));
+const itemText = vi.hoisted(() => vi.fn((_field: unknown, key: string) => key));
+vi.mock('../../enumerationItemText', () => ({ enumerationItemText: itemText }));
 
 type MeasureField = IFieldMeasure & { fields?: { unit?: IFieldEnumeration } };
 type Props = IFieldsInputWidgetProps<IMeasureValue, MeasureField, IFieldWidget<IValues>>;
@@ -159,9 +163,16 @@ describe('FieldMeasureDefault', () => {
         const { input, onChange } = renderWidget({ amount: 1, unit: 'h' });
         fireEvent.change(input, { target: { value: '1+1' } });
         expect(onChange).not.toHaveBeenCalled();
-        fireEvent.mouseDown(screen.getByRole('combobox'));
-        fireEvent.click(screen.getByRole('option', { name: 'min' }));
+        // The unit button opens the herp-ui Menu of the units.
+        fireEvent.click(screen.getByRole('button', { name: 'Unit' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'min' }));
         expect(input.value).toBe('120');
         expect(onChange).toHaveBeenLastCalledWith({ amount: 120, unit: 'min' }, ['duration']);
+    });
+
+    it('names the units in its menu with their translated symbols, as the field shows them', () => {
+        renderWidget({ amount: 1, unit: 'h' });
+        fireEvent.click(screen.getByRole('button', { name: 'Unit' }));
+        expect(itemText).toHaveBeenCalledWith(UNIT_FIELD, 'min', expect.any(Function), { translateSymbol: true });
     });
 });

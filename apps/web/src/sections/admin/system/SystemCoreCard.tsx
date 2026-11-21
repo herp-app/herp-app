@@ -4,7 +4,7 @@ import type { ICoreUpdateStatus } from "herp-types";
 import logo from "../../../assets/logo.svg";
 import { useT } from "../../../components/translation/Translation";
 import { queryClient } from "../../../Initializer";
-import CoreUpdateWizard from "../apps/CoreUpdateWizard";
+import CoreUpdateWizard from "../apps/wizards/CoreUpdateWizard";
 
 /**
  * The core widget of the System dashboard — herp itself.

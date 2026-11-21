@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Stack } from "@mui/material";
+import { Alert, Button, CircularProgress, Stack } from "herp-ui";
 import { T, useAppApi, type InputWidgetProps } from "herp-widget";
 import { parseOverrides, previewDocument, serializeOverrides } from "../preview/previewDocument.js";
+import styles from "./DocumentPreview.module.css";
+
+/**
+ * @file The `documentPreview` input widget of the ask-user step: shows a
+ * document as it will print, with page 1's letterhead under it and the
+ * template's slots editable in place; warns when the letterhead is missing
+ * or the template has issues. Built on herp-ui, the host's component kit.
+ */
 
 export interface DocumentPreviewConfiguration {
     /** Name of the rendering app (defaults to pdf.herp.app). */
@@ -32,6 +40,8 @@ interface PreviewResponse {
     letterhead?: string;
     /** Why a named letterhead is missing. */
     warning?: string;
+    /** What the block registry finds wrong with the template. */
+    issues?: string[];
 }
 
 const DEFAULT_APP = "pdf.herp.app";
@@ -184,14 +194,20 @@ export default function DocumentPreview(props: Props) {
         <Stack spacing={1}>
             {error && <Alert severity="error"><T>{error}</T></Alert>}
             {preview?.warning && <Alert severity="warning"><T>{preview.warning}</T></Alert>}
-            {!error && html === null && (
-                <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress size={28} /></Box>
+            {preview?.issues && preview.issues.length > 0 && (
+                // One fixed sentence to translate; the findings go in untranslated.
+                <Alert severity="warning">
+                    <T replace={{ "%issues%": preview.issues.join("; ") }}>The template has issues: %issues%.</T>
+                </Alert>
             )}
-            <Box ref={hostRef} sx={{ maxHeight: "70vh", overflow: "auto", display: html === null ? "none" : "block" }} />
+            {!error && html === null && (
+                <div className={styles.loading}><CircularProgress size={28} /></div>
+            )}
+            <div ref={hostRef} className={styles.sheet} hidden={html === null} />
             {edited && (
-                <Box>
+                <div>
                     <Button size="small" onClick={reset}><T>Reset edited texts</T></Button>
-                </Box>
+                </div>
             )}
         </Stack>
     );

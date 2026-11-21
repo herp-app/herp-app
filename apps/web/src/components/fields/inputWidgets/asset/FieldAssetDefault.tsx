@@ -154,7 +154,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
             )}
 
             {field.description && <FormHelperText error={false}><T>{field.description}</T></FormHelperText>}
-            {accept && <FormHelperText error={false}>{t("Allowed")}: {accept}</FormHelperText>}
+            {accept && !hid && !disabled && <FormHelperText error={false}>{t("Allowed")}: {accept}</FormHelperText>}
             {uploadError && <FormHelperText>{t(uploadError)}</FormHelperText>}
             {errorShow && error && <FormHelperText>{t(error)}</FormHelperText>}
 

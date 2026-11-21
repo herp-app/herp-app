@@ -4,16 +4,24 @@ import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
 import type { ILayout } from "./Layout.js";
+import { defaultSidebarRail } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
+import { buildSlotOverrideFields } from "./slotOverrideSchema.js";
 
+/**
+ * @file System configurations of the layout module: the shared `layouts` field of forms and
+ * displays (layout reference plus slot mappings with a stable id, element, widget, read widget, label
+ * placement and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
+ * columns, sidebar right/left), each with the default sidebar rail (activity section) switched on.
+ */
 
 export default function layoutSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();
 
-    // The slot element — see notes/STANDALONE_LAYOUT_ELEMENTS.md. Shared
-    // factory keeps the InputDocumentDefault / DisplayDocumentDefault widget
-    // schemas in lock-step with the form/display `layouts[].slots[].element`.
+    // The slot element. The shared factory (slotElementSchema.ts) keeps the
+    // InputDocumentDefault / DisplayDocumentDefault widget schemas in
+    // lock-step with the form/display `layouts[].slots[].element`.
     const element = buildSlotElementField({ hid: "Field__block.708297ce48c577cbe7afae02" });
 
     // A Layout Field - can be used everywhere a layout is needed
@@ -52,6 +60,10 @@ export default function layoutSystemConfiguration () {
                         name: "slots",
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         label: "Slots",
+                        // Every placement carries a stable `_hid` (Item.<24 hex>): an update pairs a
+                        // placement with its previous state by it, not by its position, and a
+                        // delivery tells the placements of several parties apart by it (configurationListMerge).
+                        options: { stableItemIds: true },
                         items: {
                             _hid: "Field__document.70829771a878a1cbb36ca6ad",
                             type: "field",
@@ -81,61 +93,21 @@ export default function layoutSystemConfiguration () {
                                         type: "FieldWidget"
                                     }
                                 },
-                                // Per-placement field-design (box) override — wins over
-                                // the view/display `defaultFieldDesign`. Mirrors
-                                // `FieldDesignMode` (none / box / boxWhenLabeled).
-                                fieldDesign: {
-                                    _hid: "Field__enumeration.70c0000000000000000000cb",
-                                    type: "field",
-                                    fieldType: "enumeration",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "fieldDesign",
-                                    label: "Field design",
-                                    optional: true,
-                                    items: { none: "No box", box: "Always in a box", boxWhenLabeled: "Box when labelled" },
-                                } as IFieldEnumeration,
-                                // Per-placement one-off visibility gate (consumer-side).
-                                // `filter` is a JSON-serialized IFilter; the placement is
-                                // hidden when it evaluates false. Shared/structural
-                                // visibility uses the config-level `visibilityGroups`.
-                                condition: {
-                                    _hid: "Field__document.70c0000000000000000000c1",
-                                    type: "field",
-                                    fieldType: "document",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "condition",
-                                    label: "Visibility condition",
-                                    optional: true,
-                                    fields: {
-                                        filter: {
-                                            _hid: "Field__string.70c0000000000000000000c2",
-                                            type: "field",
-                                            fieldType: "string",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "filter",
-                                            label: "Filter",
-                                            description: "JSON-serialized IFilter; placement hidden when false.",
-                                            optional: true,
-                                        } as IFieldString,
-                                        source: {
-                                            _hid: "Field__enumeration.70c0000000000000000000c3",
-                                            type: "field",
-                                            fieldType: "enumeration",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "source",
-                                            label: "Source",
-                                            optional: true,
-                                            items: { content: "Content", form: "Form", user: "User" },
-                                        } as IFieldEnumeration,
-                                    },
-                                } as IFieldDocument,
+                                // Read widget, label placement and visibility condition of the placement.
+                                ...buildSlotOverrideFields({
+                                    displayWidget: "Field__reference.6ae7470d707d19213d88095c",
+                                    labelPlacement: "Field__enumeration.6ae7470d8520a27cee1f86e0",
+                                    condition: "Field__document.70c0000000000000000000c1",
+                                    conditionFilter: "Field__string.70c0000000000000000000c2",
+                                    conditionSource: "Field__enumeration.70c0000000000000000000c3",
+                                }),
                             }
                         } as IFieldDocument,
                     } as IFieldMultiple,
                     // Structural / shared conditional visibility (consumer-side).
                     // Each group carries one JSON-serialized IFilter and the node
                     // ids / slotIds it gates — nothing is written into the reusable
-                    // layout structure. See notes/LAYOUT_CONDITIONS_PLAN.md.
+                    // layout structure.
                     visibilityGroups: {
                         _hid: "Field__multiple.70c0000000000000000000c4",
                         type: "field",
@@ -209,8 +181,10 @@ export default function layoutSystemConfiguration () {
                     { slot: { id: "main" } },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
     // Two column layout
@@ -262,8 +236,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
     // Three column layout
@@ -316,8 +292,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
 
@@ -370,8 +348,10 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 
 
@@ -424,7 +404,9 @@ export default function layoutSystemConfiguration () {
                     },
                 ],
             },
+            // Every built-in layout offers the sidebar rail with its activity section.
+            sidebarRail: defaultSidebarRail(),
         } as ILayout,
-        protectedFields: ["root"],
+        protectedFields: ["root", "sidebarRail"],
     });
 }

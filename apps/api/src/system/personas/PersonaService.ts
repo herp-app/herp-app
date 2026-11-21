@@ -9,7 +9,16 @@ import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { Query } from "mingo";
+
+/**
+ * @file The persona registry (`*.persona.yml`): boots and reloads the documents, answers them by hid
+ * and filter, and writes the designer's changes as `ensurePersona` / `removePersona` migrations; the
+ * params of a create and an update are built from Persona's registered descriptor
+ * (persona.configType.ts), and an update hands it the values before, so a description cleared in
+ * the designer leaves the yml.
+ */
 
 
 /**
@@ -80,7 +89,7 @@ class PersonaService {
      */
     private _getBundleName(bundleHid: string): string {
         const bundle = BundleService.getInstance().getBundleById(bundleHid);
-        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        if (!bundle) { throw new Error(`Bundle "${bundleHid}" not found`); }
         return bundle.name;
     }
 
@@ -99,17 +108,7 @@ class PersonaService {
                 bundleName,
                 'menu-designer',
                 `Create persona ${values.name}`,
-                [{ action: 'ensurePersona', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    icon: values.icon,
-                    color: values.color,
-                    primaryMenu: values.primaryMenu?.toString(),
-                    weight: values.weight,
-                }}],
+                [{ action: 'ensurePersona', params: ConfigTypeRegistry.getInstance().toParams('persona', values, bundleName) }],
             );
             return newPersona;
         } else {
@@ -130,24 +129,16 @@ class PersonaService {
         const existingPersonaArrayIndex = this.personas.findIndex(persona => persona._hid.toString() === id); // name property has to be unique
 
         if (existingPersonaArrayIndex >= 0) {
-            this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaConfiguration, this.personas[existingPersonaArrayIndex].values);
+            const previous = this.personas[existingPersonaArrayIndex].values;
+            this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaConfiguration, previous);
             const values = this.personas[existingPersonaArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 'menu-designer',
                 `Update persona ${values.name}`,
-                [{ action: 'ensurePersona', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    icon: values.icon,
-                    color: values.color,
-                    primaryMenu: values.primaryMenu?.toString(),
-                    weight: values.weight,
-                }}],
+                // A description the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensurePersona', params: ConfigTypeRegistry.getInstance().toParams('persona', values, bundleName, previous) }],
             );
             return this.personas[existingPersonaArrayIndex];
         } else {

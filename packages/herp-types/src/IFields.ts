@@ -4,6 +4,30 @@ import type { IFieldMultiple } from "./fields/IFieldMultiple.js";
 import type { IFormFieldState, IFormState } from "./IForm.js";
 import type { FieldPath, HerpId, IValues } from "./general.js";
 
+/**
+ * @file Field contracts shared by the core and its clients: a field's definition and options, its
+ * widgets and their props, the field types that name another record, and the presentation
+ * vocabulary of a field (framing modes, label placements and the one system default label placement).
+ */
+
+/**
+ * The record meta system fields every content record carries (created / updated, date and user):
+ * hid, value key and label. The api builds their field definitions from it; the web reads the
+ * values and the (translated) labels from it, e.g. the footer of the sidebar rail.
+ */
+export const RECORD_META_FIELDS = {
+    createdBy: { _hid: "Field__reference.6075957b7867c07d94d7c841", name: "createdBy", label: "Created by" },
+    createdAt: { _hid: "Field__date.6075958f7f15687dd627c75e", name: "createdAt", label: "Created at" },
+    updatedBy: { _hid: "Field__reference.607599f7fab2fd835017bd59", name: "updatedBy", label: "Updated by" },
+    updatedAt: { _hid: "Field__date.60759a42b274fe83b67b6671", name: "updatedAt", label: "Updated at" },
+} as const;
+
+/**
+ * The field types whose value names another record by its hid: the references and the asset slot.
+ * Populate follows only these; a hid-shaped string in any other field is data.
+ */
+export const REFERENCE_FIELD_TYPES: ReadonlyArray<string> = ["reference", "referenceMultiple", "referenceBackwards", "asset"];
+
 export interface IFieldExpressions {
     mode: 'store' | 'resolve';
     allowed: ExpressionType[];
@@ -83,21 +107,26 @@ export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, W
 
 export type DisplayLabelMode = "disable" | "above" | "aboveHide" | "inline" | "inlineHide";
 
-/** How a field's value is framed, independent of the widget. `'box'` always
- *  wraps it in a filled box, `'none'` never, `'boxWhenLabeled'` only when a
- *  label is shown. Set per view/display (`defaultFieldDesign`), overridable per
- *  layout slot (`fieldDesign`); unset resolves to `'boxWhenLabeled'`. */
-export type FieldDesignMode = "none" | "box" | "boxWhenLabeled";
+/** Every label placement, in the order the designers list them. */
+export const LABEL_PLACEMENTS = ["top", "left"] as const;
+
+/** Where a field's label sits relative to its value: above it (`'top'`) or in a
+ *  label column to its left (`'left'`). */
+export type LabelPlacement = (typeof LABEL_PLACEMENTS)[number];
+
+/** A widget type's label-placement default: a concrete placement, or `'inherit'`
+ *  to take the container's proposal. */
+export type WidgetLabelPlacement = LabelPlacement | "inherit";
+
+/** THE one system default for label placement (S4), used when neither the
+ *  instance, the widget type nor any container proposes a placement. Defined here
+ *  and nowhere else; the web and the api import it. */
+export const DEFAULT_LABEL_PLACEMENT: LabelPlacement = "top";
 
 export interface IFieldsDisplayDefaultConfiguration extends IValues {
     /** Cascading default for every widget in this display. A widget's own
      *  `configuration.displayLabel` (if set) overrides this. */
     displayLabel?: DisplayLabelMode;
-    /** Effective field-design (box) mode for the fields rendered with this
-     *  config — carried from the view/display `defaultFieldDesign` and any
-     *  per-slot `fieldDesign` override (resolved in the renderer). Unset
-     *  resolves to `'boxWhenLabeled'`. */
-    fieldDesign?: FieldDesignMode;
     hideItemLabels?: boolean;
 }
 

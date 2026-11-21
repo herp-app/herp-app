@@ -1,3 +1,4 @@
+import type { IUser } from "herp-types";
 import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import Button from '@mui/material/Button';
@@ -20,6 +21,14 @@ import {styled} from "@mui/material/styles"
 import Bowser from "bowser"
 import { initialAuthPromise, login, offTokenInvalidListener, offTokenRefreshListener, onTokenInvalidListener, onTokenRefreshListener } from "../../utils/tokenManager";
 import { prefetchConfiguration } from "../../utils/useConfiguration";
+import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
+import { BUNDLE_LIST_PATH } from "../../utils/bundleDirectory";
+
+/**
+ * @file The login gate: it waits for the first token refresh, shows the sign-in form without a
+ * session, loads the user info with one and then prefetches the menus, the personas and the bundle
+ * list. Signed in, it renders the app.
+ */
 
 export interface IApiError {
     statusCode: number;
@@ -70,7 +79,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             userDataLoading.current = true;
             // Fetch User Info
             try {
-                const userInfo: any = await axios.get(Config.backend_uri + '/users/info', {});
+                const userInfo = await axios.get<{ user: IUser; adminMode?: boolean }>(Config.backend_uri + '/users/info', {});
                 if (userInfo.status === 200) {
                     setUserInfo({ user: userInfo.data.user, adminMode: userInfo.data.adminMode });
                     // The translations gate the whole tree below; menus and
@@ -78,10 +87,13 @@ const Login = ({ children }: { children: React.ReactNode }) => {
                     // Same query keys as the consumers, so they hit the cache.
                     void prefetchConfiguration("/menus");
                     void prefetchConfiguration("/personas");
+                    // Views and forms wait for the bundle list to build content paths with
+                    // the bundle name. A role without Bundle:read gets a quiet 403.
+                    void prefetchConfiguration(BUNDLE_LIST_PATH, QUIET_FORBIDDEN);
                 }
 
                 userDataLoading.current = false;
-            } catch (e: any) {
+            } catch {
                 doLogout("session-expired");
                 userDataLoading.current = false;
             }  

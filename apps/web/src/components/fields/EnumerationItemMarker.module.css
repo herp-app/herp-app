@@ -1,0 +1,16 @@
+/**
+ * @file Styles of the enumeration item marker: the icon in the item's colour, or a small round dot
+ * filled with it.
+ */
+
+.icon {
+    display: inline-flex;
+}
+
+.dot {
+    display: inline-block;
+    width: var(--herp-space-1-5);
+    height: var(--herp-space-1-5);
+    border-radius: var(--herp-radius-pill);
+    background-color: var(--marker-color);
+}

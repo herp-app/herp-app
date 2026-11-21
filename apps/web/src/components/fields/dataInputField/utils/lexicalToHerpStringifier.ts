@@ -11,15 +11,18 @@ import type { SerializedTranslateNode } from "../nodes/TranslateNode";
 import { stringify } from "herp-expressions";
 import type { Expression } from "herp-expressions";
 import { isOfType } from "../../../../utils/helper";
+import { dataPillExpression } from "./dataPillTransform";
+
+/**
+ * @file Serializes a DataInput editor state into a herp-expressions template string: each pill node
+ * becomes its expression, text stays text.
+ */
 
 export type SerializedNodes = SerializedLexicalNode | SerializedElementNode<SerializedLexicalNode | SerializedDataNode | SerializedTextNode> | SerializedDataNode | SerializedTextNode;
 
 function lexicalNodeToExpression(node: SerializedNodes): Expression | null {
     if (isOfType<SerializedDataNode>(node, "type", "data")) {
-        return {
-            type: 'context', contextKey: node.contextKey, path: node.path, fallback: node.fallback,
-            ...(node.transform === 'count' ? { transform: node.transform } : {}),
-        };
+        return dataPillExpression(node.contextKey, node.path, node.fallback, node.transform);
     }
     if (isOfType<SerializedDateNode>(node, "type", "date")) {
         return { type: 'date', dateType: node.dateType };

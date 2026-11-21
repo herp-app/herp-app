@@ -2,7 +2,7 @@ import type { IValues } from '../BaseCollection.js';
 import type { FieldPath, IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldReference as IFieldReferenceBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
-import { hidType } from 'herp-types';
+import { fieldTypeOf, hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { consoleError, isOfType } from '../../utils/helper.js';
@@ -20,7 +20,9 @@ import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageSer
  * A hid or a populated record of another type is a mismatch. In this release a write only REPORTS it
  * (`_isReferencedType`, once per reference type, path (list positions and map keys aside) and foreign type) and
  * takes the value as it always did: a hid string or HerpId is rewritten into the field's type, a populated record keeps its
- * own hid but is not primed into the Resolver cache. Refusing it follows once the known writers of
+ * own hid but is not primed into the Resolver cache. A populated record of the referenced type is primed only for a build
+ * that asks for it (`primeResolver`: server code building a record it loaded itself), never for what a request carries.
+ * Refusing it follows once the known writers of
  * foreign hids are fixed and the production logs stay clean — the calculator app stored hids of
  * inquiry positions in a field referencing order positions, which the rewrite turned into references
  * to nothing. That step is switching on `REFUSE_FOREIGN_TYPES`, a one-line change.
@@ -113,7 +115,7 @@ export default class FieldReference extends Field {
         })
         .id('FieldReference');
 
-    static schema = new SchemaStarter("Field__" + FieldReference.fieldType, FieldReference.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReference.fieldType), FieldReference.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.
@@ -207,10 +209,9 @@ export default class FieldReference extends Field {
             return undefined;
         }
 
-        // validate data — output is a primitive Hid<T> string. When an
-        // embedded {_hid, ...} object is passed, the populated raw is
-        // forwarded to the Resolver cache so downstream code that calls
-        // `Resolver.resolve(type, hid)` doesn't have to re-fetch.
+        // validate data — output is a primitive Hid<T> string. An embedded {_hid, ...} object that
+        // server code loaded itself (`primeResolver`) is forwarded to the Resolver cache, so
+        // downstream code that calls `Resolver.resolve(type, hid)` doesn't have to re-fetch it.
         let hidString: string;
         if (value && (typeof value === "string" || value instanceof String)) {
             // Accept primitive hid strings and legacy String-wrapper
@@ -219,8 +220,9 @@ export default class FieldReference extends Field {
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
             // Only a record of the referenced type is primed: one of another type must not reach the
-            // Resolver cache through a field that does not vouch for it.
-            if (this._isReferencedType(hidString, hidString, value, validationOptions)) {
+            // Resolver cache through a field that does not vouch for it. And only for server code
+            // that loaded the record: a request's copy would stand in for the stored one.
+            if (this._isReferencedType(hidString, hidString, value, validationOptions) && validationOptions.primeResolver === true) {
                 Resolver.primeRaw(hidString, value);
             }
         } else if (typeof value === "object") {

@@ -8,6 +8,12 @@ import SystemLogMessageService from "../system/systemLogMessages/SystemLogMessag
 import UsageService, { DYNAMIC_SCAN_LIMIT, dynamicSiteMatches } from "../system/usages/UsageService.js";
 import User from "../system/user/User.js";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
+import { CONTENT_TYPE_ROOT, typeFamilyOf, typeOfHidOrType } from "herp-types";
+
+/**
+ * @file The usage resolver. It lists where a content record is referenced, grouped by the
+ * referencing field, and shows only the records the caller may read.
+ */
 
 /** Usages of one target content, grouped by referencing field site. */
 export interface IUsageGroup extends IReferenceFieldSite {
@@ -63,11 +69,11 @@ class UsageResolver {
 
     public async usages(args: { user: User; hid: string; tenant?: string }): Promise<IUsageListResponse> {
         const { user, hid, tenant } = args;
-        const targetType = String(hid).split(".")[0] ?? "";
+        const targetType = typeOfHidOrType(String(hid));
 
         // Only content records can be usage targets (config types are not
         // referenced through content fields).
-        if (!targetType.startsWith("Content__")) {
+        if (typeFamilyOf(targetType) !== CONTENT_TYPE_ROOT) {
             return { data: [], length: 0, total: 0, hidden: 0 };
         }
 
@@ -164,11 +170,11 @@ class UsageResolver {
                 tenant,
             });
             for (const values of page.data) {
-                if (!dynamicSiteMatches(values, site, hid)) continue;
+                if (!dynamicSiteMatches(values, site, hid)) { continue; }
                 readable++;
-                if (contents.length < SITE_LIMIT) contents.push(values);
+                if (contents.length < SITE_LIMIT) { contents.push(values); }
             }
-            if (page.data.length < DYNAMIC_SCAN_LIMIT) break;
+            if (page.data.length < DYNAMIC_SCAN_LIMIT) { break; }
             skip += page.data.length;
         }
         return { contents, readable };

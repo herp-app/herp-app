@@ -18,19 +18,33 @@ import User from "../system/user/User.js";
 import { getHid } from "../system/utils/helper.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
-import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID } from "herp-types";
+import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID, contentTypeOf, isHidOfType, typeOfHidOrType } from "herp-types";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
+import { mayOpenAdminArea } from "./PersonaResolver.js";
 
 /**
- * The dashboards that are the core's own administration surface. Their menus
- * are gated by the `System` read permission (the one the core-state card
- * checks) — a user without it would only get a page of denied requests.
+ * @file The menu resolver. It lists, reads, creates, updates and deletes menus for a user and serves
+ * their schema. It hides the menus the user may not use, such as a form menu without the right on its
+ * entity. What a user reads, its `_label` included, goes through the user's read mask. The menu's
+ * workflow arm keeps its target as a bare hid (MENU_POPULATE_EXCLUSIONS, shared with every resolver
+ * that populates menus), so a role with Workflow execute but no read keeps its trigger button.
+ * The admin root menu follows the admin area switch (see mayOpenAdminArea in PersonaResolver),
+ * and the System manager menu follows the `System` read permission.
  */
-const SYSTEM_DASHBOARD_HIDS = new Set<string>([ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID]);
 
+/**
+ * Gates the menu of the System Manager dashboard (the one the core-state card
+ * checks), because a user without it would only get a page of denied requests.
+ * The Admin Overview menu is the admin area's root and follows the admin area
+ * switch instead (see _mayUseSystemDashboardLink). The switch only opens the
+ * area. The tiles on the Admin Overview still need their own rights (for example System
+ * read for the core card and the latest logs, App read for the services and
+ * app updates), so a flag holder without them sees those tiles fail.
+ */
 const permissionSystemRead = PermissionService.getInstance().createPermission({
     label: "Read the core version and update state",
     type: "allow",
@@ -91,18 +105,16 @@ class MenuResolver {
     private async _populateAction (props: {data: Menu}): Promise<IMenu> {
         const {data} = props;
 
-        // The workflow of a trigger arm stays a bare hid: the button only needs the hid and the
-        // trigger key (it asks `trigger-info` for the rest, gated by `execute`), and a populated
-        // workflow is a read of its configuration — the permission filter would strip it from
-        // every role holding `Workflow: execute` without `read`, and the button went dead.
-        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"], ["action", "workflow", "workflow"]]}) as IMenu;
+        // The workflow of a trigger arm stays a bare hid (see MENU_POPULATE_EXCLUSIONS, which every
+        // resolver populating menus passes, so a menu placed in a view keeps it too).
+        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IMenu;
 
         // Populate action references manually. FieldBlock stores them as
         // primitive hid strings in _values; the Resolver dispatches per-hid.
         if (data.action?.link) {
             try {
                 const linkHid = String(data.action.link);
-                const type = linkHid.split(".")[0];
+                const type = typeOfHidOrType(linkHid);
                 const populated = await Resolver.resolve(type as "BaseCollection", linkHid);
                 output.action = { ...output.action as object, link: populated.cloneValues() } as IMenu["action"];
             } catch { /* reference could not be resolved */ }
@@ -122,13 +134,17 @@ class MenuResolver {
      */
     /**
      * Whether the user may open a menu that links to one of the core's own
-     * dashboards (Admin Overview, System Manager): those need the `System`
-     * read permission. Any other link is not this method's concern.
+     * dashboards. The Admin Overview needs the admin area switch (administrator
+     * or the admin area flag), the System Manager needs the `System` read
+     * permission. The switch only opens the area, the tiles on it still check
+     * their own rights. Any other link is not this method's concern.
      */
     private _mayUseSystemDashboardLink(action: IMenu["action"] | undefined, roles: Array<Role>): boolean {
-        if (!action?.link) return true;
-        if (!SYSTEM_DASHBOARD_HIDS.has(getHid(action.link))) return true;
-        return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess();
+        if (!action?.link) { return true; }
+        const linkHid = getHid(action.link);
+        if (linkHid === ADMIN_DASHBOARD_HID) { return mayOpenAdminArea(roles); }
+        if (linkHid === SYSTEM_DASHBOARD_HID) { return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess(); }
+        return true;
     }
 
     /**
@@ -137,14 +153,14 @@ class MenuResolver {
      * keeps the edit menu; which record it may edit is the record's own `_can.update`.
      */
     private async _mayUseActionForm(action: IMenu["action"] | undefined, roles: Array<Role>, subject: IPermissionSubject): Promise<boolean> {
-        if (!action) return true;
+        if (!action) { return true; }
         const isEdit = !!action.edit;
         const target: unknown = action.link ?? action.edit;
-        if (!target) return true;
+        if (!target) { return true; }
 
         // `link` is populated to the Form object by _populateAction; `edit` stays a hid string.
         const targetHid = getHid(target);
-        if (!targetHid.startsWith("Form.")) return true;
+        if (!isHidOfType(targetHid, "Form")) { return true; }
 
         let form: IValues | undefined = (typeof target === "object" && target !== null && (target as IValues).entity)
             ? target as IValues
@@ -158,17 +174,17 @@ class MenuResolver {
         }
 
         const entityHid = getHid(form?.entity) || undefined;
-        if (!entityHid) return true;
+        if (!entityHid) { return true; }
 
         const entity = EntityService.getInstance().getEntityById(entityHid);
-        if (!entity) return true;
+        if (!entity) { return true; }
         const bundleName = BundleService.getInstance().getBundleById(entity.bundle.toString())?.name;
-        if (!bundleName) return true;
+        if (!bundleName) { return true; }
 
         const permission = PermissionService.getInstance().createPermission({
             label: `Content ${isEdit ? "update" : "create"} via menu form`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity.name}`,
+            schema: contentTypeOf(bundleName, entity.name),
             actions: [isEdit ? "update" : "create"],
         });
         return PermissionService.getInstance().permission(permission, roles, subject).hasAccess();
@@ -212,7 +228,7 @@ class MenuResolver {
         // after another.
         const data: IMenu[] = await mapWithConcurrency(menus.data, 5, (item) => this._populateAction({data: item}));
         
-        const menusWithPermission = await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), menus.data);
+        const menusWithPermission = await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), menus.data, (values) => permissionReadChecker.applyPermissionOnContent(values));
 
         // A menu that opens a create/edit FORM is unusable without the matching
         // content permission — reading the form config is not the same as being
@@ -222,7 +238,7 @@ class MenuResolver {
         const usable = await mapWithConcurrency(data, 5, async (item) =>
             this._mayUseSystemDashboardLink(item.action, roles) && await this._mayUseActionForm(item.action, roles, subjectOf(user)));
         data.forEach((item, index) => {
-            if (!usable[index]) droppedByFormPermission.add(String(item._hid));
+            if (!usable[index]) { droppedByFormPermission.add(String(item._hid)); }
         });
         const actionByHid = new Map(data.map((item) => [item._hid, item.action] as const));
 
@@ -230,8 +246,8 @@ class MenuResolver {
         // the menu is unusable if the user cannot read the linked entity.
         const filtered = menusWithPermission.filter(menu => {
             const originalAction = actionByHid.get(menu._hid);
-            if (originalAction?.link && !menu.action?.link) return false;
-            if (droppedByFormPermission.has(String(menu._hid))) return false;
+            if (originalAction?.link && !menu.action?.link) { return false; }
+            if (droppedByFormPermission.has(String(menu._hid))) { return false; }
             return true;
         });
 
@@ -261,15 +277,15 @@ class MenuResolver {
             return undefined;
         }
         const populated = await this._populateAction({data: menu});
-        const result = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populated), menu);
+        const result = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populated), menu, (values) => permissionReadChecker.applyPermissionOnContent(values));
 
         // Return undefined if the linked entity was stripped by permissions
-        if (populated.action?.link && !result.action?.link) return undefined;
+        if (populated.action?.link && !result.action?.link) { return undefined; }
 
         // Hide a create/edit-form menu the user has no content permission for,
-        // and the core's own dashboards from anyone without the System permission.
-        if (!this._mayUseSystemDashboardLink(populated.action, roles)) return undefined;
-        if (!(await this._mayUseActionForm(populated.action, roles, subjectOf(user)))) return undefined;
+        // and the core's own dashboards from anyone who may not open them.
+        if (!this._mayUseSystemDashboardLink(populated.action, roles)) { return undefined; }
+        if (!(await this._mayUseActionForm(populated.action, roles, subjectOf(user)))) { return undefined; }
 
         return result;
     }

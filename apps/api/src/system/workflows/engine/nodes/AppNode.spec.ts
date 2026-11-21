@@ -41,16 +41,16 @@ describe("appNodeIdempotencyKey", () => {
         expect(appNodeIdempotencyKey("WorkflowJob.1", "render", [])).toBe("WorkflowJob.1:render");
     });
 
-    it("appends every loop level as `<containerId>.<iteration>`, outermost first", () => {
+    it("appends every loop level as `<containerId>[<pass>]`, outermost first", () => {
         expect(appNodeIdempotencyKey("WorkflowJob.1", "plan", [{ containerId: "loop", iteration: 0 }]))
-            .toBe("WorkflowJob.1:plan:loop.0");
+            .toBe("WorkflowJob.1:plan:loop[0]");
         expect(appNodeIdempotencyKey("WorkflowJob.1", "plan", [
             { containerId: "positions", iteration: 3 },
             { containerId: "steps", iteration: 2 },
-        ])).toBe("WorkflowJob.1:plan:positions.3:steps.2");
+        ])).toBe("WorkflowJob.1:plan:positions[3]:steps[2]");
     });
 
     it("percent-encodes container ids, so each level stays one URL- and header-safe segment", () => {
-        expect(appNodeIdempotencyKey("J", "n1", [{ containerId: "a:b/c d", iteration: 0 }])).toBe("J:n1:a%3Ab%2Fc%20d.0");
+        expect(appNodeIdempotencyKey("J", "n1", [{ containerId: "a:b/c d", iteration: 0 }])).toBe("J:n1:a%3Ab%2Fc%20d[0]");
     });
 });

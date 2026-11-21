@@ -1,9 +1,10 @@
-import type { ILayoutRegion, ILayoutElement, LayoutGridSpan } from 'herp-types';
-import React, { createContext, useCallback, useContext, useRef } from 'react';
+import type { ILayoutRegion, ILayoutElement, ILayoutPageAreaData, ILayoutTabsData, LayoutGridSpan } from 'herp-types';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Box, Tooltip, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import { getGap } from '../../../../components/layout/LayoutUtils';
+import { getGap, gridTemplateColumnsOf } from '../../../../components/layout/LayoutUtils';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';
@@ -13,22 +14,44 @@ import WebAssetIcon from '@mui/icons-material/WebAsset';
 import VerticalAlignTopIcon from '@mui/icons-material/VerticalAlignTop';
 import TitleIcon from '@mui/icons-material/Title';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
+import ViewSidebarIcon from '@mui/icons-material/ViewSidebar';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
     getElementKey,
     getElementData,
+    isPageAreaElement,
     ELEMENT_TYPE_LABELS,
+    PAGE_AREA_LABELS,
     type ElementPath,
 } from './LayoutDesignerContext';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { LayoutWrapperRaw } from '../../../../components/layout/LayoutWrapper';
 import { useSelectionOptional } from '../_shared/SelectionContext';
-import { TranslationProvider } from '../../../../components/translation/Translation';
+import T, { TranslationProvider, useT } from '../../../../components/translation/Translation';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
+import {
+    PageAreaTargetProvider,
+    usePageAreaTargets,
+    type PageAreaTargets,
+} from '../../../../ui/section/PageAreaTargetContext';
 import _ from 'lodash';
+import CanvasSidebarRail from './CanvasSidebarRail';
+import styles from './LayoutDesignerCanvas.module.css';
+
+/**
+ * @file Canvas of the layout designer: the layout tree as droppable regions and draggable
+ * elements (regions, tabs, fieldsets, wrappers, fixToTop, page areas, headings, slots — slots
+ * render through the consumer's slot renderer), with the layout's sidebar rail as a column right
+ * of the root (`CanvasSidebarRail`). Page areas have two views, switched by the session-only
+ * preview toggle: view A shows them inline where they sit in the tree; view B leaves a
+ * placeholder in place and portals their frame into a page preview (header media and meta line
+ * at the top). Drop zones, drag handles and selection on every element; grid regions use the same
+ * column shares as the live layout, and tabs show their icons and open the default tab like the
+ * live layout does.
+ */
 
 // ── Slot Render Context (pluggable by consumers) ─────────────────────
 
@@ -50,6 +73,7 @@ const ELEMENT_ICONS: Record<string, React.ReactElement> = {
     fieldset: <CropFreeIcon fontSize="small" />,
     wrapper: <WebAssetIcon fontSize="small" />,
     fixToTop: <VerticalAlignTopIcon fontSize="small" />,
+    pageArea: <ViewSidebarIcon fontSize="small" />,
 };
 
 // ── Drop Indicator (blue line between elements) ──────────────────────
@@ -264,7 +288,7 @@ function DroppableRegion({ region, path }: {
                 <Box sx={{ position: 'relative' }}>
                     <Box sx={{
                         display: 'grid',
-                        gridTemplateColumns: region.columns.map(c => `${c.span}fr`).join(' '),
+                        gridTemplateColumns: gridTemplateColumnsOf(region.columns),
                         gap,
                         alignItems: 'start',
                     }}>
@@ -330,6 +354,63 @@ function DroppableRegion({ region, path }: {
     );
 }
 
+// ── Page Area ─────────────────────────────────────────────────────────
+
+/** Whether an element path points at a direct child of the root (`['root','elements',i]`). */
+function isRootChildPath(path: ElementPath): boolean {
+    return path.length === 3 && path[0] === 'root' && path[1] === 'elements';
+}
+
+/**
+ * A page area on the canvas: a dashed frame with its caption around its droppable region. In
+ * view A (no targets) the frame sits inline; in view B a root page area leaves a placeholder in
+ * place and portals the frame into its page-preview target — still a React child of the canvas,
+ * so selection, drag and drop work as inline. Runtime layouts inside never see the canvas targets.
+ */
+function CanvasPageArea({ data, path }: { data: ILayoutPageAreaData; path: ElementPath }) {
+    const targets = usePageAreaTargets();
+    const t = useT();
+    const { area, label, region } = data.props;
+    const caption = `${t('Page area')} · ${t(label || PAGE_AREA_LABELS[area] || area)}`;
+    const frame = (
+        <div className={styles.pageArea} data-page-area={area}>
+            <div className={styles.pageAreaCaption}>{caption}</div>
+            <PageAreaTargetProvider value={null}>
+                <DroppableRegion region={region} path={[...path, 'pageArea', 'props', 'region']} />
+            </PageAreaTargetProvider>
+        </div>
+    );
+    const target = isRootChildPath(path) && targets ? targets[area] : undefined;
+    if (target === undefined) return frame;
+    return (
+        <>
+            <div className={styles.pageAreaPlaceholder}>{caption}</div>
+            {target && createPortal(frame, target)}
+        </>
+    );
+}
+
+/** View B of the canvas: a page preview with the targets of the root page areas (header media
+ *  beside a title placeholder and the meta line). */
+function CanvasPageFrame({ children, onTargets }: {
+    children: React.ReactNode;
+    onTargets: {
+        setMedia: (el: HTMLDivElement | null) => void;
+        setMeta: (el: HTMLDivElement | null) => void;
+    };
+}) {
+    return (
+        <div className={styles.pageFrame}>
+            <div ref={onTargets.setMedia} className={styles.pageFrameMedia} />
+            <div className={styles.pageFrameHeader}>
+                <div className={styles.pageFrameTitle}><T>Page title</T></div>
+                <div ref={onTargets.setMeta} className={styles.pageFrameMeta} />
+            </div>
+            <div className={styles.pageFrameMain}>{children}</div>
+        </div>
+    );
+}
+
 // ── Draggable Element on Canvas ───────────────────────────────────────
 
 function CanvasElement({ element, path, index }: {
@@ -370,10 +451,12 @@ function CanvasElement({ element, path, index }: {
                 return (
                     <Box sx={{ mt: 0.5 }}>
                         <LayoutTabsRaw
-                            label="designer-tabs"
-                            tabButtons={data.props.tabs.map((tab: any) => ({ label: tab.label }))}
-                            tabPanels={data.props.tabs.map((tab: any, tabIdx: number) => ({
+                            label={`designer-tabs-${data.id}`}
+                            defaultTab={data.props.defaultTab}
+                            tabs={(data.props as ILayoutTabsData["props"]).tabs.map((tab, tabIdx) => ({
+                                id: tab.id,
                                 label: tab.label,
+                                icon: tab.icon,
                                 children: (
                                     <DroppableRegion
                                         region={tab.region}
@@ -408,6 +491,8 @@ function CanvasElement({ element, path, index }: {
                             iconExpanded={data.props.iconExpanded}
                             iconCollapsed={data.props.iconCollapsed}
                             hideToggleIcon={data.props.hideToggleIcon}
+                            icon={data.props.icon}
+                            description={data.props.description}
                         >
                             <DroppableRegion
                                 region={data.props.region}
@@ -438,6 +523,8 @@ function CanvasElement({ element, path, index }: {
                         </LayoutFixToTop>
                     </Box>
                 );
+            case 'pageArea':
+                return <CanvasPageArea data={data as ILayoutPageAreaData} path={path} />;
             case 'heading':
                 return (
                     <Typography variant={`h${Math.min(data.props.level, 6)}` as any} sx={{ mt: 0.5 }}>
@@ -501,16 +588,36 @@ function CanvasElement({ element, path, index }: {
                     )}
                 </Box>
             )}
-            {renderInner()}
+            {/* The canvas page-area targets are for the root page areas only: the content of
+                every other root element renders runtime layouts inline. */}
+            {isRootChildPath(path) && key !== 'pageArea'
+                ? <PageAreaTargetProvider value={null}>{renderInner()}</PageAreaTargetProvider>
+                : renderInner()}
         </Box>
     );
 }
 
 // ── Main Canvas Export ────────────────────────────────────────────────
 
-export default function LayoutDesignerCanvas() {
-    const { root, selectedPath } = useLayoutDesignerState();
+export default function LayoutDesignerCanvas({ sidebarRail = true }: {
+    /** Show the layout's sidebar rail beside the root. Off for layouts that are only ever embedded
+     *  (the sub-layout of a document field): they never render a rail. */
+    sidebarRail?: boolean;
+} = {}) {
+    const { root, selectedPath, pageAreaPreview } = useLayoutDesignerState();
     const dispatch = useLayoutDesignerDispatch();
+
+    // View B (page-area preview): the root page areas portal into the page-frame targets,
+    // attached through callback refs so the targets update once they mount.
+    const hasPageAreas = (root.elements ?? []).some(isPageAreaElement);
+    const preview = !!pageAreaPreview && hasPageAreas;
+    const [media, setMedia] = useState<HTMLDivElement | null>(null);
+    const [meta, setMeta] = useState<HTMLDivElement | null>(null);
+    const targets = useMemo<PageAreaTargets>(
+        () => ({ headerMedia: media, headerMeta: meta }),
+        [media, meta],
+    );
+    const frameTargets = useMemo(() => ({ setMedia, setMeta }), []);
     // Optional — `LayoutDesigner` is also used standalone (no
     // SelectionProvider). When mounted inside Form/Display designer it
     // clears the field selection on canvas click-away too, so a click
@@ -533,26 +640,40 @@ export default function LayoutDesignerCanvas() {
             onClick={handleCanvasClickAway}
             sx={{ p: 2, height: '100%', overflow: 'auto' }}
         >
-            <Box
-                onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path: ['root'] }); }}
-                sx={{
-                    border: '2px solid',
-                    borderColor: selectedPath?.length === 1 && selectedPath[0] === 'root' ? 'primary.main' : 'divider',
-                    borderRadius: 2,
-                    p: 2,
-                    bgcolor: 'background.default',
-                    minHeight: 200,
-                    cursor: 'pointer',
-                }}
-            >
-                <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
-                    Root ({root.layout}{root.gap ? `, gap: ${root.gap}` : ''})
-                </Typography>
-                <DroppableRegion
-                    region={root}
-                    path={['root']}
-                />
-            </Box>
+            {/* The page: the layout root and, right of it, the layout's sidebar rail. */}
+            <div className={styles.page}>
+                <Box
+                    onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path: ['root'] }); }}
+                    sx={{
+                        border: '2px solid',
+                        borderColor: selectedPath?.length === 1 && selectedPath[0] === 'root' ? 'primary.main' : 'divider',
+                        borderRadius: 2,
+                        p: 2,
+                        bgcolor: 'background.default',
+                        minHeight: 200,
+                        cursor: 'pointer',
+                        flex: '1 1 0',
+                        minWidth: 0,
+                    }}
+                >
+                    <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
+                        Root ({root.layout}{root.gap ? `, gap: ${root.gap}` : ''})
+                    </Typography>
+                    {/* Explicit `null` in view A: the designer itself runs inside a tab panel
+                        and page host, whose runtime targets must never receive canvas content. */}
+                    <PageAreaTargetProvider value={preview ? targets : null}>
+                        {preview ? (
+                            <CanvasPageFrame onTargets={frameTargets}>
+                                <DroppableRegion region={root} path={['root']} />
+                            </CanvasPageFrame>
+                        ) : (
+                            <DroppableRegion region={root} path={['root']} />
+                        )}
+                    </PageAreaTargetProvider>
+                </Box>
+                {/* The rail's slots render runtime previews: they get no page targets either. */}
+                {sidebarRail && <PageAreaTargetProvider value={null}><CanvasSidebarRail /></PageAreaTargetProvider>}
+            </div>
         </Box>
         </TranslationProvider>
     );

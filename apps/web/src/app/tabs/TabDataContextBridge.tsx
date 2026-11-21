@@ -1,8 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useActiveTab } from "./TabContext";
-import { getTabAction, getTabContentId } from "./ITab";
+import { getTabAction, getTabContextContentId } from "./ITab";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
 import type { IMenuAction } from "herp-types";
+
+/**
+ * @file Mirrors the active tab's action and record into the root data context (not the record a
+ * list + detail view shows beside its list — see getTabContextContentId).
+ */
 
 /**
  * Bridges the active tab's action/contentId into the root DataContext.
@@ -20,7 +25,7 @@ export default function TabDataContextBridge() {
         if (!activeTab) return;
 
         const action = getTabAction(activeTab);
-        const contentId = getTabContentId(activeTab);
+        const contentId = getTabContextContentId(activeTab);
 
         const syncKey = `${action._hid}::${contentId ?? ""}`;
         if (syncKey === lastSyncRef.current) return;

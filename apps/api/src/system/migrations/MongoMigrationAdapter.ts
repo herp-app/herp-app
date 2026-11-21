@@ -45,7 +45,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
         switch (action) {
             case 'ensureField':
             case 'addField': {
-                if (params.default === undefined) return 'unchanged';
+                if (params.default === undefined) { return 'unchanged'; }
                 return await this._touchesDocuments(params.bundle, params.entity, { [params.name]: { $exists: false } });
             }
             case 'setDefault': {
@@ -53,14 +53,14 @@ class MongoMigrationAdapter implements MigrationAdapter {
                 return await this._touchesDocuments(params.bundle, params.entity, target);
             }
             case 'removeField': {
-                if (params.strategy === 'keep') return 'unchanged';
+                if (params.strategy === 'keep') { return 'unchanged'; }
                 return await this._touchesDocuments(params.bundle, params.entity, { [params.name]: { $exists: true } });
             }
             case 'renameField': {
                 return await this._touchesDocuments(params.bundle, params.entity, { [params.from]: { $exists: true } });
             }
             case 'changeFieldType': {
-                if (!params.transform) return 'unchanged';
+                if (!params.transform) { return 'unchanged'; }
                 const filter = params.transform === 'drop'
                     ? { [params.name]: { $exists: true } }
                     : { [params.name]: { $exists: true, $ne: null } };
@@ -159,7 +159,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const db = this._getDb();
 
         const exists = await this._collectionExists(db, collectionName);
-        if (!exists) return;
+        if (!exists) { return; }
 
         const result = await db.collection(collectionName).updateMany(
             {},
@@ -176,7 +176,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const db = this._getDb();
 
         const exists = await this._collectionExists(db, collectionName);
-        if (!exists) return;
+        if (!exists) { return; }
 
         const update = params.strategy === 'drop'
             ? { $unset: { [from]: '' } }
@@ -199,7 +199,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const db = this._getDb();
 
         const exists = await this._collectionExists(db, collectionName);
-        if (!exists) return;
+        if (!exists) { return; }
 
         if (transform === 'drop') {
             const dropResult = await db.collection(collectionName).updateMany(
@@ -227,7 +227,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const db = this._getDb();
 
         const exists = await this._collectionExists(db, collectionName);
-        if (!exists) return;
+        if (!exists) { return; }
 
         const collection = db.collection(collectionName);
         const target = { $or: [{ [name]: { $exists: false } }, { [name]: null }] };
@@ -359,7 +359,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const db = this._getDb();
 
         const exists = await this._collectionExists(db, collectionName);
-        if (!exists) return;
+        if (!exists) { return; }
 
         const result = await db.collection(collectionName).updateMany(
             { [name]: { $exists: false } },

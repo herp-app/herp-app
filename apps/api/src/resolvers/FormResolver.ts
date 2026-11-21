@@ -12,6 +12,7 @@ import _ from 'lodash';
 import FormSchema from "../system/forms/FormSchema.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
@@ -23,6 +24,10 @@ import { subjectOf } from "../system/permissions/PermissionChecker.js";
 /**
  * @file Form resolver: listing, reading, creating and updating form configs, gated on the Form
  * permission and, for reads, on a content right (read, create or update) on the form's entity.
+ * What a user reads, its `_label` included, goes through the user's read mask. A populated menu
+ * keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS). The entity merged under
+ * `entity` is populated one level below the answer's top (depthOffset 1), so none of its records
+ * sits deeper than MAX_VALUE_DEPTH in the answer.
  */
 
 
@@ -79,16 +84,17 @@ class FormResolver {
     private async _populate (props: {data: Form}): Promise<IForm> {
         const {data} = props;
 
-        let output: IForm = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]]}) as IForm;
+        let output: IForm = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IForm;
 
         // Populate Entitiy
         const entity = await Resolver.resolve("Entity", data.entity);
-        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
+        // Merged under `entity`, one level below the answer's top.
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, noFieldWidgets: true, depthOffset: 1}) as IEntity;
         (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
 
-         // Populate Layouts
-         for (const [index, layout] of data.layouts.entries()) {
+        // Populate Layouts
+        for (const [index, layout] of data.layouts.entries()) {
             const link = await Resolver.resolve("Layout", layout.layout as string);
             output.layouts[index].layout = link.cloneValues();
         }
@@ -133,7 +139,7 @@ class FormResolver {
         const formsList = await Promise.all(accessibleForms.map(async item => await this._populate({data: item})));
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(formsList), accessibleForms),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(formsList), accessibleForms, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: formsList.length,
         };
     }
@@ -172,7 +178,7 @@ class FormResolver {
             output = form.cloneValues();
         }
 
-        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), form);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), form, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 
 

@@ -3,9 +3,11 @@ import { Box, Card, CardContent } from "@mui/material";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
 import { getHid } from "../../../utils/helper";
+import { isNewTabClick, preventMiddleScroll } from "../../../app/tabs/newTabClick";
 
 /**
- * @file Card of the card-list view: frames one item's Display, with selection and activation.
+ * @file Card of the card-list view: frames one item's Display, with selection and activation
+ * (double-click in the tab, Cmd/Ctrl-click or middle click in a new tab).
  */
 
 type Props = {
@@ -14,6 +16,9 @@ type Props = {
     /** Double-click activation — runs the card's first item action (like a
      *  table row's double-click). Ignored while the view is in selection mode. */
     onActivate?: () => void;
+    /** Cmd/Ctrl-click or middle click — opens the first item action in a new
+     *  tab. Ignored while the view is in selection mode. */
+    onActivateInNewTab?: () => void;
 };
 
 /**
@@ -25,7 +30,7 @@ type Props = {
  * table row). Positioned relative so overlays can anchor to it.
  */
 export default function ViewCardListCard(props: Props) {
-    const { children, item, onActivate } = props;
+    const { children, item, onActivate, onActivateInNewTab } = props;
     const selection = useViewSelection();
     const hid = getHid(item._hid);
 
@@ -42,14 +47,28 @@ export default function ViewCardListCard(props: Props) {
         if (selection.onEntryClick(hid, e.detail)) {
             return;
         }
+        // Cmd/Ctrl-click opens the first item action in a new tab.
+        if (e.detail === 1 && onActivateInNewTab && isNewTabClick(e)) {
+            onActivateInNewTab();
+            return;
+        }
         // Otherwise a double-click activates the first item action.
-        if (e.detail === 2 && onActivate) {
+        if (e.detail === 2 && onActivate && !isNewTabClick(e)) {
             onActivate();
         }
     };
 
+    const newTabActive = !selectable && !!onActivateInNewTab;
+    const handleAuxClick = (e: React.MouseEvent) => {
+        if (!newTabActive || !isNewTabClick(e)) return;
+        e.stopPropagation();
+        onActivateInNewTab?.();
+    };
+
     return <Card
         onClick={interactive ? handleClick : undefined}
+        onAuxClick={handleAuxClick}
+        onMouseDown={(e) => preventMiddleScroll(e, newTabActive)}
         elevation={isSelected ? 8 : 1}
         sx={{
             position: "relative",

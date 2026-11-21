@@ -1,0 +1,94 @@
+/**
+ * @file Styles of the gallery shell (Gallery.tsx): the sticky toolbar with section links and the
+ * theme / density selects (texts and gaps come from herp-ui's Text and Stack), and the panes holding
+ * the sections — one pane, or a light and a dark
+ * pane side by side (stacked on narrow screens). Each pane paints its own surface and text colour,
+ * so a `data-theme` pane shows its theme even when <html> carries another. Token-only like the kit,
+ * but unlayered: the gallery is a consumer of herp-ui, like apps/web, whose CSS Modules stay
+ * outside the kit's layers.
+ */
+
+/* Toolbar */
+
+.toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--herp-space-1) var(--herp-space-3);
+    min-height: var(--herp-size-toolbar-height);
+    padding: var(--herp-space-1) var(--herp-space-3);
+    border-bottom: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface-paper);
+    color: var(--herp-color-text);
+}
+
+.nav {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: var(--herp-space-0-5) var(--herp-space-2);
+}
+
+.navLink {
+    font-size: var(--herp-text-body-strong-size);
+    line-height: var(--herp-text-body-strong-line-height);
+    font-weight: var(--herp-text-body-strong-weight);
+    color: var(--herp-color-primary-text);
+    text-decoration: none;
+}
+
+.navLink:hover {
+    text-decoration: underline;
+}
+
+.setting {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+}
+
+.select {
+    padding: var(--herp-space-0-5) var(--herp-space-1);
+    border: 1px solid var(--herp-color-border-control);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    color: var(--herp-color-text);
+    font-family: inherit;
+    font-size: var(--herp-text-body-size);
+    line-height: var(--herp-text-body-line-height);
+}
+
+.navLink:focus-visible,
+.select:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Panes */
+
+.split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (width < 960px) {
+    .split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.pane {
+    box-sizing: border-box;
+    padding: var(--herp-space-3);
+    background-color: var(--herp-color-surface);
+    color: var(--herp-color-text);
+}
+
+.section {
+    scroll-margin-top: var(--herp-size-toolbar-height);
+}
+

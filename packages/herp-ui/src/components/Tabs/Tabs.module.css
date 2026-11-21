@@ -1,0 +1,147 @@
+/**
+ * @file Styles of the herp-ui Tabs: a bar with a divider below; each tab 40px high, its label in
+ * bodyStrong, muted until active (then primary text), hover ground; a 2px primary line under the active
+ * tab that slides between tabs. `data-variant`: `scrollable` scrolls sideways with a thin scrollbar,
+ * `fullWidth` shares the width. An icon sits before the label or above it (`data-icon-position`).
+ * Vertical (`data-orientation`): tabs stacked, divider and line on the right. Panels have no padding.
+ */
+@layer herp.components {
+    .root {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .root[data-orientation="vertical"] {
+        flex-direction: row;
+    }
+
+    .list {
+        position: relative;
+        display: flex;
+        flex-shrink: 0;
+        min-width: 0;
+        border-bottom: 1px solid var(--herp-color-divider);
+    }
+
+    .list[data-orientation="vertical"] {
+        flex-direction: column;
+        border-right: 1px solid var(--herp-color-divider);
+        border-bottom: 0;
+    }
+
+    .list[data-variant="scrollable"] {
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+
+    .tab {
+        box-sizing: border-box;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        gap: var(--herp-space-1);
+        min-height: var(--herp-size-control-height-large);
+        margin: 0;
+        padding: 0 var(--herp-space-2);
+        border: 0;
+        background-color: transparent;
+        color: var(--herp-color-text-muted);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .tab[data-icon-position="top"] {
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        padding-top: var(--herp-space-1);
+        padding-bottom: var(--herp-space-1);
+    }
+
+    @media (hover: hover) {
+        .tab:hover:not([data-disabled]) {
+            background-color: var(--herp-color-hover);
+            color: var(--herp-color-text);
+        }
+    }
+
+    .tab[data-active] {
+        color: var(--herp-color-primary-text);
+    }
+
+    @media (hover: hover) {
+        .tab[data-active]:hover {
+            color: var(--herp-color-primary-text);
+        }
+    }
+
+    .tab[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .tab:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .list[data-variant="fullWidth"] .tab {
+        flex: 1;
+    }
+
+    .list[data-orientation="vertical"] .tab {
+        justify-content: flex-start;
+    }
+
+    .icon {
+        display: inline-flex;
+    }
+
+    .indicator {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: var(--active-tab-width);
+        height: 2px;
+        background-color: var(--herp-color-primary);
+        translate: var(--active-tab-left) 0;
+        transition: translate 200ms ease-in-out, width 200ms ease-in-out;
+    }
+
+    .indicator[data-orientation="vertical"] {
+        inset: 0 0 auto auto;
+        width: 2px;
+        height: var(--active-tab-height);
+        translate: 0 var(--active-tab-top);
+        transition: translate 200ms ease-in-out, height 200ms ease-in-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .indicator,
+        .indicator[data-orientation="vertical"] {
+            transition: none;
+        }
+    }
+
+    .panel {
+        min-width: 0;
+        outline: 0;
+    }
+
+    .panel:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .panel[hidden] {
+        display: none;
+    }
+}

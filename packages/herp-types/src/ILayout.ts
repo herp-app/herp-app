@@ -1,5 +1,13 @@
 import type { HerpId, IValues } from "./general.js";
-import type { FieldDesignMode } from "./IFields.js";
+import type { IFieldWidget, LabelPlacement, WidgetLabelPlacement } from "./IFields.js";
+
+/**
+ * @file The layout contracts. A reusable layout is a tree of regions and element blocks (fieldsets,
+ * tabs, wrappers, fixToTop and root-only page areas) plus its optional sidebar rail (`sidebarRail`:
+ * sections beside the page, each a slot). The place that uses a layout maps its slots to fields or
+ * standalone elements, and adds visibility rules. A tab of a tabs element can carry an icon. A tabs
+ * element made in code can mount only its open tab.
+ */
 
 // ── Conditional visibility ────────────────────────────────────────────
 //
@@ -7,7 +15,7 @@ import type { FieldDesignMode } from "./IFields.js";
 // data context: `true` → show, `false` → hide. Visibility is ALWAYS
 // consumer-side (ILayoutConfiguration), never baked into the reusable `ILayout`
 // structure — a filter references a specific entity's fields, so it must not
-// travel with a shared/template layout. See notes/LAYOUT_CONDITIONS_PLAN.md.
+// travel with a shared/template layout.
 
 /** What a condition filter runs against. Default: the placement's own resolved
  *  values (form/content values for the parent doc). */
@@ -43,6 +51,9 @@ export interface IVisibilityGroup {
 export type LayoutGridSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export type LayoutGapSize = "none" | "xs" | "sm" | "md" | "lg" | "xl";
 export type LayoutLayoutMode = "stack" | "grid";
+/** Layout of a slot's placements. Slots additionally accept `inline` (a wrapping
+ *  row); regions keep {@link LayoutLayoutMode}. */
+export type LayoutSlotLayoutMode = LayoutLayoutMode | "inline";
 /** Horizontal alignment of a slot's content within the slot. */
 export type LayoutAlign = "left" | "center" | "right";
 
@@ -59,11 +70,17 @@ export interface ILayoutRegion {
 
 export interface ILayoutSlotData {
     id: string;
-    layout?: LayoutLayoutMode;
+    layout?: LayoutSlotLayoutMode;
     columns?: Array<{ span: LayoutGridSpan }>;
     gap?: LayoutGapSize;
     /** Horizontal alignment of the slot's content. Default: left. */
     align?: LayoutAlign;
+    /** Label-placement proposal for the fields placed in this slot. A placement's
+     *  `labelPlacement` wins; unset falls back to the host default. */
+    labelPlacement?: LabelPlacement;
+    /** Minimum column width in px. When set on a `grid` slot it beats `columns`:
+     *  the grid becomes `repeat(auto-fit, minmax(<px>, 1fr))`. */
+    minColumnWidth?: number;
 }
 
 export interface ILayoutHeadingData {
@@ -79,10 +96,20 @@ export interface ILayoutRegionData extends ILayoutRegion {}
 export interface ILayoutTabsData {
     id: string;
     props: {
+        /** Id of the tab that is open first. Without it (or with an unknown id) the first tab opens. */
         defaultTab?: string;
+        /**
+         * Mount only the open tab, so a closed tab does not keep working (polling, for example).
+         * Off by default: then all tabs stay mounted, and fields in a closed tab still count for
+         * the form (error badges, for example). Only for layouts made in code. The layout schema
+         * has no field for it, so a stored layout never sets it.
+         */
+        onlyActivePanel?: boolean;
         tabs: Array<{
             id: string;
             label: string;
+            /** Icon name (an icon ligature) shown in front of the label. */
+            icon?: string;
             region: ILayoutRegion;
         }>;
     };
@@ -127,6 +154,10 @@ export interface ILayoutFieldsetData {
         iconCollapsed?: string;
         /** Hide the toggle icon (the header label stays clickable). Default: false. */
         hideToggleIcon?: boolean;
+        /** Static icon (name) shown before the label. */
+        icon?: string;
+        /** Static description shown under the label (translated by the renderer). */
+        description?: string;
     };
 }
 
@@ -139,13 +170,42 @@ export interface ILayoutFixToTopData {
 
 /** Visual wrapper of a `wrapper` element — purely for visual grouping (no label
  *  or collapse, unlike a fieldset). */
-export type WrapperVariant = "card" | "paper" | "outlined" | "plain";
+export type WrapperVariant = "card" | "paper" | "outlined" | "plain" | "strip";
 
 export interface ILayoutWrapperData {
     id: string;
     props: {
         /** Visual container. Default: "card". */
         variant?: WrapperVariant;
+        /** The label placement the wrapper proposes to the fields inside it, which they inherit
+         *  unless a slot, placement or widget sets its own. `inherit` (and unset) passes the
+         *  enclosing proposal on; a `strip` proposes `top` when unset. */
+        labelPlacement?: WidgetLabelPlacement;
+        region: ILayoutRegion;
+    };
+}
+
+/** Every page-area kind: the page target a root-level `pageArea` element portals
+ *  its region into (`headerMedia` / `headerMeta` = the page header). The right rail is no page
+ *  area: it is the layout's own {@link ILayoutSidebarRail}. */
+export const PAGE_AREAS = ["headerMedia", "headerMeta"] as const;
+export type PageAreaKind = (typeof PAGE_AREAS)[number];
+
+/**
+ * A page area: a root-level block whose single region renders at a page target
+ * (header media, header meta line) when the host provides one, and inline
+ * in place otherwise (phone, record modal, embedded display, kanban card). At
+ * most one per `area`, and only directly in the layout root (see
+ * `pageAreaViolations` in `herp-types/utils`). Its region holds any elements.
+ */
+export interface ILayoutPageAreaData {
+    id: string;
+    props: {
+        area: PageAreaKind;
+        /** Optional label of the target. */
+        label?: string;
+        /** Optional icon (name) of the target. */
+        icon?: string;
         region: ILayoutRegion;
     };
 }
@@ -160,7 +220,48 @@ export type ILayoutElement =
     | { collapse: ILayoutCollapseData }
     | { fieldset: ILayoutFieldsetData }
     | { wrapper: ILayoutWrapperData }
-    | { fixToTop: ILayoutFixToTopData };
+    | { fixToTop: ILayoutFixToTopData }
+    | { pageArea: ILayoutPageAreaData };
+
+// ── Sidebar rail ──────────────────────────────────────────────────────
+
+/**
+ * One section of a layout's sidebar rail: an accordion entry with a label and an icon. The section
+ * is a slot: its `id` is the slot id the place that uses the layout maps placements to (a timeline,
+ * an embedded app widget, fields, any other slot element), stacked. Its id is unique among the
+ * sections and the slots of the layout tree (see `sidebarRailViolations` in `herp-types/utils`).
+ */
+export interface ILayoutSidebarRailSection {
+    /** Stable id of the section and id of its slot. */
+    id: string;
+    /** Title of the section (translated by the renderer). */
+    label: string;
+    /** Icon (name) before the title and on the collapsed strip. */
+    icon?: string;
+}
+
+/**
+ * The sidebar rail of a layout: the column right of the page (beside the page header, the full
+ * height of the tab) with its sections as an accordion and the record's created / updated lines as
+ * a fixed footer. It is rendered only where the layout is the main layout of a tab, never where the
+ * layout is embedded or referenced. A disabled rail keeps its sections (and the placements mapped
+ * to them), it is only not rendered.
+ */
+export interface ILayoutSidebarRail {
+    /** Whether the rail is rendered. */
+    enabled?: boolean;
+    /** The sections, in order. */
+    sections?: Array<ILayoutSidebarRailSection>;
+}
+
+/** Slot id (and section id) of the activity section every new rail starts with. */
+export const SIDEBAR_RAIL_TIMELINE_SLOT = "timeline";
+
+/** The rail a layout gets when the rail is switched on for the first time: one "Activity" section
+ *  for the record's timeline, so every page starts with the same rail. */
+export function defaultSidebarRail(enabled = true): ILayoutSidebarRail {
+    return { enabled, sections: [{ id: SIDEBAR_RAIL_TIMELINE_SLOT, label: "Activity", icon: "history" }] };
+}
 
 // ── Root document ─────────────────────────────────────────────────────
 export interface ILayout extends IValues {
@@ -170,6 +271,8 @@ export interface ILayout extends IValues {
     label: string;
     template?: boolean;
     root: ILayoutRegion;
+    /** The layout's sidebar rail (see {@link ILayoutSidebarRail}); unset = no rail. */
+    sidebarRail?: ILayoutSidebarRail;
 }
 
 // ── Slot-Mapping (used where a layout is consumed) ───────────────────
@@ -177,10 +280,9 @@ export interface ILayout extends IValues {
 /**
  * A slot placement, encoded as a FieldBlock-style discriminated union:
  * exactly one variant key is set and carries that placement's typed
- * payload. Every placement — including ordinary entity-field placements
- * — goes through this shape so the renderer / save / palette / sidebar
- * paths can drop the legacy hid-prefix dispatch and switch on a single
- * variant key. See notes/STANDALONE_LAYOUT_ELEMENTS.md for the design.
+ * payload. Every placement goes through this shape, ordinary entity-field
+ * placements too. So the renderer, save, palette and sidebar paths switch
+ * on one variant key and not on a hid prefix.
  *
  * Per-variant sub-types are intentionally permissive (optional `wrapper`
  * etc.) so new per-placement decoration fields land as plain additions.
@@ -313,9 +415,8 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
 /**
  * Slot mapping. `element` is the Block-shape discriminated union — exactly
  * one variant key set (`field` / `embeddedLayout` / `text` / `display` /
- * `view`). The legacy hid-string / `{ _hid }` shape was supported during the
- * cut-over but dropped once all ymls finished migration (see
- * notes/STANDALONE_LAYOUT_ELEMENTS.md § Migration plan).
+ * `view`). The old hid-string and `{ _hid }` shapes are no longer supported.
+ * All ymls use the Block shape now.
  *
  * Note: each variant's `*Reference` field can still arrive as a populated
  * object (`{ _hid, label, ... }`) when the API populates references to
@@ -326,18 +427,31 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
  * when `element.field` is set).
  */
 /**
- * The optional per-placement keys (`widget`, `fieldDesign`, `condition`) are sent as `null`
- * by the designers when unset, never omitted: the API's update mode keeps a previous value
- * for an omitted key and pairs array entries by index, so an omitted key would let a moved or
- * reordered placement inherit the widget of whatever sat at its index before. `null` resets.
+ * The optional per-placement keys (`widget`, `displayWidget`, `labelPlacement`,
+ * `condition`) are sent as `null` by the designers when unset, never omitted: the API's update
+ * mode keeps a previous value for an omitted key and pairs array entries by index, so an omitted
+ * key would let a moved or reordered placement inherit the widget of whatever sat at its index
+ * before. `null` resets.
  */
 export interface ILayoutSlotMapping {
+    /**
+     * Stable id of the placement (`Item.<24 hex>`). The API gives one to a placement saved without
+     * it and pairs an update with the previous state by it, a delivery tells the placements of
+     * several parties apart by it. The designers keep it from load to save; a hand-written yml may
+     * leave it out.
+     */
+    _hid?: string;
     slotId: string;
     element: ILayoutSlotElement;
-    widget?: any;
-    /** Per-placement field-design (box) override — wins over the view/display
-     *  `defaultFieldDesign`. Only meaningful for display-rendered fields. */
-    fieldDesign?: FieldDesignMode | null;
+    /** Per-placement widget override: a FieldWidget hid, or the populated widget
+     *  document when the API populates references. */
+    widget?: HerpId | IFieldWidget | null;
+    /** Read widget of this placement: display hosts render `displayWidget ?? widget`,
+     *  form hosts ignore it. Same shapes as `widget`. */
+    displayWidget?: HerpId | IFieldWidget | null;
+    /** Per-placement label-placement proposal — wins over the slot and the host
+     *  `defaultLabelPlacement` (a widget instance or type setting still wins). */
+    labelPlacement?: LabelPlacement | null;
     /** Per-placement one-off visibility gate. Hides this placement when the
      *  filter is false. Lives on the mapping (already consumer-side), so a
      *  single placement can be gated without a named group — and one of several

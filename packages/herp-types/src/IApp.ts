@@ -1,13 +1,17 @@
 import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 import type { IAppMigration } from "./IMigration.js";
 import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
-import type { IAppManifest } from "./IAppManifest.js";
+import type { IAppManifest, IAppManifestIngress, IAppManifestSidecar, IAppManifestVolume } from "./IAppManifest.js";
+import type { IAppSettingsSchema } from "./IAppSettings.js";
 import type { IConfigChange } from "./IConfigChange.js";
 
 /**
- * @file App contracts shared by api, apps and SDK: the endpoint declarations an app registers
- * (tasks, workflow nodes), the app node request/response wire protocol (incl. the idempotency key
- * format), the app record, installation/review data, health and task responses.
+ * @file The app contracts shared by the core and the app SDK. It holds the app record and what
+ * travels with an app: its registration, endpoints (tasks and workflow nodes with their
+ * request/response wire shape), published ports, icon, installation data, the review the core
+ * answers with, health, what the viewer may do with one app (`_can`), and one line of the
+ * container log of an app (`IAppLogLine`). It also holds the sidecars: the consented spec on the
+ * record, and the containers and choices of this installation.
  */
 
 /** The `node` declaration of an app endpoint (AppSchema):
@@ -28,6 +32,10 @@ export interface IAppNodeEndpoint {
     configuration?: ISchema;
     inputs?: ISchema;
     outputs?: ISchema;
+    /** Outputs whose fields a `schema` setting defines: output key → key of
+     *  that `schema` field in `configuration`. The designer then offers the
+     *  configured fields as pills under the output. */
+    outputSchemaFrom?: Record<string, string>;
 }
 
 /**
@@ -50,10 +58,17 @@ export interface IAppNodeRequest {
     jobId: string;
     nodeId: string;
     /** Stable across re-runs of the same node in the same job (reclaim after
-     *  a runner crash) and unique per loop pass — apps deduplicate side
-     *  effects with it. Opaque to apps: `<jobId>:<nodeId>` at top level,
-     *  plus one `:<containerId>.<iteration>` segment per enclosing loop
-     *  (outermost first) inside loop containers. */
+     *  a runner crash) and distinct per pass of a loop container — apps
+     *  deduplicate side effects with it. It names the node run and the pass,
+     *  not the work item: after a reclaim a loop runs again from its first
+     *  pass, and a While loop whose passes pick their item from state earlier
+     *  passes changed can bring a different item under a key already used.
+     *  Opaque to apps: `<jobId>:<nodeId>` at top level, plus one
+     *  `:<containerId>[<pass>]` segment per enclosing loop, outermost first.
+     *  The job's user and tenant travel as the `x-herp-caller` and `x-tenant`
+     *  headers (no tenant for a job without one, e.g. a plain cron trigger:
+     *  it runs in the installation's default tenant) and, for an app granted
+     *  actAsUser, a user token as `x-herp-user-token`. */
     idempotencyKey: string;
     config: Record<string, unknown>;
     inputs: Record<string, unknown>;
@@ -90,6 +105,49 @@ export interface IAppPublishedPort {
     bindAddress?: string;
     /** `tcp` unless stated — follows the ingress declaration. */
     protocol?: 'tcp' | 'udp';
+    /** The sidecar this port belongs to. Absent means the app container itself. */
+    sidecar?: string;
+}
+
+/**
+ * One port that must be reachable from outside, as the ports of an app list it: the ingress of the
+ * app, and the ingress of its sidecars with the name of the sidecar.
+ */
+export interface IAppIngressPort extends IAppManifestIngress {
+    /** The sidecar that asks for it. Absent means the app container itself. */
+    sidecar?: string;
+}
+
+/** One sidecar container this installation runs for an app. */
+export interface IAppSidecarContainer {
+    /** The name of the sidecar in the manifest. */
+    name: string;
+    /** The id docker gave the container. */
+    containerId: string;
+    /** The last state seen. */
+    containerStatus: string;
+}
+
+/**
+ * What the viewer may do with one app, as the single read of an app reports it (`_can`). Each
+ * flag is a registered App right: `settings` opens the app settings, `logs` reads the container
+ * log. An administrator holds both. A page uses it to show only the tabs the viewer can use.
+ */
+export interface IAppCapabilities {
+    settings: boolean;
+    logs: boolean;
+}
+
+/**
+ * One line of the container log of an app, as `GET /api/apps/:id/logs` answers it inside an
+ * `IListResponse`. `time` is the time docker wrote the line, in UTC with nine digits after the
+ * second (`2026-11-15T10:00:00.123456789Z`), so two times compare as strings. It is empty when
+ * docker gave no time. `line` is the text without the time and without the line break.
+ */
+export interface IAppLogLine {
+    stream: 'stdout' | 'stderr';
+    time: string;
+    line: string;
 }
 
 export interface IApp extends IValues {
@@ -103,6 +161,13 @@ export interface IApp extends IValues {
     frontendURI?: string;
     /** The manifest the operator approved at installation. */
     installationChecksum?: string;
+    /** The operator granted the manifest's actAsUser at the last install or update; written only by the core. */
+    actAsUser?: boolean;
+    /**
+     * The operator granted the manifest's public api at the last install or update: the prefix it is
+     * reachable under (`<slug>.cloud.herp.app/<prefix>/…`); written only by the core.
+     */
+    publicApiPrefix?: string;
     /**
      * The manifest of a pending update, armed when the operator asked to see it.
      *
@@ -164,10 +229,31 @@ export interface IApp extends IValues {
      * on the next redeploy.
      */
     publishedPorts?: Array<IAppPublishedPort>;
+    /**
+     * The sidecars the operator agreed to, from the consented package. Written only by install and
+     * update, never by a registration. Redeploy, reconcile and the swap of an update start the
+     * sidecars from here, never from the image.
+     */
+    sidecars?: Array<IAppManifestSidecar>;
+    /** The volumes the operator agreed to, from the consented package, like `sidecars`. */
+    volumes?: Array<IAppManifestVolume>;
+    /**
+     * Which optional sidecars this installation runs, by name. A sidecar without an entry follows
+     * its `enabledByDefault`. A required sidecar always runs. Installation-local.
+     */
+    sidecarsEnabled?: Record<string, boolean>;
+    /** The sidecar containers this installation runs (managed only). Installation-local. */
+    sidecarContainers?: Array<IAppSidecarContainer>;
     /** Runtime-assigned container id the core steers for start/stop/restart (managed only). */
     containerId?: string;
     /** Last observed container lifecycle state (managed only). */
     containerStatus?: string;
+    /**
+     * The settings this app declares: the schema only, the values are kept in the app's settings
+     * document. Written by the core from the package's manifest at install, update and redeploy,
+     * and replaced as a whole.
+     */
+    settingsSchema?: IAppSettingsSchema;
     endpoints?: {
         task?: IAppTask;
         node?: IAppNodeEndpoint;
@@ -220,6 +306,11 @@ export interface IAppInstallationData {
         }
     >,
     permissions?: Array<Omit<IPermission, "_hid">>;
+    /**
+     * The manifest's userRolePermissions, inside the consented payload; present only when it has
+     * some. The first install adds them to the default user role.
+     */
+    userRolePermissions?: Array<Omit<IPermission, "_hid">>;
     /** Ensure migrations the app ships; the core applies them via MigrationService at install. */
     migrations?: Array<IAppMigration>;
     /**
@@ -229,6 +320,14 @@ export interface IAppInstallationData {
      * core picks the range it needs, exactly as it does with the migrations.
      */
     releases?: Array<IAppRelease>;
+    /** The manifest's actAsUser, inside the consented payload; present only when true. */
+    actAsUser?: boolean;
+    /** The manifest's public api request, inside the consented payload; present only when asked for. */
+    publicApi?: IAppPublicApi;
+    /** The manifest's sidecars, inside the consented payload; present only when it has some. */
+    sidecars?: Array<IAppManifestSidecar>;
+    /** The manifest's volumes, inside the consented payload; present only when it has some. */
+    volumes?: Array<IAppManifestVolume>;
     /**
      * What the app says it is, as its manifest states it.
      *
@@ -252,7 +351,7 @@ export interface IAppInstallationData {
  * asked about one step of it.
  */
 export interface IAppReviewData extends Omit<IAppInstallationData, "releases"> {
-    /** Notes for the versions this step covers, newest first. Empty when the app ships none. */
+    /** Notes for the versions an update covers, newest first. Empty on an install, and when the app ships none. */
     releaseNotes?: Array<IParsedAppRelease>;
     /** The package-shipped images those notes reference — only the ones this step's notes use. */
     releaseImages?: Array<IAppReleaseImage>;
@@ -314,4 +413,12 @@ export interface IAppTask {
     confirmDialogTitle?: string;
     confirmDialogText?: string;
     confirmDialogButtonText?: string;
+}
+
+/**
+ * An app's public api through herp Cloud: `<slug>.cloud.herp.app/<prefix>/<path>` reaches the app's
+ * `/apps/<app>/api/<path>`. The prefix follows `isCloudAppPrefix` (herp-types/cloud).
+ */
+export interface IAppPublicApi {
+    prefix: string;
 }

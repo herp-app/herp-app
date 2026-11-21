@@ -1,0 +1,9 @@
+_hid: Field__boolean.6adbdc46dc37e4678eaf7dc3
+type: field
+fieldType: boolean
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxActive
+label: Active
+optional: false
+defaultValue: true
+description: An inactive mailbox sends and receives nothing

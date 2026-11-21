@@ -1,16 +1,29 @@
-import type { IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
+import type { ISchema, IValues, LabelPlacement, LayoutField } from "herp-types";
 import { useEffect, type ReactNode } from "react";
 import { DisplayProvider } from "./DisplayContext"
 import DisplayFieldsLayer from "./DisplayFieldsLayer"
 import { DataContextProvider, useDataContextClear, useDataContextSet } from "../../app/dataContext/DataContext";
+import { FieldPresentationBoundary } from "../fields/fieldPresentation";
+import { READ_PRESENTATION_DATA } from "../../app/dataContext/presentationContext";
+
+/**
+ * @file `Display`: a display host. It renders a record through its Display configuration in a
+ * data-context scope of its own (holding the record as `contentValues` while mounted, and
+ * `presentation: read` from the first render on), and opens the presentation boundary of its fields
+ * with the host default (label placement). It may hide the record's empty fields
+ * (`hideEmptyFields`).
+ */
 
 type Props = {
     schema: ISchema;
     layouts?: LayoutField;
     values?: IValues;
-    /** Display-level cascade defaults (e.g. `fieldDesign`) forwarded to every
-     *  field via DisplayFieldsLayer → FieldDisplay. */
-    display?: IFieldsDisplayDefaultConfiguration;
+    /** Host default label placement (`defaultLabelPlacement`). Unset: no host
+     *  proposal (the system default applies unless a slot or placement proposes). */
+    defaultLabelPlacement?: LabelPlacement;
+    /** Hide the record's empty fields (the display's `hideEmptyFields`; only the display page passes
+     *  it). The viewer can show them again with the per-person show-empty switch. */
+    hideEmptyFields?: boolean;
     /** Code-only slot overrides (already resolved to nodes for this record) —
      *  render a host component into a named layout slot. */
     slotOverrides?: Record<string, ReactNode>;
@@ -37,13 +50,17 @@ type Props = {
  *      is the intuitive resolution.
  */
 export default function Display(props: Props) {
-    const { schema, layouts, values, display, slotOverrides } = props;
+    const { schema, layouts, values, defaultLabelPlacement, hideEmptyFields, slotOverrides } = props;
     if (!values) return null;
     return (
-        <DataContextProvider contextName="display">
+        // `presentation: read` is the provider's initial data — seeded synchronously, so a layout
+        // condition on `ctx_presentation` never sees an outer form's mode on the first render.
+        <DataContextProvider contextName="display" initialData={READ_PRESENTATION_DATA}>
             <DisplayPublishContext schema={schema} values={values} />
             <DisplayProvider schema={schema} values={values} layouts={layouts}>
-                <DisplayFieldsLayer schema={schema} values={values} layouts={layouts} display={display} slotOverrides={slotOverrides} />
+                <FieldPresentationBoundary labelPlacement={defaultLabelPlacement}>
+                    <DisplayFieldsLayer schema={schema} values={values} layouts={layouts} slotOverrides={slotOverrides} hideEmptyFields={hideEmptyFields} />
+                </FieldPresentationBoundary>
             </DisplayProvider>
         </DataContextProvider>
     );
@@ -55,13 +72,14 @@ export default function Display(props: Props) {
 function DisplayPublishContext({ schema, values }: { schema: ISchema; values: IValues }) {
     const [setContext] = useDataContextSet("contentValues");
     const clearContext = useDataContextClear("contentValues");
+    // Set again whenever the record changes (a live update of a timeline entry, a refetch).
     useEffect(() => {
         setContext(values, schema);
-        // Microtask-defer the clear — see the longer note in earlier
-        // iterations of this file. Synchronous atom-writes during the
-        // unmount commit raced with MUI portal cleanup in surrounding
-        // subtrees.
-        return () => { queueMicrotask(clearContext); };
-    }, [values, schema]);
+    }, [values, schema, setContext]);
+    // Cleared on unmount only. The clear is deferred to a microtask: synchronous atom writes
+    // during the unmount commit raced with MUI portal cleanup in surrounding subtrees. In the
+    // same effect as the set, that deferred clear ran after the next set and left the display
+    // without its record after every change of its values.
+    useEffect(() => () => { queueMicrotask(clearContext); }, [clearContext]);
     return null;
 }

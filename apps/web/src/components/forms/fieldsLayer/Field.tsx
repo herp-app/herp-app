@@ -1,15 +1,15 @@
-import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
+import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldWidget, IFormFieldState, IFormState, ISchema, WidgetLabelPlacement } from "herp-types";
 import { FormValidationModes } from "herp-types";
+import { resolveLabelPlacement } from "herp-types/utils";
 import type { IFormOverrides } from "../FormInterfaces";
 import React, { useCallback, useContext, useMemo } from "react";
 import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";
-import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
-import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
-import { getAppInputWidget } from "../../fields/appWidgets/AppWidgetInput";
+import { getHid, isOfType } from "../../../utils/helper";
+import fieldInputWidgets from "../../fields/inputWidgets";
 import { useEffect } from "react";
 import { useSetAtom } from "jotai";
 import { addPathAtom } from "../../layout/LayoutFormInfoContext";
-import FieldReferenceUser from "../../fields/inputWidgets/reference/FieldReferenceUser";
+import { inputWidgetFor } from "./inputWidgetFor";
 import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
 import { Box } from "@mui/material";
 import DataInputWrapper from "./DataInputWrapper";
@@ -18,9 +18,24 @@ import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../../
 import resolveDataInputScope from "../../fields/dataInputField/resolveDataInputScope";
 import { isFieldInputDisabled } from "../../fields/FieldUtils";
 import { FieldReadOnlyContext } from "./FieldReadOnlyContext";
+import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "../../fields/fieldPresentation";
+import { FieldLabelRow } from "../../fields/FieldLabelRow";
+import { useT } from "../../translation/Translation";
+
+/**
+ * @file A form field: reads the field state from the form, picks the input widget (placement
+ * override, field default, field-type default, multiple/user special cases, app widget types, path
+ * overrides), wraps it for data input when needed, and places its label — on top (the widget's own
+ * label) or in a left label column (`FieldLabelRow`, the widget hides its own label), resolved like
+ * display fields: instance setting > widget type default (static on the component) > container
+ * proposal > system default. In a `strip` wrapper the inputs are compact (the wrapper draws the
+ * cells). Components without the static cannot hide their
+ * own label and always keep `top`, even against an instance setting. Inside a designer it shows
+ * unsaved field and widget edits live.
+ */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
+type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean; labelPlacement?: WidgetLabelPlacement };
 
 type Props = {
     fieldName: string;
@@ -78,7 +93,7 @@ type PropsRenderer = {
         },
         [fieldState.schemaPath, props.field, schema],
     );
-    // P4 (Live-Overlay): when this Field is being rendered inside a designer
+    // When this Field is rendered inside a designer
     // (FormDesigner / DisplayDesigner / FieldEdit preview), `useResolvedField`
     // overlays the embedded shape with any pending `field:update` from
     // DesignerSave's change-set. Outside a designer there's no DesignerSave
@@ -117,6 +132,9 @@ type PropsRenderer = {
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const formActions = useFormActions();
     const addPath = useSetAtom(addPathAtom);
+    // Presentation cascade (read before the defensive early return below).
+    const { labelProposal } = useFieldPresentation();
+    const t = useT();
     // Pull the live widget too — config edits via WidgetConfigurator push an
     // `inputWidget:update`, and we want them visible in the canvas preview
     // without a save round-trip.
@@ -196,45 +214,11 @@ type PropsRenderer = {
         return null;
     }
 
-    // Load the default widget
-    let InputWidgetComponent: FieldWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
-    const widgetPrefix = "Field";
-    const fieldType = capitalizeFirstLetter(field.fieldType);
-
-    // load the default widget of the field type
-    if (fieldInputWidgets.hasOwnProperty(widgetPrefix + fieldType + "Default")) {
-        InputWidgetComponent = fieldInputWidgets[widgetPrefix + fieldType + "Default"];
-    }
-
-    // Special Case: Reference Field references to user => switch default widget
-    if (isOfType<IFieldReference>(field, "fieldType", "reference")) {
-        if (field.reference.type === "Content__system__users") {
-            InputWidgetComponent = FieldReferenceUser;
-        }
-    }
-    
-    if (effectiveWidget && effectiveWidget.widgetType) {
-        // A hid the static registry does not know is an app-provided widget type (or a stale
-        // hid): the app wrapper loads the bundle, or falls back to the default widget.
-        const widgetTypeHid = getHid(effectiveWidget.widgetType);
-        InputWidgetComponent = getInputWidgetById(widgetTypeHid) ?? getAppInputWidget(widgetTypeHid);
-    }
-
-    // If field is a mutliple field try to find a multiple field input widget based on the items fieldType
-    if (isOfType<IFieldMultiple>(field, "items") && field.fieldType === "multiple" && typeof field.items === "object" && !field.items.defaultInputWidget) {
-        const itemFieldType = capitalizeFirstLetter(field.items.fieldType);
-
-        if (fieldInputWidgets.hasOwnProperty(widgetPrefix + fieldType + itemFieldType + "Default")) {
-            InputWidgetComponent = fieldInputWidgets[widgetPrefix + fieldType + itemFieldType + "Default"];
-        }
-
-        // Special Case: Reference Field references to user => switch default widget
-        if (isOfType<IFieldReference>(field.items, "fieldType", "reference")) {
-            if (field.items.reference.type === "Content__system__users") {
-                InputWidgetComponent = FieldReferenceUser;
-            }
-        }
-    }
+    // The widget of the field: its type's default, a list's by its items' type, or the configured one.
+    let InputWidgetComponent: FieldWidgetComponent = inputWidgetFor(
+        field,
+        effectiveWidget && effectiveWidget.widgetType ? getHid(effectiveWidget.widgetType) : undefined,
+    );
 
     // Custom component override by field path
     if (overrides?.componentByPath) {
@@ -326,18 +310,35 @@ type PropsRenderer = {
 
     const useWrapper = dataInputEnabled && !InputWidgetComponent.hasDataInput;
 
+    // Label placement: an input component without the static cannot hide its own label, so it
+    // keeps `top` whatever its instance setting says (else the label would show twice).
+    const labelPlacement = InputWidgetComponent.labelPlacement === undefined
+        ? "top"
+        : resolveLabelPlacement({
+            instance: toLabelPlacement(effectiveWidget?.configuration?.labelPlacement),
+            type: InputWidgetComponent.labelPlacement,
+            proposal: labelProposal,
+        });
+    const externalLabel = labelPlacement === "left";
+
     // `data-field-path` marks the rendered field for tools that let the user point at a field
     // (an app widget's pick mode): the path is unique per instance, the field hid is not.
     // The fields a read-only container holds are read-only too.
     const subtreeReadOnly = isFieldInputDisabled(field, fieldFormConfiguration);
 
+    const body = useWrapper
+        ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope} dynamicContent={dynamicContent}>
+            {inputWidget}
+        </DataInputWrapper>
+        : inputWidget;
+
+    // Nested fields (document/multiple items) never inherit this field's label placement.
     return <FieldReadOnlyContext.Provider value={subtreeReadOnly}><Box data-field-path={path.join(".")}>
-        {useWrapper
-            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope} dynamicContent={dynamicContent}>
-                {inputWidget}
-            </DataInputWrapper>
-            : inputWidget
-        }
+        <FieldPresentationScope labelPlacement={labelPlacement} externalLabel={externalLabel}>
+            {externalLabel
+                ? <FieldLabelRow mode="edit" label={t(field.label)} required={!field.optional} htmlFor={getHid(field._hid)}>{body}</FieldLabelRow>
+                : body}
+        </FieldPresentationScope>
         {debugging}
     </Box></FieldReadOnlyContext.Provider>
 })

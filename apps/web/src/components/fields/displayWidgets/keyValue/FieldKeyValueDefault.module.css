@@ -1,0 +1,20 @@
+/**
+ * @file Styles of the FieldKeyValueDefault display widget: the definition list as a two-column grid
+ * (key column as wide as its longest key, value column takes the rest); long values wrap anywhere.
+ */
+
+.rows {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--herp-space-0-5) var(--herp-space-2);
+    margin: 0;
+}
+
+/* One key/value pair: its cells sit directly in the grid. */
+.row {
+    display: contents;
+}
+
+.value {
+    overflow-wrap: anywhere;
+}

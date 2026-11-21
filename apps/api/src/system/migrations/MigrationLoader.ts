@@ -67,7 +67,7 @@ class MigrationLoader {
         }
 
         for (const entry of entries) {
-            if (!entry.isDirectory()) continue;
+            if (!entry.isDirectory()) { continue; }
 
             const fullPath = Path.join(dirPath, entry.name);
 
@@ -174,7 +174,7 @@ class MigrationLoader {
     private _sortMigrations(migrations: IMigration[]): IMigration[] {
         // First pass: simple sort by bundle + sequence
         const sorted = [...migrations].sort((a, b) => {
-            if (a.bundle !== b.bundle) return a.bundle.localeCompare(b.bundle);
+            if (a.bundle !== b.bundle) { return a.bundle.localeCompare(b.bundle); }
             return a.sequence - b.sequence;
         });
 

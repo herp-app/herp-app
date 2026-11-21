@@ -11,6 +11,14 @@ import FilterService from "../filters/FilterService.js";
 import BundleSchema from "./BundleSchema.js";
 import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
 import FieldService from "../fields/FieldService.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file BundleService: loads the bundles of the configuration (a later document of the same name
+ * wins, a document without a hid gets one), answers them by name, by hid and by a filtered list, and
+ * creates and updates them. Bundle is a registered config type, so SchemaService answers it only once
+ * the registry has loaded its schema classes.
+ */
 
 // @ts-ignore
 BundleService.getInstance = jest.fn().mockImplementation(() => { return new BundleService(); });
@@ -43,6 +51,7 @@ describe("Bundle App Tests", () => {
         configurationServiceMock.mockResolvedValue([]);
         configurationDAOMock.mockResolvedValue(undefined);
         await FieldService.getInstance().init();
+        await ConfigTypeRegistry.getInstance().loadRuntime();
     });
 
     beforeEach(() => {
@@ -123,7 +132,7 @@ describe("Bundle App Tests", () => {
         ];
         configurationServiceMock.mockImplementationOnce(async () => ([
             ...bundles,
-           ...newBundles,
+            ...newBundles,
         ]));
 
         const bundleService = BundleService.getInstance();

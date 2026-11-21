@@ -1,10 +1,21 @@
 import type * as Https from 'node:https';
 import { io } from 'socket.io-client';
+import WebSocket from 'ws';
 import type { ManagerOptions, Socket, SocketOptions } from 'socket.io-client';
 import type { CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectTunnel, SystemLogVariant } from 'herp-types';
-import { CLOUD_PROTOCOL_VERSION, CLOUD_RELAY_ROUTES, CLOUD_SOCKET_EVENTS, CLOUD_TUNNEL_LIMITS, CLOUD_TUNNEL_TIMING } from 'herp-types/cloud';
+import {
+    CLOUD_PROTOCOL_VERSION,
+    CLOUD_RELAY_ROUTES,
+    CLOUD_SOCKET_EVENTS,
+    CLOUD_TRANSFER_CHUNK_BYTES,
+    CLOUD_TUNNEL_LIMITS,
+    CLOUD_TUNNEL_TIMING,
+    cloudTransferPath,
+    isCloudTransferId,
+} from 'herp-types/cloud';
 import type {
     CloudSocketNoticeCode,
+    CloudTransferOpenAnswer,
     ICloudHeartbeat,
     ICloudInstanceEvents,
     ICloudRelayEvents,
@@ -32,7 +43,7 @@ import { cloudTunnelSocketParser } from './socketParser.js';
 /**
  * @file The tunnel: the core's one outbound socket.io connection to herp Cloud's relay. It dials out
  * (nothing listens on the installation's side), hands each incoming envelope to the envelope handler
- * and acks its answer, keeps the connection alive with heartbeats, follows the relay's notices
+ * and acks its answer, hands each transfer over with a way to dial its own socket to the relay, keeps the connection alive with heartbeats, follows the relay's notices
  * (wait, stop, move to a new relay before the old one goes) and dials again with backoff after a
  * loss. Its neighbours: reconnectPolicy (when to dial again), requestRate (cut off a flooding relay),
  * socketParser (one binary attachment per packet) and debugLogging (no dial while socket logging
@@ -105,6 +116,11 @@ interface IClosableWebSocket {
 /** What answers the envelopes: `CloudEnvelopeHandler`. */
 export interface ICloudTunnelEnvelopes {
     handle(raw: unknown, ack: (response: ICloudResponse) => void): Promise<void>;
+    /**
+     * Handles one transfer; `dial` opens its socket to the relay. With it, the handshake announces
+     * the capability `transfer`; without it, the relay sends no transfers.
+     */
+    handleTransfer?(raw: unknown, ack: (answer: CloudTransferOpenAnswer) => void, dial: (id: string) => Promise<WebSocket>): Promise<void>;
     /** Envelopes whose route has not finished; the heartbeat and the status report it. */
     readonly inFlight: number;
 }
@@ -251,7 +267,7 @@ export function relaySocketOptions(relayUrl: string, auth: (callback: (data: ICl
 }
 
 /**
- * The tunnel: one outbound socket.io connection to herp Cloud's relay (plan §8.1, §10.3), over which
+ * The tunnel: one outbound socket.io connection to herp Cloud's relay, over which
  * the relay hands the core its envelopes and the core answers them. Nothing listens on the
  * installation's side; the core dials out, and keeps dialing.
  *
@@ -346,7 +362,8 @@ class CloudTunnelService {
         return this._mode === 'running';
     }
 
-    public status(): ICloudConnectTunnel {
+    /** The tunnel's own state; the operator's switch (`enabled`) is added by CloudConnectService. */
+    public status(): Omit<ICloudConnectTunnel, 'enabled'> {
         return {
             state: this._state,
             since: new Date(this._since).toISOString(),
@@ -550,7 +567,7 @@ class CloudTunnelService {
                 return;
             }
             entry.iat = iat;
-            const auth: ICloudSocketAuth = { token, protocol: CLOUD_PROTOCOL_VERSION };
+            const auth: ICloudSocketAuth = { token, protocol: CLOUD_PROTOCOL_VERSION, ...(this._envelopes.handleTransfer ? { capabilities: ['transfer'] } : {}) };
             callback(auth);
         }));
         entry = { socket, handshake: this._policy.noteHandshake(), unanswered: 0, rate: new CloudRequestRate(this._requestRate, this._now), retiring: false, closed: false, timers: {} };
@@ -572,6 +589,7 @@ class CloudTunnelService {
         });
         // The relay's envelope is not trusted here: the handler parses it from scratch.
         socket.on(CLOUD_SOCKET_EVENTS.request, (request: ICloudRequest, ack: (response: ICloudResponse) => void) => this._onRequest(entry, request, ack));
+        socket.on(CLOUD_SOCKET_EVENTS.transfer, (open: unknown, ack: (answer: CloudTransferOpenAnswer) => void) => this._onTransfer(entry, open, ack, credentials));
         this._settle();
     }
 
@@ -739,6 +757,55 @@ class CloudTunnelService {
             if (entry.retiring && this._current?.connectedAt !== undefined) {
                 this._retireWhenIdle(entry);
             }
+        });
+    }
+
+    /**
+     * Hands a transfer to the handler with a dial for its socket. A transfer counts toward the rate
+     * of the socket's requests like an envelope; without a handler or an ack nobody answers, and the
+     * relay times the transfer out itself.
+     */
+    private _onTransfer(entry: ITunnelSocket, open: unknown, ack: (answer: CloudTransferOpenAnswer) => void, credentials: ITunnelCredentials): void {
+        const transfers = this._envelopes;
+        if (entry.closed || typeof ack !== 'function' || !transfers.handleTransfer) {
+            return;
+        }
+        if (!entry.rate.note()) {
+            this._cutOff(entry, `The relay sent more than ${this._requestRate.maxRequests} requests within ${seconds(this._requestRate.windowMs)}, far more than this core serves.`);
+            return;
+        }
+        void transfers.handleTransfer(open, (answer) => {
+            if (!entry.closed) {
+                ack(answer);
+            }
+        }, (id) => this._dialTransfer(credentials, id));
+    }
+
+    /**
+     * Opens the socket of one accepted transfer: `<relay>/transfer/<id>`, signed with a fresh
+     * instance token (`aud: relay`) as `Authorization: Bearer`, over TLS with the tunnel's checks.
+     */
+    private _dialTransfer(credentials: ITunnelCredentials, id: string): Promise<WebSocket> {
+        if (!isCloudTransferId(id)) {
+            return Promise.reject(new Error('The transfer id is not 22 base64url characters.'));
+        }
+        const token = mintInstanceToken({ signer: credentials.signer, audience: 'relay', issuedAt: this._clock.nowSeconds('relay'), version: credentials.version, fingerprint: credentials.fingerprint });
+        const secure = /^(wss|https):/i.test(this._relayUrl);
+        const socket = new WebSocket(`${this._relayUrl}${cloudTransferPath(id)}`, {
+            headers: { authorization: `Bearer ${token}` },
+            perMessageDeflate: false,
+            // A frame holds a body chunk or a head, whichever is larger.
+            maxPayload: Math.max(CLOUD_TRANSFER_CHUNK_BYTES, CLOUD_TUNNEL_LIMITS.maxJsonPartBytes),
+            handshakeTimeout: this._timing.connectTimeoutMs,
+            ...(secure ? { ...cloudTlsOptions(), agent: (this._agent ??= createCloudHttpsAgent()) } : {}),
+        });
+        return new Promise((resolve, reject) => {
+            socket.once('open', () => resolve(socket));
+            socket.once('unexpected-response', (_request, response) => {
+                socket.terminate();
+                reject(new Error(`The relay refused the transfer socket with ${response.statusCode}.`));
+            });
+            socket.once('error', reject);
         });
     }
 

@@ -1,4 +1,4 @@
-import type { ISchema, IValues } from "herp-types";
+import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
 import { useCallback, useMemo, useState } from "react";
 import {
     Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, List, ListItemButton,
@@ -18,6 +18,11 @@ import { useSystemLogMessage } from "../../../components/systemLogMessages/Syste
 import { clientMessage } from "../../../components/systemLogMessages/utils";
 import VocabularyTerms from "./VocabularyTerms";
 
+/**
+ * @file Administration > Vocabularies: lists the vocabularies, creates new ones and opens the
+ * curating surface of the selected one.
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 const CREATE_FORM_HID = "Form.6a87db516f5ca53cb03edc99";
 /** `FieldStringMachineName` — derives the machine name from the label field. */
@@ -27,7 +32,7 @@ export interface IVocabularySummary {
     hid: string;
     name: string;
     label: string;
-    terms: Record<string, { label?: string; active?: boolean }>;
+    terms: Record<string, IVocabularyTerm>;
 }
 
 /**
@@ -67,8 +72,8 @@ const createSchema: ISchema = {
  * vocabulary`.
  *
  * Curating is deliberately separate from using: everyone with
- * `vocabulary:extend` adds a term while entering data, but relabelling and
- * retiring terms happens here, under `vocabulary:manage`. Terms are never
+ * `vocabulary:extend` adds a term while entering data, but relabelling,
+ * colouring and retiring terms happens here, under `vocabulary:manage`. Terms are never
  * deleted, only deactivated: records store the term's key, and deleting one
  * would leave them pointing at nothing.
  */

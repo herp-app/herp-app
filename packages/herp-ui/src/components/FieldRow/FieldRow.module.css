@@ -1,0 +1,98 @@
+/**
+ * @file Styles of the herp-ui FieldRow: the root is a size container, so the row can react to its own
+ * width. A left row is a grid of label 2/5 and value 3/5, at least 32px high, with a divider just
+ * above its top edge (outside its box, so a SectionCard cuts it for its first row); label and value
+ * share the first baseline, so beside a long text, an address or a list the label stays on the first
+ * line (designer, 2026-11-17);
+ * below 320px, and with `data-placement="top"`, the label sits above the value. In edit mode the row
+ * has no divider (the inputs frame themselves), aligns at the top and a left label sits on the first
+ * text line of a standard control. Label in the label style and muted, value in the body style; the
+ * required mark in the error colour.
+ */
+@layer herp.components {
+    .root {
+        container-type: inline-size;
+        min-width: 0;
+        margin: 0;
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+    }
+
+    /* The divider sits just outside the top edge, so a SectionCard can cut it for its first row. */
+    .root[data-divider] {
+        position: relative;
+    }
+
+    .root[data-divider]::before {
+        position: absolute;
+        inset: calc(-1 * var(--herp-size-hairline)) 0 auto;
+        height: var(--herp-size-hairline);
+        background-color: var(--herp-color-divider);
+        content: "";
+    }
+
+    .row {
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: baseline;
+        gap: var(--herp-space-1-5);
+        min-height: var(--herp-size-row);
+        padding: var(--herp-space-0-5) 0;
+    }
+
+    .root[data-placement="top"] .row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--herp-space-0-5);
+    }
+
+    @container (width < 320px) {
+        .row {
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--herp-space-0-5);
+        }
+    }
+
+    .label {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+    }
+
+    /* Edit mode: no dividers (the inputs frame themselves), top-aligned, the label centred on the
+       first line of a standard control. */
+    .root[data-mode="edit"][data-divider]::before {
+        content: none;
+    }
+
+    .root[data-mode="edit"] .row {
+        align-items: start;
+    }
+
+    .root[data-mode="edit"][data-placement="left"] .label {
+        padding-top: calc((var(--herp-size-control-height) - var(--herp-text-body-line-height)) / 2);
+    }
+
+    @container (width < 320px) {
+        .root[data-mode="edit"][data-placement="left"] .label {
+            padding-top: 0;
+        }
+    }
+
+    .required {
+        color: var(--herp-color-error-text);
+    }
+
+    .value {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+    }
+}

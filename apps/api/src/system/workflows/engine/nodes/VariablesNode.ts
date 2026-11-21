@@ -2,8 +2,10 @@ import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.
 import { WorkflowNodeType } from "../NodeType.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
+/** @file The Variables workflow node: writes its inputs into the job's `vars` area. */
+
 /** Writes its resolved inputs into the mutable `vars.*` area — the only way
- *  workflow state is mutated (node outputs are immutable, plan decision #2). */
+ *  workflow state is mutated (node outputs are immutable). */
 export class VariablesNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
         id: WORKFLOW_NODE_TYPES.variables,

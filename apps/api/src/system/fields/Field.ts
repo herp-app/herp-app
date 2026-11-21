@@ -12,7 +12,8 @@ import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemF
 /**
  * @file The abstract base of every field type: the configuration all fields share (bundle, name,
  * label, optional/protected/forbidden/sensitive, default widgets, unique/index, expressions), its Joi
- * schema, and the field's path inside its schema.
+ * schema, and the field's path inside its schema. A field also says which validated value counts as
+ * no value (`isEmptyValue`), so the required check of a build works for every field type.
  */
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
@@ -110,7 +111,7 @@ export default abstract class Field extends BaseCollection {
             allowed: Joi.array().items(Joi.string()).required(),
         }).optional().label("Expressions"),
     })
-    .id('Field');
+        .id('Field');
 
     static schema: SchemaBase;
 
@@ -147,6 +148,23 @@ export default abstract class Field extends BaseCollection {
 
     public get path() {
         return this._path;
+    }
+
+    /**
+     * Whether the field makes its own value when none is given (a hid, a serial, a counter), as
+     * opposed to filling in a configured default. A build without defaults still lets it.
+     */
+    public get generatesValue(): boolean {
+        return false;
+    }
+
+    /**
+     * Whether a validated value counts as no value. The required check of a build reads it. Most
+     * fields have no value when it is undefined. A field type that gives back an empty value of its
+     * own (a keyValue gives `{}`) says so here.
+     */
+    public isEmptyValue(value: unknown): boolean {
+        return value === undefined;
     }
 
     public get protected() {
@@ -212,7 +230,7 @@ export default abstract class Field extends BaseCollection {
      * @return {*}  {unknown}
      * @memberof Field
      */
-    abstract validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown;
+    abstract validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown;
 
     /**
      * returns the definition of the field. A definition is a object containing all settings of the field. The definition can be loaded by a schema.

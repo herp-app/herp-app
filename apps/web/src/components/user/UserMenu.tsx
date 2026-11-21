@@ -1,11 +1,9 @@
 import React from "react";
-import { Menu, MenuItem, IconButton, Switch } from "@mui/material";
+import { Divider, Icon, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuSwitchItem, Tooltip } from "herp-ui";
 import Logout from "./Logout";
-import AccountCircle from '@mui/icons-material/AccountCircle';
-import T from "../../components/translation/Translation";
+import T, { useT } from "../../components/translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { userAtom } from "./UserContext";
-import NotificationBell from "../notifications/NotificationBell";
 import UserAvatar from "./UserAvatar";
 import ConnectPhoneDialog from "./ConnectPhoneDialog";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
@@ -15,19 +13,24 @@ import {
     markBrowserNotificationsPrompted,
     requestBrowserNotificationPermission,
 } from "../notifications/browserNotifications";
+import { setColorModePreference, useThemeDetector } from "../../utils/useThemeDetector";
 
 /**
- * @file The user menu in the app bar: account, connect phone, logs and logout.
+ * @file The user menu in the app bar on herp-ui (IconButton, Tooltip, Menu): account, connect phone,
+ * logs, the dark mode and browser notifications switches (MenuSwitchItem: the row toggles, the menu
+ * stays open) and sign out. Dark mode is the person's own choice, kept per browser (useThemeDetector). The inbox (tasks and notifications) sits before it, in the app bar.
  */
 
 const UserMenu = () => {
+    const t = useT();
     const user = useAtomValue(userAtom);
-    const [anchorEl, setAnchorEl] = React.useState(null);
+    const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
     const isMenuOpen = Boolean(anchorEl);
     const [connectPhoneOpen, setConnectPhoneOpen] = React.useState(false);
     const { goCustom } = useTabNavigate();
     const browserEnabled = useAtomValue(browserNotificationsEnabledAtom);
     const setBrowserEnabled = useSetAtom(browserNotificationsEnabledAtom);
+    const darkMode = useThemeDetector();
 
     // Toggle native OS notifications. Enabling requests permission (this click is
     // the required user gesture); also marks the one-time prompt as answered.
@@ -60,44 +63,64 @@ const UserMenu = () => {
         setAnchorEl(null);
     }
 
-    function handleProfileMenuOpen(event: any) {
+    function handleProfileMenuOpen(event: React.MouseEvent<HTMLElement>) {
         setAnchorEl(event.currentTarget);
     }
 
 
     const renderMenu = (
-        <Menu
-          anchorEl={anchorEl}
-          anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-          open={isMenuOpen}
-          onClose={handleMenuClose}
-        >
-          <MenuItem onClick={openProfile}><T>My account</T> ({user.realName}) </MenuItem>
-          <MenuItem onClick={openConnectPhone}><T>Connect phone</T></MenuItem>
-          <MenuItem onClick={openLogs}><T>Logs</T></MenuItem>
+        <Menu open={isMenuOpen} anchorEl={anchorEl} onClose={handleMenuClose} placement="bottom-end" aria-label={t("Account")}>
+          <MenuItem onClick={openProfile}>
+            <ListItemIcon><Icon name="person_outline" size="md" /></ListItemIcon>
+            <ListItemText primary={t("My account")} secondary={user.realName} />
+          </MenuItem>
+          <MenuItem onClick={openConnectPhone}>
+            <ListItemIcon><Icon name="smartphone" size="md" /></ListItemIcon>
+            <ListItemText><T>Connect phone</T></ListItemText>
+          </MenuItem>
+          <MenuItem onClick={openLogs}>
+            <ListItemIcon><Icon name="receipt_long" size="md" /></ListItemIcon>
+            <ListItemText><T>Logs</T></ListItemText>
+          </MenuItem>
+          <MenuSwitchItem checked={darkMode} onCheckedChange={(on) => setColorModePreference(on ? "dark" : "light")}>
+            <ListItemIcon><Icon name="dark_mode" size="md" /></ListItemIcon>
+            <ListItemText><T>Dark mode</T></ListItemText>
+          </MenuSwitchItem>
           {browserNotificationsSupported() && (
-            <MenuItem onClick={toggleBrowserNotifications}>
-              <T>Browser notifications</T>
-              <Switch edge="end" checked={browserEnabled} sx={{ ml: "auto" }} />
-            </MenuItem>
+            <MenuSwitchItem checked={browserEnabled} onCheckedChange={() => { void toggleBrowserNotifications(); }}>
+              <ListItemIcon><Icon name="notifications_active" size="md" /></ListItemIcon>
+              <ListItemText><T>Browser notifications</T></ListItemText>
+            </MenuSwitchItem>
           )}
+          <Divider />
           <Logout />
         </Menu>
       );
 
     return <>
-        <NotificationBell />
-
-
-        <IconButton
-            aria-owns={isMenuOpen ? 'material-appbar' : undefined}
-            aria-haspopup="true"
-            onClick={handleProfileMenuOpen}
-            color="inherit"
-            size="large">
-          {user.avatar ? <UserAvatar user={user} sx={{"& img": {height: "100%"}}} /> : <AccountCircle />}
-        </IconButton>
+        <Tooltip title={t("Account")}>
+            <IconButton
+                aria-haspopup="menu"
+                aria-label={t("Account")}
+                onClick={handleProfileMenuOpen}
+                color="inherit"
+                size="large">
+              {user.avatar ? <UserAvatar user={user} sx={{
+                  "& img": {height: "100%"},
+                  // As large as the inbox bell next to it (24px icon), not MUI's 40px avatar.
+                  width: "var(--herp-size-icon-lg)",
+                  height: "var(--herp-size-icon-lg)",
+                  fontSize: "var(--herp-text-label-size)",
+                  fontWeight: "var(--herp-text-label-weight)",
+                  // Like the outlined bell next to it: no fill, the initial and a ring in the bar's text colour,
+                  // 2px like the stroke of the Material icons.
+                  bgcolor: "transparent",
+                  color: "inherit",
+                  border: "2px solid currentColor",
+                  boxSizing: "border-box",
+              }} /> : <Icon name="account_circle" size="lg" />}
+            </IconButton>
+        </Tooltip>
         {renderMenu}
         {connectPhoneOpen && <ConnectPhoneDialog onClose={() => setConnectPhoneOpen(false)} />}
     </>;

@@ -3,11 +3,13 @@ import type { ITimeline } from "../../../system/timelines/Timeline.js";
 import TimelineResolver from "../../../resolvers/TimelineResolver.js";
 
 /**
- * Timeline endpoints:
+ * @file Timeline endpoints:
  *   - config CRUD on /api/timelines (gated by Timeline permissions, persisted
  *     via migration)
  *   - the aggregated feed on /api/timelines/:id/feed/:parentHid (per-source
  *     permission filtering)
+ *   - the number of events of that feed on /api/timelines/:id/count/:parentHid
+ *     (same permission filtering, no entries loaded)
  *
  * The config decides *what* the feed shows; the aggregator builds the per-source
  * filters from it. The client passes only the two identifiers: which timeline
@@ -48,6 +50,34 @@ export function routeTimelines(fastify: FastifyInstance) {
                 before: request.query.before,
             });
             reply.status(200).send({ data: page.entries, length: page.entries.length, nextBefore: page.nextBefore, hasMore: page.hasMore });
+        },
+    });
+
+    // ── Event count ────────────────────────────────────────────────────
+    // The total of the feed's sources for one content document, for a count
+    // badge: nothing is loaded. The static `count` segment keeps it apart from
+    // /api/timelines/:id.
+    fastify.route<{ Params: { id: string, parentHid: string } }>({
+        method: "GET",
+        url: "/api/timelines/:id/count/:parentHid",
+        schema: {
+            description: "Get the number of events of a timeline feed for a content document, without loading the entries.",
+            tags: ["timelines"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: {
+                type: "object",
+                properties: { id: { type: "string" }, parentHid: { type: "string" } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const count = await TimelineResolver.getInstance().getTimelineCount({
+                user: request.User,
+                timelineId: request.params.id,
+                parentHid: request.params.parentHid,
+            });
+            reply.status(200).send({ count });
         },
     });
 

@@ -1,0 +1,20 @@
+# The conversations assigned to you as a list, newest first, beside the one picked — the Conversations
+# list with a fixed filter on the assignees.
+_hid: View.6af576141f42dbfeb7c142f8
+type: view
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: myMailThreadsListDetail
+label: My conversations
+viewType:
+  listDetail:
+    display: Display.6ae2d45b169e01bff345f294
+    detailAction: Menu.6adbdc564e8d3d9096186e11
+entity: Entity.6adbdc45649cce8592c296ca
+defaultFilter: >-
+  {"_hid":"","fields":{"threadAssignees":{"$in":["{{context(currentUser:/currentUser;defaultValue:Could
+  not resolve currentUser:/currentUser )}}",""]}}}
+defaultSort: '{"threadLastDate":-1}'
+defaultLimit: 50
+predefinedFilters:
+  - label: Open
+    filter: '{"_hid":"","fields":{"threadAssignment":{"$eq":"open"}}}'

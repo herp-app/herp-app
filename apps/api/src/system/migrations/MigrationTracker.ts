@@ -18,7 +18,7 @@ class MigrationTracker {
      * Initializes the Mongoose models. Must be called after MongoAdapter.init().
      */
     public init() {
-        if (this._initialized) return;
+        if (this._initialized) { return; }
 
         const migrationStatusSchema = new Mongoose.Schema({
             _mid: { type: String, required: true, unique: true },

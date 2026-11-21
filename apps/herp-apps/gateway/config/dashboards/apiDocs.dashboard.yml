@@ -1,0 +1,13 @@
+_hid: Dashboard.6af3210684c0ff5b77b07a57
+type: dashboard
+bundle: Bundle.6af32105ed2d91df82a48f32
+name: apiDocs
+label: API Docs
+description: The OpenAPI docs of the public api, with every enabled endpoint
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbd62
+    slots:
+      - slotId: top
+        element:
+          embeddedLayout:
+            embeddedReference: LayoutEmbedded.6af32106c300dc8b638c1aa1

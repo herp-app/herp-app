@@ -1,5 +1,6 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldPhone as IFieldPhoneBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { CountryCode } from 'libphonenumber-js/min';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
@@ -10,6 +11,10 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * @file The phone field type. It stores a phone number in international form, such as `+491701234567`.
+ */
 
 export interface IFieldPhone extends OverrideKeys<MakeHidOptional<IFieldPhoneBase>, {
     bundle: string | Hid<"Bundle">;
@@ -44,7 +49,7 @@ export default class FieldPhone extends Field {
         })
         .id('FieldPhone');
 
-    static schema = new SchemaStarter("Field__" + FieldPhone.fieldType, FieldPhone.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldPhone.fieldType), FieldPhone.schemaRaw);
 
     constructor(field: IFieldPhone) {
         super(field, FieldPhone.schema);

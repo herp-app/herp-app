@@ -1,5 +1,5 @@
 import type { DisplayLabelMode, IDataContextState, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from 'herp-ui';
 import React, { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
 import { hasExpressions } from 'herp-expressions';
@@ -10,6 +10,12 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import toStringifiedValue from '../toStringifiedValue';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import styles from './FieldDocumentContent.module.css';
+
+/**
+ * @file Display widget "Subfields as String" of a document field: the subfields as one
+ * "label: value" line (or a resolved template) in the herp-ui body text style.
+ */
 
 interface IFieldDocumentContentWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -69,7 +75,7 @@ function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
             <div>
                 <HtmlComment text="Display Widget: FieldDocumentContent (template)" />
                 <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                    <Typography variant="body1">{templateOutput}</Typography>
+                    <Text variant="body1">{templateOutput}</Text>
                 </FieldDisplayLabel>
             </div>
         );
@@ -82,7 +88,7 @@ function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
         if (typeof val !== 'object') {
             return (
                 <React.Fragment key={key}>
-                    <strong><T>{label}</T></strong>: {toStringifiedValue(val, subField, { widgets })}{' '}
+                    <span className={styles.subLabel}><T>{label}</T></span>: {toStringifiedValue(val, subField, { widgets })}{' '}
                 </React.Fragment>
             );
         }
@@ -93,7 +99,7 @@ function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
         <div>
             <HtmlComment text="Display Widget: FieldDocumentContent (string chain)" />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                <Typography variant="body1">{output}</Typography>
+                <Text variant="body1">{output}</Text>
             </FieldDisplayLabel>
         </div>
     );

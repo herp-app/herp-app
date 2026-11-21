@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
-import type { IBundle, IEntity, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter, IListResponse } from 'herp-types';
-import { contentTypeOf, parseContentType } from 'herp-types';
+import type { IEntity, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter, IListResponse } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import {
     Autocomplete, Box, TextField, Typography,
 } from '@mui/material';
@@ -9,6 +9,8 @@ import { stableStringify } from 'herp-types/utils';
 import { contentId, contentValues, currentUser, formValues } from 'herp-context';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import useBundleDirectory from '../../../../../utils/useBundleDirectory';
+import { entityContentTypeOf, unwrapList } from '../../../../../utils/bundleDirectory';
 import { useFormField } from '../../../../../components/forms/formContext/FormContext';
 import FieldFilterChips from '../../../../../components/fields/inputWidgets/filter/FieldFilterChips';
 import { buildIFilterFromState, buildStateFromIFilter } from '../../../../../components/filter/filterWidget/filterWidgetConverter';
@@ -26,6 +28,8 @@ import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
  * `FieldReferenceDefault.tsx` for downstream consumption). This override
  * picks an Entity, derives the content-type string, and writes it to the
  * INNER `reference.type` field via `onChange(value, [...path, 'type'])`.
+ * The bundle name comes from the bundle directory. An entity whose bundle
+ * name is not known writes no type.
  *
  * The optional `reference.filter` (a JSON-serialized IFilter string, values
  * may hold `{{...}}` herp-expressions) renders through the standard filter
@@ -83,48 +87,38 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
     const currentType = typeof typeField?.value === 'string' ? typeField.value : '';
     const currentFilter = typeof filterField?.value === 'string' ? filterField.value : '';
 
-    // /entities + /bundles — both can return either raw arrays or
-    // `IListResponse` envelopes depending on backend version. Normalize.
+    // `/entities` can return a raw array or an `IListResponse` envelope. Normalize.
     const entitiesQuery = useConfiguration<IEntity[] | IListResponse<IEntity>>('/entities');
-    const entities = useMemo<IEntity[]>(() => unwrap(entitiesQuery.data), [entitiesQuery.data]);
-    const bundlesQuery = useConfiguration<IBundle[] | IListResponse<IBundle>>('/bundles');
-    const bundles = useMemo<IBundle[]>(() => unwrap(bundlesQuery.data), [bundlesQuery.data]);
-    const bundleNameByHid = useMemo<Record<string, string>>(() => {
-        const out: Record<string, string> = {};
-        for (const b of bundles) out[String(b._hid)] = b.name;
-        return out;
-    }, [bundles]);
-
-    /** Resolve an entity's bundle reference (string hid OR embedded IBundle)
-     *  to the bundle's `name`. Persisted `Content__<bundleName>__<entity>`
-     *  expects the name segment, not the hid. */
-    const resolveBundleName = useCallback((entity: IEntity): string => {
-        const b = entity.bundle as string | IBundle;
-        if (b && typeof b === 'object' && 'name' in b && typeof b.name === 'string') return b.name;
-        if (typeof b === 'string') return bundleNameByHid[b] ?? b;
-        return String(b ?? '');
-    }, [bundleNameByHid]);
+    const entities = useMemo<IEntity[]>(() => unwrapList(entitiesQuery.data), [entitiesQuery.data]);
+    // An entity keeps its bundle as a hid (or populated), while the persisted
+    // `Content__<bundleName>__<entity>` carries the bundle name. The strict lookup of
+    // the bundle directory gives the name and never a hid.
+    const { strictNameOf } = useBundleDirectory();
 
     // Reverse-lookup: parse the persisted `Content__<bundle>__<entity>`
     // back to an Entity so the Autocomplete can highlight the active pick.
     const selectedEntity = useMemo<IEntity | undefined>(() => {
         const ref = currentType ? parseContentType(currentType) : undefined;
         if (!ref) return undefined;
-        return entities.find((e) => e.name === ref.entity && resolveBundleName(e) === ref.bundle);
-    }, [currentType, entities, resolveBundleName]);
+        return entities.find((e) => e.name === ref.entity && strictNameOf(e.bundle) === ref.bundle);
+    }, [currentType, entities, strictNameOf]);
 
     const handlePickEntity = useCallback((entity: IEntity | null) => {
         if (!entity) {
             onChange(undefined, typePath);
             return;
         }
-        onChange(contentTypeOf(resolveBundleName(entity), entity.name), typePath);
+        // An entity whose bundle name is not known has no content type. Nothing is
+        // written then, so no type with a bundle hid in it is ever stored.
+        const type = entityContentTypeOf(entity, strictNameOf);
+        if (!type) return;
+        onChange(type, typePath);
         // NOTE: a stored filter is deliberately KEPT on a type change — same
         // house rule as WorkflowEntityFilterWidget ("editable data must never
         // disappear") and the vocabulary/allowedTerms precedent (a vocabulary
         // change doesn't clear the terms either). The chips render conditions
         // on now-unknown fields fine; the user prunes them in the dialog.
-    }, [onChange, typePath, resolveBundleName]);
+    }, [onChange, typePath, strictNameOf]);
 
     const handleRawFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         onChange(e.target.value || undefined, filterPath);
@@ -232,7 +226,7 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
                         <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                             <Typography variant="body2" noWrap>{e.label || e.name}</Typography>
                             <Typography variant="caption" color="text.secondary" noWrap>
-                                {contentTypeOf(resolveBundleName(e), e.name)}
+                                {entityContentTypeOf(e, strictNameOf) ?? ''}
                             </Typography>
                         </Box>
                     </li>
@@ -242,12 +236,6 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
             {renderFilterEditor()}
         </Box>
     );
-}
-
-function unwrap<T>(response: T[] | IListResponse<T> | undefined | null): T[] {
-    if (!response) return [];
-    if (Array.isArray(response)) return response;
-    return response.data ?? [];
 }
 
 export default ReferenceChooserButton;

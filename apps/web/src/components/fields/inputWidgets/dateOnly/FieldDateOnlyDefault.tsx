@@ -1,20 +1,16 @@
 import type { IFieldDateOnly, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import type { TextFieldProps } from '@mui/material';
-import { DesktopDatePicker } from '@mui/x-date-pickers';
-import { TextField, InputAdornment } from '@mui/material';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import T, { useT } from '../../../translation/Translation';
-import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { useRef } from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import { isCompleteInput, useDateInputFormat } from '../../../../utils/dateFormats';
-import { getHid } from '../../../../utils/helper';
+import { isFieldInputDisabled } from '../../FieldUtils';
+import DateFieldInput from './DateFieldInput';
 
 /**
- * @file Default input widget of a date-only field: a date picker storing `YYYY-MM-DD`.
+ * @file Default input widget of a date-only field: the herp-ui DatePicker (DateFieldInput) storing
+ * `YYYY-MM-DD`. The picker hands over only complete days, so a half-typed date never reaches the
+ * form and leaving the field half typed shows the stored day again.
  */
 
-/** "YYYY-MM-DD" → local Date (picker value); null when unset/invalid. */
+/** "YYYY-MM-DD" → local Date; null when unset/invalid. */
 export function toLocalDate(value: string | null | undefined): Date | null {
     if (!value) return null;
     const [year, month, day] = value.split('-').map(Number);
@@ -38,82 +34,36 @@ export const sameDate = (a: Date | null, b: Date | null): boolean =>
     a === null || b === null ? a === b : isValidDate(a) && isValidDate(b) && a.getTime() === b.getTime();
 
 function FieldDateOnlyDefault(props: IFieldsInputWidgetProps<string, IFieldDateOnly, IFieldWidget<IValues>>) {
-    const t = useT();
-    const { inputFormat, mask } = useDateInputFormat();
     const { value, field, onChange, onBlur, onFocus, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration } = props;
     const path = props.path ? props.path : [];
-    const overrideProps = getOverrides("TextField", overrides, path);
-
-    // Stable reference per stored value: a new Date object on every render
-    // makes the picker's sync effect overwrite what is being typed.
-    const storedDate = useMemo(() => toLocalDate(value), [value]);
-    // What the picker shows; diverges from storedDate while typing.
-    const [draft, setDraft] = useState<Date | null>(storedDate);
-
-    useEffect(() => {
-        setDraft(prev => sameDate(prev, storedDate) ? prev : storedDate);
-    }, [storedDate]);
-
-    const commit = useCallback((date: Date | null) => {
-        const next = date === null ? null : toDateOnly(date);
-        if (next !== (value ?? null)) {
-            onChange(next, path);
-        }
-        return next;
-    }, [onChange, path, value]);
-
-    const onChangeHandler = (date: Date | null, keyboardInputValue?: string) => {
-        setDraft(date);
-        if (date === null) {
-            commit(null);
-            return;
-        }
-        if (isValidDate(date) && isCompleteInput(keyboardInputValue, mask)) {
-            commit(date);
-        }
-    };
-
-    const onBlurHandler = (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        if (isValidDate(draft) && isCompleteInput(event.target.value, mask)) {
-            onBlur(commit(draft));
-            return;
-        }
-        // A half-typed date ("07.03.202" parses as year 202) cannot be
-        // stored: fall back to the stored value.
-        setDraft(storedDate);
-        onBlur(value);
-    };
+    const stored = value ? value : null;
+    // The day last handed to the form: onBlur may run before the new value comes back as a prop.
+    const latest = useRef<string | null>(stored);
+    latest.current = stored;
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <DesktopDatePicker<Date, Date>
-            renderInput={(params: TextFieldProps) =>
-                <TextField {...params}
-                    id={getHid(field._hid)}
-                    required={field.optional ? false : true}
-                    error={errorShow && error ? true : false}
-                    helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
-                    margin="normal"
-                    style={{ width: "100%" }}
-                    onBlur={onBlurHandler}
-                    onFocus={onFocus}
-                    {...overrideProps ? overrideProps : {}}
-                />
-            }
-            label={overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
-            onChange={onChangeHandler}
-            inputFormat={inputFormat}
-            mask={mask}
-            value={draft}
-            InputProps={{
-                endAdornment: (
-                    <InputAdornment position="end">
-                        <FieldFocusingUsers focusing={focusingUsers} />
-                    </InputAdornment>
-                )
+        <DateFieldInput
+            field={field}
+            value={stored}
+            onValueChange={(next) => {
+                if (next !== latest.current) {
+                    latest.current = next;
+                    onChange(next, path);
+                }
             }}
+            onFocus={onFocus}
+            onBlur={() => onBlur(latest.current)}
+            error={error}
+            errorShow={errorShow}
             disabled={isFieldInputDisabled(field, formConfiguration)}
+            focusingUsers={focusingUsers}
+            overrides={overrides}
+            path={path}
         />
     </FieldEditedUsersDefaultWrapper>;
 }
+
+// Can drop its own label for a left label row: the container decides.
+FieldDateOnlyDefault.labelPlacement = 'inherit' as const;
 
 export default FieldDateOnlyDefault;

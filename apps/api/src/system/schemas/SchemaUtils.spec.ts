@@ -111,11 +111,11 @@ describe("Test Schema Utils", () => {
                     label: "Document",
                     fields: {
                         text: {
-                             type: "field", 
-                             name: "test", 
-                             bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
-                             fieldType: "string", 
-                             label: "Text"
+                            type: "field", 
+                            name: "test", 
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                            fieldType: "string", 
+                            label: "Text"
                         },
                         text2: { 
                             type: "field", 
@@ -144,7 +144,7 @@ describe("Test Schema Utils", () => {
                     type: "field", 
                     name: "test", 
                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                     fieldType: "multiple",
+                    fieldType: "multiple",
                     label: "Multiple",
                     items:  {
                         type: "field", 
@@ -158,14 +158,14 @@ describe("Test Schema Utils", () => {
                                 name: "test", 
                                 bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
                                 fieldType: "string",
-                                 label: "Text"
+                                label: "Text"
                             },
                             text2: { 
                                 type: "field", 
                                 name: "test", 
                                 bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
                                 fieldType: "string",
-                                 label: "Text2"
+                                label: "Text2"
                             },
                         }
                     }
@@ -340,11 +340,11 @@ describe("Test Schema Utils", () => {
                                         label: "Document",
                                         fields: {
                                             text: {
-                                                 type: "field", 
-                                                 name: "test", 
-                                                 bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
-                                                 fieldType: "string", 
-                                                 label: "Text"
+                                                type: "field", 
+                                                name: "test", 
+                                                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                                                fieldType: "string", 
+                                                label: "Text"
                                             },
                                             text2: { 
                                                 type: "field", 

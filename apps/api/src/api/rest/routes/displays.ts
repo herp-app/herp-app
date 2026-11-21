@@ -15,7 +15,7 @@ export function routeDisplays(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             querystring: {
@@ -61,7 +61,7 @@ export function routeDisplays(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
             params: {
@@ -87,9 +87,9 @@ export function routeDisplays(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ]
+            ]
         },
         handler: async function (request, reply) {
             const display = await DisplayResolver.getInstance().createDisplay({...request.body as IDisplay, type: "display"}, request.User, 'rest-api');
@@ -107,10 +107,10 @@ export function routeDisplays(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
-              ],
-              params: {
+            ],
+            params: {
                 type: 'object',
                 properties: {
                     id: { type: "string"}
@@ -136,7 +136,7 @@ export function routeDisplays(fastify: FastifyInstance) {
             response: 200,
             security: [
                 {
-                  "Authorization": []
+                    "Authorization": []
                 }
             ],
         },

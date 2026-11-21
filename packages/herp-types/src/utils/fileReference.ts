@@ -1,11 +1,11 @@
-import type { IAppFileReference, IFileReference, IInlineFileReference } from "../IFileReference.js";
+import type { IAppFileReference, IFileReference, IInlineFileReference, ITaskFileReference } from "../IFileReference.js";
 import { FILE_REFERENCE_KINDS } from "../IFileReference.js";
 
 /**
- * Shape guards of the file-reference contract, shared by the producing side
- * (the SDK builds them) and the consuming side (the core's Add-asset node
- * branches on them). One implementation, so a producer can never emit a shape
- * the consumer refuses.
+ * @file Shape guards of the file-reference contract, shared by the producing side
+ * (the SDK and the core's capture task nodes build them) and the consuming side
+ * (the core's Add-asset node branches on them). One implementation, so a
+ * producer can never emit a shape the consumer refuses.
  */
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -29,9 +29,17 @@ export function isInlineFileReference(value: unknown): value is IInlineFileRefer
     return isNonEmptyString(value.filename) && isNonEmptyString(value.data);
 }
 
-/** Either reference shape. */
+/** A file parked at a workflow user task, read by the core from its own blob store. */
+export function isTaskFileReference(value: unknown): value is ITaskFileReference {
+    if (!isPlainObject(value) || value.kind !== FILE_REFERENCE_KINDS.task) return false;
+    return isNonEmptyString(value.task)
+        && isNonEmptyString(value.file)
+        && isNonEmptyString(value.filename);
+}
+
+/** Any reference shape. */
 export function isFileReference(value: unknown): value is IFileReference {
-    return isAppFileReference(value) || isInlineFileReference(value);
+    return isAppFileReference(value) || isInlineFileReference(value) || isTaskFileReference(value);
 }
 
 /**

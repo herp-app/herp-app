@@ -193,7 +193,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
                 return;
             }
     
-            for (const [index, operation] of patch.operations.entries()){
+            for (const [index, operation] of patch.operations.entries()) {
                 for (const path of fieldPaths) {
                     if (operation.path && operation.path.startsWith(path)) {
                         patch.operations.splice(index);
@@ -219,7 +219,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
             return;
         }
 
-        for (const [index, operation] of patch.operations.entries()){
+        for (const [index, operation] of patch.operations.entries()) {
             if (operation.path === "/renderedFields") {
                 for (const path of fieldPaths) {
                     _.unset(patch.value, path);
@@ -234,7 +234,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
                         patch.operations.splice(index);
                     }
                 } catch (e) {
-                    console.log("E",e);
+                    console.log("E", e);
                 }
             }
         }

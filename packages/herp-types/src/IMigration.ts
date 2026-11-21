@@ -1,7 +1,10 @@
 
+import type { ConfigMigrationAction } from './configTypes.js';
+
 /**
- * @file Shared contracts of migrations: the supported actions, a migration file's shape, the
- * parameters of its operations and the progress a running migration reports.
+ * @file Shared contracts of migrations: the supported actions (the removal of a list entry
+ * included), a migration file's shape, the parameters of its operations (the `delivery` mark of an
+ * app delivery among them) and the progress a running migration reports.
  */
 
 /**
@@ -11,64 +14,23 @@
  * Other actions are mutative (the source knows the previous state).
  */
 export type MigrationAction =
-    // Bundle operations
-    | 'ensureBundle'
-    | 'removeBundle'
+    // ensure<Type> / remove<Type> of every config type written through migrations (CONFIG_TYPES):
+    // bundle, entity, field, menu, persona, layout, layoutEmbedded, form, view, display, dashboard,
+    // assetType, fieldWidgetType (app-provided widget types), fieldWidget, timeline, workflow,
+    // translation, counter
+    | ConfigMigrationAction
     // Entity operations
-    | 'ensureEntity'
     | 'createEntity'
-    | 'removeEntity'
     | 'renameEntity'
     // Field operations
-    | 'ensureField'
     | 'ensureFieldInEntity'
     | 'addField'
-    | 'removeField'
     | 'renameField'
     | 'changeFieldType'
     | 'setDefault'
-    // Menu operations
-    | 'ensureMenu'
-    | 'removeMenu'
-    // Persona operations
-    | 'ensurePersona'
-    | 'removePersona'
-    // Layout operations
-    | 'ensureLayout'
-    | 'removeLayout'
-    // LayoutEmbedded operations
-    | 'ensureLayoutEmbedded'
-    | 'removeLayoutEmbedded'
-    // Form operations
-    | 'ensureForm'
-    | 'removeForm'
-    // View operations
-    | 'ensureView'
-    | 'removeView'
-    // Display operations
-    | 'ensureDisplay'
-    | 'removeDisplay'
-    // Dashboard operations
-    | 'ensureDashboard'
-    | 'removeDashboard'
-    // AssetType operations
-    | 'ensureAssetType'
-    | 'removeAssetType'
-    // FieldWidgetType operations (app-provided widget types)
-    | 'ensureFieldWidgetType'
-    | 'removeFieldWidgetType'
-    // FieldWidget operations
-    | 'ensureFieldWidget'
-    | 'removeFieldWidget'
-    // Timeline operations
-    | 'ensureTimeline'
-    | 'removeTimeline'
-    // Workflow operations
-    | 'ensureWorkflow'
-    | 'removeWorkflow'
-    // Translation operations
-    | 'ensureTranslation'
-    | 'removeTranslation'
+    // List operations: a delivery only ever adds to a list (placements, actions, view columns,
+    // enum items); this is the one way an entry leaves one. Runs once.
+    | 'removeConfigurationListEntry'
     // Free-form
     | 'script'
     // Custom database script (file-based) — runs an external .ts/.js module
@@ -130,6 +92,20 @@ export interface IMigrationOperationParams {
      *  handles of the other stores, `helpers.counters` the counter api (next, peek, set, compact),
      *  so a script never imports core code by path. */
     scriptPath?: string;
+    /**
+     * Set on the operations the core derives from an app's delivery, never in a migration file.
+     * `owner`: the lists of the document (placements, actions, view columns, enum items) merge
+     * additively and keys that belong to the instance after the create (a serial's format) are kept.
+     * `dock`: the document is another party's — only list entries are added, nothing is created.
+     * Without it an ensure writes what it is sent, as a designer save needs it.
+     */
+    delivery?: 'owner' | 'dock';
+    /** removeConfigurationListEntry: the config type of the document holding the list (`form`, `view`, `field`, …). */
+    configType?: string;
+    /** removeConfigurationListEntry: the key of the list (`layouts`, `actions`, `viewType`, `items`, …). */
+    list?: string;
+    /** removeConfigurationListEntry: what the entry is told apart by — the hid it places, or an item key. */
+    entry?: string;
     /** Set by MigrationExecutor at runtime — absolute path of the migration .yml
      *  the operation comes from. Used to resolve `scriptPath` relative imports. */
     _sourcePath?: string;

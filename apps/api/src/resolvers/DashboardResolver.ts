@@ -8,11 +8,19 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import DashboardSchema from "../system/dashboards/DashboardSchema.js";
+
+/**
+ * @file Resolver of dashboard configurations: lists, reads, creates and updates dashboards and
+ * serves their schema, behind the dashboard permissions; what a user reads, its `_label` included,
+ * goes through the user's read mask. A populated menu keeps its workflow arm's target as a bare
+ * hid (MENU_POPULATE_EXCLUSIONS).
+ */
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -65,7 +73,7 @@ class DashboardResolver {
 
         // Same shallow populate as DisplayResolver — depth-3 to cover layout
         // references one level into slots without dragging widget docs in.
-        let output: IDashboard = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]]}) as IDashboard;
+        let output: IDashboard = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IDashboard;
 
         // Populate Layouts. New dashboards may have no layouts yet — guard.
         if (Array.isArray(data.layouts)) {
@@ -110,7 +118,7 @@ class DashboardResolver {
         }
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedDashboards), dashboards.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedDashboards), dashboards.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: dashboards.length,
         };
     }
@@ -128,7 +136,7 @@ class DashboardResolver {
             output = await this._populate({data: dashboard});
         }
 
-        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), dashboard) : undefined;
+        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), dashboard, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
 

@@ -6,8 +6,9 @@ import Axios from "axios";
 
 /**
  * @file Unit tests of MobileApp: the `init` tenant survives a different last user, a stored tenant
- * is dropped without one, Retry after a failed boot, the shell's back/resume during boot, and a job
- * the page fires goes to the shell as `jobFired`.
+ * is dropped without one, Retry after a failed boot, the shell's back/resume during boot, a job the
+ * page fires goes to the shell as `jobFired`, the bundle list is prefetched with a quiet 403 once
+ * the user info is there, and the device atom reads `mobile` below the entry.
  */
 
 const PREVIOUS_USER = "User.65f000000000000000000001";
@@ -33,17 +34,19 @@ vi.mock("./auth/createMobileRefreshHandler", () => ({
 }));
 vi.mock("./screens/DisplayScreen", async () => {
     const { useAtomValue } = await import("jotai");
-    const { selectedTenantAtom } = await import("../app/AppContext");
+    const { deviceAtom, selectedTenantAtom } = await import("../app/AppContext");
     const { userAtom } = await import("../components/user/UserContext");
     const { default: useRegisterFiredJob } = await import("../components/workflowTasks/useRegisterFiredJob");
     return {
         default: function ScreenProbe() {
             const tenant = useAtomValue(selectedTenantAtom);
             const user = useAtomValue(userAtom);
+            const device = useAtomValue(deviceAtom);
             const registerFiredJob = useRegisterFiredJob();
             return (
                 <>
                     <div data-testid="screen">{`${String(user._hid)}|${tenant ?? "-"}`}</div>
+                    <div data-testid="device">{device}</div>
                     <button type="button" onClick={() => registerFiredJob("job-42")}>fire</button>
                 </>
             );
@@ -53,6 +56,7 @@ vi.mock("./screens/DisplayScreen", async () => {
 
 const { default: MobileApp, startMobileSession } = await import("./MobileApp");
 const { postMediaCookie } = await import("./auth/createMobileRefreshHandler");
+const { queryClient } = await import("../utils/queryClient");
 
 function initMessage(tenant?: string): MobileInit {
     return {
@@ -86,6 +90,7 @@ beforeEach(() => {
             return ok({ user: { _hid: PHONE_USER, username: "gina", language: "en", roles: [] }, adminMode: false });
         }
         if (url.includes("/translations/")) return ok({ strings: {} });
+        if (url.endsWith("/bundles")) return ok({ data: [], length: 0 });
         throw new Error(`unexpected GET ${url}`);
     });
     // Missing-translation reports and anything else posted: never on the network.
@@ -163,6 +168,35 @@ describe("MobileApp", () => {
         await waitFor(() => expect(screen.getByTestId("screen").textContent).toBe(`${PHONE_USER}|${SHELL_TENANT}`));
         // The mounted screen took over: only its lifecycle listener is left.
         expect(listeners.size).toBe(1);
+    });
+
+    it("prefetches the bundle list with a quiet 403 after the user info", async () => {
+        // An earlier test of the same user left the list in the shared cache.
+        queryClient.clear();
+        localStorage.setItem("lastUser", PHONE_USER);
+        const init = initMessage(SHELL_TENANT);
+        const bridge = fakeBridge(init);
+        startMobileSession(bridge, init);
+
+        render(<MobileApp bridge={bridge} init={init} />);
+
+        await waitFor(() => expect(screen.getByTestId("screen").textContent).toBe(`${PHONE_USER}|${SHELL_TENANT}`));
+        const paths = vi.mocked(Axios.get).mock.calls.map(([url]) => String(url));
+        const bundles = paths.findIndex((url) => url.endsWith("/bundles"));
+        expect(bundles).toBeGreaterThan(paths.findIndex((url) => url.endsWith("/users/info")));
+        const config = vi.mocked(Axios.get).mock.calls[bundles][1] as { quietStatuses?: number[] } | undefined;
+        expect(config?.quietStatuses).toEqual([403]);
+    });
+
+    it("marks the device as mobile for everything below the entry", async () => {
+        localStorage.setItem("lastUser", PHONE_USER);
+        const init = initMessage(SHELL_TENANT);
+        const bridge = fakeBridge(init);
+        startMobileSession(bridge, init);
+
+        render(<MobileApp bridge={bridge} init={init} />);
+
+        expect((await screen.findByTestId("device")).textContent).toBe("mobile");
     });
 
     it("hands a job the page fired to the shell as jobFired", async () => {
