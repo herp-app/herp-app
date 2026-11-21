@@ -3,6 +3,7 @@ import type { IValues } from "./BaseCollection.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { IFilter } from "../filters/Filter.js";
 import type { IMigrationOperation, IFieldMigrationDecision } from "herp-types";
+import { typeOfHidOrType } from "herp-types";
 import { getFieldInstance } from "./fields/index.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -27,6 +28,8 @@ import { rebuildRegistry } from "../configurations/ConfigurationUtils.js";
  * @file The field registry: loads the field configurations (a field that does not validate, and
  * one built from it, is left out and reported in the system log), creates, updates and deletes
  * fields (through migrations) and refreshes the content schemas of the entities using a changed field.
+ * It also knows the field documents of a delivery that is being validated (pending fields), so a
+ * widget delivered next to its field can be checked against it.
  */
 
 /**
@@ -400,6 +403,47 @@ class FieldService {
         return updatedField;
     }
 
+
+    /**
+     * Field documents a delivery brings along that are not registered yet. An app delivers a field
+     * and the widget for it together, and the widget is checked before either is written.
+     */
+    private _pendingFields = new Map<string, IValues>();
+
+    /**
+     * Runs `fn` with the given field documents known as pending: `multipleItemsTypeOf` answers for
+     * them as it does for a registered field. Nothing is registered, and what was pending before
+     * is put back afterwards.
+     */
+    public async withPendingFields<T>(documents: ReadonlyArray<IValues>, fn: () => Promise<T>): Promise<T> {
+        const before = this._pendingFields;
+        this._pendingFields = new Map(before);
+        for (const document of documents) {
+            if (document?._hid) {
+                this._pendingFields.set(String(document._hid), document);
+            }
+        }
+        try {
+            return await fn();
+        } finally {
+            this._pendingFields = before;
+        }
+    }
+
+    /**
+     * The field type of the items of a multiple field, as its hid type (`Field__enumeration`), of a
+     * registered field or of a pending one. Undefined when the field is not known or has no items.
+     */
+    public multipleItemsTypeOf(hid: string): string | undefined {
+        const registered = this.fields.find((field) => field._hid.toString() === hid);
+        const items: unknown = registered ? (registered.values as IValues).items : this._pendingFields.get(hid)?.items;
+        if (items === undefined || items === null) {
+            return undefined;
+        }
+        // The items are a field hid, or an inline field definition that carries its hid.
+        const itemsHid = typeof items === "object" ? (items as IValues)._hid : items;
+        return itemsHid ? typeOfHidOrType(String(itemsHid)) : undefined;
+    }
 
     /**
      * Returns a field with a specific id

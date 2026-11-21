@@ -393,7 +393,10 @@ export async function validateAppConfigurations(configurations: Array<ServiceCon
         }
     }
 
-    await FieldWidgetTypeService.getInstance().withPendingTypes(deliveredWidgetTypes, async () => {
+    // The same for the fields: the widget of a multiple field is checked against the items of that
+    // field, and an app delivers both together.
+    const deliveredFields = configurations.filter((configuration) => configuration.type === 'field' && !isDock(configuration)) as unknown as Array<IValues>;
+    await FieldWidgetTypeService.getInstance().withPendingTypes(deliveredWidgetTypes, () => FieldService.getInstance().withPendingFields(deliveredFields, async () => {
         for (const configuration of configurations) {
             // A dock is no whole document: it is checked against its target below.
             if (configuration.type === 'fieldWidgetType' || isDock(configuration)) {
@@ -405,7 +408,7 @@ export async function validateAppConfigurations(configurations: Array<ServiceCon
                 problems.push(`${describe(configuration)}: ${errorMessage(e)}`);
             }
         }
-    });
+    }));
 
     // A name a globally named type addresses its documents by may stand for one document only, and a
     // delivered definition may not take over the state a name already holds.

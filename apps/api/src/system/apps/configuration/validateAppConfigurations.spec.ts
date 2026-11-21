@@ -18,7 +18,7 @@ import { validateAppConfigurations as validateDelivery } from './validateAppConf
 
 /**
  * @file Specs for validateAppConfigurations with app-provided field widget types: a widget delivered
- * next to its type validates, the type leaves no trace in the registry, unknown types and entries that
+ * next to its type validates, and so does the widget of a multiple field delivered next to that field, the type leaves no trace in the registry, unknown types and entries that
  * escape the app UI root are named instead of throwing, a widget pointing at a built-in type only
  * FieldWidgetTypeService knows is no dangling reference, and a workflow that ships runAs is refused
  * whatever the key holds. And with app-delivered counters: a
@@ -145,6 +145,37 @@ describe('validateAppConfigurations — app-provided widget types and a workflow
         expect(builtInHid).toMatch(hidPattern('FieldWidgetType'));
         expect(SystemConfigurationService.getInstance().hasHid(builtInHid)).toBe(false);
         expect(await problemsOf([titleField, { ...priceWidget(builtInHid), forField: titleField._hid }])).toEqual([]);
+    });
+
+    // The widget of a multiple field is checked against the items of that field. Delivered next to
+    // its field, as an app on a fresh instance does, the field is not registered yet.
+    describe('a widget of a multiple field delivered next to its field', () => {
+        const TAGS_WIDGET_TYPE = 'FieldWidgetType.61ee701cab7c017edfedf4b3';
+        const ROLE_HID = 'Field__enumeration.aa0000000000000000000061';
+        const ROLES_HID = 'Field__multiple.aa0000000000000000000060';
+        const role: Delivered = { _hid: ROLE_HID, type: 'field', bundle: BUNDLE_HID, fieldType: 'enumeration', name: 'role', label: 'Role', items: { sale: 'Sale' } };
+        const roles = (items: string): Delivered => ({ _hid: ROLES_HID, type: 'field', bundle: BUNDLE_HID, fieldType: 'multiple', name: 'roles', label: 'Roles', items });
+        const widget: Delivered = {
+            _hid: 'FieldWidget.aa0000000000000000000062', type: 'fieldWidget', bundle: BUNDLE_HID, name: 'rolesInput', label: 'Roles',
+            forField: ROLES_HID, widgetType: TAGS_WIDGET_TYPE, configuration: {},
+        };
+
+        it('validates', async () => {
+            expect(await problemsOf([role, roles(ROLE_HID), widget])).toEqual([]);
+        });
+
+        it('names a field whose items are of another type than the widget is for', async () => {
+            const text: Delivered = { _hid: 'Field__string.aa0000000000000000000063', type: 'field', bundle: BUNDLE_HID, fieldType: 'string', name: 'text', label: 'Text' };
+            const problems = await problemsOf([text, roles(String(text._hid)), widget]);
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(/fieldWidget "rolesInput".*does not match/);
+        });
+
+        it('names a field nobody delivers and the instance does not have, instead of failing with a bare TypeError', async () => {
+            const problems = await problemsOf([widget]);
+            expect(problems.some((problem) => /fieldWidget "rolesInput".*not known/.test(problem))).toBe(true);
+            expect(problems.join(' ')).not.toMatch(/Cannot read properties/);
+        });
     });
 
     it('rejects a widget type whose entry could escape the app UI root, and still validates the rest', async () => {
