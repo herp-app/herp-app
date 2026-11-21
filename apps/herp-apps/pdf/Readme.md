@@ -56,6 +56,9 @@ html-only escape hatch.
   to another row.
 - **Images** are inlined as data URIs — the printing browser has no herp session and cannot fetch an
   asset by url.
+- **QR codes**: `{ "type": "qrCode", "value": "{{context(record:/token;)}}", "size": 40 }` draws the
+  text of `value` as a QR code, `size` mm wide and high (30 without one). An empty value draws
+  nothing. The style of the block places it, for example `"align": "center"`.
 
 ## Operating it
 

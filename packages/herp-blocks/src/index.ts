@@ -11,6 +11,7 @@ export type {
     IColumnsBlock,
     IDataSource,
     IImageBlock,
+    IQrCodeBlock,
     IMarkdownBlock,
     Inline,
     ISlotOverrides,

@@ -84,7 +84,7 @@ export const buttonInPdf: BlockOf<"pdf"> = { type: "button", label: "Ansehen", h
 // @ts-expect-error a PDF renderer map that misses a block type
 export const pdfMissing = { text: () => "" } satisfies BlockRenderers<"pdf", [], string>;
 
-const pdf = { text: () => "", address: () => "", table: () => "", totals: () => "", image: () => "", spacer: () => "", columns: () => "" };
+const pdf = { text: () => "", address: () => "", table: () => "", totals: () => "", image: () => "", qrCode: () => "", spacer: () => "", columns: () => "" };
 
 export const pdfComplete = pdf satisfies BlockRenderers<"pdf", [], string>;
 

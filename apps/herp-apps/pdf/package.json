@@ -20,6 +20,7 @@
         "@jest/globals": "^30.4.1",
         "@types/jest": "^30.0.0",
         "@types/node": "^24.1.0",
+        "@types/qrcode": "^1.5.6",
         "@types/react": "^18.3.15",
         "@vitejs/plugin-react": "^5.0.4",
         "herp-ui": "workspace:*",
@@ -39,6 +40,7 @@
         "herp-types": "workspace:*",
         "herp-widget": "workspace:*",
         "pdf-lib": "^1.17.1",
-        "pdfjs-dist": "^6.1.200"
+        "pdfjs-dist": "^6.1.200",
+        "qrcode": "^1.5.4"
     }
 }
