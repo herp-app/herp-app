@@ -36,9 +36,10 @@ vi.mock("../translation/Translation", () => ({
     useT: () => (text: string) => text,
 }));
 
-// The rail reads the host record's created / updated lines and its timelines: none here.
+// The rail reads the host record's created / updated lines, its timelines and its workflow actions: none here.
 vi.mock("../recordInfo/RecordInfo", () => ({ default: () => null, useRecordInfo: () => undefined }));
 vi.mock("../timeline/useTimeline", () => ({ useHostRecordHid: () => "", useTimelineCount: () => undefined }));
+vi.mock("../workflowActions/useWorkflowActions", () => ({ default: () => ({ actions: [] }) }));
 
 const { default: FieldsLayer } = await import("../forms/fieldsLayer/FieldsLayer");
 const { default: DisplayFieldsLayer } = await import("../displays/DisplayFieldsLayer");

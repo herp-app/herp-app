@@ -13,6 +13,7 @@ import LayoutMessage from './LayoutMessage';
 import LayoutTimeline from '../timeline/LayoutTimeline';
 import LayoutVersions from '../versions/LayoutVersions';
 import LayoutUsages from '../usages/LayoutUsages';
+import LayoutWorkflowActions from '../workflowActions/LayoutWorkflowActions';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -32,14 +33,15 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * the layout renderer, resolving each slot mapping to its element renderer (fields with their
  * per-placement widget — the read widget `displayWidget` first on display hosts — field-design and
  * label-placement overrides, embedded layouts, text, displays, views, badges, messages, timelines,
- * versions, usages) under the layout's visibility rules. Non-field content and code-supplied slot
+ * versions, usages, workflow actions) under the layout's visibility rules. Non-field content and code-supplied slot
  * overrides get a presentation boundary, so the host's label placement never leaks into them.
  * Field placements keep their
  * element props referentially stable, so a layout re-render does not defeat `React.memo` on the
  * field components. A display host may hide its empty
  * fields: their placements are dropped, each
  * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
- * An embedded view counts the same way once it reports that it has no entries (`LayoutEmptyContent`).
+ * An embedded view counts the same way once it reports that it has no entries (`LayoutEmptyContent`),
+ * and so does a list of workflow actions without any action.
  * The page areas at the layout's root level go to the page-area targets of the page host above;
  * every layout below (nested, embedded) gets none, so its page areas render inline. The same host
  * offers the place of the layout's sidebar rail (`sidebarRail`, enabled): the rail renders there,
@@ -193,6 +195,11 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         if (!usages) return undefined;
         return <LayoutUsages title={usages.title} />;
     },
+    workflowActions: ({ slot }) => {
+        const workflowActions = slot.element.workflowActions;
+        if (!workflowActions) return undefined;
+        return <LayoutWorkflowActions title={workflowActions.title} />;
+    },
 };
 
 /** How the dispatcher treats empty fields: `hiding` drops them. */
@@ -205,7 +212,7 @@ type EmptyFieldHiding = {
 };
 
 /** The non-field placements that can tell whether they have anything to show. */
-const REPORTS_EMPTY: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['view']);
+const REPORTS_EMPTY: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['view', 'workflowActions']);
 
 const NO_EMPTY_CONTENT: ReadonlySet<string> = new Set<string>();
 

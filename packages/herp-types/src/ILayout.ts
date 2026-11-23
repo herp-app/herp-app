@@ -394,6 +394,18 @@ export interface IElementUsagesVariant {
     title?: string;
 }
 
+/**
+ * The workflows a person can start for the record currently rendered: every menu trigger whose
+ * entity gate names the record's entity and that the person may execute
+ * (`GET /api/workflows/menu-triggers`), as buttons, grouped and ordered by the triggers' own `group`
+ * and `weight`. The record comes from the data context, not from a reference, so the element works
+ * on any entity. Filters (by group, label, category) are meant to come here later.
+ */
+export interface IElementWorkflowActionsVariant {
+    /** Optional heading above the list (literal or herp-expression), as on `versions` and `usages`. */
+    title?: string;
+}
+
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
@@ -405,6 +417,7 @@ export interface ILayoutSlotElement {
     message?: IElementMessageVariant;
     versions?: IElementVersionsVariant;
     usages?: IElementUsagesVariant;
+    workflowActions?: IElementWorkflowActionsVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -476,6 +489,7 @@ export function slotElementVariantKey(
     if (element.message) return "message";
     if (element.versions) return "versions";
     if (element.usages) return "usages";
+    if (element.workflowActions) return "workflowActions";
     return undefined;
 }
 

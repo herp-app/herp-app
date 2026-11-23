@@ -11,6 +11,7 @@ import { useT } from '../translation/Translation';
 import RecordInfo, { useRecordInfo } from '../recordInfo/RecordInfo';
 import { MenuButtonFullWidthContext } from '../fields/displayWidgets/string/FieldStringMarkdown';
 import { useHostRecordHid, useTimelineCount } from '../timeline/useTimeline';
+import useWorkflowActions from '../workflowActions/useWorkflowActions';
 import { getHid, isHidOrTempId } from '../../utils/helper';
 import {
     setSidebarRailCollapsedAtom,
@@ -34,8 +35,8 @@ import styles from './LayoutSidebarRail.module.css';
  *
  * Body: the rail's sections as an accordion, one open at a time. A section is a slot; it shows the
  * placements the host mapped to its id (timeline, embedded app widget, fields, …) and is left out
- * while it has none, while a visibility group hides it, and — holding only timelines — without a
- * record. A section holding timelines carries their event count; menu buttons in a section take
+ * while it has none, while a visibility group hides it, — holding only timelines — without a
+ * record, and — holding only workflow actions — while the record has none a person can start. A section holding timelines carries their event count; menu buttons in a section take
  * its full width. A section holding fields stays
  * mounted while it is closed or the rail collapsed, so its fields stay registered (validation
  * errors, the "+N empty" count); the others load only while open. Footer: the record's created /
@@ -101,6 +102,13 @@ function timelinesOf(slots: ReadonlyArray<ILayoutSlotMapping>, slotId: string): 
         .map((slot) => (slot.element?.timeline ? getHid(slot.element.timeline.timelineReference) : ''))
         .filter((hid) => hid !== '');
     return { hids, only: placements.length > 0 && hids.length === placements.length };
+}
+
+/** Whether the slot `slotId` holds workflow actions and nothing else: such a section is left out
+ *  while the record has no action a person can start. */
+function onlyWorkflowActions(slots: ReadonlyArray<ILayoutSlotMapping>, slotId: string): boolean {
+    const placements = slots.filter((slot) => slot.slotId === slotId);
+    return placements.length > 0 && placements.every((slot) => !!slot.element?.workflowActions);
 }
 
 /** Whether the slot `slotId` holds a field placement: such a section stays mounted while it is closed
@@ -241,14 +249,25 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
 
     // The layout's sections that show something.
     const railSections = sidebarRail?.sections;
+    // The record's workflow actions, asked for only when a section holds nothing else. The element
+    // in the section reads the same cached list.
+    const watchesActions = useMemo(
+        () => (railSections ?? []).some((section) => !!section?.id && onlyWorkflowActions(slots, section.id)),
+        [railSections, slots],
+    );
+    const { actions } = useWorkflowActions(watchesActions && hasRecord ? recordHid : undefined);
+    // Known to be none: no record, or the list arrived empty. While it loads the section stays.
+    const noActions = !hasRecord || (actions !== undefined && actions.length === 0);
     const sections = useMemo<VisibleSection[]>(() => (railSections ?? []).flatMap((section) => {
         if (!section?.id || !slotMap.has(section.id) || emptiedSlots.has(section.id)) return [];
         if (!visibility.isNodeVisible(section.id)) return [];
         const timelines = timelinesOf(slots, section.id);
         // A timeline needs a record: a section of timelines only has nothing to show on a create form.
         if (timelines.only && !hasRecord) return [];
+        // Workflow actions need a record too, and at least one action the person can start.
+        if (noActions && onlyWorkflowActions(slots, section.id)) return [];
         return [{ section, timelines, keepMounted: holdsFields(slots, section.id) }];
-    }), [railSections, slotMap, emptiedSlots, visibility, slots, hasRecord]);
+    }), [railSections, slotMap, emptiedSlots, visibility, slots, hasRecord, noActions]);
 
     // The counts of the sections' timelines: one count hook per section, so each section is an own
     // component reporting its count up.

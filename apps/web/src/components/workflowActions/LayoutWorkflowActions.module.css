@@ -1,0 +1,30 @@
+/**
+ * @file Layout of the workflow actions element: the buttons stacked, each group under its small
+ * heading. In a sidebar rail section the buttons take the full width, their content at the start.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    align-items: flex-start;
+}
+
+.root[data-full-width] {
+    align-items: stretch;
+}
+
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    align-items: inherit;
+}
+
+.groupLabel {
+    margin-top: var(--herp-space-0-5);
+}
+
+.buttonFull {
+    justify-content: flex-start;
+}

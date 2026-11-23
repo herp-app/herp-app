@@ -16,7 +16,8 @@ import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/P
  * renders nothing; one section is open at a time, but a section with fields stays mounted (hidden)
  * while closed or collapsed, so its fields stay registered; collapsing shows the strip and is
  * remembered per layout; the host's disabled state reaches the sections; a nested layout has no
- * rail. The section a person opened is remembered per layout. A host that shows no page of its own
+ * rail. A section that holds only the record's workflow actions is left out while there is none to
+ * start. The section a person opened is remembered per layout. A host that shows no page of its own
  * (the form of a kanban card) gets the page as the rail's first section, also for a layout without a
  * rail and for a form without a layout. Plus the width limits.
  */
@@ -29,7 +30,11 @@ vi.mock('../translation/Translation', () => ({
         Object.entries(values ?? {}).reduce((text, [key, value]) => text.replace(key, String(value)), input),
 }));
 
-const state = vi.hoisted(() => ({ recordHid: '', count: undefined as number | undefined, info: undefined as object | undefined }));
+const state = vi.hoisted(() => ({
+    recordHid: '', count: undefined as number | undefined, info: undefined as object | undefined,
+    /** The workflow actions of the record's entity; undefined while they load. */
+    actions: undefined as undefined | Array<{ workflow: string; label: string; weight: number }>,
+}));
 
 vi.mock('../timeline/useTimeline', () => ({
     useHostRecordHid: () => state.recordHid,
@@ -38,6 +43,14 @@ vi.mock('../timeline/useTimeline', () => ({
 
 vi.mock('../timeline/LayoutTimeline', () => ({
     default: ({ configurationId }: { configurationId: string }) => <span data-testid="timeline">{configurationId}</span>,
+}));
+
+vi.mock('../workflowActions/useWorkflowActions', () => ({
+    default: (recordHid: string | undefined) => ({ actions: recordHid ? state.actions : [] }),
+}));
+
+vi.mock('../workflowActions/LayoutWorkflowActions', () => ({
+    default: () => <span data-testid="workflowActions">actions</span>,
 }));
 
 vi.mock('../recordInfo/RecordInfo', () => ({
@@ -85,6 +98,7 @@ beforeEach(() => {
     state.recordHid = RECORD_HID;
     state.count = 3;
     state.info = { updatedAt: new Date() };
+    state.actions = undefined;
     localStorage.clear();
     // The remembered rail state lives in app atoms: every spec starts without any.
     getDefaultStore().set(resetUiStateAtom);
@@ -190,6 +204,51 @@ describe('LayoutSidebarRail', () => {
     it('disables the controls of its sections together with the host', () => {
         renderLayout(layoutOf(RAIL, [NOTE_SLOT]), { sidebarRail: place, disabled: true });
         expect(screen.getByTestId('note')).toBeDisabled();
+    });
+});
+
+describe('LayoutSidebarRail section of workflow actions', () => {
+    const ACTIONS_RAIL: ILayoutSidebarRail = {
+        enabled: true,
+        sections: [{ id: 'actions', label: 'Actions', icon: 'bolt' }, { id: 'timeline', label: 'Activity', icon: 'history' }],
+    };
+    const ACTIONS_SLOT = { slotId: 'actions', element: { workflowActions: {} } } as ILayoutSlotMapping;
+    const ACTIONS_LAYOUT_HID = 'Layout.6a1f00000000000000000080';
+    const actionsLayout = () => layoutOf(ACTIONS_RAIL, [ACTIONS_SLOT, TIMELINE_SLOT], ACTIONS_LAYOUT_HID);
+    const ONE = [{ workflow: 'Workflow.6a1f00000000000000000081', label: 'Create offer', weight: 0 }];
+
+    it('shows the section with the element while the record has workflow actions', () => {
+        state.actions = ONE;
+        renderLayout(actionsLayout());
+        expect(place).toHaveTextContent('Actions');
+        expect(place).toContainElement(screen.getByTestId('workflowActions'));
+    });
+
+    it('leaves the section out while there is no workflow action to start', () => {
+        state.actions = [];
+        renderLayout(actionsLayout());
+        expect(place).not.toHaveTextContent('Actions');
+        // The next section is the first one now, and open.
+        expect(place).toContainElement(screen.getByTestId('timeline'));
+    });
+
+    it('leaves the section out without a record', () => {
+        state.recordHid = '';
+        state.actions = ONE;
+        renderLayout(layoutOf(ACTIONS_RAIL, [ACTIONS_SLOT, NOTE_SLOT], ACTIONS_LAYOUT_HID));
+        expect(place).not.toHaveTextContent('Actions');
+    });
+
+    it('keeps the section while the list still loads, so the rail does not jump', () => {
+        state.actions = undefined;
+        renderLayout(actionsLayout());
+        expect(place).toHaveTextContent('Actions');
+    });
+
+    it('keeps a section that holds something else beside the workflow actions', () => {
+        state.actions = [];
+        renderLayout(layoutOf(ACTIONS_RAIL, [ACTIONS_SLOT, { slotId: 'actions', element: { field: { fieldReference: NOTE_HID } } }, TIMELINE_SLOT], ACTIONS_LAYOUT_HID));
+        expect(place).toHaveTextContent('Actions');
     });
 });
 

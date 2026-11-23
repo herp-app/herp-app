@@ -10,6 +10,7 @@ import LabelIcon from '@mui/icons-material/Label';
 import AnnouncementIcon from '@mui/icons-material/Announcement';
 import HistoryIcon from '@mui/icons-material/History';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
+import BoltIcon from '@mui/icons-material/Bolt';
 import { LayoutElementDraggable } from '../field/FieldDraggables';
 import { TextElementSettings } from './TextElementSettings';
 import { DisplayElementSettings } from './DisplayElementSettings';
@@ -40,7 +41,7 @@ import u from "../../../../../ui/layout/utils.module.css";
  * reads this registry, so adding an element is one entry here plus its herp-types
  * variant arm and its runtime renderer (Layout.tsx). No more 3× wiring.
  */
-export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages';
+export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'workflowActions';
 
 interface StandaloneElementDef {
     kind: StandaloneKind;
@@ -165,10 +166,24 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         isConfigured: (el) => !!el.usages,
         renderCanvas: (el) => <ElementCanvasCard Icon={AccountTreeIcon} label={el.usages?.title || 'Used in'} kind="usages" />,
     },
+    {
+        kind: 'workflowActions',
+        label: 'Workflow actions',
+        description: "The workflows a person can start for this record (the menu triggers of its entity)",
+        Icon: BoltIcon,
+        // No setting is needed: the list comes from the workflows themselves.
+        empty: () => ({ workflowActions: {} }),
+        renderSettings: (el, update) =>
+            el.workflowActions ? <TitleElementSettings heading="Workflow actions Element" value={el.workflowActions} onChange={(next) => update({ workflowActions: next })} /> : null,
+        placeholder: 'Workflow actions — workflows of this record',
+        isConfigured: (el) => !!el.workflowActions,
+        // The designer has no content record, so the live list can't render.
+        renderCanvas: (el) => <ElementCanvasCard Icon={BoltIcon} label={el.workflowActions?.title || 'Workflow actions'} kind="workflowActions" />,
+    },
 ];
 
 /** Labelled placeholder card for element kinds that need a live content record
- *  (versions / usages) — the designer canvas has none, so render a static
+ *  (versions / usages / workflow actions) — the designer canvas has none, so render a static
  *  identifier instead of the live feed. */
 function ElementCanvasCard({ Icon, label, kind }: { Icon: SvgIconComponent; label: string; kind: string }) {
     return (
