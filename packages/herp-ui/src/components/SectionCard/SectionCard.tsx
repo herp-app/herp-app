@@ -9,7 +9,8 @@ import styles from "./SectionCard.module.css";
  * Collapsible, with the props the handover proposes: `icon`, `title`, `meta` (e.g. "+4 empty"),
  * `description`, `variant` (the yml values `card`, `bordered`, `section`), `collapsible`, `open`,
  * `onToggle`, plus the yml fieldset's toggle options: `expandedIcon` / `collapsedIcon` instead of the
- * chevron and `hideToggle` (the title folds the section). The header is one 32px row (16px icon,
+ * chevron, `hideToggle` (the title folds the section) and `collapseDisabled` (nothing to fold with
+ * right now, the content stays mounted). The header is one 32px row (16px icon,
  * title in bodyStrong, meta in caption, chevron); the content follows below. It replaces the look of the app's LayoutFieldset; which fields are
  * empty and how many stays the app's business.
  */
@@ -46,6 +47,12 @@ export interface SectionCardProps extends Omit<React.HTMLAttributes<HTMLElement>
     collapsedIcon?: string;
     /** Leaves the toggle button out; the title folds the section instead. */
     hideToggle?: boolean;
+    /**
+     * A collapsible section that has nothing to fold right now: no toggle, and the title is plain
+     * text. The section keeps the structure of a collapsible one, so its content is not mounted
+     * again when this changes (switching `collapsible` itself does mount it again).
+     */
+    collapseDisabled?: boolean;
     children?: React.ReactNode;
     /** Class on the root element (layout only; the root has no outer margin). */
     className?: string;
@@ -72,6 +79,7 @@ export const SectionCard = React.forwardRef<HTMLElement, SectionCardProps>(funct
         expandedIcon,
         collapsedIcon,
         hideToggle = false,
+        collapseDisabled = false,
         className,
         children,
         ...sectionProps
@@ -83,7 +91,9 @@ export const SectionCard = React.forwardRef<HTMLElement, SectionCardProps>(funct
     // Both custom icons: swapped by state. One: that icon, turned while open. None: the chevron pair.
     const customIcon = expandedIcon && collapsedIcon ? undefined : expandedIcon || collapsedIcon;
     const toggleIcon = customIcon ?? (isOpen ? expandedIcon || "expand_less" : collapsedIcon || "expand_more");
-    const titleToggles = collapsible && hideToggle;
+    // Folding disabled: the same structure as a collapsible section, only without a trigger.
+    const foldable = collapsible && !collapseDisabled;
+    const titleToggles = foldable && hideToggle;
 
     const header = (
         <div className={styles.header}>
@@ -94,7 +104,7 @@ export const SectionCard = React.forwardRef<HTMLElement, SectionCardProps>(funct
                     : title}
             </Title>
             {hasContent(meta) && <span className={styles.meta}>{meta}</span>}
-            {collapsible && !hideToggle && (
+            {foldable && !hideToggle && (
                 <Collapsible.Trigger
                     className={styles.toggle}
                     aria-label={isOpen ? collapseLabel : expandLabel}

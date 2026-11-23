@@ -10,7 +10,8 @@ import { useLayoutEmptyContent } from './LayoutEmptyContent';
  * @file Render specs of content that reports itself empty (an embedded view): where the layout
  * hides its empty fields the placement is hidden (still mounted), its fieldset shows only its
  * header with "+1 empty", and it comes back when it reports entries; where the layout hides nothing
- * (a form) it always shows.
+ * (a form) it always shows. Hiding and showing must never mount the view again: a view that is
+ * mounted again starts without data, reports "not empty", and the layout would flip for ever.
  */
 
 vi.mock('../translation/Translation', () => ({
@@ -20,13 +21,14 @@ vi.mock('../translation/Translation', () => ({
         Object.entries(values ?? {}).reduce((text, [key, value]) => text.replace(key, String(value)), input),
 }));
 
-const state = vi.hoisted(() => ({ empty: true, set: undefined as undefined | ((empty: boolean) => void) }));
+const state = vi.hoisted(() => ({ empty: true, mounts: 0, set: undefined as undefined | ((empty: boolean) => void) }));
 
 // The embedded view: reports what the spec says and exposes its report function.
 vi.mock('./LayoutView', () => ({
     default: function FakeView() {
         const content = useLayoutEmptyContent();
         const setEmpty = content?.setEmpty;
+        useEffect(() => { state.mounts += 1; }, []);
         useEffect(() => {
             state.set = setEmpty;
             setEmpty?.(state.empty);
@@ -55,6 +57,7 @@ const ELEMENTS: ILayoutHostElement[] = [{ hid: FIELD_HID, key: 'main', component
 
 beforeEach(() => {
     state.empty = true;
+    state.mounts = 0;
     state.set = undefined;
     localStorage.clear();
 });
@@ -72,6 +75,15 @@ describe('LayoutEmptyContent', () => {
         act(() => { state.empty = false; state.set?.(false); });
         expect(screen.getByTestId('view')).toBeVisible();
         expect(screen.queryByTestId('empty-fields-count')).toBeNull();
+    });
+
+    it('keeps the view mounted while it hides it and shows it again', () => {
+        render(<Layout configuration={configuration} elements={ELEMENTS} host="display" hideEmpty />);
+        expect(screen.getByTestId('view')).not.toBeVisible();
+        expect(state.mounts).toBe(1);
+        act(() => { state.empty = false; state.set?.(false); });
+        expect(screen.getByTestId('view')).toBeVisible();
+        expect(state.mounts).toBe(1);
     });
 
     it('always shows the view where the layout hides nothing', () => {

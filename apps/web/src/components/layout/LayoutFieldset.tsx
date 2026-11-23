@@ -14,7 +14,8 @@ import styles from './LayoutFieldset.module.css';
  * container scope, an optional icon and description, and a header badge made of the source's badge
  * (e.g. a form's error counter) and the platform's "+N empty" count of the fields hidden inside it.
  * When every field inside is hidden as empty there is nothing to unfold: the card drops its toggle
- * and shows only its header with the count (designer, 2026-11-17). A card's header holds the action
+ * and shows only its header with the count (designer, 2026-11-17). It stays the same collapsible
+ * card while it does (`collapseDisabled`), so a view inside is not mounted again. A card's header holds the action
  * buttons of the views embedded in it (designer, 2026-11-20).
  */
 
@@ -71,7 +72,8 @@ function FieldsetWithErrors({ props, slotMap }: FieldsetWithErrorsProps) {
             description={props.description}
             variant={props.variant}
             labelVariant={props.labelVariant}
-            collapsible={allEmpty ? false : props.collapsible}
+            collapsible={props.collapsible}
+            collapseDisabled={allEmpty}
             defaultOpen={props.defaultOpen}
             iconExpanded={props.iconExpanded}
             iconCollapsed={props.iconCollapsed}

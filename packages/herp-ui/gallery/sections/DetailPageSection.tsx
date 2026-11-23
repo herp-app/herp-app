@@ -34,7 +34,8 @@ import styles from "./DetailPageSection.module.css";
  * created / updated footer. A switch flips the page into edit mode with the same layout
  * (Improvement 15): the values become inputs, locked facts keep their lock, a changed input shows its
  * warning border. Values are the real record. A second group shows the SectionCard on its own: the
- * three yml variants, folding, the yml's toggle options (custom icons, a title that folds) and a
+ * three yml variants, folding, the yml's toggle options (custom icons, a title that folds), disabled
+ * folding and a
  * full-width card whose label column stops at its cap.
  */
 
@@ -266,6 +267,9 @@ function SectionCardStates() {
                 </Tile>
                 <Tile name="Toggle hidden, the title folds">
                     <SectionCard title="Architecture" collapsible hideToggle>{rows}</SectionCard>
+                </Tile>
+                <Tile name="Folding disabled (nothing to fold right now)">
+                    <SectionCard title="Architecture" meta="+2 empty" collapsible collapseDisabled collapseLabel="Collapse" expandLabel="Expand" />
                 </Tile>
             </TileGrid>
             <Tile name="A full-width card (ultra-wide screen): the label column stops at 240px, the value stays close to its label">
