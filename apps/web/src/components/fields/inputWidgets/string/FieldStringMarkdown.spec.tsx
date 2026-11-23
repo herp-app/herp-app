@@ -7,7 +7,9 @@ import FieldStringMarkdown from "./FieldStringMarkdown";
 /**
  * @file Spec of the markdown editor's pill button: it shows only where the form allows data input,
  * as the data input wrapper does for other widgets. In a plain form (a reply text) a pill would be
- * sent as it is, `{{context(…)}}` and all.
+ * sent as it is, `{{context(…)}}` and all. And of the compact editor (the timeline's comment box): no
+ * label, but always the full markdown editor with its toolbar. It never changes with the focus: a
+ * box that collapsed on blur moved the "Post comment" button away under the click.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -32,7 +34,7 @@ const WIDGET: IFieldWidget = {
 };
 
 /** The editor of a field `Text`, in a form that does or does not allow data input. */
-function renderEditor(allowDataInput: boolean | undefined): void {
+function renderEditor(allowDataInput: boolean | undefined, configuration: Record<string, unknown> = {}): void {
     const field = {
         _hid: FIELD_HID,
         type: "field",
@@ -60,7 +62,7 @@ function renderEditor(allowDataInput: boolean | undefined): void {
         onChange: () => undefined,
         onBlur: () => undefined,
         onFocus: () => undefined,
-        widget: WIDGET,
+        widget: { ...WIDGET, configuration: { ...WIDGET.configuration, ...configuration } },
         formConfiguration: { mode: FormValidationModes.edit, ...(allowDataInput !== undefined ? { allowDataInput } : {}) },
     } as Props;
     render(<FieldStringMarkdown {...props} />);
@@ -80,5 +82,21 @@ describe("FieldStringMarkdown", () => {
         // The toolbar is there (its undo button), the pill button is not.
         expect(await screen.findByLabelText(/undo/i)).toBeTruthy();
         expect(screen.queryByLabelText("Insert data pill")).toBeNull();
+    });
+
+    it("shows its label above the editor", async () => {
+        renderEditor(undefined);
+        expect(await screen.findByLabelText(/undo/i)).toBeTruthy();
+        expect(screen.getByText("Text")).toBeTruthy();
+    });
+
+    it("compact: no label, but the full editor with its toolbar, the same with and without the focus", async () => {
+        renderEditor(undefined, { compact: true });
+        expect(await screen.findByLabelText(/undo/i)).toBeTruthy();
+        expect(screen.queryByText("Text")).toBeNull();
+        // No style of the page hangs on the focus inside the editor's frame.
+        const styles = Array.from(document.querySelectorAll("style")).map((style) => style.textContent ?? "").join("\n");
+        expect(styles).toContain(".mdxeditor-toolbar");
+        expect(styles).not.toMatch(/focus-within[^{]*\.mdxeditor-(toolbar|rich-text-editor)/);
     });
 });
