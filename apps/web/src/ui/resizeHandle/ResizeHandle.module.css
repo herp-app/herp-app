@@ -1,0 +1,30 @@
+/**
+ * @file The look of the app's resize handle (ResizeHandle.tsx), the same for the left menu, the
+ * sidebar rail and the designer sidebar: an invisible strip over the edge of its panel, half on each
+ * side, that shows in the primary colour on hover and on keyboard focus.
+ */
+
+.handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    width: var(--herp-space-1);
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.handle[data-edge="left"] {
+    left: calc(-1 * var(--herp-space-0-5));
+}
+
+.handle[data-edge="right"] {
+    right: calc(-1 * var(--herp-space-0-5));
+}
+
+.handle:hover,
+.handle:focus-visible {
+    outline: none;
+    background-color: var(--herp-color-primary);
+    opacity: 0.4;
+}

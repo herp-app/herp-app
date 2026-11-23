@@ -1,6 +1,6 @@
 import type { ILayoutSidebarRail, ILayoutSlotMapping } from 'herp-types';
 import type { ReactElement, ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { SidebarRail, type SidebarRailSection } from 'herp-ui';
@@ -18,6 +18,7 @@ import {
     sidebarRailCollapsedAtom,
     sidebarRightWidthAtom,
 } from '../../app/AppContext';
+import ResizeHandle from '../../ui/resizeHandle/ResizeHandle';
 import styles from './LayoutSidebarRail.module.css';
 
 /**
@@ -39,7 +40,7 @@ import styles from './LayoutSidebarRail.module.css';
  * updated lines, always, when the page has a record. A rail with neither renders nothing.
  *
  * Per person and layout the rail remembers its width (drag the left edge or use the arrow keys on
- * it; at most half of the tab and never leaving the page less than `MIN_PAGE_WIDTH`) and whether it
+ * it, the app's shared `ResizeHandle`; at most half of the tab and never leaving the page less than `MIN_PAGE_WIDTH`) and whether it
  * is collapsed to its strip. In a tab too narrow for both, the rail is the strip and opens over the
  * page.
  */
@@ -51,8 +52,6 @@ const MIN_WIDTH = 280;
 const MIN_PAGE_WIDTH = 480;
 /** Below this tab width the rail no longer fits beside the page: strip, opening as an overlay. */
 const NARROW_TAB_WIDTH = MIN_PAGE_WIDTH + MIN_WIDTH;
-/** Width step of the arrow keys on the resize handle (px). */
-const KEY_STEP = 16;
 
 /** The widest the rail may be in a tab of `tabWidth`: half the tab, leaving the page its minimum. */
 export function maxSidebarRailWidth(tabWidth: number): number {
@@ -167,6 +166,7 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         >
             {!collapsed && !narrow && (
                 <ResizeHandle
+                    edge="left"
                     width={width}
                     label={t('Resize sidebar')}
                     onChange={(next) => setStoredWidth({ key: widthKey, width: clampSidebarRailWidth(next, tabWidth) })}
@@ -259,38 +259,4 @@ function SectionCount({ id, timelineHids, onCount }: { id: string; timelineHids:
         onCount(id, count);
     }, [id, count, onCount]);
     return null;
-}
-
-/** The left edge of the rail as a separator: drag it, or focus it and use the arrow keys. */
-function ResizeHandle({ width, label, onChange }: { width: number; label: string; onChange: (width: number) => void }): ReactElement {
-    const start = useRef<{ x: number; width: number } | null>(null);
-    return (
-        <div
-            className={styles.handle}
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={label}
-            aria-valuenow={width}
-            tabIndex={0}
-            onPointerDown={(event) => {
-                start.current = { x: event.clientX, width };
-                event.currentTarget.setPointerCapture(event.pointerId);
-                event.preventDefault();
-            }}
-            onPointerMove={(event) => {
-                if (start.current) onChange(start.current.width + (start.current.x - event.clientX));
-            }}
-            onPointerUp={(event) => {
-                start.current = null;
-                event.currentTarget.releasePointerCapture(event.pointerId);
-            }}
-            onPointerCancel={() => { start.current = null; }}
-            onKeyDown={(event) => {
-                if (event.key === 'ArrowLeft') onChange(width + KEY_STEP);
-                else if (event.key === 'ArrowRight') onChange(width - KEY_STEP);
-                else return;
-                event.preventDefault();
-            }}
-        />
-    );
 }

@@ -12,7 +12,8 @@ import { menuUiAtom, personaAtom, setMenuWidthAtom } from './AppContext';
 import { personaColorValue } from '../components/app/PersonaSwitcher';
 import layoutStyles from './AppLayout.module.css';
 import { serverAvailabilityAtom, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
-import DrawerResizeDragger from './DrawerResizeDragger';
+import ResizeHandle from '../ui/resizeHandle/ResizeHandle';
+import { useT } from '../components/translation/Translation';
 import { Box, GlobalStyles } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
@@ -21,7 +22,10 @@ import SplitContainer from './tabs/SplitContainer';
 /**
  * @file The desktop app frame: the fixed app bar (logo with the hERP wordmark and the tenant under
  * it, the bar slots left / centre / right, a line in the active persona's colour along its bottom),
- * the resizable left drawer with the primary menu, and the main area with the split tab panels.
+ * the resizable left drawer with the primary menu, and the main area with the split tab panels. The
+ * drawer itself does not scroll: the menu scrolls in an inner box, so the resize handle (the app's
+ * shared `ResizeHandle`, as on the sidebar rail) lies over the drawer's right edge, right of the
+ * menu's scroll bar, and stays in place while the menu scrolls.
  */
 
 const toolbarHeight = 60;
@@ -76,6 +80,7 @@ export default function AppLayout(props: AppLayoutProps) {
     const open = true;
     const { menuPrimary, barRight, barLeft, barCenter, barBrand } = props;
     const navigate = useNavigate();
+    const t = useT();
 
     return (
         <Box sx={{ display: 'flex' }}>
@@ -169,7 +174,8 @@ export default function AppLayout(props: AppLayoutProps) {
                     '& .MuiDrawer-paper': {
                         width: menuWidth,
                         boxSizing: 'border-box',
-                        overflowY: menuUi.menuMode === "icon" ? "visible" : "auto"
+                        // The paper never scrolls or clips: the resize handle lies over its edge.
+                        overflow: "visible",
                     },
                     '& .MuiPaper-root': {
                         mt: (toolbarHeight + barOffset) + "px",
@@ -180,12 +186,16 @@ export default function AppLayout(props: AppLayoutProps) {
                 anchor="left"
                 open={open}
             >
-                <DrawerResizeDragger 
-                    position="right" 
-                    drawerWidth={menuWidth}
+                <ResizeHandle
+                    edge="right"
+                    width={menuWidth}
+                    label={t("Resize menu")}
                     onChange={(width) => setMenuWidth(width)}
                 />
-                {menuPrimary}
+                {/* The menu scrolls here. In icon mode nothing is clipped, the fly-out menus leave the drawer. */}
+                <div className={layoutStyles.menuScroll} data-icon-mode={menuUi.menuMode === "icon" ? "" : undefined}>
+                    {menuPrimary}
+                </div>
             </Drawer>
 
             <Main open drawerWidth={500} sx={{ marginTop: `${toolbarHeight + barOffset}px`, height: `calc(100vh - ${toolbarHeight + barOffset}px)`, overflow: "hidden", minWidth: 0 }}>
