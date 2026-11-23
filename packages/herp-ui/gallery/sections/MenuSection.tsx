@@ -5,7 +5,8 @@ import styles from "./MenuSection.module.css";
 
 /**
  * @file Gallery section of the herp-ui Menu and Popover in MUI's controlled shape (`open`, `anchorEl`,
- * `onClose`): an actions menu with icons, a divider, a disabled and a link item; a tenant menu with
+ * `onClose`): an actions menu with icons, a divider, a disabled and a link item, and two actions at
+ * the end of the row of an item that opens a page (new tab, split); a tenant menu with
  * the current choice selected; the user menu with a MenuSegmentedItem (appearance: light, dark,
  * system), MenuSwitchItems (one disabled) and a disabled segmented row; the saved filters menu of a
  * view (MenuGroups with headings, the active filter selected, own filters with a delete action); and a
@@ -27,7 +28,13 @@ function ActionsMenuTile() {
                 <IconButton onClick={open} aria-haspopup="menu" aria-expanded={anchorEl !== null}><Icon name="more_vert" size="md" /></IconButton>
             </Tooltip>
             <Menu open={anchorEl !== null} anchorEl={anchorEl} onClose={close} aria-label="Variant actions">
-                <MenuItem onClick={() => setLast("Edit")}>
+                <MenuItem
+                    onClick={() => setLast("Edit")}
+                    trailingAction={[
+                        { icon: "open_in_new", label: "Open in new tab", onClick: () => setLast("Edit, in a new tab") },
+                        { icon: "vertical_split", label: "Open in split", onClick: () => setLast("Edit, in a split") },
+                    ]}
+                >
                     <ListItemIcon><Icon name="edit" size="md" /></ListItemIcon>
                     <ListItemText>Edit</ListItemText>
                 </MenuItem>

@@ -11,7 +11,8 @@ import styles from "./Menu.module.css";
  * MUI's Menu with its controlled shape: `open`, `anchorEl` (the element it opens at) and `onClose`.
  * Base UI brings keyboard navigation, typeahead, focus return and closing on outside press or
  * Escape. MenuItem takes `onClick`, `disabled`, `selected`, `href` (a link item) and `trailingAction`
- * (an icon action at the row's end, its own item, e.g. delete); put
+ * (one or several icon actions at the row's end, each its own item, e.g. delete, or open in a new
+ * tab and open in a split); put
  * ListItemIcon / ListItemText inside for icon rows, as in MUI. Items are actions, so their corners
  * are the 4px of buttons; `selected` uses the kit's selected look. MenuSwitchItem is an on / off
  * setting inside a menu (Base UI CheckboxItem, role menuitemcheckbox): the whole row toggles, a switch
@@ -83,9 +84,9 @@ export interface MenuItemProps extends Omit<React.HTMLAttributes<HTMLDivElement>
     label?: string;
     /**
      * A small icon action at the row's end, e.g. delete: its own menu item (arrow keys reach it after
-     * this one), so no button sits inside the item.
+     * this one), so no button sits inside the item. A list gives several, in their order.
      */
-    trailingAction?: MenuTrailingAction;
+    trailingAction?: MenuTrailingAction | ReadonlyArray<MenuTrailingAction>;
     className?: string;
 }
 
@@ -103,8 +104,11 @@ export interface MenuTrailingAction {
 
 export const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem(props, ref) {
     const { onClick, disabled = false, selected = false, href, keepOpen = false, label, trailingAction, className, children, ...itemProps } = props;
+    const trailingActions: ReadonlyArray<MenuTrailingAction> = trailingAction === undefined
+        ? []
+        : "icon" in trailingAction ? [trailingAction] : trailingAction;
     const look = {
-        className: cx(styles.item, trailingAction && styles.itemInRow, className),
+        className: cx(styles.item, trailingActions.length > 0 && styles.itemInRow, className),
         "data-selected": selected ? "" : undefined,
     };
 
@@ -136,23 +140,25 @@ export const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function
             </BaseMenu.Item>
         );
 
-    if (!trailingAction) return item;
+    if (trailingActions.length === 0) return item;
 
     return (
         <div className={styles.itemRow}>
             {item}
-            <Tooltip title={trailingAction.label}>
-                <BaseMenu.Item
-                    className={cx(styles.item, styles.trailingAction)}
-                    aria-label={trailingAction.label}
-                    label={trailingAction.label}
-                    disabled={disabled}
-                    closeOnClick={!trailingAction.keepOpen}
-                    onClick={trailingAction.onClick}
-                >
-                    <Icon name={trailingAction.icon} size="md" />
-                </BaseMenu.Item>
-            </Tooltip>
+            {trailingActions.map((action) => (
+                <Tooltip key={action.label} title={action.label}>
+                    <BaseMenu.Item
+                        className={cx(styles.item, styles.trailingAction)}
+                        aria-label={action.label}
+                        label={action.label}
+                        disabled={disabled}
+                        closeOnClick={!action.keepOpen}
+                        onClick={action.onClick}
+                    >
+                        <Icon name={action.icon} size="md" />
+                    </BaseMenu.Item>
+                </Tooltip>
+            ))}
         </div>
     );
 });
