@@ -13,17 +13,20 @@ import { EntryActionItem, useDeleteRequest } from "../entryActions";
  * open, so its run status stays in view (as in the timeline's menu); the delete confirmation of this
  * entry's menu is rendered beside the menu (the delete context is shared by the whole view). Clicks,
  * double-clicks and middle clicks inside never reach the card or row underneath (the menu's portal
- * still bubbles in React).
+ * still bubbles in React). An action that opens a page offers a new tab and a split at the end of its
+ * row, unless `openInActions` is false.
  */
 
 type Props = {
     actions: IViewKanban["itemActions"];
     item: IValues;
+    /** "Open in new tab" and "open in split" behind an action that opens a page; default true. */
+    openInActions?: boolean;
 }
 
 export default function ViewKanbanItemActions(props: Props) {
     const t = useT();
-    const {actions, item} = props;
+    const {actions, item, openInActions = true} = props;
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     // Set when this menu's delete action ran; reset once its confirmation has
     // shown and closed (the record leaves the delete context again).
@@ -61,6 +64,7 @@ export default function ViewKanbanItemActions(props: Props) {
                     key={action._hid}
                     onClose={handleClose}
                     onDeleteRequested={requestDelete}
+                    openInActions={openInActions}
                 />;
             })}
         </Menu>
