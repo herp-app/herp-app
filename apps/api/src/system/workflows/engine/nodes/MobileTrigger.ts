@@ -4,6 +4,7 @@ import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
 import { validateKeyedTrigger } from "./configValidation.js";
+import { COLOR_INPUT_WIDGET, ICON_INPUT_WIDGET } from "./triggerInputWidgets.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
@@ -11,12 +12,6 @@ import { WORKFLOW_NODE_TYPES } from "herp-types";
  * config (key, card description, icon, color, group, weight) shapes and orders the card; firing it
  * seeds the job's `context.trigger` like a manual trigger (data, actor, tenant, source).
  */
-
-/** System icon / color input widget instances (SystemConfigurationService):
- *  WorkflowResolver.getNodeTypes populates the hids to widget objects, whose
- *  widgetType resolves to the icon and color pickers on the web. */
-const ICON_INPUT_WIDGET = "FieldWidget.67ce1a01b3f4e7a1c0d5e020";
-const COLOR_INPUT_WIDGET = "FieldWidget.67ce1a01b3f4e7a1c0d5e040";
 
 /**
  * Fired from a card on the phone client's home screen. The phone lists the

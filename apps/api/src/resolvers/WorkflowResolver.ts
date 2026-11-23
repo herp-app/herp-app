@@ -1,7 +1,7 @@
 import type Workflow from "../system/workflows/Workflow.js";
 import type { IWorkflow } from "../system/workflows/Workflow.js";
 import type { ExternalTriggerSource } from "../system/workflows/engine/WorkflowTriggerService.js";
-import type { IMobileTrigger } from "herp-types";
+import type { IMobileTrigger, IWorkflowMenuTrigger } from "herp-types";
 import type Role from "../system/user/Role.js";
 import type Permission from "../system/permissions/Permission.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -48,6 +48,9 @@ const WORKFLOW_SCHEMA = "Workflow";
  *  every externally fired source. Manual, menu, mobile and scan triggers
  *  share one key namespace: equal keys share one permission. */
 const EXECUTE_TRIGGER_NODE_TYPES: ReadonlyArray<string> = Object.values(EXTERNAL_TRIGGER_NODE_TYPES);
+
+/** What every list of startable triggers carries: the phone's cards and the workflow actions of an entity. */
+type ITriggerListEntry = Pick<IMobileTrigger, "workflow" | "trigger" | "label" | "description" | "icon" | "group" | "weight">;
 
 /**
  * Resolver for workflow configurations: CRUD on workflow documents, gated by
@@ -222,23 +225,64 @@ class WorkflowResolver {
      */
     public async getMobileTriggers(user: User): Promise<IListResponse<IMobileTrigger>> {
         const roles = await user.getRoles();
-        const data: IMobileTrigger[] = [];
+        const data = this._listTriggers<IMobileTrigger>(roles, "mobile", (config) => {
+            const color = this._nonEmpty(config.color);
+            return color ? { color } : {};
+        });
+        return { data, length: data.length };
+    }
+
+    /**
+     * The workflow actions of the records of one entity: every menu trigger node whose entity gate
+     * names that entity and that the caller may execute (the same execute chain as the start itself,
+     * so what is listed can be started). The gate decides: it must name the entity, and its bundle,
+     * when it names one, must match. A trigger without an entity gate takes any record and is no
+     * action of a record, so it is not listed. Disabled workflows and workflows whose bundle does not
+     * resolve are skipped. Sorted like the phone's cards.
+     */
+    public async getMenuTriggers(user: User, args: { bundle?: string; entity: string }): Promise<IListResponse<IWorkflowMenuTrigger>> {
+        const bundle = (args.bundle ?? "").trim();
+        const entity = (args.entity ?? "").trim();
+        if (entity.length === 0) { return { data: [], length: 0 }; }
+        const roles = await user.getRoles();
+        const data = this._listTriggers<IWorkflowMenuTrigger>(roles, "menu", (config) => {
+            const gateEntity = this._nonEmpty(config.entity);
+            const gateBundle = this._nonEmpty(config.bundle);
+            if (gateEntity !== entity) { return undefined; }
+            if (gateBundle !== undefined && gateBundle !== bundle) { return undefined; }
+            return {};
+        });
+        return { data, length: data.length };
+    }
+
+    /**
+     * The trigger nodes of one external source the roles may execute, as list entries with the
+     * fallbacks of a phone card (label, description and icon of the workflow) and in its order.
+     * `extra` adds what only one kind of list carries; it leaves a node out by answering undefined.
+     */
+    private _listTriggers<T extends ITriggerListEntry>(
+        roles: Array<Role>,
+        source: "mobile" | "menu",
+        extra: (config: Record<string, unknown>) => Partial<T> | undefined,
+    ): T[] {
+        const data: T[] = [];
         for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
             if (workflow.disabled || this._executeSchema(workflow) === undefined) { continue; }
             for (const node of workflow.nodes) {
-                if (node.nodeType !== EXTERNAL_TRIGGER_NODE_TYPES.mobile) { continue; }
+                if (node.nodeType !== EXTERNAL_TRIGGER_NODE_TYPES[source]) { continue; }
+                const config = (node.config ?? {}) as Record<string, unknown>;
+                const more = extra(config);
+                if (more === undefined) { continue; }
                 const key = this._nodeKey(node);
                 // Only list what the start path accepts: yml loaded at boot
                 // or via reload skips save-time key validation, so duplicate
-                // or ambiguous keys must not yield cards that fail or start
+                // or ambiguous keys must not yield entries that fail or start
                 // a different node.
-                if (!this._startsNode(workflow, node.id, key)) { continue; }
+                if (!this._startsNode(workflow, source, node.id, key)) { continue; }
                 const schema = this._executeSchema(workflow, key);
                 if (schema === undefined || !this._executePermission(workflow, schema, roles)) { continue; }
-                const config = (node.config ?? {}) as { description?: unknown; icon?: unknown; color?: unknown; group?: unknown; weight?: unknown };
                 const description = this._nonEmpty(config.description) ?? this._nonEmpty(workflow.description);
                 const icon = this._nonEmpty(config.icon) ?? this._nonEmpty(workflow.values.icon);
-                const color = this._nonEmpty(config.color);
                 const group = this._nonEmpty(config.group);
                 const weight = typeof config.weight === "number" && Number.isFinite(config.weight) ? config.weight : 0;
                 data.push({
@@ -247,19 +291,19 @@ class WorkflowResolver {
                     label: this._nonEmpty(node.label) ?? workflow.label,
                     ...(description ? { description } : {}),
                     ...(icon ? { icon } : {}),
-                    ...(color ? { color } : {}),
+                    ...more,
                     ...(group ? { group } : {}),
                     weight,
-                });
+                } as T);
             }
         }
-        // Ungrouped cards first; groups by their lowest card weight, then by name; inside a group by
-        // weight, then by title. The phone keeps this order.
+        // Ungrouped entries first; groups by their lowest weight, then by name; inside a group by
+        // weight, then by label. The phone and the list of workflow actions keep this order.
         const groupWeight = new Map<string, number>();
-        for (const card of data) {
-            if (card.group === undefined) { continue; }
-            const weight = card.weight ?? 0;
-            groupWeight.set(card.group, Math.min(groupWeight.get(card.group) ?? weight, weight));
+        for (const entry of data) {
+            if (entry.group === undefined) { continue; }
+            const weight = entry.weight ?? 0;
+            groupWeight.set(entry.group, Math.min(groupWeight.get(entry.group) ?? weight, weight));
         }
         data.sort((a, b) => {
             if (a.group !== b.group) {
@@ -271,13 +315,13 @@ class WorkflowResolver {
             const byWeight = (a.weight ?? 0) - (b.weight ?? 0);
             return byWeight !== 0 ? byWeight : a.label.localeCompare(b.label);
         });
-        return { data, length: data.length };
+        return data;
     }
 
-    /** Whether POST /:id/trigger with this key selects exactly this mobile trigger node. */
-    private _startsNode(workflow: Workflow, nodeId: string, key: string | undefined): boolean {
+    /** Whether POST /:id/trigger with this source and key selects exactly this trigger node. */
+    private _startsNode(workflow: Workflow, source: "mobile" | "menu", nodeId: string, key: string | undefined): boolean {
         try {
-            return WorkflowTriggerService.getInstance().selectExternalTriggerNode(workflow, "mobile", key).id === nodeId;
+            return WorkflowTriggerService.getInstance().selectExternalTriggerNode(workflow, source, key).id === nodeId;
         } catch {
             return false;
         }
