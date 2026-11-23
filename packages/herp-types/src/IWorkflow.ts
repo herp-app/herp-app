@@ -624,6 +624,32 @@ export interface IMobileTrigger {
     weight?: number;
 }
 
+// ── Menu triggers of an entity ─────────────────────────────────────────
+
+/**
+ * One workflow a person can start for a record of an entity (`GET /api/workflows/menu-triggers`):
+ * a menu trigger node whose entity gate names that entity and that the caller may execute. Starting
+ * it goes through the generic `POST /api/workflows/<workflow>/trigger` with
+ * `{ source: "menu", trigger, contentId }`. The list arrives sorted like the phone's cards:
+ * ungrouped first, groups by their lowest weight, inside a group by weight, then by label.
+ */
+export interface IWorkflowMenuTrigger {
+    /** Workflow hid — the `:id` of the trigger endpoint. */
+    workflow: string;
+    /** The node's configured key; absent for the workflow's only keyless menu trigger. */
+    trigger?: string;
+    /** Node label, falls back to the workflow label. */
+    label: string;
+    /** Node description, falls back to the workflow description. */
+    description?: string;
+    /** Material icon name; falls back to the workflow icon. */
+    icon?: string;
+    /** Trimmed group; absent = ungrouped (listed first). */
+    group?: string;
+    /** Order: lower first (0 when unset). */
+    weight: number;
+}
+
 // ── Shared conditions parsing ──────────────────────────────────────────
 
 /**
