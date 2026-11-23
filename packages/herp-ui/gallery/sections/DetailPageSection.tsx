@@ -30,7 +30,7 @@ import styles from "./DetailPageSection.module.css";
  * @file Gallery section of the detail page parts (SectionCard, FieldRow in a FieldRowList, FactStrip / FactCell,
  * SidebarRail) put together as the variant page of the board "PROPOSED · Variant detail": header,
  * key-facts strip, three columns of section cards with label | value rows, and the SidebarRail with
- * two sections (Activity, a sample Documents; only one open at a time), its collapsed strip and the
+ * two sections (Activity, a sample Documents with an action in its header; only one open at a time), its collapsed strip and the
  * created / updated footer. A switch flips the page into edit mode with the same layout
  * (Improvement 15): the values become inputs, locked facts keep their lock, a changed input shows its
  * warning border. Values are the real record. A second group shows the SectionCard on its own: the
@@ -218,6 +218,12 @@ function RailSample() {
                         title: "Documents",
                         icon: "attach_file",
                         count: 2,
+                        // One small action in the header, before the chevron (e.g. a menu for the section).
+                        action: (
+                            <Tooltip title="Actions">
+                                <IconButton size="small" aria-label="Actions"><Icon name="more_vert" size="md" /></IconButton>
+                            </Tooltip>
+                        ),
                         children: (
                             <ActivityGroup label="Files">
                                 <ActivityItem icon="picture_as_pdf" meta="12.10.2026 · 2.4 MB">Artwork_v3.pdf</ActivityItem>
