@@ -8,24 +8,25 @@ import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 import { userRoleGrantFromForm, userRoleGrantSchema, userRoleGrantValues } from "./appUserRoleGrant";
 
 /**
- * @file The form with the one switch of the install review: whether every user gets the
+ * @file The form with the one checkbox of the install review: whether every user gets the
  * permissions the app asks for the default user role. The install wizard submits it through
- * `actionRef` when the operator runs the installation and gets the answer as true or false.
+ * `actionRef` when the operator runs the installation and gets the answer as true or false. The
+ * form saves later (it has `onSubmit`), so the boolean shows as a checkbox and not as a switch.
  */
 
 const USER_ROLE_GRANT_FORM_HID = generateTemporaryHid("Form");
 
 export default function AppUserRoleGrantForm({ grant, actionRef, onChoice }: {
-    /** Where the switch starts. */
+    /** Whether the checkbox starts checked. */
     grant: boolean;
     actionRef: Ref<FormActionRef>;
     onChoice: (grant: boolean) => Promise<void> | void;
 }) {
     const t = useT();
-    // Built once, not per render, so the form keeps what was switched.
+    // Built once, not per render, so the form keeps what was chosen.
     const schema = useMemo(() => userRoleGrantSchema(
         t("Give every user these permissions"),
-        t("Switched off, nobody but administrators can work with the content of the app until you grant it in the roles."),
+        t("Without it, nobody but administrators can work with the content of the app until you grant it in the roles."),
     ), [t]);
     const values = useMemo(() => userRoleGrantValues(grant), [grant]);
 

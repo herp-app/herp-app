@@ -1,0 +1,369 @@
+/**
+ * @file Layout utilities for app code that places herp-ui components (their roots have no margin):
+ * the spacing MUI's `sx` gave (`mt1` = margin-top 8px, `px05` = 4px left and right, … on the
+ * --herp-space-* steps), block display, growing / not shrinking in a flex row, italic, and a line
+ * that does not wrap or breaks long words.
+ */
+.m05 {
+    margin: var(--herp-space-0-5);
+}
+
+.m1 {
+    margin: var(--herp-space-1);
+}
+
+.m15 {
+    margin: var(--herp-space-1-5);
+}
+
+.m2 {
+    margin: var(--herp-space-2);
+}
+
+.m3 {
+    margin: var(--herp-space-3);
+}
+
+.m4 {
+    margin: var(--herp-space-4);
+}
+
+.mt05 {
+    margin-top: var(--herp-space-0-5);
+}
+
+.mt1 {
+    margin-top: var(--herp-space-1);
+}
+
+.mt15 {
+    margin-top: var(--herp-space-1-5);
+}
+
+.mt2 {
+    margin-top: var(--herp-space-2);
+}
+
+.mt3 {
+    margin-top: var(--herp-space-3);
+}
+
+.mt4 {
+    margin-top: var(--herp-space-4);
+}
+
+.mb05 {
+    margin-bottom: var(--herp-space-0-5);
+}
+
+.mb1 {
+    margin-bottom: var(--herp-space-1);
+}
+
+.mb15 {
+    margin-bottom: var(--herp-space-1-5);
+}
+
+.mb2 {
+    margin-bottom: var(--herp-space-2);
+}
+
+.mb3 {
+    margin-bottom: var(--herp-space-3);
+}
+
+.mb4 {
+    margin-bottom: var(--herp-space-4);
+}
+
+.ml05 {
+    margin-left: var(--herp-space-0-5);
+}
+
+.ml1 {
+    margin-left: var(--herp-space-1);
+}
+
+.ml15 {
+    margin-left: var(--herp-space-1-5);
+}
+
+.ml2 {
+    margin-left: var(--herp-space-2);
+}
+
+.ml3 {
+    margin-left: var(--herp-space-3);
+}
+
+.ml4 {
+    margin-left: var(--herp-space-4);
+}
+
+.mr05 {
+    margin-right: var(--herp-space-0-5);
+}
+
+.mr1 {
+    margin-right: var(--herp-space-1);
+}
+
+.mr15 {
+    margin-right: var(--herp-space-1-5);
+}
+
+.mr2 {
+    margin-right: var(--herp-space-2);
+}
+
+.mr3 {
+    margin-right: var(--herp-space-3);
+}
+
+.mr4 {
+    margin-right: var(--herp-space-4);
+}
+
+.mx05 {
+    margin-inline: var(--herp-space-0-5);
+}
+
+.mx1 {
+    margin-inline: var(--herp-space-1);
+}
+
+.mx15 {
+    margin-inline: var(--herp-space-1-5);
+}
+
+.mx2 {
+    margin-inline: var(--herp-space-2);
+}
+
+.mx3 {
+    margin-inline: var(--herp-space-3);
+}
+
+.mx4 {
+    margin-inline: var(--herp-space-4);
+}
+
+.my05 {
+    margin-block: var(--herp-space-0-5);
+}
+
+.my1 {
+    margin-block: var(--herp-space-1);
+}
+
+.my15 {
+    margin-block: var(--herp-space-1-5);
+}
+
+.my2 {
+    margin-block: var(--herp-space-2);
+}
+
+.my3 {
+    margin-block: var(--herp-space-3);
+}
+
+.my4 {
+    margin-block: var(--herp-space-4);
+}
+
+.p05 {
+    padding: var(--herp-space-0-5);
+}
+
+.p1 {
+    padding: var(--herp-space-1);
+}
+
+.p15 {
+    padding: var(--herp-space-1-5);
+}
+
+.p2 {
+    padding: var(--herp-space-2);
+}
+
+.p3 {
+    padding: var(--herp-space-3);
+}
+
+.p4 {
+    padding: var(--herp-space-4);
+}
+
+.pt05 {
+    padding-top: var(--herp-space-0-5);
+}
+
+.pt1 {
+    padding-top: var(--herp-space-1);
+}
+
+.pt15 {
+    padding-top: var(--herp-space-1-5);
+}
+
+.pt2 {
+    padding-top: var(--herp-space-2);
+}
+
+.pt3 {
+    padding-top: var(--herp-space-3);
+}
+
+.pt4 {
+    padding-top: var(--herp-space-4);
+}
+
+.pb05 {
+    padding-bottom: var(--herp-space-0-5);
+}
+
+.pb1 {
+    padding-bottom: var(--herp-space-1);
+}
+
+.pb15 {
+    padding-bottom: var(--herp-space-1-5);
+}
+
+.pb2 {
+    padding-bottom: var(--herp-space-2);
+}
+
+.pb3 {
+    padding-bottom: var(--herp-space-3);
+}
+
+.pb4 {
+    padding-bottom: var(--herp-space-4);
+}
+
+.pl05 {
+    padding-left: var(--herp-space-0-5);
+}
+
+.pl1 {
+    padding-left: var(--herp-space-1);
+}
+
+.pl15 {
+    padding-left: var(--herp-space-1-5);
+}
+
+.pl2 {
+    padding-left: var(--herp-space-2);
+}
+
+.pl3 {
+    padding-left: var(--herp-space-3);
+}
+
+.pl4 {
+    padding-left: var(--herp-space-4);
+}
+
+.pr05 {
+    padding-right: var(--herp-space-0-5);
+}
+
+.pr1 {
+    padding-right: var(--herp-space-1);
+}
+
+.pr15 {
+    padding-right: var(--herp-space-1-5);
+}
+
+.pr2 {
+    padding-right: var(--herp-space-2);
+}
+
+.pr3 {
+    padding-right: var(--herp-space-3);
+}
+
+.pr4 {
+    padding-right: var(--herp-space-4);
+}
+
+.px05 {
+    padding-inline: var(--herp-space-0-5);
+}
+
+.px1 {
+    padding-inline: var(--herp-space-1);
+}
+
+.px15 {
+    padding-inline: var(--herp-space-1-5);
+}
+
+.px2 {
+    padding-inline: var(--herp-space-2);
+}
+
+.px3 {
+    padding-inline: var(--herp-space-3);
+}
+
+.px4 {
+    padding-inline: var(--herp-space-4);
+}
+
+.py05 {
+    padding-block: var(--herp-space-0-5);
+}
+
+.py1 {
+    padding-block: var(--herp-space-1);
+}
+
+.py15 {
+    padding-block: var(--herp-space-1-5);
+}
+
+.py2 {
+    padding-block: var(--herp-space-2);
+}
+
+.py3 {
+    padding-block: var(--herp-space-3);
+}
+
+.py4 {
+    padding-block: var(--herp-space-4);
+}
+
+.block {
+    display: block;
+}
+
+.grow {
+    flex-grow: 1;
+}
+
+.minW0 {
+    min-width: 0;
+}
+
+.shrink0 {
+    flex-shrink: 0;
+}
+
+.italic {
+    font-style: italic;
+}
+
+.noWrap {
+    white-space: nowrap;
+}
+
+.breakWord {
+    overflow-wrap: anywhere;
+}

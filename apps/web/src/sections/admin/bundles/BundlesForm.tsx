@@ -1,4 +1,5 @@
 import type { FormActionRef } from "../../../components/forms/FormAction";
+import { Button } from "herp-ui";
 import type { FieldPath, ISchema, IValues } from "herp-types";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
@@ -7,7 +8,6 @@ import useConfiguration from "../../../utils/useConfiguration";
 import Form from "../../../components/forms/Form";
 import { useDataContextById } from "../../../app/dataContext/DataContext";
 import { useRef, useState } from "react";
-import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useT } from "../../../components/translation/Translation";
@@ -49,10 +49,9 @@ const BundlesFormLoader= (props: Props & {contentId?: string}) => {
     return <Section>
         <SectionHeader
             title="Edit Bundle"
-            subtitle="Edit the bundle"
             actions={
                 <>
-                    <LoadingButton
+                    <Button
                         startIcon={<SaveIcon />}
                         onClick={() => { 
                             if (actionRef.current) { 
@@ -68,10 +67,9 @@ const BundlesFormLoader= (props: Props & {contentId?: string}) => {
                             }
                         }}
                         loading={saving}
-                        loadingPosition="start"
                     >
                         {contentId ? t("Update") : t("Save")}
-                    </LoadingButton>
+                    </Button>
                 </>
             }
         />

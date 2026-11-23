@@ -1,5 +1,6 @@
 import type { IField, IFieldWidget } from 'herp-types';
-import { Box, Chip, Tooltip, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box, Chip, Tooltip } from '@mui/material';
 import WebIcon from '@mui/icons-material/Web';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,6 +21,7 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { STANDALONE_ELEMENTS, isStandaloneKind } from '../layout/standaloneElements';
 import { DiagnosticBoundary } from './DiagnosticBoundary';
 import { TranslationProvider } from '../../../../../components/translation/Translation';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * Canvas rendering of a placed Block-variant element. Acts as a dispatcher
@@ -82,10 +84,10 @@ export function FieldChip({
                 }}
             >
                 <WebIcon sx={{ fontSize: 18, color: 'info.main' }} />
-                <Typography variant="body2" sx={{ color: 'info.main', flexGrow: 1 }}>
+                <Text className={u.grow} variant="body2" color="primary">
                     {embedded?.label ?? placement.label ?? embeddedHid ?? ''}
-                </Typography>
-                <Typography variant="caption" sx={{ color: 'text.disabled' }}>embedded</Typography>
+                </Text>
+                <Text variant="caption" color="disabled">embedded</Text>
             </Box>
         );
     } else if (isStandaloneKind(kind)) {
@@ -221,12 +223,12 @@ function FieldVariantChip({
         >
             {structureMode ? (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    <Text variant="body2" color="muted">
                         {field.label ?? field.name}
                         <Box component="span" sx={{ color: 'text.disabled', ml: 0.5 }}>
                             · {field.name}
                         </Box>
-                    </Typography>
+                    </Text>
                     <Chip size="small" label={field.fieldType} sx={{ height: 18, fontSize: 10 }} />
                 </Box>
             ) : (

@@ -1,8 +1,14 @@
 import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
+import { Alert, Button, Dialog, DialogContent, DialogTitle, Text } from "herp-ui";
 import { useCallback, useMemo, useState } from "react";
 import {
-    Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, List, ListItemButton,
-    ListItemText, Paper, Stack, Typography,
+    Box,
+    Chip,
+    List,
+    ListItemButton,
+    ListItemText,
+    Paper,
+    Stack,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import Axios from "axios";
@@ -13,10 +19,11 @@ import Form from "../../../components/forms/Form";
 import LoadingConfiguration from "../../../ui/loadingIndicators/LoadingConfiguration";
 import useConfiguration from "../../../utils/useConfiguration";
 import Config from "../../../Config";
-import T, { useT } from "../../../components/translation/Translation";
+import T, { useT, t as translateText } from "../../../components/translation/Translation";
 import { useSystemLogMessage } from "../../../components/systemLogMessages/SystemLogMessagesContext";
 import { clientMessage } from "../../../components/systemLogMessages/utils";
 import VocabularyTerms from "./VocabularyTerms";
+import u from "../../../ui/layout/utils.module.css";
 
 /**
  * @file Administration > Vocabularies: lists the vocabularies, creates new ones and opens the
@@ -120,7 +127,6 @@ export default function VocabulariesSection() {
     return <Section>
         <SectionHeader
             title="Vocabularies"
-            subtitle="Shared value lists that users may extend while entering data."
             actions={
                 <Button startIcon={<AddIcon />} onClick={() => { setError(undefined); setAdding(true); }}>
                     {t("New vocabulary")}
@@ -131,9 +137,9 @@ export default function VocabulariesSection() {
             <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
                 <Paper variant="outlined" sx={{ width: 280, flexShrink: 0 }}>
                     {vocabularies.length === 0
-                        ? <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+                        ? <Text className={u.p2} variant="body2" color="muted">
                             <T>No vocabulary has been created yet.</T>
-                        </Typography>
+                        </Text>
                         : <List dense disablePadding>
                             {vocabularies.map(vocabulary => (
                                 <ListItemButton
@@ -149,24 +155,24 @@ export default function VocabulariesSection() {
                                 </ListItemButton>
                             ))}
                         </List>}
-                    {truncated && <Typography variant="caption" color="text.secondary" sx={{ display: "block", p: 1.5 }}>
+                    {truncated && <Text className={`${u.block} ${u.p15}`} variant="caption" color="muted">
                         {t("Showing the first $shown of $total vocabularies.", {
                             "$shown": vocabularies.length,
                             "$total": data?.length ?? 0,
                         })}
-                    </Typography>}
+                    </Text>}
                 </Paper>
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     {current
                         ? <VocabularyTerms vocabulary={current} onChanged={() => { void refetch(); }} />
-                        : <Typography variant="body2" color="text.secondary">
+                        : <Text variant="body2" color="muted">
                             <T>Select a vocabulary to see and curate its terms.</T>
-                        </Typography>}
+                        </Text>}
                 </Box>
             </Box>
 
-            <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="sm">
+            <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="sm" closeText={translateText("Close")}>
                 <DialogTitle><T>New vocabulary</T></DialogTitle>
                 <DialogContent>
                     <Stack spacing={2} sx={{ pt: 1 }}>

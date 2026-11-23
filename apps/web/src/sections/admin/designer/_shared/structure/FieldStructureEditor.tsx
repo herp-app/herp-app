@@ -1,7 +1,12 @@
 import type { IField, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { Button, IconButton } from "herp-ui";
 import {
-    Box, Button, IconButton, List,
-    ListItemButton, ListItemText, Tooltip, Typography,
+    Box,
+    List,
+    ListItemButton,
+    ListItemText,
+    Tooltip,
+    Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CategoryIcon from '@mui/icons-material/Category';
@@ -20,6 +25,7 @@ import FieldEdit from '../field/FieldEdit';
 import FieldPreview from '../field/FieldPreview';
 import { FieldEditContext } from '../widget/WidgetChooser';
 import { useDesignerMode } from '../state/designerMode.atom';
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Generic 3-pane editor for an `ISchema` (Record<key, IField>):
@@ -379,7 +385,7 @@ function FieldPreviewSlot({
                         <IconButton
                             size="small"
                             onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                            sx={{ color: 'inherit', ml: 1, p: 0.25 }}
+                            color="inherit" className={outer.ml1}
                         >
                             <DeleteIcon fontSize="inherit" />
                         </IconButton>

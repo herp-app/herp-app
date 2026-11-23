@@ -1,13 +1,12 @@
 import type { IEntity, IValues } from 'herp-types';
+import { Button, Text } from "herp-ui";
 import {
     Box,
-    Button,
     Chip,
     List,
     ListItemButton,
     ListItemText,
     TextField,
-    Typography,
     ToggleButton,
     ToggleButtonGroup,
 } from '@mui/material';
@@ -25,6 +24,7 @@ import {
     useDisplayPreviewActions,
     type DisplayPreviewMode,
 } from './DisplayPreviewContext';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Header controls of the display designer preview: the structure / preview toggle and the
@@ -172,14 +172,14 @@ function DisplayContentPickerModal({
                     </Box>
                 )}
                 {isFetching && (
-                    <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
+                    <Text className={u.p1} variant="body2" color="muted">
                         Loading…
-                    </Typography>
+                    </Text>
                 )}
                 {!isFetching && visible.length === 0 && (
-                    <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
+                    <Text className={u.p1} variant="body2" color="muted">
                         {search ? 'No matching content.' : `No content for ${bundleName}/${entity.name} yet.`}
-                    </Typography>
+                    </Text>
                 )}
                 <List dense sx={{ maxHeight: 400, overflow: 'auto' }}>
                     {visible.map((c) => {

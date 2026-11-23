@@ -1,6 +1,7 @@
 import type { ILayoutElement, ILayoutSlotData, LabelPlacement, LayoutGapSize } from 'herp-types';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { Typography } from '@mui/material';
+import { FieldRowList } from 'herp-ui';
 import LayoutRegion from './LayoutRegion';
 import LayoutTabs from './LayoutTabs';
 import LayoutFieldset from './LayoutFieldset';
@@ -77,8 +78,10 @@ export function slotPresentationProposal(
 /** The box of a slot: a plain div styled by a CSS Module, never a MUI box, so a slot costs no style
  *  work on a render. The `inline` row and the auto-fit grid of `minColumnWidth` come from
  *  `slotModuleBox` (the designer canvas draws them too); the grid by columns gets its columns as
- *  `--slot-columns`, an aligned stack is a flex column, and a plain stack is a bare div. Every
- *  branch carries `data-slot`, so a container (a `strip` wrapper) can address the slot's items. */
+ *  `--slot-columns`, an aligned stack is a flex column, and a plain stack is a bare div. A plain
+ *  stack and a grid by columns are herp-ui FieldRowLists, which draw the lines between their field
+ *  rows (handover 10.1). Every branch carries `data-slot`, so a container (a `strip` wrapper) can
+ *  address the slot's items. */
 function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; children: ReactNode }): ReactElement {
     const align = data.align;
     const moduleBox = slotModuleBox(data);
@@ -92,9 +95,9 @@ function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; childr
     if (data.layout === 'grid' && data.columns) {
         const columns = data.columns.map((c) => `${c.span}fr`).join(' ');
         return (
-            <div className={slotClassName(styles.columns, data.gap)} data-slot="" data-slot-layout="columns" data-align={align} style={{ '--slot-columns': columns } as CSSProperties}>
+            <FieldRowList className={slotClassName(styles.columns, data.gap)} data-slot="" data-slot-layout="columns" data-align={align} style={{ '--slot-columns': columns } as CSSProperties}>
                 {children}
-            </div>
+            </FieldRowList>
         );
     }
     // Horizontal alignment: a flex column shrinks children to content
@@ -103,7 +106,7 @@ function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; childr
     if (align) {
         return <div className={styles.alignedStack} data-slot="" data-slot-layout="alignedStack" data-align={align}>{children}</div>;
     }
-    return <div data-slot="">{children}</div>;
+    return <FieldRowList data-slot="">{children}</FieldRowList>;
 }
 
 /** A slot: its box, plus its label placement proposal for the fields inside (an `inline` row

@@ -1,10 +1,11 @@
 import type { ComponentType } from 'react';
+import { Button, Text } from "herp-ui";
 import type { Node } from 'reactflow';
 import type { IDataInputScope, IFieldKeyValue, IFieldsInputWidgetProps, ISchema, IValues } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo } from 'react';
-import { Button, TextField, Typography } from '@mui/material';
+import { TextField } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
 import Form from '../../../../../components/forms/Form';
 import LayoutFieldset from '../../../../../components/layout/components/LayoutFieldset';
@@ -26,6 +27,7 @@ import WorkflowTaskButtonsWidget from './WorkflowTaskButtonsWidget';
 import MenuReferenceWidget from '../../_shared/widget/MenuReferenceWidget';
 import WorkflowDisplayReferenceWidget from './WorkflowDisplayReferenceWidget';
 import { NodeEditProvider } from './NodeEditContext';
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Sidebar editor of the selected workflow node: label and comment, "Move out of loop" (one
@@ -242,7 +244,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     }, [node.id, setNodeInputs]);
 
     return <ConfigContext provides={workflowNodeEditContracts}>
-        <Typography variant="h4"><T>{node.data.label ?? descriptor.label}</T></Typography>
+        <Text variant="h4"><T>{node.data.label ?? descriptor.label}</T></Text>
 
         {/* Instance label (falls back to the node type's) + author note
             shown on the canvas — the "why" of this node. */}
@@ -273,8 +275,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
             <Button
                 size="small"
                 startIcon={<LogoutIcon />}
-                onClick={handleLeaveContainer}
-                sx={{ mb: 1 }}
+                onClick={handleLeaveContainer} className={outer.mb1}
             >
                 <T>Move out of loop</T>
             </Button>

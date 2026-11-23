@@ -1,7 +1,8 @@
 import type { IDataInputScope, IField, IFieldsInputWidgetProps, IForm, ILayout, ISchema, IValues } from 'herp-types';
+import { Button, Text } from "herp-ui";
 import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { Box, Chip, Stack } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import QrCodeIcon from '@mui/icons-material/QrCode';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -31,6 +32,7 @@ import {
 import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 import RemovableFieldRow from './RemovableFieldRow';
 import AddFieldAutocomplete from './AddFieldAutocomplete';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Inline user-form editor of a workflow node's form-schema config key, in three modes:
@@ -104,9 +106,9 @@ function InitialValuesEditor(props: {
 
     return <Box sx={{ p: 2 }}>
         {keys.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            <Text className={u.mb1} variant="body2" color="muted">
                 <T>No initial values yet — add the form fields to prefill.</T>
-            </Typography>
+            </Text>
         )}
         <Form
             showSaveButton={false}
@@ -263,9 +265,9 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
     if (formMode === undefined || parsed === undefined || seedError) {
         return <>
             {(parsed === undefined || seedError) && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                <Text className={u.mt1} variant="body2" color="muted">
                     <T>This form definition cannot be opened in the designer — edit the raw value so nothing gets lost.</T>
-                </Typography>
+                </Text>
             )}
             <FieldUnknownDefault {...props} />
         </>;
@@ -281,13 +283,13 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
     return <Box sx={{ mt: 1 }}>
         {summary.length === 0
             ? (
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     {isPayload
                         ? <T>No payload fields: codes carry only the workflow and the key.</T>
                         : isFields
                             ? <T>No fields yet.</T>
                             : <T>No form configured yet.</T>}
-                </Typography>
+                </Text>
             )
             : (
                 <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>

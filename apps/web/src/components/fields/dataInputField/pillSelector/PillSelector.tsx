@@ -1,6 +1,7 @@
 import type { IDataInputScope, IField, IFieldExpressions, ISchema } from "herp-types";
+import { Text } from "herp-ui";
 import type { ExpressionType } from "herp-expressions";
-import { Box, Tab, Tabs, Typography } from "@mui/material";
+import { Box, Tab, Tabs } from "@mui/material";
 import { useMemo, useState } from "react";
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import SettingsIcon from '@mui/icons-material/Settings';
@@ -10,6 +11,7 @@ import PillDateSelect from "./PillDateSelect";
 import PillUtilsSelect from "./PillUtilsSelect";
 import { useMergedDataContext } from "../../../../app/dataContext/DataContext";
 import { useAvailableContracts } from "../../../../app/dataContext/ConfigContext";
+import u from "../../../../ui/layout/utils.module.css";
 
 enum TabValues {
     data = 0,
@@ -100,9 +102,9 @@ export default function PillSelector(props: PillSelectorProps) {
     // When query is active, show all sections as a flat filtered list (no tabs)
     if (hasQuery) {
         return <Box sx={{ flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'auto' }}>
-            {query && <Typography variant="caption" color="text.secondary" sx={{ px: 1, pt: 0.5, display: 'block' }}>
+            {query && <Text className={`${u.px1} ${u.pt05} ${u.block}`} variant="caption" color="muted">
                 /{query}
-            </Typography>}
+            </Text>}
             {showDataTab && <PillContextDataSelect {...props} />}
             {showDatesTab && <PillDateSelect {...props} />}
             {showUtilsTab && <PillUtilsSelect {...props} />}

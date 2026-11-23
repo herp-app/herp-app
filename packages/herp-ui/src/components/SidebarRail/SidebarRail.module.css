@@ -3,7 +3,8 @@
  * a slim top bar with the collapse button; the sections as an accordion — each a 40px header (16px
  * muted icon, title in bodyStrong, count in caption, a chevron turning while open, all chevrons in one
  * column) with a
- * divider below, the open section filling the rail and scrolling on its own; a footer in caption
+ * divider below, the open section as tall as its content (at most the rail's room, then it scrolls
+ * on its own) with the closed ones right below it; a footer in caption
  * with a divider above. Collapsed (`data-collapsed`) it is a 48px strip, centred: the expand button,
  * then one 32px icon box per section with its count badge on the box's corner.
  */
@@ -60,9 +61,10 @@
         border-bottom: 1px solid var(--herp-color-divider);
     }
 
-    /* The open section takes the room the rail has; the others keep their header height. */
+    /* The open section is as tall as its content, so the closed ones follow right below it; a longer
+       content takes at most the room the rail has and scrolls (designer, 2026-11-19). */
     .section[data-open] {
-        flex: 1;
+        flex: 0 1 auto;
     }
 
     .header {
@@ -148,7 +150,7 @@
     }
 
     .panel {
-        flex: 1;
+        flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
         border-top: 1px solid var(--herp-color-divider);

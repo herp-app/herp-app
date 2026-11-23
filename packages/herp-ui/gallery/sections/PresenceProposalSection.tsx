@@ -107,7 +107,6 @@ function LeftRowTile() {
         <Tile name="Left label row (edit mode)">
             <FieldRow
                 label={<span className={styles.rowLabel}>Gewicht<PresenceAvatars present={[JOHANNES]} /></span>}
-                disableDivider
             >
                 <div className={styles.ring} style={ringStyle(JOHANNES)}>
                     <TextField label="Gewicht" hideLabel value={text} onValueChange={setText} endAdornment="g" />

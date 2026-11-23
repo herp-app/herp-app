@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Box, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box } from "@mui/material";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
+import u from "../../../ui/layout/utils.module.css";
 
 interface ITask { _hid: string; title?: string; assigneeRole?: string }
 interface ITaskList { data: ITask[]; length: number }
@@ -32,12 +34,12 @@ export default function AdminOpenTasksCard() {
                 <EmptyLine text="No open tasks." />
             ) : (
                 <>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    <Text className={u.mb1} variant="body2" color="muted">
                         {t("$count open tasks", { "$count": count })}
-                    </Typography>
+                    </Text>
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
                         {tasks.map((task) => (
-                            <Typography key={task._hid} variant="body2" noWrap>{task.title || task._hid}</Typography>
+                            <Text key={task._hid} variant="body2" noWrap>{task.title || task._hid}</Text>
                         ))}
                     </Box>
                 </>

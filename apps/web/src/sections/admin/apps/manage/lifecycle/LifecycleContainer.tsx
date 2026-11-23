@@ -1,12 +1,12 @@
 import type { IApp } from "herp-types";
+import { Button, Text } from "herp-ui";
 import type { ReactNode } from "react";
 import type { SvgIconComponent } from "@mui/icons-material";
 import type { PortsResponse } from "./AppManagePorts";
 import { useCallback, useMemo, useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Button, Chip, Divider, List, ListItem, Stack, Tooltip, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Box, Chip, Divider, List, ListItem, Stack, Tooltip } from "@mui/material";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import StopIcon from "@mui/icons-material/Stop";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
@@ -73,7 +73,7 @@ function StateRow({ label, gap, children }: { label: string; gap?: number; child
     return (
         <>
             <ListItem sx={{ display: "flex", justifyContent: "space-between", py: 0.5, gap }}>
-                <Typography variant="body2" color="text.secondary"><T>{label}</T></Typography>
+                <Text variant="body2" color="muted"><T>{label}</T></Text>
                 {children}
             </ListItem>
             <Divider />
@@ -160,7 +160,7 @@ export default function LifecycleContainer({ app, onChanged, onError }: {
                 </StateRow>
                 {app.image && (
                     <StateRow label="Image">
-                        <Typography variant="body2">{app.image}</Typography>
+                        <Text variant="body2">{app.image}</Text>
                     </StateRow>
                 )}
                 {/* Without a mapping there is no line. */}
@@ -168,9 +168,9 @@ export default function LifecycleContainer({ app, onChanged, onError }: {
                     <StateRow label="Ports" gap={2}>
                         <Box sx={{ textAlign: "right" }}>
                             {published.map((port) => (
-                                <Typography key={`${port.container}/${port.protocol ?? "tcp"}`} variant="body2">
+                                <Text key={`${port.container}/${port.protocol ?? "tcp"}`} variant="body2">
                                     {formatPort(port)}
-                                </Typography>
+                                </Text>
                             ))}
                         </Box>
                     </StateRow>
@@ -178,18 +178,18 @@ export default function LifecycleContainer({ app, onChanged, onError }: {
                 {Boolean(app.sidecars?.length) && (
                     <StateRow label="Sidecars" gap={2}>
                         <Stack alignItems="flex-end">
-                            <Typography variant="body2">
+                            <Text variant="body2">
                                 {runningSidecars.length ? runningSidecars.join(", ") : t("None runs")}
-                            </Typography>
+                            </Text>
                             {failedSidecars.length > 0 && (
-                                <Typography variant="caption" color="warning.main">
+                                <Text variant="caption" color="warning">
                                     {t("Did not start: $sidecars. See the system log.", { $sidecars: failedSidecars.join(", ") })}
-                                </Typography>
+                                </Text>
                             )}
                             {choicePending && (
-                                <Typography variant="caption" color="text.secondary">
+                                <Text variant="caption" color="muted">
                                     {t("A changed choice takes effect at the next redeploy.")}
-                                </Typography>
+                                </Text>
                             )}
                         </Stack>
                     </StateRow>
@@ -199,7 +199,7 @@ export default function LifecycleContainer({ app, onChanged, onError }: {
             <Box sx={{ display: "flex", gap: 1, mt: 2, flexWrap: "wrap" }}>
                 {CONTAINER_ACTIONS.map(({ action, label, icon: ActionIcon, color, tooltip, fits }) => {
                     const actionButton = (
-                        <LoadingButton
+                        <Button
                             key={action}
                             variant="outlined"
                             size="small"
@@ -210,7 +210,7 @@ export default function LifecycleContainer({ app, onChanged, onError }: {
                             onClick={() => runAction(action)}
                         >
                             {t(label)}
-                        </LoadingButton>
+                        </Button>
                     );
                     return tooltip
                         ? <Tooltip key={action} title={<T>{tooltip}</T>}><span>{actionButton}</span></Tooltip>

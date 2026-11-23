@@ -1,12 +1,11 @@
 import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IMenu, IValues } from 'herp-types';
-import { Icon, Text, type TextProps } from 'herp-ui';
+import { Button, Icon, Text, Tooltip, type TextProps } from 'herp-ui';
 import ReactMarkdown from 'markdown-to-jsx';
+import { createContext, useContext } from 'react';
 import { decodeNumericEntities } from '../../../../utils/markdownText';
-// MUI Link, Button and Tooltip stay until the markdown renderer's links and menu buttons are migrated
-// on their own (this sweep only moved the renderer's text styles and boxes to herp-ui).
+// MUI Link stays until the markdown renderer's plain links are migrated on their own; the menu
+// buttons and the tooltips are herp-ui.
 import Link from '@mui/material/Link';
-import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
 import useWorkflowMenuTrigger from '../../../menus/useWorkflowMenuTrigger';
 import WorkflowTriggerStatusIcon from '../../../menus/WorkflowTriggerStatusIcon';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -18,8 +17,13 @@ import styles from './FieldStringMarkdown.module.css';
 /**
  * @file Markdown display widget of a string field and the shared `MarkdownRenderer`: renders stored
  * markdown (raw HTML off) with herp-ui text styles for headings, paragraphs and list items, mention
- * pills and `herp-menu://` navigation links / workflow buttons.
+ * pills and `herp-menu://` navigation links / workflow buttons. A menu button is a herp-ui outlined
+ * Button with the menu's icon and the workflow's run status; a host such as the sidebar rail lets it
+ * take the full width (`MenuButtonFullWidthContext`), where the buttons stack as a list of actions.
  */
+
+/** Set by a host (the sidebar rail's sections) whose menu buttons take the full width, left aligned. */
+export const MenuButtonFullWidthContext = createContext(false);
 
 interface IFieldStringMarkdownConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -65,6 +69,7 @@ function MenuLinkAnchor({ href, children }: { href: string; children?: React.Rea
     // hierarchy) — required by useTabNavigate.go.
     const { data: menu } = useConfiguration<IMenu>(menuHid ? `/menus/${menuHid}` : undefined);
     const { go } = useTabNavigate();
+    const fullWidth = useContext(MenuButtonFullWidthContext);
     // Workflow arm: the link fires the trigger instead of navigating (record
     // from the surrounding data context, entity gate, live run status in the
     // tooltip). Inert for every other arm.
@@ -84,7 +89,17 @@ function MenuLinkAnchor({ href, children }: { href: string; children?: React.Rea
     const statusIcon = isWorkflow ? <WorkflowTriggerStatusIcon status={workflowTrigger.status} /> : null;
     const anchor = style === 'button'
         ? (
-            <Button size="small" variant="outlined" onClick={handleClick} disabled={disabled} endIcon={statusIcon}>
+            <Button
+                variant="outlined"
+                size={fullWidth ? 'medium' : 'small'}
+                fullWidth={fullWidth}
+                className={fullWidth ? styles.menuButtonFull : undefined}
+                startIcon={menu?.icon ? <Icon name={menu.icon} size="md" /> : undefined}
+                endIcon={statusIcon ?? undefined}
+                disabled={disabled}
+                focusableWhenDisabled
+                onClick={handleClick}
+            >
                 {children}
             </Button>
         )
@@ -104,7 +119,7 @@ function MenuLinkAnchor({ href, children }: { href: string; children?: React.Rea
             </Link>
         );
     if (isWorkflow && workflowTrigger.tooltip) {
-        return <Tooltip title={workflowTrigger.tooltip}><span>{anchor}</span></Tooltip>;
+        return <Tooltip title={workflowTrigger.tooltip}>{anchor}</Tooltip>;
     }
     return anchor;
 }

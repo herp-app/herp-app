@@ -51,7 +51,6 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
     return <Section>
         <SectionHeader
             title={t(`Manage Entity {{t(${entity.label})}}`)}
-            subtitle="Change forms, displays or views of this entity"
         />
         <SectionContent>
                {/* Three columns: the (often long) Fields list on the left; the

@@ -1,5 +1,6 @@
 import type { IElementMessageVariant, IValues } from 'herp-types';
-import { Alert, AlertTitle, Box, Card, CardContent, styled } from '@mui/material';
+import { Alert, AlertTitle } from "herp-ui";
+import { Box, Card, CardContent, styled } from '@mui/material';
 import { hasExpressions } from 'herp-expressions';
 import { useMemo } from 'react';
 import Icon from '../../ui/Icon';

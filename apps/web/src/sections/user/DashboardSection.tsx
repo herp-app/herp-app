@@ -47,7 +47,6 @@ const DashboardSection = (props: Props) => {
         <Section rail={sidebarRail}>
             <SectionHeader
                 title={t(dashboard.label)}
-                subtitle={dashboard.description ? t(dashboard.description) : undefined}
                 avatar={headerMedia}
                 meta={headerMeta}
             />

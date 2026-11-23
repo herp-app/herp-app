@@ -1,9 +1,8 @@
 import type { IField } from "herp-types";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { useEffect, useMemo, useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import useConfiguration from "../../../../../utils/useConfiguration";
-import { useT } from "../../../../../components/translation/Translation";
+import { useT, t as translateText } from "../../../../../components/translation/Translation";
 import { useSystemLogMessage } from "../../../../../components/systemLogMessages/SystemLogMessagesContext";
 import { clientMessage } from "../../../../../components/systemLogMessages/utils";
 import LoadingConfiguration from "../../../../../ui/loadingIndicators/LoadingConfiguration";
@@ -41,7 +40,7 @@ export interface FieldEditHostProps {
 export default function FieldEditHost({ fieldHid, open, onClose, onSaved, entityName, entityBundle }: FieldEditHostProps) {
     if (!open) return null;
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth closeText={translateText("Close")}>
             <FieldResolverProvider>
                 <DesignerSave>
                     <DesignerModeBoundary mode="all">
@@ -95,9 +94,9 @@ function FieldEditHostInner({ fieldHid, onClose, onSaved, entityName, entityBund
         </DialogContent>
         <DialogActions>
             <Button onClick={onClose}>{t("Cancel")}</Button>
-            <LoadingButton variant="contained" loading={saving} disabled={changes.length === 0} onClick={() => { void save(); }}>
+            <Button variant="contained" loading={saving} disabled={changes.length === 0} onClick={() => { void save(); }}>
                 {t("Save")}
-            </LoadingButton>
+            </Button>
         </DialogActions>
     </>;
 }

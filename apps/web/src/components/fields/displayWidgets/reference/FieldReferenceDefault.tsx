@@ -1,6 +1,6 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { CONTENT_TYPE_ROOT, parseContentType, typeFamilyOf } from 'herp-types';
-import { Skeleton, Text } from 'herp-ui';
+import { ContextMenu, Icon, ListItemIcon, ListItemText, MenuItem, Skeleton, Text } from 'herp-ui';
 import { useMemo } from 'react';
 import { has } from 'lodash';
 import { getHid } from '../../../../utils/helper';
@@ -11,10 +11,13 @@ import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths, withPopulate } from '../../../../utils/referenceTemplate';
 import { effectiveLabelTemplate, resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
 import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+import useTabNavigate from '../../../../app/tabs/useTabNavigate';
+import { useT } from '../../../translation/Translation';
 
 /**
  * @file Default display widget of a reference field: the referenced document's label, from the
- * populated value or a fetch of the document.
+ * populated value or a fetch of the document. A reference to a record offers "Open in new tab" /
+ * "Open in split" on a right-click on its label (kit ContextMenu, handover 10.12).
  */
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
@@ -84,6 +87,10 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     );
 
     const hasValue = !!value && !!referenceLabel;
+    const t = useT();
+    const { goToContent } = useTabNavigate();
+    // Only a record opens in a tab; a reference to a configuration (an entity, a view …) does not.
+    const recordHid = value && typeFamilyOf(field.reference.type) === CONTENT_TYPE_ROOT ? getHid(value) : '';
 
     // Only for a request on its way: a query without a path stays `isLoading` for good.
     if (contentUrl && isLoading) {
@@ -99,9 +106,24 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Text variant={effectiveVariant} component="span">
-                    {String(referenceLabel)}
-                </Text>
+                <ContextMenu
+                    disabled={!recordHid}
+                    menuLabel={String(referenceLabel)}
+                    menu={<>
+                        <MenuItem onClick={() => { void goToContent(recordHid, { target: 'newTab' }); }}>
+                            <ListItemIcon><Icon name="open_in_new" size="md" /></ListItemIcon>
+                            <ListItemText>{t('Open in new tab')}</ListItemText>
+                        </MenuItem>
+                        <MenuItem onClick={() => { void goToContent(recordHid, { target: 'newPane' }); }}>
+                            <ListItemIcon><Icon name="vertical_split" size="md" /></ListItemIcon>
+                            <ListItemText>{t('Open in split')}</ListItemText>
+                        </MenuItem>
+                    </>}
+                >
+                    <Text variant={effectiveVariant} component="span">
+                        {String(referenceLabel)}
+                    </Text>
+                </ContextMenu>
             </FieldDisplayLabel>
         </div>
     );

@@ -1,6 +1,7 @@
 import type { IFilter, ISchema, IValues, IView } from "herp-types";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Text } from "herp-ui";
 import { useEffect, useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Tooltip, Typography } from "@mui/material";
+import { Tooltip } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Axios from "axios";
 import Section from "../../../ui/section/Section";
@@ -48,12 +49,12 @@ function AssetTypeDeleteAction({ hid, onDeleted }: { hid: string; onDeleted: () 
                 <DeleteOutlineIcon fontSize="small" />
             </IconButton>
         </Tooltip>
-        <Dialog open={confirm} onClose={() => setConfirm(false)}>
+        <Dialog role="alertdialog" open={confirm} onClose={() => setConfirm(false)}>
             <DialogTitle><T>Delete asset type</T></DialogTitle>
             <DialogContent>
-                <Typography variant="body2">
+                <Text variant="body2">
                     {t("Delete this asset type? Existing assets keep their files but lose their type validation.")}
-                </Typography>
+                </Text>
             </DialogContent>
             <DialogActions>
                 <Button onClick={() => setConfirm(false)}>{t("Cancel")}</Button>
@@ -96,7 +97,7 @@ export default function AssetTypesSection() {
     ];
 
     return <Section>
-        <SectionHeader title="Asset Types" subtitle="Define file categories: allowed files, viewer, versioning and metadata." />
+        <SectionHeader title="Asset Types" />
         <SectionContent>
             {configuration && <ViewProvider
                 key={listVersion}

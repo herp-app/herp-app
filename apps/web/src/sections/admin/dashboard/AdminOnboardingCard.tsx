@@ -1,11 +1,15 @@
 import type { IValues } from "herp-types";
+import { Button, Text } from "herp-ui";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Button, Chip, Stack, Step, StepContent, StepLabel, Stepper, Typography } from "@mui/material";
+import { Box, Chip, Stack, Step, StepContent, StepLabel, Stepper } from "@mui/material";
 import Icon from "../../../ui/Icon";
 import { getHid } from "../../../utils/helper";
 import { AdminCard, AdminMenuLink, ListSkeleton } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
+import btn from "../../../ui/buttons/buttonLayout.module.css";
+import outer from "../../../ui/spacing/outerSpacing.module.css";
+import u from "../../../ui/layout/utils.module.css";
 
 /** The system bundle — its built-in bundle/entities/forms/views/menus must not
  *  count as user progress, so completion looks only at non-system records. */
@@ -91,13 +95,13 @@ export default function AdminOnboardingCard() {
                             <Step key={step.key} completed={done[i]}>
                                 <StepLabel>{t(step.label)}</StepLabel>
                                 <StepContent>
-                                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{t(step.body)}</Typography>
+                                    <Text className={u.mb1} variant="body2" color="muted">{t(step.body)}</Text>
                                     <AdminMenuLink hid={step.hid} label={t(step.cta)} />
                                 </StepContent>
                             </Step>
                         ))}
                     </Stepper>
-                    <Button size="small" color="inherit" onClick={dismiss} sx={{ mt: 1, textTransform: "none", color: "text.secondary" }}>
+                    <Button size="small" color="inherit" onClick={dismiss} className={`${outer.mt1} ${btn.muted}`}>
                         {t("Skip onboarding")}
                     </Button>
                 </>
@@ -109,17 +113,17 @@ export default function AdminOnboardingCard() {
                                 <Icon sx={{ color: "text.secondary", mt: 0.25 }}>{tip.icon}</Icon>
                                 <Box sx={{ minWidth: 0 }}>
                                     <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-                                        <Typography variant="subtitle2">{t(tip.title)}</Typography>
+                                        <Text variant="subtitle2">{t(tip.title)}</Text>
                                         {tip.since && <Chip size="small" color="primary" label={t("New")} />}
                                     </Box>
-                                    <Typography variant="body2" color="text.secondary">{t(tip.body)}</Typography>
+                                    <Text variant="body2" color="muted">{t(tip.body)}</Text>
                                     {tip.menuHid && tip.menuLabel && <AdminMenuLink hid={tip.menuHid} label={t(tip.menuLabel)} variant="caption" />}
                                 </Box>
                             </Box>
                         ))}
                     </Stack>
                     {!allDone && (
-                        <Button size="small" color="inherit" onClick={resume} sx={{ mt: 1.5, textTransform: "none", color: "text.secondary" }}>
+                        <Button size="small" color="inherit" onClick={resume} className={`${outer.mt1} ${btn.muted}`}>
                             {t("Show setup steps")}
                         </Button>
                     )}

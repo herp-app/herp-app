@@ -16,6 +16,7 @@ import { TabPanelRailProvider } from "../../ui/section/PageAreaTargetContext";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
+import { tabLabelText } from "./tabLabel";
 
 /**
  * @file One tab panel: its tab bar and the content of every open tab. Each tab
@@ -136,8 +137,8 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
                 // handled during resolveContextDetailed, so a second t() here
                 // would only push the resolved data value into the untranslated
                 // file. Detect expressions by the `{{` delimiter.
-                const isExpression = menu.tabLabel.includes("{{");
-                const nextLabel = isExpression ? label : t(label);
+                // A single expression that fell back to its defaultValue is a UI string again.
+                const nextLabel = tabLabelText(menu.tabLabel, label, result.usedFallback, t);
                 // Freeze the label only for expressions that track continuously
                 // changing form input (`{{formValues.…}}`), so typing in the form
                 // doesn't rename the tab on every keystroke. Expressions over

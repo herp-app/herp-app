@@ -8,6 +8,8 @@ export type toStringConversion = (
     field: IField,
     dependencies: {
         widgets: { [key: string]: unknown },
+        /** Translates unit symbols ("pc" → "Stk"); without it they stay as stored. */
+        t?: (key: string) => string,
     }
 ) => string;
 
@@ -23,12 +25,13 @@ const conversionByFieldType: {[key: string]: toStringConversion} = {
         if (value === null || value === undefined) return "";
         return new Intl.NumberFormat(navigator.language, { style: "percent", maximumFractionDigits: 4 }).format(value as number);
     },
-    measure: (value, field) => {
+    measure: (value, field, dependencies) => {
         const measure = value as { amount?: number; unit?: string } | null | undefined;
         if (!measure || measure.amount === undefined || measure.amount === null) return "";
         const unitField = (field as { fields?: { unit?: { itemsMeta?: { [key: string]: { symbol?: unknown } } } } }).fields?.unit;
         const symbol = measure.unit ? unitField?.itemsMeta?.[measure.unit]?.symbol : undefined;
-        return `${measure.amount} ${typeof symbol === "string" ? symbol : measure.unit ?? ""}`.trim();
+        const shown = typeof symbol === "string" ? (dependencies.t ? dependencies.t(symbol) : symbol) : measure.unit ?? "";
+        return `${measure.amount} ${shown}`.trim();
     },
     keyValue: (value) => stringifyKeyValueMap(value),
 }

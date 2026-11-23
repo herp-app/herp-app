@@ -1,5 +1,6 @@
 import type { IDisplay, IMenu, IView } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useMemo } from 'react';
 import T from '../../../../components/translation/Translation';
 import View from '../../../../components/views/View';
@@ -61,18 +62,18 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
     if (!view.viewType?.table && !view.viewType?.kanban && !view.viewType?.cardList && !view.viewType?.listDetail) {
         return (
             <Box sx={{ p: 4 }}>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     <T>Pick a view type to start designing.</T>
-                </Typography>
+                </Text>
             </Box>
         );
     }
     if (!view.entity) {
         return (
             <Box sx={{ p: 4 }}>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     <T>This view has no entity bound to it.</T>
-                </Typography>
+                </Text>
             </Box>
         );
     }

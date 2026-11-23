@@ -1,8 +1,8 @@
 import type { BulkOperationAction, IBulkDryRunResult, IBulkOperationRun, IBulkOperationStartResponse, ISchema } from "herp-types";
+import { Alert, Button, CircularProgress, Text } from "herp-ui";
 import { useCallback, useEffect, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Stack, Step, StepLabel, Stepper, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Box, Stack, Step, StepLabel, Stepper } from "@mui/material";
 import { useAtomValue, useSetAtom } from "jotai";
 import Config from "../../Config";
 import useConfiguration from "../../utils/useConfiguration";
@@ -179,9 +179,9 @@ export default function BulkOperationModal({ open, action, onClose }: Props) {
                 {steps.map(step => <Step key={step.phase}><StepLabel>{t(step.label)}</StepLabel></Step>)}
             </Stepper>
 
-            <Typography variant="body2" color="text.secondary">
+            <Text variant="body2" color="muted">
                 {t("$count selected entries of $entity", { "$count": selected.length, "$entity": t(view?.entity?.label ?? "") })}
-            </Typography>
+            </Text>
 
             {phase === "operations" && <Stack spacing={2}>
                 {schemaLoading && <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}><CircularProgress /></Box>}
@@ -200,7 +200,7 @@ export default function BulkOperationModal({ open, action, onClose }: Props) {
                     {deleting
                         ? <Button onClick={close}>{t("Cancel")}</Button>
                         : <Button onClick={() => setPhase("operations")}>{t("Back")}</Button>}
-                    <LoadingButton
+                    <Button
                         variant="contained"
                         color={deleting ? "error" : "warning"}
                         loading={starting}
@@ -208,7 +208,7 @@ export default function BulkOperationModal({ open, action, onClose }: Props) {
                         onClick={apply}
                     >
                         {deleting ? t("Delete permanently") : t("Apply permanently")}
-                    </LoadingButton>
+                    </Button>
                 </Box>
             </Stack>}
 

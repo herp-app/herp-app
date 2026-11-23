@@ -1,6 +1,7 @@
 import type { BulkOperationKey, IBulkFieldOperation } from "herp-types";
+import { Text } from "herp-ui";
 import { BULK_OPERATIONS } from "herp-types";
-import { Autocomplete, Button, IconButton, MenuItem, Select, TextField, Typography } from "@mui/material";
+import { Autocomplete, Button, IconButton, MenuItem, Select, TextField } from "@mui/material";
 import { Box } from "@mui/system";
 import { Close } from "@mui/icons-material";
 import AddIcon from "@mui/icons-material/Add";
@@ -63,9 +64,9 @@ export default function BulkOperationsEditor({ schema, rows, onChange }: Props) 
     }, [rows, onChange]);
 
     return <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-        {schema.fieldOptions.length === 0 && <Typography variant="body2" color="text.secondary">
+        {schema.fieldOptions.length === 0 && <Text variant="body2" color="muted">
             {t("No field of this entity can be edited in bulk.")}
-        </Typography>}
+        </Text>}
 
         {rows.map(row => {
             const operations = row.field ? schema.getOperationsForField(row.field) : [];

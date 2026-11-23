@@ -18,9 +18,10 @@ import AppInstallWizard from "./AppInstallWizard";
  * review asks which of them run, with the real <Form>. The review shows that choice, and the install
  * POST sends it. Without optional sidecars there is no such step and the POST has no body. The
  * review is told whether herp runs the app, so it does not promise sidecars that never start.
- * When the app asks for permissions for the default user role, the review step has a switch for
- * them, with the real <Form>, on by default. Switched off, the install POST says so. Without such
- * permissions there is no switch.
+ * When the app asks for permissions for the default user role, the review step has a checkbox for
+ * them, with the real <Form>, checked by default. The wizard saves later, so it is a checkbox like
+ * the sidecars and no switch, and its hint does not speak of switching. Unchecked, the install POST
+ * says so. Without such permissions there is no checkbox.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -123,13 +124,13 @@ describe("AppInstallWizard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Install" }));
         fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-        // One switch per optional sidecar, at the default of the manifest. A required one has none.
-        // The switch is a herp-ui Switch: role `switch`, its state in `aria-checked`.
-        const samba = await screen.findByRole("switch", { name: "Samba" });
-        const extra = screen.getByRole("switch", { name: "Extra" });
+        // One checkbox per optional sidecar, at the default of the manifest. A required one has none.
+        // The wizard saves later, so it is a herp-ui Checkbox: role `checkbox`, its state in `aria-checked`.
+        const samba = await screen.findByRole("checkbox", { name: "Samba" });
+        const extra = screen.getByRole("checkbox", { name: "Extra" });
         expect(samba.getAttribute("aria-checked")).toBe("false");
         expect(extra.getAttribute("aria-checked")).toBe("true");
-        expect(screen.queryByRole("switch", { name: "Gotenberg" })).toBeNull();
+        expect(screen.queryByRole("checkbox", { name: "Gotenberg" })).toBeNull();
         expect(screen.getByText("Sidecars")).toBeTruthy();
 
         fireEvent.click(samba);
@@ -173,7 +174,7 @@ describe("AppInstallWizard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
         expect(await screen.findByText("Review loaded")).toBeTruthy();
-        expect(screen.queryByRole("switch", { name: "Samba" })).toBeNull();
+        expect(screen.queryByRole("checkbox", { name: "Samba" })).toBeNull();
         expect(screen.queryByText("Sidecars")).toBeNull();
         expect(screen.getByTestId("review-managed").textContent).toBe("false");
     });
@@ -187,13 +188,16 @@ describe("AppInstallWizard", () => {
             expect(await screen.findByText("Review loaded")).toBeTruthy();
         };
 
-        it("are granted by default: the switch is on and the install sends no body", async () => {
+        it("are granted by default: the checkbox is checked and the install sends no body", async () => {
             review = { ...REVIEW, userRolePermissions: [USERS] } as unknown as IAppReviewData;
             renderWizard();
             await toReview();
 
-            const grant = await screen.findByRole("switch", { name: "Give every user these permissions" });
+            const grant = await screen.findByRole("checkbox", { name: "Give every user these permissions" });
             expect(grant.getAttribute("aria-checked")).toBe("true");
+            // The hint fits a checkbox: it says what happens without the check mark.
+            expect(screen.getAllByText("Without it, nobody but administrators can work with the content of the app until you grant it in the roles.").length).toBeGreaterThan(0);
+            expect(screen.queryByText(/Switched off/)).toBeNull();
 
             fireEvent.click(screen.getByRole("button", { name: "Run installation" }));
 
@@ -201,12 +205,12 @@ describe("AppInstallWizard", () => {
             expect(posts[0].body).toBeUndefined();
         });
 
-        it("are not granted when the operator switches them off", async () => {
+        it("are not granted when the operator unchecks them", async () => {
             review = { ...REVIEW, userRolePermissions: [USERS] } as unknown as IAppReviewData;
             renderWizard();
             await toReview();
 
-            const grant = await screen.findByRole("switch", { name: "Give every user these permissions" });
+            const grant = await screen.findByRole("checkbox", { name: "Give every user these permissions" });
             fireEvent.click(grant);
             await waitFor(() => expect(grant.getAttribute("aria-checked")).toBe("false"));
             fireEvent.click(screen.getByRole("button", { name: "Run installation" }));
@@ -221,22 +225,22 @@ describe("AppInstallWizard", () => {
 
             fireEvent.click(screen.getByRole("button", { name: "Install" }));
             fireEvent.click(screen.getByRole("button", { name: "Next" }));
-            await screen.findByRole("switch", { name: "Samba" });
+            await screen.findByRole("checkbox", { name: "Samba" });
             fireEvent.click(screen.getByRole("button", { name: "Next" }));
             expect(await screen.findByText("Review loaded")).toBeTruthy();
 
-            fireEvent.click(await screen.findByRole("switch", { name: "Give every user these permissions" }));
+            fireEvent.click(await screen.findByRole("checkbox", { name: "Give every user these permissions" }));
             fireEvent.click(screen.getByRole("button", { name: "Run installation" }));
 
             await waitFor(() => expect(posts).toHaveLength(1));
             expect(posts[0].body).toEqual({ sidecars: { samba: false }, userRolePermissions: false });
         });
 
-        it("have no switch when the app asks for none", async () => {
+        it("have no checkbox when the app asks for none", async () => {
             renderWizard();
             await toReview();
 
-            expect(screen.queryByRole("switch", { name: "Give every user these permissions" })).toBeNull();
+            expect(screen.queryByRole("checkbox", { name: "Give every user these permissions" })).toBeNull();
         });
     });
 });

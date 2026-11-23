@@ -1,11 +1,12 @@
 import type { IWorkflowTaskButton, IWorkflowTaskWire } from "herp-types";
+import { Alert, Button, CircularProgress, Text } from "herp-ui";
 import type { FormCloseRef } from "../../components/forms/formHelper/FormWindowCloseHandler";
 import type { PageBridge } from "../bridge/pageBridge";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import Form from "../../components/forms/Form";
 import T from "../../components/translation/Translation";
 import { workflowTaskFormConfig } from "../../components/workflowTasks/workflowTaskForm";
@@ -14,6 +15,9 @@ import TaskDisplayBody from "../../components/workflowTasks/TaskDisplayBody";
 import TaskCaptureFiles from "../../components/workflowTasks/TaskCaptureFiles";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import useShellTaskBar from "../bridge/useShellTaskBar";
+import placement from "../../ui/loadingIndicators/progressPlacement.module.css";
+import outer from "../../ui/spacing/outerSpacing.module.css";
+import u from "../../ui/layout/utils.module.css";
 
 /**
  * @file Mobile task screen: one workflow user task — a `form` task with its form and live
@@ -139,7 +143,7 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
     if (!task) {
         return (
             <ScreenFrame>
-                <CircularProgress sx={{ display: "block", mx: "auto", mt: 6 }} />
+                <CircularProgress className={`${placement.centered} ${placement.spaceTop6}`} />
             </ScreenFrame>
         );
     }
@@ -147,37 +151,37 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
     return (
         <ScreenFrame containerRef={containerRef} bottomInset={bottomInset}>
             <Box sx={{ mb: 2 }}>
-                <Typography variant="h6" component="h1">{task.title}</Typography>
+                <Text variant="h6" component="h1">{task.title}</Text>
                 {task.description && (
-                    <Typography color="text.secondary" sx={{ mt: 0.5 }}>{task.description}</Typography>
+                    <Text className={u.mt05} color="muted">{task.description}</Text>
                 )}
                 {task.due && (
-                    <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+                    <Text className={u.mt05} variant="caption" color="muted" component="div">
                         <T>Due</T>: {new Date(task.due).toLocaleString()}
-                    </Typography>
+                    </Text>
                 )}
             </Box>
 
             {completedWith && (
-                <Alert severity="success" sx={{ mb: 2 }}><T>The task has been completed.</T></Alert>
+                <Alert severity="success" className={outer.mb2}><T>The task has been completed.</T></Alert>
             )}
             {!stillOpen && !completedWith && (
-                <Alert severity="info" sx={{ mb: 2 }}><T>This task has already been completed or withdrawn</T></Alert>
+                <Alert severity="info" className={outer.mb2}><T>This task has already been completed or withdrawn</T></Alert>
             )}
             {Boolean(error) && (
-                <Alert severity="warning" sx={{ mb: 2 }}><T>The task could not be refreshed.</T></Alert>
+                <Alert severity="warning" className={outer.mb2}><T>The task could not be refreshed.</T></Alert>
             )}
-            {submitError && <Alert severity="error" sx={{ mb: 2 }}>{submitError}</Alert>}
+            {submitError && <Alert severity="error" className={outer.mb2}>{submitError}</Alert>}
             {blocked && (
-                <Alert severity="warning" sx={{ mb: 2 }}>
+                <Alert severity="warning" className={outer.mb2}>
                     <T>The form cannot be saved because of a value this form does not show.</T>
                 </Alert>
             )}
             {stillOpen && !isDisplay && !config && !intake && (
-                <Alert severity="error" sx={{ mb: 2 }}><T>The task form cannot be rendered</T></Alert>
+                <Alert severity="error" className={outer.mb2}><T>The task form cannot be rendered</T></Alert>
             )}
             {stillOpen && isDisplay && !displayTarget && (
-                <Alert severity="error" sx={{ mb: 2 }}><T>The task names no record to show</T></Alert>
+                <Alert severity="error" className={outer.mb2}><T>The task names no record to show</T></Alert>
             )}
 
             {stillOpen && displayTarget && (

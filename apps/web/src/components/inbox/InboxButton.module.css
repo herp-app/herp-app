@@ -1,7 +1,8 @@
 /**
  * @file Styles of the merged inbox: the bell's open state, the 400px panel (title row, filter chips,
  * scrolling body), the section titles, the task rows with their Open button and the notification
- * rows with the unread dot and the delete button that shows on hover or focus.
+ * rows with their severity circle (tint and icon colour per severity, info neutral), the unread dot
+ * and the delete button that shows on hover or focus.
  */
 
 .button[data-open] {
@@ -108,6 +109,32 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--herp-space-0-5);
+}
+
+.severity {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--herp-size-avatar-medium);
+    height: var(--herp-size-avatar-medium);
+    border-radius: var(--herp-radius-round);
+    background-color: var(--herp-color-neutral-fill);
+    color: var(--herp-color-text-muted);
+}
+
+.severity[data-severity="success"] {
+    background-color: var(--herp-color-severity-success-tint);
+    color: var(--herp-color-severity-success-icon);
+}
+
+.severity[data-severity="warning"] {
+    background-color: var(--herp-color-severity-warning-tint);
+    color: var(--herp-color-severity-warning-icon);
+}
+
+.severity[data-severity="error"] {
+    background-color: var(--herp-color-severity-error-tint);
+    color: var(--herp-color-severity-error-icon);
 }
 
 .dot {

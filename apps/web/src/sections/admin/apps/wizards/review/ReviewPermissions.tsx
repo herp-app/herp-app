@@ -1,7 +1,9 @@
 import type { IAppReviewData } from "herp-types";
-import { Box, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../../../components/translation/Translation";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file A section of the install review with permissions: one table row per permission with its
@@ -40,8 +42,8 @@ export default function ReviewPermissions({ permissions, title, hint }: {
     }
     return (
         <Box>
-            <Typography variant="subtitle2" gutterBottom>{title ?? t("Following permissions")}</Typography>
-            {hint && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>{hint}</Typography>}
+            <Text className={u.mb05} variant="subtitle2">{title ?? t("Following permissions")}</Text>
+            {hint && <Text className={u.mb1} variant="caption" color="muted" component="div">{hint}</Text>}
             <TableContainer>
                 <Table size="small">
                     <TableHead>

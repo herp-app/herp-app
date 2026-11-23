@@ -1,12 +1,14 @@
 import type { IApp } from "herp-types";
+import { Alert } from "herp-ui";
 import { useCallback, useState } from "react";
-import { Alert, Box, Card, CardContent, CardHeader } from "@mui/material";
+import { Box, Card, CardContent, CardHeader } from "@mui/material";
 import T, { useT } from "../../../../../components/translation/Translation";
 import { getHid } from "../../../../../utils/helper";
 import LifecycleContainer from "./LifecycleContainer";
 import LifecyclePublicApi from "./LifecyclePublicApi";
 import LifecycleReapply from "./LifecycleReapply";
 import LifecycleUninstall from "./LifecycleUninstall";
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The lifecycle card on the page of an app: the container the core runs (state, ports,
@@ -36,9 +38,9 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
                 titleTypographyProps={{ variant: "h4", component: "h2" }}
             />
             <CardContent>
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-                {reapplied && <Alert severity="success" sx={{ mb: 2 }}>{t("The delivered configuration was re-applied.")}</Alert>}
-                {removed && <Alert severity="success" sx={{ mb: 2 }}>{t("The app was removed from the list.")}</Alert>}
+                {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
+                {reapplied && <Alert severity="success" className={outer.mb2}>{t("The delivered configuration was re-applied.")}</Alert>}
+                {removed && <Alert severity="success" className={outer.mb2}>{t("The app was removed from the list.")}</Alert>}
 
                 {app.managed && <LifecycleContainer app={app} onChanged={onChanged} onError={setError} />}
 

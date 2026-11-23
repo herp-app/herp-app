@@ -1,6 +1,7 @@
 import type { IField, IFieldMultiple, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { FormValidationModes } from 'herp-types';
 import { capitalizeFirstLetter, getHid, isOfType } from '../../../../../utils/helper';
 import fieldDisplayWidgets, { getDisplayWidgetById } from '../../../../../components/fields/displayWidgets';
@@ -133,6 +134,7 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
 
     return (
         <Form
+            appliesOnChange={false}
             hostPresentation={hostPresentation}
             hid="preview"
             name="fieldPreview"
@@ -301,9 +303,9 @@ class PreviewErrorBoundary extends React.Component<
         if (this.state.error) {
             return (
                 <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: 1, bgcolor: 'background.default', textAlign: 'center' }}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Text variant="body2" color="muted">
                         Preview not available — {this.state.error}
-                    </Typography>
+                    </Text>
                 </Box>
             );
         }

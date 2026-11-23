@@ -1,6 +1,7 @@
-import { Alert } from "@mui/material";
 import T from "../../translation/Translation";
+import { Alert } from "herp-ui";
 import type { AppWidgetLoadErrorKind } from "./loadAppWidgetModule";
+import outer from "../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file `AppWidgetNotice`: the line above a default widget saying why the app widget it stands in
@@ -22,7 +23,7 @@ const MESSAGES: Record<AppWidgetNoticeKind, string> = {
 /** A compact line above the default widget saying why the app widget is not showing. */
 export default function AppWidgetNotice(props: { kind: AppWidgetNoticeKind }) {
     return (
-        <Alert severity="warning" variant="outlined" sx={{ py: 0, mb: 1 }} data-testid={`app-widget-notice-${props.kind}`}>
+        <Alert severity="warning" variant="outlined" className={outer.mb1} data-testid={`app-widget-notice-${props.kind}`}>
             <T>{MESSAGES[props.kind]}</T> <T>Showing the default widget instead.</T>
         </Alert>
     );

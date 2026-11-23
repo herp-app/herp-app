@@ -1,15 +1,24 @@
 import { useState } from "react";
+import { Alert, Button, Text } from "herp-ui";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import {
-    Alert, Box, Card, CardContent, CardHeader, Divider,
-    FormControl, InputLabel, MenuItem, Select, Typography,
+    Box,
+    Card,
+    CardContent,
+    CardHeader,
+    Divider,
+    FormControl,
+    InputLabel,
+    MenuItem,
+    Select,
 } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import SyncIcon from "@mui/icons-material/Sync";
 import HealingIcon from "@mui/icons-material/Healing";
 import Config from "../../../Config";
 import { useT } from "../../../components/translation/Translation";
+import outer from "../../../ui/spacing/outerSpacing.module.css";
+import u from "../../../ui/layout/utils.module.css";
 
 interface SearchType {
     type: string;
@@ -99,9 +108,9 @@ const SystemSearchCard = () => {
         <Card variant="outlined">
             <CardHeader title={t("Search Index")} />
             <CardContent>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                <Text className={u.mb2} variant="body2" color="muted">
                     {t("Rebuild the full-text search index from content. Repair also removes stale entries — index hits that point to content that no longer exists.")}
-                </Typography>
+                </Text>
                 <Divider sx={{ mb: 2 }} />
 
                 <FormControl size="small" fullWidth sx={{ mb: 2 }}>
@@ -120,9 +129,10 @@ const SystemSearchCard = () => {
                     </Select>
                 </FormControl>
 
-                <Box sx={{ display: "flex", gap: 1.5, mb: result ? 2 : 0 }}>
-                    <LoadingButton
-                        size="small"
+                {/* The buttons wrap under each other on a narrow card instead of breaking their labels. */}
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: result ? 2 : 0 }}>
+                    <Button
+                        size="small" className={outer.noWrap}
                         variant="outlined"
                         loading={busy === "reindex"}
                         disabled={busy !== undefined}
@@ -130,10 +140,10 @@ const SystemSearchCard = () => {
                         onClick={reindex}
                     >
                         {t("Reindex")}
-                    </LoadingButton>
-                    <LoadingButton
+                    </Button>
+                    <Button
                         size="small"
-                        variant="outlined"
+                        variant="outlined" className={outer.noWrap}
                         color="warning"
                         loading={busy === "repair"}
                         disabled={busy !== undefined}
@@ -141,7 +151,7 @@ const SystemSearchCard = () => {
                         onClick={repair}
                     >
                         {t("Repair drift")}
-                    </LoadingButton>
+                    </Button>
                 </Box>
 
                 {result && (

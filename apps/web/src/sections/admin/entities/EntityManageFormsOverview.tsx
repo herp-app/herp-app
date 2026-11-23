@@ -1,5 +1,5 @@
 import type { IEntity, IForm } from "herp-types";
-import { Button } from "@mui/material";
+import { Button } from "herp-ui";
 import DynamicFormOutlinedIcon from "@mui/icons-material/DynamicFormOutlined";
 import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";

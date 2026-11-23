@@ -1,8 +1,14 @@
 import type { IListResponse } from 'herp-types';
+import { IconButton, Text } from "herp-ui";
 import type { IWorkflowJobRecord, WorkflowJobStatus } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
 import {
-    Box, Chip, IconButton, List, ListItemButton, ListItemText, Tooltip, Typography,
+    Box,
+    Chip,
+    List,
+    ListItemButton,
+    ListItemText,
+    Tooltip,
 } from '@mui/material';
 import CancelIcon from '@mui/icons-material/Cancel';
 import ErrorIcon from '@mui/icons-material/Error';
@@ -18,6 +24,7 @@ import { useWorkflowDesignerActions, useWorkflowMeta } from '../WorkflowDesigner
 import { isActiveJobStatus } from '../workflowTypes';
 import { formatDurationMs, hasUnresolvedLeftovers } from './workflowTrace';
 import ResolveJobButton from './ResolveJobButton';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The workflow designer's "Runs" tab: the jobs of the loaded workflow with status, cancel
@@ -87,26 +94,26 @@ export default function WorkflowRunsPanel() {
     }, [notify, refetch]);
 
     if (!workflowHid) {
-        return <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+        return <Text className={u.p2} variant="body2" color="muted">
             <T>Save the workflow first — runs appear here once it exists.</T>
-        </Typography>;
+        </Text>;
     }
 
     const jobs = data?.data ?? [];
 
     return <Box>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 1 }}>
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 {jobs.length} <T>runs</T>
-            </Typography>
+            </Text>
             <IconButton size="small" onClick={() => { void refetch(); }} disabled={isFetching}>
                 <RefreshIcon fontSize="small" />
             </IconButton>
         </Box>
         {jobs.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+            <Text className={u.p2} variant="body2" color="muted">
                 <T>No runs yet.</T>
-            </Typography>
+            </Text>
         )}
         <List dense sx={{ maxHeight: '60vh', overflow: 'auto', padding: 0 }}>
             {jobs.map((job) => {
@@ -143,7 +150,6 @@ export default function WorkflowRunsPanel() {
                                 <span>
                                     <IconButton
                                         size="small"
-                                        edge="end"
                                         disabled={cancelling === job._id}
                                         onClick={(event) => {
                                             event.stopPropagation();

@@ -147,7 +147,7 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
     const renderGroupedItems = () => visibleItems.map((item, index) => (
         <Fragment key={item.value}>
             {(index === 0 || visibleItems[index - 1].type !== item.type) && (
-                <ListSubheader sx={{ lineHeight: '28px', fontSize: '0.75rem', fontWeight: 600 }}>
+                <ListSubheader sx={{ lineHeight: '28px', fontSize: '0.75rem', fontWeight: 500 }}>
                     <ReferenceTypeLabel type={item.type} />
                 </ListSubheader>
             )}

@@ -1,8 +1,9 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Text } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import {
-    Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    IconButton, Tooltip, Typography,
+    Box,
+    Tooltip,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import LockIcon from '@mui/icons-material/Lock';
@@ -22,6 +23,8 @@ import type { PlacedField } from '../layout/placedField';
 import { useResolvedWidget } from '../field/useResolved';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator } from './WidgetConfigurator';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The widget chooser of a field settings panel, one per role (input or display). It shows the
@@ -156,9 +159,9 @@ function WidgetChooser(props: Props) {
 
     if (!ctx) {
         return (
-            <Typography variant="caption" color="error">
+            <Text variant="caption" color="error">
                 FieldEditContext missing — render WidgetChooser inside FieldEdit.
-            </Typography>
+            </Text>
         );
     }
 
@@ -168,11 +171,11 @@ function WidgetChooser(props: Props) {
     if (locked) {
         return (
             <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>{caption}</T>
-                </Typography>
+                </Text>
                 <Button variant="outlined" size="small" startIcon={<LockIcon />} disabled
-                    sx={{ textTransform: 'none', justifyContent: 'flex-start', width: '100%' }}>
+                    fullWidth className={btn.startAligned}>
                     <T>Managed by parent multiple field</T>
                 </Button>
             </Box>
@@ -217,9 +220,9 @@ function WidgetChooser(props: Props) {
     return (
         <>
             <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>{caption}</T>
-                </Typography>
+                </Text>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
                     <Tooltip title={<T>{stateTooltip}</T>}>
                         <Button
@@ -231,7 +234,7 @@ function WidgetChooser(props: Props) {
                                 else if (canOverride) setWarnOpen(true);
                                 else setEditTarget({ hidOverride: undefined, isDefault: true });
                             }}
-                            sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
+                            className={`${btn.startAligned} ${btn.grow}`}
                         >
                             {buttonLabel}
                         </Button>
@@ -255,7 +258,7 @@ function WidgetChooser(props: Props) {
 
             {/* "Edit default" confirmation — editing the default changes every
                 placement, so offer overriding here instead. */}
-            <Dialog open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
+            <Dialog role="alertdialog" open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
                 <DialogTitle><T>Edit the default widget?</T></DialogTitle>
                 <DialogContent>
                     <DialogContentText>

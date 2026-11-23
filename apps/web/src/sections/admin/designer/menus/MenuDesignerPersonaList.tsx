@@ -1,5 +1,6 @@
 import type { IPersona } from 'herp-types';
-import { Avatar, Box, List, ListItemButton, ListItemAvatar, ListItemText, Typography, Tooltip } from '@mui/material';
+import { Text } from "herp-ui";
+import { Avatar, Box, List, ListItemButton, ListItemAvatar, ListItemText, Tooltip } from '@mui/material';
 import LockIcon from '@mui/icons-material/Lock';
 import {
     SortableContext,
@@ -12,6 +13,7 @@ import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerCon
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 import { personaColorValue } from '../../../../components/app/PersonaSwitcher';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Sortable persona list of the menu designer. Each persona shows in its colour, the same token
@@ -87,9 +89,9 @@ export default function MenuDesignerPersonaList() {
 
     return (
         <Box sx={{ minWidth: 180, borderRight: 1, borderColor: 'divider', height: '100%', overflow: 'auto' }}>
-            <Typography variant="subtitle2" sx={{ px: 2, py: 1, color: 'text.secondary' }}>
+            <Text className={`${u.px2} ${u.py1}`} variant="subtitle2" color="muted">
                 <T>Personas</T>
-            </Typography>
+            </Text>
             <SortableContext items={sortedPersonas.map(p => getHid(p._hid))} strategy={verticalListSortingStrategy}>
                 <List dense disablePadding>
                     {sortedPersonas.map(persona => (

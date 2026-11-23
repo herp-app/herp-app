@@ -53,6 +53,28 @@
         text-overflow: clip;
     }
 
+    /* A growing textarea: the browser sizes it by its text, never lower than its rows (the rows
+       attribute does not count once the content sets the size). The line counts arrive as custom
+       properties from the component. */
+    [data-multiline] .input[data-auto-resize] {
+        field-sizing: content;
+        min-height: calc(var(--herp-text-body-line-height) * var(--text-field-rows, 3));
+    }
+
+    /* Up to its highest number of lines, then the text scrolls. */
+    [data-multiline] .input[data-max-rows] {
+        max-height: calc(var(--herp-text-body-line-height) * var(--text-field-max-rows));
+        overflow-y: auto;
+    }
+
+    /* Where the browser sizes by content there is no corner grip: dragging it would fix the height
+       and end the growth. A browser without it keeps the grip of a plain multiline field. */
+    @supports (field-sizing: content) {
+        [data-multiline] .input[data-auto-resize] {
+            resize: none;
+        }
+    }
+
     [data-locked] .input {
         color: var(--herp-color-text-muted);
     }

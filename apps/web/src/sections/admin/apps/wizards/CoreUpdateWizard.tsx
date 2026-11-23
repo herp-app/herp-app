@@ -1,9 +1,10 @@
 import type { ICoreUpdateReview, ICoreUpdateStatus } from "herp-types";
+import { Alert, Button, CircularProgress, Text } from "herp-ui";
 import { CORE_APP_HID } from "herp-types";
 import { useEffect, useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from "@mui/material";
+import { Box, Chip, Stack } from "@mui/material";
 import UpgradeIcon from "@mui/icons-material/Upgrade";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -173,19 +174,19 @@ export default function CoreUpdateWizard({ status, onUpdated }: { status: ICoreU
                     {review && (
                         <>
                             {review.releaseNotes.length > 0 && <AppReleaseNotes releases={review.releaseNotes} />}
-                            <Typography variant="subtitle2">{t("Migrations this update will run")}</Typography>
+                            <Text variant="subtitle2">{t("Migrations this update will run")}</Text>
                             {review.migrations.length === 0 && (
-                                <Typography variant="body2" color="text.secondary">
+                                <Text variant="body2" color="muted">
                                     {t("No data migrations in this jump.")}
-                                </Typography>
+                                </Text>
                             )}
                             {review.migrations.map((migration) => (
                                 <Box key={`${migration.version}-${migration.label}`} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                                     <Chip size="small" variant="outlined" label={migration.version} />
-                                    <Typography variant="body2">{migration.label}</Typography>
-                                    <Typography variant="caption" color="text.secondary">
+                                    <Text variant="body2">{migration.label}</Text>
+                                    <Text variant="caption" color="muted">
                                         {migration.operations.length} {t("operations")}
-                                    </Typography>
+                                    </Text>
                                 </Box>
                             ))}
                         </>

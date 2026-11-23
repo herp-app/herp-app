@@ -2,10 +2,11 @@ import type { DisplayLabelMode, FieldDisplayVariant, IFieldEnumeration, IFieldMe
 import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { useT } from '../../../translation/Translation';
 
 /**
- * @file Default display widget of a measure field: amount and unit symbol, in the herp-ui
- * text style of the configured variant.
+ * @file Default display widget of a measure field: amount and unit symbol (translated, "pc" reads
+ * "Stk"), in the herp-ui text style of the configured variant.
  */
 
 interface IFieldMeasureDefaultDisplayWidgetConfiguration extends IValues {
@@ -17,6 +18,7 @@ type MeasureField = IFieldMeasure & { fields?: { unit?: IFieldEnumeration } };
 
 function FieldMeasureDefault(props: IFieldsDisplayWidgetProps<IMeasureValue, MeasureField, IFieldWidget<IFieldMeasureDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
+    const t = useT();
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
@@ -25,7 +27,7 @@ function FieldMeasureDefault(props: IFieldsDisplayWidgetProps<IMeasureValue, Mea
     const symbol = hasValue && value.unit
         ? (() => {
             const meta = field.fields?.unit?.itemsMeta?.[value.unit]?.symbol;
-            return typeof meta === "string" ? meta : value.unit;
+            return typeof meta === "string" ? t(meta) : value.unit;
         })()
         : "";
 

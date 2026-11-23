@@ -1,6 +1,7 @@
 import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { Button, CircularProgress, Text } from "herp-ui";
 import { parseContentType } from 'herp-types';
-import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress, Button } from '@mui/material';
+import { InputAdornment, FormGroup, FormHelperText } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
 import { Box } from '@mui/system';
@@ -163,9 +164,9 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
             <Box sx={{display: "flex", alignItems: "center"}}>
                 <Box sx={{flexGrow: 1 }}>
                     <>
-                    {referenceMissing && <Typography color="warning.main"><T>The referenced record no longer exists.</T> ({value})</Typography>}
+                    {referenceMissing && <Text color="warning"><T>The referenced record no longer exists.</T> ({value})</Text>}
                     {!referenceMissing && field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
-                    {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Typography>{fieldValue?.name}</Typography>}
+                    {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Text>{fieldValue?.name}</Text>}
                     </>
                 </Box>
                 {isLoading && value ? <CircularProgress color="inherit" size={20} /> : null}

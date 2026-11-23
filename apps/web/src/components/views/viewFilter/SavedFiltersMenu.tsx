@@ -2,24 +2,10 @@ import type { ISavedViewFilter } from "herp-types";
 import { useState } from "react";
 import {
     Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    Divider, IconButton, List, ListItemButton, ListItemText, ListSubheader, Popover,
-    TextField, Tooltip, Typography,
-} from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import BookmarkAddIcon from "@mui/icons-material/BookmarkAdd";
-import FilterListIcon from "@mui/icons-material/FilterList";
-import TuneIcon from "@mui/icons-material/Tune";
+    Divider, Icon, ListItemIcon, ListItemText, Menu, MenuGroup, MenuItem, Text, TextField,
+} from "herp-ui";
 import T, { useT } from "../../translation/Translation";
-
-/**
- * @file The menu of the view filter bar's "Filter" button: "Set conditions" (shows or hides the
- * conditions form), the predefined and the user's saved filters to apply, and saving or deleting a
- * user filter. Still MUI (Popover, List, Dialog, icons); it moves to herp-ui as a whole.
- */
-
-/** Section header with a leading filter icon, so it reads distinctly from the
- *  list items below it. */
-const SUBHEADER_SX = { display: "flex", alignItems: "center", gap: 0.5, lineHeight: 2.4 } as const;
+import styles from "./ViewFilter.module.css";
 
 type Props = {
     anchorEl: HTMLElement | null;
@@ -41,11 +27,11 @@ type Props = {
 };
 
 /**
- * Filter popover of the view filter bar (the one "Filter" button opens it): first the entry that
- * opens or closes the conditions form, then the author-defined
- * `predefined` filters (not deletable) and the user's own `userFilters`
- * (deletable, with a confirmation dialog), plus a "save current filter" entry
- * (label dialog) when a live filter is set.
+ * @file The menu of the view filter bar's "Filter" button, on the herp-ui Menu: first the entry that
+ * opens or closes the conditions form, then the author-defined `predefined` filters (not deletable)
+ * and the user's own `userFilters` as MenuGroups, the applied one selected; an own filter is deleted
+ * through its row's trailing action and a confirmation dialog. "Save current filter" (when a live
+ * filter is set) asks for a label in a dialog. Both dialogs are herp-ui Dialogs.
  */
 export default function SavedFiltersMenu({
     anchorEl, open, onClose, predefined, userFilters, activeLabel, onApply, onDelete, canSave, onSave,
@@ -69,88 +55,60 @@ export default function SavedFiltersMenu({
 
     return (
         <>
-            <Popover
-                open={open}
-                anchorEl={anchorEl}
-                onClose={onClose}
-                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                transformOrigin={{ vertical: "top", horizontal: "right" }}
-                slotProps={{ paper: { sx: { minWidth: 260, maxWidth: 360 } } }}
-            >
-                <List dense disablePadding>
-                    {onEditConditions && (
-                        <>
-                            <ListItemButton onClick={() => { onEditConditions(); onClose(); }}>
-                                <TuneIcon fontSize="small" sx={{ mr: 1 }} />
-                                <ListItemText primary={conditionsOpen ? <T>Hide conditions</T> : <T>Set conditions</T>} />
-                            </ListItemButton>
-                            <Divider />
-                        </>
-                    )}
-                    {predefined.length > 0 && (
-                        <>
-                            <ListSubheader disableSticky sx={SUBHEADER_SX}>
-                                <FilterListIcon fontSize="small" /> <T>Predefined filters</T>
-                            </ListSubheader>
-                            {predefined.map((f, i) => (
-                                <ListItemButton
-                                    key={`p-${i}-${f.label}`}
-                                    selected={activeLabel === f.label}
-                                    onClick={() => { onApply(f); onClose(); }}
-                                >
-                                    <ListItemText primary={f.label} />
-                                </ListItemButton>
-                            ))}
-                        </>
-                    )}
+            <Menu open={open} anchorEl={anchorEl} onClose={onClose} placement="bottom-end" aria-label={t("Filter")} className={styles.menu}>
+                {onEditConditions && (
+                    <MenuItem onClick={onEditConditions}>
+                        <ListItemIcon><Icon name="tune" size="md" /></ListItemIcon>
+                        <ListItemText>{conditionsOpen ? <T>Hide conditions</T> : <T>Set conditions</T>}</ListItemText>
+                    </MenuItem>
+                )}
+                {onEditConditions && <Divider />}
+                {predefined.length > 0 && (
+                    <MenuGroup label={t("Predefined filters")} icon="filter_list">
+                        {predefined.map((filter, i) => (
+                            <MenuItem
+                                key={`p-${i}-${filter.label}`}
+                                selected={activeLabel === filter.label}
+                                onClick={() => onApply(filter)}
+                            >
+                                {filter.label}
+                            </MenuItem>
+                        ))}
+                    </MenuGroup>
+                )}
+                {userFilters.length > 0 && (
+                    <MenuGroup label={t("My filters")} icon="filter_list">
+                        {userFilters.map((filter, i) => (
+                            <MenuItem
+                                key={`u-${i}-${filter.label}`}
+                                selected={activeLabel === filter.label}
+                                onClick={() => onApply(filter)}
+                                trailingAction={{
+                                    icon: "delete_outline",
+                                    label: `${t("Delete filter")} «${filter.label}»`,
+                                    onClick: () => setDeleteTarget(filter.label),
+                                }}
+                            >
+                                {filter.label}
+                            </MenuItem>
+                        ))}
+                    </MenuGroup>
+                )}
+                {empty && (
+                    <Text variant="caption" color="muted" component="p" className={styles.menuEmpty}>
+                        <T>No saved filters yet.</T>
+                    </Text>
+                )}
+                {canSave && <Divider />}
+                {canSave && (
+                    <MenuItem onClick={() => { setSaveLabel(""); setSaveOpen(true); }}>
+                        <ListItemIcon><Icon name="bookmark_add" size="md" /></ListItemIcon>
+                        <ListItemText><T>Save current filter</T></ListItemText>
+                    </MenuItem>
+                )}
+            </Menu>
 
-                    {userFilters.length > 0 && (
-                        <>
-                            <ListSubheader disableSticky sx={SUBHEADER_SX}>
-                                <FilterListIcon fontSize="small" /> <T>My filters</T>
-                            </ListSubheader>
-                            {userFilters.map((f, i) => (
-                                <ListItemButton
-                                    key={`u-${i}-${f.label}`}
-                                    selected={activeLabel === f.label}
-                                    onClick={() => { onApply(f); onClose(); }}
-                                    sx={{ pr: 6 }}
-                                >
-                                    <ListItemText primary={f.label} />
-                                    <Tooltip title={<T>Delete</T>}>
-                                        <IconButton
-                                            edge="end"
-                                            size="small"
-                                            sx={{ position: "absolute", right: 8 }}
-                                            onClick={(e) => { e.stopPropagation(); setDeleteTarget(f.label); }}
-                                        >
-                                            <DeleteOutlineIcon fontSize="small" />
-                                        </IconButton>
-                                    </Tooltip>
-                                </ListItemButton>
-                            ))}
-                        </>
-                    )}
-
-                    {empty && (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 1 }}>
-                            <T>No saved filters yet.</T>
-                        </Typography>
-                    )}
-
-                    {canSave && (
-                        <>
-                            <Divider />
-                            <ListItemButton onClick={() => { setSaveLabel(""); setSaveOpen(true); }}>
-                                <BookmarkAddIcon fontSize="small" sx={{ mr: 1 }} />
-                                <ListItemText primary={<T>Save current filter</T>} />
-                            </ListItemButton>
-                        </>
-                    )}
-                </List>
-            </Popover>
-
-            <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)}>
+            <Dialog role="alertdialog" open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} maxWidth="xs">
                 <DialogTitle><T>Delete filter</T></DialogTitle>
                 <DialogContent>
                     <DialogContentText>
@@ -160,6 +118,7 @@ export default function SavedFiltersMenu({
                 <DialogActions>
                     <Button onClick={() => setDeleteTarget(null)}><T>Cancel</T></Button>
                     <Button
+                        variant="contained"
                         color="error"
                         onClick={() => { if (deleteTarget) onDelete(deleteTarget); setDeleteTarget(null); }}
                     >
@@ -168,17 +127,15 @@ export default function SavedFiltersMenu({
                 </DialogActions>
             </Dialog>
 
-            <Dialog open={saveOpen} onClose={() => setSaveOpen(false)} fullWidth maxWidth="xs">
+            <Dialog open={saveOpen} onClose={() => setSaveOpen(false)} fullWidth maxWidth="xs" closeText={t("Close")}>
                 <DialogTitle><T>Save filter</T></DialogTitle>
                 <DialogContent>
                     <TextField
                         autoFocus
-                        fullWidth
-                        margin="dense"
-                        label={<T>Label</T>}
+                        label={t("Label")}
                         value={saveLabel}
-                        onChange={(e) => setSaveLabel(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter") confirmSave(); }}
+                        onValueChange={setSaveLabel}
+                        onKeyDown={(event) => { if (event.key === "Enter") confirmSave(); }}
                     />
                 </DialogContent>
                 <DialogActions>

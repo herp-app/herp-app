@@ -1,6 +1,7 @@
 import type { EnumerationItemsHolder, IEnumerationItem, IField, IView } from 'herp-types';
+import { Button, IconButton, Text } from "herp-ui";
 import { enumerationItems } from 'herp-types';
-import { Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Box, Stack, TextField } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -10,6 +11,7 @@ import { SortableList } from '../../_shared/SortableList';
 import { useFieldResolver } from '../../_shared/field/FieldResolver';
 import { getHid } from '../../../../../utils/helper';
 import { labelToKey } from '../../_shared/labelToKey';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Editor of the kanban columns: the labels of the column-driver enumeration's items, in order.
@@ -125,17 +127,17 @@ export function KanbanColumnItemsEditor({
     return (
         <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     <T>Each entry becomes a kanban column. Keys auto-derive from the label.</T>
-                </Typography>
+                </Text>
                 <Button size="small" startIcon={<AddIcon />} onClick={handleAdd}>
                     <T>Add</T>
                 </Button>
             </Box>
             {entries.length === 0 ? (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                <Text className={`${u.block} ${u.mt1}`} variant="caption" color="muted">
                     <T>No columns yet.</T>
-                </Typography>
+                </Text>
             ) : (
                 <Stack spacing={0.75} sx={{ mt: 1 }}>
                     <SortableList

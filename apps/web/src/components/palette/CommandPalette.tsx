@@ -1,8 +1,18 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Text } from "herp-ui";
 import { useAtom, useAtomValue } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-    Dialog, InputBase, List, ListSubheader, ListItemButton, ListItemText, ListItemIcon, Box, Typography, Chip, IconButton,
+    Dialog,
+    InputBase,
+    List,
+    ListSubheader,
+    ListItemButton,
+    ListItemText,
+    ListItemIcon,
+    Box,
+    Chip,
+    IconButton,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
@@ -17,6 +27,14 @@ import "./sources"; // registers the built-in sources
 import { flattenBySource, mergeSourceItems, normalizeSourceAnswer, type ItemsBySource } from "./mergeSourceItems";
 import { deriveTypeChips } from "./typeChips";
 import useTypeLabel from "./useTypeLabel";
+import styles from "./CommandPalette.module.css";
+
+/**
+ * @file The search palette (Cmd/Ctrl+K): navigation and record hits from the registered sources,
+ * type chips to narrow the records, keyboard navigation. A record hit renders its entity's search
+ * result display (two compact lines) with its type as a small word at the row's end (left out while
+ * exactly one type chip is chosen).
+ */
 import type { PaletteCtx, PaletteItem, PaletteSource, PaletteSourceAnswer } from "./types";
 
 const DEBOUNCE_MS = 200;
@@ -269,9 +287,9 @@ export default function CommandPalette() {
             <Box sx={{ maxHeight: 540, overflowY: "auto" }}>
                 {visible.length === 0 ? (
                     <Box sx={{ p: 3, textAlign: "center", color: "text.secondary" }}>
-                        <Typography variant="body2">
+                        <Text variant="body2">
                             {query.trim() ? (loading ? <T>Searching…</T> : <T>No results</T>) : <T>Type to search…</T>}
-                        </Typography>
+                        </Text>
                     </Box>
                 ) : (
                     <List dense disablePadding>
@@ -282,10 +300,10 @@ export default function CommandPalette() {
                                 sx={{
                                     bgcolor: (theme) => theme.palette.mode === "dark" ? "rgba(0,0,0,0.28)" : theme.palette.grey[200],
                                     lineHeight: "30px",
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                    textTransform: "uppercase",
-                                    letterSpacing: 0.6,
+                                    // The kit label style (12px, 500), sentence case.
+                                    fontSize: "var(--herp-text-label-size)",
+                                    fontWeight: "var(--herp-text-label-weight)",
+                                    letterSpacing: "var(--herp-text-label-letter-spacing)",
                                     color: "text.secondary",
                                 }}
                             ><T>{group}</T></ListSubheader>,
@@ -299,9 +317,8 @@ export default function CommandPalette() {
                                         selected={index === selected}
                                         onMouseEnter={() => setSelected(index)}
                                         onClick={() => run(item)}
-                                        sx={{ position: "relative", alignItems: "stretch", gap: 1, py: 0.75, pl: isRecord && item.type ? 3.5 : 2, borderBottom: 1, borderColor: "divider", "&:last-of-type": { borderBottom: 0 } }}
+                                        sx={{ position: "relative", alignItems: "stretch", gap: 1, py: 0.75, pl: 2, borderBottom: 1, borderColor: "divider", "&:last-of-type": { borderBottom: 0 } }}
                                     >
-                                        {isRecord && item.type && <TypeStrip type={item.type} />}
                                         {!isRecord && item.iconName && (
                                             <ListItemIcon sx={{ minWidth: 0, alignItems: "center", color: "text.secondary" }}>
                                                 <Icon>{item.iconName}</Icon>
@@ -314,6 +331,8 @@ export default function CommandPalette() {
                                         ) : (
                                             <ListItemText sx={{ my: "auto" }} primary={item.label} secondary={isRecord ? undefined : item.sublabel} />
                                         )}
+                                        {/* With one type chip chosen every row has that type: the word would only repeat. */}
+                                        {isRecord && item.type && activeTypes.length !== 1 && <TypeLabel type={item.type} />}
                                     </ListItemButton>
                                 );
                             }),
@@ -345,83 +364,17 @@ function TypeChip({ type, count, active, onClick }: { type: string; count: numbe
     );
 }
 
-/** Narrow vertical type label on the left of a record row. Absolutely
- *  positioned so a long type name never grows the row; clipped to the row
- *  height and — only when the rotated text is actually longer than the row —
- *  faded out at the top to signal the clipping. A short name that fits shows
- *  no fade. */
-function TypeStrip({ type }: { type: string }) {
+/** The record's type as a small muted word at the row's end (designer, 2026-11-19: no rotated strip). */
+function TypeLabel({ type }: { type: string }) {
     const label = useTypeLabel(type);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const textRef = useRef<HTMLDivElement>(null);
-    const [faded, setFaded] = useState(false);
-
-    // The label runs vertically (writing-mode), so it overflows along the row's
-    // height axis. Re-measure on resize: the row height follows the async-loaded
-    // display content, so a first-paint measurement alone would be stale.
-    useLayoutEffect(() => {
-        const container = containerRef.current;
-        const text = textRef.current;
-        if (!container || !text) {
-            return;
-        }
-        const measure = () => setFaded(text.scrollHeight > container.clientHeight + 1);
-        measure();
-        const ro = new ResizeObserver(measure);
-        ro.observe(container);
-        ro.observe(text);
-        return () => ro.disconnect();
-    }, [label]);
-
-    return (
-        <Box
-            ref={containerRef}
-            aria-hidden
-            sx={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 22,
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                overflow: "hidden",
-                borderRight: 1,
-                borderColor: "divider",
-                bgcolor: "action.hover",
-            }}
-        >
-            <Box
-                ref={textRef}
-                sx={{
-                    writingMode: "vertical-rl",
-                    transform: "rotate(180deg)",
-                    textAlign: "center",
-                    fontSize: 9,
-                    lineHeight: 1.2,
-                    letterSpacing: 0.5,
-                    textTransform: "uppercase",
-                    color: "text.secondary",
-                    whiteSpace: "nowrap",
-                    py: 0.5,
-                    ...(faded ? {
-                        maskImage: "linear-gradient(to top, transparent, #000 16px)",
-                        WebkitMaskImage: "linear-gradient(to top, transparent, #000 16px)",
-                    } : {}),
-                }}
-            >
-                {label}
-            </Box>
-        </Box>
-    );
+    return <Text variant="caption" color="muted" component="span" className={styles.typeLabel}>{label}</Text>;
 }
 
 function Hint({ k, label }: { k: string; label: string }) {
     return (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "text.secondary" }}>
             <Box component="kbd" sx={{ px: 0.5, py: 0.1, border: 1, borderColor: "divider", borderRadius: 0.5, fontSize: 11, lineHeight: 1.6 }}>{k}</Box>
-            <Typography variant="caption"><T>{label}</T></Typography>
+            <Text variant="caption"><T>{label}</T></Text>
         </Box>
     );
 }

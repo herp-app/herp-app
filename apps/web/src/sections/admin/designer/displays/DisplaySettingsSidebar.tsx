@@ -1,6 +1,7 @@
 import type { ISchema, IValues, LabelPlacement } from 'herp-types';
+import { Text } from "herp-ui";
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
@@ -71,10 +72,10 @@ export default function DisplaySettingsSidebar({
     return (
         <Box>
             <Box sx={{ mb: 1 }}>
-                <Typography variant="subtitle1"><T>Display Settings</T></Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="subtitle1"><T>Display Settings</T></Text>
+                <Text variant="caption" color="muted">
                     <T>Label, name and bundle of this display.</T>
-                </Typography>
+                </Text>
             </Box>
             <Form
                 hid="displaySettings"

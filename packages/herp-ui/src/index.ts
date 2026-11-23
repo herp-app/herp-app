@@ -51,7 +51,8 @@ export {
     type ListProps,
     type ListSubheaderProps,
 } from "./components/List/List";
-export { Menu, MenuItem, MenuSwitchItem, type MenuItemProps, type MenuProps, type MenuSwitchItemProps } from "./components/Menu/Menu";
+export { ContextMenu, type ContextMenuProps } from "./components/ContextMenu/ContextMenu";
+export { Menu, MenuGroup, MenuItem, MenuSegmentedItem, MenuSwitchItem, type MenuGroupProps, type MenuItemProps, type MenuProps, type MenuSegmentedItemProps, type MenuSegmentedOption, type MenuSwitchItemProps, type MenuTrailingAction } from "./components/Menu/Menu";
 export { PageHeader, type PageHeaderProps } from "./components/PageHeader/PageHeader";
 export { Popover, type PopoverProps } from "./components/Popover/Popover";
 export { SectionCard, type SectionCardProps } from "./components/SectionCard/SectionCard";
@@ -100,6 +101,7 @@ export { contrastTextColor, parseHexColor, tintColor } from "./utils/color";
 export { Button, type ButtonProps } from "./components/Button/Button";
 export { FactCell, FactStrip, type FactCellProps, type FactStripProps } from "./components/FactStrip/FactStrip";
 export { FieldRow, type FieldRowProps } from "./components/FieldRow/FieldRow";
+export { FieldRowList, type FieldRowListProps } from "./components/FieldRowList/FieldRowList";
 export { Grid, type GridElement, type GridProps, type GridSpacing, type GridSpan } from "./components/Grid/Grid";
 export { Icon, type IconProps } from "./components/Icon/Icon";
 export { IconButton, type IconButtonProps } from "./components/IconButton/IconButton";

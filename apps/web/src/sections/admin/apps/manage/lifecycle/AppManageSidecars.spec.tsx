@@ -10,7 +10,7 @@ import AppManageSidecars from "./AppManageSidecars";
 
 /**
  * @file Spec of the dialog on the app page that changes the choice of optional sidecars after the
- * install, with the real <Form>. Each optional sidecar has a switch at the stored choice or else at
+ * install, with the real <Form>. Each optional sidecar has a checkbox at the stored choice or else at
  * its default. A save sends `PUT /apps/:id/sidecars` with `{ sidecars }` and says that a redeploy
  * applies it. "Save & redeploy" also redeploys and closes. A refusal shows its reason. Closing the
  * dialog forgets the message, so opening it again starts clean.
@@ -78,17 +78,17 @@ const dialog = (open: boolean, handlers: Handlers) => (
 
 const renderDialog = (handlers: Handlers = {}) => render(dialog(true, handlers));
 
-/** The switch of an optional sidecar: a herp-ui Switch, so role `switch` with its state in `aria-checked`. */
-const sidecarSwitch = (name: string): HTMLElement => screen.getByRole("switch", { name });
+/** The choice of an optional sidecar: a herp-ui Checkbox (the form saves later), so role `checkbox` with its state in `aria-checked`. */
+const sidecarSwitch = (name: string): HTMLElement => screen.getByRole("checkbox", { name });
 const isOn = (name: string): boolean => sidecarSwitch(name).getAttribute("aria-checked") === "true";
 
 describe("AppManageSidecars", () => {
-    it("shows a switch per optional sidecar at the stored choice or else at the default", async () => {
+    it("shows a checkbox per optional sidecar at the stored choice or else at the default", async () => {
         renderDialog();
 
         await waitFor(() => expect(isOn("Samba")).toBe(true));
         expect(isOn("Extra")).toBe(true);
-        expect(screen.queryByRole("switch", { name: "Gotenberg" })).toBeNull();
+        expect(screen.queryByRole("checkbox", { name: "Gotenberg" })).toBeNull();
     });
 
     it("saves the choice with PUT and says that a redeploy applies it", async () => {

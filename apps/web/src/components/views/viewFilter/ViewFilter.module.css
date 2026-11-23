@@ -1,7 +1,8 @@
 /**
  * @file Styles of the view filter bar: one wrapping row starting with the search (the focus: it takes
  * the free room up to 560px), then the active filter chip, the filter buttons and the host's
- * controls; the filter button's open state and the space around the opened filter form.
+ * controls; the filter button's open state and the space around the opened filter form; the width
+ * of the saved filters menu and its empty note.
  */
 
 .bar {
@@ -26,4 +27,13 @@
 
 .form {
     padding: var(--herp-space-2) 0;
+}
+
+.menu {
+    min-width: 260px;
+    max-width: 360px;
+}
+
+.menuEmpty {
+    padding: var(--herp-space-1) var(--herp-space-1-5);
 }

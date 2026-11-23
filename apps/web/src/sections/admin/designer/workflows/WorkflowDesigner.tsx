@@ -2,13 +2,14 @@ import type {
     Connection, ConnectionLineComponentProps, Edge, Node, NodeChange, NodeDragHandler, OnConnect, OnConnectEnd, OnEdgesChange,
     OnNodesChange, ReactFlowInstance, SelectionDragHandler,
 } from 'reactflow';
+import { Alert, Button } from "herp-ui";
 import type { IListResponse, IWorkflow } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowGhostData, WorkflowNodeData } from './workflowTypes';
 import type { ConnectionDropState } from './ui/ConnectionLine';
 import type { WorkflowNodeMove } from './WorkflowDesignerContext';
 import type { WorkflowDropFeedback } from './WorkflowDropFeedbackContext';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Chip, styled } from '@mui/material';
+import { Box, Chip, styled } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import ReactFlow, { Background, ControlButton, Controls, Panel, getRectOfNodes, getTransformForBounds } from 'reactflow';
 import { WORKFLOW_MAX_CONTAINER_DEPTH } from 'herp-types';
@@ -71,6 +72,7 @@ import WorkflowSync from './WorkflowSync';
 import { WorkflowTraceProvider } from './trace/WorkflowTraceContext';
 import { WorkflowHidProvider } from './WorkflowHidContext';
 import { WorkflowDropFeedbackProvider, sameDropFeedback } from './WorkflowDropFeedbackContext';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The workflow designer page: loads the workflow and the node-type descriptors, then
@@ -588,7 +590,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                         </Controls>
                         {hint && (
                             <Panel position="top-center">
-                                <Alert severity="warning" variant="filled" sx={{ py: 0 }}>
+                                <Alert severity="warning">
                                     <T>{hint}</T>
                                 </Alert>
                             </Panel>
@@ -602,7 +604,6 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     return <Section>
         <SectionHeader
             title={typeof meta.label === 'string' && meta.label ? meta.label : t('Workflow Designer')}
-            subtitle="Design the workflow's trigger and control flow"
             actions={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     {meta.disabled === true && <Chip
@@ -622,8 +623,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                         variant="contained"
                         startIcon={<SaveIcon />}
                         disabled={!hasChanges || traceMode}
-                        onClick={() => setSaveModalOpen(true)}
-                        sx={{ ml: 1 }}
+                        onClick={() => setSaveModalOpen(true)} className={outer.ml1}
                     >
                         <T>Save</T>
                     </Button>

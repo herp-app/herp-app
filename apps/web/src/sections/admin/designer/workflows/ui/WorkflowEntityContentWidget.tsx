@@ -1,6 +1,7 @@
 import type { FieldPath, IEntity, IFieldsInputWidgetProps, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import React, { useCallback, useMemo } from 'react';
-import { FormControl, FormHelperText, FormLabel, Typography } from '@mui/material';
+import { FormControl, FormHelperText, FormLabel } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import FieldUnknownDefault from '../../../../../components/fields/inputWidgets/unknown/FieldUnknownDefault';
 import T, { useT } from '../../../../../components/translation/Translation';
@@ -12,6 +13,7 @@ import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 import { stripFormHid } from '../utils/formValues';
 import RemovableFieldRow from './RemovableFieldRow';
 import AddFieldAutocomplete from './AddFieldAutocomplete';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * Entity content editor for the `content` input of the Create-Data and
@@ -250,9 +252,9 @@ function WorkflowEntityContentWidget(props: IFieldsInputWidgetProps<unknown>) {
             </FormLabel>
 
             {mode === 'update' && Object.keys(formSchema).length === 0 && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                <Text className={u.mt1} variant="body2" color="muted">
                     <T>No fields yet — add the fields this node should update.</T>
-                </Typography>
+                </Text>
             )}
 
             <Form
@@ -282,9 +284,9 @@ function WorkflowEntityContentWidget(props: IFieldsInputWidgetProps<unknown>) {
             )}
 
             {unmappedKeys.length > 0 && (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                <Text className={`${u.block} ${u.mt05}`} variant="caption" color="muted">
                     <T>Unmapped keys (kept as-is)</T>: {unmappedKeys.join(', ')}
-                </Typography>
+                </Text>
             )}
 
             {helperText && <FormHelperText>{helperText}</FormHelperText>}

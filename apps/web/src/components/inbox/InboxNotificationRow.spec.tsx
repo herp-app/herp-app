@@ -7,7 +7,9 @@ import { createStore } from "jotai";
 /**
  * @file Specs of the icon of an inbox update: its own icon, @ for a mention (a record of type
  * `mention`), else the icon of its severity. Every persisted notification has an author (the user
- * who created the record), so the author does not make a mention.
+ * who created the record), so the author does not make a mention. The icon sits in a circle tinted
+ * by the severity, also beside an own icon or a mention; success, warning and error are named for
+ * screen readers.
  */
 
 vi.mock("../translation/Translation", () => ({
@@ -57,6 +59,39 @@ describe("<InboxNotificationRow> icon", () => {
     it("shows @ for a mention and the notification's own icon before anything else", () => {
         expect(iconOf(notification({ type: "mention", severity: "info" }))).toBe("alternate_email");
         expect(iconOf(notification({ type: "mention", icon: "task_alt" }))).toBe("task_alt");
+    });
+});
+
+/** The severity circle around the row's icon and the icon's accessible name. */
+function severityOf(instance: INotificationInstance): { severity: string | null; name: string | null } {
+    const { container } = render(<InboxNotificationRow notification={instance} onNavigate={() => undefined} />);
+    const icon = container.querySelector("[translate='no']");
+    const result = {
+        severity: icon?.parentElement?.getAttribute("data-severity") ?? null,
+        name: icon?.getAttribute("aria-label") ?? null,
+    };
+    cleanup();
+    return result;
+}
+
+describe("<InboxNotificationRow> severity", () => {
+    it("tints the icon's circle by severity, info when none is set", () => {
+        expect(severityOf(notification({ severity: "error" })).severity).toBe("error");
+        expect(severityOf(notification({ severity: "warning" })).severity).toBe("warning");
+        expect(severityOf(notification({ severity: "success" })).severity).toBe("success");
+        expect(severityOf(notification({})).severity).toBe("info");
+    });
+
+    it("keeps the severity beside an own icon and a mention", () => {
+        expect(severityOf(notification({ icon: "task_alt", severity: "error" })).severity).toBe("error");
+        expect(severityOf(notification({ type: "mention", severity: "warning" })).severity).toBe("warning");
+    });
+
+    it("names success, warning and error for screen readers, info stays unnamed", () => {
+        expect(severityOf(notification({ severity: "error" })).name).toBe("Error");
+        expect(severityOf(notification({ severity: "warning" })).name).toBe("Warning");
+        expect(severityOf(notification({ severity: "success" })).name).toBe("Success");
+        expect(severityOf(notification({ severity: "info" })).name).toBeNull();
     });
 });
 

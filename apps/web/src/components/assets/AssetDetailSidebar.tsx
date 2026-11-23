@@ -1,8 +1,12 @@
 import type { IValues } from "herp-types";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress } from "herp-ui";
 import { useRef, useState } from "react";
 import {
-    Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-    Divider, IconButton, LinearProgress, Tooltip, Typography,
+    Box,
+    Chip,
+    Divider,
+    Tooltip,
+    Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -149,7 +153,7 @@ function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDe
                 }}
             />
 
-            <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
+            <Dialog role="alertdialog" open={confirmDelete} onClose={() => setConfirmDelete(false)}>
                 <DialogTitle><T>Delete asset</T></DialogTitle>
                 <DialogContent>
                     <Typography variant="body2">

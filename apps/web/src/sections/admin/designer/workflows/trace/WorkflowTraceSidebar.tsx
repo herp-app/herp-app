@@ -1,6 +1,7 @@
 import type { IWorkflowJobRecord, IWorkflowNodeRun } from '../workflowTypes';
 import { useCallback } from 'react';
-import { Alert, Box, Button, Chip, Divider, Tooltip, Typography } from '@mui/material';
+import { Alert, Button, Text, Tooltip } from "herp-ui";
+import { Box, Chip, Divider } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { formatWorkflowIterationPath } from 'herp-types';
 import T from '../../../../../components/translation/Translation';
@@ -17,6 +18,8 @@ import {
     runIterationPath,
 } from './workflowTrace';
 import ResolveJobButton from './ResolveJobButton';
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Sidebar of the workflow designer's trace mode: the job summary (with the notice and
@@ -35,7 +38,7 @@ const LEFTOVERS_NOTICE: Record<LeftoversCause, string> = {
 
 function JsonBlock({ label, value }: { label: string; value: unknown }) {
     return <Box sx={{ mt: 0.5 }}>
-        <Typography variant="caption" color="text.secondary"><T>{label}</T></Typography>
+        <Text variant="caption" color="muted"><T>{label}</T></Text>
         <Box component="pre" sx={{
             m: 0, p: 1, fontSize: 12, borderRadius: 1,
             bgcolor: 'action.hover', overflow: 'auto', maxHeight: 200,
@@ -51,38 +54,38 @@ function NodeRunDetails({ run, labelOf }: { run: IWorkflowNodeRun; labelOf: (con
     return <Box sx={{ mb: 1.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
             <Chip size="small" color={RUN_STATUS_COLOR[run.status]} label={run.status} />
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 <T>attempt</T> {run.attempt}
                 {run.branch ? <> · <T>branch</T> {run.branch}</> : null}
-            </Typography>
+            </Text>
         </Box>
         {path.length > 0 && (
             // The technical path (container ids) is the one engine errors
             // name, e.g. "failed in iteration n2[1].n5[0]".
             <Tooltip title={formatWorkflowIterationPath(path)} placement="left">
-                <Typography variant="caption" color="text.secondary" component="div">
+                <Text variant="caption" color="muted" component="div">
                     <T>iteration</T> {iterationPathLabel(path, labelOf)}
-                </Typography>
+                </Text>
             </Tooltip>
         )}
-        <Typography variant="caption" color="text.secondary" component="div">
+        <Text variant="caption" color="muted" component="div">
             {new Date(run.startedAt).toLocaleString()}
             {duration !== undefined ? ` · ${formatDurationMs(duration)}` : ''}
-        </Typography>
+        </Text>
         {run.error && (
-            <Typography variant="caption" color="error" component="div">{run.error}</Typography>
+            <Text variant="caption" color="error" component="div">{run.error}</Text>
         )}
         {run.logs.length > 0 && (
             <Box sx={{ mt: 0.5 }}>
                 {run.logs.map((log, index) => (
-                    <Typography
+                    <Text
                         key={index}
                         variant="caption"
                         component="div"
-                        color={log.level === 'error' ? 'error' : log.level === 'warning' ? 'warning.main' : 'text.secondary'}
+                        color={log.level === 'error' ? 'error' : log.level === 'warning' ? 'warning' : 'muted'}
                     >
                         [{log.level}] {log.message}
-                    </Typography>
+                    </Text>
                 ))}
             </Box>
         )}
@@ -95,15 +98,15 @@ function NodeRunDetails({ run, labelOf }: { run: IWorkflowNodeRun; labelOf: (con
 function LeftoversNotice({ job, onResolved }: { job: IWorkflowJobRecord; onResolved: () => void }) {
     if (hasUnresolvedLeftovers(job)) {
         const leftovers = jobLeftovers(job);
-        return <Alert severity="warning" sx={{ mt: 1 }}>
+        return <Alert severity="warning" className={outer.mt1}>
             <T>{LEFTOVERS_NOTICE[leftovers.cause]}</T>
             {leftovers.items.map((item, index) => (
-                <Typography key={index} variant="caption" component="div">
+                <Text key={index} variant="caption" component="div">
                     {item.message ? `${item.nodeId}: ${item.message}` : item.nodeId}
-                </Typography>
+                </Text>
             ))}
             {leftovers.omitted > 0 && (
-                <Typography variant="caption" component="div">… +{leftovers.omitted}</Typography>
+                <Text variant="caption" component="div">… +{leftovers.omitted}</Text>
             )}
             <Box sx={{ mt: 1 }}>
                 <ResolveJobButton jobId={job._id} onResolved={onResolved} />
@@ -111,9 +114,9 @@ function LeftoversNotice({ job, onResolved }: { job: IWorkflowJobRecord; onResol
         </Alert>;
     }
     if (job.compensationIncomplete && job.compensationResolvedAt) {
-        return <Typography variant="caption" color="text.secondary" component="div">
+        return <Text variant="caption" color="muted" component="div">
             <T>Its leftovers were resolved</T> · {new Date(job.compensationResolvedAt).toLocaleString()}
-        </Typography>;
+        </Text>;
     }
     return null;
 }
@@ -148,19 +151,19 @@ export default function WorkflowTraceSidebar() {
         </Button>
 
         <Box sx={{ mt: 1 }}>
-            <Typography variant="h6">{job?.workflowName ?? ''}</Typography>
+            <Text variant="h6">{job?.workflowName ?? ''}</Text>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                 {job && <Chip size="small" label={job.status} />}
                 {trace.live && <Chip size="small" color="info" variant="outlined" label={<T>live</T>} />}
                 {job?.debug && <Chip size="small" variant="outlined" label={<T>debug</T>} />}
             </Box>
             {job && (
-                <Typography variant="caption" color="text.secondary" component="div">
+                <Text variant="caption" color="muted" component="div">
                     {new Date(job.createdAt).toLocaleString()}
-                </Typography>
+                </Text>
             )}
             {job?.error && (
-                <Typography variant="caption" color="error" component="div">{job.error}</Typography>
+                <Text variant="caption" color="error" component="div">{job.error}</Text>
             )}
             {job && <LeftoversNotice job={job} onResolved={trace.refresh} />}
         </Box>
@@ -168,20 +171,20 @@ export default function WorkflowTraceSidebar() {
         <Divider sx={{ my: 1.5 }} />
 
         {!selectedNode && (
-            <Typography variant="body2" color="text.secondary">
+            <Text variant="body2" color="muted">
                 <T>Select a node on the canvas to inspect its runs.</T>
-            </Typography>
+            </Text>
         )}
         {selectedNode && (
             <>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                <Text className={u.mb1} variant="subtitle2">
                     {selectedNode.data.label ?? selectedNode.data.descriptor.label}
                     {nodeInfo?.iterations !== undefined ? ` · ${nodeInfo.iterations} iterations` : ''}
-                </Typography>
+                </Text>
                 {(!nodeInfo || nodeInfo.runs.length === 0) && (
-                    <Typography variant="body2" color="text.secondary">
+                    <Text variant="body2" color="muted">
                         <T>This node did not run in this job.</T>
-                    </Typography>
+                    </Text>
                 )}
                 {nodeInfo?.runs.map((run, index) => (
                     <NodeRunDetails key={`${run.nodeId}-${index}`} run={run} labelOf={labelOf} />

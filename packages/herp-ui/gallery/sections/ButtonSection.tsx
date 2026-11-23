@@ -1,11 +1,11 @@
 import * as React from "react";
-import { Button, Icon, Stack, type ButtonProps } from "../../src";
+import { Button, Icon, Stack, Tooltip, type ButtonProps } from "../../src";
 import { Tile, TileGrid, TileGroup } from "../Tile";
 
 /**
  * @file Gallery section of the herp-ui Button: the three looks in every tone, the sizes, icons
  * before and after the label, disabled and loading (a click on "Save" shows the loading state for
- * two seconds), and full width.
+ * two seconds), a disabled button that keeps its tooltip (focusableWhenDisabled), and full width.
  */
 
 type Variant = NonNullable<ButtonProps["variant"]>;
@@ -78,6 +78,11 @@ export function ButtonSection() {
                     <Tile name="loading (fixed)">
                         <Button variant="contained" loading>Calculate</Button>
                         <Button variant="text" loading startIcon={<Icon name="calculate" size="md" />}>Calculate</Button>
+                    </Tile>
+                    <Tile name="disabled with a reason (focusableWhenDisabled)" note="Hover or tab to it">
+                        <Tooltip title="Save the record first">
+                            <Button startIcon={<Icon name="edit" size="md" />} disabled focusableWhenDisabled>Edit</Button>
+                        </Tooltip>
                     </Tile>
                     <Tile name="fullWidth">
                         <Button variant="contained" fullWidth>Save &amp; back</Button>

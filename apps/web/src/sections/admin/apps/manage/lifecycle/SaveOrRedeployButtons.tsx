@@ -1,5 +1,5 @@
 import type { SaveMode } from "./useSaveOrRedeploy";
-import { LoadingButton } from "@mui/lab";
+import { Button } from "herp-ui";
 import { useT } from "../../../../../components/translation/Translation";
 
 /**
@@ -15,22 +15,22 @@ export default function SaveOrRedeployButtons({ busy, onSave }: {
     const t = useT();
     return (
         <>
-            <LoadingButton
+            <Button
                 variant="outlined"
                 loading={busy === "save"}
                 disabled={busy !== undefined}
                 onClick={() => onSave("save")}
             >
                 {t("Save")}
-            </LoadingButton>
-            <LoadingButton
+            </Button>
+            <Button
                 variant="contained"
                 loading={busy === "saveRedeploy"}
                 disabled={busy !== undefined}
                 onClick={() => onSave("saveRedeploy")}
             >
                 {t("Save & redeploy")}
-            </LoadingButton>
+            </Button>
         </>
     );
 }

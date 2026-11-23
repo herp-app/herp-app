@@ -1,13 +1,12 @@
 import type { IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
+import { Button, Text } from "herp-ui";
 import {
     Box,
-    Button,
     Chip,
     FormControlLabel,
     Stack,
     Switch,
     TextField,
-    Typography,
 } from '@mui/material';
 import { useCallback, useMemo } from 'react';
 import T from '../../../../components/translation/Translation';
@@ -28,6 +27,7 @@ import { CardListSidebar } from './viewSidebar/CardListSidebar';
 import { ListDetailSidebar } from './viewSidebar/ListDetailSidebar';
 import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
 import { ActionsList } from './viewSidebar/ActionsList';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Right sidebar of the view designer: view type, the type's own bindings (table columns,
@@ -187,9 +187,9 @@ function RootPanel({
             {/* View-type chip sits at the very top, outside any fieldset
                 — it's a context indicator, not a settings group. */}
             <Box>
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     <T>View type</T>
-                </Typography>
+                </Text>
                 <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Chip
                         size="small"
@@ -304,9 +304,9 @@ function RootPanel({
             </LayoutFieldsetRaw>
 
             <LayoutFieldsetRaw _hid="" label="Display options" labelComponent="subtitle1">
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     <T>Toggle the filter bar, sorting, pagination and bulk operations.</T>
-                </Typography>
+                </Text>
                 <Stack sx={{ mt: 1 }}>
                     <FormControlLabel
                         control={<Switch checked={!settings.disableFilter} onChange={handleSwitch('disableFilter')} />}
@@ -365,9 +365,9 @@ function RootPanel({
             </LayoutFieldsetRaw>
 
             <LayoutFieldsetRaw _hid="" label="Default filter" labelComponent="subtitle1">
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                <Text className={`${u.block} ${u.mb1}`} variant="caption" color="muted">
                     <T>Always applied (AND) and not shown in the filter bar. Values may reference the context, e.g. the record's id.</T>
-                </Typography>
+                </Text>
                 <DefaultFilterSetting
                     contentType={filterContentType}
                     value={view.defaultFilter ?? ''}

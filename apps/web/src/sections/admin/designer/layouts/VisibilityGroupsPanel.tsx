@@ -1,7 +1,8 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
+import { Button, IconButton, Text } from "herp-ui";
 import { layoutChildRegions } from 'herp-types/utils';
 import { useMemo, useState } from 'react';
-import { Box, Button, Checkbox, Collapse, FormControlLabel, IconButton, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Checkbox, Collapse, FormControlLabel, TextField, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -15,6 +16,7 @@ import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { useLayoutDesignerState, getElementKey, getElementData, ELEMENT_TYPE_LABELS } from './LayoutDesignerContext';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Designer panel for visibility groups: named groups of layout nodes that share one
@@ -100,18 +102,18 @@ export function VisibilityGroupsPanel() {
     return (
         <Box sx={{ mt: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', flexGrow: 1 }}>
+                <Text className={u.grow} variant="label" color="muted">
                     <T>Visibility groups</T>
-                </Typography>
+                </Text>
                 <Tooltip title={<T>Add group</T>}>
                     <IconButton size="small" onClick={addGroup}><AddIcon fontSize="small" /></IconButton>
                 </Tooltip>
             </Box>
 
             {namedGroups.length === 0 && (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 0.5 }}>
+                <Text className={`${u.block} ${u.px05}`} variant="caption" color="muted">
                     <T>Share one condition across several nodes. Add a group, give it a filter, then tick the nodes it gates.</T>
-                </Typography>
+                </Text>
             )}
 
             {namedGroups.map((group) => {
@@ -123,8 +125,8 @@ export function VisibilityGroupsPanel() {
                             <IconButton size="small" onClick={() => setExpanded(open ? null : group.name)}>
                                 {open ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
                             </IconButton>
-                            <Typography variant="body2" sx={{ flexGrow: 1 }}>{group.name}</Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>{memberCount}</Typography>
+                            <Text className={u.grow} variant="body2">{group.name}</Text>
+                            <Text className={u.mr05} variant="caption" color="muted">{memberCount}</Text>
                             <Tooltip title={<T>Delete</T>}>
                                 <IconButton size="small" color="error" onClick={() => deleteGroup(group.name)}>
                                     <DeleteOutlineIcon fontSize="small" />
@@ -148,7 +150,7 @@ export function VisibilityGroupsPanel() {
                                     />
                                 )}
                                 <Box>
-                                    <Typography variant="caption" color="text.secondary"><T>Applies to</T></Typography>
+                                    <Text variant="caption" color="muted"><T>Applies to</T></Text>
                                     <Box sx={{ display: 'flex', flexDirection: 'column', maxHeight: 200, overflow: 'auto' }}>
                                         {nodes.map((node) => (
                                             <FormControlLabel
@@ -160,11 +162,11 @@ export function VisibilityGroupsPanel() {
                                                         onChange={() => toggleMember(group, node.id)}
                                                     />
                                                 }
-                                                label={<Typography variant="caption">{node.label}</Typography>}
+                                                label={<Text variant="caption">{node.label}</Text>}
                                             />
                                         ))}
                                         {nodes.length === 0 && (
-                                            <Typography variant="caption" color="text.secondary"><T>No nodes yet.</T></Typography>
+                                            <Text variant="caption" color="muted"><T>No nodes yet.</T></Text>
                                         )}
                                     </Box>
                                 </Box>

@@ -1,9 +1,11 @@
 import type { IMenu, IView } from 'herp-types';
-import { Box, Button, Typography } from '@mui/material';
+import { Button, Text } from "herp-ui";
+import { Box } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import MenuQuickCreate from '../../menus/MenuQuickCreate';
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * Inline create-menu-entry block. Lives directly above `ActionsList` so
@@ -16,20 +18,19 @@ export function ViewMenuBlock({ view, viewMenu }: { view: IView; viewMenu: IMenu
 
     return (
         <Box>
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 <T>The navigation entry that opens this view. Actions attach as its children.</T>
-            </Typography>
+            </Text>
             {viewMenu ? (
                 <Box sx={{ mt: 1, p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
-                    <Typography variant="body2">{viewMenu.label}</Typography>
+                    <Text variant="body2">{viewMenu.label}</Text>
                 </Box>
             ) : (
                 <Button
                     variant="contained"
                     size="small"
                     startIcon={<AddIcon />}
-                    onClick={() => setCreateOpen(true)}
-                    sx={{ mt: 1 }}
+                    onClick={() => setCreateOpen(true)} className={outer.mt1}
                 >
                     <T>Create menu entry</T>
                 </Button>

@@ -8,6 +8,8 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
  * adornments, hidden label — plus a controlled field that prints its current value. Below, the
  * combinations the string input widget builds (FieldStringDefault): an e-mail or website field with
  * an action button in the start adornment (Tooltip + IconButton as a link), disabled while empty.
+ * Last, the multiline field: fixed rows with the corner grip, growing with its text, and growing up
+ * to a highest number of lines.
  */
 
 /** The link the action button opens, as FieldStringDefault builds it; none for an empty value. */
@@ -116,6 +118,26 @@ export function TextFieldSection() {
                     <ActionFieldTile format="email" label="E-mail" initialValue="info@example.com" />
                     <ActionFieldTile format="url" label="Website" initialValue="hisprint.de" />
                     <ActionFieldTile format="email" label="E-mail" initialValue="" />
+                </TileGrid>
+            </TileGroup>
+            <TileGroup title="Multiline">
+                <TileGrid>
+                    <Tile name="Multiline" note="Three rows, grows by dragging its corner">
+                        <TextField label="Notes" multiline defaultValue="Call back on Monday" />
+                    </Tile>
+                    <Tile name="Grows with its text" note="autoResize, from two rows on, no limit">
+                        <TextField label="Notes" multiline autoResize rows={2} defaultValue={"Call back on Monday.\nAsk for the new delivery address."} />
+                    </Tile>
+                    <Tile name="Grows up to six rows" note="autoResize with maxRows, longer text scrolls">
+                        <TextField
+                            label="Notes"
+                            multiline
+                            autoResize
+                            rows={2}
+                            maxRows={6}
+                            defaultValue={"Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8"}
+                        />
+                    </Tile>
                 </TileGrid>
             </TileGroup>
         </>

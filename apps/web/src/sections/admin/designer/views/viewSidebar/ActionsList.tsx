@@ -1,5 +1,6 @@
 import type { IMenu } from 'herp-types';
-import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
+import { Button, IconButton, Text } from "herp-ui";
+import { Box, Stack } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -9,6 +10,7 @@ import T from '../../../../../components/translation/Translation';
 import MenuQuickCreate from '../../menus/MenuQuickCreate';
 import { SortableList } from '../../_shared/SortableList';
 import { getHid } from '../../../../../utils/helper';
+import u from "../../../../../ui/layout/utils.module.css";
 
 export function ActionsList({
     bundle,
@@ -66,10 +68,10 @@ export function ActionsList({
         <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box>
-                    <Typography variant="subtitle2"><T>{title}</T></Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Text variant="subtitle2"><T>{title}</T></Text>
+                    <Text variant="caption" color="muted">
                         <T>{subtitle}</T>
-                    </Typography>
+                    </Text>
                 </Box>
                 <Button
                     size="small"
@@ -80,9 +82,9 @@ export function ActionsList({
                 </Button>
             </Box>
             {actions.length === 0 && (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                <Text className={`${u.block} ${u.mt1}`} variant="caption" color="muted">
                     <T>No actions wired up.</T>
-                </Typography>
+                </Text>
             )}
             {actions.length > 0 && (
                 <Stack spacing={0.75} sx={{ mt: 1 }}>
@@ -118,9 +120,9 @@ export function ActionsList({
                                 >
                                     <DragIndicatorIcon fontSize="small" />
                                 </Box>
-                                <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
+                                <Text className={`${u.grow} ${u.minW0}`} variant="body2" noWrap>
                                     {labelFor(hid)}
-                                </Typography>
+                                </Text>
                                 <IconButton
                                     size="small"
                                     onClick={() => {

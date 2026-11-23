@@ -90,7 +90,7 @@
     .popover {
         z-index: 1300;
         border-radius: var(--herp-radius-sm);
-        background-color: var(--herp-color-surface);
+        background-color: var(--herp-color-surface-raised);
         color: var(--herp-color-text);
         box-shadow: var(--herp-elevation-8);
         font-family: var(--herp-font-sans);

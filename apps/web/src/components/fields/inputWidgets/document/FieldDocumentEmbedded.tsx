@@ -1,5 +1,6 @@
 import type { FieldPath, IFieldDocument, IFieldsInputWidgetProps, IFieldWidget, ILayoutEmbedded, IValues } from 'herp-types';
-import { InputAdornment, Typography, Card, CardContent, Box, FormHelperText } from '@mui/material';
+import { Text } from "herp-ui";
+import { InputAdornment, Card, CardContent, Box, FormHelperText } from '@mui/material';
 import T from '../../../translation/Translation';
 import React, { useEffect, useMemo, useRef } from 'react';
 import LayoutEmbedded from '../../../layout/LayoutEmbedded';
@@ -85,7 +86,7 @@ function FieldDocumentEmbedded (props: Props) {
     }
 
     return <Wrapper>
-            {!widget?.configuration?.hideLabel && <Typography><T>{field.label}</T></Typography>}
+            {!widget?.configuration?.hideLabel && <Text><T>{field.label}</T></Text>}
             {field.description && <FormHelperText sx={{ml: 0}}><T>{field.description}</T></FormHelperText>}
             <LayoutEmbedded ref={iframe} configurationId={layoutEmbeddedId} />
     </Wrapper>

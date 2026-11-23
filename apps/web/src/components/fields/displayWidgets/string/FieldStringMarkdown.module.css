@@ -1,7 +1,7 @@
 /**
  * @file Styles of the markdown renderer (FieldStringMarkdown): the spacing below headings and
- * paragraphs, the gap between list items, and the mention pill (primary fill, `@` icon in the size
- * of the pill's text).
+ * paragraphs, the gap between list items, the mention pill (primary fill, `@` icon in the size
+ * of the pill's text), and a full-width menu button's content at its start (a list of actions).
  */
 
 .gutterBottom {
@@ -30,4 +30,8 @@
 
 .mentionIcon {
     font-size: inherit;
+}
+
+.menuButtonFull {
+    justify-content: flex-start;
 }

@@ -1,12 +1,15 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
-import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { useContext } from 'react';
+import { DataViewContext, FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import styles from './FieldStringDefault.module.css';
 
 /**
  * @file Default display widget of a string field: the value with the field's prefix and suffix, in
  * the herp-ui text style of the configured variant; past `maxLength` the last characters fade out.
+ * In a table cell a long text is held to two lines, its full wording as the hover title (designer,
+ * 2026-11-20).
  */
 
 interface IFieldStringDefaultDisplayWidgetConfiguration extends IValues {
@@ -22,6 +25,7 @@ function FieldStringDefault(props: IFieldsDisplayWidgetProps<string, IFieldStrin
     const maxLength = widget?.configuration?.maxLength ? widget.configuration.maxLength : -1;
     const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
+    const tableCell = useContext(DataViewContext);
 
     const valueStringified = value !== undefined && value !== null ? String(value).split('') : [];
     const fadeOutCharacter = 5;
@@ -41,7 +45,13 @@ function FieldStringDefault(props: IFieldsDisplayWidgetProps<string, IFieldStrin
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Text variant={effectiveVariant} component="span">
+                <Text
+                    variant={effectiveVariant}
+                    component="span"
+                    className={tableCell ? styles.clamp : undefined}
+                    data-clamp={tableCell || undefined}
+                    title={tableCell && value ? String(value) : undefined}
+                >
                     {field?.options?.prefix && field.options.prefix}
                     {valueToPrint}
                     {lastCharacters && (

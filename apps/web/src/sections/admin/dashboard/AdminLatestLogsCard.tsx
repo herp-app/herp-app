@@ -1,9 +1,11 @@
 import type { IListResponse, ISystemLogMessage } from "herp-types";
+import { Text } from "herp-ui";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
 import ToggleableDate from "../../../components/dates/ToggleableDate";
+import u from "../../../ui/layout/utils.module.css";
 
 /** The api-served "System" menu's "Logs" child (admin route → LogViewer). */
 const SYSTEM_LOGS_MENU = "Menu.67d0a1b2c3e4f5a6b7c8d901";
@@ -46,11 +48,11 @@ export default function AdminLatestLogsCard() {
                         return (
                             <Box key={log.id} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
                                 <StatusDot color={VARIANT_COLOR[log.variant] ?? "text.disabled"} />
-                                <Typography variant="body2" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>{log.message}</Typography>
+                                <Text className={`${u.grow} ${u.minW0}`} variant="body2" noWrap>{log.message}</Text>
                                 {validDate && (
-                                    <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+                                    <Text className={u.noWrap} variant="caption" color="muted">
                                         <ToggleableDate date={date} storageKey="admin-latest-logs" defaultMode="relative" />
-                                    </Typography>
+                                    </Text>
                                 )}
                             </Box>
                         );

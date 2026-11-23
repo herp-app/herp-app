@@ -1,8 +1,9 @@
 import type { IApp, IAppIngressPort, IAppPublishedPort, ISchema, IValues } from "herp-types";
+import { Alert, Text } from "herp-ui";
 import { useCallback, useMemo } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import Config from "../../../../../Config";
 import Form from "../../../../../components/forms/Form";
 import { Modal } from "../../../../../app/modal/Modal";
@@ -14,6 +15,8 @@ import { portFormKey, portsFromForm, publishedFor } from "./appPorts";
 import SaveOrRedeployButtons from "./SaveOrRedeployButtons";
 import useSaveOrRedeploy from "./useSaveOrRedeploy";
 import { APP_FORM_BUNDLE } from "../../shared/appFormBundle";
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The ports editor of a managed app: maps the ports the app asks for onto host ports, with a
@@ -142,22 +145,22 @@ export default function AppManagePorts({
             onClose={onClose}
         >
             <Box sx={{ p: 2 }}>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                <Text className={u.mb2} variant="body2" color="muted">
                     {t("What this app asks to have reachable from outside herp. Nothing is open until you map it.")}
-                </Typography>
+                </Text>
 
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
                 {saved && (
-                    <Alert severity="info" sx={{ mb: 2 }}>
+                    <Alert severity="info" className={outer.mb2}>
                         {t("Saved. A published port is bound when the container is created — redeploy to apply it.")}
                     </Alert>
                 )}
                 {ingress.some((entry) => entry.required !== false)
                     && !published.length
                     && (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2 }}>
+                        <Text className={`${u.block} ${u.mb2}`} variant="caption" color="muted">
                             {t("This app states it needs a port to be reachable — without one it runs, but nothing outside herp can reach it.")}
-                        </Typography>
+                        </Text>
                     )}
 
                 <Form

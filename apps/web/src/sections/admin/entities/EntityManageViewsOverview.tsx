@@ -1,5 +1,6 @@
 import type { IEntity, IView } from "herp-types";
-import { Box, Button, Chip } from "@mui/material";
+import { Button } from "herp-ui";
+import { Box, Chip } from "@mui/material";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";

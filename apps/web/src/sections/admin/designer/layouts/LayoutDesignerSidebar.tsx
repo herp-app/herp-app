@@ -1,6 +1,7 @@
 import type { HerpId, ISchema, IValues, PageAreaKind } from 'herp-types';
+import { IconButton, Text } from "herp-ui";
 import { useCallback, useMemo, useRef } from 'react';
-import { Box, Divider, Typography, IconButton, Tooltip } from '@mui/material';
+import { Box, Divider, Tooltip } from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
 import TuneIcon from '@mui/icons-material/Tune';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
@@ -28,6 +29,7 @@ import SidebarRailSettings from './SidebarRailSettings';
 import LayoutDesignerElementSettings from './LayoutDesignerElementSettings';
 import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import styles from './LayoutDesignerSidebar.module.css';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Sidebars of the layout designer: the palette of layout elements (incl. the two root-only
@@ -105,10 +107,10 @@ export function PaletteItem({ item }: { item: IPaletteItem }) {
         >
             <Box sx={{ color: 'text.secondary', mt: 0.25 }}>{item.icon}</Box>
             <Box>
-                <Typography variant="subtitle2">{item.label}</Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                <Text variant="subtitle2">{item.label}</Text>
+                <Text variant="caption" color="muted">
                     {item.description}
-                </Typography>
+                </Text>
             </Box>
         </Box>
     );
@@ -130,7 +132,7 @@ export function LayoutDesignerPaletteSidebar() {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1.5, height: '100%', overflow: 'auto' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography variant="subtitle2"><T>Layout Elements</T></Typography>
+                <Text variant="subtitle2"><T>Layout Elements</T></Text>
                 <Box sx={{ display: 'flex', alignItems: 'center' }}>
                     <PageAreaPreviewToggle />
                     <Tooltip title="Advanced mode">
@@ -148,9 +150,9 @@ export function LayoutDesignerPaletteSidebar() {
 
             <Divider />
 
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase' }}>
+            <Text variant="label" color="muted">
                 <T>Drag to add</T>
-            </Typography>
+            </Text>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                 {PALETTE_ITEMS.map((item) => (
                     <PaletteItem key={paletteItemKey(item)} item={item} />
@@ -198,9 +200,9 @@ function LayoutDesignerGeneralSettings({ sidebarRail }: { sidebarRail: boolean }
 
     return (
         <Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', mb: 1, display: 'block' }}>
+            <Text className={`${u.mb1} ${u.block}`} variant="label" color="muted">
                 <T>Layout Settings</T>
-            </Typography>
+            </Text>
             <Form
                 schema={schemaForForm}
                 name="layoutGeneralSettings"
@@ -237,9 +239,9 @@ export default function LayoutDesignerSidebar({ sidebarRail = true }: { sidebarR
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase' }}>
+            <Text variant="label" color="muted">
                 <T>Element Settings</T>
-            </Typography>
+            </Text>
             <LayoutDesignerElementSettings />
         </Box>
     );

@@ -1,9 +1,10 @@
 import type { ISchema, IValues } from 'herp-types';
+import { Button, IconButton, Text } from "herp-ui";
 import type { Node } from 'reactflow';
 import type { ConditionFieldOption } from '../nodeOutputSchemas';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo } from 'react';
-import { Box, Button, IconButton, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Form from '../../../../../components/forms/Form';
@@ -12,6 +13,7 @@ import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '
 import { conditionFieldOptions } from '../nodeOutputSchemas';
 import { syntheticField } from '../utils/syntheticFields';
 import { WorkflowConditionsBuilder } from './WorkflowConditionsEditor';
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /** One entry of `config.cases` as the designer edits it (tolerant shape —
  *  the yml may carry anything). */
@@ -76,7 +78,7 @@ function SwitchCaseRow({ index, switchCase, fieldOptions, rawFormId, onPatch, on
                     publishContext={false}
                 />
             </Box>
-            <IconButton size="small" onClick={handleRemove} aria-label="Remove case" sx={{ mt: 0.5 }}>
+            <IconButton size="small" onClick={handleRemove} aria-label="Remove case" className={outer.mt05}>
                 <DeleteOutlineIcon fontSize="small" />
             </IconButton>
         </Box>
@@ -125,9 +127,9 @@ export default function WorkflowSwitchCasesEditor({ node }: { node: Node<Workflo
     }, [cases, writeCases]);
 
     return <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {cases.length === 0 && <Typography variant="body2" color="text.secondary">
+        {cases.length === 0 && <Text variant="body2" color="muted">
             <T>No cases yet — every job continues on the default branch.</T>
-        </Typography>}
+        </Text>}
 
         {cases.map((switchCase, index) => (
             <SwitchCaseRow

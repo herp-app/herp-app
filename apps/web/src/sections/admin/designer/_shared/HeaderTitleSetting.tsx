@@ -1,12 +1,14 @@
 import type { ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import generateTemporaryHid from '../../../../utils/generateTemporaryHid';
 import { ConfigContext } from '../../../../app/dataContext/ConfigContext';
 import { contentId, contentValues, formValues, hostContext, type ContextContract } from 'herp-context';
+import u from "../../../../ui/layout/utils.module.css";
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -57,10 +59,10 @@ export function HeaderTitleSetting({
 
     return (
         <Box sx={{ mt: 2 }}>
-            <Typography variant="subtitle2"><T>Header title</T></Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+            <Text variant="subtitle2"><T>Header title</T></Text>
+            <Text className={`${u.block} ${u.mb1}`} variant="caption" color="muted">
                 <T>Override the section header title with an expression. Empty falls back to the label.</T>
-            </Typography>
+            </Text>
             <ConfigContext provides={configContracts}>
             <Form
                 hid="headerTitleSetting"

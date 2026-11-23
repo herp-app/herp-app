@@ -1,12 +1,15 @@
 import type { IValues, IView, IViewListDetail, IViewProps } from "herp-types";
+import { Text } from "herp-ui";
 import { useCallback, useContext } from "react";
-import { Box, Skeleton, Typography } from "@mui/material";
+import { Box, Skeleton } from "@mui/material";
 import { useAtom, useAtomValue } from "jotai";
 import Display from "../../displays/Display";
 import T from "../../translation/Translation";
 import ViewFilter from "../viewFilter/ViewFilter";
 import ViewKanbanSort from "../kanban/ViewKanbanSort";
 import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
+import { EntryContextMenu } from "../entryActions";
+import entryStyles from "../entryActions.module.css";
 import ViewPagination from "../ViewPagination";
 import ViewSelectionBar from "../viewSelection/ViewSelectionBar";
 import ViewSelectionToggle from "../viewSelection/ViewSelectionToggle";
@@ -107,7 +110,7 @@ function ViewListDetailView(props: { listDetail: IViewListDetail; view: IView; d
             />
         </Box>
         : <Box sx={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", p: 4 }}>
-            <Typography variant="body2" color="text.secondary"><T>Pick an entry in the list to see it here.</T></Typography>
+            <Text variant="body2" color="muted"><T>Pick an entry in the list to see it here.</T></Text>
         </Box>;
 
     const content = <ListDetailColumns storageKey={getHid(view._hid)} list={list} detail={detail} />;
@@ -127,9 +130,9 @@ function ViewListDetailList(props: { listDetail: IViewListDetail; openHid?: stri
     const display = listDetail.display;
     if (!display) {
         return <Box sx={{ p: 4, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">
+            <Text variant="body2" color="muted">
                 <T>Pick a display for the list items to preview this view.</T>
-            </Typography>
+            </Text>
         </Box>;
     }
 
@@ -141,7 +144,9 @@ function ViewListDetailList(props: { listDetail: IViewListDetail; openHid?: stri
 
             {!dataFetching && data && data.data.map((item: IValues) => {
                 const hid = getHid(item._hid);
-                return <ViewListDetailItem key={hid} item={item} open={hid === openHid} onOpen={onOpen}>
+                return <EntryContextMenu key={hid} actions={listDetail.itemActions} item={item} disabled={disableActions}>
+                <div className={entryStyles.contents}>
+                <ViewListDetailItem item={item} open={hid === openHid} onOpen={onOpen}>
                     <Display
                         schema={configuration.entity.fields}
                         values={item}
@@ -153,11 +158,13 @@ function ViewListDetailList(props: { listDetail: IViewListDetail; openHid?: stri
                     >
                         <ViewKanbanItemActions actions={listDetail.itemActions} item={item} />
                     </Box>}
-                </ViewListDetailItem>;
+                </ViewListDetailItem>
+                </div>
+                </EntryContextMenu>;
             })}
 
             {!dataFetching && data && data.data.length === 0 && <Box sx={{ p: 4, textAlign: "center" }}>
-                <Typography variant="body2" color="text.secondary"><T>No entries</T></Typography>
+                <Text variant="body2" color="muted"><T>No entries</T></Text>
             </Box>}
         </Box>
     </Box>;

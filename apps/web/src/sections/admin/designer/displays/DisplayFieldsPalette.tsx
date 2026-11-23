@@ -1,5 +1,6 @@
 import type { IField } from 'herp-types';
-import { Box, InputAdornment, TextField, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box, InputAdornment, TextField } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useMemo, useState } from 'react';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
@@ -7,6 +8,7 @@ import { FieldDraggable } from '../_shared/field/FieldDraggables';
 import { StandaloneElementPalette } from '../_shared/layout/standaloneElements';
 import { matchesSearch, sortByLabel } from '../_shared/field/paletteHelpers';
 import { placedReferenceHid, type PlacedField } from '../_shared/layout/placedField';
+import u from "../../../../ui/layout/utils.module.css";
 
 /** Left-sidebar palette for the DisplayDesigner. Only existing entity fields —
  *  displays don't create new fields. Filters out fields already placed in the
@@ -52,9 +54,9 @@ export function DisplayFieldsPalette({ fields }: { fields: IField[] }) {
                 />
             </Box>
             <Box sx={{ flexGrow: 1, overflow: 'auto', minHeight: 0, p: 1, pt: 0 }}>
-                <Typography variant="overline" sx={{ px: 0.5, display: 'block' }}>
+                <Text className={`${u.px05} ${u.block}`} variant="overline">
                     Entity Fields
-                </Typography>
+                </Text>
                 {visible.length === 0 && (
                     <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
                         {search ? 'No matching fields.' : 'No fields available.'}

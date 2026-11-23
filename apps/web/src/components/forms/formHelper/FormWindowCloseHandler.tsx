@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import T from "../../translation/Translation";
 import { useFormDirtyCount, useFormPresence, useFormUser } from "../formContext/FormContext";
@@ -85,7 +85,7 @@ const FormWindowCloseHandler = forwardRef(({ armed }: Props, ref: React.Ref<Form
     }, []);
 
     return <>
-        <Dialog open={open}>
+        <Dialog role="alertdialog" open={open}>
             <DialogTitle><T>Unsaved changes</T></DialogTitle>
             <DialogContent>
                 <T>Are you sure to exit this form?</T>

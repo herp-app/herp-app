@@ -1,0 +1,8 @@
+/**
+ * @file Styles of a toggleable date: one line (never wraps), the pointer for the click that swaps
+ * exact and relative form.
+ */
+.date {
+    white-space: nowrap;
+    cursor: pointer;
+}

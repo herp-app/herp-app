@@ -1,6 +1,7 @@
 import type { IFieldSecret, IFieldsInputWidgetProps, IFieldWidget, ISecretStatusValue, IValues, SecretOperation } from 'herp-types';
+import { Button, IconButton } from "herp-ui";
 import { isSecretOperation, isSecretStatusValue } from 'herp-types';
-import { Button, IconButton, InputAdornment, TextField } from '@mui/material';
+import { InputAdornment, TextField } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';

@@ -1,6 +1,10 @@
 import type { ILayout } from 'herp-types';
+import { Text } from "herp-ui";
 import {
-    Box, Card, CardActionArea, CardContent, Typography,
+    Box,
+    Card,
+    CardActionArea,
+    CardContent,
 } from '@mui/material';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
@@ -58,7 +62,7 @@ export default function LayoutChooser({
                                         }}>
                                             <MiniRegion region={template.root} />
                                         </Box>
-                                        <Typography variant="subtitle2" noWrap>{template.label}</Typography>
+                                        <Text variant="subtitle2" noWrap>{template.label}</Text>
                                     </CardContent>
                                 </CardActionArea>
                             </Card>
@@ -84,11 +88,11 @@ export default function LayoutChooser({
                                     bgcolor: 'background.default',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 }}>
-                                    <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+                                    <Text variant="caption" color="disabled">
                                         <T>use Form Designer</T>
-                                    </Typography>
+                                    </Text>
                                 </Box>
-                                <Typography variant="subtitle2" noWrap><T>Custom Layout</T></Typography>
+                                <Text variant="subtitle2" noWrap><T>Custom Layout</T></Text>
                             </CardContent>
                         </CardActionArea>
                     </Card>

@@ -1,12 +1,12 @@
 import React from "react";
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import type { IWorkflowTaskButton, IWorkflowTaskFileWire, WorkflowTaskDialogSize } from "herp-types";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import type { DialogProps } from "@mui/material";
-import { Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { Box } from "@mui/material";
 import Form from "../forms/Form";
-import T, { translateKnown } from "../translation/Translation";
+import T, { t as translateText, translateKnown } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
 import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
@@ -15,6 +15,8 @@ import TaskDisplayBody from "./TaskDisplayBody";
 import TaskCaptureFiles from "./TaskCaptureFiles";
 import useAutofocusFirstField from "./useAutofocusFirstField";
 import { fetchMyWorkflowTasks } from "./workflowTasksApi";
+import outer from "../../ui/spacing/outerSpacing.module.css";
+import u from "../../ui/layout/utils.module.css";
 
 /**
  * @file Desktop dialog of an open workflow user task: renders the task's form (`form` task) or
@@ -116,35 +118,31 @@ export default function TaskFormDialog() {
     if (!task || !taskHid) return null;
 
     return (
-        <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close}>
-            <DialogTitle sx={{ pr: 6 }}>
-                {translateKnown(task.title)}
-                <IconButton onClick={close} sx={{ position: "absolute", right: 8, top: 8 }} size="small">
-                    <CloseIcon fontSize="small" />
-                </IconButton>
-            </DialogTitle>
+        <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close} closeText={translateText("Close")}>
+            {/* The kit dialog's close button sits in the title (it calls onClose). */}
+            <DialogTitle>{translateKnown(task.title)}</DialogTitle>
             <DialogContent ref={setContentElement}>
                 {task.description && (
-                    <Typography color="text.secondary" sx={{ mb: 1 }}>{translateKnown(task.description)}</Typography>
+                    <Text className={u.mb1} color="muted">{translateKnown(task.description)}</Text>
                 )}
                 {task.due && (
-                    <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
+                    <Text className={u.mb1} variant="caption" color="muted" component="div">
                         <T>Due</T>: {new Date(task.due).toLocaleString()}
-                    </Typography>
+                    </Text>
                 )}
                 {!stillOpen && (
-                    <Alert severity="info" sx={{ my: 1 }}>
+                    <Alert severity="info" className={outer.my1}>
                         <T>This task has already been completed or withdrawn</T>
                     </Alert>
                 )}
-                {error && <Alert severity="error" sx={{ my: 1 }}>{error}</Alert>}
+                {error && <Alert severity="error" className={outer.my1}>{error}</Alert>}
                 {stillOpen && !isDisplay && !config && !intake && (
-                    <Alert severity="error" sx={{ my: 1 }}>
+                    <Alert severity="error" className={outer.my1}>
                         <T>The task form cannot be rendered</T>
                     </Alert>
                 )}
                 {stillOpen && isDisplay && !displayTarget && (
-                    <Alert severity="error" sx={{ my: 1 }}>
+                    <Alert severity="error" className={outer.my1}>
                         <T>The task names no record to show</T>
                     </Alert>
                 )}

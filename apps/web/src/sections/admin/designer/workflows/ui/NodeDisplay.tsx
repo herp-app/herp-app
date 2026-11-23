@@ -1,5 +1,6 @@
 import type { NodeTypeGroup } from '../workflowTypes';
-import { Box, Icon, Typography, styled } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box, Icon, styled } from '@mui/material';
 import { Handle } from 'reactflow';
 import { grey } from '@mui/material/colors';
 import T from '../../../../../components/translation/Translation';
@@ -69,7 +70,7 @@ export function NodeDisplayText(props: NodeDisplayTextProps) {
     const { children, label } = props;
 
     return <Box>
-        {label && <Typography>{label}</Typography>}
+        {label && <Text>{label}</Text>}
         {children}
     </Box>;
 }
@@ -100,7 +101,7 @@ export function NodeDisplayError(props: NodeDisplayErrorProps) {
             position: 'absolute',
             bottom: -20,
         }}>
-            <Typography color="error" variant="caption"><T>{errorText}</T></Typography>
+            <Text color="error" variant="caption"><T>{errorText}</T></Text>
         </Box>
     </>;
 }

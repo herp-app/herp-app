@@ -1,10 +1,12 @@
-import { Box, Divider, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Divider, Tooltip } from '@mui/material';
+import { IconButton, Text } from "herp-ui";
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import MenuDesignerSidebarPersonaEdit from './MenuDesignerSidebarPersonaEdit';
 import MenuDesignerSidebarMenuEdit from './MenuDesignerSidebarMenuEdit';
 import T from '../../../../components/translation/Translation';
+import u from "../../../../ui/layout/utils.module.css";
 
 export default function MenuDesignerSidebar() {
     const { selectedPersonaId, selectedMenuId, canUndo, canRedo } = useMenuDesignerState();
@@ -42,9 +44,9 @@ export default function MenuDesignerSidebar() {
             {selectedMenuId && <MenuDesignerSidebarMenuEdit />}
             {selectedPersonaId && !selectedMenuId && <MenuDesignerSidebarPersonaEdit />}
             {!selectedPersonaId && !selectedMenuId && (
-                <Typography variant="body2" color="text.secondary" sx={{ p: 2, textAlign: 'center' }}>
+                <Text className={u.p2} variant="body2" color="muted" align="center">
                     <T>Select a persona or menu item to edit its settings.</T>
-                </Typography>
+                </Text>
             )}
         </Box>
     );

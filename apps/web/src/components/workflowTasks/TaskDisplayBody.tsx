@@ -1,8 +1,8 @@
 import type { IDisplay, IEntity } from "herp-types";
+import { Alert, CircularProgress } from "herp-ui";
 import { parseContentHid } from "herp-types";
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, CircularProgress } from "@mui/material";
 import { DataContextProvider } from "../../app/dataContext/DataContext";
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher";
 import Display from "../displays/Display";
@@ -12,6 +12,8 @@ import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import { resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
 import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
+import placement from "../../ui/loadingIndicators/progressPlacement.module.css";
+import outer from "../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file One record read-only through a display, with the record published into its own data
@@ -81,9 +83,9 @@ export default function TaskDisplayBody({ contentHid, displayHid, onSettled }: P
             <Alert severity="info" variant="outlined"><T>This entity has no display.</T></Alert>
         )}
         {refreshFailed && (
-            <Alert severity="warning" variant="outlined" sx={{ mb: 2 }}><T>The record could not be refreshed.</T></Alert>
+            <Alert severity="warning" variant="outlined" className={outer.mb2}><T>The record could not be refreshed.</T></Alert>
         )}
-        {!failed && !ready && <CircularProgress sx={{ display: "block", mx: "auto", mt: 6 }} />}
+        {!failed && !ready && <CircularProgress className={`${placement.centered} ${placement.spaceTop6}`} />}
         {!failed && display && values && (
             <DataContextProvider contextName={`record-display-${contentHid}`} parent>
                 <RecordContextPublisher hid={contentHid} values={values} schema={display.entity.fields} />

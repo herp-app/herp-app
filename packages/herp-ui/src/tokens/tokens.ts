@@ -85,6 +85,9 @@ export const herpTokens = {
             /** Detail pages: a label | value row, the narrowest key-facts cell, the collapsed activity rail,
              * and the hairline between key-facts cells. */
             row: "32px",
+            /** Widest the label column of a left label row grows (2/5 of the row below that), so on a
+             * wide card the value stays close to its label (designer, 2026-11-19). */
+            labelColumnMax: "240px",
             factMinWidth: "120px",
             railCollapsed: "48px",
             hairline: "1px",
@@ -130,6 +133,9 @@ export const herpTokens = {
                 onSecondary: "#ffffff",
                 surface: "#ffffff",
                 surfacePaper: "#f6f9fb",
+                /** Floating surfaces (menus, popovers, pickers, dialogs): above the page; in the dark
+                 * theme a step lighter than `surface`, where a shadow alone does not show (designer, 2026-11-19). */
+                surfaceRaised: "#ffffff",
                 bar: "#b0bec5",
                 onBar: "rgba(0, 0, 0, 0.87)",
                 text: "rgba(0, 0, 0, 0.87)",
@@ -205,6 +211,7 @@ export const herpTokens = {
                 onSecondary: "#ffffff",
                 surface: "#1c1b22",
                 surfacePaper: "#24232b",
+                surfaceRaised: "#2e2d36",
                 bar: "#263238",
                 onBar: "#ffffff",
                 text: "rgba(255, 255, 255, 0.9)",

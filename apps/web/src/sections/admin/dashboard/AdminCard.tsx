@@ -1,21 +1,18 @@
 import type { IMenu } from "herp-types";
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { useAtomValue } from "jotai";
-import { Box, Card, Collapse, IconButton, Link, Skeleton, Typography } from "@mui/material";
-import ExpandMore from "@mui/icons-material/ExpandMore";
-import ChevronRight from "@mui/icons-material/ChevronRight";
-import Icon from "../../../ui/Icon";
+import { Box, Link, Skeleton, Typography } from "@mui/material";
+import { SectionCard } from "herp-ui";
 import { menusAtom } from "../../../components/menus/MenuContext";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useT } from "../../../components/translation/Translation";
 
 /**
- * Shared card shell for the Admin Overview dashboard's code widgets. Matches the
- * fieldset "card" wrapper the config tiles use (outlined card, titled header,
- * optional collapse), so config and code tiles read as one grid. The overview
- * rule: a tile shows a compact count / status plus a cross-link, never an
- * embedded management list.
+ * Shared card shell for the Admin Overview dashboard's code widgets: the herp-ui SectionCard (card
+ * variant), the same card the configured fieldsets use, so config and code tiles read as one grid.
+ * The header action (a "manage" link) sits as the card's meta; a card is as tall as its content,
+ * never stretched to its row (designer, 2026-11-19). The overview rule: a tile shows a compact count
+ * / status plus a cross-link, never an embedded management list.
  */
 export function AdminCard({ title, icon, headerAction, collapsible, defaultOpen = true, children }: {
     title: string;
@@ -26,21 +23,19 @@ export function AdminCard({ title, icon, headerAction, collapsible, defaultOpen 
     defaultOpen?: boolean;
     children: ReactNode;
 }) {
-    const [open, setOpen] = useState(defaultOpen);
+    const t = useT();
     return (
-        <Card variant="outlined" sx={{ p: 2, height: "100%" }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: children && open ? 1.5 : 0 }}>
-                {icon && <Icon sx={{ color: "text.secondary" }}>{icon}</Icon>}
-                <Typography variant="subtitle1" sx={{ fontWeight: 600, flexGrow: 1, minWidth: 0 }}>{title}</Typography>
-                {headerAction}
-                {collapsible && (
-                    <IconButton size="small" onClick={() => setOpen((o) => !o)} sx={{ color: "text.secondary" }}>
-                        {open ? <ExpandMore fontSize="small" /> : <ChevronRight fontSize="small" />}
-                    </IconButton>
-                )}
-            </Box>
-            {collapsible ? <Collapse in={open}>{children}</Collapse> : children}
-        </Card>
+        <SectionCard
+            title={title}
+            icon={icon}
+            meta={headerAction}
+            collapsible={collapsible}
+            defaultOpen={defaultOpen}
+            collapseLabel={t("Collapse")}
+            expandLabel={t("Expand")}
+        >
+            {children}
+        </SectionCard>
     );
 }
 
@@ -79,7 +74,7 @@ export function KpiStat({ value, label, sub, manageHid, manageLabel }: {
             <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
                 {value === undefined
                     ? <Skeleton width={36} height={34} />
-                    : <Typography variant="h5" sx={{ fontWeight: 700, lineHeight: 1.1 }}>{value}</Typography>}
+                    : <Typography variant="h5" sx={{ lineHeight: 1.1 }}>{value}</Typography>}
                 <Typography variant="body2" color="text.secondary">{t(label)}</Typography>
             </Box>
             {sub && <Typography variant="caption" color="text.secondary" component="div">{sub}</Typography>}

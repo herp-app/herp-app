@@ -4,6 +4,9 @@
  * inset 4px with 4px corners, highlighted (keyboard or pointer, Base UI's `data-highlighted`) in the
  * hover colour, `data-selected` in the readable blue on its tint. It fades and scales in and out.
  * A switch item ends with the Switch's track and thumb (same tokens), pushed to the row's end.
+ * A segmented item is a label and a bordered strip of square icon segments; the chosen one is tinted.
+ * A group heading is a muted line in the label style above its items. An item with a trailing action
+ * shares its row with a square, muted icon item.
  */
 @layer herp.components {
     .positioner {
@@ -17,7 +20,7 @@
         overflow-y: auto;
         padding: var(--herp-space-0-5);
         border-radius: var(--herp-radius-sm);
-        background-color: var(--herp-color-surface);
+        background-color: var(--herp-color-surface-raised);
         color: var(--herp-color-text);
         box-shadow: var(--herp-elevation-8);
         font-family: var(--herp-font-sans);
@@ -111,6 +114,108 @@
 
     .item[data-disabled] .switchTrack {
         opacity: 0.45;
+    }
+
+    /* An item with a trailing action: the item fills the row, the action is a square icon item. */
+    .itemRow {
+        display: flex;
+        align-items: stretch;
+        gap: var(--herp-space-0-5);
+    }
+
+    .itemInRow {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .trailingAction {
+        flex-shrink: 0;
+        justify-content: center;
+        width: var(--herp-size-control-height);
+        padding: 0;
+        color: var(--herp-color-text-muted);
+    }
+
+    .trailingAction[data-highlighted] {
+        color: var(--herp-color-text);
+    }
+
+    /* A group heading: the label text style, muted, an optional small icon before it. */
+    .groupLabel {
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-0-5);
+        padding: var(--herp-space-1) var(--herp-space-1-5) var(--herp-space-0-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        user-select: none;
+    }
+
+    /* A segmented row: the label like an item's text, the segments pushed to the row's end. */
+    .segmentedRow {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1-5);
+        min-height: var(--herp-size-control-height);
+        padding: 0 var(--herp-space-1-5);
+    }
+
+    .segmentedRow[data-disabled] {
+        color: var(--herp-color-text-disabled);
+    }
+
+    .segmentedLabel {
+        flex: 1 1 auto;
+    }
+
+    .segmented {
+        display: inline-flex;
+        flex-shrink: 0;
+        border: 1px solid var(--herp-color-border-control);
+        border-radius: var(--herp-radius-sm);
+        overflow: hidden;
+    }
+
+    .segment {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-control-height-small);
+        height: var(--herp-size-control-height-small);
+        color: var(--herp-color-text-muted);
+        cursor: pointer;
+        outline: 0;
+        user-select: none;
+    }
+
+    .segment + .segment {
+        border-left: 1px solid var(--herp-color-border-control);
+    }
+
+    .segment[data-highlighted] {
+        background-color: var(--herp-color-hover);
+        color: var(--herp-color-text);
+    }
+
+    .segment[data-checked] {
+        background-color: var(--herp-color-selected-tint);
+        color: var(--herp-color-primary-text);
+    }
+
+    .segment[data-highlighted]:focus-visible,
+    .segment[data-checked][data-highlighted] {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .segment[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
     }
 
     /* A Divider between items keeps a little air above and below. */

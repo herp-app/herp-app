@@ -1,7 +1,8 @@
 import type { IEntity, IFieldsInputWidgetProps, IListResponse, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -97,15 +98,15 @@ function ReferenceTargetsChooser(props: IFieldsInputWidgetProps<unknown>) {
         // ready without names. So only the entities can fail here.
         if (entitiesQuery.isError) {
             return (
-                <Typography variant="caption" color="error">
+                <Text variant="caption" color="error">
                     <T>The entities could not be loaded.</T>
-                </Typography>
+                </Text>
             );
         }
         return (
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 <T>Loading entities…</T>
-            </Typography>
+            </Text>
         );
     }
 
@@ -122,11 +123,11 @@ function ReferenceTargetsChooser(props: IFieldsInputWidgetProps<unknown>) {
                 publishContext={false}
             />
             {unmatched.length > 0 && (
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     <T replace={{ $types$: unmatched.map((reference) => reference.type).join(', ') }}>
                         {'Also allowed, no matching entity found (kept as stored): $types$'}
                     </T>
-                </Typography>
+                </Text>
             )}
         </Box>
     );

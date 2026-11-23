@@ -1,5 +1,5 @@
 import type { IDisplay, IEntity } from "herp-types";
-import { Button } from "@mui/material";
+import { Button } from "herp-ui";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";

@@ -1,0 +1,40 @@
+/**
+ * @file Outer spacing for herp-ui components placed by app code (their roots have no margin), the
+ * values MUI's `sx` gave them: 4, 8 or 16px above, 8px left, 8 or 16px below, 8px above and below,
+ * stretching in a flex column, and a label kept on one line.
+ */
+.mt05 {
+    margin-top: var(--herp-space-0-5);
+}
+
+.mt1 {
+    margin-top: var(--herp-space-1);
+}
+
+.mt2 {
+    margin-top: var(--herp-space-2);
+}
+
+.ml1 {
+    margin-left: var(--herp-space-1);
+}
+
+.mb1 {
+    margin-bottom: var(--herp-space-1);
+}
+
+.mb2 {
+    margin-bottom: var(--herp-space-2);
+}
+
+.my1 {
+    margin-block: var(--herp-space-1);
+}
+
+.stretch {
+    align-self: stretch;
+}
+
+.noWrap {
+    white-space: nowrap;
+}

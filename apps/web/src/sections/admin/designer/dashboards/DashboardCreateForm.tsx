@@ -1,6 +1,6 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
+import { Button } from "herp-ui";
 import type { ISchema, IValues } from "herp-types";
-import { Button } from "@mui/material";
 import { useRef } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";
@@ -41,7 +41,6 @@ export default function DashboardCreateForm() {
     return <Section>
         <SectionHeader
             title={t('Create a new dashboard')}
-            subtitle={t('Dashboard information to give the dashboard a name and a meaning')}
             actions={<>
                 <Button onClick={() => {
                     if (formRef.current) {

@@ -1,0 +1,14 @@
+/**
+ * @file Styles of the layout fieldset: the row in a card's header that takes the action buttons of
+ * the views embedded in the card (empty when there are none).
+ */
+
+.headerActions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+}
+
+.headerActions:empty {
+    display: none;
+}

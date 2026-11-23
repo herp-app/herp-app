@@ -2,7 +2,7 @@
  * @file Styles of a kanban card: the kit's card look (surface, 1px divider border, 4px corners, no
  * shadow), a light shadow on hover, the readable blue outline when selected, invisible while its
  * drag image is shown; the drag handle (DragBox) appears on hover; the content keeps room for the
- * selection control in selection mode.
+ * ⋮ menu beside its first two rows and for the selection control in selection mode.
  */
 .card {
     position: relative;
@@ -37,6 +37,13 @@
 
 .content {
     padding: var(--herp-space-2);
+}
+
+/* The ⋮ menu (36px button at 8px from the card's edge) owns the top-right corner: the first two
+   rows of the card's layout (its root stack, not a nested one) keep clear of it; the rows below use
+   the full width (e.g. the avatar at the right edge). */
+.content[data-actions] [data-region-layout="stack"]:not([data-region-layout] [data-region-layout]) > :nth-child(-n+2) {
+    padding-right: calc(var(--herp-space-4) + var(--herp-space-1-5) - var(--herp-space-2));
 }
 
 .content[data-selection] {

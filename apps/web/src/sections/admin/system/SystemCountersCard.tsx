@@ -1,10 +1,20 @@
 import type { ICounterCompactionResult, ICounterInfo, IListResponse, ISchema, IValues } from "herp-types";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Text } from "herp-ui";
 import { useMemo, useRef, useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-    Alert, Box, Button, Card, CardContent, CardHeader, Chip, Dialog, DialogActions, DialogContent,
-    DialogTitle, IconButton, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography,
+    Box,
+    Card,
+    CardContent,
+    CardHeader,
+    Chip,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableRow,
+    Tooltip,
 } from "@mui/material";
 import CompressIcon from "@mui/icons-material/Compress";
 import Config from "../../../Config";
@@ -116,13 +126,13 @@ const SystemCountersCard = () => {
                             {counters.map((counter) => (
                                 <TableRow key={counter.name}>
                                     <TableCell>
-                                        <Typography variant="body2">{counter.label ?? counter.name}</Typography>
-                                        {counter.label && <Typography variant="caption" color="text.secondary">{counter.name}</Typography>}
+                                        <Text variant="body2">{counter.label ?? counter.name}</Text>
+                                        {counter.label && <Text variant="caption" color="muted">{counter.name}</Text>}
                                     </TableCell>
                                     <TableCell align="right">
-                                        <Typography variant="body2">{counter.value.toLocaleString()}</Typography>
+                                        <Text variant="body2">{counter.value.toLocaleString()}</Text>
                                         {counter.period && (
-                                            <Typography variant="caption" color="text.secondary">{counter.periodKey ?? t(counter.period)}</Typography>
+                                            <Text variant="caption" color="muted">{counter.periodKey ?? t(counter.period)}</Text>
                                         )}
                                     </TableCell>
                                     <TableCell align="right" padding="checkbox">
@@ -172,12 +182,12 @@ const SystemCountersCard = () => {
                 )}
             </CardContent>
 
-            <Dialog open={compacting !== undefined} onClose={() => !busy && setCompacting(undefined)} maxWidth="xs">
+            <Dialog role="alertdialog" open={compacting !== undefined} onClose={() => !busy && setCompacting(undefined)} maxWidth="xs">
                 <DialogTitle>{t("Renumber from 1")}</DialogTitle>
                 <DialogContent>
-                    <Typography variant="body2">
+                    <Text variant="body2">
                         {compacting?.label ?? compacting?.name}: {compacting?.value.toLocaleString()} → 1…n
-                    </Typography>
+                    </Text>
                 </DialogContent>
                 <DialogActions>
                     <Button disabled={busy} onClick={() => setCompacting(undefined)}>{t("Cancel")}</Button>

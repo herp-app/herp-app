@@ -1,9 +1,10 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import { Text } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useCallback, useContext, useMemo, useRef } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -375,9 +376,9 @@ export default function FieldEdit({
     if (!field || !fieldTypeInfo || !ctxValue) {
         return (
             <Box sx={{ p: 2 }}>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="body2" color="muted">
                     <T>Loading field…</T>
-                </Typography>
+                </Text>
             </Box>
         );
     }
@@ -394,9 +395,9 @@ export default function FieldEdit({
     return (
         <Box>
             <Box sx={{ mb: 1 }}>
-                <Typography variant="subtitle1">{fieldTypeInfo.label}</Typography>
+                <Text variant="subtitle1">{fieldTypeInfo.label}</Text>
                 {fieldTypeInfo.description && (
-                    <Typography variant="caption" color="text.secondary">{fieldTypeInfo.description}</Typography>
+                    <Text variant="caption" color="muted">{fieldTypeInfo.description}</Text>
                 )}
             </Box>
             <FieldEditContext.Provider value={ctxValue}>

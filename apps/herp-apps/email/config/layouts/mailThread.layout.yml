@@ -1,37 +1,46 @@
-# A conversation in full: its facts (dates, number of mails, assignment, linked records, category,
-# assignees) in a card fieldset of three columns, like the article variant shows its groups, and the
-# timeline of its mails below it.
+# A conversation in full, built like the other record pages (designer, 2026-11-20): its assignment
+# as a chip under the subject, its key facts (dates, number of mails, category, assignees, linked
+# records) in a strip, and the timeline of its mails below it.
 _hid: Layout.6afee638e2e6f3f9fd36538b
 type: layout
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailThreadLayout
 label: Conversation
-description: The facts of the conversation in a card of three columns, its mails in a timeline below
+description: The assignment as a chip under the subject, the key facts in a strip, the mails in a timeline below
 root:
   id: root
   layout: stack
   gap: md
   elements:
-    - fieldset:
-        id: fieldset-facts
+    - pageArea:
+        id: header-meta
         props:
-          label: Conversation
-          icon: forum
-          variant: card
-          collapsible: true
-          defaultOpen: true
+          area: headerMeta
           region:
-            id: region-facts
+            id: region-header-meta
             layout: stack
-            gap: sm
+            gap: xs
             elements:
               - slot:
-                  id: facts
+                  id: header-chips
+                  layout: inline
+    # Key facts: the strip draws the cells and puts the labels on top; as many cells per row as fit.
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
                   layout: grid
-                  columns:
-                    - span: 4
-                    - span: 4
-                    - span: 4
-                  gap: sm
-    - slot:
-        id: timeline
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-mails
+        layout: stack
+        elements:
+          - slot:
+              id: timeline

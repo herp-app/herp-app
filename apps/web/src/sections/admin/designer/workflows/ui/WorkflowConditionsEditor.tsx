@@ -1,9 +1,9 @@
 import type { FilterOperatorKey, IFilter, ISchema, IValues } from 'herp-types';
+import { Text } from "herp-ui";
 import type { Node } from 'reactflow';
 import type { ConditionFieldOption } from '../nodeOutputSchemas';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
-import { Typography } from '@mui/material';
 import { FILTER_OPERATORS, filterOperatorKeysForFieldType, isOperatorObject, parseWorkflowConditions } from 'herp-types';
 import { stableStringify } from 'herp-types/utils';
 import T from '../../../../../components/translation/Translation';
@@ -14,6 +14,7 @@ import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '
 import { conditionFieldOptions } from '../nodeOutputSchemas';
 import useEntitySchemas from '../useEntitySchemas';
 import { syntheticField } from '../utils/syntheticFields';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /** Generic operator set for paths whose value shape is unknown at design
  *  time (untyped options, freeSolo custom paths, computed `{{…}}` keys):
@@ -222,9 +223,9 @@ export function WorkflowConditionsBuilder({ conditions, onChange, fieldOptions, 
 
     if (lossy) {
         return <>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            <Text className={u.mb1} variant="body2" color="muted">
                 <T>These conditions use operators or groupings the visual builder cannot represent — edit the raw value so nothing gets lost.</T>
-            </Typography>
+            </Text>
             <Form
                 showSaveButton={false}
                 hid={'workflowNodeConditionsRawEdit'}

@@ -1,5 +1,6 @@
 import type { IAppHealthStatus } from "herp-types";
-import { Box, CircularProgress, IconButton, Tooltip, Typography } from "@mui/material";
+import { CircularProgress, IconButton, Text } from "herp-ui";
+import { Box, Tooltip } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import useConfiguration from "../../../../utils/useConfiguration";
 import { useT } from "../../../../components/translation/Translation";
@@ -70,11 +71,11 @@ export default function AppHealthIndicator(props: Props) {
     return (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <Tooltip title={tooltip}>{dot}</Tooltip>
-            <Typography variant="body2">{statusText}</Typography>
+            <Text variant="body2">{statusText}</Text>
             {online && data?.health && (
-                <Typography variant="caption" color="text.secondary">
+                <Text variant="caption" color="muted">
                     {`v${data.health.version} · ${Math.round(data.health.uptime)}s`}
-                </Typography>
+                </Text>
             )}
             <Tooltip title={t("Re-check")}>
                 <span>

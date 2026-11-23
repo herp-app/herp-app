@@ -1,6 +1,8 @@
 import type { IAppIngressPort } from "herp-types";
-import { Box, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 import { useT } from "../../../../../components/translation/Translation";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The section of the install review with the ports the app wants reachable from outside.
@@ -14,10 +16,10 @@ export default function ReviewPorts({ ingress }: { ingress: Array<IAppIngressPor
     }
     return (
         <Box>
-            <Typography variant="subtitle2" gutterBottom>{t("Following ports it wants reachable")}</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+            <Text className={u.mb05} variant="subtitle2">{t("Following ports it wants reachable")}</Text>
+            <Text className={`${u.block} ${u.mb1}`} variant="caption" color="muted">
                 {t("Asking, not taking: nothing is opened by installing. Decide per port under Ports on this app's page.")}
-            </Typography>
+            </Text>
             <TableContainer>
                 <Table size="small">
                     <TableHead>
@@ -34,9 +36,9 @@ export default function ReviewPorts({ ingress }: { ingress: Array<IAppIngressPor
                                     <Chip size="small" variant="outlined" label={`${entry.port}/${entry.protocol ?? "tcp"}`} />
                                 </TableCell>
                                 <TableCell>
-                                    <Typography variant="body2">{entry.label}</Typography>
+                                    <Text variant="body2">{entry.label}</Text>
                                     {entry.description && (
-                                        <Typography variant="caption" color="text.secondary">{entry.description}</Typography>
+                                        <Text variant="caption" color="muted">{entry.description}</Text>
                                     )}
                                 </TableCell>
                                 <TableCell>

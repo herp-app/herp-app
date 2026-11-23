@@ -1,4 +1,5 @@
 import type { ChipProps } from "@mui/material";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import type {
     CloudConnectEntitlementState, CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectClaimRequest,
     ICloudConnectStatus, ICloudConnectTunnelRequest, ISchema, IValues,
@@ -12,10 +13,16 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-    Alert, Box, Button, Card, CardContent, CardHeader, Chip, Dialog, DialogActions, DialogContent,
-    DialogContentText, DialogTitle, Divider, Skeleton, Tooltip, Typography,
+    Box,
+    Card,
+    CardContent,
+    CardHeader,
+    Chip,
+    Divider,
+    Skeleton,
+    Tooltip,
+    Typography,
 } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import CloudOffIcon from "@mui/icons-material/CloudOff";
 import CloudSyncIcon from "@mui/icons-material/CloudSync";
 import LinkIcon from "@mui/icons-material/Link";
@@ -38,6 +45,7 @@ import {
     CLOUD_PUBLIC_DOMAIN, CLOUD_STATUS_QUERY, cloudCardActionsOf, cloudPairingStateOf, cloudStatusOf,
     cloudStatusRefetchInterval, suggestedInstanceName,
 } from "./cloudConnectStatus";
+import outer from "../../../ui/spacing/outerSpacing.module.css";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -409,7 +417,7 @@ const SystemCloudCard = () => {
                             onSubmit={submitPairing}
                         />
                         <Box sx={{ mt: 1 }}>
-                            <LoadingButton
+                            <Button
                                 size="small"
                                 variant="contained"
                                 startIcon={<LinkIcon />}
@@ -418,7 +426,7 @@ const SystemCloudCard = () => {
                                 onClick={pair}
                             >
                                 {t("Pair")}
-                            </LoadingButton>
+                            </Button>
                         </Box>
                         <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
                             {t("herp Cloud receives the number of active users of this installation with every refresh.")}
@@ -429,7 +437,7 @@ const SystemCloudCard = () => {
                 {(actions?.reconnect || actions?.disconnect) && (
                     <Box sx={{ display: "flex", gap: 1.5, mt: 2 }}>
                         {actions.reconnect && (
-                            <LoadingButton
+                            <Button
                                 size="small"
                                 variant="outlined"
                                 startIcon={<CloudSyncIcon />}
@@ -438,10 +446,10 @@ const SystemCloudCard = () => {
                                 onClick={reconnect}
                             >
                                 {t("Reconnect")}
-                            </LoadingButton>
+                            </Button>
                         )}
                         {actions.disconnect && (
-                            <LoadingButton
+                            <Button
                                 size="small"
                                 color="error"
                                 startIcon={<CloudOffIcon />}
@@ -450,19 +458,19 @@ const SystemCloudCard = () => {
                                 onClick={() => setConfirmDisconnect(true)}
                             >
                                 {t("Disconnect")}
-                            </LoadingButton>
+                            </Button>
                         )}
                     </Box>
                 )}
 
                 {failure && (
-                    <Alert severity="error" onClose={() => setFailure(undefined)} sx={{ mt: 2 }}>
+                    <Alert severity="error" onClose={() => setFailure(undefined)} className={outer.mt2}>
                         {failure}
                     </Alert>
                 )}
             </CardContent>
 
-            <Dialog open={confirmDisconnect} onClose={() => setConfirmDisconnect(false)} maxWidth="xs">
+            <Dialog role="alertdialog" open={confirmDisconnect} onClose={() => setConfirmDisconnect(false)} maxWidth="xs">
                 <DialogTitle>{t("Disconnect from herp Cloud?")}</DialogTitle>
                 <DialogContent>
                     <DialogContentText>

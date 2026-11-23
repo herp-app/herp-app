@@ -7,7 +7,8 @@ import { format as formatDate } from 'date-fns';
 /**
  * @file Resolves parsed herp-expressions (`{{context(…)}}`, `{{date(…)}}`, `{{index(…)}}`, …)
  * against a ResolverContext. Pure and synchronous: anything that needs I/O, such as drawing a
- * counter number, is done by the caller beforehand and handed in through the context.
+ * counter number, is done by the caller beforehand and handed in through the context. A
+ * `menuLink`'s text is translated with the context's translations, like a `translate`.
  */
 
 /**
@@ -165,7 +166,8 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
       // `expr.style`. Frontends without an override fall back to a plain
       // anchor — the scheme is then visible but the text is still
       // readable.
-      const text = expr.text || expr.menuHid;
+      // The link text is translated like any label (the menu id stays as it is).
+      const text = expr.text ? translateText(expr.text, {}, ctx.translations ?? {}, ctx.onMissingKey) : expr.menuHid;
       return { value: `[${text}](herp-menu://${expr.menuHid}?style=${expr.style})` };
     }
 

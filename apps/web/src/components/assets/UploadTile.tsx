@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Box, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box } from "@mui/material";
 
 /**
  * @file The dashed square tile next to a row of file previews that starts an action on click
@@ -48,7 +49,7 @@ export default function UploadTile({ size, icon, label, onClick, onDropFiles, di
             }}
         >
             {icon}
-            <Typography variant="caption">{label}</Typography>
+            <Text variant="caption">{label}</Text>
         </Box>
     );
 }

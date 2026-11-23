@@ -1,7 +1,7 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
+import { Button } from "herp-ui";
 import type IDataContextAdmin from "../../IDataContextAdmin";
 import type { ISchema, IValues } from "herp-types";
-import { Button } from "@mui/material";
 import { useRef } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";
@@ -47,7 +47,6 @@ export default function DisplayCreateForm() {
     return <Section>
         <SectionHeader
             title={t('Create a new display')}
-            subtitle={t('Display information to give the display a name and a meaning')}
             actions={<>
                 <Button onClick={() => {
                     if (formRef.current) {

@@ -1,7 +1,8 @@
 import type { NodeProps } from 'reactflow';
+import { Text } from "herp-ui";
 import type { WorkflowGhostData } from '../workflowTypes';
 import { useEffect, useRef, useState } from 'react';
-import { Box, Icon, Popover, Typography, styled } from '@mui/material';
+import { Box, Icon, Popover, styled } from '@mui/material';
 import { Position } from 'reactflow';
 import T from '../../../../../components/translation/Translation';
 import { NodeDisplayHandle } from '../ui/NodeDisplay';
@@ -39,7 +40,7 @@ export default function WorkflowGhostNode({ data }: NodeProps<WorkflowGhostData>
             <NodeDisplayHandle type="target" position={Position.Left} />
             <DashedBox ref={boxRef} onClick={() => setAnchor(boxRef.current)}>
                 <Icon>add</Icon>
-                <Typography><T>Add node</T></Typography>
+                <Text><T>Add node</T></Text>
             </DashedBox>
             <Popover
                 open={anchor !== null}

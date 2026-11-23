@@ -1,8 +1,7 @@
 import type { IValues } from "herp-types";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
 import type { ResourceType } from "../save/references";
 import { useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import Axios from "axios";
 import Config from "../../../../../Config";
 import { useT } from "../../../../../components/translation/Translation";
@@ -34,7 +33,7 @@ export interface RemoveFieldDialogProps {
 export default function RemoveFieldDialog({ open, ...rest }: RemoveFieldDialogProps) {
     if (!open) return null;
     return (
-        <Dialog open={open} onClose={rest.onClose} maxWidth="xs" fullWidth>
+        <Dialog role="alertdialog" open={open} onClose={rest.onClose} maxWidth="xs" fullWidth>
             <DesignerSave>
                 <RemoveFieldDialogInner {...rest} />
             </DesignerSave>
@@ -71,15 +70,15 @@ function RemoveFieldDialogInner({ parentType, parentHid, parentValues, fieldKey,
     return <>
         <DialogTitle>{t("Remove field")}</DialogTitle>
         <DialogContent dividers>
-            <Typography variant="body2">
+            <Text variant="body2">
                 {t("Remove")} „{fieldLabel ?? fieldKey}"? {t("Existing records keep their stored value; new records lose this field.")}
-            </Typography>
+            </Text>
         </DialogContent>
         <DialogActions>
             <Button onClick={onClose}>{t("Cancel")}</Button>
-            <LoadingButton color="error" variant="contained" loading={busy} onClick={() => { void remove(); }}>
+            <Button color="error" variant="contained" loading={busy} onClick={() => { void remove(); }}>
                 {t("Remove")}
-            </LoadingButton>
+            </Button>
         </DialogActions>
     </>;
 }

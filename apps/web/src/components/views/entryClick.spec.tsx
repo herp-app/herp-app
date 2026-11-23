@@ -12,7 +12,8 @@ import { Provider, createStore } from "jotai";
  * but not a click from a control inside it (a link, a button), from a portal rendered as its React
  * child (a dialog, a menu), or one that ends a text selection inside it (copying). A middle click
  * on the ⋮ button never opens the row in a new tab. A double-click with a selected word still
- * counts, so a picker's double-click keeps working.
+ * counts, so a picker's double-click keeps working. A right-click keeps the browser's own menu on a
+ * link or an input inside the entry and while text inside it is selected (to copy it).
  */
 
 const navigate = vi.hoisted(() => ({ go: vi.fn(), openInNewTab: vi.fn(), goToContent: vi.fn() }));
@@ -41,7 +42,7 @@ vi.mock("./kanban/ViewKanbanItemActions", () => ({
     default: () => <button type="button" aria-label="Actions">⋮</button>,
 }));
 
-const { isOwnEntryClick } = await import("./entryClick");
+const { isOwnEntryClick, keepsBrowserMenu } = await import("./entryClick");
 const { default: ViewTableRow } = await import("./table/ViewTableRow");
 const { default: ViewListDetailItem } = await import("./listDetail/ViewListDetailItem");
 
@@ -76,6 +77,39 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
     window.getSelection()?.removeAllRanges();
     cleanup();
+});
+
+describe("keepsBrowserMenu", () => {
+    const opened = vi.fn();
+
+    function Entry() {
+        return <div onContextMenu={(event) => opened(keepsBrowserMenu(event))}>
+            <span>Ada Lovelace</span>
+            <a href="tel:123">call</a>
+            <input aria-label="note" />
+            <button type="button">Edit</button>
+        </div>;
+    }
+
+    function rightClick(element: HTMLElement) {
+        fireEvent(element, new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    }
+
+    it("leaves a right-click on the entry's text to the entry's menu", () => {
+        render(<Entry />);
+        rightClick(screen.getByText("Ada Lovelace"));
+        rightClick(screen.getByText("Edit"));
+        expect(opened.mock.calls).toEqual([[false], [false]]);
+    });
+
+    it("keeps the browser's menu on a link, on an input and while text inside the entry is selected", () => {
+        render(<Entry />);
+        rightClick(screen.getByText("call"));
+        rightClick(screen.getByLabelText("note"));
+        selectText(screen.getByText("Ada Lovelace"), 3);
+        rightClick(screen.getByText("Ada Lovelace"));
+        expect(opened.mock.calls).toEqual([[true], [true], [true]]);
+    });
 });
 
 describe("isOwnEntryClick", () => {

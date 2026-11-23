@@ -1,16 +1,15 @@
-import { IconButton, Tooltip } from "@mui/material";
+import { Button, Icon } from "herp-ui";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
-import Icon from "../../ui/Icon";
 import { useT } from "../translation/Translation";
 import { setShowEmptyFieldsAtom, showEmptyFieldsAtom } from "../../app/AppContext";
 
 /**
  * @file Header toggle of a display page that hides empty fields (S7): shows or hides those fields
  * again. Bound to the one per-person `showEmptyFields` switch, so the choice holds for every display.
- * A toggle button: one name, its state only in `aria-pressed`; the tooltip and the icon say what a
- * click does. Still MUI: it sits beside the MUI header actions (`HeaderActions`) and moves to
- * herp-ui together with them.
+ * A text toggle button with its icon, like every action (designer, 2026-11-19; board "Show empty
+ * fields"): one fixed name, the state in `aria-pressed` and in the icon (eye open while the empty
+ * fields are hidden, crossed out while they show).
  */
 
 export default function ShowEmptyFieldsToggle() {
@@ -19,10 +18,12 @@ export default function ShowEmptyFieldsToggle() {
     const setShowEmpty = useSetAtom(setShowEmptyFieldsAtom);
     const toggle = useCallback(() => setShowEmpty(!showEmpty), [setShowEmpty, showEmpty]);
     return (
-        <Tooltip title={t(showEmpty ? "Hide empty fields" : "Show empty fields")}>
-            <IconButton aria-label={t("Show empty fields")} aria-pressed={showEmpty} onClick={toggle}>
-                <Icon>{showEmpty ? "visibility_off" : "visibility"}</Icon>
-            </IconButton>
-        </Tooltip>
+        <Button
+            startIcon={<Icon name={showEmpty ? "visibility_off" : "visibility"} size="md" />}
+            aria-pressed={showEmpty}
+            onClick={toggle}
+        >
+            {t("Show empty fields")}
+        </Button>
     );
 }

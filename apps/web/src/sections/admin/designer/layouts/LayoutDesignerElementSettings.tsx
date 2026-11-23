@@ -2,7 +2,8 @@ import type {
     IEntity, ILayoutFieldsetData, ILayoutPageAreaData, ILayoutRegion, ILayoutSlotData, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode,
     LayoutSlotLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues,
 } from 'herp-types';
-import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Button, IconButton, Text } from "herp-ui";
+import { Box, Chip, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -30,6 +31,8 @@ import {
     nextId,
 } from './LayoutDesignerContext';
 import _ from 'lodash';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Settings sidebar of the layout designer: the settings of the selected region, slot (incl.
@@ -95,7 +98,7 @@ function RegionSettings({ region, path }: { region: ILayoutRegion; path: Element
                 fullWidth
             />
             <Box>
-                <Typography variant="caption" sx={{ mb: 0.5, display: 'block' }}>Layout</Typography>
+                <Text className={`${u.mb05} ${u.block}`} variant="caption">Layout</Text>
                 <ToggleButtonGroup
                     size="small"
                     exclusive
@@ -108,7 +111,7 @@ function RegionSettings({ region, path }: { region: ILayoutRegion; path: Element
                 </ToggleButtonGroup>
             </Box>
             <Box>
-                <Typography variant="caption" sx={{ mb: 0.5, display: 'block' }}>Gap</Typography>
+                <Text className={`${u.mb05} ${u.block}`} variant="caption">Gap</Text>
                 <ToggleButtonGroup
                     size="small"
                     exclusive
@@ -123,14 +126,14 @@ function RegionSettings({ region, path }: { region: ILayoutRegion; path: Element
             {region.layout === 'grid' && (
                 <Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
-                        <Typography variant="caption">
+                        <Text variant="caption">
                             Columns ({(region.columns ?? []).map(c => c.span).join('-')})
                             {totalSpan !== 12 && (
-                                <Typography component="span" variant="caption" sx={{ color: 'warning.main', ml: 0.5 }}>
+                                <Text className={u.ml05} component="span" variant="caption" color="warning">
                                     = {totalSpan}/12
-                                </Typography>
+                                </Text>
                             )}
-                        </Typography>
+                        </Text>
                         <Box>
                             <IconButton size="small" onClick={addColumn}><AddIcon fontSize="small" /></IconButton>
                         </Box>
@@ -223,7 +226,7 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
                 fullWidth
             />
             <Box>
-                <Typography variant="caption" sx={{ mb: 0.5, display: 'block' }}>Layout</Typography>
+                <Text className={`${u.mb05} ${u.block}`} variant="caption">Layout</Text>
                 <ToggleButtonGroup
                     size="small"
                     exclusive
@@ -243,7 +246,7 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
                 </ToggleButtonGroup>
             </Box>
             <Box>
-                <Typography variant="caption" sx={{ mb: 0.5, display: 'block' }}>Gap</Typography>
+                <Text className={`${u.mb05} ${u.block}`} variant="caption">Gap</Text>
                 <ToggleButtonGroup
                     size="small"
                     exclusive
@@ -256,7 +259,7 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
                 </ToggleButtonGroup>
             </Box>
             <Box>
-                <Typography variant="caption" sx={{ mb: 0.5, display: 'block' }}>Align</Typography>
+                <Text className={`${u.mb05} ${u.block}`} variant="caption">Align</Text>
                 <ToggleButtonGroup
                     size="small"
                     exclusive
@@ -271,14 +274,14 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
             {data.layout === 'grid' && (
                 <Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
-                        <Typography variant="caption">
+                        <Text variant="caption">
                             Columns ({(data.columns ?? []).map((c) => c.span).join('-')})
                             {totalSpan !== 12 && (
-                                <Typography component="span" variant="caption" sx={{ color: 'warning.main', ml: 0.5 }}>
+                                <Text className={u.ml05} component="span" variant="caption" color="warning">
                                     = {totalSpan}/12
-                                </Typography>
+                                </Text>
                             )}
-                        </Typography>
+                        </Text>
                         <Box>
                             <IconButton size="small" onClick={addColumn}><AddIcon fontSize="small" /></IconButton>
                         </Box>
@@ -389,9 +392,9 @@ export function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData
                 }}
             />
             {isGrid && !!minColumnWidth && (
-                <Typography variant="caption" color="text.secondary" sx={{ px: 0.5, display: 'block' }}>
+                <Text className={`${u.px05} ${u.block}`} variant="caption" color="muted">
                     <T>Columns adapt to the width; fixed columns are ignored</T>
-                </Typography>
+                </Text>
             )}
         </Box>
     );
@@ -473,7 +476,7 @@ function TabsSettings({ data, path }: { data: any; path: ElementPath }) {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography variant="caption"><T>Tabs</T></Typography>
+            <Text variant="caption"><T>Tabs</T></Text>
             {data.props.tabs.map((tab: any, idx: number) => (
                 <Box key={tab.id} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <TextField
@@ -661,10 +664,10 @@ function NodeVisibilitySection({ nodeId }: { nodeId: string | undefined }) {
 
     return (
         <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 0.5 }}><T>Visibility</T></Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 0.5, pb: 0.5, display: 'block' }}>
+            <Text className={u.px05} variant="subtitle2"><T>Visibility</T></Text>
+            <Text className={`${u.px05} ${u.pb05} ${u.block}`} variant="caption" color="muted">
                 <T>Show this element only when the condition matches. Leave empty to always show.</T>
-            </Typography>
+            </Text>
             <DefaultFilterSetting contentType={contentType} value={current?.filter ?? ''} onChange={onChange} contextFields />
         </Box>
     );
@@ -736,8 +739,7 @@ export default function LayoutDesignerElementSettings() {
                 size="small"
                 color="error"
                 startIcon={<DeleteOutlineIcon />}
-                onClick={() => dispatch({ type: 'ELEMENT_REMOVE', path: selectedPath })}
-                sx={{ mt: 1 }}
+                onClick={() => dispatch({ type: 'ELEMENT_REMOVE', path: selectedPath })} className={outer.mt1}
             >
                 <T>Remove Element</T>
             </Button>

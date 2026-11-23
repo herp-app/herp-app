@@ -1,5 +1,5 @@
 import type { IField, ISchema, IValues, IView, IViewListDetail } from 'herp-types';
-import { Typography } from '@mui/material';
+import { Text } from "herp-ui";
 import { useCallback, useMemo } from 'react';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
@@ -82,9 +82,9 @@ export function ListDetailSidebar({
     if (isLoading) return <LoadingConfiguration />;
     if (!schemaForForm) {
         return (
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="caption" color="muted">
                 <T>The list and detail settings could not be loaded.</T>
-            </Typography>
+            </Text>
         );
     }
 

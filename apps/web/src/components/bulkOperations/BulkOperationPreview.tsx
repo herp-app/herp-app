@@ -1,6 +1,7 @@
 import type { BulkOperationAction, IBulkDryRunResult, IBulkFieldOperation, IValues, IView } from "herp-types";
+import { Alert, Text } from "herp-ui";
 import type { ViewColumnComponent, ViewColumnComponentProps } from "../views/table/viewColumnComponents";
-import { Alert, Box, Stack, Typography } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import { useMemo } from "react";
 import FieldDisplay from "../fields/FieldDisplay";
 import T, { useT } from "../translation/Translation";
@@ -71,10 +72,10 @@ export default function BulkOperationPreview({ view, action, operations, result 
         </Alert>
 
         {result.errors.length > 0 && <Alert severity="warning">
-            <Typography variant="body2">{t("Entries the validation rejected (they will be skipped):")}</Typography>
+            <Text variant="body2">{t("Entries the validation rejected (they will be skipped):")}</Text>
             <Box component="ul" sx={{ m: 0, pl: 2 }}>
                 {result.errors.map(error => <li key={error.hid}>
-                    <Typography variant="caption">{error.hid}{error.field ? ` · ${error.field}` : ""}: {t(error.message)}</Typography>
+                    <Text variant="caption">{error.hid}{error.field ? ` · ${error.field}` : ""}: {t(error.message)}</Text>
                 </li>)}
             </Box>
         </Alert>}
@@ -104,12 +105,12 @@ function BeforeAfterCell(props: ViewColumnComponentProps & { changes: IBulkDryRu
         {topLevelChange && topLevelChange.before !== undefined && topLevelChange.before !== null && <Box sx={{ opacity: 0.6, textDecoration: "line-through" }}>
             <FieldDisplay value={topLevelChange.before} field={field} display={display} />
         </Box>}
-        {nestedChanges.map(([path, change]) => <Typography key={path} variant="caption" color="text.secondary">
+        {nestedChanges.map(([path, change]) => <Text key={path} variant="caption" color="muted">
             {path.split(BULK_PATH_DELIMITER).slice(1).join(".")}: <s>{formatValue(change.before)}</s> → {formatValue(change.after)}
-        </Typography>)}
+        </Text>)}
         {(value !== undefined && value !== null)
             ? <FieldDisplay value={value} field={field} display={display} />
-            : <Typography variant="caption" color="text.secondary">—</Typography>}
+            : <Text variant="caption" color="muted">—</Text>}
     </Box>;
 }
 

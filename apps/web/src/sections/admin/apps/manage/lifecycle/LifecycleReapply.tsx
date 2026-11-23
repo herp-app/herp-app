@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { Button } from "herp-ui";
 import Axios from "axios";
 import { Tooltip } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import ReplayIcon from "@mui/icons-material/Replay";
 import Config from "../../../../../Config";
 import T, { useT } from "../../../../../components/translation/Translation";
@@ -39,7 +39,7 @@ export default function LifecycleReapply({ appId, onError, onReapplied }: {
     return (
         <Tooltip title={<T>Puts back what this app delivered, exactly as it was approved — the way back after a local edit went sideways. A changed package is refused; new content goes through an update.</T>}>
             <span>
-                <LoadingButton
+                <Button
                     variant="outlined"
                     size="small"
                     startIcon={<ReplayIcon />}
@@ -47,7 +47,7 @@ export default function LifecycleReapply({ appId, onError, onReapplied }: {
                     onClick={reapply}
                 >
                     {t("Reapply configuration")}
-                </LoadingButton>
+                </Button>
             </span>
         </Tooltip>
     );

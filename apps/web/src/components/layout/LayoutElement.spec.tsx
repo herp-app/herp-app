@@ -63,11 +63,12 @@ describe("LayoutElement: slot box", () => {
         expect(box.className).not.toMatch(/Mui|css-/);
     });
 
-    it("keeps the legacy plain stack as a bare div", () => {
+    it("keeps the legacy plain stack a div without layout class or style, as the kit's row list", () => {
         renderSlot({});
         const box = boxOf();
         expect(box.tagName).toBe("DIV");
-        expect(box.getAttribute("class")).toBeNull();
+        // Only the FieldRowList's own class (it draws the lines between field rows), no gap or grid.
+        expect(box.classList).toHaveLength(1);
         expect(box.getAttribute("style")).toBeNull();
     });
 });

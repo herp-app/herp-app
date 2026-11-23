@@ -1,13 +1,13 @@
 import type { IMenu } from "herp-types";
-import { Button, Tooltip } from "@mui/material";
-import Icon from "../../ui/Icon";
+import { Button, Icon, Tooltip } from "herp-ui";
 import { useT } from "../translation/Translation";
 import useWorkflowMenuTrigger from "./useWorkflowMenuTrigger";
 import WorkflowTriggerStatusIcon from "./WorkflowTriggerStatusIcon";
 
 /**
- * Toolbar/header rendering of a workflow menu action (views, displays,
- * forms): a button with inline run-status icons. All behavior — record from
+ * @file Toolbar/header rendering of a workflow menu action (views, displays,
+ * forms): a herp-ui text Button with inline run-status icons; a locked one stays
+ * focusable so its tooltip says why. All behavior — record from
  * the data context, entity gate, execute permission, live job status —
  * lives in the shared useWorkflowMenuTrigger hook; generic menu placements
  * (kanban cards, table rows, markdown links) route through MenuAction with
@@ -21,19 +21,15 @@ export default function WorkflowActionButton({ action, contentId }: { action: IM
 
     if (!trigger.visible) return null;
 
-    const button = <Button
-        startIcon={action.icon ? <Icon>{action.icon}</Icon> : null}
-        endIcon={<WorkflowTriggerStatusIcon status={trigger.status} />}
-        disabled={trigger.disabled}
-        onClick={trigger.start}
-    >
-        {t(action.label)}
-    </Button>;
-
-    // Disabled buttons swallow pointer events — wrap in a span so the
-    // explanatory tooltip still shows.
-    if (trigger.tooltip) {
-        return <Tooltip title={trigger.tooltip}><span>{button}</span></Tooltip>;
-    }
-    return button;
+    return <Tooltip title={trigger.tooltip}>
+        <Button
+            startIcon={action.icon ? <Icon name={action.icon} size="md" /> : undefined}
+            endIcon={<WorkflowTriggerStatusIcon status={trigger.status} />}
+            disabled={trigger.disabled}
+            focusableWhenDisabled
+            onClick={trigger.start}
+        >
+            {t(action.label)}
+        </Button>
+    </Tooltip>;
 }

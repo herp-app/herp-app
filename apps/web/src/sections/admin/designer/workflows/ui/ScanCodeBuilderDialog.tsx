@@ -1,7 +1,8 @@
 import type { ISchema, IValues } from 'herp-types';
+import { Alert, Button, Text } from "herp-ui";
 import type { FormError } from '../../../../../components/forms/FormAction';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Stack } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DownloadIcon from '@mui/icons-material/Download';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
@@ -14,6 +15,8 @@ import { useWorkflowMeta } from '../WorkflowDesignerContext';
 import { useWorkflowHid } from '../WorkflowHidContext';
 import { stripFormHid } from '../utils/formValues';
 import { scanCodeDraft, scanCodeFileName } from '../utils/scanCodeBuilder';
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The scan trigger's QR code builder: a form generated from the trigger's payload schema
@@ -138,7 +141,7 @@ export default function ScanCodeBuilderDialog(props: IScanCodeBuilderDialogProps
                         <T>The payload form cannot be read, so no code can be built from it.</T>
                     </Alert>
                 ) : <>
-                    {caption && <Typography variant="h5" sx={{ mb: 1 }}>{caption}</Typography>}
+                    {caption && <Text className={u.mb1} variant="h5">{caption}</Text>}
                     {formConfig
                         ? (
                             <Form
@@ -160,9 +163,9 @@ export default function ScanCodeBuilderDialog(props: IScanCodeBuilderDialogProps
                             />
                         )
                         : (
-                            <Typography variant="body2" color="text.secondary">
+                            <Text variant="body2" color="muted">
                                 <T>This trigger declares no payload: the code only names the workflow and the key.</T>
-                            </Typography>
+                            </Text>
                         )}
 
                     <Stack spacing={1.5} sx={{ mt: 2, alignItems: 'center' }}>
@@ -186,12 +189,12 @@ export default function ScanCodeBuilderDialog(props: IScanCodeBuilderDialogProps
                             </Box>
                         )}
                         {draft.text && (
-                            <Typography variant="caption" color={draft.bytes > SCAN_CODE_MAX_BYTES ? 'error' : 'text.secondary'}>
+                            <Text variant="caption" color={draft.bytes > SCAN_CODE_MAX_BYTES ? 'error' : 'muted'}>
                                 <T replace={{ '%bytes%': draft.bytes, '%max%': SCAN_CODE_MAX_BYTES }}>%bytes% of %max% bytes</T>
-                            </Typography>
+                            </Text>
                         )}
                         {draft.problems.map((problem) => (
-                            <Alert key={problem} severity="warning" sx={{ alignSelf: 'stretch' }}><T>{problem}</T></Alert>
+                            <Alert key={problem} severity="warning" className={outer.stretch}><T>{problem}</T></Alert>
                         ))}
                         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'center' }}>
                             <Button size="small" startIcon={<ContentCopyIcon />} disabled={!draft.text} onClick={handleCopy}>
@@ -206,7 +209,7 @@ export default function ScanCodeBuilderDialog(props: IScanCodeBuilderDialogProps
                         </Stack>
                     </Stack>
 
-                    <Alert severity="info" sx={{ mt: 2 }}>
+                    <Alert severity="info" className={outer.mt2}>
                         <T>Renaming the trigger key, or renaming, removing or adding required payload fields, invalidates every code printed so far.</T>
                     </Alert>
                 </>}

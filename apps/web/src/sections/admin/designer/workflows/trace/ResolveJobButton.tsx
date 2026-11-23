@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Text } from "herp-ui";
 import { useCallback, useState } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Tooltip, Typography } from '@mui/material';
+import { Tooltip } from '@mui/material';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
 import Axios from 'axios';
 import Config from '../../../../../Config';
@@ -56,7 +57,7 @@ export default function ResolveJobButton({ jobId, onResolved, compact = false }:
     return <>
         {compact
             ? <Tooltip title={<T>Resolve: the records this run left behind were checked</T>}>
-                <IconButton size="small" edge="end" color="warning" onClick={open}>
+                <IconButton size="small" color="warning" onClick={open}>
                     <TaskAltIcon fontSize="small" />
                 </IconButton>
             </Tooltip>
@@ -64,12 +65,12 @@ export default function ResolveJobButton({ jobId, onResolved, compact = false }:
                 <T>Resolve</T>
             </Button>}
         {/* Portal clicks still bubble through React: keep them away from the list row. */}
-        <Dialog open={confirm} onClose={() => setConfirm(false)} onClick={(event) => event.stopPropagation()}>
+        <Dialog role="alertdialog" open={confirm} onClose={() => setConfirm(false)} onClick={(event) => event.stopPropagation()}>
             <DialogTitle><T>Resolve this run</T></DialogTitle>
             <DialogContent>
-                <Typography variant="body2">
+                <Text variant="body2">
                     {t('Records this run created were not undone and may still exist. Check them and clean them up first: once resolved, the workflow can run again for the same record.')}
-                </Typography>
+                </Text>
             </DialogContent>
             <DialogActions>
                 <Button onClick={() => setConfirm(false)}>{t('Cancel')}</Button>

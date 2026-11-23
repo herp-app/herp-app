@@ -1,7 +1,9 @@
-import { Box, Typography, Chip, Paper, IconButton } from '@mui/material';
+import { Box, Chip, Paper } from '@mui/material';
+import { IconButton, Text } from "herp-ui";
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import { useSystemLogMessagesState, useSystemLogMessage } from './SystemLogMessagesContext';
 import T from '../translation/Translation';
+import u from "../../ui/layout/utils.module.css";
 
 function variantColor(variant: string): "error" | "warning" | "info" | "default" {
     switch (variant) {
@@ -26,7 +28,7 @@ export default function SystemLogMessagesPage() {
     return (
         <Box sx={{ p: 3, maxWidth: 900, margin: '0 auto' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Typography variant="h5"><T>Logs</T></Typography>
+                <Text variant="h5"><T>Logs</T></Text>
                 {messages.length > 0 && (
                     <IconButton onClick={clearAll} title="Clear all">
                         <DeleteSweepIcon />
@@ -36,9 +38,9 @@ export default function SystemLogMessagesPage() {
 
             <Paper variant="outlined" sx={{ overflow: 'auto', maxHeight: '80vh' }}>
                 {sortedMessages.length === 0 && (
-                    <Typography variant="body2" color="text.secondary" sx={{ p: 3, textAlign: 'center' }}>
+                    <Text className={u.p3} variant="body2" color="muted" align="center">
                         <T>No log messages</T>
-                    </Typography>
+                    </Text>
                 )}
                 {sortedMessages.map((entry) => (
                     <Box
@@ -69,13 +71,13 @@ export default function SystemLogMessagesPage() {
                             sx={{ minWidth: 55 }}
                         />
                         <Box sx={{ flex: 1 }}>
-                            <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
+                            <Text className={u.breakWord} variant="body2">
                                 {entry.message}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
+                            </Text>
+                            <Text variant="caption" color="muted">
                                 {formatTimestamp(entry.timestamp)}
                                 {entry.category && ` - ${entry.category}`}
-                            </Typography>
+                            </Text>
                         </Box>
                     </Box>
                 ))}

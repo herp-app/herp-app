@@ -1,7 +1,8 @@
-import { Typography } from "@mui/material";
 import Section from "../../ui/section/Section";
+import { Text } from "herp-ui";
 import SectionContent from "../../ui/section/SectionContent";
 import SectionHeader from "../../ui/section/SectionHeader";
+import u from "../../ui/layout/utils.module.css";
 
 
 type Props = {
@@ -22,12 +23,11 @@ const EntitySection= (props: Props) => {
     return <Section>
         <SectionHeader
             title={entity.label}
-            subtitle={entity.description}
         />
         <SectionContent>
-            <Typography variant="subtitle1" gutterBottom>
+            <Text className={u.mb05} variant="subtitle1">
                 Has {Object.keys(entity.fields).length} fields.
-            </Typography>
+            </Text>
         </SectionContent>
 
     </Section>;

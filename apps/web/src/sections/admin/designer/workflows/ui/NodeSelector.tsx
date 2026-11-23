@@ -1,7 +1,8 @@
 import type { IListResponse } from 'herp-types';
+import { Text } from "herp-ui";
 import type { INodeTypeDescriptor, NodeTypeGroup } from '../workflowTypes';
 import React, { useMemo, useState } from 'react';
-import { Box, Card, Collapse, InputAdornment, List, ListItemButton, ListItemText, ListSubheader, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Card, Collapse, InputAdornment, List, ListItemButton, ListItemText, ListSubheader, TextField, Tooltip } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -96,7 +97,7 @@ export default function NodeSelector({ filter, onSelect }: NodeSelectorProps) {
                 placement="right"
                 title={
                     <React.Fragment>
-                        <Typography color="inherit">{descriptor.label}</Typography>
+                        <Text color="inherit">{descriptor.label}</Text>
                         {descriptor.description}
                     </React.Fragment>
                 }

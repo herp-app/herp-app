@@ -1,7 +1,8 @@
 import type { NodeProps } from 'reactflow';
+import { Text } from "herp-ui";
 import type { INodeTypeDescriptor, WorkflowPlaceholderData } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
-import { Box, Icon, Popover, Typography, alpha, styled, useTheme } from '@mui/material';
+import { Box, Icon, Popover, alpha, styled, useTheme } from '@mui/material';
 import { Position } from 'reactflow';
 import T from '../../../../../components/translation/Translation';
 import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '../WorkflowDesignerContext';
@@ -127,9 +128,9 @@ export default function WorkflowPlaceholderNode({ data }: NodeProps<WorkflowPlac
             <>
                 <StartChip chipColor={chipColor}>
                     <Icon fontSize="small">{isForEach ? 'repeat' : 'loop'}</Icon>
-                    <Typography variant="body2">
+                    <Text variant="body2">
                         <T>{isForEach ? 'Each item' : 'Each iteration'}</T>
-                    </Typography>
+                    </Text>
                 </StartChip>
                 {/* Id-carrying source handle: the ghost flow only arms for
                     handles with an id (the branch); loop roots need no edge,
@@ -145,9 +146,9 @@ export default function WorkflowPlaceholderNode({ data }: NodeProps<WorkflowPlac
                 <NodeDisplayHandle type="target" position={Position.Left} />
                 <DashedBox active={anchor !== null} onClick={(event) => setAnchor(event.currentTarget)}>
                     <Icon>add</Icon>
-                    <Typography>
+                    <Text>
                         <T>Add node</T>
-                    </Typography>
+                    </Text>
                 </DashedBox>
                 <Popover
                     open={anchor !== null}
@@ -168,9 +169,9 @@ export default function WorkflowPlaceholderNode({ data }: NodeProps<WorkflowPlac
             {!isTrigger && <NodeDisplayHandle type="target" position={Position.Left} />}
             <DashedBox active={anchor !== null} onClick={(event) => setAnchor(event.currentTarget)}>
                 <Icon>add</Icon>
-                <Typography>
+                <Text>
                     <T>{isTrigger ? 'Add trigger' : 'Add action'}</T>
-                </Typography>
+                </Text>
             </DashedBox>
             {isTrigger && <NodeDisplayHandle type="source" position={Position.Right} />}
             <Popover

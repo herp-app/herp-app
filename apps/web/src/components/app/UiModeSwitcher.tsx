@@ -1,5 +1,6 @@
 import type IUiState from "../../app/IUiState";
-import { Box, Button, ClickAwayListener, Grow, MenuItem, MenuList, Paper, Popper, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box, Button, ClickAwayListener, Grow, MenuItem, MenuList, Paper, Popper } from "@mui/material";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import React from "react";
 import { useSetAtom } from "jotai";
@@ -15,9 +16,9 @@ export default function UiModeSwitcher() {
     const adminMode = useAtomValue(adminModeAtom);
 
     return <Box marginLeft={2}>
-        {!adminMode && <Typography>
+        {!adminMode && <Text>
              {user.realName}
-        </Typography>}
+        </Text>}
         
         
         {adminMode && <ModeSwitcher />}

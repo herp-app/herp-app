@@ -1,0 +1,28 @@
+/**
+ * @file Layout variants for herp-ui Buttons placed by app code, the cases MUI's `sx` covered: a
+ * chooser button whose label and icons start on the left (like a list entry), one that takes the
+ * free room of its row, a muted (secondary text) one, and a subtle one that only shows fully on
+ * hover or keyboard focus.
+ */
+.startAligned {
+    justify-content: flex-start;
+}
+
+.grow {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.muted {
+    color: var(--herp-color-text-muted);
+}
+
+.subtle {
+    opacity: 0.5;
+    transition: opacity 150ms ease-out;
+}
+
+.subtle:hover,
+.subtle:focus-visible {
+    opacity: 1;
+}

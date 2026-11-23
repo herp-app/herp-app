@@ -1,6 +1,7 @@
 import type { IWorkflowTaskFileIntake, IWorkflowTaskFileWire } from "herp-types";
+import { LinearProgress } from "herp-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, FormHelperText, IconButton, LinearProgress, Typography } from "@mui/material";
+import { Box, FormHelperText, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import AddAPhotoOutlinedIcon from "@mui/icons-material/AddAPhotoOutlined";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";

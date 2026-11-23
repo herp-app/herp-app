@@ -1,7 +1,8 @@
 import type { ISchema, IValues, IVocabularyTerm } from "herp-types";
+import { Alert, Text } from "herp-ui";
 import type { IVocabularySummary } from "./VocabulariesSection";
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Paper, Stack, Typography } from "@mui/material";
+import { Paper, Stack } from "@mui/material";
 import Axios from "axios";
 import Form from "../../../components/forms/Form";
 import Config from "../../../Config";
@@ -153,18 +154,18 @@ export default function VocabularyTerms({ vocabulary, onChanged }: { vocabulary:
     return <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack spacing={2}>
             <Stack spacing={0.5}>
-                <Typography variant="subtitle1">{vocabulary.label || vocabulary.name}</Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Text variant="subtitle1">{vocabulary.label || vocabulary.name}</Text>
+                <Text variant="body2" color="muted">
                     <T>A term keeps its key forever — relabelling is safe, and retiring one keeps existing records readable.</T>
-                </Typography>
+                </Text>
             </Stack>
 
             {error && <Alert severity="error">{error}</Alert>}
 
             {Object.keys(terms).length === 0
-                ? <Typography variant="body2" color="text.secondary">
+                ? <Text variant="body2" color="muted">
                     <T>No term yet. Terms appear here as users add them while entering data.</T>
-                </Typography>
+                </Text>
                 : <Form
                     key={vocabulary.hid}
                     hid={TERMS_FORM_HID}

@@ -1,7 +1,8 @@
-# A conversation: its dates, how many mails, whether it is assigned, the records its mails are linked
-# to, its category and assignees (in a card of three columns), and the timeline of its mails. Its actions answer the
-# latest mail, link records to every mail and edit the category and assignees. Its mailboxes are not
-# shown: as references they would load the mailbox records with their IMAP login into the browser.
+# A conversation: whether it is assigned (a chip under the subject), its dates, how many mails, its
+# category, assignees and the records its mails are linked to (in the key-facts strip), and the
+# timeline of its mails. Its actions answer the latest mail, link records to every mail and edit the
+# category and assignees. Its mailboxes are not shown: as references they would load the mailbox
+# records with their IMAP login into the browser.
 _hid: Display.6adbdc503837a14989bc7e50
 type: display
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -10,6 +11,8 @@ label: Conversation
 description: A conversation with its mails in one timeline
 entity: Entity.6adbdc45649cce8592c296ca
 headerTitle: '{{context(contentValues:/threadSubject;defaultValue:-)}}'
+defaultLabelPlacement: left
+hideEmptyFields: true
 actions:
   - Menu.6ae9e94686d96cdf0dcb233f
   - Menu.6ae3a06e58e2ee957d79120d
@@ -17,34 +20,37 @@ actions:
 layouts:
   - layout: Layout.6afee638e2e6f3f9fd36538b
     slots:
-      - slotId: facts
-        element:
-          field:
-            fieldReference: Field__date.6adbdc4dd06091c38f1d64a3
-      - slotId: facts
-        element:
-          field:
-            fieldReference: Field__date.6adbdc4d98548469b12b5955
-      - slotId: facts
-        element:
-          field:
-            fieldReference: Field__number.6ae9e944473ddfca126f2101
-      - slotId: facts
+      # The assignment as a chip under the subject.
+      - slotId: header-chips
         element:
           field:
             fieldReference: Field__enumeration.6af576124907c419454e5e3e
-      - slotId: facts
+        widget: FieldWidget.6b00a02a0e8be8b8db09e042
+      # First and last mail, how many, category, who works on it and the linked records.
+      - slotId: top
         element:
           field:
-            fieldReference: Field__multiple.6af57612641ff2bbc3c4163b
-      - slotId: facts
+            fieldReference: Field__date.6adbdc4dd06091c38f1d64a3
+      - slotId: top
+        element:
+          field:
+            fieldReference: Field__date.6adbdc4d98548469b12b5955
+      - slotId: top
+        element:
+          field:
+            fieldReference: Field__number.6ae9e944473ddfca126f2101
+      - slotId: top
         element:
           field:
             fieldReference: Field__vocabulary.6af5761216c8565655de40b6
-      - slotId: facts
+      - slotId: top
         element:
           field:
             fieldReference: Field__multiple.6af576121140cdc81a12c310
+      - slotId: top
+        element:
+          field:
+            fieldReference: Field__multiple.6af57612641ff2bbc3c4163b
       - slotId: timeline
         element:
           timeline:

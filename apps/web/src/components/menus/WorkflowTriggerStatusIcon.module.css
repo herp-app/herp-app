@@ -1,0 +1,23 @@
+/**
+ * @file Colours of a workflow action's run-status adornment: the severity icon tokens per tone, the
+ * preparing spinner dimmed. Token-only, unlayered (apps/web CSS Modules).
+ */
+.icon[data-tone="error"] {
+    color: var(--herp-color-severity-error-icon);
+}
+
+.icon[data-tone="warning"] {
+    color: var(--herp-color-severity-warning-icon);
+}
+
+.icon[data-tone="success"] {
+    color: var(--herp-color-severity-success-icon);
+}
+
+.icon[data-tone="disabled"] {
+    color: var(--herp-color-text-disabled);
+}
+
+.preparing {
+    opacity: 0.5;
+}

@@ -3,11 +3,12 @@ import {
     Card,
     CardActionArea,
     CardContent,
-    Typography,
 } from '@mui/material';
+import { Text } from "herp-ui";
 import T, { useT } from '../../../../components/translation/Translation';
 import { Modal } from '../../../../app/modal/Modal';
 import { ViewTypeTilePreview, type ViewTypeKind } from './ViewTypeTilePreview';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file The view type chooser: one tile per view type (table, kanban, card list, list and detail),
@@ -81,12 +82,12 @@ export function ViewTypeTileGrid({
                                 <ViewTypeTilePreview kind={tile.kind} />
                             </Box>
                             <CardContent>
-                                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                                <Text variant="subtitle1">
                                     <T>{tile.label}</T>
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                                </Text>
+                                <Text className={u.mt05} variant="body2" color="muted">
                                     <T>{tile.description}</T>
-                                </Typography>
+                                </Text>
                             </CardContent>
                         </CardActionArea>
                     </Card>

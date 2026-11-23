@@ -1,5 +1,6 @@
 import type { IFieldBlock, IFieldMultiple } from 'herp-types';
-import { Button, Modal, Typography, MenuList, MenuItem, ListItemText, Paper } from '@mui/material';
+import { Button, Text } from "herp-ui";
+import { Modal, MenuList, MenuItem, ListItemText, Paper } from '@mui/material';
 import React, { useCallback, useContext, useState } from 'react';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../../translation/Translation';
@@ -32,7 +33,7 @@ const BlockSelector = (props: BlockSelectorProps) => {
                 p: 2
               }}
         >
-            <Typography><T>Select a block</T></Typography>
+            <Text><T>Select a block</T></Text>
           <MenuList>
               {Object.entries(field.fields ?? {}).map(([blockKey, block]) => {
                 if (!block || typeof block !== 'object') return null;

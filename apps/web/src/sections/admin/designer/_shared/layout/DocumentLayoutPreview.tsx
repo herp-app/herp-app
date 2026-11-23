@@ -1,5 +1,6 @@
 import type { IField, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues } from 'herp-types';
-import { Box, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import { IconButton } from "herp-ui";
+import { Box, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import { isEqual } from 'lodash';

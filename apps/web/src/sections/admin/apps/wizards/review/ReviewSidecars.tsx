@@ -1,7 +1,9 @@
 import type { IAppManifestSidecar } from "herp-types";
-import { Box, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Text } from "herp-ui";
+import { Box, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 import { useT } from "../../../../../components/translation/Translation";
 import { sidecarRuns } from "../../shared/appSidecars";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The section of the install review with the sidecars of the app: one table row per
@@ -23,19 +25,19 @@ export default function ReviewSidecars({ sidecars, sidecarChoice, managed }: {
     if (!managed) {
         return (
             <Box>
-                <Typography variant="subtitle2" gutterBottom>{t("Following sidecars")}</Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Text className={u.mb05} variant="subtitle2">{t("Following sidecars")}</Text>
+                <Text variant="body2" color="muted">
                     {t("herp does not run this app, so it starts none of its sidecars.")}
-                </Typography>
+                </Text>
             </Box>
         );
     }
     return (
         <Stack spacing={1}>
-            <Typography variant="subtitle2">{t("Following sidecars")}</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Text variant="subtitle2">{t("Following sidecars")}</Text>
+            <Text variant="caption" color="muted">
                 {t("Helper containers herp runs next to the app, in a network only the app reaches. You can switch an optional one on or off later on the app page.")}
-            </Typography>
+            </Text>
             <TableContainer>
                 <Table size="small">
                     <TableHead>
@@ -51,13 +53,13 @@ export default function ReviewSidecars({ sidecars, sidecarChoice, managed }: {
                             return (
                                 <TableRow key={sidecar.name} hover>
                                     <TableCell>
-                                        <Typography variant="body2">{sidecar.label}</Typography>
+                                        <Text variant="body2">{sidecar.label}</Text>
                                         {sidecar.description && (
-                                            <Typography variant="caption" color="text.secondary">{sidecar.description}</Typography>
+                                            <Text variant="caption" color="muted">{sidecar.description}</Text>
                                         )}
                                     </TableCell>
                                     <TableCell>
-                                        <Typography variant="caption">{sidecar.image}</Typography>
+                                        <Text variant="caption">{sidecar.image}</Text>
                                     </TableCell>
                                     <TableCell>
                                         <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>

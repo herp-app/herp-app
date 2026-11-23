@@ -1,7 +1,8 @@
 import type { FilterOptionsState } from '@mui/material';
+import { CircularProgress, Text } from "herp-ui";
 import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import type { ReferenceCandidate } from './referenceMultipleTargets';
-import { TextField, InputAdornment, CircularProgress, Typography, Chip } from '@mui/material';
+import { TextField, InputAdornment, Chip } from '@mui/material';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +16,7 @@ import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import ReferenceTypeLabel from './ReferenceTypeLabel';
 import useReferenceCandidates from './useReferenceCandidates';
 import { groupCandidatesByType, referenceTypeOf, referenceTypes } from './referenceMultipleTargets';
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Default input widget of a reference-multiple field: picks ONE record of one of several
@@ -164,12 +166,12 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                 groupBy={showTypes ? (option) => option.type : undefined}
                 renderGroup={(params) => (
                     <li key={params.key}>
-                        <Typography
-                            variant="caption"
-                            sx={{ px: 2, py: 0.5, color: 'text.secondary', fontWeight: 600, display: 'block' }}
+                        <Text className={`${u.px2} ${u.py05} ${u.block}`}
+                            variant="label"
+                            color="muted"
                         >
                             {params.group ? <ReferenceTypeLabel type={params.group} /> : null}
-                        </Typography>
+                        </Text>
                         <ul style={{ padding: 0 }}>{params.children}</ul>
                     </li>
                 )}

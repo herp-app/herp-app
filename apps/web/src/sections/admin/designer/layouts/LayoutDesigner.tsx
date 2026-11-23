@@ -1,4 +1,5 @@
 import type { ILayoutRegion, ILayoutSidebarRail, ISchema, PageAreaKind } from 'herp-types';
+import { Alert, Button, IconButton } from "herp-ui";
 import { useCallback, useRef, useState } from 'react';
 import {
     DndContext,
@@ -12,7 +13,7 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { Box, Button, Chip, Alert, IconButton, Tooltip, styled } from '@mui/material';
+import { Box, Chip, Tooltip, styled } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
@@ -42,6 +43,7 @@ import LayoutDesignerCanvas from './LayoutDesignerCanvas';
 import LayoutDesignerSidebar from './LayoutDesignerSidebar';
 import LayoutDesignerBottomBar from './LayoutDesignerBottomBar';
 import useLayoutDesignerSave from './useLayoutDesignerSave';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Standalone layout designer (admin › layouts): loads a layout template, mounts the layout
@@ -357,7 +359,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                             </IconButton>
                         </Tooltip>
                         <DesignerHistoryButtons />
-                        <Button onClick={save} variant="contained" sx={{ ml: 1 }}>
+                        <Button onClick={save} variant="contained" className={outer.ml1}>
                             <T>Save</T>
                         </Button>
                     </Box>
@@ -449,7 +451,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                 <Box sx={{ p: 2, minWidth: 400 }}>
                     {saveState.message}
                     {saveState.errors.length > 0 && (
-                        <Alert severity="error" sx={{ mt: 2 }}>
+                        <Alert severity="error" className={outer.mt2}>
                             {saveState.errors.map((err, i) => <div key={i}>{err}</div>)}
                         </Alert>
                     )}

@@ -1,8 +1,9 @@
 import type { IField, IFieldWidget, ISchema, IListResponse } from 'herp-types';
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Text } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import {
-    Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    IconButton, Tooltip, Typography,
+    Box,
+    Tooltip,
 } from '@mui/material';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
@@ -19,6 +20,8 @@ import { useFieldUpdater } from '../field/useFieldUpdater';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { WidgetConfigurator } from './WidgetConfigurator';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file The widget chooser for the variants of a block widget. Each variant shows its default widget
@@ -91,9 +94,9 @@ export function BlockVariantsSection({
 
     if (variantList.length === 0) {
         return (
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+            <Text className={u.italic} variant="body2" color="muted">
                 <T>This field has no variants.</T>
-            </Typography>
+            </Text>
         );
     }
 
@@ -187,9 +190,9 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
 
     return (
         <Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+            <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                 <T>{label}</T>
-            </Typography>
+            </Text>
             <Box sx={{ display: 'flex', gap: 0.5 }}>
                 <Tooltip title={<T>{isOverridden ? 'Overridden for this position' : 'Default widget (applies everywhere)'}</T>}>
                     <Button
@@ -200,7 +203,7 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                             if (isOverridden) setEditTarget({ hidOverride: overrideHid, isDefault: false });
                             else setWarnOpen(true);
                         }}
-                        sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
+                        className={`${btn.startAligned} ${btn.grow}`}
                     >
                         {buttonLabel}
                     </Button>
@@ -220,7 +223,7 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                 )}
             </Box>
 
-            <Dialog open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
+            <Dialog role="alertdialog" open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
                 <DialogTitle><T>Edit the variant's default widget?</T></DialogTitle>
                 <DialogContent>
                     <DialogContentText>

@@ -1,6 +1,6 @@
 import type {IUser} from 'herp-types';
 import type { IFieldMultiple, IFieldReference, IFieldsInputWidgetProps } from 'herp-types';
-import { Autocomplete, Avatar, Chip, Stack } from 'herp-ui';
+import { Autocomplete, Avatar, Icon, IconButton, Stack, Tooltip } from 'herp-ui';
 import React from 'react';
 import { getHid, isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -22,7 +22,8 @@ import { isHumanUser, isUserOfTypes } from '../../../../utils/userTypes';
 /**
  * @file Input widget of a user reference (single or multiple): a user picker with avatars, on
  * herp-ui's Autocomplete. A single reference shows the chosen user's avatar in the box, a multiple
- * one chips with avatars; "Assign me" adds the current user. Honours the label placement like
+ * one chips with avatars; "Assign me" adds the current user, a small person icon button in the box so
+ * the chosen name keeps the room in a narrow column (designer, 2026-11-20). Honours the label placement like
  * FieldStringDefault and leaves the field description out in a `strip` wrapper.
  */
 
@@ -186,7 +187,11 @@ function FieldReferenceUser(props: UserReferenceProps) {
         endAdornment: <>
             {field.options?.suffix}
             <FieldFocusingUsers focusing={focusingUsers} />
-            {canAssignMe && <Chip label={t("Assign Me")} variant="outlined" onClick={assignMe} />}
+            {canAssignMe && <Tooltip title={t("Assign Me")}>
+                <IconButton size="small" aria-label={t("Assign Me")} onClick={assignMe}>
+                    <Icon name="person_add" size="md" />
+                </IconButton>
+            </Tooltip>}
         </>,
         onBlur: onBlurHandler,
         onFocus,

@@ -1,11 +1,10 @@
 import type { ISchema, IValues } from "herp-types";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import type { FormActionRef } from "../../../../../components/forms/FormAction";
 import type { ResourceType } from "../save/references";
 import { useMemo, useRef, useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import Form from "../../../../../components/forms/Form";
-import { useT } from "../../../../../components/translation/Translation";
+import { useT, t as translateText } from "../../../../../components/translation/Translation";
 import { useSystemLogMessage } from "../../../../../components/systemLogMessages/SystemLogMessagesContext";
 import { clientMessage } from "../../../../../components/systemLogMessages/utils";
 import generateTemporaryHid from "../../../../../utils/generateTemporaryHid";
@@ -48,7 +47,7 @@ export interface AddFieldDialogProps {
 export default function AddFieldDialog({ parentType, parentHid, parentValues, open, onClose, onAdded }: AddFieldDialogProps) {
     if (!open) return null;
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth closeText={translateText("Close")}>
             <FieldResolverProvider>
                 <DesignerSave>
                     <AddFieldDialogInner
@@ -150,13 +149,13 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
         </DialogContent>
         <DialogActions>
             <Button onClick={onClose}>{t("Cancel")}</Button>
-            <LoadingButton
+            <Button
                 variant="contained"
                 loading={saving}
                 onClick={() => actionRef.current?.saved(() => undefined)}
             >
                 {t("Add")}
-            </LoadingButton>
+            </Button>
         </DialogActions>
     </>;
 }

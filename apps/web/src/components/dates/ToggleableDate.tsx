@@ -1,11 +1,11 @@
 import type { MouseEvent } from "react";
-import type { TypographyProps } from "@mui/material";
-import { Tooltip, Typography } from "@mui/material";
+import { Text, Tooltip, type TextVariant } from "herp-ui";
 import { format as formatDate } from "date-fns";
 import { useDateDisplayMode, type DateDisplayMode } from "../../utils/dateDisplayMode";
 import { relativeParts, absoluteTimestamp } from "../../utils/relativeTime";
 import { useDateTimeFormat } from "../../utils/dateFormats";
 import { useT } from "../translation/Translation";
+import styles from "./ToggleableDate.module.css";
 
 type Props = {
     date: Date;
@@ -15,14 +15,15 @@ type Props = {
     defaultMode?: DateDisplayMode;
     /** date-fns format of the absolute form; unset = the translated `dateTimeFormat`. */
     format?: string;
-    variant?: TypographyProps["variant"];
+    variant?: TextVariant;
     prefix?: string;
     suffix?: string;
 };
 
 /**
- * A date that shows either its exact timestamp or its relative distance ("5 minutes ago"),
- * with the other form in the tooltip. A click swaps the two and goes no further — inside a
+ * @file A date that shows either its exact timestamp or its relative distance ("5 minutes ago"),
+ * with the other form in the tooltip (herp-ui Text and Tooltip). It never wraps, so "19.10.2026
+ * 12:54" stays on one line in a table cell (designer, 2026-11-19). A click swaps the two and goes no further — inside a
  * table row the date wins over the row's own click. The choice is remembered per
  * `storageKey`. The relative phrasing goes through the translation layer (`$count` variable).
  */
@@ -49,15 +50,15 @@ export default function ToggleableDate(props: Props) {
     };
 
     return (
-        <Tooltip title={other} placement="top" arrow>
-            <Typography
+        <Tooltip title={other} placement="top">
+            <Text
                 variant={variant}
                 component="span"
                 onClick={onClick}
-                sx={{ cursor: "pointer" }}
+                className={styles.date}
             >
                 {prefix}{shown}{suffix}
-            </Typography>
+            </Text>
         </Tooltip>
     );
 }

@@ -1,0 +1,7 @@
+/**
+ * @file Styles of an entry's right-click area: a box-less wrapper around a card, so the card keeps
+ * its place in the column or list (the events of the card still reach it).
+ */
+.contents {
+    display: contents;
+}

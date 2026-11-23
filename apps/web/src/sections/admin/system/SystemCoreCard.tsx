@@ -1,4 +1,5 @@
-import { Avatar, Box, Card, Chip, Divider, Tooltip, Typography } from "@mui/material";
+import { Avatar, Box, Card, Chip, Divider, Tooltip } from "@mui/material";
+import { Text } from "herp-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { ICoreUpdateStatus } from "herp-types";
 import logo from "../../../assets/logo.svg";
@@ -29,9 +30,9 @@ const SystemCoreCard = () => {
 
     if (!status || isError) {
         return (
-            <Typography variant="body2" color="text.secondary">
+            <Text variant="body2" color="muted">
                 {t("The system state is not readable — the api is older than this interface or the permission is missing.")}
-            </Typography>
+            </Text>
         );
     }
 
@@ -42,34 +43,34 @@ const SystemCoreCard = () => {
                 <Avatar src={logo} alt="herp" variant="rounded" sx={{ width: 40, height: 40 }} />
                 <Box sx={{ minWidth: 0 }}>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <Typography variant="h6">herp</Typography>
+                        <Text variant="h6">herp</Text>
                         {status.pending && (
                             <Tooltip title={t("A newer version is available")}>
                                 <Chip size="small" color="warning" label={status.pending.version} />
                             </Tooltip>
                         )}
                     </Box>
-                    <Typography variant="body2" color="text.secondary">
+                    <Text variant="body2" color="muted">
                         {t("The herp core system")}
-                    </Typography>
+                    </Text>
                 </Box>
             </Box>
             <Divider sx={{ mb: 2 }} />
 
             {/* The facts, in the same label/value rows the endpoints card uses. */}
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography variant="body2" color="text.secondary">{t("Version")}</Typography>
-                <Typography variant="body2">
+                <Text variant="body2" color="muted">{t("Version")}</Text>
+                <Text variant="body2">
                     {status.version ? `v${status.version}` : t("unknown")}
-                </Typography>
+                </Text>
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <Typography variant="body2" color="text.secondary">{t("Updates")}</Typography>
-                <Typography variant="body2">
+                <Text variant="body2" color="muted">{t("Updates")}</Text>
+                <Text variant="body2">
                     {status.managed
                         ? t("Managed container")
                         : t("Managed outside herp")}
-                </Typography>
+                </Text>
             </Box>
 
             {status.managed && (

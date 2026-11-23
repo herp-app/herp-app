@@ -7,7 +7,8 @@ import { Provider, createStore } from "jotai";
 /**
  * @file Spec of the single user picker: when its value is emptied (the clear button, or the form
  * resetting it), it shows no user any more, and leaving the field reports the empty value, not the
- * user it showed before.
+ * user it showed before. "Assign me" is a small icon button in the box (no wide chip next to the name)
+ * that sets the current user.
  */
 
 vi.mock("../../../translation/Translation", () => ({
@@ -32,6 +33,7 @@ vi.mock("../../../../utils/useContent", () => ({ default: () => users.answer }))
 const ADA = users.ada as unknown as IUser;
 
 const { default: FieldReferenceUser } = await import("./FieldReferenceUser");
+const { userAtom } = await import("../../../user/UserContext");
 
 type Props = IFieldsInputWidgetProps<string, IFieldReference>;
 
@@ -59,5 +61,18 @@ describe("<FieldReferenceUser> single", () => {
 
         fireEvent.blur(screen.getByRole("combobox"));
         expect(onBlur).toHaveBeenLastCalledWith(null);
+    });
+});
+
+describe("<FieldReferenceUser> assign me", () => {
+    it("is an icon button in the box that sets the current user", () => {
+        const store = createStore();
+        store.set(userAtom, ADA);
+        const props = propsWith(null);
+        render(<Provider store={store}><FieldReferenceUser {...props} /></Provider>);
+        const button = screen.getByRole("button", { name: "Assign Me" });
+        expect(button.textContent).toBe("person_add");
+        fireEvent.click(button);
+        expect(props.onChange).toHaveBeenCalledWith(ADA._hid);
     });
 });

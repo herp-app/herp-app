@@ -22,7 +22,7 @@ strings:
   This conversation has no mail that was received or sent.: Diese Konversation hat keine empfangene oder gesendete Mail.
   The addresses the sender asks replies to go to (the Reply-To header): Die Adressen, an die Antworten gehen sollen (Reply-To-Header)
   Conversation card: Konversationskarte
-  The facts of the conversation in a card of three columns, its mails in a timeline below: Die Eckdaten der Konversation in einer Karte mit drei Spalten, darunter ihre Mails in einer Timeline
+  The assignment as a chip under the subject, the key facts in a strip, the mails in a timeline below: Die Zuordnung als Chip unter dem Betreff, die Eckdaten in einem Streifen, darunter die Mails in einer Timeline
   Last sender: Letzter Absender
   Last sender name: Name des letzten Absenders
   Last direction: Letzte Richtung

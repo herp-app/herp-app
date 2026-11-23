@@ -1,10 +1,11 @@
 import type { IApp } from "herp-types";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import {
-    Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Tooltip,
+    Box,
+    Tooltip,
 } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Config from "../../../../../Config";
 import T, { useT } from "../../../../../components/translation/Translation";
@@ -13,6 +14,7 @@ import { getHid } from "../../../../../utils/helper";
 import AppInstallProgress from "../../wizards/AppInstallProgress";
 import { messageOf } from "../../shared/appErrors";
 import useUninstallRun from "./useUninstallRun";
+import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file The last button of the lifecycle card. An installed app gets "Uninstall app", with a
@@ -56,7 +58,7 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
             {app.installed ? (
                 <Tooltip title={<T>Removes the container, the handed-over credentials, the app user with its role and every api key. The delivered configuration, its migrations and all data stay — and so does this record, ready for a reinstall.</T>}>
                     <span>
-                        <LoadingButton
+                        <Button
                             variant="outlined"
                             color="error"
                             size="small"
@@ -65,7 +67,7 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
                             onClick={() => setConfirming("uninstall")}
                         >
                             {t("Uninstall app")}
-                        </LoadingButton>
+                        </Button>
                     </span>
                 </Tooltip>
             ) : (
@@ -100,10 +102,10 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
                     <AppInstallProgress appId={appId} since={uninstallRun.runSince} placeholder={t("Uninstalling…")} />
 
                     {!uninstallRun.running && uninstallRun.error && (
-                        <Alert severity="error" sx={{ mt: 2 }}>{uninstallRun.error}</Alert>
+                        <Alert severity="error" className={outer.mt2}>{uninstallRun.error}</Alert>
                     )}
                     {!uninstallRun.running && uninstallRun.done && (
-                        <Alert severity="success" sx={{ mt: 2 }}>
+                        <Alert severity="success" className={outer.mt2}>
                             {t("The app was uninstalled. Its record stays in the list, ready for a reinstall.")}
                         </Alert>
                     )}
@@ -115,7 +117,7 @@ export default function LifecycleUninstall({ app, removed, onChanged, onError, o
                 </Box>
             </Modal>
 
-            <Dialog open={confirming !== undefined} onClose={() => setConfirming(undefined)}>
+            <Dialog role="alertdialog" open={confirming !== undefined} onClose={() => setConfirming(undefined)}>
                 <DialogTitle>
                     {confirming === "uninstall" ? t("Uninstall this app?") : t("Remove this app?")}
                 </DialogTitle>

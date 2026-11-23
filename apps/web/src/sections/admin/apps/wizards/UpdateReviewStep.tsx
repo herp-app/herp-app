@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Alert, Box, Button, CircularProgress, Stack } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Alert, Button, CircularProgress } from "herp-ui";
+import { Box, Stack } from "@mui/material";
 import { useT } from "../../../../components/translation/Translation";
 import { messageOf } from "../shared/appErrors";
 
@@ -38,9 +38,9 @@ export default function UpdateReviewStep({ warning, loading, failed, failure, ca
             {!loading && children}
             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                 <Button onClick={onBack}>{t("Back")}</Button>
-                <LoadingButton variant="contained" disabled={!canRun || loading} onClick={onRun}>
+                <Button variant="contained" disabled={!canRun || loading} onClick={onRun}>
                     {t("Run update")}
-                </LoadingButton>
+                </Button>
             </Box>
         </Stack>
     );

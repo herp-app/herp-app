@@ -1,6 +1,7 @@
 import type { IApp, IAppDocs } from "herp-types";
+import { Text } from "herp-ui";
 import { useMemo } from "react";
-import { Card, CardContent, Divider, Stack, Typography } from "@mui/material";
+import { Card, CardContent, Divider, Stack } from "@mui/material";
 import { relativeDirOf } from "herp-types/utils";
 import { useT } from "../../../../components/translation/Translation";
 import AppMarkdown from "../shared/AppMarkdown";
@@ -22,13 +23,13 @@ export default function AppManageInfo({ app, docs, docsError }: { app: IApp; doc
         <Card>
             <CardContent>
                 <Stack spacing={2}>
-                    <Typography variant="body1">
+                    <Text variant="body1">
                         {app.description || t("This app has no description.")}
-                    </Typography>
+                    </Text>
                     {docsError && (
                         <Stack spacing={0.5}>
-                            <Typography variant="body2" color="error">{t("The documentation of this app could not be read.")}</Typography>
-                            <Typography variant="caption" color="text.secondary">{docsError}</Typography>
+                            <Text variant="body2" color="error">{t("The documentation of this app could not be read.")}</Text>
+                            <Text variant="caption" color="muted">{docsError}</Text>
                         </Stack>
                     )}
                     {docs?.readme && (
@@ -40,7 +41,7 @@ export default function AppManageInfo({ app, docs, docsError }: { app: IApp; doc
                     {docs?.release && (
                         <>
                             <Divider />
-                            <Typography variant="subtitle2">{t("Release notes")}</Typography>
+                            <Text variant="subtitle2">{t("Release notes")}</Text>
                             <AppReleaseNotes releases={[docs.release]} images={releaseImages} />
                         </>
                     )}

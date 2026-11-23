@@ -1,5 +1,6 @@
 import type { IField, IFieldTypeInformation, IListResponse } from 'herp-types';
-import { Box, InputAdornment, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box, InputAdornment, Tab, Tabs, TextField } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useEffect, useMemo, useState } from 'react';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -9,6 +10,7 @@ import { matchesSearch, sortByLabel } from './paletteHelpers';
 import { EmbeddedDraggable, FieldDraggable, NewFieldDraggable } from './FieldDraggables';
 import { StandaloneElementPalette } from '../layout/standaloneElements';
 import { placedReferenceHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file Left-sidebar palette of the form designer and the document layout
@@ -156,9 +158,9 @@ function ExistingFieldsList({
 
     return (
         <Box>
-            <Typography variant="overline" sx={{ px: 0.5, display: 'block' }}>
+            <Text className={`${u.px05} ${u.block}`} variant="overline">
                 Entity Fields
-            </Typography>
+            </Text>
             {entityVisible.length === 0 && (
                 <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
                     {search ? 'No matching fields.' : 'Entity has no fields yet.'}
@@ -171,9 +173,9 @@ function ExistingFieldsList({
 
             {advancedMode && (
                 <>
-                    <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+                    <Text className={`${u.px05} ${u.pt15} ${u.block}`} variant="overline">
                         Fields in Bundle
-                    </Typography>
+                    </Text>
                     {bundleVisible.length === 0 && (
                         <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
                             {search ? 'No matching fields.' : 'No additional fields available.'}
@@ -188,9 +190,9 @@ function ExistingFieldsList({
 
             {embeddedVisible.length > 0 && (
                 <>
-                    <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+                    <Text className={`${u.px05} ${u.pt15} ${u.block}`} variant="overline">
                         Embedded
-                    </Typography>
+                    </Text>
                     {embeddedVisible.map((item) => (
                         <EmbeddedDraggable key={String(item._hid)} item={item} />
                     ))}

@@ -1,10 +1,13 @@
 import type { IField, ISchema } from 'herp-types';
-import { Box, Button, Typography } from '@mui/material';
+import { Button, Text } from "herp-ui";
+import { Box } from '@mui/material';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { useContext, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import FieldStructureModal from './FieldStructureModal';
 import { FieldEditContext } from '../widget/WidgetChooser';
+import btn from "../../../../../ui/buttons/buttonLayout.module.css";
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * Button + structure modal for managing a FieldDocument / FieldBlock's
@@ -34,12 +37,12 @@ export default function ManageStructureButton() {
                     size="small"
                     startIcon={<AccountTreeIcon />}
                     onClick={() => setOpen(true)}
-                    sx={{ textTransform: 'none', justifyContent: 'flex-start', width: '100%' }}
+                    fullWidth className={btn.startAligned}
                 >
                     <T>Manage structure</T>
-                    <Typography component="span" variant="caption" sx={{ ml: 1, color: 'text.secondary' }}>
+                    <Text className={u.ml1} component="span" variant="caption" color="muted">
                         ({count})
-                    </Typography>
+                    </Text>
                 </Button>
             </Box>
             {open && (

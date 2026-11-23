@@ -1,11 +1,14 @@
 import type { IValues, IViewCardList, IViewProps } from "herp-types";
+import { Text } from "herp-ui";
 import type { ReactNode } from "react";
-import { Box, Skeleton, Typography } from "@mui/material";
+import { Box, Skeleton } from "@mui/material";
 import { useAtomValue } from "jotai";
 import Display from "../../displays/Display";
 import T from "../../translation/Translation";
 import { viewDataAtom, viewConfigAtom, viewDataFetchingAtom } from "../ViewContext";
 import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
+import { EntryContextMenu } from "../entryActions";
+import entryStyles from "../entryActions.module.css";
 import ViewCardListCard from "./ViewCardListCard";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { canOpenInNewTab } from "../../../app/tabs/newTabClick";
@@ -49,9 +52,9 @@ export default function ViewCardListGrid(props: Props) {
     // `display.layouts`.
     if (!cardList.display) {
         return <Box sx={{ p: 4, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">
+            <Text variant="body2" color="muted">
                 <T>Pick a card display to preview this view.</T>
-            </Typography>
+            </Text>
         </Box>;
     }
 
@@ -75,8 +78,9 @@ export default function ViewCardListGrid(props: Props) {
             ))}
 
             {!dataFetching && data && data.data.map((item: IValues) => (
+                <EntryContextMenu key={getHid(item._hid)} actions={cardList.itemActions} item={item} disabled={disableActions}>
+                <div className={entryStyles.contents}>
                 <ViewCardListCard
-                    key={getHid(item._hid)}
                     item={item}
                     onActivate={firstAction ? () => go(firstAction, { _hid: getHid(item._hid) }) : undefined}
                     onActivateInNewTab={firstAction && canOpenInNewTab(firstAction) ? () => openInNewTab(firstAction, { item: { _hid: getHid(item._hid) } }) : undefined}
@@ -103,10 +107,12 @@ export default function ViewCardListGrid(props: Props) {
                         />
                     </Box>}
                 </ViewCardListCard>
+                </div>
+                </EntryContextMenu>
             ))}
 
             {!dataFetching && data && data.data.length === 0 && <Box sx={{ gridColumn: "1 / -1", p: 4, textAlign: "center" }}>
-                <Typography variant="body2" color="text.secondary"><T>No entries</T></Typography>
+                <Text variant="body2" color="muted"><T>No entries</T></Text>
             </Box>}
         </Box>
     </Box>;

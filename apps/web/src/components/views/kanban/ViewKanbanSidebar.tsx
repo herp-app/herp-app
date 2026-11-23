@@ -1,10 +1,11 @@
 import type { FormActionRef } from "../../forms/FormAction";
+import { Alert } from "herp-ui";
 import type { FieldPath, IEntity, IForm, IValues } from "herp-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import axios from "axios";
 import Config from "../../../Config";
-import { Alert, Box, Grid, Skeleton } from "@mui/material";
+import { Box, Grid, Skeleton } from "@mui/material";
 import Form from "../../forms/Form";
 import { useAtomValue } from "jotai";
 import { viewConfigAtom } from "../ViewContext";
@@ -90,6 +91,7 @@ export default function ViewKanbanSidebar (props: Props) {
                         />
                     </Box>
                     <Form
+                        appliesOnChange
                         hid={configuration._hid}
                         name={configuration.name}
                         schema={entity.fields}

@@ -1,10 +1,12 @@
 import type { IMenu } from 'herp-types';
-import { Box, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
+import { IconButton } from "herp-ui";
+import { Box, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import btn from "../../../../ui/buttons/buttonLayout.module.css";
 
 /**
  * @file Menu designer list of the actions of the selected menu.
@@ -72,7 +74,7 @@ function ActionItem({ action }: { action: IMenu }) {
                     e.stopPropagation();
                     dispatch({ type: "MENU_DELETE", id: hid });
                 }}
-                sx={{ ml: 0.5, opacity: 0.5, '&:hover': { opacity: 1 } }}
+                className={btn.subtle}
             >
                 <DeleteOutlineIcon fontSize="small" />
             </IconButton>

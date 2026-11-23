@@ -1,0 +1,24 @@
+/**
+ * @file Styles of the herp-ui FieldRowList: a hairline in the divider colour just above every item
+ * that holds a read-mode FieldRow and follows another one (the FieldRow marks itself with
+ * `data-field-row="read"`); the item becomes the line's positioning box. No line above the first row,
+ * none in edit mode, none for items without a row.
+ */
+@layer herp.components {
+    .root {
+        min-width: 0;
+        margin: 0;
+    }
+
+    .root > :is([data-field-row="read"], :has([data-field-row="read"])) ~ :is([data-field-row="read"], :has([data-field-row="read"])) {
+        position: relative;
+    }
+
+    .root > :is([data-field-row="read"], :has([data-field-row="read"])) ~ :is([data-field-row="read"], :has([data-field-row="read"]))::before {
+        position: absolute;
+        inset: calc(-1 * var(--herp-size-hairline)) 0 auto;
+        height: var(--herp-size-hairline);
+        background-color: var(--herp-color-divider);
+        content: "";
+    }
+}

@@ -12,8 +12,9 @@ import styles from "./SidebarRail.module.css";
  * 2026-11-12/17), the successor of the ActivityRail. Open, it is a paper column with a slim top bar
  * holding the collapse button, its sections as an accordion on Base UI Accordion — only one section
  * open at a time, each with a header (icon, title, count, chevron — the chevrons of all sections in
- * one column; a section's own buttons, e.g. the reading order, belong in its content) and a body that
- * fills the rail and scrolls — and a fixed footer (e.g. created / updated). Collapsed, it is a 48px
+ * one column; a section's own buttons, e.g. the reading order, belong in its content) and a body as
+ * tall as its content, at most the rail's room, then scrolling, with the closed sections right below
+ * — and a fixed footer (e.g. created / updated). Collapsed, it is a 48px
  * strip: the expand button and one button per section, its icon carrying the count as a badge; a
  * click opens the rail on that section. A closed section's content is unmounted unless the section
  * is kept mounted (`keepMounted`): then it stays in the tree, hidden, also while the rail is

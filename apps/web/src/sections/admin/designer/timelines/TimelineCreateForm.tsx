@@ -1,7 +1,7 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
+import { Button } from "herp-ui";
 import type IDataContextAdmin from "../../IDataContextAdmin";
 import type { ISchema, IValues } from "herp-types";
-import { Button } from "@mui/material";
 import { useRef } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";
@@ -55,7 +55,6 @@ export default function TimelineCreateForm() {
     return <Section>
         <SectionHeader
             title={t('Create a new timeline')}
-            subtitle={t('Give the timeline a name — sources and plug-ins are configured next')}
             actions={<>
                 <Button onClick={() => formRef.current?.saved()}><T>Save</T></Button>
             </>}

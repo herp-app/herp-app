@@ -8,7 +8,7 @@ import { Button } from "./Button";
 /**
  * @file Specs of the herp-ui Button and IconButton contract: MUI's default `type="button"`, the look
  * as data attributes, and the loading state (disabled but focusable, `aria-busy`, a spinner in place
- * of the start icon, no click). Rendered with react-dom into jsdom (no Testing Library).
+ * of the start icon, no click), and a disabled button that stays focusable for its tooltip. Rendered with react-dom into jsdom (no Testing Library).
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,6 +61,20 @@ describe("Button", () => {
         expect(button.hasAttribute("data-disabled")).toBe(true);
         expect(button.querySelector("[data-testid='icon']")).toBeNull();
         expect(button.querySelector("svg")).not.toBeNull();
+
+        button.focus();
+        expect(document.activeElement).toBe(button);
+
+        React.act(() => button.click());
+        expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("disabled but focusable: aria-disabled, reachable, not clickable", () => {
+        const onClick = vi.fn();
+        const button = renderButton(<Button disabled focusableWhenDisabled onClick={onClick}>Edit</Button>);
+        expect(button.disabled).toBe(false);
+        expect(button.getAttribute("aria-disabled")).toBe("true");
+        expect(button.hasAttribute("data-disabled")).toBe(true);
 
         button.focus();
         expect(document.activeElement).toBe(button);

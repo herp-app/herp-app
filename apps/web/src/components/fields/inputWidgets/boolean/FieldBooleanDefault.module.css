@@ -1,6 +1,7 @@
 /**
  * @file Styles of the boolean input: the field label above the switch in the label style of the
- * herp-ui fields, the description or error below it in the caption style (the error in its colour).
+ * herp-ui fields (the checkbox carries its label beside it), the description or error below it in the
+ * caption style (the error in its colour).
  */
 
 .root {

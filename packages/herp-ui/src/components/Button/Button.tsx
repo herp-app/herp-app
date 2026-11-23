@@ -10,7 +10,8 @@ import styles from "./Button.module.css";
  * `startIcon`, `endIcon`, `fullWidth`, `loading`). Labels are sentence case (no uppercase), corners
  * are 4px (corner rule A), the focus ring is the kit's one 2px ring. `type` defaults to "button" as
  * in MUI. While `loading`, the button is disabled but keeps focus, shows a spinner in place of the
- * start icon (or over the label) and sets `aria-busy`.
+ * start icon (or over the label) and sets `aria-busy`. `focusableWhenDisabled` keeps a disabled
+ * button reachable, so a Tooltip can give the reason it is disabled.
  */
 
 export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "color"> {
@@ -28,6 +29,12 @@ export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonE
     fullWidth?: boolean;
     /** Busy: disabled but focusable, with a spinner; replaces MUI's LoadingButton. */
     loading?: boolean;
+    /**
+     * Keeps a disabled button focusable and hoverable (`aria-disabled` instead of `disabled`), so a
+     * Tooltip around it can say why it is disabled; clicks still do nothing. Replaces MUI's `<span>`
+     * wrapper around a disabled button.
+     */
+    focusableWhenDisabled?: boolean;
     /** Class on the root element (layout only; the root has no outer margin). */
     className?: string;
 }
@@ -41,6 +48,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
         endIcon,
         fullWidth = false,
         loading = false,
+        focusableWhenDisabled = false,
         disabled = false,
         type = "button",
         className,
@@ -57,7 +65,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
             ref={ref}
             type={type}
             disabled={disabled || loading}
-            focusableWhenDisabled={loading}
+            focusableWhenDisabled={loading || focusableWhenDisabled}
             aria-busy={loading || undefined}
             className={cx(styles.root, className)}
             data-variant={variant}

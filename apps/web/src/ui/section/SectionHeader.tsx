@@ -7,25 +7,25 @@ import styles from "./SectionHeader.module.css";
 
 /**
  * @file Page header of a section on the herp-ui PageHeader: breadcrumb, an optional avatar left of
- * the title (also the `headerMedia` page-area target), title and subtitle with an optional meta line
- * under them (the `headerMeta` page-area target), and the actions on the right next to the panel's
+ * the title (also the `headerMedia` page-area target), the title with an optional meta line
+ * under it (the `headerMeta` page-area target), and the actions on the right next to the panel's
  * portal space for section header actions. Embedded in another page it leaves the breadcrumb out and
  * uses the small header (heading style, `h2`). The frame (padding, page background; no line below)
- * is the app's.
+ * is the app's. No subtitle under the page title: a page explains itself by its
+ * content (designer, 2026-11-20).
  */
 
 type Props = {
     title: string;
-    subtitle?: string;
     actions?: React.ReactNode;
     /** Rendered left of the title block — an entity's face (e.g. an app icon). */
     avatar?: React.ReactNode;
-    /** Rendered under the title and subtitle — e.g. a record's key chips. */
+    /** Rendered under the title — e.g. a record's key chips. */
     meta?: React.ReactNode;
 }
 
 export default function SectionHeader (props: Props) {
-    const { title, subtitle, actions, avatar, meta } = props;
+    const { title, actions, avatar, meta } = props;
     const embedded = useEmbeddedSection();
 
     return <PageHeader
@@ -35,7 +35,6 @@ export default function SectionHeader (props: Props) {
         title={title}
         titleComponent={embedded ? "h2" : "h1"}
         size={embedded ? "small" : "medium"}
-        subtitle={subtitle}
         meta={meta}
         actions={<>
             <PortalSpace />

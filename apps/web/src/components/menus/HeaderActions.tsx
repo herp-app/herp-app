@@ -1,6 +1,5 @@
 import type { IMenu } from "herp-types";
-import { Button, Tooltip } from "@mui/material";
-import Icon from "../../ui/Icon";
+import { Button, Icon, Tooltip } from "herp-ui";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { useT } from "../translation/Translation";
@@ -18,9 +17,10 @@ type Props = {
 }
 
 /**
- * Section-header actions for Forms and Displays. Mirrors the table's
- * `ViewActions`, but passes the current `contentId` to each action so an
- * `edit`/`display` arm switches between this record's form and display.
+ * @file Section-header actions for Forms and Displays, herp-ui text Buttons with their icon. Mirrors
+ * the table's `ViewActions`, but passes the current `contentId` to each action so an
+ * `edit`/`display` arm switches between this record's form and display. An action that needs a saved
+ * record stays focusable while disabled, so its tooltip says why.
  */
 export default function HeaderActions(props: Props) {
     const { actions, contentId, inline } = props;
@@ -71,19 +71,14 @@ export function HeaderActionButton(props: HeaderActionButtonProps) {
     const needsContent = Boolean(action.action?.edit || action.action?.display);
     const disabled = needsContent && !contentId;
 
-    const button = <Button
-        startIcon={action.icon ? <Icon>{action.icon}</Icon> : null}
-        disabled={disabled}
-        onClick={() => { go(action, contentId ? { _hid: contentId } : undefined); }}
-    >
-        {t(action.label)}
-    </Button>;
-
-    if (disabled) {
-        return <Tooltip title={t("Save the record first")}>
-            <span>{button}</span>
-        </Tooltip>;
-    }
-
-    return button;
+    return <Tooltip title={disabled ? t("Save the record first") : ""}>
+        <Button
+            startIcon={action.icon ? <Icon name={action.icon} size="md" /> : undefined}
+            disabled={disabled}
+            focusableWhenDisabled
+            onClick={() => { go(action, contentId ? { _hid: contentId } : undefined); }}
+        >
+            {t(action.label)}
+        </Button>
+    </Tooltip>;
 }

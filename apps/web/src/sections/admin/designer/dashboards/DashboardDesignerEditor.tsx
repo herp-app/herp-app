@@ -1,5 +1,6 @@
 import type { ILayout, IValues } from 'herp-types';
-import { Box, Button, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton } from "herp-ui";
+import { Box, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
 import SaveIcon from '@mui/icons-material/Save';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -36,6 +37,7 @@ import { DashboardElementsPalette } from './DashboardElementsPalette';
 import { DashboardPreviewControls } from './DashboardPreviewControls';
 import DashboardSettingsSidebar from './DashboardSettingsSidebar';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
+import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Dashboard Designer editor UI. Mirrors `DisplayDesignerEditor` minus the
@@ -154,8 +156,7 @@ export function DashboardDesignerEditor({
                             variant="contained"
                             startIcon={<SaveIcon />}
                             disabled={!hasChanges}
-                            onClick={() => setSaveModalOpen(true)}
-                            sx={{ ml: 1 }}
+                            onClick={() => setSaveModalOpen(true)} className={outer.ml1}
                         >
                             Save
                             {hasChanges && (

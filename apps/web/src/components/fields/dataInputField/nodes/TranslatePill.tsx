@@ -1,6 +1,14 @@
 import {
-    Box, Button, IconButton, MenuItem, Popover, Stack, TextField, Tooltip, Typography,
+    Box,
+    Button,
+    IconButton,
+    MenuItem,
+    Popover,
+    Stack,
+    TextField,
+    Tooltip,
 } from '@mui/material';
+import { Text } from "herp-ui";
 import TranslateIcon from '@mui/icons-material/Translate';
 import SettingsIcon from '@mui/icons-material/Settings';
 import AddIcon from '@mui/icons-material/Add';
@@ -158,9 +166,9 @@ export default function TranslatePill({
             >
                 <Stack spacing={1.5} sx={{ p: 2, width: 360 }}>
                     <Box>
-                        <Typography variant="caption" color="text.secondary">
+                        <Text variant="caption" color="muted">
                             Replacer — map a $variable in the text to a value or expression.
-                        </Typography>
+                        </Text>
                         <Stack spacing={0.5} sx={{ mt: 0.5 }}>
                             {rows.map((row, idx) => (
                                 <Box key={idx} sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
@@ -190,9 +198,9 @@ export default function TranslatePill({
                     </Box>
 
                     <Box>
-                        <Typography variant="caption" color="text.secondary">
+                        <Text variant="caption" color="muted">
                             Plural — build a condition on a count variable, inserted as a {'{{d(…)}}'} block.
-                        </Typography>
+                        </Text>
                         <Stack spacing={0.5} sx={{ mt: 0.5 }}>
                             <TextField
                                 size="small"

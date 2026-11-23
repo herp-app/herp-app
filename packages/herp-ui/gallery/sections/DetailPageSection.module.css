@@ -63,3 +63,9 @@
 .sortButton {
     margin-left: auto;
 }
+
+/* The full-width card sample: fills the tile's row, which otherwise sizes its items to their content. */
+.fullWidth {
+    flex: 1 1 100%;
+    min-width: 0;
+}

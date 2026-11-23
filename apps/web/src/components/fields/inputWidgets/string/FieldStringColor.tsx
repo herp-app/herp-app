@@ -205,7 +205,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
                     </Box>
 
                     <Box>
-                        <Box sx={{ mb: 1, fontWeight: 'bold', fontSize: '0.875rem' }}>
+                        <Box sx={{ mb: 1, fontWeight: 500, fontSize: '0.875rem' }}>
                             {t("Presets")}
                         </Box>
                         <Box

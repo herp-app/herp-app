@@ -1,9 +1,11 @@
 import type { IParsedAppRelease, IAppReleaseImage } from "herp-types";
+import { Text } from "herp-ui";
 import { useMemo, useState } from "react";
-import { Box, Chip, Collapse, ListItemButton, Typography } from "@mui/material";
+import { Box, Chip, Collapse, ListItemButton } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../../components/translation/Translation";
 import AppMarkdown from "./AppMarkdown";
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file The release notes of the versions a step covers (an update of an app, the core update)
@@ -30,11 +32,11 @@ function ReleaseNode({ release, initiallyOpen, images }: { release: IParsedAppRe
                     sx={{ mr: 0.5, transform: open ? "rotate(90deg)" : "none", transition: "transform 0.2s" }}
                 />
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                    <Typography variant="body2">{release.version}</Typography>
+                    <Text variant="body2">{release.version}</Text>
                     {(release.title || release.date) && (
-                        <Typography variant="caption" color="text.secondary">
+                        <Text variant="caption" color="muted">
                             {[release.title, release.date].filter(Boolean).join(" · ")}
-                        </Typography>
+                        </Text>
                     )}
                 </Box>
                 {release.breaking && (
@@ -49,9 +51,9 @@ function ReleaseNode({ release, initiallyOpen, images }: { release: IParsedAppRe
                         </Box>
                     )
                     : (
-                        <Typography variant="caption" color="text.secondary" sx={{ pl: 4 }}>
+                        <Text className={u.pl4} variant="caption" color="muted">
                             {t("This version ships no notes.")}
-                        </Typography>
+                        </Text>
                     )}
             </Collapse>
         </Box>

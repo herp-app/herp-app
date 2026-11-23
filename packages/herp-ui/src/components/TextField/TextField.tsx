@@ -10,7 +10,10 @@ import styles from "./TextField.module.css";
  * borderless) are the herp field states, start/end adornments sit inside the box. Base UI wires the
  * label association, `aria-describedby` and `aria-invalid`; all looks live in TextField.module.css
  * and are driven by data attributes on the root (`data-invalid`, `data-disabled`, `data-changed`,
- * `data-locked`, `data-size`, `data-multiline`). With `multiline` the control is a textarea. Only
+ * `data-locked`, `data-size`, `data-multiline`). With `multiline` the control is a textarea; with
+ * `autoResize` it grows with its text between `rows` and `maxRows`. The browser does that sizing
+ * (`field-sizing: content` in the stylesheet), no script measures the text. A browser without it
+ * shows the textarea at `rows` lines with the corner grip, as without `autoResize`. Only
  * `error` makes the field invalid: Base UI's own native constraint
  * validation is kept from ever publishing an invalid state (see the root and control below).
  */
@@ -43,8 +46,15 @@ export interface TextFieldProps
     onValueChange?: (value: string) => void;
     /** Several lines: renders a `<textarea>` (MUI's `multiline`); Enter inserts a line break. */
     multiline?: boolean;
-    /** Visible lines of a multiline field; default 3. It grows by dragging its corner. */
+    /**
+     * Visible lines of a multiline field; default 3. It grows by dragging its corner. With
+     * `autoResize` it is the lowest number of lines.
+     */
     rows?: number;
+    /** A multiline field grows with its text, from `rows` lines on (MUI's `minRows` behaviour). */
+    autoResize?: boolean;
+    /** The most lines an `autoResize` field grows to; longer text scrolls. Without it there is no limit. */
+    maxRows?: number;
     /** Class on the root element (layout belongs to the caller; the root has no outer margin). */
     className?: string;
 }
@@ -81,13 +91,27 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
         onValueChange,
         multiline = false,
         rows = 3,
+        autoResize = false,
+        maxRows,
         className,
+        style,
         disabled = false,
         required = false,
         readOnly = false,
         onKeyDown,
         ...inputProps
     } = props;
+
+    // A growing textarea gets its line limits as custom properties, the stylesheet turns them into
+    // heights. The rows attribute stays for browsers that do not size a textarea by its content.
+    const grows = multiline && autoResize;
+    const limited = grows && maxRows !== undefined;
+    const controlStyle = grows
+        ? ({ ...style, "--text-field-rows": rows, ...(limited ? { "--text-field-max-rows": maxRows } : {}) } as React.CSSProperties)
+        : style;
+    const textarea = (
+        <textarea rows={rows} data-auto-resize={grows ? "" : undefined} data-max-rows={limited ? "" : undefined} />
+    );
 
     return (
         <FieldFrame
@@ -108,9 +132,10 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
                 <Field.Control
                     {...inputProps}
                     // A multiline field renders a textarea; the ref then points at it.
-                    render={multiline ? <textarea rows={rows} /> : undefined}
+                    render={multiline ? textarea : undefined}
                     ref={ref}
                     className={styles.input}
+                    style={controlStyle}
                     value={value}
                     defaultValue={defaultValue}
                     onValueChange={onValueChange ? (next: string) => onValueChange(next) : undefined}

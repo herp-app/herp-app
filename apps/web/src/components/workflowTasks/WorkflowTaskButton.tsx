@@ -1,7 +1,7 @@
 import type { IWorkflowTaskButton } from "herp-types";
-import type { ButtonProps } from "@mui/material";
+import { Button, type ButtonProps } from "herp-ui";
 import { WORKFLOW_TASK_SUBMIT_KEY } from "herp-types";
-import { Button, Icon } from "@mui/material";
+import { Icon } from "@mui/material";
 import T, { translateKnown } from "../translation/Translation";
 
 /**
@@ -16,6 +16,12 @@ type ButtonColor = typeof BUTTON_COLORS[number];
 /** The button's configured MUI palette colour; primary for anything unknown. */
 export function workflowTaskButtonColor(button: IWorkflowTaskButton): ButtonColor {
     return BUTTON_COLORS.find((color) => color === button.color) ?? "primary";
+}
+
+/** The herp-ui tone of a configured colour: error and warning keep theirs, the other palette
+ *  colours (secondary, success, info) read as primary, the kit has no tone for them. */
+function kitButtonColor(color: ButtonColor): ButtonProps["color"] {
+    return color === "error" || color === "warning" ? color : "primary";
 }
 
 type Props = {
@@ -34,7 +40,7 @@ type Props = {
 export default function WorkflowTaskButton({ button, onPress, disabled, size, fullWidth }: Props) {
     return (
         <Button
-            color={workflowTaskButtonColor(button)}
+            color={kitButtonColor(workflowTaskButtonColor(button))}
             variant={button.key === WORKFLOW_TASK_SUBMIT_KEY ? "contained" : "outlined"}
             startIcon={button.icon ? <Icon fontSize="small">{button.icon}</Icon> : undefined}
             disabled={disabled}

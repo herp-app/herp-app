@@ -1,9 +1,9 @@
 import type { IApp, IAppInstallationResponse, IAppReviewData } from "herp-types";
+import { Alert, Button, CircularProgress, Text } from "herp-ui";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Collapse, Stack, Typography } from "@mui/material";
-import { LoadingButton } from "@mui/lab";
+import { Box, Collapse, Stack } from "@mui/material";
 import InstallDesktopIcon from "@mui/icons-material/InstallDesktop";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -23,8 +23,9 @@ import { workflowNodesOf } from "./appWorkflowNodes";
 
 /**
  * @file The install wizard of an app: intro, the choice of optional sidecars, review of what the app
- * delivers (with a switch for the permissions it asks for the default user role), and the run itself. It tells its host when its dialog opens and closes, so the host can
- * keep it mounted while the dialog shows the result.
+ * delivers (with a checkbox for the permissions it asks for the default user role), and the run
+ * itself. It tells its host when its dialog opens and closes, so the host can keep it mounted while
+ * the dialog shows the result.
  */
 
 type WizardStep = "App" | "Sidecars" | "Review" | "Install";
@@ -93,7 +94,7 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         () => (app.managed ? optionalSidecars(installData?.sidecars) : []),
         [app.managed, installData?.sidecars],
     );
-    /** Whether the app asks for permissions for the default user role, so the review has the switch for them. */
+    /** Whether the app asks for permissions for the default user role, so the review has the checkbox for them. */
     const asksForUserRole = (installData?.userRolePermissions?.length ?? 0) > 0;
     const steps = choosable.length ? STEPS_WITH_SIDECARS : STEPS;
     const current: WizardStep = steps[step] ?? "App";
@@ -158,8 +159,8 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         >
             {current === "App" && (
                 <Stack spacing={2}>
-                    <Typography variant="h6">{app.label}</Typography>
-                    {app.description && <Typography variant="body2" color="text.secondary">{app.description}</Typography>}
+                    <Text variant="h6">{app.label}</Text>
+                    {app.description && <Text variant="body2" color="muted">{app.description}</Text>}
                     <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
                         <Button variant="contained" onClick={() => setStep(1)}>{t("Next")}</Button>
                     </Box>
@@ -168,9 +169,9 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
 
             {current === "Sidecars" && (
                 <Stack spacing={2}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Text variant="body2" color="muted">
                         {t("This app brings optional helper containers. Choose which of them run next to the app. You can change this later on the app page.")}
-                    </Typography>
+                    </Text>
                     <AppSidecarChoiceForm
                         sidecars={choosable}
                         choice={sidecarChoice}
@@ -203,13 +204,13 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                     )}
                     <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                         <Button onClick={() => setStep(step - 1)}>{t("Back")}</Button>
-                        <LoadingButton
+                        <Button
                             variant="contained"
                             disabled={!installData || isFetching}
                             onClick={() => (asksForUserRole ? userRoleGrantFormRef.current?.saved() : execute())}
                         >
                             {t("Run installation")}
-                        </LoadingButton>
+                        </Button>
                     </Box>
                 </Stack>
             )}
@@ -230,9 +231,9 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                                     {t("Show connection credentials")}
                                 </Button>
                                 <Collapse in={showCredentials}>
-                                    <Typography variant="caption" color="text.secondary">
+                                    <Text variant="caption" color="muted">
                                         {t("Note these now — they are not shown again.")}
-                                    </Typography>
+                                    </Text>
                                     <CodeView>{JSON.stringify(installed, undefined, 4)}</CodeView>
                                 </Collapse>
                             </Box>

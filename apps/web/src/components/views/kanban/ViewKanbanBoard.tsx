@@ -8,6 +8,8 @@ import { viewDataAtom, viewConfigAtom, viewDataFetchingAtom, viewQueryAtom, kanb
 import ViewKanbanCard from "./ViewKanbanCard";
 import ViewKanbanColumn from "./ViewKanbanColumn";
 import ViewKanbanItemActions from "./ViewKanbanItemActions";
+import { EntryContextMenu } from "../entryActions";
+import entryStyles from "../entryActions.module.css";
 import KanbanDndContext from "./KanbanDndContext";
 import Axios from "axios";
 import Config from "../../../Config";
@@ -131,10 +133,12 @@ export default function ViewKanbanBoard(props: Props) {
                         {!dataFetching && data && data.data.filter(item => item[columnFieldKey] === column.name).map((item: IValues) => {
 
                             return <React.Fragment key={getHid(item._hid)}>
-                                
+                                <EntryContextMenu actions={kanban.itemActions} item={item} disabled={disableActions}>
+                                <div className={entryStyles.contents}>
                                 <ViewKanbanCard
                                     item={item}
                                     column={column.name}
+                                    hasActions={!!kanban.itemActions && kanban.itemActions.length > 0 && !disableActions}
                                 >
                                             <Display schema={configuration.entity.fields} values={item} layouts={kanban.cardDisplay.layouts} defaultLabelPlacement={kanban.cardDisplay?.defaultLabelPlacement} />
                                             {kanban.itemActions && kanban.itemActions.length > 0 && !disableActions && <Box
@@ -150,6 +154,8 @@ export default function ViewKanbanBoard(props: Props) {
                                             />
                                             </Box>}
                                 </ViewKanbanCard>
+                                </div>
+                                </EntryContextMenu>
                             </React.Fragment>
                         })}
                     </ViewKanbanColumn>

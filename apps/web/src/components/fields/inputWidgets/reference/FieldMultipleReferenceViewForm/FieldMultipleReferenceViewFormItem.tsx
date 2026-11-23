@@ -1,6 +1,7 @@
 import type { IFieldReferenceViewFormConfiguration, ReferenceOption } from "../FieldReferenceViewForm/FieldReferenceViewForm";
+import { Button, CircularProgress, Text } from "herp-ui";
 import type { IFieldReference, IFieldWidget } from "herp-types";
-import { Box, Button, CircularProgress, styled, Tooltip, Typography } from "@mui/material";
+import { Box, styled, Tooltip } from "@mui/material";
 import { useMemo } from "react";
 import { getHid, getLabel } from "../../../../../utils/helper";
 import useContentById, { isNotFoundError } from "../../../../../utils/useContentById";
@@ -45,9 +46,9 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
     return <EditRow>
         <Box sx={{flexGrow: 1 }}>
             <>
-            {referenceMissing && <Typography color="warning.main">{t("The referenced record no longer exists.")} ({hid})</Typography>}
+            {referenceMissing && <Text color="warning">{t("The referenced record no longer exists.")} ({hid})</Text>}
             {!referenceMissing && field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
-            {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Typography>{fieldValue?.name}</Typography>}
+            {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Text>{fieldValue?.name}</Text>}
             </>
         </Box>
         {isLoading ? <CircularProgress color="inherit" size={20} /> : null}

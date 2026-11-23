@@ -1,4 +1,5 @@
 import type { IDisplay, ISchema, IValues } from "herp-types";
+import { Alert, AlertTitle } from "herp-ui";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
@@ -12,7 +13,6 @@ import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguratio
 import Display from "../../components/displays/Display";
 import HeaderActions from "../../components/menus/HeaderActions";
 import ShowEmptyFieldsToggle from "../../components/displays/ShowEmptyFieldsToggle";
-import { Alert, AlertTitle } from "@mui/material";
 import { useEffect } from "react";
 import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
 
@@ -56,7 +56,7 @@ const DisplaySection = (props: Props) => {
 const NoRecordNotice = ({ display }: { display: Props["display"] }) => {
     const t = useT();
     return <Section>
-        <SectionHeader title={t(display.label)} subtitle={display.description ? t(display.description) : undefined} />
+        <SectionHeader title={t(display.label)} />
         <SectionContent>
             <Alert severity="warning" variant="outlined">
                 <AlertTitle>{t("No record to display")}</AlertTitle>
@@ -91,7 +91,6 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                 avatar={headerMedia}
                 meta={headerMeta}
                 title={resolvedTitle ?? t(display.label)}
-                subtitle={display.description ? t(display.description) : undefined}
                 actions={<>
                     {configuration?.hideEmptyFields === true && <ShowEmptyFieldsToggle />}
                     <HeaderActions inline actions={configuration?.actions} contentId={contentId} />

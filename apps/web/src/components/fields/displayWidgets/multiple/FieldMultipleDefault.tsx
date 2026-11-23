@@ -2,7 +2,16 @@ import type { DisplayLabelMode, FieldDisplayVariant, IFieldMultiple, IFieldsDisp
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import FieldDisplay from '../../FieldDisplay';
-import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { DataViewContext, FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { useContext } from 'react';
+import styles from './FieldMultipleDefault.module.css';
+
+/**
+ * @file The default display widget of a list field: its entries one below the other, each with the
+ * display widget of the item field. The entries form a list with a gap between them, so a
+ * multi-line entry (an address) is told apart from the next one; in a data view (table cell) the
+ * entries stay tight.
+ */
 
 interface IFieldMultipleDefaultConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -18,6 +27,7 @@ interface IFieldMultipleDefaultConfiguration extends IValues {
 
 function FieldMultipleDefault(props: IFieldsDisplayWidgetProps<Array<unknown>, IFieldMultiple, IFieldWidget<IFieldMultipleDefaultConfiguration>>) {
     const { value, field, display, widget } = props;
+    const dataView = useContext(DataViewContext);
     const labelMode = resolveDisplayLabel(widget, display);
 
     if (!Array.isArray(value) && !isOfType<IFieldMultiple>(field, 'items')) {
@@ -45,15 +55,20 @@ function FieldMultipleDefault(props: IFieldsDisplayWidgetProps<Array<unknown>, I
         <div>
             <HtmlComment text="Display Widget: FieldMultipleDefault " />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                {items.map((val, index) => (
-                    <FieldDisplay
-                        key={index}
-                        field={field.items}
-                        display={childDisplay}
-                        value={val}
-                        widget={itemWidget}
-                    />
-                ))}
+                {hasValue && (
+                    <div role="list" className={styles.items} data-dense={dataView ? '' : undefined}>
+                        {items.map((val, index) => (
+                            <div role="listitem" key={index}>
+                                <FieldDisplay
+                                    field={field.items}
+                                    display={childDisplay}
+                                    value={val}
+                                    widget={itemWidget}
+                                />
+                            </div>
+                        ))}
+                    </div>
+                )}
             </FieldDisplayLabel>
         </div>
     );

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { resolve, resolveExpression } from './resolver.js';
 
 /**
- * @file Tests of the expression resolver: `generate`, ISO week formatting of `date` and counter
- * values handed in through `indices`.
+ * @file Tests of the expression resolver: `generate`, ISO week formatting of `date`, counter
+ * values handed in through `indices`, and the translated text of a `menuLink`.
  */
 
 /** The alphabet the core generates api-key secrets from. */
@@ -80,5 +80,28 @@ describe('index', () => {
 
   it('resolves to 0 without a value instead of drawing one', () => {
     assert.equal(resolve('{{index(inquiryNumber;3)}}', {}), '000');
+  });
+});
+
+describe('menuLink', () => {
+  it('translates the link text', () => {
+    const value = resolve('{{menuLink(Menu.6aad10cc92623434c3886bd2;Create offer PDF;link)}}', {
+      translations: { 'Create offer PDF': 'Angebots-PDF erstellen' },
+    });
+    assert.equal(value, '[Angebots-PDF erstellen](herp-menu://Menu.6aad10cc92623434c3886bd2?style=link)');
+  });
+
+  it('keeps an untranslated text and reports it as missing', () => {
+    const missing: string[] = [];
+    const value = resolve('{{menuLink(Menu.6aad10cc92623434c3886bd2;Send offer Email;button)}}', {
+      translations: {},
+      onMissingKey: (key: string) => missing.push(key),
+    });
+    assert.equal(value, '[Send offer Email](herp-menu://Menu.6aad10cc92623434c3886bd2?style=button)');
+    assert.deepEqual(missing, ['Send offer Email']);
+  });
+
+  it('falls back to the menu id without a text', () => {
+    assert.equal(resolve('{{menuLink(Menu.6aad10cc92623434c3886bd2;;link)}}', {}), '[Menu.6aad10cc92623434c3886bd2](herp-menu://Menu.6aad10cc92623434c3886bd2?style=link)');
   });
 });

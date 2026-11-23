@@ -1,8 +1,9 @@
 import type { ISchema, IValues } from "herp-types";
+import { Button, Text } from "herp-ui";
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
-import { Box, Button, Skeleton, Typography } from "@mui/material";
+import { Box, Skeleton } from "@mui/material";
 import Config from "../../../Config";
 import Form from "../../../components/forms/Form";
 import type { FormActionRef } from "../../../components/forms/FormAction";
@@ -111,7 +112,7 @@ export default function AdminBroadcastCard() {
                         <Button variant="contained" size="small" startIcon={undefined} onClick={() => { setSent(false); actionRef.current?.saved(); }}>
                             {t("Send")}
                         </Button>
-                        {sent && <Typography variant="caption" color="success.main">{t("Notification sent.")}</Typography>}
+                        {sent && <Text variant="caption" color="success">{t("Notification sent.")}</Text>}
                     </Box>
                 </>
             )}

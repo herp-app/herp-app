@@ -12,3 +12,9 @@
 .container {
     flex-grow: 1;
 }
+
+/* An empty list: one muted line in place of the table. */
+.empty {
+    margin: 0;
+    padding: var(--herp-space-1) 0;
+}

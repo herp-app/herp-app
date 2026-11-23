@@ -1,10 +1,12 @@
 import type { IField, ISchema, IValues, HerpId, IFilter } from "herp-types";
+import { Text } from "herp-ui";
 import { useCallback, useMemo, useRef } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import Form from "../../../../../../components/forms/Form";
 import generateTemporaryHid from "../../../../../../utils/generateTemporaryHid";
 import type { DraftFieldMigration } from "./types";
 import { hydrateField, useStoreSnapshot } from "../../field/DesignerStore";
+import u from "../../../../../../ui/layout/utils.module.css";
 
 /**
  * @file One row of the save dialog's data-migration questions: a small Form per decision. The
@@ -58,8 +60,9 @@ export default function FieldMigrationDecisionRow({ draft, onChange }: Props) {
 
     return (
         <Box sx={{ py: 1.5, borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>
-            <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{header}</Typography>
+            <Text className={u.mb05} variant="subtitle2">{header}</Text>
             <Form
+                appliesOnChange={false}
                 name="fieldMigrationDecision"
                 hid={formHid}
                 schema={schema}

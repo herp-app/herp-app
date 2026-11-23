@@ -1,11 +1,13 @@
 import type { IElementTextVariant, ISchema, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useStandaloneConfigContracts } from './standaloneConfigContracts';
+import u from "../../../../../ui/layout/utils.module.css";
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -73,7 +75,7 @@ export function TextElementSettings({
 
     return (
         <Box sx={{ p: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Text Element</Typography>
+            <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Text Element</Text>
             {/* Host-aware ConfigContext: forms/displays expose contentId;
                 dashboards (no host record) drop it. `currentUser` is always
                 available. The picker gates by this allowlist — `formValues` of

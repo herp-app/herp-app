@@ -1,5 +1,6 @@
 import type { IEntity } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Text } from "herp-ui";
+import { Box } from '@mui/material';
 import { useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -10,6 +11,7 @@ import { useElementPlacerStateOptional } from './ElementPlacer';
 import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import type { PlacedField } from './placedField';
+import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file "Visibility" editor of a single placement: an inline condition over the host content type.
@@ -57,10 +59,10 @@ export function PlacementVisibilitySection({ placementId }: { placementId?: stri
 
     return (
         <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 0.5 }}><T>Visibility</T></Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 0.5, pb: 0.5, display: 'block' }}>
+            <Text className={u.px05} variant="subtitle2"><T>Visibility</T></Text>
+            <Text className={`${u.px05} ${u.pb05} ${u.block}`} variant="caption" color="muted">
                 <T>Show this element only when the condition matches. Leave empty to always show.</T>
-            </Typography>
+            </Text>
             <DefaultFilterSetting contentType={contentType} value={placement.condition?.filter ?? ''} onChange={onChange} contextFields />
         </Box>
     );

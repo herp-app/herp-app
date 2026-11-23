@@ -1,10 +1,26 @@
 import type { ComponentProps, ReactNode, UIEvent } from "react";
+import { Alert } from "herp-ui";
 import type { IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IFilter, IListResponse } from "herp-types";
 import type { CellState, DirectState, ICellSource, IMatrixRow, IRegisteredPermission, IRolePermission, IVisibleGroup, IVisibleRow, RowSort } from "./permissionMatrix";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    Alert, Box, Chip, FormControlLabel, IconButton, InputAdornment, MenuItem, Stack, Switch,
-    Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup,
+    Box,
+    Chip,
+    FormControlLabel,
+    IconButton,
+    InputAdornment,
+    MenuItem,
+    Stack,
+    Switch,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -355,7 +371,7 @@ export default function FieldPermissionMatrix(props: Props) {
                         {columnFaces.map((column) =>
                             <TableCell key={column.action} align="center" padding="checkbox">
                                 <Stack alignItems="center" spacing={0}>
-                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>{t(actionLabel(column.action))}</Typography>
+                                    <Typography variant="caption" sx={{ fontWeight: 500 }}>{t(actionLabel(column.action))}</Typography>
                                     <MatrixToggle
                                         face={column.face}
                                         disabled={disabled || !column.enabled}
@@ -492,7 +508,7 @@ const GroupLine = memo(function GroupLine(props: {
     return <TableRow
         hover
         onClick={() => onToggle(line.group.key)}
-        sx={{ cursor: "pointer", "& td": { bgcolor: "action.hover", fontWeight: 600 } }}
+        sx={{ cursor: "pointer", "& td": { bgcolor: "action.hover", fontWeight: 500 } }}
     >
         <TableCell colSpan={columnCount + 2}>
             <Stack direction="row" alignItems="center" spacing={1}>

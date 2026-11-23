@@ -40,6 +40,7 @@
     --herp-size-progress-circle: 40px;
     --herp-size-chip: 24px;
     --herp-size-row: 32px;
+    --herp-size-label-column-max: 240px;
     --herp-size-fact-min-width: 120px;
     --herp-size-rail-collapsed: 48px;
     --herp-size-hairline: 1px;
@@ -94,6 +95,7 @@
     --herp-color-on-secondary: #ffffff;
     --herp-color-surface: #ffffff;
     --herp-color-surface-paper: #f6f9fb;
+    --herp-color-surface-raised: #ffffff;
     --herp-color-bar: #b0bec5;
     --herp-color-on-bar: rgba(0, 0, 0, 0.87);
     --herp-color-text: rgba(0, 0, 0, 0.87);
@@ -185,6 +187,7 @@
     --herp-color-on-secondary: #ffffff;
     --herp-color-surface: #1c1b22;
     --herp-color-surface-paper: #24232b;
+    --herp-color-surface-raised: #2e2d36;
     --herp-color-bar: #263238;
     --herp-color-on-bar: #ffffff;
     --herp-color-text: rgba(255, 255, 255, 0.9);

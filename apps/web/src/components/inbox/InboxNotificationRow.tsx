@@ -5,8 +5,9 @@ import useNotificationContent from "../notifications/useNotificationContent";
 import styles from "./InboxButton.module.css";
 
 /**
- * @file One notification in the inbox's "Updates": an icon, the title (weight 500 while unread), the
- * excerpt and the time, a blue dot while unread and a delete button on hover. A click opens its source
+ * @file One notification in the inbox's "Updates": an icon in a circle tinted by the severity (info
+ * neutral, success green, warning amber, error red; also beside an own icon or a mention, and named
+ * for screen readers except info), the title (weight 500 while unread), the excerpt and the time, a blue dot while unread and a delete button on hover. A click opens its source
  * content (and closes the panel) or runs its own click handler; with open actions the row is not
  * clickable and shows the actions as buttons instead.
  */
@@ -28,6 +29,13 @@ function notificationIcon(notification: INotificationInstance): string {
     return SEVERITY_ICONS[notification.severity ?? "info"];
 }
 
+/** Accessible name of a severity worth announcing; info is the plain update and stays unnamed. */
+const SEVERITY_NAMES: Partial<Record<NonNullable<INotificationInstance["severity"]>, string>> = {
+    success: "Success",
+    warning: "Warning",
+    error: "Error",
+};
+
 type Props = {
     notification: INotificationInstance;
     /** Called after the row navigated to its source, so the panel can close. */
@@ -40,6 +48,8 @@ export default function InboxNotificationRow({ notification, onNavigate }: Props
     const { unread, titleReplace, excerpt, dateLabel, hasSource, close, deleteSelf, markReadNow, openSource } =
         useNotificationContent(notification);
     const showActions = !!actions && !closed;
+    const severity = notification.severity ?? "info";
+    const severityName = SEVERITY_NAMES[severity];
 
     const handleClick = () => {
         if (onClick) {
@@ -55,7 +65,11 @@ export default function InboxNotificationRow({ notification, onNavigate }: Props
     };
 
     const content = <>
-        <ListItemIcon><Icon name={notificationIcon(notification)} size="md" /></ListItemIcon>
+        <ListItemIcon>
+            <span className={styles.severity} data-severity={severity}>
+                <Icon name={notificationIcon(notification)} size="md" label={severityName ? t(severityName) : undefined} />
+            </span>
+        </ListItemIcon>
         <span className={styles.noteBody}>
             <ListItemText
                 primary={<span className={unread ? styles.strong : undefined}>

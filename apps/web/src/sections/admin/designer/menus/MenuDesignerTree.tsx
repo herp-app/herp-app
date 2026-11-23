@@ -1,6 +1,7 @@
 import type { IMenu } from 'herp-types';
+import { Text } from "herp-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, List, Typography } from '@mui/material';
+import { Box, List } from '@mui/material';
 import {
     SortableContext,
     verticalListSortingStrategy,
@@ -125,9 +126,9 @@ export default function MenuDesignerTree({ personaPrimaryMenu }: Props) {
     if (flatMenus.length === 0) {
         return (
             <Box sx={{ p: 3, color: 'text.secondary', textAlign: 'center' }}>
-                <Typography variant="body2">
+                <Text variant="body2">
                     <T>No menu items. Drag a new item from the bottom bar to add one.</T>
-                </Typography>
+                </Text>
             </Box>
         );
     }

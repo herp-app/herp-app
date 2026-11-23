@@ -1,8 +1,9 @@
 import type { IApp, IAppReviewData } from "herp-types";
+import { Alert, Button } from "herp-ui";
 import { useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Box, Button, Stack } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import UpgradeIcon from "@mui/icons-material/Upgrade";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";
