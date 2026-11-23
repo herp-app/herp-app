@@ -34,7 +34,8 @@ export const FIELD_TYPES = [
 
 /**
  * Shared schema factory for `ILayoutSlotElement` — the Block-shape discriminated
- * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline`).
+ * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline` / `badge` / `message` /
+ * `versions` / `usages` / `workflowActions`).
  *
  * Three call sites need the same shape:
  *   1. LayoutSystemConfigurations — the top-level `layouts[].slots[].element`
@@ -209,6 +210,19 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
             usages: {
                 type: "field", fieldType: "document", bundle: B, optional: true,
                 name: "elementUsages", label: "Used in",
+                fields: {
+                    title: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "title", label: "Title",
+                    } as IFieldString,
+                },
+            } as IFieldDocument,
+            // The workflows a person can start for the rendered record (the menu triggers of its
+            // entity). Only an optional heading yet (a document needs a field); filters by group,
+            // label or category come here.
+            workflowActions: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementWorkflowActions", label: "Workflow actions",
                 fields: {
                     title: {
                         type: "field", fieldType: "string", bundle: B, optional: true,

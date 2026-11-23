@@ -31,7 +31,8 @@ import HerpId from "../utils/idProvider/IdProvider.js";
  * their service, read back and rebuilt unchanged; cleared keys are deleted from the yml, a cleared
  * value and an absent key are the same state, and configs without the new keys are written
  * byte for byte as before. The field design is gone: a display keeps it neither as host default nor
- * on a placement. Every written placement carries its stable id (`Item.<24 hex>`).
+ * on a placement. Every written placement carries its stable id (`Item.<24 hex>`). A workflow
+ * actions element without any setting survives the round trip as an empty object.
  */
 
 const BUNDLE_NAME = "myBundle";
@@ -208,6 +209,22 @@ describe("Detail-page config round trip", () => {
             expect(withoutSlotIds(written.layouts)).toEqual(fixture.layouts);
             expect(slotIdsOf(written.layouts).every((id) => /^Item\.[0-9a-f]{24}$/.test(id))).toBe(true);
             expect(new DisplaySchema().build(written as unknown as IDisplay).cloneValues()).toEqual(created.cloneValues());
+            expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
+        });
+
+        it("keeps a workflow actions element without any setting", async () => {
+            const withActions = [{
+                layout: new HerpId("Layout").toString(),
+                slots: [{ slotId: "actions", element: { workflowActions: {} } }],
+            } as unknown as ILayoutConfiguration];
+            const created = await DisplayService.getInstance().createDisplay(display("actionsDisplay", { layouts: withActions }));
+
+            const written = readYaml(configPath("displays", "actionsDisplay", "display"));
+            const slots = (written.layouts as WrittenLayouts)[0].slots ?? [];
+            expect(slots).toHaveLength(1);
+            expect(slots[0].element).toEqual({ workflowActions: {} });
+            const rebuilt = new DisplaySchema().build(written as unknown as IDisplay).cloneValues();
+            expect(rebuilt.layouts).toEqual(created.cloneValues().layouts);
             expect(await adapter.changeKind("ensureDisplay", lastParams())).toBe("unchanged");
         });
 
