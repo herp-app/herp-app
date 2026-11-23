@@ -200,18 +200,23 @@ function firstEntry(item: RenderItem): ITimelineEntry | undefined {
 /** Consecutive items of one month as a group, headed by the month in the browser's locale. */
 export function monthGroups(items: RenderItem[]): Array<{ key: string; label: string; items: RenderItem[] }> {
     const groups: Array<{ key: string; label: string; items: RenderItem[] }> = [];
+    // The month of the group that is open. The group's key also carries its position (a month may
+    // come twice in an unsorted feed), so the month is compared on its own: compared with the key,
+    // no entry ever joined a group and every entry got its own month heading.
+    let openMonth: string | undefined;
     for (const item of items) {
         const ts = firstEntry(item)?.ts;
         const date = ts ? new Date(ts) : undefined;
         const valid = date && !Number.isNaN(date.getTime());
-        const key = valid ? `${date.getFullYear()}-${date.getMonth()}` : "unknown";
+        const month = valid ? `${date.getFullYear()}-${date.getMonth()}` : "unknown";
         const last = groups[groups.length - 1];
-        if (last && last.key === key) {
+        if (last && openMonth === month) {
             last.items.push(item);
             continue;
         }
         const label = valid ? date.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
-        groups.push({ key: `${key}:${groups.length}`, label, items: [item] });
+        groups.push({ key: `${month}:${groups.length}`, label, items: [item] });
+        openMonth = month;
     }
     return groups;
 }
