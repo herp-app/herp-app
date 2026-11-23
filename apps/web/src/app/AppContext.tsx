@@ -4,7 +4,8 @@ import { atom } from 'jotai';
 import _ from "lodash";
 
 /**
- * @file Global app UI atoms (ui mode, persona, palette, menus, widths, timeline order, show-empty
+ * @file Global app UI atoms (ui mode, persona, palette, menus, widths, the sidebar rails' collapsed
+ * state and open section, timeline order, show-empty
  * fields, widgets, tenant) seeded from and persisted to localStorage, with their action atoms and the
  * reset of all persisted UI state; plus the unpersisted device kind (phone app or desktop) the
  * mobile entry sets.
@@ -25,6 +26,7 @@ const defaults: IUiState = {
         menuWidth: 300,
         sidebarRightWidth: {},
         sidebarRailCollapsed: {},
+        sidebarRailOpenSection: {},
         // Newest first, the comment box on top, as on the boards (designer, 2026-11-17).
         timelineReadingOrder: "newest-first",
         showEmptyFields: false,
@@ -62,6 +64,11 @@ sidebarRightWidthAtom.debugLabel = 'App:sidebarRightWidth';
 /** The sidebar rails a person collapsed to their strip, by layout hid (see `LayoutSidebarRail`). */
 export const sidebarRailCollapsedAtom = atom<{ [layoutHid: string]: boolean }>(initial.ui.sidebarRailCollapsed);
 sidebarRailCollapsedAtom.debugLabel = 'App:sidebarRailCollapsed';
+
+/** The section a person opened last in a sidebar rail, by layout hid; `null` = every section closed
+ *  (see `SidebarRailFrame`). A rail without an entry opens its first section. */
+export const sidebarRailOpenSectionAtom = atom<{ [layoutHid: string]: string | null }>(initial.ui.sidebarRailOpenSection);
+sidebarRailOpenSectionAtom.debugLabel = 'App:sidebarRailOpenSection';
 
 export const widgetsAtom = atom<{ [key: string]: unknown }>(initial.widgets);
 widgetsAtom.debugLabel = 'App:widgets';
@@ -108,6 +115,7 @@ const persistAtom = atom(null, (get) => {
             menuWidth: get(menuUiAtom).menuWidth,
             sidebarRightWidth: get(sidebarRightWidthAtom),
             sidebarRailCollapsed: get(sidebarRailCollapsedAtom),
+            sidebarRailOpenSection: get(sidebarRailOpenSectionAtom),
             timelineReadingOrder: get(timelineOrderAtom),
             showEmptyFields: get(showEmptyFieldsAtom),
         },
@@ -156,6 +164,12 @@ export const setSidebarRailCollapsedAtom = atom(null, (get, set, payload: { key:
 });
 setSidebarRailCollapsedAtom.debugLabel = 'App:setSidebarRailCollapsed';
 
+export const setSidebarRailOpenSectionAtom = atom(null, (get, set, payload: { key: string; section: string | null }) => {
+    set(sidebarRailOpenSectionAtom, { ...get(sidebarRailOpenSectionAtom), [payload.key]: payload.section });
+    set(persistAtom);
+});
+setSidebarRailOpenSectionAtom.debugLabel = 'App:setSidebarRailOpenSection';
+
 export const setTimelineOrderAtom = atom(null, (_get, set, order: TimelineOrder) => {
     set(timelineOrderAtom, order);
     set(persistAtom);
@@ -185,6 +199,7 @@ export const resetUiStateAtom = atom(null, (_get, set) => {
     set(menuUiAtom, { menuMode: defaults.ui.menuMode, menuWidth: defaults.ui.menuWidth });
     set(sidebarRightWidthAtom, { ...defaults.ui.sidebarRightWidth });
     set(sidebarRailCollapsedAtom, { ...defaults.ui.sidebarRailCollapsed });
+    set(sidebarRailOpenSectionAtom, { ...defaults.ui.sidebarRailOpenSection });
     set(timelineOrderAtom, defaults.ui.timelineReadingOrder);
     set(showEmptyFieldsAtom, defaults.ui.showEmptyFields);
     set(widgetsAtom, { ...defaults.widgets });

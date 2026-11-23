@@ -24,7 +24,7 @@ import { LayoutSlotStateContext } from './LayoutSlotState';
 import { LayoutPageAreaScope, pageAreaPlacement } from './LayoutPageArea';
 import LayoutSidebarRail from './LayoutSidebarRail';
 import { LayoutEmptyContent } from './LayoutEmptyContent';
-import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
+import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets, type RailPage } from '../../ui/section/PageAreaTargetContext';
 import type { PageAreaPlacement } from '../filter/contextFilterFields';
 
 /**
@@ -43,7 +43,9 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * The page areas at the layout's root level go to the page-area targets of the page host above;
  * every layout below (nested, embedded) gets none, so its page areas render inline. The same host
  * offers the place of the layout's sidebar rail (`sidebarRail`, enabled): the rail renders there,
- * its sections showing the placements mapped to their slot ids; a layout below has no rail. The placement
+ * its sections showing the placements mapped to their slot ids; a layout below has no rail. A host
+ * that shows no page of its own (`railPage`, the form of a chosen kanban card) gets the page (the
+ * root region, or the plain fields without a layout) as the rail's first section. The placement
  * conditions of the slots inside a page area are evaluated with that page area's placement as the
  * `ctx_pageArea` pseudo field (`placed` / `inline`), like the structural nodes of its region; every
  * other placement without it.
@@ -344,12 +346,14 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     const pageTargets = usePageAreaTargets();
     const layoutRoot = config?.layout?.root;
     const pageAreaSlots = useMemo(() => pageAreaSlotPlacements(layoutRoot, pageTargets), [layoutRoot, pageTargets]);
+    // A host without a page of its own (the form of a kanban card): the page is the rail's first section.
+    const railPage = pageTargets?.sidebarRail !== undefined ? pageTargets.railPage : undefined;
 
     if (!configuration || configuration.length === 0 || !config) {
         const shown = hidingEmpty
             ? elements.filter((el) => !el.empty)
             : elements;
-        return <PageAreaTargetProvider value={null}>
+        const fields = <>
             <HtmlComment text="LAYOUT: no-configuration (raw elements)" />
             {/* The fields stack; the list draws the lines between their rows. */}
             <FieldRowList>
@@ -357,6 +361,11 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
                     <React.Fragment key={el.key}>{el.component}</React.Fragment>
                 ))}
             </FieldRowList>
+        </>;
+        return <PageAreaTargetProvider value={null}>
+            {railPage
+                ? <LayoutRailPage railPage={railPage} target={pageTargets?.sidebarRail ?? null} disabled={pageTargets?.disabled}>{fields}</LayoutRailPage>
+                : fields}
         </PageAreaTargetProvider>;
     }
 
@@ -373,24 +382,50 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
         }
     }
 
+    const page = <LayoutRegion region={root} slotMap={slotMap} root />;
+
     return <PageAreaTargetProvider value={null}>
         <LayoutPageAreaScope value={pageTargets}>
             <LayoutVisibilityProvider value={visibility}>
                 <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty }}>
                     <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
-                    <LayoutRegion region={root} slotMap={slotMap} root />
-                    {sidebarRail?.enabled === true && pageTargets?.sidebarRail !== undefined && (
+                    {!railPage && page}
+                    {(sidebarRail?.enabled === true || railPage) && pageTargets?.sidebarRail !== undefined && (
                         <LayoutSidebarRail
                             layoutHid={getHid(config.layout._hid)}
-                            sidebarRail={sidebarRail}
+                            sidebarRail={sidebarRail?.enabled === true ? sidebarRail : undefined}
                             slots={config.slots}
                             slotMap={slotMap}
                             target={pageTargets.sidebarRail}
                             disabled={pageTargets.disabled}
+                            pageSection={railPage ? { title: railPage.title, icon: railPage.icon, header: railPage.header, action: railPage.action, children: page } : undefined}
                         />
                     )}
                 </LayoutSlotStateContext.Provider>
             </LayoutVisibilityProvider>
         </LayoutPageAreaScope>
     </PageAreaTargetProvider>;
+}
+
+const NO_SLOTS: ReadonlyArray<ILayoutSlotMapping> = [];
+const NO_SLOT_MAP = new Map<string, React.ReactNode>();
+
+/**
+ * The fields of a host without a layout as the page section of the rail (`railPage`): for the
+ * layout dispatcher above and for a form's field layer, which stacks its fields without a layout.
+ */
+export function LayoutRailPage({ railPage, target, disabled, children }: {
+    railPage: RailPage;
+    target: HTMLElement | null;
+    disabled?: boolean;
+    children: React.ReactNode;
+}): React.ReactElement {
+    return <LayoutSidebarRail
+        layoutHid={railPage.storageKey}
+        slots={NO_SLOTS}
+        slotMap={NO_SLOT_MAP}
+        target={target}
+        disabled={disabled}
+        pageSection={{ title: railPage.title, icon: railPage.icon, header: railPage.header, action: railPage.action, children }}
+    />;
 }

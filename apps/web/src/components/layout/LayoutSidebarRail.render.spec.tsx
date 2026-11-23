@@ -2,6 +2,8 @@ import type { ILayoutConfiguration, ILayoutSidebarRail, ILayoutSlotMapping, Layo
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '../../../test/util/test-utils';
+import { getDefaultStore } from 'jotai';
+import { resetUiStateAtom } from '../../app/AppContext';
 import Layout, { type ILayoutHostElement } from './Layout';
 import { clampSidebarRailWidth, maxSidebarRailWidth } from './LayoutSidebarRail';
 import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
@@ -14,7 +16,9 @@ import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/P
  * renders nothing; one section is open at a time, but a section with fields stays mounted (hidden)
  * while closed or collapsed, so its fields stay registered; collapsing shows the strip and is
  * remembered per layout; the host's disabled state reaches the sections; a nested layout has no
- * rail. Plus the width limits.
+ * rail. The section a person opened is remembered per layout. A host that shows no page of its own
+ * (the form of a kanban card) gets the page as the rail's first section, also for a layout without a
+ * rail and for a form without a layout. Plus the width limits.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -59,10 +63,10 @@ const RAIL: ILayoutSidebarRail = {
 const TIMELINE_SLOT: ILayoutSlotMapping = { slotId: 'timeline', element: { timeline: { timelineReference: TIMELINE_HID } } };
 const NOTE_SLOT: ILayoutSlotMapping = { slotId: 'notes', element: { field: { fieldReference: NOTE_HID } } };
 
-function layoutOf(sidebarRail: ILayoutSidebarRail | undefined, slots: ILayoutSlotMapping[] = [TIMELINE_SLOT, NOTE_SLOT]): LayoutField {
+function layoutOf(sidebarRail: ILayoutSidebarRail | undefined, slots: ILayoutSlotMapping[] = [TIMELINE_SLOT, NOTE_SLOT], hid = LAYOUT_HID): LayoutField {
     return [{
         layout: {
-            _hid: LAYOUT_HID, type: 'layout', bundle: '', name: 'l', label: 'l',
+            _hid: hid, type: 'layout', bundle: '', name: 'l', label: 'l',
             root: { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] },
             ...(sidebarRail ? { sidebarRail } : {}),
         },
@@ -82,6 +86,8 @@ beforeEach(() => {
     state.count = 3;
     state.info = { updatedAt: new Date() };
     localStorage.clear();
+    // The remembered rail state lives in app atoms: every spec starts without any.
+    getDefaultStore().set(resetUiStateAtom);
     place = document.createElement('div');
     document.body.appendChild(place);
 });
@@ -184,6 +190,118 @@ describe('LayoutSidebarRail', () => {
     it('disables the controls of its sections together with the host', () => {
         renderLayout(layoutOf(RAIL, [NOTE_SLOT]), { sidebarRail: place, disabled: true });
         expect(screen.getByTestId('note')).toBeDisabled();
+    });
+});
+
+describe('LayoutSidebarRail open section', () => {
+    const OTHER_LAYOUT_HID = 'Layout.6a1f00000000000000000060';
+
+    it('remembers the section a person opened, per layout', () => {
+        const first = renderLayout(layoutOf(RAIL));
+        act(() => { fireEvent.click(screen.getByText('Notes')); });
+        first.unmount();
+
+        const again = renderLayout(layoutOf(RAIL));
+        expect(screen.getByTestId('note').closest('[hidden]')).toBeNull();
+        expect(screen.queryByTestId('timeline')).toBeNull();
+        const stored = JSON.parse(localStorage.getItem('ui') ?? '{}') as { ui?: { sidebarRailOpenSection?: Record<string, string | null> } };
+        expect(stored.ui?.sidebarRailOpenSection?.[LAYOUT_HID]).toBe('notes');
+        again.unmount();
+
+        // Another layout still opens its first section.
+        renderLayout(layoutOf(RAIL, undefined, OTHER_LAYOUT_HID));
+        expect(place).toContainElement(screen.getByTestId('timeline'));
+    });
+
+    it('remembers that a person closed every section', () => {
+        const first = renderLayout(layoutOf(RAIL));
+        act(() => { fireEvent.click(screen.getByText('Activity')); });
+        expect(screen.queryByTestId('timeline')).toBeNull();
+        first.unmount();
+        renderLayout(layoutOf(RAIL));
+        expect(screen.queryByTestId('timeline')).toBeNull();
+        expect(screen.getByTestId('note').closest('[hidden]')).not.toBeNull();
+    });
+
+    it('opens the first section while the remembered one is not there, and the remembered one again once it is back', () => {
+        const first = renderLayout(layoutOf(RAIL));
+        act(() => { fireEvent.click(screen.getByText('Notes')); });
+        first.unmount();
+        // The notes section has no placement here: the first section opens.
+        const without = renderLayout(layoutOf(RAIL, [TIMELINE_SLOT]));
+        expect(place).toContainElement(screen.getByTestId('timeline'));
+        without.unmount();
+        renderLayout(layoutOf(RAIL));
+        expect(screen.getByTestId('note').closest('[hidden]')).toBeNull();
+    });
+});
+
+describe('LayoutSidebarRail with the page as its first section', () => {
+    const PAGE = { storageKey: 'Form.6a1f00000000000000000070', title: 'Edit', icon: 'edit', header: <span data-testid="pageHeader">saved</span> };
+    const railPage = (): PageAreaTargets => ({ sidebarRail: place, railPage: PAGE });
+    /** The titles of the rail's sections, in order (a heading also holds its icon names and its count). */
+    const sectionTitles = () => Array.from(place.querySelectorAll('h3'))
+        .map((heading) => ['Edit', 'Activity', 'Notes', 'Unused'].find((title) => heading.textContent?.includes(title)));
+
+    it('shows the page in the rail as the first, open section with the host header on top; nothing stays inline', () => {
+        renderLayout(layoutOf(RAIL), railPage());
+        expect(place).toContainElement(screen.getByTestId('main'));
+        expect(screen.getByTestId('host')).not.toContainElement(screen.getByTestId('main'));
+        expect(screen.getByTestId('main').closest('[hidden]')).toBeNull();
+        expect(place).toContainElement(screen.getByTestId('pageHeader'));
+        expect(sectionTitles()).toEqual(['Edit', 'Activity', 'Notes']);
+        // The layout's own sections are closed: the timeline is not loaded.
+        expect(screen.queryByTestId('timeline')).toBeNull();
+    });
+
+    it("puts the host's action in the header of the page's section, beside its title", () => {
+        renderLayout(layoutOf(RAIL), { sidebarRail: place, railPage: { ...PAGE, action: <button type="button" data-testid="pageAction">more</button> } });
+        const action = screen.getByTestId('pageAction');
+        const headings = Array.from(place.querySelectorAll('h3'));
+        expect(headings[0]).toContainElement(action);
+        expect(action.parentElement?.closest('button')).toBeNull();
+        // The other sections have none.
+        expect(headings[1].querySelectorAll('button')).toHaveLength(1);
+    });
+
+    it('keeps the page mounted while another section is open', () => {
+        renderLayout(layoutOf(RAIL), railPage());
+        const main = screen.getByTestId('main');
+        act(() => { fireEvent.click(screen.getByText('Activity')); });
+        expect(place).toContainElement(screen.getByTestId('timeline'));
+        expect(screen.getByTestId('main')).toBe(main);
+        expect(main.closest('[hidden]')).not.toBeNull();
+    });
+
+    it('shows the page as the only section of a layout without a rail or with its rail switched off', () => {
+        const none = renderLayout(layoutOf(undefined), railPage());
+        expect(place).toContainElement(screen.getByTestId('main'));
+        expect(sectionTitles()).toEqual(['Edit']);
+        none.unmount();
+        renderLayout(layoutOf({ ...RAIL, enabled: false }), railPage());
+        expect(place).toContainElement(screen.getByTestId('main'));
+        expect(sectionTitles()).toEqual(['Edit']);
+    });
+
+    it('shows the fields of a host without a layout as the page section', () => {
+        renderLayout([], railPage());
+        expect(place).toContainElement(screen.getByTestId('main'));
+        expect(place).toContainElement(screen.getByTestId('pageHeader'));
+        expect(sectionTitles()).toEqual(['Edit']);
+    });
+
+    it('renders the page inline as before while the host offers no rail place', () => {
+        renderLayout(layoutOf(RAIL), { railPage: PAGE });
+        expect(screen.getByTestId('host')).toContainElement(screen.getByTestId('main'));
+        expect(place).toBeEmptyDOMElement();
+    });
+
+    it('remembers the open section under the layout, as on a page', () => {
+        const first = renderLayout(layoutOf(RAIL), railPage());
+        act(() => { fireEvent.click(screen.getByText('Activity')); });
+        first.unmount();
+        renderLayout(layoutOf(RAIL), railPage());
+        expect(place).toContainElement(screen.getByTestId('timeline'));
     });
 });
 

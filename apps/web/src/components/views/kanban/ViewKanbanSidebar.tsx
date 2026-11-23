@@ -1,26 +1,35 @@
 import type { FormActionRef } from "../../forms/FormAction";
-import { Alert } from "herp-ui";
+import { Alert, Skeleton } from "herp-ui";
 import type { FieldPath, IEntity, IForm, IValues } from "herp-types";
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import axios from "axios";
 import Config from "../../../Config";
-import { Box, Grid, Skeleton } from "@mui/material";
 import Form from "../../forms/Form";
 import { useAtomValue } from "jotai";
 import { viewConfigAtom } from "../ViewContext";
-import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
+import ViewKanbanItemActions from "./ViewKanbanItemActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
 import useContentById, { isNotFoundError } from "../../../utils/useContentById";
-import T from "../../translation/Translation";
+import T, { useT } from "../../translation/Translation";
 import useBundleDirectory from "../../../utils/useBundleDirectory";
 import { contentPathOf } from "../../../utils/bundleDirectory";
 import { DataContextProvider } from "../../../app/dataContext/DataContext";
+import { PageAreaTargetProvider, type PageAreaTargets } from "../../../ui/section/PageAreaTargetContext";
+import { SIDEBAR_RAIL_PAGE_SECTION, SidebarRailFrame } from "../../layout/LayoutSidebarRail";
+import { kanbanRailKey } from "./kanbanRail";
+import styles from "./ViewKanban.module.css";
 
 /**
- * @file The sidebar of a kanban card: the record in the view's form, saved a moment after each
- * change. It saves under the bundle name of the entity (`contentPathOf`), so the form shows once
- * that name is known.
+ * @file The chosen card of a kanban view in the view's sidebar rail: the record in the view's form,
+ * saved a moment after each change. The form has no page of its own here. It gets the rail place and
+ * asks for its page as the rail's first section "Edit" (`railPage`), with the save status above it
+ * and the card's actions as a ⋮ menu beside the section's title; the sections of the form layout's own rail (e.g. the activity) follow,
+ * rendered by the layout. Nothing of the form shows at the place it is mounted (beside the board).
+ * While the record loads, and when it cannot be loaded, the rail is there
+ * with the section "Edit" alone. It saves under the bundle name of the entity (`contentPathOf`), so
+ * the form shows once that name is known.
  */
 
 /** The answer of the api to a value the schema refuses. */
@@ -31,10 +40,13 @@ type Props = {
     entity: IEntity;
     handleClose?: () => void;
     contentId: string;
+    /** The place of the rail right of the board; `null` while it is not attached. */
+    railTarget: HTMLElement | null;
 }
 
 export default function ViewKanbanSidebar (props: Props) {
-    const { form: configuration , contentId, entity} = props;
+    const { form: configuration , contentId, entity, railTarget } = props;
+    const t = useT();
     const actionRef = useRef<FormActionRef>(null);
     const [saveStatus, setSaveStatus] = useState<"unsaved" | "saving" | "saved">("saved");
     const changeTimeout = useRef<ReturnType<typeof setTimeout>>();
@@ -49,98 +61,118 @@ export default function ViewKanbanSidebar (props: Props) {
         if (changeTimeout.current) clearTimeout(changeTimeout.current);
     }, []);
 
-    return <>
+    // The rail is remembered under the form's layout, as the rail of a page is.
+    const railKey = kanbanRailKey(configuration);
+    const itemActions = viewConfiguration.viewType.kanban?.itemActions;
+    // What the form's layout gets as its page host: the rail place, and the page as the rail's first
+    // section with the save status above it and the card's actions as a menu beside its title.
+    const targets = useMemo<PageAreaTargets>(() => ({
+        sidebarRail: railTarget,
+        railPage: {
+            storageKey: railKey,
+            title: t("Edit"),
+            icon: "edit",
+            header: <div className={styles.railHeader}>
+                <AutoSaveStatus
+                    status={saveStatus === "unsaved" ? "changed" : saveStatus === "saved" ? "unchanged" : "saving"}
+                />
+            </div>,
+            // The card's actions: the same ⋮ menu the card has, beside the section's title.
+            action: loadedValues && itemActions && itemActions.length > 0
+                ? <ViewKanbanItemActions actions={itemActions} item={loadedValues} size="small" />
+                : undefined,
+        },
+    }), [railTarget, railKey, t, saveStatus, loadedValues, itemActions]);
 
-        {/* RECORD MISSING / NOT LOADABLE */}
-        {loadError && <Alert severity="warning" variant="outlined">
-            <T>{isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded."}</T>
-        </Alert>}
+    /** The rail with the section "Edit" alone, for the time there is no form to render it. */
+    const railWith = (content: ReactNode) => <SidebarRailFrame
+        storageKey={railKey}
+        target={railTarget}
+        sections={[{ id: SIDEBAR_RAIL_PAGE_SECTION, title: t("Edit"), icon: "edit", children: content }]}
+    />;
 
-        {/* LOADING FORM SCREEN */}
-        {(!loadedValues || !contentPath) && !loadError && <Grid container spacing={3}>
-            {Array.from(Array(10).keys()).map(item => <Grid key={item} item xs={12}>
-                <Skeleton variant="rectangular" width="100%" height={50} />
-            </Grid>
-            )}
-        </Grid>}
+    // RECORD MISSING / NOT LOADABLE
+    if (loadError) {
+        return railWith(<div className={styles.notice}>
+            <Alert severity="warning" variant="outlined">
+                <T>{isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded."}</T>
+            </Alert>
+        </div>);
+    }
 
+    // LOADING
+    if (!loadedValues || !contentPath) {
+        return railWith(<div className={styles.loading}>
+            {Array.from(Array(8).keys()).map((row) => <Skeleton key={row} variant="rectangular" height={48} />)}
+        </div>);
+    }
 
-        {/* DISPLAY FORM */}
-        {/* The sidebar is mounted tab-independently by the view, so it carries no
-            contentId from the tab. Publish the selected row's contentId into its
-            own context layer so context-aware layout elements (e.g. a Timeline)
-            resolve the selected record — the form fields read values by prop. */}
-        {loadedValues && contentPath && <DataContextProvider
-                contextName="view-sidebar"
-                initialData={{ contentId: { values: { _hid: "", contentId }, schema: {} } }}
-            ><>
-                    <Box
-                        sx={{
-                            display: "flex",
-                            justifyContent: "flex-end",
-                        }}
-                    >
-                        <Box flexGrow={1}>
-                            <AutoSaveStatus
-                                status={saveStatus === "unsaved" ? "changed" : saveStatus === "saved" ? "unchanged" : "saving"}
-                            />
-                        </Box>
-                        <ViewKanbanSidebarActions
-                            actions={viewConfiguration.viewType.kanban ? viewConfiguration.viewType.kanban.itemActions : []} 
-                            item={loadedValues} 
-                        />
-                    </Box>
-                    <Form
-                        appliesOnChange
-                        hid={configuration._hid}
-                        name={configuration.name}
-                        schema={entity.fields}
-                        layouts={configuration.layouts}
-                        actionRef={actionRef}
-                        values={loadedValues}
-                        onChange={(values) => {
-                            setSaveStatus("unsaved");
-                            if (changeTimeout.current) clearTimeout(changeTimeout.current);
-                            changeTimeout.current = setTimeout(() => {
-                                if (actionRef.current)  actionRef.current.saved()
-                            }, 1200);
-                        }}
-                        onSubmit={async (values, dispatch) => {
-                            const valuesToSend: Partial<IValues> = {
-                                ...values,
-                            };
-                            delete valuesToSend._hid;
+    // DISPLAY FORM
+    // The sidebar is mounted tab-independently by the view, so it carries no contentId from the tab.
+    // Publish the selected row's contentId into its own context layer so context-aware layout
+    // elements (e.g. a Timeline in the rail) resolve the selected record — the form fields read
+    // values by prop.
+    return <DataContextProvider
+        contextName="view-sidebar"
+        initialData={{ contentId: { values: { _hid: "", contentId }, schema: {} } }}
+    >
+        <PageAreaTargetProvider value={targets}>
+            {/* The form's page renders in the rail. What the form leaves here (its empty box) is
+                hidden, else it sits beside the board and pushes it aside. No save button of the
+                form's own either: the record saves by itself a moment after each change. */}
+            <div hidden>
+                <Form
+                    appliesOnChange
+                    showSaveButton={false}
+                    hid={configuration._hid}
+                    name={configuration.name}
+                    schema={entity.fields}
+                    layouts={configuration.layouts}
+                    actionRef={actionRef}
+                    values={loadedValues}
+                    onChange={(values) => {
+                        setSaveStatus("unsaved");
+                        if (changeTimeout.current) clearTimeout(changeTimeout.current);
+                        changeTimeout.current = setTimeout(() => {
+                            if (actionRef.current)  actionRef.current.saved()
+                        }, 1200);
+                    }}
+                    onSubmit={async (values, dispatch) => {
+                        const valuesToSend: Partial<IValues> = {
+                            ...values,
+                        };
+                        delete valuesToSend._hid;
 
-                            try {
-                                // update content
-                                setSaveStatus("saving");
-                                const result = await axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
-                                if (result.data._hid) {
-                                    setSaveStatus("saved");
-                                }
-                                
-                            } catch (e) {
-                                const answer = (e as { response?: { data?: Partial<ValidationErrorAnswer> } }).response?.data;
-                                if (answer?.name === "ValidationError") {
-                                    const validationError = answer as ValidationErrorAnswer;
-                                    dispatch({
-                                        type: "SHOW_ERROR", 
-                                        fieldPath: validationError.path,
-                                    });
-                                    dispatch({
-                                        type: "SET_ERROR", 
-                                        fieldPath: validationError.path,
-                                        error: validationError.errorText,
-                                    });
-                                    throw e;
-                                }
-
+                        try {
+                            // update content
+                            setSaveStatus("saving");
+                            const result = await axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
+                            if (result.data._hid) {
+                                setSaveStatus("saved");
+                            }
+                            
+                        } catch (e) {
+                            const answer = (e as { response?: { data?: Partial<ValidationErrorAnswer> } }).response?.data;
+                            if (answer?.name === "ValidationError") {
+                                const validationError = answer as ValidationErrorAnswer;
+                                dispatch({
+                                    type: "SHOW_ERROR", 
+                                    fieldPath: validationError.path,
+                                });
+                                dispatch({
+                                    type: "SET_ERROR", 
+                                    fieldPath: validationError.path,
+                                    error: validationError.errorText,
+                                });
                                 throw e;
                             }
 
-                        }}
-                    />
-            </></DataContextProvider>}
+                            throw e;
+                        }
 
-    </>
+                    }}
+                />
+            </div>
+        </PageAreaTargetProvider>
+    </DataContextProvider>;
 }

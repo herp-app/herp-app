@@ -9,7 +9,8 @@ import styles from './PageAreaTargets.module.css';
  * a tab panel (`TabPanelRailProvider`) — the place of the layout's sidebar rail, beside the whole
  * page. The host provides the set to its layout (`PageAreaTargetProvider`). Without a provider
  * (record modal, embedded display, kanban card) a layout renders its page areas inline where they
- * sit in the tree and no sidebar rail.
+ * sit in the tree and no sidebar rail. A host that shows no page of its own but only the rail (the
+ * form of a chosen kanban card) sets `railPage`: the layout's page is then the rail's first section.
  */
 
 /**
@@ -18,11 +19,32 @@ import styles from './PageAreaTargets.module.css';
  * (inactive tab, ref not set yet) — the page area stays mounted, detached from the DOM.
  * `disabled` switches off every control inside the portalled page areas (a record the user may
  * not update), like the host's own disabled fieldset does for the inline content. `sidebarRail` is
- * the place of the layout's sidebar rail, with the same absent / `null` meaning.
+ * the place of the layout's sidebar rail, with the same absent / `null` meaning. `railPage` (only
+ * together with a `sidebarRail` place) moves the page itself into the rail.
  */
 export type PageAreaTargets = Partial<Record<PageAreaKind, HTMLElement | null>> & {
     disabled?: boolean;
     sidebarRail?: HTMLElement | null;
+    railPage?: RailPage;
+};
+
+/**
+ * The page as the first section of the rail, for a host that has no room for a page beside the rail.
+ * The rail then shows also for a layout without a rail of its own, and for a form without a layout.
+ */
+export type RailPage = {
+    /** The key the rail's width, collapsed state and open section are remembered under while the
+     *  host has no layout (with a layout it is the layout's hid, as on a page). */
+    storageKey: string;
+    /** Title of the page's section, already translated (e.g. "Edit"). */
+    title: string;
+    /** Icon of the page's section; default "edit". */
+    icon?: string;
+    /** Shown above the page inside its section (e.g. a save status). */
+    header?: ReactNode;
+    /** One small control in the header of the page's section, beside its title (e.g. a ⋮ menu with
+     *  the record's actions). */
+    action?: ReactNode;
 };
 
 /** Whether the page hosts below sit in a tab panel, where a page offers the place of a sidebar rail. */

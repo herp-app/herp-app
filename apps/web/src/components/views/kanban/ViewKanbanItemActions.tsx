@@ -6,7 +6,8 @@ import { useState } from "react";
 import { EntryActionItem, useDeleteRequest } from "../entryActions";
 
 /**
- * @file The ⋮ menu of an entry's actions on herp-ui (kanban card, list + detail entry, table row): an
+ * @file The ⋮ menu of an entry's actions on herp-ui (kanban card, list + detail entry, table row, and
+ * the chosen kanban card's section in the sidebar rail): an
  * icon button opening a Menu with one item per action (`EntryActionItem`, shared with the entry's
  * right-click menu in entryActions.tsx). Choosing an item closes
  * the menu (so it never stays open behind the delete confirmation), but a workflow item keeps it
@@ -22,11 +23,13 @@ type Props = {
     item: IValues;
     /** "Open in new tab" and "open in split" behind an action that opens a page; default true. */
     openInActions?: boolean;
+    /** Size of the ⋮ button; small in a header (the rail section of a chosen kanban card). */
+    size?: "small" | "medium";
 }
 
 export default function ViewKanbanItemActions(props: Props) {
     const t = useT();
-    const {actions, item, openInActions = true} = props;
+    const {actions, item, openInActions = true, size} = props;
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     // Set when this menu's delete action ran; reset once its confirmation has
     // shown and closed (the record leaves the delete context again).
@@ -45,6 +48,7 @@ export default function ViewKanbanItemActions(props: Props) {
     >
         <Tooltip title={t("Actions")}>
             <IconButton
+                size={size}
                 aria-label={t("Actions")}
                 aria-haspopup="menu"
                 aria-expanded={anchorEl !== null}

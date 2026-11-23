@@ -1,0 +1,47 @@
+/**
+ * @file Layout of the kanban view: the board with its filter bar on the left, scrolling by itself,
+ * and the place of the view's sidebar rail on the right (the rail renders itself into it, see
+ * LayoutSidebarRail). The view fills the padding of its section, as the page of a tab does, so the
+ * rail reaches the edges.
+ */
+
+.root {
+    position: relative;
+    display: flex;
+    height: calc(100% + 2 * var(--herp-space-2));
+    margin: calc(-1 * var(--herp-space-2));
+}
+
+.board {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    padding: var(--herp-space-2);
+    overflow: auto;
+}
+
+.boardBody {
+    position: relative;
+    flex: 1;
+}
+
+/* Above the card's form in its rail section: the save status. */
+.railHeader {
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--herp-space-1);
+}
+
+/* The rows a loading record stands for. */
+.loading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    padding: var(--herp-space-1-5) var(--herp-space-2);
+}
+
+.notice {
+    padding: var(--herp-space-1-5) var(--herp-space-2);
+}

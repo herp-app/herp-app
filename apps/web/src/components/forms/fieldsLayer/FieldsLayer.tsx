@@ -2,17 +2,19 @@ import type { FieldPath, HerpId, ISchema, LayoutField } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
-import Layout from "../../layout/Layout";
+import Layout, { LayoutRailPage } from "../../layout/Layout";
 import { useFormLayouts } from "../formContext/FormContext";
 import Field from "./Field";
-import { PageAreaTargetProvider } from "../../../ui/section/PageAreaTargetContext";
+import { PageAreaTargetProvider, usePageAreaTargets } from "../../../ui/section/PageAreaTargetContext";
 
 /**
  * @file Handles the rendering of one hierarchical layer of form fields: one Field per schema field,
  * laid out by the form's or the widget's layout (or stacked without one) as a form host, so a
  * placement's read widget (`displayWidget`) never replaces its input `widget`. Stacked without a
  * layout, the fields see no page-area targets, like inside a `Layout`: a layout nested in a field
- * never renders into the page header or the page's sidebar rail.
+ * never renders into the page header or the page's sidebar rail. For a host that shows no page of
+ * its own (`railPage`, the form of a kanban card) the stacked fields are the page section of the
+ * host's rail, as the page of a layout would be.
  */
 
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
@@ -71,10 +73,17 @@ export default function FieldsLayer (props: Props) {
     // widget-level layout. Stack fallback if neither is configured.
     const layoutConfiguration = layoutElementId ? widgetLayout : layouts;
 
+    // Only the top layer of a form sees the host's targets, every layer below gets none.
+    const pageTargets = usePageAreaTargets();
+    const railPage = pageTargets?.sidebarRail !== undefined ? pageTargets.railPage : undefined;
+    const stacked = <PageAreaTargetProvider value={null}>{fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}</PageAreaTargetProvider>;
+
     return <Wrapper>
             <>
                 {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} host="form" />}
-                {!layoutConfiguration && <PageAreaTargetProvider value={null}>{fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}</PageAreaTargetProvider>}
+                {!layoutConfiguration && (railPage
+                    ? <LayoutRailPage railPage={railPage} target={pageTargets?.sidebarRail ?? null} disabled={pageTargets?.disabled}>{stacked}</LayoutRailPage>
+                    : stacked)}
             </>
         </Wrapper>
 
