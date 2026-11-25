@@ -1,6 +1,6 @@
 {
   "name": "herp-app-webdav",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Serves herp content as a WebDAV filesystem: mount trees from webdavMount configs, files backed by Assets.",
   "type": "module",
   "main": "build/index.js",

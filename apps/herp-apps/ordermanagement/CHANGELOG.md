@@ -1,5 +1,21 @@
 # herp-app-ordermanagement
 
+## 0.2.7
+
+### Patch Changes
+
+- ced843b: 🐛 herp-connect sends `populateLevel` under the name the API reads. Before, it sent `populateByLevel`, the API dropped it and a read never populated.
+  💶 The ordermanagement price loader reads each record unpopulated and uses it in its stored shape. With populated reads every frozen position looked changed, and the price workflow would start itself again and again.
+- Updated dependencies [9c4d422]
+- Updated dependencies [e1e7186]
+- Updated dependencies [f38cdaf]
+- Updated dependencies [ced843b]
+- Updated dependencies [203d5b2]
+  - herp-types@0.3.0
+  - herp-connect@1.2.3
+  - herp-app@1.3.3
+  - herp-widget@1.1.1
+
 ## 0.2.6
 
 ### Patch Changes

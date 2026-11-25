@@ -9,7 +9,7 @@ bundle: Bundle.6af32105ed2d91df82a48f32
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 1.0.4
+version: 1.0.5
 
 # What the app asks to be allowed to do. Content access and workflow starts happen as the caller,
 # so their own permissions apply.

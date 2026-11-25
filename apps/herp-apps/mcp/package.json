@@ -1,6 +1,6 @@
 {
     "name": "herp-app-mcp",
-    "version": "1.2.5",
+    "version": "1.2.6",
     "description": "Exposes admin-defined AI tasks as MCP tools for LLM clients.",
     "main": "build/index.js",
     "type": "module",
