@@ -10,11 +10,12 @@ import { isHumanUser } from "../../../utils/userTypes";
 
 const AvatarGroupSmall = styled(AvatarGroup)(({theme}) => ({
     "& > div": {
-        width: theme.spacing(3),
-        height: theme.spacing(3),
-        fontSize: theme.spacing(2),
+        // 20px: the height of the label line they sit on (FieldEditedUsersDefault).
+        width: theme.spacing(2.5),
+        height: theme.spacing(2.5),
+        fontSize: theme.spacing(1.5),
         "& > svg" : {
-            fontSize: theme.spacing(2),
+            fontSize: theme.spacing(1.5),
         }
     }
 }))

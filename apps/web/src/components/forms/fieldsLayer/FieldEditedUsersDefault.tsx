@@ -1,6 +1,11 @@
 import type { IFormFieldState } from "herp-types";
-import { Box } from "@mui/material";
 import FieldEditedUsers from "./FieldEditedUsers";
+import styles from "./FieldEditedUsersDefault.module.css";
+
+/**
+ * @file Wraps an input widget and shows who edited the field in this session (FieldEditedUsers) at
+ * its top right, on the label line, inside the field's box, so no clipping container cuts it off.
+ */
 
 type Props = {
     editors?: IFormFieldState["edits"];
@@ -10,11 +15,10 @@ type Props = {
 export default function FieldEditedUsersDefaultWrapper (props: Props) {
     const {editors, children} = props;
 
-    return <Box sx={{position: "relative"}}>
+    return <div className={styles.root}>
         {children}
-        <Box sx={{position: "absolute", right: 10, bottom: -3}}>
+        <div className={styles.editors}>
             <FieldEditedUsers editors={editors} />
-        </Box>
-    </Box>
-
+        </div>
+    </div>;
 }
