@@ -93,6 +93,11 @@ export const herpTokens = {
             hairline: "1px",
             /** Narrowest menu and popover. */
             popupMinWidth: "180px",
+            /** A node on a flow canvas (workflow designer): narrowest and widest before the title wraps. */
+            flowNodeMinWidth: "200px",
+            flowNodeMaxWidth: "280px",
+            /** The icon square of a flow node. */
+            flowNodeIcon: "32px",
             /** Dialog widths (`maxWidth` xs … xl, MUI's breakpoints) and the gap a dialog keeps to the window edge. */
             dialogXs: "444px",
             dialogSm: "600px",

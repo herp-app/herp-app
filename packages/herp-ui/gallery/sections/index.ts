@@ -9,6 +9,7 @@ import { ContextMenuSection } from "./ContextMenuSection";
 import { DatePickerSection } from "./DatePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
+import { FlowNodeSection } from "./FlowNodeSection";
 import { FieldRowListSection } from "./FieldRowListSection";
 import { IconButtonSection } from "./IconButtonSection";
 import { IconSection } from "./IconSection";
@@ -73,6 +74,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "chip", title: "Chip", component: ChipSection },
     { id: "detail-page", title: "Detail page", component: DetailPageSection },
     { id: "field-row-list", title: "FieldRowList", component: FieldRowListSection },
+    { id: "flow-node", title: "FlowNode", component: FlowNodeSection },
     { id: "presence-proposal", title: "Presence (proposal)", component: PresenceProposalSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];

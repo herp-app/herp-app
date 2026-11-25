@@ -142,6 +142,7 @@ packages/herp-ui/
 │       ├── Link/          Link.tsx, Link.module.css
 │       ├── Avatar/, Badge/, Breadcrumbs/, Collapse/, Divider/, List/, Menu/, PageHeader/, Popover/, Skeleton/, Switch/
 │       ├── Chip/, SectionCard/, FieldRow/, FieldRowList/, FactStrip/, SidebarRail/, Activity/   the detail page parts
+│       ├── FlowNode/                     the workflow designer's node face
 │       ├── FieldFrame/    internal: label, control box, helper / error shared by the field components
 │       ├── Select/, Autocomplete/
 │       └── Icon/          Icon.tsx, Icon.module.css
@@ -384,6 +385,7 @@ the sweep starts once all of them are covered.
 | FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own | |
 | FieldRowList | none | **done**: stacks field rows and draws the lines between read-mode rows (none above the first, none in edit mode) | |
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |
+| FlowNode | none | **done (kit)**: workflow canvas node as a card: kind icon square in an accent tint, kind as icon tooltip, title, comment, details; selected, error, dimmed (2026-11-20) | |
 | SidebarRail | Base UI Accordion | **done (kit)**: sections as an accordion (one open), each with icon, title, count, actions; fixed footer; collapsed 48px strip with one icon + count badge per section | |
 | ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
 | DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); time and range open | |

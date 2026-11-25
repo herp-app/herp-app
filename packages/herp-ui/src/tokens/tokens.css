@@ -45,6 +45,9 @@
     --herp-size-rail-collapsed: 48px;
     --herp-size-hairline: 1px;
     --herp-size-popup-min-width: 180px;
+    --herp-size-flow-node-min-width: 200px;
+    --herp-size-flow-node-max-width: 280px;
+    --herp-size-flow-node-icon: 32px;
     --herp-size-dialog-xs: 444px;
     --herp-size-dialog-sm: 600px;
     --herp-size-dialog-md: 900px;
