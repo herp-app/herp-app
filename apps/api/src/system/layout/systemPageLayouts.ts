@@ -15,7 +15,7 @@ import type { ILayout } from "./Layout.js";
  * - `record_row`: a record as a row (a search row, an entry of the activity rail): `title` and
  *   `meta` as lines, optional `details` below.
  * - `record_embedded`: a record inside another page or a dialog (a reference display, a modal):
- *   a key-facts strip (`facts`) and the fields below (`main`).
+ *   its name or number as a line (`title`), a key-facts strip (`facts`) and the fields below (`main`).
  * Only the record page has a sidebar rail; the others always sit inside another page or a dialog,
  * where no rail is offered.
  */
@@ -127,13 +127,14 @@ export const SYSTEM_PAGE_LAYOUTS: ReadonlyArray<ILayout> = [
         bundle: SYSTEM_BUNDLE,
         name: "record_embedded",
         label: "Embedded record",
-        description: "A record inside another page or a dialog: a key-facts strip and the fields below",
+        description: "A record inside another page or a dialog: a title line, a key-facts strip and the fields below",
         template: true,
         root: {
             id: "root",
             layout: "stack",
             gap: "sm",
             elements: [
+                { slot: { id: "title", layout: "inline", gap: "sm" } },
                 {
                     wrapper: {
                         id: "key-facts",

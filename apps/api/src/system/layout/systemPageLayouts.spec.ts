@@ -31,7 +31,7 @@ describe('system page layouts', () => {
         expect(layoutTreeSlotIds(byName('record_simple').root)).toEqual(['header-chips', 'details']);
         expect(layoutTreeSlotIds(byName('record_card').root)).toEqual(['title', 'chips', 'facts', 'footer']);
         expect(layoutTreeSlotIds(byName('record_row').root)).toEqual(['title', 'meta', 'details']);
-        expect(layoutTreeSlotIds(byName('record_embedded').root)).toEqual(['facts', 'main']);
+        expect(layoutTreeSlotIds(byName('record_embedded').root)).toEqual(['title', 'facts', 'main']);
     });
 
     it('give only the record page a sidebar rail, actions before the activity, by the rail rule', () => {
