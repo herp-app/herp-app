@@ -21,6 +21,7 @@ import { PageHeaderSection } from "./PageHeaderSection";
 import { PresenceProposalSection } from "./PresenceProposalSection";
 import { ProgressSection } from "./ProgressSection";
 import { ReferenceProposalSection } from "./ReferenceProposalSection";
+import { RecordWindowProposalSection } from "./RecordWindowProposalSection";
 import { SelectSection } from "./SelectSection";
 import { SwitchSection } from "./SwitchSection";
 import { TableSection } from "./TableSection";
@@ -78,5 +79,6 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "flow-node", title: "FlowNode", component: FlowNodeSection },
     { id: "presence-proposal", title: "Presence (proposal)", component: PresenceProposalSection },
     { id: "reference-proposal", title: "Reference field (proposal)", component: ReferenceProposalSection },
+    { id: "record-window-proposal", title: "Record windows (proposal)", component: RecordWindowProposalSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];
