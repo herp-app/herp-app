@@ -79,8 +79,9 @@ export default function EdgeLine({
             style={{
                 stroke: `url(#gradient-${id})`,
                 // Selected feedback: slightly thicker line (the arrow head
-                // scales along — marker units default to strokeWidth).
-                strokeWidth: selected ? "6px" : "3px",
+                // scales along — marker units default to strokeWidth). 2px
+                // beside the calmer card nodes (designer, 2026-11-20).
+                strokeWidth: selected ? "3px" : "2px",
             }}
         />
     </>

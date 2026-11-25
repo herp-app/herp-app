@@ -1,0 +1,20 @@
+/**
+ * @file Styles of the workflow canvas node: the branch labels beside the output handles (caption,
+ * muted, centred on their handle) and the settings chips, cut short with an ellipsis.
+ */
+
+.branch {
+    position: absolute;
+    left: 100%;
+    margin-left: var(--herp-space-1);
+    transform: translateY(-50%);
+    color: var(--herp-color-text-muted);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.detail {
+    max-width: 100%;
+}
