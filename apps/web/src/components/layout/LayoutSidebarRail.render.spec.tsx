@@ -12,7 +12,8 @@ import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/P
  * @file Render specs of a layout's sidebar rail: it renders only when the layout's rail is enabled
  * and the host offers its place; a section shows the placements mapped to its slot id and is left
  * out without any (and, holding only timelines, without a record); a section of timelines carries
- * their event count; the record's created / updated lines are the footer; a rail with neither
+ * their event count; the record's created / updated lines are the footer; a rail without a section
+ * to show renders nothing (designer, 2026-11-25); a rail with neither
  * renders nothing; one section is open at a time, but a section with fields stays mounted (hidden)
  * while closed or collapsed, so its fields stay registered; collapsing shows the strip and is
  * remembered per layout; the host's disabled state reaches the sections; a nested layout has no
@@ -156,10 +157,10 @@ describe('LayoutSidebarRail', () => {
         expect(screen.queryByTestId('recordInfo')).toBeNull();
     });
 
-    it('shows the record info as the footer, also without any section', () => {
+    it('renders nothing without any section to show, even with a record (the footer alone is no reason)', () => {
         renderLayout(layoutOf(RAIL, []));
-        expect(place).toContainElement(screen.getByTestId('recordInfo'));
-        expect(place).not.toHaveTextContent('Activity');
+        expect(place).toBeEmptyDOMElement();
+        expect(screen.queryByTestId('recordInfo')).toBeNull();
     });
 
     it('renders nothing with neither a section nor a record', () => {

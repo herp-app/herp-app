@@ -276,7 +276,8 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         setCounts((current) => (current[id] === count ? current : { ...current, [id]: count }));
     }, []);
 
-    if (sections.length === 0 && !pageSection && !recordInfo) return null;
+    // Only sections make the rail: the created / updated footer alone is no reason for one (designer, 2026-11-25).
+    if (sections.length === 0 && !pageSection) return null;
     if (!target) return null;
 
     const kitSections: SidebarRailSection[] = sections.map(({ section, timelines, keepMounted }) => {
