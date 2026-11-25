@@ -1,5 +1,6 @@
 import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
 import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
+import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
@@ -218,8 +219,8 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                 },
             } as IFieldDocument,
             // The workflows a person can start for the rendered record (the menu triggers of its
-            // entity). Only an optional heading yet (a document needs a field); filters by group,
-            // label or category come here.
+            // entity): an optional heading, the look (buttons or links), one group only, and the
+            // workflows it leaves out (designer, 2026-11-25).
             workflowActions: {
                 type: "field", fieldType: "document", bundle: B, optional: true,
                 name: "elementWorkflowActions", label: "Workflow actions",
@@ -228,6 +229,22 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                         type: "field", fieldType: "string", bundle: B, optional: true,
                         name: "title", label: "Title",
                     } as IFieldString,
+                    style: {
+                        type: "field", fieldType: "enumeration", bundle: B, optional: true,
+                        name: "style", label: "Look",
+                        items: { button: "Buttons", link: "Links" },
+                    } as IFieldEnumeration,
+                    group: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "group", label: "Group",
+                        description: "Only the workflows whose start node names this group",
+                    } as IFieldString,
+                    exclude: {
+                        type: "field", fieldType: "referenceMultiple", bundle: B, optional: true,
+                        name: "exclude", label: "Leave out",
+                        description: "Workflows this element does not show",
+                        references: [{ type: "Workflow" }],
+                    } as IFieldReferenceMultiple,
                 },
             } as IFieldDocument,
         },

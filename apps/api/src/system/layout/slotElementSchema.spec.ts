@@ -6,7 +6,8 @@ import { FIELD_TYPES, buildSlotElementField } from "./slotElementSchema.js";
  * @file Tests of the slot element schema. Its field reference must take every registered field
  * type. The list is still kept by hand (see the comment there). This spec fails when it misses a
  * registered field type, as it missed the secret field, which then could not be placed in any form.
- * The colour of a badge is checked as a colour (`format: "color"`).
+ * The colour of a badge is checked as a colour (`format: "color"`). The workflow actions element takes
+ * a title, a look (buttons or links), a group and the workflows it leaves out, all optional.
  */
 
 describe("slot element field types", () => {
@@ -28,5 +29,19 @@ describe("badge element", () => {
         const element = buildSlotElementField({ hid: "Field__block.6aed93d7874fea8899e91430" });
         const badge = element.fields?.badge as { fields?: Record<string, { options?: { format?: string } }> } | undefined;
         expect(badge?.fields?.color?.options?.format).toBe("color");
+    });
+});
+
+describe("workflow actions element", () => {
+    it("takes an optional title, look, group and left-out workflows", () => {
+        const element = buildSlotElementField({ hid: "Field__block.6aed93d7874fea8899e91430" });
+        type Fields = Record<string, { fieldType?: string; optional?: boolean; items?: Record<string, string>; references?: Array<{ type: string }> }>;
+        const actions = element.fields?.workflowActions as { fields?: Fields } | undefined;
+        const settings = actions?.fields ?? {};
+        expect(Object.keys(settings)).toEqual(["title", "style", "group", "exclude"]);
+        expect(Object.values(settings).every((field) => field.optional === true)).toBe(true);
+        expect(Object.keys(settings.style?.items ?? {})).toEqual(["button", "link"]);
+        expect(settings.exclude?.fieldType).toBe("referenceMultiple");
+        expect(settings.exclude?.references).toEqual([{ type: "Workflow" }]);
     });
 });

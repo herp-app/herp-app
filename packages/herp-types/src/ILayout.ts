@@ -399,11 +399,18 @@ export interface IElementUsagesVariant {
  * entity gate names the record's entity and that the person may execute
  * (`GET /api/workflows/menu-triggers`), as buttons, grouped and ordered by the triggers' own `group`
  * and `weight`. The record comes from the data context, not from a reference, so the element works
- * on any entity. Filters (by group, label, category) are meant to come here later.
+ * on any entity. `style`, `group` and `exclude` choose the look and which triggers show (designer,
+ * 2026-11-25).
  */
 export interface IElementWorkflowActionsVariant {
     /** Optional heading above the list (literal or herp-expression), as on `versions` and `usages`. */
     title?: string;
+    /** `button` (default): outlined buttons; `link`: text links, e.g. inside a card of the page. */
+    style?: "button" | "link";
+    /** Only the triggers of this group (the group set on the trigger node); unset = every group. */
+    group?: string;
+    /** Workflows (hids) whose triggers this element leaves out, e.g. one that has its own place. */
+    exclude?: string[];
 }
 
 export interface ILayoutSlotElement {
