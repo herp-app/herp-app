@@ -1,19 +1,12 @@
 import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Button, CircularProgress, Text } from "herp-ui";
+import { Icon, IconButton, Tooltip } from "herp-ui";
 import { parseContentType } from 'herp-types';
-import { InputAdornment, FormGroup, FormHelperText } from '@mui/material';
-import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
-
-import { Box } from '@mui/system';
 import React, { useEffect, useMemo, useRef } from 'react';
-import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
-import T, { useT } from '../../../../translation/Translation';
-import EditIcon from '@mui/icons-material/Edit';
-import NoteAddIcon from '@mui/icons-material/NoteAdd';
-import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
+import { useT } from '../../../../translation/Translation';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
-import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import DisplayLoader from '../../../../displays/DisplayLoader';
+import FieldReferenceDefault from '../FieldReferenceDefault';
+import styles from './FieldReferenceViewForm.module.css';
 import { getHid, getLabel } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
@@ -26,8 +19,12 @@ import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '
 import { isFieldInputDisabled } from '../../../FieldUtils';
 
 /**
- * @file Reference input widget that selects the referenced record through a view and creates or edits
- * it through forms, each in a modal.
+ * @file Reference input widget with a list window: the search field every reference uses
+ * (FieldReferenceDefault — type to search, pick a suggestion), with icon buttons at its end that open
+ * the window on the full list, on editing the chosen record or on creating a new one (designer,
+ * 2026-11-25, proposal C; before, a box with up to three outlined buttons below). A configured display
+ * of the chosen record shows below the field. A pick, from the suggestions or the window, fills the
+ * configured sibling fields (`fillFields`).
  */
 
 export interface ReferenceOption {
@@ -140,73 +137,40 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     });
 
 
-    let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
-
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
-    }
-
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
-    }
-
     if (!widget?.configuration) {
         return <>Widget configuration is missing</>
     }
 
-    return <>
-        <OutlinedFieldset
-            id={getHid(field._hid)}
-            error={errorShow && error ? true : false}
-            required={!field.optional}
-            label={!widget.configuration.hideLabel ? <T>{field.label}</T> : undefined}
-        >
-            <Box sx={{display: "flex", alignItems: "center"}}>
-                <Box sx={{flexGrow: 1 }}>
-                    <>
-                    {referenceMissing && <Text color="warning"><T>The referenced record no longer exists.</T> ({value})</Text>}
-                    {!referenceMissing && field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
-                    {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Text>{fieldValue?.name}</Text>}
-                    </>
-                </Box>
-                {isLoading && value ? <CircularProgress color="inherit" size={20} /> : null}
-                <FieldFocusingUsers focusing={focusingUsers} />
-            </Box>
+    const previewDisplay = field.defaultInputWidget?.configuration.display as string | undefined;
+    const entityName = t(entityLabel);
+    const openWindow = (action: "selectView" | "createForm" | "editForm") => {
+        setOpenAction(action);
+        onFocus();
+    };
 
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
-                {!disabled && widget.configuration.selectView && <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<PlaylistAddCheckIcon />}
-                    onClick={() => {setOpenAction("selectView"); onFocus();}}
-                >
-                    {value
-                        ? <T replace={{"%title%": t(entityLabel)}}>Select another %title% from the list</T>
-                        : <T replace={{"%title%": t(entityLabel)}}>Select %title% from the list</T>}
-                </Button>}
-                {value && widget.configuration.editForm && <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<EditIcon />}
-                    onClick={() => {setOpenAction("editForm"); onFocus();}}
-                >
-                    <T replace={{"%title%": t(entityLabel)}}>Edit %title%</T>
-                </Button>}
-                {!disabled && widget.configuration.createForm && <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<NoteAddIcon />}
-                    onClick={() => {setOpenAction("createForm"); onFocus();}}
-                >
-                    <T replace={{"%title%": t(entityLabel)}}>Create new %title%</T>
-                </Button>}
-            </Box>
-            <FormGroup aria-label="position" row>
-                {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
-                { errorShow && <FormHelperText>{error ? <T>{error}</T> : ""}</FormHelperText>}
-            </FormGroup>
-        </OutlinedFieldset>
-        <FieldEditedUsers editors={editedUsers} />
+    return <>
+        <FieldReferenceDefault
+            {...(props as unknown as React.ComponentProps<typeof FieldReferenceDefault>)}
+            hideLabel={!!widget.configuration.hideLabel}
+            dropFallbackConditions
+            onPicked={(picked) => {
+                pendingFill.current = picked && fillMappings.length > 0 ? picked : undefined;
+            }}
+            actions={<span className={styles.actions}>
+                {!disabled && widget.configuration.selectView && <Tooltip title={t("Choose $title from the full list", {"$title": entityName})}>
+                    <IconButton size="small" onClick={() => openWindow("selectView")}><Icon name="manage_search" size="md" /></IconButton>
+                </Tooltip>}
+                {value && widget.configuration.editForm && <Tooltip title={t("Edit $title", {"$title": entityName})}>
+                    <IconButton size="small" onClick={() => openWindow("editForm")}><Icon name="edit" size="md" /></IconButton>
+                </Tooltip>}
+                {!disabled && widget.configuration.createForm && <Tooltip title={t("Create new $title", {"$title": entityName})}>
+                    <IconButton size="small" onClick={() => openWindow("createForm")}><Icon name="add" size="md" /></IconButton>
+                </Tooltip>}
+            </span>}
+            below={!referenceMissing && previewDisplay && fieldValue?.values
+                ? <div className={styles.preview}><DisplayLoader displayId={previewDisplay} values={fieldValue.values} /></div>
+                : undefined}
+        />
         <ReferenceSelectionModal
             open={openAction !== undefined}
             initialAction={openAction}
@@ -229,5 +193,8 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         />
     </>
 }
+
+// Can drop its own label for a left label row, like the search field it builds on.
+FieldReferenceViewForm.labelPlacement = 'inherit' as const;
 
 export default FieldReferenceViewForm;

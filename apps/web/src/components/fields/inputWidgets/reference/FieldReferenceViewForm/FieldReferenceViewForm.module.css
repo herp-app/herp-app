@@ -1,0 +1,13 @@
+/**
+ * @file Layout of the reference field with a list window: its window actions side by side at the
+ * field's end, and the preview of the chosen record below the field in muted text, 4px under it.
+ */
+.actions {
+    display: inline-flex;
+    align-items: center;
+}
+
+.preview {
+    margin-top: var(--herp-space-0-5);
+    color: var(--herp-color-text-muted);
+}
