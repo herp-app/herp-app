@@ -8,12 +8,15 @@ import { defaultSidebarRail } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
 import { buildSlotOverrideFields } from "./slotOverrideSchema.js";
+import { SYSTEM_PAGE_LAYOUTS } from "./systemPageLayouts.js";
 
 /**
  * @file System configurations of the layout module: the shared `layouts` field of forms and
  * displays (layout reference plus slot mappings with a stable id, element, widget, read widget, label
- * placement and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
- * columns, sidebar right/left), each with the default sidebar rail (activity section) switched on.
+ * placement and visibility conditions, plus visibility groups) and the built-in layouts: the page types
+ * of systemPageLayouts.ts (simple record page, card, row, embedded record; handover 10.3) and the older
+ * one/two/three columns and sidebar right/left, each of those with the default sidebar rail (activity
+ * section) switched on; apps and configurations still use them.
  */
 
 export default function layoutSystemConfiguration () {
@@ -162,6 +165,11 @@ export default function layoutSystemConfiguration () {
             "fields",
         ],
     });
+
+    // The page types (systemPageLayouts.ts): their frame is fixed like the older layouts'.
+    for (const layout of SYSTEM_PAGE_LAYOUTS) {
+        sysConf.setConfiguration({ configuration: layout, protectedFields: ["root", "sidebarRail"] });
+    }
 
     // one column layout
     sysConf.setConfiguration({
