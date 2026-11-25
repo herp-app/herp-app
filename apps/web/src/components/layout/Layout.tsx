@@ -80,7 +80,8 @@ type Props = {
      *  renders `widget` only. Unset behaves as a form (the legacy rule). */
     host?: LayoutHostKind;
     /** The host hides its empty fields (a display with `hideEmptyFields`). Effective only on a
-     *  display host and while the viewer's show-empty switch is off. */
+     *  display host and while the viewer's show-empty switch is off. A form host always hides the
+     *  elements marked `empty` (its layer marks only locked, empty fields). */
     hideEmpty?: boolean;
 };
 
@@ -205,6 +206,9 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
 /** How the dispatcher treats empty fields: `hiding` drops them. */
 type EmptyFieldHiding = {
     hiding: boolean;
+    /** Whether content that reports itself empty (embedded views, …) is dropped too: a display
+     *  host only; a form keeps its lists, it hides only the fields its layer marks. */
+    hidingContent: boolean;
     /** Keys of the non-field placements that report themselves empty (see `LayoutEmptyContent`). */
     emptyContent: ReadonlySet<string>;
     /** Report sink of those placements. */
@@ -299,7 +303,7 @@ function buildSlotMap(
         // Content that reports itself empty counts like a hidden empty field while the host
         // hides those; it stays mounted (hidden) so it keeps watching its data.
         const contentEmpty = REPORTS_EMPTY.has(kind) && empty.emptyContent.has(placementKey);
-        if (contentEmpty && empty.hiding) emptyDropSlots.add(slot.slotId);
+        if (contentEmpty && empty.hidingContent) emptyDropSlots.add(slot.slotId);
         else otherSlots.add(slot.slotId);
         const renderer = LAYOUT_ELEMENT_RENDERERS[kind];
         const node = renderer({ slot, hostElements, host });
@@ -309,7 +313,7 @@ function buildSlotMap(
         let content = kind === 'field' ? node : <FieldPresentationBoundary>{node}</FieldPresentationBoundary>;
         if (REPORTS_EMPTY.has(kind)) {
             content = (
-                <LayoutEmptyContent placementKey={placementKey} hiding={empty.hiding} empty={contentEmpty} onReport={empty.onReportEmptyContent}>
+                <LayoutEmptyContent placementKey={placementKey} hiding={empty.hidingContent} empty={contentEmpty} onReport={empty.onReportEmptyContent}>
                     {content}
                 </LayoutEmptyContent>
             );
@@ -335,9 +339,11 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     const config = configuration?.[0];
     const visibility = useLayoutVisibility(config);
     // Empty fields are hidden on a display host that asks for it, unless the
-    // viewer switched them back on.
+    // viewer switched them back on. A form host hides only the fields its layer
+    // marks empty: the ones nobody can fill there (see FieldsLayer).
     const showEmpty = useAtomValue(showEmptyFieldsAtom);
-    const hidingEmpty = hideEmpty === true && !showEmpty && host === 'display';
+    const hidingOnDisplay = hideEmpty === true && !showEmpty && host === 'display';
+    const hidingEmpty = hidingOnDisplay || (!showEmpty && host === 'form');
     // The non-field placements (embedded views) that reported they have nothing to show.
     const [emptyContent, setEmptyContent] = useState<ReadonlySet<string>>(NO_EMPTY_CONTENT);
     const onReportEmptyContent = useCallback((placementKey: string, empty: boolean) => {
@@ -380,7 +386,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
     const sidebarRail = config.layout.sidebarRail;
-    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, emptyContent, onReportEmptyContent }, pageAreaSlots);
+    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, hidingContent: hidingOnDisplay, emptyContent, onReportEmptyContent }, pageAreaSlots);
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
         for (const [slotId, node] of Object.entries(slotOverrides)) {
@@ -394,7 +400,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     return <PageAreaTargetProvider value={null}>
         <LayoutPageAreaScope value={pageTargets}>
             <LayoutVisibilityProvider value={visibility}>
-                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty }}>
+                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty: hidingOnDisplay }}>
                     <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
                     {!railPage && page}
                     {(sidebarRail?.enabled === true || railPage) && pageTargets?.sidebarRail !== undefined && (

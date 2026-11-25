@@ -183,8 +183,13 @@ describe('Layout: hiding empty fields', () => {
         expect(slotBoxes()).toHaveLength(2);
     });
 
-    it('never hides on a form host', () => {
-        renderHiding({ host: 'form' });
+    it('hides on a form host what its layer marks empty (only locked, empty fields), also without hideEmpty', () => {
+        renderHiding({ host: 'form', hideEmpty: false });
+        expect(screen.queryByTestId('empty')).toBeNull();
+    });
+
+    it('shows on a form host what its layer marks empty while the viewer switched empty fields on', () => {
+        renderHiding({ host: 'form', showEmpty: true });
         expect(screen.getByTestId('empty')).toBeTruthy();
     });
 
