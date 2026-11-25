@@ -18,6 +18,11 @@ import styles from './FieldDisplayLabel.module.css';
  *  off, overriding the widget's own `displayLabel`. */
 export const DataViewContext = createContext<boolean>(false);
 
+/** True inside a display that hides its empty fields while the viewer switched them back on
+ *  ("Show empty fields", `DisplayFieldsLayer`): a `*Hide` mode then shows the label of an empty
+ *  value too, so the empty field says what it is (designer, 2026-11-25). */
+export const RevealEmptyLabelsContext = createContext<boolean>(false);
+
 /**
  * Shared label/variant wrapper used by every display widget. Resolves the
  * effective `displayLabel` mode by walking widget-config → display-cascade →
@@ -25,7 +30,8 @@ export const DataViewContext = createContext<boolean>(false);
  *
  *   - `disable`       — never show the label.
  *   - `above`         — always show the label as a caption above the value.
- *   - `aboveHide`     — show the label above only when a value is present.
+ *   - `aboveHide`     — show the label above only when a value is present (or while the viewer
+ *                       shows the empty fields of a display that hides them).
  *   - `inline`        — always show the label inline (`<strong>Label:</strong> value`).
  *   - `inlineHide`    — show the label inline only when a value is present.
  *
@@ -82,9 +88,10 @@ export function FieldDisplayLabel({
     // carry the labels — force the label off, overriding the widget's own mode.
     const dataView = useContext(DataViewContext);
     const effectiveMode: DisplayLabelMode = dataView ? 'disable' : mode;
+    const revealEmpty = useContext(RevealEmptyLabelsContext);
 
     const showLabel = effectiveMode !== 'disable'
-        && (effectiveMode === 'above' || effectiveMode === 'inline' || hasValue);
+        && (effectiveMode === 'above' || effectiveMode === 'inline' || hasValue || revealEmpty);
     const inline = effectiveMode === 'inline' || effectiveMode === 'inlineHide';
 
     if (inline) {

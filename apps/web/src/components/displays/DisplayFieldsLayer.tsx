@@ -3,7 +3,8 @@
  * field, laid out by the layer's layout (or stacked without one) as a display host, so a placement's
  * read widget (`displayWidget`) wins over its `widget`. The label placement reaches the
  * fields through the field presentation cascade (host `FieldPresentationBoundary`, slot and placement
- * `FieldPresentationProvider`s, read with `useFieldPresentation`). Each field
+ * `FieldPresentationProvider`s, read with `useFieldPresentation`). While the viewer shows the empty
+ * fields of a layer that hides them, empty fields show their labels too (RevealEmptyLabelsContext). Each field
  * reports whether its value is empty (`isEmptyValue`), so a top-level layer that hides empty fields
  * can drop them; nested layers never hide. Stacked without a layout, the fields see no page-area
  * targets, like inside a `Layout`: a layout nested in a field never renders into the page header or
@@ -18,6 +19,9 @@ import { get } from "lodash";
 import isEmptyValue from "../../utils/isEmptyValue";
 import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
 import { FieldRowList } from "herp-ui";
+import { useAtomValue } from "jotai";
+import { showEmptyFieldsAtom } from "../../app/AppContext";
+import { RevealEmptyLabelsContext } from "../fields/displayWidgets/FieldDisplayLabel";
 
 type Props = {
     schema: ISchema;
@@ -67,11 +71,16 @@ export default function DisplayFieldsLayer (props: Props) {
         });
     });
 
-    return <>
+    // The viewer switched the empty fields of this display back on: their labels show too.
+    const showEmpty = useAtomValue(showEmptyFieldsAtom);
+    const revealsEmpty = hideEmptyFields === true && showEmpty;
+
+    const layer = <>
         {/* Without a layout the fields stack; a layer hiding empty fields still goes through the
             dispatcher, whose layout-less branch drops them. */}
         {(layouts || hideEmptyFields) && <Layout configuration={layouts ?? []} elements={fields} slotOverrides={slotOverrides} host="display" hideEmpty={hideEmptyFields} />}
         {!layouts && !hideEmptyFields && <PageAreaTargetProvider value={null}><FieldRowList>{fields.map(field => field.component)}</FieldRowList></PageAreaTargetProvider>}
-    </>
+    </>;
+    return revealsEmpty ? <RevealEmptyLabelsContext.Provider value>{layer}</RevealEmptyLabelsContext.Provider> : layer;
 
 }
