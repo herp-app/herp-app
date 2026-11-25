@@ -20,6 +20,7 @@ import { MenuSection } from "./MenuSection";
 import { PageHeaderSection } from "./PageHeaderSection";
 import { PresenceProposalSection } from "./PresenceProposalSection";
 import { ProgressSection } from "./ProgressSection";
+import { ReferenceProposalSection } from "./ReferenceProposalSection";
 import { SelectSection } from "./SelectSection";
 import { SwitchSection } from "./SwitchSection";
 import { TableSection } from "./TableSection";
@@ -76,5 +77,6 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "field-row-list", title: "FieldRowList", component: FieldRowListSection },
     { id: "flow-node", title: "FlowNode", component: FlowNodeSection },
     { id: "presence-proposal", title: "Presence (proposal)", component: PresenceProposalSection },
+    { id: "reference-proposal", title: "Reference field (proposal)", component: ReferenceProposalSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];

@@ -1,0 +1,71 @@
+/**
+ * @file Styles of the reference field proposal: today's field (label in the border, buttons below),
+ * the row of icon actions at a field's end, draft B's field (label above, the record as a card with
+ * a control-border frame, the empty state as a dashed box), and two-line options. Token-only and
+ * unlayered, like every gallery stylesheet.
+ */
+.today {
+    width: 100%;
+    margin: 0;
+    padding: var(--herp-space-1) var(--herp-space-1-5) var(--herp-space-1-5);
+    border: 1px solid var(--herp-color-border-control);
+    border-radius: var(--herp-radius-sm);
+}
+
+.todayLegend {
+    padding: 0 var(--herp-space-0-5);
+    color: var(--herp-color-text-muted);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+}
+
+.todayButtons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    margin-top: var(--herp-space-1);
+}
+
+.actions {
+    display: inline-flex;
+    align-items: center;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    width: 100%;
+    min-width: 0;
+}
+
+.card {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    min-height: var(--herp-size-control-height);
+    padding: var(--herp-space-0-5) var(--herp-space-0-5) var(--herp-space-0-5) var(--herp-space-1-5);
+    border: 1px solid var(--herp-color-border-control);
+    border-radius: var(--herp-radius-sm);
+}
+
+.cardText {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.empty {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1);
+    border: 1px dashed var(--herp-color-border-control);
+    border-radius: var(--herp-radius-sm);
+}
+
+.option {
+    display: flex;
+    flex-direction: column;
+}
