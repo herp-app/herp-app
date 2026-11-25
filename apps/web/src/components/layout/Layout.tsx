@@ -198,7 +198,7 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
     workflowActions: ({ slot }) => {
         const workflowActions = slot.element.workflowActions;
         if (!workflowActions) return undefined;
-        return <LayoutWorkflowActions title={workflowActions.title} />;
+        return <LayoutWorkflowActions {...workflowActions} />;
     },
 };
 

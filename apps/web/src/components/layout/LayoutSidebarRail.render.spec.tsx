@@ -18,7 +18,7 @@ import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/P
  * while closed or collapsed, so its fields stay registered; collapsing shows the strip and is
  * remembered per layout; the host's disabled state reaches the sections; a nested layout has no
  * rail. A section that holds only the record's workflow actions is left out while there is none to
- * start. The section a person opened is remembered per layout. A host that shows no page of its own
+ * start, also when the element's settings (group, excluded workflows) leave none. The section a person opened is remembered per layout. A host that shows no page of its own
  * (the form of a kanban card) gets the page as the rail's first section, also for a layout without a
  * rail and for a form without a layout. Plus the width limits.
  */
@@ -46,7 +46,8 @@ vi.mock('../timeline/LayoutTimeline', () => ({
     default: ({ configurationId }: { configurationId: string }) => <span data-testid="timeline">{configurationId}</span>,
 }));
 
-vi.mock('../workflowActions/useWorkflowActions', () => ({
+vi.mock('../workflowActions/useWorkflowActions', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../workflowActions/useWorkflowActions')>()),
     default: (recordHid: string | undefined) => ({ actions: recordHid ? state.actions : [] }),
 }));
 
@@ -231,6 +232,13 @@ describe('LayoutSidebarRail section of workflow actions', () => {
         expect(place).not.toHaveTextContent('Actions');
         // The next section is the first one now, and open.
         expect(place).toContainElement(screen.getByTestId('timeline'));
+    });
+
+    it('leaves the section out when the element\'s settings leave no action', () => {
+        state.actions = ONE;
+        const filtered = { slotId: 'actions', element: { workflowActions: { group: 'Production' } } } as ILayoutSlotMapping;
+        renderLayout(layoutOf(ACTIONS_RAIL, [filtered, TIMELINE_SLOT], ACTIONS_LAYOUT_HID));
+        expect(place).not.toHaveTextContent('Actions');
     });
 
     it('leaves the section out without a record', () => {

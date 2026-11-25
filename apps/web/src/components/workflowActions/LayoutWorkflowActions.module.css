@@ -1,6 +1,8 @@
 /**
  * @file Layout of the workflow actions element: the buttons stacked, each group under its small
  * heading. In a sidebar rail section the buttons take the full width, their content at the start.
+ * As links (style link) each action is a text link with its run status after it; a locked one is
+ * muted.
  */
 
 .root {
@@ -27,4 +29,15 @@
 
 .buttonFull {
     justify-content: flex-start;
+}
+
+.link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+.link[data-disabled] {
+    color: var(--herp-color-text-disabled);
+    cursor: default;
 }

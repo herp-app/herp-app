@@ -19,6 +19,7 @@ import { TimelineElementSettings } from './TimelineElementSettings';
 import { BadgeElementSettings } from './BadgeElementSettings';
 import { MessageElementSettings } from './MessageElementSettings';
 import { TitleElementSettings } from './TitleElementSettings';
+import { WorkflowActionsElementSettings } from './WorkflowActionsElementSettings';
 import LayoutText from '../../../../../components/layout/LayoutText';
 import LayoutView from '../../../../../components/layout/LayoutView';
 import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
@@ -171,10 +172,10 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         label: 'Workflow actions',
         description: "The workflows a person can start for this record (the menu triggers of its entity)",
         Icon: BoltIcon,
-        // No setting is needed: the list comes from the workflows themselves.
+        // Without settings it lists every workflow as buttons; the settings narrow and restyle it.
         empty: () => ({ workflowActions: {} }),
         renderSettings: (el, update) =>
-            el.workflowActions ? <TitleElementSettings heading="Workflow actions Element" value={el.workflowActions} onChange={(next) => update({ workflowActions: next })} /> : null,
+            el.workflowActions ? <WorkflowActionsElementSettings value={el.workflowActions} onChange={(next) => update({ workflowActions: next })} /> : null,
         placeholder: 'Workflow actions — workflows of this record',
         isConfigured: (el) => !!el.workflowActions,
         // The designer has no content record, so the live list can't render.

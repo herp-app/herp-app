@@ -11,7 +11,7 @@ import { useT } from '../translation/Translation';
 import RecordInfo, { useRecordInfo } from '../recordInfo/RecordInfo';
 import { MenuButtonFullWidthContext } from '../fields/displayWidgets/string/FieldStringMarkdown';
 import { useHostRecordHid, useTimelineCount } from '../timeline/useTimeline';
-import useWorkflowActions from '../workflowActions/useWorkflowActions';
+import useWorkflowActions, { filterWorkflowActions } from '../workflowActions/useWorkflowActions';
 import { getHid, isHidOrTempId } from '../../utils/helper';
 import {
     setSidebarRailCollapsedAtom,
@@ -256,8 +256,15 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         [railSections, slots],
     );
     const { actions } = useWorkflowActions(watchesActions && hasRecord ? recordHid : undefined);
-    // Known to be none: no record, or the list arrived empty. While it loads the section stays.
-    const noActions = !hasRecord || (actions !== undefined && actions.length === 0);
+    // Known to be none in a section: no record, or the list arrived and every element there keeps no
+    // action after its settings (group, excluded workflows). While it loads the section stays.
+    const noActionsIn = useCallback((slotId: string) => {
+        if (!hasRecord) return true;
+        if (actions === undefined) return false;
+        return slots
+            .filter((slot) => slot.slotId === slotId && !!slot.element?.workflowActions)
+            .every((slot) => (filterWorkflowActions(actions, slot.element?.workflowActions ?? {}) ?? []).length === 0);
+    }, [hasRecord, actions, slots]);
     const sections = useMemo<VisibleSection[]>(() => (railSections ?? []).flatMap((section) => {
         if (!section?.id || !slotMap.has(section.id) || emptiedSlots.has(section.id)) return [];
         if (!visibility.isNodeVisible(section.id)) return [];
@@ -265,9 +272,9 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         // A timeline needs a record: a section of timelines only has nothing to show on a create form.
         if (timelines.only && !hasRecord) return [];
         // Workflow actions need a record too, and at least one action the person can start.
-        if (noActions && onlyWorkflowActions(slots, section.id)) return [];
+        if (onlyWorkflowActions(slots, section.id) && noActionsIn(section.id)) return [];
         return [{ section, timelines, keepMounted: holdsFields(slots, section.id) }];
-    }), [railSections, slotMap, emptiedSlots, visibility, slots, hasRecord, noActions]);
+    }), [railSections, slotMap, emptiedSlots, visibility, slots, hasRecord, noActionsIn]);
 
     // The counts of the sections' timelines: one count hook per section, so each section is an own
     // component reporting its count up.

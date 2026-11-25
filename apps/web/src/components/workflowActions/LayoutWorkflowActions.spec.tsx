@@ -9,7 +9,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
  * of the record in the data context and shows one button per trigger in the order they arrive,
  * with a heading before each group. A press starts that trigger for the record. The tooltip is the
  * trigger's description, or the reason while the button is locked. Without a record or without
- * triggers it shows nothing and tells its layout that it is empty.
+ * triggers it shows nothing and tells its layout that it is empty. Its settings show links instead of
+ * buttons, only one group, or leave workflows out; nothing left counts as empty.
  */
 
 const RECORD = "Content__ordermanagement__inquiry.6b03a00000000000000000b1";
@@ -146,5 +147,30 @@ describe("LayoutWorkflowActions", () => {
         state.list = undefined;
         render(<LayoutWorkflowActions />);
         expect(state.setEmpty).toEqual([]);
+    });
+
+    it("shows links instead of buttons with style link, still starting the trigger", () => {
+        listOf(action("offer", "Create offer"));
+        const { container } = render(<LayoutWorkflowActions style="link" />);
+        const link = screen.getByText("Create offer").closest("button, a") as HTMLElement;
+        expect(link.getAttribute("data-variant")).toBeNull();
+        expect(container.querySelector("[data-variant='outlined']")).toBeNull();
+        fireEvent.click(link);
+        expect(state.starts).toEqual([{ workflow: WORKFLOW_A, trigger: "offer", record: RECORD }]);
+    });
+
+    it("shows only its group, leaves excluded workflows out, and is empty when nothing is left", () => {
+        listOf(
+            action("order", "Create order"),
+            action("offer", "Create offer", { group: "Offer" }),
+            action("mail", "Send offer", { group: "Offer", workflow: WORKFLOW_B }),
+        );
+        const grouped = render(<LayoutWorkflowActions group="Offer" exclude={[WORKFLOW_B]} />);
+        expect(screen.getAllByRole("button").map((button) => button.textContent?.replace("idle", ""))).toEqual(["Create offer"]);
+        grouped.unmount();
+
+        const none = render(<LayoutWorkflowActions group="Production" />);
+        expect(none.container.textContent).toBe("");
+        expect(state.setEmpty.at(-1)).toBe(true);
     });
 });
