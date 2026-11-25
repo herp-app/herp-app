@@ -108,7 +108,7 @@ function FieldPercentageDefault(props: IFieldsInputWidgetProps<number, IFieldPer
             hideLabel={externalLabel}
             size={compact ? "small" : undefined}
             value={percentText}
-            disabled={isFieldInputDisabled(field, formConfiguration)}
+            locked={isFieldInputDisabled(field, formConfiguration)}
             required={!field.optional}
             error={invalid}
             helperText={helperText || undefined}

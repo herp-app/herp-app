@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Field } from "@base-ui/react/field";
 import { cx } from "../../utils/cx";
+import { Icon } from "../Icon/Icon";
 import styles from "./FieldFrame.module.css";
 
 /**
@@ -8,7 +9,8 @@ import styles from "./FieldFrame.module.css";
  * Field.Root with the label above (required mark, visually hidden on request), the caller's control
  * box, and helper or error text below. It carries the herp field states as data attributes on the
  * root (`data-size`, `data-changed`, `data-locked`; Base UI adds `data-invalid`, `data-disabled`) and
- * exports the control box and adornment classes, so every field looks and behaves the same. Validity
+ * exports the control box and adornment classes, so every field looks and behaves the same. A locked
+ * field shows a small lock after its label. Validity
  * comes only from `error`: the root is never dirty, so Base UI's native constraint validation never
  * marks a field invalid by itself. Not exported from the package.
  */
@@ -77,6 +79,8 @@ export function FieldFrame(props: FieldFrameProps) {
                 <Field.Label className={cx(styles.label, hideLabel && styles.visuallyHidden)}>
                     {label}
                     {required && <span className={styles.requiredMark} aria-hidden="true">{" *"}</span>}
+                    {/* Locked: a small lock after the label (designer's edit board); the control is read-only. */}
+                    {locked && <Icon name="lock" size="sm" className={styles.lockIcon} />}
                 </Field.Label>
             )}
             {children}

@@ -71,7 +71,7 @@ function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldStrin
             hideLabel={hideLabel}
             size={compact ? "small" : undefined}
             required={!field.optional}
-            disabled={isFieldInputDisabled(field, formConfiguration)}
+            locked={isFieldInputDisabled(field, formConfiguration)}
             error={errorShow && !!error}
             helperText={helperText}
             value={fieldValue}

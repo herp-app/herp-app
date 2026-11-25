@@ -11,7 +11,8 @@ import styles from "./Select.module.css";
  * above, helper / error below, `changed`, `locked`, sizes) and the value format of the enumeration
  * fields: string keys. The options come as an `options` array instead of MenuItem children;
  * `emptyOption` adds the "none" choice of an optional field. The popup opens below the box, at least
- * as wide, with a check before the chosen entry. For long or searchable lists use Autocomplete.
+ * as wide, with a check before the chosen entry. A locked or read-only Select never opens its list.
+ * For long or searchable lists use Autocomplete.
  */
 
 export interface SelectOption {
@@ -141,7 +142,8 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
         </BaseSelect.Trigger>
     );
 
-    const popup = (
+    // Base UI opens a read-only list (it only blocks the choice); a locked field shows no list at all.
+    const popup = locked || readOnly ? null : (
         <BaseSelect.Portal>
             <BaseSelect.Positioner className={styles.positioner} sideOffset={4} alignItemWithTrigger={false}>
                 <BaseSelect.Popup className={styles.popup}>

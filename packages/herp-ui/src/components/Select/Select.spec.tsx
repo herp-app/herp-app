@@ -61,6 +61,15 @@ async function press(element: Element): Promise<void> {
 }
 
 describe("Select", () => {
+    it("never opens its list while locked, but shows the chosen label", async () => {
+        await render(<Select label="Unit" options={UNITS} value="metre" locked />);
+        expect(container.textContent).toContain("Metre");
+        const trigger = container.querySelector("button");
+        if (!trigger) throw new Error("no trigger");
+        await press(trigger);
+        expect(options()).toEqual([]);
+    });
+
     it("shows the chosen label and is not invalid without error", async () => {
         await render(<Select label="Unit" options={UNITS} value="metre" required />);
         expect(container.textContent).toContain("Metre");

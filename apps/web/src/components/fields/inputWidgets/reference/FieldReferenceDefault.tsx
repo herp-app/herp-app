@@ -300,7 +300,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             placeholder={textFieldOverrides.props.placeholder}
             size={compact ? "small" : undefined}
             required={!field.optional}
-            disabled={isFieldInputDisabled(field, formConfiguration)}
+            locked={isFieldInputDisabled(field, formConfiguration)}
             error={invalid}
             helperText={helperText}
             onOpen={() => {

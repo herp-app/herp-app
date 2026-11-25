@@ -67,7 +67,7 @@ export default function DateFieldInput(props: Props) {
         hideLabel={hideLabel}
         size={compact ? "small" : undefined}
         required={!field.optional}
-        disabled={disabled}
+        locked={disabled}
         error={invalid}
         helperText={helperText}
         value={value}

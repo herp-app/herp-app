@@ -269,6 +269,7 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
                 <Label className={cx(frame.label, hideLabel && frame.visuallyHidden)}>
                     {label}
                     {required && <span className={frame.requiredMark} aria-hidden="true">{" *"}</span>}
+                    {locked && <Icon name="lock" size="sm" className={frame.lockIcon} />}
                 </Label>
             )}
             <Group className={frame.control}>

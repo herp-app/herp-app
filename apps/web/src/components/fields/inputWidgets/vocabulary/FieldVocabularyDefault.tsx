@@ -99,7 +99,7 @@ function FieldVocabularyDefault(
                 hideLabel={hideLabel}
                 size={compact ? "small" : undefined}
                 required={!field.optional}
-                disabled={isFieldInputDisabled(field, formConfiguration)}
+                locked={isFieldInputDisabled(field, formConfiguration)}
                 error={invalid}
                 helperText={helperText}
                 options={shownOptions}

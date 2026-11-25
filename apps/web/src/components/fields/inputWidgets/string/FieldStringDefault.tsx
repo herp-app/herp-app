@@ -134,7 +134,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
             hideLabel={hideLabel}
             size={compact ? "small" : undefined}
             required={!field.optional}
-            disabled={disabled}
+            locked={disabled}
             error={errorShow && !!error}
             helperText={helperText || undefined}
             value={fieldValue}

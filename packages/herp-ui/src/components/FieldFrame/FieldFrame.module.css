@@ -133,6 +133,12 @@
         color: var(--herp-color-error);
     }
 
+    /* The lock of a locked field, after the label, in the label colour. */
+    .lockIcon {
+        margin-left: var(--herp-space-0-5);
+        vertical-align: text-bottom;
+    }
+
     /* The required mark inherits the label colour; it only needs to exist as a class hook. */
     .requiredMark {
         color: inherit;
