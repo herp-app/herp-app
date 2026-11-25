@@ -44,6 +44,7 @@ import LayoutDesignerSidebar from './LayoutDesignerSidebar';
 import LayoutDesignerBottomBar from './LayoutDesignerBottomBar';
 import useLayoutDesignerSave from './useLayoutDesignerSave';
 import outer from "../../../../ui/spacing/outerSpacing.module.css";
+import DesignerPalettePanel from "../_shared/palette/DesignerPalettePanel";
 
 /**
  * @file Standalone layout designer (admin › layouts): loads a layout template, mounts the layout
@@ -387,18 +388,9 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                         <WrapperBox>
                             <Box sx={{ display: 'flex', height: '100%' }}>
                                 {/* Left sidebar: palette */}
-                                <Box sx={{
-                                    width: 260,
-                                    minWidth: 260,
-                                    borderRight: 1,
-                                    borderColor: 'divider',
-                                    overflow: 'auto',
-                                    bgcolor: 'background.paper',
-                                }}
-                                    onMouseDown={e => e.stopPropagation()}
-                                >
+                                <DesignerPalettePanel id="layout" defaultWidth={260}>
                                     <LayoutPaletteItems />
-                                </Box>
+                                </DesignerPalettePanel>
                                 {/* Center: canvas + bottom bar */}
                                 <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
                                     <Box sx={{ flexGrow: 1, overflow: 'auto' }}>

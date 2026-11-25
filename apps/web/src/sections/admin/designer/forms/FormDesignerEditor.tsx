@@ -40,6 +40,7 @@ import FormSettingsSidebar, { type FormMetadata } from './FormSettingsSidebar';
 import { FieldPresentationBoundary } from '../../../../components/fields/fieldPresentation';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 import outer from "../../../../ui/spacing/outerSpacing.module.css";
+import DesignerPalettePanel from "../_shared/palette/DesignerPalettePanel";
 
 /**
  * @file Form Designer editor UI. Section header with title + actions (layout
@@ -248,15 +249,7 @@ export function FormDesignerEditor({
                 )}
 
                 <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
-                    <Box
-                        sx={{
-                            width: 280, minWidth: 280,
-                            borderRight: 1, borderColor: 'divider',
-                            bgcolor: 'background.paper',
-                            display: 'flex', flexDirection: 'column',
-                        }}
-                        onMouseDown={(e) => e.stopPropagation()}
-                    >
+                    <DesignerPalettePanel id="form" defaultWidth={280}>
                         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
                             <Tab value="fields" label="Fields" />
                             <Tab value="layout" label="Layout" />
@@ -289,7 +282,7 @@ export function FormDesignerEditor({
                         <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
                             <DeleteDropZone />
                         </Box>
-                    </Box>
+                    </DesignerPalettePanel>
 
                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                         <SidebarRight

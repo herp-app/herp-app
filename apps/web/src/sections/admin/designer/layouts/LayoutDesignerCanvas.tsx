@@ -142,7 +142,8 @@ function ElementWithIndicators({ children, regionPath, index, direction, isLast 
     isLast: boolean;
 }) {
     return (
-        <Box sx={{ position: 'relative' }}>
+        // minWidth 0: a grid cell may get narrower than its content (a long slot name is cut).
+        <Box sx={{ position: 'relative', minWidth: 0 }}>
             <DropIndicator regionPath={regionPath} index={index} direction={direction} position="before" />
             {children}
             {isLast && (
@@ -535,8 +536,14 @@ function CanvasElement({ element, path, index }: {
                 if (slotRenderer) {
                     return slotRenderer(data, path);
                 }
+                // A narrow column cuts the slot's name with an ellipsis (the full name as a tooltip)
+                // instead of letting it run into its neighbours.
                 return (
-                    <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+                    <Typography
+                        variant="body2"
+                        title={data.id}
+                        sx={{ color: 'text.secondary', fontStyle: 'italic', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    >
                         {data.id}
                     </Typography>
                 );
@@ -553,6 +560,7 @@ function CanvasElement({ element, path, index }: {
             className="canvas-element"
             onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path }); }}
             sx={{
+                minWidth: 0,
                 border: '1px solid',
                 borderColor: isSelected ? 'primary.main' : advancedMode ? 'divider' : 'transparent',
                 borderRadius: 1,

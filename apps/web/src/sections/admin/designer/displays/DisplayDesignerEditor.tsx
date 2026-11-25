@@ -42,6 +42,7 @@ import { FieldPresentationBoundary } from '../../../../components/fields/fieldPr
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 import { get } from 'lodash';
 import outer from "../../../../ui/spacing/outerSpacing.module.css";
+import DesignerPalettePanel from "../_shared/palette/DesignerPalettePanel";
 
 /**
  * @file Display Designer editor UI. Mirrors `FormDesignerEditor` — Section header
@@ -244,15 +245,7 @@ export function DisplayDesignerEditor({
                 />
 
                 <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
-                    <Box
-                        sx={{
-                            width: 280, minWidth: 280,
-                            borderRight: 1, borderColor: 'divider',
-                            bgcolor: 'background.paper',
-                            display: 'flex', flexDirection: 'column',
-                        }}
-                        onMouseDown={(e) => e.stopPropagation()}
-                    >
+                    <DesignerPalettePanel id="display" defaultWidth={280}>
                         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
                             <Tab value="fields" label="Fields" />
                             <Tab value="layout" label="Layout" />
@@ -285,7 +278,7 @@ export function DisplayDesignerEditor({
                         <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
                             <DeleteDropZone />
                         </Box>
-                    </Box>
+                    </DesignerPalettePanel>
 
                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                         <SidebarRight

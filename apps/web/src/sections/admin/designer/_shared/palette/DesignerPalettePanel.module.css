@@ -1,0 +1,23 @@
+/**
+ * @file Styles of a designer's palette panel: a column of its dragged width with a divider on its
+ * right edge, positioned for the resize handle, its content scrolling in an inner column. The inner
+ * column is the container its palette items size themselves by (a narrow palette shows compact items).
+ */
+.panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-height: 0;
+    border-right: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    container-type: inline-size;
+}

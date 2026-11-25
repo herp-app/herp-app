@@ -38,6 +38,7 @@ import { DashboardPreviewControls } from './DashboardPreviewControls';
 import DashboardSettingsSidebar from './DashboardSettingsSidebar';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 import outer from "../../../../ui/spacing/outerSpacing.module.css";
+import DesignerPalettePanel from "../_shared/palette/DesignerPalettePanel";
 
 /**
  * @file Dashboard Designer editor UI. Mirrors `DisplayDesignerEditor` minus the
@@ -186,15 +187,7 @@ export function DashboardDesignerEditor({
                 />
 
                 <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
-                    <Box
-                        sx={{
-                            width: 280, minWidth: 280,
-                            borderRight: 1, borderColor: 'divider',
-                            bgcolor: 'background.paper',
-                            display: 'flex', flexDirection: 'column',
-                        }}
-                        onMouseDown={(e) => e.stopPropagation()}
-                    >
+                    <DesignerPalettePanel id="dashboard" defaultWidth={280}>
                         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
                             <Tab value="elements" label="Elements" />
                             <Tab value="layout" label="Layout" />
@@ -227,7 +220,7 @@ export function DashboardDesignerEditor({
                         <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
                             <DeleteDropZone />
                         </Box>
-                    </Box>
+                    </DesignerPalettePanel>
 
                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                         <SidebarRight

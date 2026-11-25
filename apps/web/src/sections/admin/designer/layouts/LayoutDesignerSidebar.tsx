@@ -82,37 +82,24 @@ export function PaletteItem({ item }: { item: IPaletteItem }) {
         disabled: placed,
     });
 
+    // The card answers the width of the palette (a container query): narrow, the icon sits above the
+    // label and the description is left out (designer, 2026-11-25).
     const card = (
-        <Box
+        <div
             ref={setNodeRef}
             {...listeners}
             {...attributes}
-            sx={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 1.5,
-                p: 1.5,
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
-                cursor: 'grab',
-                opacity: isDragging ? 0.4 : 1,
-                bgcolor: 'background.paper',
-                '&:hover': {
-                    borderColor: 'primary.light',
-                    bgcolor: 'action.hover',
-                },
-                transition: 'all 0.15s ease',
-            }}
+            className={styles.item}
+            data-dragging={isDragging ? '' : undefined}
         >
-            <Box sx={{ color: 'text.secondary', mt: 0.25 }}>{item.icon}</Box>
-            <Box>
+            <span className={styles.icon}>{item.icon}</span>
+            <span className={styles.text}>
                 <Text variant="subtitle2">{item.label}</Text>
-                <Text variant="caption" color="muted">
+                <Text variant="caption" color="muted" className={styles.description}>
                     {item.description}
                 </Text>
-            </Box>
-        </Box>
+            </span>
+        </div>
     );
 
     if (!placed) return card;
