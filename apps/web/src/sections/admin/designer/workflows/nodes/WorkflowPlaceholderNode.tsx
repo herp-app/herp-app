@@ -15,9 +15,17 @@ import {
     PLACEHOLDER_LOOP_ADD_PREFIX,
     PLACEHOLDER_TRIGGER_ID,
     branchesOf,
+    canPlaceInContainer,
     derivePlaceholders,
 } from '../workflowMapping';
 import { nodeTypeBehavior } from '../nodeTypeBehaviors';
+
+/**
+ * @file The dashed empty-state hints ("Add trigger" / "Add action") and the loop overlays of a
+ * container (fixed "Each item / iteration" start chip, "Add node" hint of an empty loop) with
+ * their in-place node pickers — inside a loop the picker offers only what the container accepts
+ * (loops up to the nesting limit, no pausing nodes).
+ */
 
 const DashedBox = styled(Box, {
     shouldForwardProp: (prop) => prop !== 'active',
@@ -79,11 +87,14 @@ export default function WorkflowPlaceholderNode({ data }: NodeProps<WorkflowPlac
 
     const filter = useCallback(
         (descriptor: INodeTypeDescriptor) => {
-            // Loop children: no triggers, no nested containers.
-            if (data.kind === 'loopAdd') return descriptor.trigger !== true && descriptor.container !== true;
+            // Loop children: what the container accepts — nested loops up to
+            // the nesting limit, no triggers, comments or pausing nodes.
+            if (data.kind === 'loopAdd') {
+                return data.containerId !== undefined && canPlaceInContainer(descriptor, data.containerId, nodes);
+            }
             return isTrigger ? descriptor.trigger === true : descriptor.trigger !== true;
         },
-        [data.kind, isTrigger],
+        [data.kind, data.containerId, isTrigger, nodes],
     );
 
     // Same derivation the canvas overlay uses — the created node lands

@@ -65,6 +65,19 @@ describe('app routes', () => {
         expect(wrong.statusCode).toBe(400);
     });
 
+    it('hands the choice not to grant the default user role anything to the resolver', async () => {
+        const install = jest.spyOn(AppResolver.getInstance(), 'installApp').mockResolvedValue({
+            installed: true, user: 'pdf@herp.app', password: '', apiKey: 'k', apiSecret: 's',
+        });
+
+        const declined = await fastify.inject({ method: 'POST', url: `/api/apps/install/${APP_ID}`, payload: { userRolePermissions: false } });
+        expect(declined.statusCode).toBe(200);
+        expect(install).toHaveBeenLastCalledWith(APP_ID, expect.anything(), { userRolePermissions: false });
+
+        const wrong = await fastify.inject({ method: 'POST', url: `/api/apps/install/${APP_ID}`, payload: { userRolePermissions: 'no' } });
+        expect(wrong.statusCode).toBe(400);
+    });
+
     it('takes the sidecar of a published port', async () => {
         const setPorts = jest.spyOn(AppResolver.getInstance(), 'setPorts').mockResolvedValue({ _hid: APP_ID } as IApp);
         const ports = [{ container: 445, host: 445, sidecar: 'samba' }];

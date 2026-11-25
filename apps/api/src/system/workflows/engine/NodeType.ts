@@ -1,4 +1,4 @@
-import type { INodeTypeDescriptor as INodeTypeDescriptorShared, IWorkflowNode, WorkflowNodeTypeGroup } from "herp-types";
+import type { INodeTypeDescriptor as INodeTypeDescriptorShared, IWorkflowIterationStep, IWorkflowNode, WorkflowNodeTypeGroup } from "herp-types";
 import { WORKFLOW_DEFAULT_BRANCH } from "herp-types";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IWaitState, JobLogLevel } from "./types.js";
@@ -7,10 +7,11 @@ import type Workflow from "../Workflow.js";
 import type User from "../../user/User.js";
 
 /**
- * @file Base classes of workflow node types: the meta (incl. the palette sub-group), schema and
- * branch declaration, the execute and compensate contracts (incl. naming what a run affected for
- * the leftovers of a job that ended without undoing it), save-time config validation and the
- * serializable designer descriptor (incl. the creation-time `initialConfig` preset).
+ * @file Base classes of workflow node types: the meta (incl. the palette sub-group, the container
+ * and always-suspends flags), schema and branch declaration, the execute and compensate contracts
+ * (incl. the loop iteration path of an execution and naming what a run affected for the leftovers
+ * of a job that ended without undoing it), save-time config validation and the serializable
+ * designer descriptor (incl. the creation-time `initialConfig` preset).
  */
 
 /** Shared with the wire descriptor (herp-types) — one source of truth. */
@@ -36,8 +37,9 @@ export interface INodeTypeMeta {
  * with `parent === containerId`). Loop containers (forEach/while) call
  * runIteration once per pass; each run executes the children with the same
  * ready/dead-edge scheduling the main graph uses, against the given child
- * context scope. Suspending nodes inside a subgraph are not supported —
- * the iteration fails with a clear message.
+ * context scope. A child container receives a nested runner of its own (up
+ * to WORKFLOW_MAX_CONTAINER_DEPTH levels). Suspending nodes inside a
+ * subgraph are not supported — the iteration fails with a clear message.
  */
 export interface ISubgraphRunner {
     runIteration(args: { containerId: string; iteration: number; context: JobContext }): Promise<void>;
@@ -64,9 +66,10 @@ export interface INodeExecuteArgs {
     resumePayload?: Record<string, unknown>;
     /** Runner for this node's child subgraph (container nodes only). */
     subgraph: ISubgraphRunner;
-    /** Set for a child of a loop container: the container and the pass (0-based) it runs in —
-     *  the same node runs once per pass, and a side effect must be told the passes apart. */
-    iteration?: { containerId: string; index: number };
+    /** The loop passes this execution runs in, outermost first; absent or empty for a top-level
+     *  node. The same node runs once per pass, so a side effect must tell the passes apart. Stable
+     *  across re-runs after a reclaim (e.g. part of the app node's idempotency key). */
+    iterationPath?: ReadonlyArray<IWorkflowIterationStep>;
     log: (level: JobLogLevel, message: string) => void;
 }
 
@@ -151,6 +154,13 @@ export abstract class WorkflowNodeType {
      *  behind the regular nodes. */
     public readonly decorative: boolean = false;
 
+    /** True when the node can only complete by suspending the job (user
+     *  tasks, delays). Loop bodies never suspend, so WorkflowConfigService
+     *  refuses such nodes inside containers at save. Node types that MAY
+     *  suspend (app nodes going async) stay false — the subgraph runner
+     *  fails such an iteration at runtime. */
+    public readonly alwaysSuspends: boolean = false;
+
     /** Environment requirements in `workflow.<metaKey>` form (e.g.
      *  `workflow.runAs`). The designer shows an error chip while unmet;
      *  the runtime keeps enforcing its own guards. */
@@ -217,6 +227,7 @@ export abstract class WorkflowNodeType {
             freeformInputs: this.freeformInputs,
             compensable: this.compensable,
             container: this.container,
+            alwaysSuspends: this.alwaysSuspends,
             decorative: this.decorative,
             requires: this.requires,
             summary: this.summary,

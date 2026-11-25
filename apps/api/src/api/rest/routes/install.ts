@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { IRole } from "../../../system/user/Role.js";
 import type { IUser } from "../../../system/user/User.js";
 import type { OwnAction } from "herp-types/utils";
+import { DEFAULT_USER_ROLE_HID, DEFAULT_USER_ROLE_TITLE } from "herp-types";
 import UserService from "../../../system/user/UserService.js";
 import HerpId from "../../../system/utils/idProvider/IdProvider.js";
 import DataError from "../../../system/systemLogMessages/DataError.js";
@@ -9,6 +10,12 @@ import TranslationResolver from "../../../resolvers/TranslationResolver.js";
 import ContentService from "../../../system/content/ContentService.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import { resetDefaultTenantCache } from "../plugins/tenant.js";
+
+/**
+ * @file The routes of the first installation of an instance: whether it is installed, the languages
+ * to pick from, and the install itself, which creates the default tenant, the admin role, the
+ * default user role (under the hid every instance shares, DEFAULT_USER_ROLE_HID) and the first user.
+ */
 
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -142,8 +149,11 @@ export function routeInstall(fastify: FastifyInstance) {
                 };
 
                 // Create user role
+                // The default user role has the same hid on every instance: apps grant their users
+                // access through it (userRolePermissions), and nobody deletes it.
                 const userRole: IRole = {
-                    title: "User",
+                    _hid: DEFAULT_USER_ROLE_HID,
+                    title: DEFAULT_USER_ROLE_TITLE,
                     type: "system",
                     permissions: [
                         {

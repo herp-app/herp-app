@@ -11,8 +11,8 @@ import { buildSlotOverrideFields } from "./slotOverrideSchema.js";
 
 /**
  * @file System configurations of the layout module: the shared `layouts` field of forms and
- * displays (layout reference plus slot mappings with element, widget, read widget, label placement
- * and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
+ * displays (layout reference plus slot mappings with a stable id, element, widget, read widget, label
+ * placement and visibility conditions, plus visibility groups) and the built-in layouts (one/two/three
  * columns, sidebar right/left), each with the default sidebar rail (activity section) switched on.
  */
 
@@ -60,6 +60,10 @@ export default function layoutSystemConfiguration () {
                         name: "slots",
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         label: "Slots",
+                        // Every placement carries a stable `_hid` (Item.<24 hex>): an update pairs a
+                        // placement with its previous state by it, not by its position, and a
+                        // delivery tells the placements of several parties apart by it (configurationListMerge).
+                        options: { stableItemIds: true },
                         items: {
                             _hid: "Field__document.70829771a878a1cbb36ca6ad",
                             type: "field",

@@ -4,9 +4,9 @@ import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 import { generateNewId } from '../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../utils/helper.js';
 import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
-import { configChangeKind, findBundleHid } from '../migrations/configOperations/helpers.js';
+import { configChangeKind, findBundleHid, storedChangeKind } from '../migrations/configOperations/helpers.js';
 import type { IConfigTypeDescriptor, IMigrationPersistence } from './defineConfigType.js';
-import { EMPTINESS, clearedShapeOf, keyUpdateOf, writesOnCreate } from './keyRules.js';
+import { EMPTINESS, clearedShapeOf, deliveredParams, deliveryModeOf, keyUpdateOf, missingDockTarget, writesOnCreate } from './keyRules.js';
 import { FileConfigStore, type ConfigDocument } from './ConfigStore.js';
 
 /**
@@ -16,7 +16,9 @@ import { FileConfigStore, type ConfigDocument } from './ConfigStore.js';
  * name. The document is found by a recursive scan that also matches soft-deleted ones. An update
  * changes the stored document in place. It keeps the key order, appends a new key in rule order and
  * writes the document back by the write identifiers. A create writes a fresh file in the order
- * `_hid, type, bundle, name, label`, then the create defaults, then the keys.
+ * `_hid, type, bundle, name, label`, then the create defaults, then the keys. An operation of a
+ * delivery (`delivery` param) merges the list keys instead of writing them, and as a dock writes
+ * nothing but those and never creates the document (keyRules.deliveredParams).
  */
 
 function migrationPersistenceOf(descriptor: IConfigTypeDescriptor): IMigrationPersistence {
@@ -72,14 +74,16 @@ export async function ensureConfig(ctx: ConfigOperationContext, descriptor: ICon
     const bundleHid = await bundleHidOf(ctx, params);
     const store = new FileConfigStore(ctx);
 
+    const delivery = deliveryModeOf(params);
     const existing = await store.find(identityOf(descriptor, persistence, params, bundleHid));
     if (existing) {
         const data = existing.data;
-        if (label !== undefined) { data.label = label; }
+        const sent = delivery ? deliveredParams(persistence.keys, data, params, delivery) : params;
+        if (sent.label !== undefined) { data.label = sent.label; }
         for (const rule of persistence.keys) {
-            const update = keyUpdateOf(rule, params);
+            const update = keyUpdateOf(rule, sent);
             if (update === 'write') {
-                data[rule.key] = params[rule.key];
+                data[rule.key] = sent[rule.key];
             } else if (update === 'delete') {
                 delete data[rule.key];
             }
@@ -87,6 +91,9 @@ export async function ensureConfig(ctx: ConfigOperationContext, descriptor: ICon
         await store.update(existing, persistence.writeIdentifiers);
         consoleLog(`Updated ${descriptor.noun} "${name}"`);
         return;
+    }
+    if (delivery === 'dock') {
+        throw new Error(missingDockTarget(descriptor.nounCapitalized, String(name), String(bundle)));
     }
 
     const data: ConfigDocument = {
@@ -151,7 +158,8 @@ export async function changeKindOf(ctx: ConfigOperationContext, descriptor: ICon
         return persistence.hooks.changeKind(ctx, params);
     }
     const compared = persistence.changeKindKeys ?? ['label', ...persistence.keys.map((rule) => rule.key)];
-    if (persistence.changeKind === 'keys') {
+    const delivery = deliveryModeOf(params);
+    if (persistence.changeKind === 'keys' && !delivery) {
         return configChangeKind(ctx, descriptor.type, params, [...compared]);
     }
 
@@ -163,6 +171,17 @@ export async function changeKindOf(ctx: ConfigOperationContext, descriptor: ICon
     }
     const existing = await new FileConfigStore(ctx).find(identityOf(descriptor, persistence, params, bundleHid));
     if (!existing) { return 'create'; }
+
+    // A delivery is compared by what it would write: the lists with its entries merged in, and
+    // for a dock nothing else. A missing dock target counts as work above, so the ensure runs and
+    // its error says what is missing.
+    if (delivery) {
+        params = deliveredParams(persistence.keys, existing.data, params, delivery);
+    }
+    if (persistence.changeKind === 'keys') {
+        // The document is in hand: compared here, not searched for a second time.
+        return storedChangeKind(existing.data, params, compared);
+    }
 
     const data = existing.data;
     for (const key of compared) {

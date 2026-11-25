@@ -65,7 +65,7 @@ function renderSidebar(client: QueryClient) {
         <QueryClientProvider client={client}>
             <Provider store={store}>
                 <DataContextProvider contextName="root">
-                    <ViewKanbanSidebar form={FORM} entity={INQUIRY_ENTITY as IEntity} contentId={RECORD} />
+                    <ViewKanbanSidebar form={FORM} entity={INQUIRY_ENTITY as IEntity} contentId={RECORD} railTarget={null} />
                 </DataContextProvider>
             </Provider>
         </QueryClientProvider>,

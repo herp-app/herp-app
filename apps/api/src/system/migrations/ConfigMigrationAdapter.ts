@@ -14,8 +14,9 @@ import { configNameParamsOf, configNameProblems } from '../configTypes/configNam
  * @file The migration adapter of the configuration tree: writes the ymls of every `ensure<Type>` /
  * `remove<Type>` and of the entity and field instructions, and says what each would change. The
  * actions of the config types in ConfigTypeRegistry are supported, run (`run`) and classified
- * through the registry's generic operations; the entity and field instructions keep their methods
- * below, and they and the removes of an entity or a field keep their detectors. Every operation is
+ * through the registry's generic operations; the entity and field instructions and the removal of a
+ * list entry keep their methods below, and they and the removes of an entity or a field keep their
+ * detectors. Every operation is
  * refused before it writes anything when a value its files are named by — the bundle, the name of
  * the document it writes or renames to, a translation's language, the key a field docks under — is
  * no config name (configNames, whose configNameParamsOf says which params those are).
@@ -35,6 +36,7 @@ const CHANGE_KIND_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     renameEntity: ops.renameEntityChangeKind,
     removeField: ops.removeFieldChangeKind,
     renameField: ops.renameFieldChangeKind,
+    removeConfigurationListEntry: ops.removeConfigurationListEntryChangeKind,
 };
 
 
@@ -65,6 +67,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     private static readonly SUPPORTED_ACTIONS: Set<MigrationAction> = new Set([
         'createEntity', 'renameEntity',
         'ensureFieldInEntity', 'addField', 'renameField', 'changeFieldType', 'setDefault',
+        'removeConfigurationListEntry',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -164,6 +167,15 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     public async setDefault(params: IMigrationOperationParams): Promise<void> {
         refuseNonNames('setDefault', params);
         return ops.setDefault(this._ctx, params);
+    }
+
+
+    // ── List Instructions ─────────────────────────────────────────────
+
+    /** Takes one entry out of a list of a document (a placement, an action, a column, an enum item). */
+    public async removeConfigurationListEntry(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('removeConfigurationListEntry', params);
+        return ops.removeConfigurationListEntry(this._ctx, params);
     }
 }
 

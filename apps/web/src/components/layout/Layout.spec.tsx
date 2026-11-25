@@ -11,7 +11,7 @@ import { showEmptyFieldsAtom } from '../../app/AppContext';
  * placement's read widget `displayWidget ?? widget`, a form host only ever its `widget`; a widget
  * document or bare hid string is handed down as is) and the hiding of empty fields
  * (only on a display host asking for it with the viewer's show-empty switch off, whatever widget
- * renders the field; a slot emptied that way loses its box, a slot emptied otherwise keeps it, a
+ * renders the field; a slot emptied that way keeps its box but hides it, a slot emptied otherwise shows it, a
  * code override fills it again; fieldsets count "+N empty").
  */
 
@@ -169,10 +169,12 @@ describe('Layout: hiding empty fields', () => {
         return Array.from(region.children).filter((child) => child.tagName === 'DIV');
     };
 
-    it('drops an empty field and its slot box while hiding', () => {
+    it('drops an empty field and hides its slot box while hiding', () => {
         renderHiding();
         expect(screen.queryByTestId('empty')).toBeNull();
-        expect(slotBoxes()).toHaveLength(1);
+        // The box stays in the tree (content that reports itself empty must stay mounted) and is hidden.
+        expect(slotBoxes()).toHaveLength(2);
+        expect(slotBoxes().filter((box) => !(box as HTMLElement).hidden)).toHaveLength(1);
     });
 
     it('shows empty fields when the host does not hide them', () => {
@@ -212,6 +214,7 @@ describe('Layout: hiding empty fields', () => {
         renderHiding({ slotOverrides: { main: <span data-testid="override">override</span> } });
         expect(screen.getByTestId('override')).toBeTruthy();
         expect(slotBoxes()).toHaveLength(2);
+        expect(slotBoxes().filter((box) => (box as HTMLElement).hidden)).toHaveLength(0);
     });
 
     it('drops empty fields without a layout configuration too', () => {

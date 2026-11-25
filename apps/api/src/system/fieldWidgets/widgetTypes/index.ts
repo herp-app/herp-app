@@ -87,10 +87,14 @@ import InputStringFieldSelector from "./string/InputStringFieldSelector.js";
 import InputStringMultipleFieldSelector from "./string/InputStringMultipleFieldSelector.js";
 import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
+import InputKeyValueBindings from "./keyValue/InputKeyValueBindings.js";
 import InputFilterChips from "./filter/InputFilterChips.js";
 
 /**
- * @file The field widget types the core ships: one input and one or more display widgets per field type.
+ * @file The field widget types the core ships: one input and one or more display widgets per field
+ * type, plus further input widgets such as the bindings input for `keyValue` fields. The registry
+ * (FieldWidgetTypeService) builds them once into in-memory collections; the web wires each hid to
+ * its component in `components/fields/inputWidgets` / `displayWidgets`.
  */
 
 const widgetList: Array<IFieldWidgetType> = [
@@ -192,6 +196,7 @@ const widgetList: Array<IFieldWidgetType> = [
     // keyValue
     DisplayKeyValueDefault,
     InputKeyValueDefault,
+    InputKeyValueBindings,
 
     // filter
     InputFilterChips,

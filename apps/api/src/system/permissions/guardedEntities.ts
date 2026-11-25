@@ -1,4 +1,5 @@
 import type { IRevealOnce } from "herp-types";
+import { isDefaultUserRole } from "herp-types";
 import type BaseCollection from "../fields/BaseCollection.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { Populate } from "../schemas/Population.js";
@@ -24,7 +25,8 @@ import { GUARDED_OWNER_FIELDS, isGuardedType } from "./guardedTypes.js";
  * @file The rules of the guarded system entities. They say who may write such a record, which rows
  * a viewer sees and which fields stay with privileged users. The content resolver applies them on
  * every content path. An app acting as the user may write none of them, and the outbound
- * projection leaves out a populated record nested deeper than it walks.
+ * projection leaves out a populated record nested deeper than it walks. Nobody deletes the default
+ * user role.
  */
 
 /**
@@ -284,6 +286,11 @@ export function mayWrite(rule: IGuardRule | undefined, viewer: IGuardViewer, act
     }
     const policy = rule.write[action];
     if (policy === "nobody") {
+        return false;
+    }
+    // The default user role is the same role on every instance (DEFAULT_USER_ROLE_HID): apps grant
+    // their users access through it, so nobody deletes it. Its permissions stay the privileged's.
+    if (action === "delete" && rule.type === "Content__system__roles" && isDefaultUserRole(stored)) {
         return false;
     }
     if (isPrivileged(rule, viewer)) {

@@ -6,17 +6,24 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { viewSelectedAtom, viewSelectionAtom, viewSettingsAtom, clearViewSelectionAtom } from "../ViewContext";
 import ViewKanbanBoard from "./ViewKanbanBoard";
 import ViewKanbanSidebar from "./ViewKanbanSidebar";
-import SidebarRight from "../../../ui/SidebarRight";
+import ViewKanbanRailStrip from "./ViewKanbanRailStrip";
 import { Box } from "@mui/material";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import ViewKanbanSort from "./ViewKanbanSort";
 import { getKanbanOrderFieldName } from "./ViewKanbanUtils";
-import { isOfType, getHid } from "../../../utils/helper";
+import { isOfType } from "../../../utils/helper";
 import { ViewKanbanSettings } from "./ViewKanbanSettings";
 import ViewPagination from "./../ViewPagination";
+import targetStyles from "../../../ui/section/PageAreaTargets.module.css";
+import styles from "./ViewKanban.module.css";
 
 /**
- * @file Kanban view: the board of a kanban view with its selection and edit sidebar.
+ * @file Kanban view: the board of a kanban view with its filter bar and selection, and right of it
+ * the view's sidebar rail. The rail belongs to the form of the view's cards (`editForm`): with one
+ * card chosen it shows that record, the form as its first section ("Edit") and then the sections of
+ * the form layout's own rail (e.g. the activity), in the state the person left the rail in. Without
+ * a chosen card (and in selection mode) the rail stays as its strip, as on a form or a display. A
+ * view without `editForm` has no rail.
  */
 
 type Props = {
@@ -82,45 +89,40 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions
     // addons need a host (e.g. filter disabled but pagination still on).
     const showFilterBar = !!view.filterSchema || !!filterAddons;
 
-    return <SidebarRight
-        id={getHid(view._hid)}
-        open={open}
-        sidebar={<>
-            {contentId && editForm && <ViewKanbanSidebar
-                    key={contentId}
-                    form={editForm}
-                    entity={view.entity}
-                    contentId={contentId}
-                    handleClose={() => {
-                        clearSelection();
-                    }}
-                />}
-            </>}
-        >
-            <Box sx={{
-                display: "flex",
-                flexDirection: "column",
-                height: "100%",
-            }}>
-                <Box>
-                    <ViewSelectionBar />
-                    {showFilterBar && <ViewFilter
-                        filterSchema={view.filterSchema!}
-                        disableFilter={disableFilter || !view.filterSchema}
-                        filterAddons={filterAddons}
-                    />}
-                </Box>
+    // The place of the rail right of the board; the rail renders itself into it.
+    const [railPlace, setRailPlace] = useState<HTMLDivElement | null>(null);
 
-                <Box sx={{
-                    flex: 1,
-                    position: "relative",
-                }}>
-                    <ViewKanbanBoard
-                        kanban={kanban}
-                        scrollColumnsSeparately={scrollColumnsSeparately}
-                        orderFieldKey={orderFieldKey}
-                    />
-                </Box>
+    return <div className={styles.root}>
+        <div className={styles.board}>
+            <Box>
+                <ViewSelectionBar />
+                {showFilterBar && <ViewFilter
+                    filterSchema={view.filterSchema!}
+                    disableFilter={disableFilter || !view.filterSchema}
+                    filterAddons={filterAddons}
+                />}
             </Box>
-    </SidebarRight>
+
+            <div className={styles.boardBody}>
+                <ViewKanbanBoard
+                    kanban={kanban}
+                    scrollColumnsSeparately={scrollColumnsSeparately}
+                    orderFieldKey={orderFieldKey}
+                />
+            </div>
+        </div>
+        {editForm && <div ref={setRailPlace} className={targetStyles.sidebarRail} />}
+        {editForm && (open && contentId
+            ? <ViewKanbanSidebar
+                key={contentId}
+                form={editForm}
+                entity={view.entity}
+                contentId={contentId}
+                railTarget={railPlace}
+                handleClose={() => {
+                    clearSelection();
+                }}
+            />
+            : <ViewKanbanRailStrip form={editForm} target={railPlace} />)}
+    </div>
 }

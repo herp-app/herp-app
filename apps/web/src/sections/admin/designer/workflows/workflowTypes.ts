@@ -11,11 +11,12 @@ import type {
 } from 'herp-types';
 
 /**
- * Designer-side view of the shared workflow wire types (herp-types) — the
+ * @file Designer-side view of the shared workflow wire types (herp-types) — the
  * descriptor payload of `GET /api/workflows/nodeTypes` and the job trace
  * records of REST (`/workflows/jobs`) and the live SharedDocument projection
- * (`/workflowJob/<jobId>`). Only designer-LOCAL extras live here; the wire
- * shapes themselves have one source of truth.
+ * (`/workflowJob/<jobId>`). Only designer-LOCAL extras live here (e.g. the
+ * durable flags revalidation re-derives node errors from); the wire shapes
+ * themselves have one source of truth.
  */
 
 export type NodeTypeGroup = WorkflowNodeTypeGroup;
@@ -40,6 +41,11 @@ export interface WorkflowNodeData {
     comment?: string;
     /** Set once the node was deselected — gates validation-error display. */
     touched?: boolean;
+    /** Why the persisted `parent` could not be kept (unknown container or a
+     *  parent cycle — hand-edited yml): the node shows and saves on the top
+     *  level. Durable so revalidation re-derives the error chip instead of
+     *  wiping it; dropped once a move puts the node into a loop. */
+    parentError?: string;
     /** Validation problems (schema violations, unknown node type, …). */
     errors?: string[];
 }

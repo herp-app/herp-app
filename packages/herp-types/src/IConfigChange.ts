@@ -1,4 +1,9 @@
 /**
+ * @file What installing a delivered configuration object would do on this instance: the kind of
+ * change, and whether the object is only docked into.
+ */
+
+/**
  * What an `ensure*` operation would do to the configuration it names.
  *
  * The core derives an app's operations from the config files it ships, and every one of them is
@@ -22,4 +27,10 @@ export interface IConfigChange {
     /** The config object's hid, which is how the review matches it back to what was delivered. */
     hid: string;
     kind: ConfigChangeKind;
+    /**
+     * The object belongs to another party: it sits in a bundle the app does not own, and the app
+     * only adds entries to it (a field into an entity, placements into a form, columns into a view).
+     * Its kind is never `create`: `update` means entries will be added, `unchanged` that they are there.
+     */
+    dock?: boolean;
 }

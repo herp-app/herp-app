@@ -16,11 +16,17 @@ import {
     COMMENT_NODE_Z_INDEX,
     WORKFLOW_COMMENT_NODE_TYPE,
     WORKFLOW_GROUP_NODE_TYPE,
+    canPlaceInContainer,
+    containerSubtreeLevels,
+    descendantIds,
+    fitContainerSizes,
     initialNodeConfig,
     isOverlayNodeId,
     isValidConnection,
     nextNodeId,
     nextNodePosition,
+    orderParentsFirst,
+    placementRefusal,
     pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
     requirementErrors,
@@ -37,7 +43,11 @@ import {
  * snapshots and the action hooks push them into the central
  * `<HistoryProvider>`; undo/redo restores {nodes, edges, meta} wholesale
  * via a registered setter. Selection is NOT part of history. A freshly
- * added node starts with its descriptor's `initialConfig` preset.
+ * added node starts with its descriptor's `initialConfig` preset. Nodes move
+ * between loop levels in one batch action (drops, "Move out of loop"); the
+ * store keeps parents before children and grows enclosing containers to fit.
+ * Revalidation re-derives the always-on errors (unknown type, detached
+ * persisted parent, unmet requirements) from durable node data.
  */
 
 export const WORKFLOW_HISTORY_MODULE_ID = 'workflowDesigner';
@@ -45,9 +55,9 @@ export const WORKFLOW_HISTORY_MODULE_ID = 'workflowDesigner';
 // ── Validation ───────────────────────────────────────────────────────
 
 /** Validate a node's data against the descriptor. Requirement errors (unmet
- *  `requires` entries against the workflow meta) and the unknown-type error
- *  are ALWAYS computed; the config/inputs schema errors stay gated by
- *  `touched` (touched = was deselected at least once). */
+ *  `requires` entries against the workflow meta), the unknown-type and the
+ *  detached-parent error are ALWAYS computed; the config/inputs schema
+ *  errors stay gated by `touched` (touched = was deselected at least once). */
 function validateNodeData(data: WorkflowNodeData, meta: Partial<IWorkflow>): string[] | undefined {
     const errors: string[] = [];
     // Re-derive the unknown-type error from the durable descriptor flag —
@@ -56,6 +66,9 @@ function validateNodeData(data: WorkflowNodeData, meta: Partial<IWorkflow>): str
     if (data.descriptor.unknown) {
         errors.push(`Unknown node type "${data.descriptor.id}"`);
     }
+    // Same for a persisted parent toReactFlow had to detach: the chip stays
+    // until a move puts the node into a loop (moveNodesActionAtom).
+    if (data.parentError !== undefined) errors.push(data.parentError);
     errors.push(...requirementErrors(data.descriptor, meta));
     if (data.touched) {
         // Expression-valued keys count as filled and skip the typed checks —
@@ -157,10 +170,15 @@ const nodeChangesActionAtom = atom(
             }
             return node;
         });
-        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: validated });
+        // A manual container resize grows the enclosing containers along
+        // (nested loops). Only resize gestures carry `resizing` — the
+        // constant measurement changes stay untouched.
+        const resized = storeChanges.some((change) => change.type === 'dimensions' && change.resizing !== undefined);
+        const next = resized ? fitContainerSizes(validated) : validated;
+        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: next });
         set(workflowSelectedNodeIdAtom, {
             ...get(workflowSelectedNodeIdAtom),
-            [p.instanceId]: validated.find((n) => n.selected)?.id,
+            [p.instanceId]: next.find((n) => n.selected)?.id,
         });
         return { prev, next: readSnapshot(get, p.instanceId) };
     },
@@ -205,14 +223,24 @@ const addNodeActionAtom = atom(
         position?: { x: number; y: number };
         connectFrom?: { nodeId: string; branch: string };
         /** Create directly inside a loop container (position is
-         *  container-relative then). Containers and triggers never nest. */
+         *  container-relative then). A placement the container refuses
+         *  (see canPlaceInContainer — e.g. a loop at the nesting limit)
+         *  adds nothing; the pickers never offer those types. */
         parentId?: string;
     }): ActionResult | null => {
         const prev = readSnapshot(get, p.instanceId);
+        if (p.parentId !== undefined) {
+            const container = prev.nodes.find((n) => n.id === p.parentId);
+            if (container?.type !== WORKFLOW_GROUP_NODE_TYPE || !canPlaceInContainer(p.descriptor, p.parentId, prev.nodes)) {
+                return null;
+            }
+        }
         const node: Node<WorkflowNodeData> = {
             id: nextNodeId(prev.nodes),
             type: rfNodeType(p.descriptor),
-            position: p.position ?? nextNodePosition(prev.nodes),
+            // The free default spot is a top-level one (child positions are
+            // relative to their containers).
+            position: p.position ?? nextNodePosition(prev.nodes.filter((n) => n.parentNode === undefined)),
             // Validated right away: unmet requirement chips (e.g. a cron
             // trigger without runAs) show without waiting for a deselect.
             data: revalidate({ descriptor: p.descriptor, config: initialNodeConfig(p.descriptor), inputs: {} }, prev.meta),
@@ -224,11 +252,7 @@ const addNodeActionAtom = atom(
             node.style = { width: COMMENT_DEFAULT_WIDTH, height: COMMENT_DEFAULT_HEIGHT };
             node.zIndex = COMMENT_NODE_Z_INDEX;
         }
-        if (p.parentId && !p.descriptor.trigger && p.descriptor.container !== true && p.descriptor.decorative !== true
-            && prev.nodes.some((n) => n.id === p.parentId && n.type === WORKFLOW_GROUP_NODE_TYPE)) {
-            node.parentNode = p.parentId;
-            node.extent = 'parent';
-        }
+        if (p.parentId !== undefined) node.parentNode = p.parentId;
         // A fresh node is selected right away — the sidebar opens its
         // settings without an extra click. The previous selection deselects
         // like a regular ReactFlow deselect (touched + revalidation).
@@ -236,7 +260,8 @@ const addNodeActionAtom = atom(
         const deselected = prev.nodes.map((n) => (n.selected
             ? { ...n, selected: false, data: revalidate({ ...n.data, touched: true }, prev.meta) }
             : n));
-        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: [...deselected, node] });
+        // A child (e.g. a nested loop) may overflow its container chain.
+        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: fitContainerSizes([...deselected, node]) });
         set(workflowSelectedNodeIdAtom, { ...get(workflowSelectedNodeIdAtom), [p.instanceId]: node.id });
         // Triggers never take an inbound edge; a vanished source is ignored.
         if (p.connectFrom && !p.descriptor.trigger
@@ -248,38 +273,60 @@ const addNodeActionAtom = atom(
     },
 );
 
-/**
- * Reparent a node INTO a loop container (drag-onto-group, see
- * findContainerDrop) or OUT of it (parentId undefined — the sidebar's
- * "Remove from loop"). Positions convert between absolute and
- * container-relative; edges that would cross the container boundary are
- * pruned (the backend rejects them); the array keeps parents before
- * children (ReactFlow requirement).
- */
-const reparentNodeActionAtom = atom(
-    null,
-    (get, set, p: { instanceId: string; nodeId: string; parentId?: string; position: { x: number; y: number } }): ActionResult | null => {
-        const prev = readSnapshot(get, p.instanceId);
-        const node = prev.nodes.find((n) => n.id === p.nodeId);
-        if (!node) return null;
-        if ((node.parentNode ?? undefined) === p.parentId) return null;
-        if (p.parentId) {
-            const container = prev.nodes.find((n) => n.id === p.parentId);
-            if (!container || container.type !== WORKFLOW_GROUP_NODE_TYPE) return null;
-            // No nesting, no triggers inside loops (backend validation).
-            if (node.data.descriptor.container === true || node.data.descriptor.trigger) return null;
-        }
+/** One node's target level and position (see moveNodesActionAtom). */
+export interface WorkflowNodeMove {
+    nodeId: string;
+    /** The container the node ends up in; undefined = the top level. */
+    parentId: string | undefined;
+    /** Position relative to `parentId` (absolute on the top level). */
+    position: { x: number; y: number };
+}
 
-        const updated: Node<WorkflowNodeData> = { ...node, position: p.position };
-        if (p.parentId) {
-            updated.parentNode = p.parentId;
-            updated.extent = 'parent';
-        } else {
-            delete updated.parentNode;
+/**
+ * Move nodes between loop levels in ONE step (a drop — possibly of a
+ * multi-selection — or the sidebar's "Move out of loop"): into a container,
+ * between nesting levels, out to the enclosing level or the top level, or
+ * just a (clamped) reposition on the same level. Last gate of the drop
+ * rules: moves the container refuses (placementRefusal: nesting limit,
+ * pausing nodes, triggers, comments) or into the node's own subtree are
+ * skipped. Edges that would cross a level are pruned (the backend rejects
+ * them), parents stay before children (ReactFlow requirement) and every
+ * enclosing container grows to fit.
+ */
+const moveNodesActionAtom = atom(
+    null,
+    (get, set, p: { instanceId: string; moves: WorkflowNodeMove[] }): ActionResult | null => {
+        const prev = readSnapshot(get, p.instanceId);
+        let nodes = prev.nodes;
+        let moved = false;
+        for (const move of p.moves) {
+            const node = nodes.find((n) => n.id === move.nodeId);
+            if (!node) continue;
+            const reparent = (node.parentNode ?? undefined) !== move.parentId;
+            if (reparent && move.parentId !== undefined) {
+                const container = nodes.find((n) => n.id === move.parentId);
+                if (container?.type !== WORKFLOW_GROUP_NODE_TYPE) continue;
+                if (move.parentId === node.id || descendantIds(node.id, nodes).has(move.parentId)) continue;
+                const addedLevels = node.data.descriptor.container === true ? containerSubtreeLevels(node.id, nodes) : 0;
+                if (placementRefusal(node.data.descriptor, move.parentId, nodes, addedLevels) !== undefined) continue;
+            }
+            if (!reparent && node.position.x === move.position.x && node.position.y === move.position.y) continue;
+            const updated: Node<WorkflowNodeData> = { ...node, position: move.position };
+            // Children are never clamped (dragging out reparents instead).
             delete updated.extent;
+            if (move.parentId !== undefined) updated.parentNode = move.parentId;
+            else delete updated.parentNode;
+            // A detached persisted parent is settled once the node lives in a
+            // real loop — its chip no longer applies.
+            if (move.parentId !== undefined && node.data.parentError !== undefined) {
+                const { parentError: _settled, ...data } = node.data;
+                updated.data = revalidate(data, prev.meta);
+            }
+            nodes = nodes.map((n) => (n.id === node.id ? updated : n));
+            moved = true;
         }
-        // Keep parents before children: a (re)parented node moves to the end.
-        const nextNodes = [...prev.nodes.filter((n) => n.id !== p.nodeId), updated];
+        const nextNodes = fitContainerSizes(orderParentsFirst(nodes));
+        if (!moved && nextNodes === prev.nodes) return null;
         set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: nextNodes });
 
         const nextEdges = pruneCrossLevelEdges(nextNodes, prev.edges);
@@ -490,7 +537,11 @@ export interface WorkflowDesignerActions {
     setNodeInputs: (nodeId: string, inputs: Record<string, unknown>) => void;
     setNodeAnnotations: (nodeId: string, annotations: { label?: string; comment?: string }) => void;
     setMeta: (meta: Partial<IWorkflow>) => void;
-    /** Reparent into (parentId set) or out of (undefined) a loop container. */
+    /** Move nodes between loop levels (or reposition them on their level) in
+     *  one history entry — merged with the drag of `gestureNodeId`. */
+    moveNodes: (moves: WorkflowNodeMove[], gestureNodeId: string) => void;
+    /** Move one node into a loop container (parentId set) or to the top
+     *  level (undefined), e.g. the sidebar's "Move out of loop". */
     reparentNode: (nodeId: string, parentId: string | undefined, position: { x: number; y: number }) => void;
     /** Enter (jobId) / leave (undefined) trace mode — not recorded in history. */
     setTraceJob: (jobId: string | undefined) => void;
@@ -508,7 +559,7 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
     const doSetNodeInputs = useSetAtom(setNodeInputsActionAtom);
     const doSetNodeAnnotations = useSetAtom(setNodeAnnotationsActionAtom);
     const doSetMeta = useSetAtom(setMetaActionAtom);
-    const doReparentNode = useSetAtom(reparentNodeActionAtom);
+    const doMoveNodes = useSetAtom(moveNodesActionAtom);
     const doSetTraceJob = useSetAtom(setTraceJobActionAtom);
 
     return useMemo<WorkflowDesignerActions>(() => {
@@ -581,11 +632,16 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
                 if (!instanceId) return;
                 push(doSetMeta({ instanceId, meta }), 'Edit workflow settings', 'meta');
             },
-            reparentNode: (nodeId, parentId, position) => {
+            moveNodes: (moves, gestureNodeId) => {
                 if (!instanceId) return;
                 // Same mergeKey as the drag's position changes: the drop
-                // gesture (move + reparent) collapses into ONE history entry.
-                push(doReparentNode({ instanceId, nodeId, parentId, position }),
+                // gesture (move + level change) collapses into ONE history
+                // entry.
+                push(doMoveNodes({ instanceId, moves }), 'Move node', `move:${gestureNodeId}`);
+            },
+            reparentNode: (nodeId, parentId, position) => {
+                if (!instanceId) return;
+                push(doMoveNodes({ instanceId, moves: [{ nodeId, parentId, position }] }),
                     parentId ? 'Move node into loop' : 'Move node out of loop', `move:${nodeId}`);
             },
             setTraceJob: (jobId) => {
@@ -593,7 +649,7 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
                 doSetTraceJob({ instanceId, jobId });
             },
         };
-    }, [instanceId, history, doNodeChanges, doEdgeChanges, doConnect, doAddNode, doSetNodeConfig, doSetNodeInputs, doSetMeta, doReparentNode, doSetTraceJob]);
+    }, [instanceId, history, doNodeChanges, doEdgeChanges, doConnect, doAddNode, doSetNodeConfig, doSetNodeInputs, doSetMeta, doMoveNodes, doSetTraceJob]);
 }
 
 // ── Provider ─────────────────────────────────────────────────────────

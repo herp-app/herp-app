@@ -15,7 +15,8 @@ import { typeOfHidOrType } from 'herp-types';
 
 /**
  * @file The schema of a field widget config. It builds and checks a widget, its configuration and
- * that the widget type fits the field type of the field it is made for. Its build passes the
+ * that the widget type fits the field type of the field it is made for (for a multiple field its
+ * items, also of a field the same delivery brings along). Its build passes the
  * validation options on, for example a build without defaults when a configuration is saved back.
  */
 
@@ -103,11 +104,21 @@ export default class FieldWidgetSchema extends Schema {
             // Check if forField type is valid with forFieldOf from FieldWidgetType
             const referencedFieldType = typeOfHidOrType(fieldsValues.values.forField.toString());
             if (widgetType.multiple) {
-                const multipleField = FieldService.getInstance().getFieldById<FieldMultiple>(fieldsValues.values.forField.toString());
-                if (referencedFieldType !== "Field__multiple" || typeOfHidOrType(multipleField.values.items.toString()) !== widgetType.forFieldsOf) {
+                // The items of the field: of a registered field, or of one the same delivery brings
+                // along and that is not written yet (FieldService.withPendingFields).
+                const itemsType = FieldService.getInstance().multipleItemsTypeOf(fieldsValues.values.forField.toString());
+                if (referencedFieldType === "Field__multiple" && itemsType === undefined) {
+                    throw new ValidationError({
+                        path: ["forField"],
+                        message: `Referenced Field ${fieldsValues.values.forField.toString()} is not known, so its items cannot be checked against the widget type.`,
+                        type: ValidationErrorType.general,
+                        schemaName: this.name,
+                    });
+                }
+                if (referencedFieldType !== "Field__multiple" || itemsType !== widgetType.forFieldsOf) {
                     throw new ValidationError({
                         path: ["forField"],   
-                        message: `Referenced Field does not match the widgets field type. The widgetType is for Field__multiple with items of ${widgetType.forFieldsOf} types and the referenced field is of type ${referencedFieldType} with items of ${typeOfHidOrType(multipleField.values.items.toString())}`,
+                        message: `Referenced Field does not match the widgets field type. The widgetType is for Field__multiple with items of ${widgetType.forFieldsOf} types and the referenced field is of type ${referencedFieldType} with items of ${String(itemsType)}`,
                         type: ValidationErrorType.general,
                         schemaName: this.name,
                     });

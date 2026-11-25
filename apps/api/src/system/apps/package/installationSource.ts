@@ -175,7 +175,11 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
         ...validate({
             manifest,
             configurations: data.configurations ?? [],
-            permissions: data.permissions ?? [],
+            // Only when the package asks for some, exactly as the SDK answers over the endpoint:
+            // an empty array hashes differently from no key at all, and a consent an app recorded
+            // in one environment has to still be the consent in the next.
+            ...(data.permissions !== undefined ? { permissions: data.permissions } : {}),
+            ...(data.userRolePermissions !== undefined ? { userRolePermissions: data.userRolePermissions } : {}),
             migrations: data.migrations,
             releases: data.releases,
             actAsUser: data.actAsUser,

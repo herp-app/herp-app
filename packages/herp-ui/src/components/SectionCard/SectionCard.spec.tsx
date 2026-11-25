@@ -10,7 +10,8 @@ import { SectionCard } from "./SectionCard";
 
 /**
  * @file Specs of the detail page parts: SectionCard folds through its chevron (or custom toggle icons,
- * or its title when the toggle is hidden) and reports it, FieldRow
+ * or its title when the toggle is hidden) and reports it, and with `collapseDisabled` it has
+ * nothing to fold with but keeps its content mounted when that changes, FieldRow
  * names its input with a real label in edit mode, FactCell shows an en dash for an empty value and
  * its lock, SidebarRail switches to the strip and back, keeps one section open and opens a section from
  * its strip icon, Chip resolves colours and its remove button.
@@ -75,6 +76,27 @@ describe("SectionCard", () => {
         expect(buttons[0].closest("h2")?.textContent).toBe("Pricing");
         React.act(() => buttons[0].click());
         expect(onToggle).toHaveBeenLastCalledWith(false);
+    });
+
+    it("has no toggle and a plain title while folding is disabled", () => {
+        render(<SectionCard title="Pricing" collapsible collapseDisabled collapseLabel="Collapse" expandLabel="Expand"><p>Body</p></SectionCard>);
+        expect(container.querySelectorAll("button")).toHaveLength(0);
+        render(<SectionCard title="Pricing" collapsible collapseDisabled hideToggle><p>Body</p></SectionCard>);
+        expect(container.querySelectorAll("button")).toHaveLength(0);
+        expect(container.querySelector("h2")?.textContent).toBe("Pricing");
+    });
+
+    it("keeps its content mounted when folding is disabled and enabled again", () => {
+        let mounts = 0;
+        function Content(): React.ReactElement {
+            React.useEffect(() => { mounts += 1; }, []);
+            return <p>Body</p>;
+        }
+        render(<SectionCard title="Pricing" collapsible collapseLabel="Collapse" expandLabel="Expand"><Content /></SectionCard>);
+        render(<SectionCard title="Pricing" collapsible collapseDisabled collapseLabel="Collapse" expandLabel="Expand"><Content /></SectionCard>);
+        render(<SectionCard title="Pricing" collapsible collapseLabel="Collapse" expandLabel="Expand"><Content /></SectionCard>);
+        expect(mounts).toBe(1);
+        expect(button("Collapse")).toBeTruthy();
     });
 
     it("renders the yml variant and the meta", () => {

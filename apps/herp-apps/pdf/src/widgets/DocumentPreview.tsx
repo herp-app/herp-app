@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Stack } from "@mui/material";
+import { Alert, Button, CircularProgress, Stack } from "herp-ui";
 import { T, useAppApi, type InputWidgetProps } from "herp-widget";
 import { parseOverrides, previewDocument, serializeOverrides } from "../preview/previewDocument.js";
+import styles from "./DocumentPreview.module.css";
 
 /**
  * @file The `documentPreview` input widget of the ask-user step: shows a
  * document as it will print, with page 1's letterhead under it and the
  * template's slots editable in place; warns when the letterhead is missing
- * or the template has issues.
+ * or the template has issues. Built on herp-ui, the host's component kit.
  */
 
 export interface DocumentPreviewConfiguration {
@@ -200,13 +201,13 @@ export default function DocumentPreview(props: Props) {
                 </Alert>
             )}
             {!error && html === null && (
-                <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress size={28} /></Box>
+                <div className={styles.loading}><CircularProgress size={28} /></div>
             )}
-            <Box ref={hostRef} sx={{ maxHeight: "70vh", overflow: "auto", display: html === null ? "none" : "block" }} />
+            <div ref={hostRef} className={styles.sheet} hidden={html === null} />
             {edited && (
-                <Box>
+                <div>
                     <Button size="small" onClick={reset}><T>Reset edited texts</T></Button>
-                </Box>
+                </div>
             )}
         </Stack>
     );

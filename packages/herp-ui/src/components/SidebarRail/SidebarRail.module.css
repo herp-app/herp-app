@@ -54,8 +54,12 @@
         min-height: 0;
     }
 
+    /* A closed section is its header and never gives way: only the open one shrinks when the content
+       is longer than the rail. A closed section that could shrink too was squeezed by a long open one,
+       and its header slid under the header of the next section. */
     .section {
         display: flex;
+        flex: none;
         flex-direction: column;
         min-height: 0;
         border-bottom: 1px solid var(--herp-color-divider);
@@ -68,12 +72,32 @@
     }
 
     .header {
+        position: relative;
         display: flex;
         flex-shrink: 0;
         align-items: center;
         gap: var(--herp-space-0-5);
         margin: 0;
         padding-right: var(--herp-space-0-5);
+    }
+
+    /* A section's action (one small control, e.g. a menu button): the header's button keeps a room
+       for it before the chevron, and the action lies over that room. So it is no button inside the
+       button, and the chevron stays in the column of all chevrons. */
+    .actionRoom {
+        flex-shrink: 0;
+        width: var(--herp-size-control-height-small);
+    }
+
+    .action {
+        position: absolute;
+        top: 0;
+        right: calc(var(--herp-space-0-5) + var(--herp-space-1) + var(--herp-size-icon-md) + var(--herp-space-1));
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-control-height-small);
     }
 
     .trigger {

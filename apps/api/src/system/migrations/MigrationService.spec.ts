@@ -1048,5 +1048,29 @@ describe('MigrationService', () => {
             ].join('\n'));
             expect(dispatched).toEqual(['run ensureTimeline', 'run ensureTimeline']);
         });
+
+
+        // A delivery ships every object of its bundle every time. Running all of them because one
+        // changed rewrote every yml, and a rewritten yml loses the comments an operator keeps in it.
+        it('an app delivery runs only the operations that change something, so an untouched yml keeps its comments', async () => {
+            const other = (label: string): IMigration['operations'] => [{ action: 'ensureTimeline', params: {
+                name: 'other', bundle: FIXTURE_BUNDLE, _hid: fixtureHid('Timeline', 'timelineSibling'), label, target: TARGET, sources: { versions: true },
+            } }];
+            const work: Work = async (service, root) => {
+                await service.applyConfigurationOperations([...CREATE, ...other('Other')]);
+                const file = Path.join(root, FIXTURE_BUNDLE, 'timelines', 'feed.timeline.yml');
+                await Fs.promises.writeFile(file, `# kept by hand\n${await Fs.promises.readFile(file, 'utf-8')}`);
+
+                const applied = await service.applyConfigurationOperations([...CREATE, ...other('Other feed')]);
+                const feed = await Fs.promises.readFile(file, 'utf-8');
+                const changed = await Fs.promises.readFile(Path.join(root, FIXTURE_BUNDLE, 'timelines', 'other.timeline.yml'), 'utf-8');
+                return [`applied: ${String(applied)}`, `comment kept: ${String(feed.startsWith('# kept by hand'))}`, `other updated: ${String(changed.includes('label: Other feed'))}`];
+            };
+
+            const { text, dispatched } = await render(work);
+            expect(text.split('\n').slice(0, 3)).toEqual(['applied: true', 'comment kept: true', 'other updated: true']);
+            // Two creates, then only the one timeline that changed.
+            expect(dispatched).toEqual(['run ensureTimeline', 'run ensureTimeline', 'run ensureTimeline']);
+        });
     });
 });

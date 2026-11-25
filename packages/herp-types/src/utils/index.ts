@@ -2,9 +2,9 @@
  * @file Barrel of `herp-types/utils`: the shared runtime helpers (field state, schema runner, app
  * caller, tenant and user-token headers, the signature the core puts on a call to an app, hids,
  * file references, permission schema and the acting-app allow-list, mobile bridge and QR parsers,
- * task delivery/scanner helpers, random ids, default labels, colour values, relative refs of package
- * markdown, label-placement resolution, the layout page-area rule, the sidebar rail helpers and
- * rule, enumeration items in both shapes, stable stringify).
+ * task delivery/scanner helpers, random ids, default labels, fractional ranks, bindings keys, colour
+ * values, relative refs of package markdown, label-placement resolution, the layout page-area rule,
+ * the sidebar rail helpers and rule, enumeration items in both shapes, stable stringify).
  */
 export { generateFieldState } from "./generateFieldState.js";
 export type { GenerateFieldStateConfig } from "./generateFieldState.js";
@@ -14,6 +14,7 @@ export { APP_CALLER_HEADER, APP_USER_TOKEN_HEADER, TENANT_HEADER, callerOf, tena
 export { CORE_SIGNATURE_ALGORITHM, CORE_SIGNATURE_MAX_AGE_MS, CORE_SIGNED_HEADERS, coreSignatureHeader, coreSigningString, parseSignatureHeader } from "./coreSignature.js";
 export type { ICoreSignature, ICoreSignedRequest } from "./coreSignature.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
+export { bindingEntriesOf, bindingKeyOf, parseBindingKey } from "./bindingKey.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference, isTaskFileReference } from "./fileReference.js";
 export { ACTING_APP_ACTIONS, CLOUD_PERMISSION_SCHEMA, IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, grantSchemaCovers, isActingAppCheck, isActingAppEntry, isAdministratorEntry, isAdministratorGrant, isCloudManageEntry, isCloudManageGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
 export type { OwnAction } from "./permissionSchema.js";
@@ -33,4 +34,5 @@ export { enumerationItem, enumerationItemLabel, enumerationItems, toEnumerationI
 export type { EnumerationItemsHolder } from "./enumerationItems.js";
 export type { PageAreaViolation } from "./layoutPageAreas.js";
 export { MOBILE_API_PATH, MOBILE_CONNECTION_MAX_BYTES, MOBILE_CONNECTION_MAX_NAME_LENGTH, MOBILE_CONNECTION_MAX_SSID_BYTES, MOBILE_CONNECTION_VERSION, MOBILE_PAGE_PATH, parseMobileConnection } from "./mobileConnection.js";
+export { RANK_STEP, rankBetween } from "./rankBetween.js";
 export { stableStringify } from "./stableStringify.js";

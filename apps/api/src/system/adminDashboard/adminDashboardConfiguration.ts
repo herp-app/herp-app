@@ -1,6 +1,11 @@
 import { ADMIN_DASHBOARD_HID, ADMIN_DASHBOARD_LAYOUT_HID } from 'herp-types';
 import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
 
+/**
+ * @file The Admin Overview dashboard as system configuration: its layout and the onboarding
+ * placement, which carries its stable id.
+ */
+
 const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /**
@@ -99,6 +104,7 @@ export default function adminDashboardConfiguration() {
                     // honest text placeholder that the web onboarding widget overrides.
                     slots: [
                         {
+                            _hid: 'Item.6aff14990ab76608d8d5c856',
                             slotId: 'onboarding',
                             element: { text: { body: ONBOARDING_PLACEHOLDER, wrapper: 'plain' } },
                         },

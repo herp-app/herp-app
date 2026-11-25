@@ -126,6 +126,29 @@ describe("renderTemplate", () => {
         expect(html).toContain("<tbody></tbody>");
     });
 
+    it("draws a qr code of a bound value as inline svg in the given size", async () => {
+        const template: IPdfTemplate = {
+            blocks: [{ type: "qrCode", value: "{{context(record:/token;)}}", size: 40 }],
+        };
+
+        const html = await renderTemplate(template, { data: { token: "ticket-token-123" } });
+
+        expect(html).toContain("<svg");
+        expect(html).toContain("width:40mm;height:40mm");
+        // The code is drawn, not printed as text.
+        expect(html).not.toContain("ticket-token-123");
+    });
+
+    it("draws no qr code for an empty value", async () => {
+        const template: IPdfTemplate = {
+            blocks: [{ type: "qrCode", value: "{{context(record:/token;)}}" }],
+        };
+
+        const html = await renderTemplate(template, { data: {} });
+
+        expect(html).not.toContain("<svg");
+    });
+
     it("inlines an image as a data uri and survives a missing one", async () => {
         const template: IPdfTemplate = {
             blocks: [

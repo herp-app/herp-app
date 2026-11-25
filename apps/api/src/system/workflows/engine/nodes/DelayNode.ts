@@ -4,6 +4,11 @@ import { field } from "./nodeFields.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
+ * @file Node type `workflow/utility/delay`: parks the job for a number of seconds; declared as
+ * always suspending, so it is refused inside loop containers at save.
+ */
+
+/**
  * Parks the job for a duration. Suspend-not-block: the runner slot is
  * released immediately; the runner's poll loop wakes the job once wakeAt
  * has passed and this node completes on its resumed run.
@@ -18,6 +23,9 @@ export class DelayNode extends WorkflowNodeType {
     };
 
     public override readonly summary = ["{inputs.seconds}s"];
+
+    /** Even zero seconds park the job once — never inside a loop body. */
+    public override readonly alwaysSuspends = true;
 
     public override readonly inputSchema = {
         seconds: field("seconds", "number", "Seconds", {

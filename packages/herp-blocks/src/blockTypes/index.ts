@@ -5,6 +5,7 @@ import { button } from "./button.js";
 import { columns } from "./columns.js";
 import { image } from "./image.js";
 import { markdown } from "./markdown.js";
+import { qrCode } from "./qrCode.js";
 import { spacer } from "./spacer.js";
 import { table } from "./table.js";
 import { text } from "./text.js";
@@ -18,7 +19,7 @@ import { totals } from "./totals.js";
 
 type BlockTypeDefs = { [N in IBlock["type"]]: IBlockTypeDef<Extract<IBlock, { type: N }>> };
 
-export const blockTypes = { text, address, table, totals, image, spacer, columns, markdown, button } as const satisfies BlockTypeDefs;
+export const blockTypes = { text, address, table, totals, image, qrCode, spacer, columns, markdown, button } as const satisfies BlockTypeDefs;
 
 /** The same descriptors as plain data, for the generic walkers. */
 export const blockRegistry: IBlockRegistry = blockTypes;

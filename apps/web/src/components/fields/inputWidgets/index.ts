@@ -33,6 +33,7 @@ import FieldStringMachineName from "./string/FieldStringMachineName";
 import FieldStringFieldSelector from "./string/FieldStringFieldSelector";
 import FieldMultipleFieldSelector from "./string/FieldMultipleFieldSelector";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
+import FieldKeyValueBindings from "./keyValue/FieldKeyValueBindings";
 import FieldFilterChips from "./filter/FieldFilterChips";
 import FieldUnknownDefault from "./unknown/FieldUnknownDefault";
 import FieldAssetDefault from "./asset/FieldAssetDefault";
@@ -47,7 +48,9 @@ import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
 
 /**
- * @file The registry of the input widgets: by component name for the default widget of a field type, and by field widget type hid.
+ * @file The registry of the input widgets: by component name for the default widget of a field
+ * type (`Widgets`), and by field widget type hid (`WidgetsById`, the hids the api's core widget
+ * types declare). A hid not listed here is an app-provided widget type.
  */
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
@@ -142,6 +145,7 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__keyValue
     "FieldWidgetType.68123a01b3f4e7a1c0d6a001": FieldKeyValueDefault,
+    "FieldWidgetType.6adbdc9282f4ab741b4cd837": FieldKeyValueBindings,
 
     // Field__filter
     "FieldWidgetType.68234a01b3f4e7a1c0d7f001": FieldFilterChips,

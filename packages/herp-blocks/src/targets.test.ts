@@ -15,6 +15,7 @@ const pdf = {
     table: () => "table",
     totals: () => "totals",
     image: () => "image",
+    qrCode: () => "qrCode",
     spacer: (block) => `spacer:${block.height}`,
     columns: () => "columns",
 } satisfies BlockRenderers<"pdf", [string], string>;

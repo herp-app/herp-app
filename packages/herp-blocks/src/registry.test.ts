@@ -51,5 +51,7 @@ describe("block registry", () => {
         assert.deepEqual(blockTypes.text.targets, ["pdf", "mail"]);
         assert.deepEqual(blockTypes.button.targets, ["mail"]);
         assert.deepEqual(blockTypes.markdown.targets, ["mail", "web"]);
+        // A QR code is drawn as inline svg, which only the pdf renderer can do.
+        assert.deepEqual(blockTypes.qrCode.targets, ["pdf"]);
     });
 });

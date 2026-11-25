@@ -12,7 +12,8 @@ import { createOrReuseTask, deliverTask, deliveryModeField, resolveAssignee, sus
 /**
  * @file Node type `workflow/data/askUser`: creates a form task for a role or user (empty = the
  * triggering user), delivers it by the node's "Open automatically" mode and parks the job until
- * an assignee submits; the submission is published to `nodes.<id>`.
+ * an assignee submits; the submission is published to `nodes.<id>`. Always suspends, so it is
+ * refused inside loop containers at save.
  */
 
 const NODE_LABEL = "Ask user input node";
@@ -73,6 +74,9 @@ export class AskUserInputNode extends WorkflowNodeType {
     };
 
     public override readonly summary = ["{inputs.title}"];
+
+    /** Completes only when an assignee submits — never inside a loop body. */
+    public override readonly alwaysSuspends = true;
 
     public override readonly initialConfig = { ...USER_TASK_INITIAL_CONFIG };
 

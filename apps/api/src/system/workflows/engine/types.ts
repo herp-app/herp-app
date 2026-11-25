@@ -1,11 +1,11 @@
-import type { IWorkflowJobLeftovers, WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
+import type { IWorkflowIterationStep, IWorkflowJobLeftovers, WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 
 /**
  * @file Engine-internal job model: the persisted `workflow__jobs` record, its node runs (the
- * trace), the layered job context, the wait state of a suspended job and the leftovers of an
- * incomplete compensation (or of a job cancelled or crashed after taking effect). Size limits of
- * what a job stores: jobStateSize.ts.
+ * trace, incl. the loop iteration path of child runs), the layered job context, the wait state
+ * of a suspended job and the leftovers of an incomplete compensation (or of a job cancelled or
+ * crashed after taking effect). Size limits of what a job stores: jobStateSize.ts.
  */
 
 /** Single source of truth is herp-types (shared with the REST enum and the
@@ -38,12 +38,16 @@ export interface INodeRun {
     status: NodeRunStatus;
     /** Branch the node released (edges with this fromBranch become satisfied). */
     branch?: string;
-    /** Loop child runs only: the container this run executed under. The main
-     *  scheduler ignores runs carrying a containerId — child runs never
-     *  satisfy top-level edges. */
+    /** Loop child runs only: the INNERMOST container this run executed
+     *  under. The main scheduler ignores runs carrying a containerId — child
+     *  runs never satisfy top-level edges. */
     containerId?: string;
-    /** Loop child runs only: the 0-based iteration of the container pass. */
+    /** Loop child runs only: the 0-based iteration of the innermost container pass. */
     iteration?: number;
+    /** Loop child runs only: every enclosing loop level, outermost first
+     *  (e.g. positions[3] → steps[2]); the last step repeats
+     *  containerId/iteration. */
+    iterationPath?: IWorkflowIterationStep[];
     startedAt: Date;
     endedAt?: Date;
     error?: string;

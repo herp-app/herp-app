@@ -22,7 +22,9 @@ import styles from './LayoutElement.module.css';
  * in its box (stack, grid by columns, auto-fit grid by `minColumnWidth`, wrapping `inline` row) and
  * proposes its label placement to the fields inside it; the module box and the
  * proposal are exported for the designer canvas. A slot whose every placement was hidden as an
- * empty field renders no box (only its empty-field reporters).
+ * empty field keeps its box but hides it (`hidden`), so it takes no room and no gap. The box is
+ * never swapped for another element: content that reports itself empty (an embedded view) must
+ * stay mounted, or it would start again without data, report "not empty" and flip for ever.
  */
 
 type Props = {
@@ -82,12 +84,14 @@ export function slotPresentationProposal(
  *  stack and a grid by columns are herp-ui FieldRowLists, which draw the lines between their field
  *  rows (handover 10.1). Every branch carries `data-slot`, so a container (a `strip` wrapper) can
  *  address the slot's items. */
-function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; children: ReactNode }): ReactElement {
+function LayoutSlotContainer({ data, emptied, children }: { data: ILayoutSlotData; emptied?: boolean; children: ReactNode }): ReactElement {
     const align = data.align;
     const moduleBox = slotModuleBox(data);
+    // Hidden, never removed: see the file comment.
+    const hidden = emptied || undefined;
     if (moduleBox) {
         return (
-            <div className={moduleBox.className} data-slot="" data-slot-layout={moduleBox.layout} data-align={align} style={moduleBox.style}>
+            <div className={moduleBox.className} hidden={hidden} data-slot="" data-slot-layout={moduleBox.layout} data-align={align} style={moduleBox.style}>
                 {children}
             </div>
         );
@@ -95,7 +99,7 @@ function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; childr
     if (data.layout === 'grid' && data.columns) {
         const columns = data.columns.map((c) => `${c.span}fr`).join(' ');
         return (
-            <FieldRowList className={slotClassName(styles.columns, data.gap)} data-slot="" data-slot-layout="columns" data-align={align} style={{ '--slot-columns': columns } as CSSProperties}>
+            <FieldRowList className={slotClassName(styles.columns, data.gap)} hidden={hidden} data-slot="" data-slot-layout="columns" data-align={align} style={{ '--slot-columns': columns } as CSSProperties}>
                 {children}
             </FieldRowList>
         );
@@ -104,15 +108,16 @@ function LayoutSlotContainer({ data, children }: { data: ILayoutSlotData; childr
     // width and aligns them on the cross axis. Only applied when set, so
     // the default keeps full-width stacked children.
     if (align) {
-        return <div className={styles.alignedStack} data-slot="" data-slot-layout="alignedStack" data-align={align}>{children}</div>;
+        return <div className={styles.alignedStack} hidden={hidden} data-slot="" data-slot-layout="alignedStack" data-align={align}>{children}</div>;
     }
-    return <FieldRowList data-slot="">{children}</FieldRowList>;
+    return <FieldRowList hidden={hidden} data-slot="">{children}</FieldRowList>;
 }
 
 /** A slot: its box, plus its label placement proposal for the fields inside (an `inline` row
- *  proposes labels on top unless the slot sets a label placement itself). */
-export function LayoutSlotBox({ data, children }: { data: ILayoutSlotData; children: ReactNode }): ReactElement {
-    const box = <LayoutSlotContainer data={data}>{children}</LayoutSlotContainer>;
+ *  proposes labels on top unless the slot sets a label placement itself). An `emptied` slot (every
+ *  placement hidden as empty) keeps the box and hides it. */
+export function LayoutSlotBox({ data, emptied, children }: { data: ILayoutSlotData; emptied?: boolean; children: ReactNode }): ReactElement {
+    const box = <LayoutSlotContainer data={data} emptied={emptied}>{children}</LayoutSlotContainer>;
     const proposal = slotPresentationProposal(data);
     if (!proposal) {
         return box;
@@ -138,11 +143,10 @@ export default function LayoutElement({ element, slotMap, atRoot }: Props) {
 
     switch (key) {
         case 'slot':
-            // Every placement was an empty field the host hides: no box, so the slot takes no
-            // space (gap) — its content is just the reporters feeding "+N empty". Slots empty for
-            // any other reason keep their box.
-            if (emptiedSlots.has(data.id)) return <>{slotMap.get(data.id) ?? null}</>;
-            return <LayoutSlotBox data={data as ILayoutSlotData}>{slotMap.get(data.id) ?? null}</LayoutSlotBox>;
+            // Every placement was an empty field the host hides: the box is hidden, so the slot
+            // takes no space (gap) — its content is just the reporters feeding "+N empty". Slots
+            // empty for any other reason show their box.
+            return <LayoutSlotBox data={data as ILayoutSlotData} emptied={emptiedSlots.has(data.id)}>{slotMap.get(data.id) ?? null}</LayoutSlotBox>;
         case 'heading':
             return (
                 <Typography variant={`h${Math.min(data.props.level, 6)}` as any}>

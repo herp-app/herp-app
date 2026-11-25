@@ -12,7 +12,8 @@ import type { IBlockDocument } from "herp-blocks";
  */
 
 export interface IPageSetup {
-    /** Page format, e.g. "A4", "Letter", or an explicit "210mm 297mm". */
+    /** Page format: an ISO paper ("A4", "A6", "B5", also "A6 landscape"), "Letter", or an
+     *  explicit "210mm 297mm". */
     size?: string;
     /** Margins in mm: [top, right, bottom, left]. */
     margin?: [number, number, number, number];

@@ -321,7 +321,7 @@ describe('applyAppMigrations', () => {
             ];
 
             await applyAppMigrations(SERVICE, migrations, UPDATE_RANGE);
-            await applyAppConfigurations(SERVICE, configurations);
+            await applyAppConfigurations({ name: SERVICE, bundle: BUNDLE_HID }, configurations);
 
             const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
             expect(entity.fields.remark).toBe(NOTE_HID);

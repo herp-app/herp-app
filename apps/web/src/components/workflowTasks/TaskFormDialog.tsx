@@ -6,7 +6,7 @@ import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialog
 import type { DialogProps } from "@mui/material";
 import { Box } from "@mui/material";
 import Form from "../forms/Form";
-import T, { t as translateText } from "../translation/Translation";
+import T, { t as translateText, translateKnown } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
 import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
@@ -23,7 +23,8 @@ import u from "../../ui/layout/utils.module.css";
  * its record read-only through a display (`display` task) with its configured buttons, plus the
  * file area of a task that takes files (Capture photo), and submits / acknowledges through
  * useWorkflowTaskSubmit. A form task opens with the caret in its first field (keyboard-wedge
- * scanners type straight into it, e.g. a Scan code task's code).
+ * scanners type straight into it, e.g. a Scan code task's code). The title and the description of
+ * a task show in the user's language when they have a translation.
  */
 
 // Stable component (module scope, see Form's memo note): presence chips of
@@ -119,10 +120,10 @@ export default function TaskFormDialog() {
     return (
         <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close} closeText={translateText("Close")}>
             {/* The kit dialog's close button sits in the title (it calls onClose). */}
-            <DialogTitle>{task.title}</DialogTitle>
+            <DialogTitle>{translateKnown(task.title)}</DialogTitle>
             <DialogContent ref={setContentElement}>
                 {task.description && (
-                    <Text className={u.mb1} color="muted">{task.description}</Text>
+                    <Text className={u.mb1} color="muted">{translateKnown(task.description)}</Text>
                 )}
                 {task.due && (
                     <Text className={u.mb1} variant="caption" color="muted" component="div">

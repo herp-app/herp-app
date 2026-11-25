@@ -2,11 +2,12 @@ import type { ContextContract } from 'herp-context';
 import { currentUser, defineContext } from 'herp-context';
 
 /**
- * The context contracts a workflow node's inputs can draw from at runtime.
+ * @file The context contracts a workflow node's inputs can draw from at runtime.
  * Declared here (schema-side) so the designer's pill picker offers exactly
  * the keys the engine's job context will fill: `trigger` (the trigger node's
  * outputs), `nodes.<id>` (outputs of already-executed upstream nodes),
- * `vars` (Variables-node assignments) and `workflow` (job metadata) —
+ * `vars` (Variables-node assignments), `workflow` (job metadata), `loop`
+ * (innermost loop) and `loops` (every enclosing loop of nested loops) —
  * plus the root `currentUser`.
  */
 
@@ -61,14 +62,28 @@ export const workflowLoopContext = defineContext({
         + 'Published by the designer only while a container child is selected.',
 });
 
-/** Everything the node-edit sidebar's pill picker may offer. `loop` is in
- *  the list, but its key only becomes pickable while the publisher actually
- *  publishes it (selected node lives inside a container). */
+export const workflowLoopsContext = defineContext({
+    key: 'loops',
+    availability: 'workflow-scope',
+    schemaSource: 'static',
+    valueSource: 'workflow',
+    side: 'both',
+    synced: false,
+    description: 'Every enclosing loop of nested forEach/while containers by container id '
+        + '(`loops:<containerId>/item`, `loops:<containerId>/index`). '
+        + 'Published by the designer only while a node inside nested loops is selected.',
+});
+
+/** Everything the node-edit sidebar's pill picker may offer. `loop` and
+ *  `loops` are in the list, but their keys only become pickable while the
+ *  publisher actually publishes them (selected node inside a container /
+ *  inside nested containers). */
 export const workflowNodeEditContracts: ContextContract[] = [
     workflowTriggerContext,
     workflowNodesContext,
     workflowVarsContext,
     workflowInfoContext,
     workflowLoopContext,
+    workflowLoopsContext,
     currentUser,
 ];

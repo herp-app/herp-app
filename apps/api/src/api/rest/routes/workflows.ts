@@ -84,6 +84,38 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
+    // ── Workflow actions of an entity (static route before /:id) ───────
+    // Self-scoped in WorkflowResolver: only the menu triggers of the entity
+    // the caller may execute; no config permission involved.
+
+    fastify.route<{ Querystring: { bundle?: string; entity: string } }>({
+        method: "GET",
+        url: "/api/workflows/menu-triggers",
+        schema: {
+            description: "List the menu triggers of an entity the caller may execute (the workflow actions of its records)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            querystring: {
+                type: "object",
+                properties: {
+                    // Names, as a trigger's entity gate stores them.
+                    bundle: { type: "string" },
+                    entity: { type: "string", minLength: 1 },
+                },
+                required: ["entity"],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getMenuTriggers(request.User, {
+                bundle: request.query.bundle,
+                entity: request.query.entity,
+            });
+            reply.status(200).send(data);
+        },
+    });
+
     // ── User task inbox (static routes before /:id) ────────────────────
     // Self-scoped in WorkflowTaskResolver (assigneeRole ∈ caller's roles);
     // no global permission gates the inbox.

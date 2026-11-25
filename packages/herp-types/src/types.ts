@@ -49,6 +49,7 @@ export * from './IContext.js';
 export * from './IPermission.js';
 export * from './IFields.js';
 export * from './IFieldWidgetType.js';
+export * from './IBindings.js';
 export * from './fields/index.js';
 export * from './utils/composeEffectiveSchema.js';
 export * from './utils/dynamicSchemaOrder.js';

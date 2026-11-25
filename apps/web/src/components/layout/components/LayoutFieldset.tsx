@@ -10,6 +10,7 @@ import { FormLayoutFormInfoProvider, layoutElementMetaAtom, useForwardToParent }
  * herp-ui SectionCard in the yml variants section, card and bordered — title with an optional icon,
  * the source/platform badge as the card's meta, an optional translated description under the
  * header, and the fold toggle (chevron, custom icons, or the title when the toggle is hidden).
+ * `collapseDisabled` takes the toggle away for now and keeps the content mounted.
  */
 
 type Props = {
@@ -58,6 +59,9 @@ type FieldsetRawProps = {
     labelVariant?: FieldsetLabelVariant;
     /** Show an expand/collapse toggle. Default true. */
     collapsible?: boolean;
+    /** Nothing to fold right now: no toggle, the content stays mounted. Unlike switching
+     *  `collapsible`, this never mounts the content again. */
+    collapseDisabled?: boolean;
     /** Initial open state when collapsible. Default true. */
     defaultOpen?: boolean;
     /** Custom toggle icon (name) for the expanded state. Replaces the chevron;
@@ -88,6 +92,7 @@ export function LayoutFieldsetRaw(props: FieldsetRawProps) {
         description={props.description ? <T>{props.description}</T> : undefined}
         variant={props.variant ?? "section"}
         collapsible={collapsible}
+        collapseDisabled={props.collapseDisabled}
         defaultOpen={defaultOpen}
         collapseLabel={t("Collapse")}
         expandLabel={t("Expand")}

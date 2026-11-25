@@ -5,10 +5,10 @@ import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
 
 /**
  * @file Workflow wire contract shared by api, web and phone: the workflow document, node type
- * ids (incl. the list nodes) and descriptors (incl. the palette sub-group), job and user-task
- * wire shapes (including a task's file intake and uploaded files), and the small tolerant readers
- * of node configs (switch cases, task buttons, acknowledge buttons and their branches, dialog
- * size).
+ * ids (incl. the list nodes) and descriptors (incl. the palette sub-group), the loop nesting limit
+ * and iteration paths, job and user-task wire shapes (including a task's file intake and uploaded
+ * files), and the small tolerant readers of node configs (switch cases, task buttons, acknowledge
+ * buttons and their branches, dialog size).
  */
 
 /**
@@ -55,9 +55,37 @@ export interface IWorkflowNode {
     inputs?: Record<string, unknown>;
     /** Id of the container node this node belongs to (loop containers like
      *  forEach/while). Child nodes and their edges are executed by the
-     *  container's subgraph runner, never by the main scheduler. Nesting is
-     *  not supported (a container must not itself have a parent). */
+     *  container's subgraph runner, never by the main scheduler. Containers
+     *  may sit inside containers up to {@link WORKFLOW_MAX_CONTAINER_DEPTH}
+     *  levels; edges only connect siblings of the same container. */
     parent?: string;
+}
+
+/**
+ * How deep loop containers may be nested: a top-level container is level 1,
+ * a container inside it level 2, and so on. Deeper nesting is refused when a
+ * workflow is saved and, as a backstop for hand-edited ymls, at runtime.
+ *
+ * Inside a loop body `{{context(loop:item)}}` / `{{context(loop:index)}}`
+ * address the INNERMOST loop; every enclosing loop (the innermost included)
+ * is addressable by its container node id:
+ * `{{context(loops:<containerId>/item)}}` / `{{context(loops:<containerId>/index)}}`
+ * (conditions: `loops.<containerId>.index`). A While scope has `index` only.
+ * The id is a path segment there, so container ids must not contain `.`,
+ * `/`, `:` or `;` to be addressable (designer ids `n<k>` always are).
+ */
+export const WORKFLOW_MAX_CONTAINER_DEPTH = 3;
+
+/** One level of a loop iteration path: the container and its 0-based pass. */
+export interface IWorkflowIterationStep {
+    containerId: string;
+    iteration: number;
+}
+
+/** The readable form of an iteration path, outermost first:
+ *  `positions[3].steps[2]`; empty for a top-level run. */
+export function formatWorkflowIterationPath(path: ReadonlyArray<IWorkflowIterationStep> | undefined): string {
+    return (path ?? []).map(step => `${step.containerId}[${step.iteration}]`).join('.');
 }
 
 /** A control-flow edge. Data never travels along edges — nodes read from the
@@ -239,6 +267,11 @@ export interface INodeTypeDescriptor {
     /** True for loop containers (forEach/while): rendered as a group node
      *  whose children carry `IWorkflowNode.parent`. */
     container: boolean;
+    /** True when the node can only complete by suspending the job (user
+     *  tasks, delays). Loop bodies never suspend, so such nodes are refused
+     *  inside containers at save. App nodes stay false: whether they go
+     *  async is decided at runtime. */
+    alwaysSuspends?: boolean;
     /** True for purely structural nodes (comment boxes): the engine never
      *  schedules them, edges cannot touch them, the designer renders them
      *  behind the regular nodes. */
@@ -283,17 +316,21 @@ export interface IWorkflowJobLogEntryWire {
 }
 
 /** One node execution record as it arrives over the wire (ISO date strings).
- *  Loop child runs carry their real node id plus `containerId`/`iteration`. */
+ *  Loop child runs carry their real node id plus `containerId`/`iteration`
+ *  (the innermost level) and the full `iterationPath`. */
 export interface IWorkflowNodeRunWire {
     nodeId: string;
     nodeType: string;
     attempt: number;
     status: WorkflowNodeRunStatus;
     branch?: string;
-    /** Loop child runs only: the container this run executed under. */
+    /** Loop child runs only: the innermost container this run executed under. */
     containerId?: string;
-    /** Loop child runs only: the 0-based iteration of the container pass. */
+    /** Loop child runs only: the 0-based iteration of the innermost container pass. */
     iteration?: number;
+    /** Loop child runs only: every enclosing loop level, outermost first —
+     *  the last step repeats `containerId`/`iteration`. */
+    iterationPath?: IWorkflowIterationStep[];
     startedAt: string;
     endedAt?: string;
     error?: string;
@@ -585,6 +622,32 @@ export interface IMobileTrigger {
     group?: string;
     /** Card order: lower first (0 when unset; absent from older servers); the list arrives sorted by it, groups by their lowest weight. */
     weight?: number;
+}
+
+// ── Menu triggers of an entity ─────────────────────────────────────────
+
+/**
+ * One workflow a person can start for a record of an entity (`GET /api/workflows/menu-triggers`):
+ * a menu trigger node whose entity gate names that entity and that the caller may execute. Starting
+ * it goes through the generic `POST /api/workflows/<workflow>/trigger` with
+ * `{ source: "menu", trigger, contentId }`. The list arrives sorted like the phone's cards:
+ * ungrouped first, groups by their lowest weight, inside a group by weight, then by label.
+ */
+export interface IWorkflowMenuTrigger {
+    /** Workflow hid — the `:id` of the trigger endpoint. */
+    workflow: string;
+    /** The node's configured key; absent for the workflow's only keyless menu trigger. */
+    trigger?: string;
+    /** Node label, falls back to the workflow label. */
+    label: string;
+    /** Node description, falls back to the workflow description. */
+    description?: string;
+    /** Material icon name; falls back to the workflow icon. */
+    icon?: string;
+    /** Trimmed group; absent = ungrouped (listed first). */
+    group?: string;
+    /** Order: lower first (0 when unset). */
+    weight: number;
 }
 
 // ── Shared conditions parsing ──────────────────────────────────────────

@@ -1,8 +1,20 @@
 /**
  * @file Styles of the app layout's own parts: the brand block on the left of the app bar (logo, the
- * hERP wordmark with the tenant switcher under it, a divider before the personas) and the line in the
- * active persona's colour along the bottom edge of the app bar.
+ * hERP wordmark with the tenant switcher under it, a divider before the personas), the line in the
+ * active persona's colour along the bottom edge of the app bar, and the box in the left drawer the
+ * menu scrolls in (the drawer itself does not scroll, so its resize handle stays on its edge).
  */
+
+.menuScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* Icon mode: nothing is clipped, the fly-out menus leave the drawer. */
+.menuScroll[data-icon-mode] {
+    overflow: visible;
+}
 
 .brand {
     display: flex;

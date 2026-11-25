@@ -1,5 +1,10 @@
 import SystemConfigurationService from "./SystemConfigurationService.js";
 
+/**
+ * @file The system configurations of tenants: the entity, its fields, the form and the views. Each
+ * placement of the form carries its stable id.
+ */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 export default function tenantSystemConfiguration() {
@@ -208,14 +213,15 @@ export default function tenantSystemConfiguration() {
                                     wrapper: "card",
                                 },
                             },
+                            _hid: "Item.6aff1496e986c106d80d30ea",
                             slotId: "left",
                         },
-                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a1" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a2" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a3" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a4" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a5" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__asset.69f0e00100000000000000a8" } }, slotId: "middle" },
+                        { _hid: "Item.6aff1496be3a89e013841fa2", element: { field: { fieldReference: "Field__string.69f0e00100000000000000a1" } }, slotId: "middle" },
+                        { _hid: "Item.6aff1496e83c91f275ab4bba", element: { field: { fieldReference: "Field__string.69f0e00100000000000000a2" } }, slotId: "middle" },
+                        { _hid: "Item.6aff14964c5b234e07d396b1", element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a3" } }, slotId: "middle" },
+                        { _hid: "Item.6aff149620821fbb936aa94a", element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a4" } }, slotId: "middle" },
+                        { _hid: "Item.6aff1497ca1928a05ece9645", element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a5" } }, slotId: "middle" },
+                        { _hid: "Item.6aff1497ce714ac7a88e718e", element: { field: { fieldReference: "Field__asset.69f0e00100000000000000a8" } }, slotId: "middle" },
                     ],
                 },
             ],

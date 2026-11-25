@@ -84,6 +84,7 @@ export default function systemDashboardConfiguration() {
                     // override replaces it with the actual core widget.
                     slots: [
                         {
+                            _hid: 'Item.6aff1499745f5d6a9ed54754',
                             slotId: 'core',
                             element: {
                                 text: {

@@ -165,6 +165,15 @@ export interface IImageBlock extends IBlockBase {
     round?: boolean;
 }
 
+/** A text drawn as a QR code: a ticket token, a link. */
+export interface IQrCodeBlock extends IBlockBase {
+    type: "qrCode";
+    /** The text the code holds, or an expression resolving to it. Empty draws nothing. */
+    value: Bound;
+    /** Edge length in mm. */
+    size?: number;
+}
+
 export interface ISpacerBlock extends IBlockBase {
     type: "spacer";
     /** mm */
@@ -199,6 +208,7 @@ export type IBlock =
     | ITableBlock
     | ITotalsBlock
     | IImageBlock
+    | IQrCodeBlock
     | ISpacerBlock
     | IColumnsBlock
     | IMarkdownBlock

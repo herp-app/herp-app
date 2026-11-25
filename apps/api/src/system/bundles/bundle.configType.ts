@@ -4,7 +4,7 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * @file Bundle as a registered configuration type: found by its name alone (a bundle has no bundle
  * above it, so its document carries no `bundle` key) and filed as `<name>/<name>.bundle.yml`. The
  * generic writer does not fit it: it would add a looked-up `bundle` key to the identity and to a
- * created document. So all three operations are hooks into migrations/configOperations/bundleOperations,
+ * created document. So all three operations are hooks into bundleMigrationOperations next to this file,
  * which stays their implementation, and the key rules below only state what they persist (`color`
  * reaches the yml although BundleSchema has no such field), the description's also that a cleared one
  * goes, which BundleResolver hands on past its build (`ConfigTypeRegistry.clearedValues`). Linkable,
@@ -14,7 +14,7 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * BundleService and the writers are reached lazily.
  */
 
-const operations = () => import("../migrations/configOperations/bundleOperations.js");
+const operations = () => import("./bundleMigrationOperations.js");
 
 export const bundleConfigType = defineConfigType({
     info: configTypeInfo("bundle"),

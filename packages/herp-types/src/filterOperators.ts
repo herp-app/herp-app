@@ -1,11 +1,11 @@
 /**
- * THE single source for filter operator sets, labels and value shapes —
+ * @file THE single source for filter operator sets, labels and value shapes —
  * shared, pure data/logic with no runtime dependencies.
  *
  * Consumed by:
- *   - api `system/filters/FilterUtils.getFiltersForField` (builds the real
- *     ISchema the /filter-schema endpoints serve; Field/ISchema construction
- *     stays there),
+ *   - api `system/filters/FilterUtils.getFiltersForField` via
+ *     {@link filterOperatorKeysForField} (builds the real ISchema the
+ *     /filter-schema endpoints serve; Field/ISchema construction stays there),
  *   - web `WorkflowConditionsEditor.buildConditionsFilterSchema` (builds the
  *     synthetic client-side filter schema for workflow conditions).
  *
@@ -144,7 +144,9 @@ export function parseStartsWithRegexPrefix(pattern: string): string | undefined 
  * {@link FALLBACK_FILTER_OPERATOR_KEYS}. Array order is the offered order.
  *
  * `$exists` membership additionally requires the field to be optional — a
- * required field always exists, so consumers gate it on `field.optional`.
+ * required field always exists. {@link filterOperatorKeysForField} applies that
+ * gate (and the backwards-reference-list exception); type-only consumers gate it
+ * on `field.optional` themselves.
  */
 export const FILTER_OPERATOR_KEYS_PER_FIELD_TYPE: Record<string, readonly FilterOperatorKey[]> = {
     "block": ["$eq", "$exists"],
@@ -186,6 +188,45 @@ export function filterOperatorKeysForFieldType(fieldType: string, mode: FilterMo
         return ALL_FILTER_OPERATOR_KEYS;
     }
     return FILTER_OPERATOR_KEYS_PER_FIELD_TYPE[fieldType] ?? FALLBACK_FILTER_OPERATOR_KEYS;
+}
+
+/** The parts of a field definition the field-aware operator composition looks at. */
+export interface FilterOperatorFieldShape {
+    fieldType: string;
+    optional?: boolean;
+    /** A multiple's items: their definition, or a hid while still unresolved. */
+    items?: unknown;
+}
+
+/**
+ * True for a multiple of `referenceBackwards`: the virtual list of the records
+ * that reference this one. It is looked up, never stored, so an empty list
+ * simply means no record references this one. Entity schemas must still declare
+ * it `optional: true`: the list carries no value on a create, and a required
+ * multiple fails every create of the owning record.
+ */
+export function isBackwardsReferenceList(field: FilterOperatorFieldShape): boolean {
+    const items = field.items;
+    return field.fieldType === "multiple"
+        && typeof items === "object" && items !== null
+        && (items as { fieldType?: unknown }).fieldType === "referenceBackwards";
+}
+
+/**
+ * The operator keys a filter schema offers for a concrete field — the per-type
+ * set of {@link filterOperatorKeysForFieldType} with the `$exists` gate applied:
+ * offered for optional fields, and for a backwards-reference list (see
+ * {@link isBackwardsReferenceList}), where it means "has / has no referencing
+ * record" and forms offer it next to `$in`. The list keeps `$exists` even
+ * without its (required) `optional` flag, as robustness — that flag is still
+ * needed for creates.
+ */
+export function filterOperatorKeysForField(field: FilterOperatorFieldShape, mode: FilterMode): readonly FilterOperatorKey[] {
+    const typeKeys = filterOperatorKeysForFieldType(field.fieldType, mode);
+    if (isBackwardsReferenceList(field)) {
+        return typeKeys.includes("$exists") ? typeKeys : [...typeKeys, "$exists"];
+    }
+    return field.optional === true ? typeKeys : typeKeys.filter((key) => key !== "$exists");
 }
 
 /** True for a `{ $op: … }` operator map (every key is an operator) — as

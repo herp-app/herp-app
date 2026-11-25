@@ -1,0 +1,10 @@
+# The assignment of a conversation under its subject: a status chip without a label. The chip takes
+# the colour of the item when the field gives its items one.
+_hid: FieldWidget.6b00a02a0e8be8b8db09e042
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadAssignmentChip
+label: Conversation assignment chip
+widgetType: FieldWidgetType.6af1d5afd88eb8163fd585f6
+configuration:
+  displayLabel: disable

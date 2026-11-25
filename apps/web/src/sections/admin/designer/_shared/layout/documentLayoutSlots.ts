@@ -8,7 +8,7 @@ import { fieldPlacementElement, placementOverridesFromSlot, placementToSlotMappi
  * (`widget.configuration.layout.slots`) and the element placer of the embedded layout editor: the
  * placements it starts with, and the slot mappings it writes back. Both keep every per-placement
  * override (widget, read widget, label placement, visibility) through the shared reader and writer
- * of `placedField`, like every other host.
+ * of `placedField`, like every other host. Unlike a host's slots they carry no stable id.
  */
 
 /** The placer's start: one placement per slot mapping, and which slot holds it. */
@@ -68,7 +68,9 @@ export function widgetSlotsFromPlacements(
         for (const id of ids) {
             const el = elements.find((e) => e.id === id);
             if (!el) continue;
-            out.push(placementToSlotMapping(slotId, el));
+            // The slots of a widget configuration carry no stable id (only a host's `layouts` do).
+            const { _hid: _itemHid, ...mapping } = placementToSlotMapping(slotId, el);
+            out.push(mapping);
         }
     }
     return out;

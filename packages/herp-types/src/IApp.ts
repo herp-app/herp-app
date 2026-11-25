@@ -63,6 +63,8 @@ export interface IAppNodeRequest {
      *  not the work item: after a reclaim a loop runs again from its first
      *  pass, and a While loop whose passes pick their item from state earlier
      *  passes changed can bring a different item under a key already used.
+     *  Opaque to apps: `<jobId>:<nodeId>` at top level, plus one
+     *  `:<containerId>[<pass>]` segment per enclosing loop, outermost first.
      *  The job's user and tenant travel as the `x-herp-caller` and `x-tenant`
      *  headers (no tenant for a job without one, e.g. a plain cron trigger:
      *  it runs in the installation's default tenant) and, for an app granted
@@ -304,6 +306,11 @@ export interface IAppInstallationData {
         }
     >,
     permissions?: Array<Omit<IPermission, "_hid">>;
+    /**
+     * The manifest's userRolePermissions, inside the consented payload; present only when it has
+     * some. The first install adds them to the default user role.
+     */
+    userRolePermissions?: Array<Omit<IPermission, "_hid">>;
     /** Ensure migrations the app ships; the core applies them via MigrationService at install. */
     migrations?: Array<IAppMigration>;
     /**

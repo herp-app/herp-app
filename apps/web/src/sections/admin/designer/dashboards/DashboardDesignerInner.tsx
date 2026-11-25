@@ -25,11 +25,12 @@ import { DashboardSync } from './DashboardSync';
 import { useDashboardPreview } from './DashboardPreviewContext';
 import { DataContextProvider } from '../../../../app/dataContext/DataContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
+import { newPlacementItemHid } from '../_shared/layout/placementId';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 
 /**
  * @file The dashboard designer's inner shell and editing surface: loads the dashboard, seeds its
- * placements (with every per-placement override) and mounts the layout designer with the dashboard
+ * placements (with their stable id and every per-placement override; a new one gets its id here) and mounts the layout designer with the dashboard
  * editor and settings sidebar, with its metadata edits (an emptied description is saved as null).
  */
 
@@ -194,6 +195,7 @@ export function DashboardDesignerInner({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
+                    itemHid: newPlacementItemHid(),
                     element: emptyStandaloneElement(layoutKind),
                 },
             });

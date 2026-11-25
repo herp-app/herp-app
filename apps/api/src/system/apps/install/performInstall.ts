@@ -23,6 +23,8 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 import { assertPublicApiPrefixFree } from '../ingress/publicApiPrefix.js';
 import { announceAppState } from '../live/appState.js';
 import { issueApiKey, prepareAppUser, type IInstallApiKey, type IInstallAppUser } from './installAppUser.js';
+import { grantUserRolePermissions, ownBundleNamesOf, userRolePermissionProblems } from './userRolePermissions.js';
+import ConfigurationService from '../../configurations/ConfigurationService.js';
 import { takeBackInstallMark, undoFailedFirstInstall } from './installUndo.js';
 import { matchesInstallationChecksum } from '../package/consent.js';
 
@@ -33,7 +35,8 @@ import { matchesInstallationChecksum } from '../package/consent.js';
  * The order of the steps must not change. The configuration is applied and the credentials are
  * written before any code of the app runs. So the container of a managed app starts into a system
  * that is ready for it, and an app whose install fails halfway has never run. Every step reports
- * to the live document of the run, which the operator watches.
+ * to the live document of the run, which the operator watches. After the configuration a first
+ * install gives the default user role the permissions the app asks for it (userRolePermissions).
  *
  * The record says installed before the app gets its credentials and before its container starts
  * (the install mark, see `markInstalled`). So the app can read its own settings at its first boot.
@@ -93,6 +96,12 @@ export async function performInstall(service: AppService, id: string, reconcile?
     });
 
     await applyDelivery(app, installation, targetVersion);
+
+    // What every user gets on the content of the app. Only a first install grants: the record of
+    // a reconcile already says installed, and from then on the default user role is the operator's.
+    if (!reconcile) {
+        await grantUserRolePermissions(installation.userRolePermissions, options, (line) => installRun.log(appHid, line));
+    }
 
     const wasInstalled = app.values.installed === true;
     markInstalled(service, id, appHid, installation, targetVersion, delivery.declaredSettings);
@@ -189,7 +198,18 @@ async function validateDelivery(
     }
 
     const declaredSettings = declaredSettingsSchema(manifest?.settings, app);
-    await validateAppConfigurations(installation.configurations);
+    await validateAppConfigurations(installation.configurations, app.bundle);
+    // An app may open only its own content to the users (install/userRolePermissions).
+    if (installation.userRolePermissions?.length) {
+        const knownBundles = await ConfigurationService.getInstance().getConfigurationsByType('bundle');
+        const problems = userRolePermissionProblems(
+            installation.userRolePermissions,
+            ownBundleNamesOf(app.bundle, installation.configurations ?? [], knownBundles),
+        );
+        if (problems.length) {
+            throw new AppError('badData', `The app asks for permissions it may not give the users:\n- ${problems.join('\n- ')}`);
+        }
+    }
     // A fresh install runs no migration, but the files are checked anyway. So an app author
     // learns about a broken migration at the first install, not at the update of a customer.
     await validateAppMigrations(installation.migrations, installation.configurations);
@@ -231,7 +251,7 @@ async function applyDelivery(app: App, installation: IAppInstallation, targetVer
     try {
         installRun.setStep(appHid, 'configuration', 'running');
         await applyAppConfigurations(
-            app.name,
+            app,
             installation.configurations,
             (event) => installRun.operation(appHid, event),
         );

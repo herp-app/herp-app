@@ -7,7 +7,7 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * `<bundle>/fields/<name>.field.yml`. The generic writer does not fit it: a standalone field is found
  * by its hid and refused when another one has its name, one named with an entity is docked there, and
  * every param outside FIELD_EXCLUDE_KEYS passes through into the yml, so there is no list of keys to
- * state. All three operations are hooks into migrations/configOperations/fieldOperations, which stays
+ * state. All three operations are hooks into fieldMigrationOperations next to this file, which stays
  * their implementation. Linkable, capture and folder come from its herp-types CONFIG_TYPES row: linkable
  * true; `"special"` — a capture emits it by steps of its own, the field documents, then their docks.
  * The Resolver reads a member's document through the runtime below, and keeps its `Field__` schema
@@ -18,7 +18,7 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * reached lazily.
  */
 
-const operations = () => import("../migrations/configOperations/fieldOperations.js");
+const operations = () => import("./fieldMigrationOperations.js");
 
 export const fieldConfigType = defineConfigType({
     info: configTypeInfo("field"),

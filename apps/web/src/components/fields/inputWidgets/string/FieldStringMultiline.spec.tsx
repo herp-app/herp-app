@@ -7,7 +7,8 @@ import FieldStringMultiline from "./FieldStringMultiline";
 
 /**
  * @file Spec of the multiline string input on herp-ui: a textarea named by the label above it (no
- * MUI outline with a legend), as many rows as configured, and an emptied text is stored as null.
+ * MUI outline with a legend), as many rows as configured, and an emptied text is stored as null. It
+ * grows with its text up to `maxRows` (the kit sizes it by content) unless `autoResize` is off.
  */
 
 vi.mock("../../../translation/Translation", () => ({
@@ -47,6 +48,33 @@ describe("FieldStringMultiline (input)", () => {
     it("shows the configured number of rows", () => {
         renderInput("", { _hid: "", minRows: 5 });
         expect(screen.getByRole("textbox", { name: "Notes" }).getAttribute("rows")).toBe("5");
+    });
+
+    it("grows with its text by default, from the configured rows on", () => {
+        renderInput("", { _hid: "", minRows: 2 });
+        const box = screen.getByRole("textbox", { name: "Notes" });
+        expect(box.hasAttribute("data-auto-resize")).toBe(true);
+        expect(box.style.getPropertyValue("--text-field-rows")).toBe("2");
+        expect(box.hasAttribute("data-max-rows")).toBe(false);
+    });
+
+    it("grows without a widget configuration too", () => {
+        renderInput("");
+        expect(screen.getByRole("textbox", { name: "Notes" }).hasAttribute("data-auto-resize")).toBe(true);
+    });
+
+    it("stops growing at the configured maxRows", () => {
+        renderInput("", { _hid: "", maxRows: 6 });
+        const box = screen.getByRole("textbox", { name: "Notes" });
+        expect(box.hasAttribute("data-max-rows")).toBe(true);
+        expect(box.style.getPropertyValue("--text-field-max-rows")).toBe("6");
+    });
+
+    it("keeps its height when autoResize is switched off", () => {
+        renderInput("", { _hid: "", autoResize: false, minRows: 4, maxRows: 6 });
+        const box = screen.getByRole("textbox", { name: "Notes" });
+        expect(box.hasAttribute("data-auto-resize")).toBe(false);
+        expect(box.getAttribute("rows")).toBe("4");
     });
 
     it("stores an emptied text as null", () => {

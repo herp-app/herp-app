@@ -10,7 +10,8 @@ import { Provider, createStore } from "jotai";
  * @file Tests that an open view loads its list again when a record of its entity is created or
  * deleted somewhere else (another tab, the API Gateway, a workflow). The view waits a random time
  * between 1 and 3 seconds, and a burst of events loads only once. A list + detail view also loads
- * again on an update, other views do not. A delete of a row the view shows loads at once through
+ * again on an update, and so does a view with a fixed filter, because an update can move a record
+ * into it. Other views do not. A delete of a row the view shows loads at once through
  * the row listener, and only once. A view that waits for a context value sends nothing, also when
  * it loses the value after its first load. A create in such a wait is not lost: the view loads
  * again when the value comes back.
@@ -60,6 +61,8 @@ const REQUEST_PATH = "content/shop/orders";
 const pill = (key: string, path: string): string => `{{context(${key}:${path};defaultValue:Could not resolve ${key}:${path} )}}`;
 const hidOf = (n: number, entity = "orders") => `Content__shop__${entity}.65f0000000000000000000${n.toString(16).padStart(2, "0")}`;
 const USER = "Content__system__users.65f000000000000000000001";
+const OPEN_FILTER = JSON.stringify({ _hid: "", fields: { open: { $eq: true } } });
+const EMPTY_FILTER = JSON.stringify({ _hid: "", fields: {} });
 const USER_FILTER = JSON.stringify({ _hid: "", fields: { createdBy: { $eq: pill("currentUser", "/currentUser") } } });
 
 function viewConfig(hid: string, kind: "table" | "listDetail", defaultFilter?: string): IView {
@@ -101,7 +104,7 @@ function CurrentUser({ hid }: { hid?: string }) {
 
 /** Renders the view. With `user` the root data context publishes a current user, and
  *  `setUser` changes or clears it later. */
-function renderView(client: QueryClient, view: IView, user?: string) {
+function renderView(client: QueryClient, view: IView, user?: string, placementFilter?: string) {
     const store = createStore();
     const publishesUser = user !== undefined;
     const tree = (userHid?: string) => (
@@ -110,7 +113,7 @@ function renderView(client: QueryClient, view: IView, user?: string) {
                 <SystemLogMessagesProvider>
                     <DataContextProvider contextName="root">
                         {publishesUser && <CurrentUser hid={userHid} />}
-                        <ViewProvider configuration={view} requestPath={REQUEST_PATH}>
+                        <ViewProvider configuration={view} requestPath={REQUEST_PATH} {...(placementFilter ? { baseFilter: placementFilter } : {})}>
                             <View view={view} disableActions={true} />
                         </ViewProvider>
                     </DataContextProvider>
@@ -342,6 +345,67 @@ describe("ViewProvider arrival refetch", () => {
         emit(contentEvent("update", hidOf(2)));
         await advance(0);
         expect(requests).toHaveLength(2);
+    });
+
+    it("a table view with a fixed filter loads again after an update of a record it does not show", async () => {
+        // The update can move the record into the filter: a ticket that is checked in now.
+        const { client, requests } = serve([hidOf(2)]);
+        renderView(client, viewConfig("View.65f000000000000000000050", "table", OPEN_FILTER));
+        await firstLoad(requests);
+
+        useFakeClock();
+        emit(contentEvent("update", hidOf(1)));
+        await advance(MIN_MS - 1);
+        expect(requests).toHaveLength(1);
+        await advance(MAX_MS - MIN_MS + 1);
+        expect(requests).toHaveLength(2);
+        expect(requests[1]).toBe(requests[0]);
+    });
+
+    it("a table view whose placement has a fixed filter loads again after such an update, too", async () => {
+        const { client, requests } = serve([hidOf(2)]);
+        renderView(client, viewConfig("View.65f000000000000000000051", "table"), undefined, OPEN_FILTER);
+        await firstLoad(requests);
+
+        useFakeClock();
+        emit(contentEvent("update", hidOf(1)));
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(2);
+    });
+
+    it("a burst of updates loads a view with a fixed filter again exactly once", async () => {
+        const { client, requests } = serve([hidOf(2)]);
+        renderView(client, viewConfig("View.65f000000000000000000052", "table", OPEN_FILTER));
+        await firstLoad(requests);
+
+        useFakeClock();
+        emit(...Array.from({ length: 20 }, (_, index) => contentEvent("update", hidOf(10 + index))));
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(2);
+    });
+
+    it("a table view with a fixed filter loads once, at once, on an update of a record it shows", async () => {
+        const { client, requests } = serve([hidOf(2)]);
+        renderView(client, viewConfig("View.65f000000000000000000053", "table", OPEN_FILTER));
+        await firstLoad(requests);
+
+        useFakeClock();
+        emit(contentEvent("update", hidOf(2)));
+        await advance(0);
+        expect(requests).toHaveLength(2);
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(2);
+    });
+
+    it("a filter without a condition is no fixed filter", async () => {
+        const { client, requests } = serve([hidOf(2)]);
+        renderView(client, viewConfig("View.65f000000000000000000054", "table", EMPTY_FILTER), undefined, "not json");
+        await firstLoad(requests);
+
+        useFakeClock();
+        emit(contentEvent("update", hidOf(1)));
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(1);
     });
 
     it("a list + detail view still loads again on an update of a record it does not show", async () => {

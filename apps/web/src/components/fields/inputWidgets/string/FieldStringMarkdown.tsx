@@ -51,8 +51,10 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, formConfiguration } = props;
-    // `compact` (widget configuration): one line without label and toolbar until focused, then the
-    // full editor (the timeline's comment box, designer 2026-11-19); `placeholder` shows while empty.
+    // `compact` (widget configuration): the editor without its label (the timeline's comment box);
+    // `placeholder` shows while empty. It is always the full markdown editor with its toolbar and
+    // never changes with the focus: a box that collapsed on blur moved everything below it, so the
+    // press on "Post comment" blurred the editor and the click then missed the button.
     const widgetConfiguration = (props.widget?.configuration ?? {}) as { compact?: boolean; placeholder?: string };
     const compact = widgetConfiguration.compact === true;
     const fieldValue = (value === null || value === undefined) ? '' : String(value);
@@ -169,10 +171,6 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     '& .mdxeditor-rich-text-editor': {
                         minHeight: 120,
                     },
-                    ...(compact ? {
-                        '&:not(:focus-within) .mdxeditor-toolbar': { display: 'none' },
-                        '&:not(:focus-within) .mdxeditor-rich-text-editor': { minHeight: 0 },
-                    } : {}),
                 }}
                 onFocusCapture={onFocus}
             >

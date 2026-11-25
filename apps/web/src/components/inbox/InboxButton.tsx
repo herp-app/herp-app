@@ -2,7 +2,7 @@ import React from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { workflowTaskKind } from "herp-types";
 import { Badge, Button, Chip, Icon, IconButton, List, ListItem, ListItemIcon, ListItemText, Popover, Text, Tooltip } from "herp-ui";
-import T, { useT } from "../translation/Translation";
+import T, { translateKnown, useT } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "../workflowTasks/TaskInboxContext";
 import TaskFormDialog from "../workflowTasks/TaskFormDialog";
 import TaskInboxSync from "../workflowTasks/TaskInboxSync";
@@ -16,7 +16,8 @@ import styles from "./InboxButton.module.css";
  * @file The merged inbox in the app bar (hERP Screens – Improved): one bell for workflow tasks and
  * notifications. The red number counts open tasks, the blue dot shows unread notifications. The
  * panel lists "To do" (tasks, each with Open) above "Updates" (notifications), filtered by the chips
- * All · Tasks · Notifications. Mounts the task and notification syncs and the task dialog.
+ * All · Tasks · Notifications. Mounts the task and notification syncs and the task dialog. The title
+ * of a task shows in the user's language when it has a translation.
  */
 
 type InboxFilter = "all" | "tasks" | "notifications";
@@ -127,7 +128,7 @@ export default function InboxButton() {
                                             <Button
                                                 variant="outlined"
                                                 size="small"
-                                                aria-label={`${t("Open task")}: ${task.title}`}
+                                                aria-label={`${t("Open task")}: ${translateKnown(task.title)}`}
                                                 onClick={() => {
                                                     setActiveTask(task);
                                                     close();
@@ -143,7 +144,7 @@ export default function InboxButton() {
                                                 : <Icon name="task_alt" size="md" label={t("Form")} />}
                                         </ListItemIcon>
                                         <ListItemText
-                                            primary={<span className={styles.strong}>{task.title}</span>}
+                                            primary={<span className={styles.strong}>{translateKnown(task.title)}</span>}
                                             secondary={(task.description || task.due) ? <>
                                                 {task.description && <span className={styles.line}>{task.description}</span>}
                                                 {task.due && <span className={styles.line}><T>Due</T>: {new Date(task.due).toLocaleString()}</span>}

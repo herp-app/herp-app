@@ -13,6 +13,7 @@ import LayoutMessage from './LayoutMessage';
 import LayoutTimeline from '../timeline/LayoutTimeline';
 import LayoutVersions from '../versions/LayoutVersions';
 import LayoutUsages from '../usages/LayoutUsages';
+import LayoutWorkflowActions from '../workflowActions/LayoutWorkflowActions';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -24,7 +25,7 @@ import { LayoutSlotStateContext } from './LayoutSlotState';
 import { LayoutPageAreaScope, pageAreaPlacement } from './LayoutPageArea';
 import LayoutSidebarRail from './LayoutSidebarRail';
 import { LayoutEmptyContent } from './LayoutEmptyContent';
-import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
+import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets, type RailPage } from '../../ui/section/PageAreaTargetContext';
 import type { PageAreaPlacement } from '../filter/contextFilterFields';
 
 /**
@@ -32,18 +33,21 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * the layout renderer, resolving each slot mapping to its element renderer (fields with their
  * per-placement widget — the read widget `displayWidget` first on display hosts — field-design and
  * label-placement overrides, embedded layouts, text, displays, views, badges, messages, timelines,
- * versions, usages) under the layout's visibility rules. Non-field content and code-supplied slot
+ * versions, usages, workflow actions) under the layout's visibility rules. Non-field content and code-supplied slot
  * overrides get a presentation boundary, so the host's label placement never leaks into them.
  * Field placements keep their
  * element props referentially stable, so a layout re-render does not defeat `React.memo` on the
  * field components. A display host may hide its empty
  * fields: their placements are dropped, each
  * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
- * An embedded view counts the same way once it reports that it has no entries (`LayoutEmptyContent`).
+ * An embedded view counts the same way once it reports that it has no entries (`LayoutEmptyContent`),
+ * and so does a list of workflow actions without any action.
  * The page areas at the layout's root level go to the page-area targets of the page host above;
  * every layout below (nested, embedded) gets none, so its page areas render inline. The same host
  * offers the place of the layout's sidebar rail (`sidebarRail`, enabled): the rail renders there,
- * its sections showing the placements mapped to their slot ids; a layout below has no rail. The placement
+ * its sections showing the placements mapped to their slot ids; a layout below has no rail. A host
+ * that shows no page of its own (`railPage`, the form of a chosen kanban card) gets the page (the
+ * root region, or the plain fields without a layout) as the rail's first section. The placement
  * conditions of the slots inside a page area are evaluated with that page area's placement as the
  * `ctx_pageArea` pseudo field (`placed` / `inline`), like the structural nodes of its region; every
  * other placement without it.
@@ -191,6 +195,11 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         if (!usages) return undefined;
         return <LayoutUsages title={usages.title} />;
     },
+    workflowActions: ({ slot }) => {
+        const workflowActions = slot.element.workflowActions;
+        if (!workflowActions) return undefined;
+        return <LayoutWorkflowActions title={workflowActions.title} />;
+    },
 };
 
 /** How the dispatcher treats empty fields: `hiding` drops them. */
@@ -203,7 +212,7 @@ type EmptyFieldHiding = {
 };
 
 /** The non-field placements that can tell whether they have anything to show. */
-const REPORTS_EMPTY: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['view']);
+const REPORTS_EMPTY: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['view', 'workflowActions']);
 
 const NO_EMPTY_CONTENT: ReadonlySet<string> = new Set<string>();
 
@@ -344,12 +353,14 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     const pageTargets = usePageAreaTargets();
     const layoutRoot = config?.layout?.root;
     const pageAreaSlots = useMemo(() => pageAreaSlotPlacements(layoutRoot, pageTargets), [layoutRoot, pageTargets]);
+    // A host without a page of its own (the form of a kanban card): the page is the rail's first section.
+    const railPage = pageTargets?.sidebarRail !== undefined ? pageTargets.railPage : undefined;
 
     if (!configuration || configuration.length === 0 || !config) {
         const shown = hidingEmpty
             ? elements.filter((el) => !el.empty)
             : elements;
-        return <PageAreaTargetProvider value={null}>
+        const fields = <>
             <HtmlComment text="LAYOUT: no-configuration (raw elements)" />
             {/* The fields stack; the list draws the lines between their rows. */}
             <FieldRowList>
@@ -357,6 +368,11 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
                     <React.Fragment key={el.key}>{el.component}</React.Fragment>
                 ))}
             </FieldRowList>
+        </>;
+        return <PageAreaTargetProvider value={null}>
+            {railPage
+                ? <LayoutRailPage railPage={railPage} target={pageTargets?.sidebarRail ?? null} disabled={pageTargets?.disabled}>{fields}</LayoutRailPage>
+                : fields}
         </PageAreaTargetProvider>;
     }
 
@@ -373,24 +389,50 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
         }
     }
 
+    const page = <LayoutRegion region={root} slotMap={slotMap} root />;
+
     return <PageAreaTargetProvider value={null}>
         <LayoutPageAreaScope value={pageTargets}>
             <LayoutVisibilityProvider value={visibility}>
                 <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty }}>
                     <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
-                    <LayoutRegion region={root} slotMap={slotMap} root />
-                    {sidebarRail?.enabled === true && pageTargets?.sidebarRail !== undefined && (
+                    {!railPage && page}
+                    {(sidebarRail?.enabled === true || railPage) && pageTargets?.sidebarRail !== undefined && (
                         <LayoutSidebarRail
                             layoutHid={getHid(config.layout._hid)}
-                            sidebarRail={sidebarRail}
+                            sidebarRail={sidebarRail?.enabled === true ? sidebarRail : undefined}
                             slots={config.slots}
                             slotMap={slotMap}
                             target={pageTargets.sidebarRail}
                             disabled={pageTargets.disabled}
+                            pageSection={railPage ? { title: railPage.title, icon: railPage.icon, header: railPage.header, action: railPage.action, children: page } : undefined}
                         />
                     )}
                 </LayoutSlotStateContext.Provider>
             </LayoutVisibilityProvider>
         </LayoutPageAreaScope>
     </PageAreaTargetProvider>;
+}
+
+const NO_SLOTS: ReadonlyArray<ILayoutSlotMapping> = [];
+const NO_SLOT_MAP = new Map<string, React.ReactNode>();
+
+/**
+ * The fields of a host without a layout as the page section of the rail (`railPage`): for the
+ * layout dispatcher above and for a form's field layer, which stacks its fields without a layout.
+ */
+export function LayoutRailPage({ railPage, target, disabled, children }: {
+    railPage: RailPage;
+    target: HTMLElement | null;
+    disabled?: boolean;
+    children: React.ReactNode;
+}): React.ReactElement {
+    return <LayoutSidebarRail
+        layoutHid={railPage.storageKey}
+        slots={NO_SLOTS}
+        slotMap={NO_SLOT_MAP}
+        target={target}
+        disabled={disabled}
+        pageSection={{ title: railPage.title, icon: railPage.icon, header: railPage.header, action: railPage.action, children }}
+    />;
 }

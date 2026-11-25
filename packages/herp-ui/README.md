@@ -344,7 +344,7 @@ the sweep starts once all of them are covered.
 
 | Component | Behaviour from | Status | Sweep entry |
 |---|---|---|---|
-| TextField | Base UI Field (+ Input via `Field.Control`) | **done**: label above, helper/error, `changed`, `locked`, sizes, adornments, `multiline`; used by `FieldStringDefault` | yes |
+| TextField | Base UI Field (+ Input via `Field.Control`) | **done**: label above, helper/error, `changed`, `locked`, sizes, adornments, `multiline` (with `autoResize` / `maxRows` it grows with its text); used by `FieldStringDefault` | yes |
 | Icon | none (Material Icons font ligature) | **done**: sm/md/lg, decorative or labelled | yes (replaces `@mui/icons-material`) |
 | (InputAdornment) | — | **done** as TextField's `startAdornment` / `endAdornment` props | yes |
 | Text (typography) | none | **done**: six styles + MUI variant names, role colours, `noWrap`, `align` | yes (Typography) |
@@ -381,7 +381,7 @@ the sweep starts once all of them are covered.
 | Avatar | Base UI Avatar | **done**: Avatar (accent colours, three sizes), AvatarGroup | |
 | Breadcrumbs | none (`<nav>` + `<ol>`) | **done** | |
 | PageHeader | none | **done**: breadcrumb, media, title, subtitle, meta, actions | |
-| SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible, custom toggle icons, title as toggle; hides the divider under its header | |
+| SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible, custom toggle icons, title as toggle, `collapseDisabled` (no toggle, content stays mounted); hides the divider under its header | |
 | FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own | |
 | FieldRowList | none | **done**: stacks field rows and draws the lines between read-mode rows (none above the first, none in edit mode) | |
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |

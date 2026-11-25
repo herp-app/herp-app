@@ -20,14 +20,25 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import { ENTITY_STRUCTURE_ACTIONS, userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
+import { normalizePopulateLevel } from "../system/utils/query/QueryUtils.js";
 
 /**
  * @file Entity resolver: listing, reading, creating and updating entity configs, gated on the Entity
  * permission and, for reads, on a content right (read, create or update) on the entity itself.
- * What a user reads, its `_label` included, goes through the user's read mask. The default menu
+ * What a user reads, its `_label` included, goes through the user's read mask. The entity list
+ * populates one reference level unless the caller names a populateLevel. The default menu
  * keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS). An update hands a
  * description the designer cleared on to EntityService as null, so the yml loses it.
  */
+
+/**
+ * Reference hops the entity list populates when the caller names no populateLevel (the web never
+ * sends one). The entity's own references (its fields, default menu and display) still arrive as
+ * objects, as they did before; what those configs reference in turn (field widgets, menu actions,
+ * …) stays a hid, which no list consumer reads. Without a bound the walk would follow the whole
+ * config reference graph for every listed entity.
+ */
+const DEFAULT_LIST_POPULATE_LEVEL = 1;
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Entity",
@@ -97,7 +108,9 @@ class EntityResolver {
         populateLevel?: number; 
         q?: string;
     }): Promise<IListResponse<Partial<IEntityPopulated>>> {
-        const { user, limit, skip, sort, populate, populateLevel, q } = args;
+        const { user, limit, skip, sort, populate, q } = args;
+        // populateByLevel reads a missing or 0 maxLevel as "no limit", so level 0 skips it.
+        const populateLevel = normalizePopulateLevel(args.populateLevel, DEFAULT_LIST_POPULATE_LEVEL);
 
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
@@ -124,7 +137,9 @@ class EntityResolver {
             // list consumer handles `string | IBundle`). The previous
             // `[populateLevel ? ["bundle"] : []]` populated bundle into an object
             // when no populateLevel was given.
-            const entityItemByLevel = await populateByLevel({data: item, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, maxLevel: populateLevel}) as IEntityPopulated;
+            const entityItemByLevel = (populateLevel > 0
+                ? await populateByLevel({data: item, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, maxLevel: populateLevel})
+                : item.cloneValues()) as IEntityPopulated;
             const entityItemPath = populate ? await populateByPath({data: item, populate: Array.isArray(populate) ? populate : [populate]}) as IEntityPopulated : [];
             return _.merge(entityItemByLevel, entityItemPath);
         }));

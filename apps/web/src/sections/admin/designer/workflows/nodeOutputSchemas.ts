@@ -5,6 +5,7 @@ import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, contentTypeOf, parseWorkf
 import {
     contentReferenceBinding,
     elementFieldOf,
+    enclosingContainerIds,
     entityBindingOf,
     fieldAtContextPath,
     parseSingleContextExpression,
@@ -18,7 +19,9 @@ import { syntheticField } from './utils/syntheticFields';
  * @file Design-time output shapes of workflow nodes (entity-bound records, Ask-user form values,
  * the Scan trigger's typed payload under `trigger.data`, outputs a node's `schema` setting defines
  * via `outputSchemaFrom`) for the pill picker and the conditions builder, plus the conditions path
- * options and the loop-item element derivation.
+ * options, the loop-item element derivation and the loop scopes of nested loops (`loop` =
+ * innermost, `loops.<containerId>` = every enclosing loop; a While's own conditions read its own
+ * pass as the innermost level).
  */
 
 /**
@@ -269,20 +272,26 @@ export function nodesContextSchema(
     return schema;
 }
 
+type ScopeNode = Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>;
+
 /**
  * The ELEMENT schema of a ForEach container's `items` input — resolved when
  * the input is exactly one context pill pointing at a typed list (e.g. a
- * fetch list's `items`), evaluated in the CONTAINER's own scope. Undefined
- * for While containers, computed/mixed expressions and untyped sources.
- * Feeds `loop.item` in the pill picker AND the conditions path options.
+ * fetch list's `items`, or an enclosing loop's item field via `loop:` /
+ * `loops:`), evaluated in the CONTAINER's own scope. Undefined for While
+ * containers, computed/mixed expressions and untyped sources. Feeds
+ * `loop.item` / `loops.<id>.item` in the pill picker AND the conditions path
+ * options. `visiting` guards the recursion through enclosing loops.
  */
 export function loopItemElement(
-    container: Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>,
-    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>>,
+    container: ScopeNode,
+    nodes: ScopeNode[],
     edges: Array<Pick<Edge, 'source' | 'target'>>,
     helpers: IOutputResolverHelpers,
+    visiting: ReadonlySet<string> = new Set(),
 ): IField | undefined {
     if (!nodeTypeBehavior(container.data.descriptor.id).loopItemSource) return undefined;
+    if (visiting.has(container.id)) return undefined;
     const binding = parseSingleContextExpression(container.data.inputs.items);
     if (!binding) return undefined;
     let sourceSchema: ISchema | undefined;
@@ -291,8 +300,101 @@ export function loopItemElement(
         sourceSchema = nodesContextSchema(nodes, upstream, helpers);
     } else if (binding.contextKey === 'trigger') {
         sourceSchema = triggerOutputFields(nodes.find((node) => node.data.descriptor.trigger), helpers);
+    } else if (binding.contextKey === 'loop' || binding.contextKey === 'loops') {
+        // A nested ForEach iterating a field of an enclosing loop's item.
+        const scope = enclosingLoopScope(container.id, nodes, edges, helpers, new Set([...visiting, container.id]));
+        sourceSchema = binding.contextKey === 'loop' ? scope.loop : scope.loops;
     }
     return sourceSchema ? elementFieldOf(fieldAtContextPath(sourceSchema, binding.path)) : undefined;
+}
+
+const LOOP_SCOPE_HID = 'workflowDesignerContext.loop';
+const LOOPS_SCOPE_HID = 'workflowDesignerContext.loops';
+
+/** The loop containers enclosing a node, OUTERMOST first. */
+function enclosingLoopContainers(nodeId: string, nodes: ScopeNode[]): ScopeNode[] {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    return enclosingContainerIds(nodeId, nodes)
+        .map((id) => byId.get(id))
+        .filter((node): node is ScopeNode => node?.data.descriptor.container === true);
+}
+
+/** The iteration state of ONE loop level: `index`, plus `item` for a
+ *  ForEach (typed by its items binding when resolvable). */
+function loopLevelFields(
+    container: ScopeNode,
+    nodes: ScopeNode[],
+    edges: Array<Pick<Edge, 'source' | 'target'>>,
+    helpers: IOutputResolverHelpers,
+    hidPrefix: string,
+    visiting: ReadonlySet<string>,
+): ISchema {
+    const fields: ISchema = {
+        index: syntheticField(`${hidPrefix}.index`, 'index', 'number', 'Iteration index'),
+    };
+    if (nodeTypeBehavior(container.data.descriptor.id).loopItemSource) {
+        const element = loopItemElement(container, nodes, edges, helpers, visiting);
+        fields.item = element
+            ? { ...element, _hid: `${hidPrefix}.item`, name: 'item', label: 'Current item', optional: true } as IField
+            : syntheticField(`${hidPrefix}.item`, 'item', 'unknown', 'Current item');
+    }
+    return fields;
+}
+
+/** Both loop scopes of a node — `loops` always complete (expression
+ *  resolution needs it); whether it is OFFERED is the callers' rule. */
+function enclosingLoopScope(
+    nodeId: string,
+    nodes: ScopeNode[],
+    edges: Array<Pick<Edge, 'source' | 'target'>>,
+    helpers: IOutputResolverHelpers,
+    visiting: ReadonlySet<string>,
+): { loop?: ISchema; loops: ISchema; depth: number } {
+    const containers = enclosingLoopContainers(nodeId, nodes);
+    const loops: ISchema = {};
+    for (const container of containers) {
+        loops[container.id] = syntheticField(
+            `${LOOPS_SCOPE_HID}.${container.id}`,
+            container.id,
+            'document',
+            container.data.label ?? container.data.descriptor.label,
+            { fields: loopLevelFields(container, nodes, edges, helpers, `${LOOPS_SCOPE_HID}.${container.id}`, visiting) },
+        );
+    }
+    const innermost = containers[containers.length - 1];
+    return {
+        loop: innermost ? loopLevelFields(innermost, nodes, edges, helpers, LOOP_SCOPE_HID, visiting) : undefined,
+        loops,
+        depth: containers.length,
+    };
+}
+
+/** The design-time loop scopes of a node (see {@link loopScopeSchemas}). */
+export interface LoopScopeSchemas {
+    /** `loop`: item/index of the INNERMOST enclosing loop. */
+    loop?: ISchema;
+    /** `loops`: every enclosing loop by container id, outermost first, each
+     *  labelled with its container's label — offered while nested. */
+    loops?: ISchema;
+}
+
+/**
+ * The loop context keys a node reads at runtime (engine contract):
+ * `{{context(loop:item)}}` / `loop:index` always mean the innermost loop;
+ * every enclosing loop is addressable by its container id as
+ * `{{context(loops:<containerId>/item)}}` / `…/index` (While levels: index
+ * only). `loops` is only offered inside NESTED loops — in a single loop it
+ * would repeat `loop`. Nothing on the top level.
+ */
+export function loopScopeSchemas(
+    nodeId: string,
+    nodes: ScopeNode[],
+    edges: Array<Pick<Edge, 'source' | 'target'>>,
+    helpers: IOutputResolverHelpers,
+): LoopScopeSchemas {
+    const scope = enclosingLoopScope(nodeId, nodes, edges, helpers, new Set());
+    if (!scope.loop) return {};
+    return scope.depth >= 2 ? { loop: scope.loop, loops: scope.loops } : { loop: scope.loop };
 }
 
 export interface PublishedOutputField {
@@ -358,14 +460,33 @@ export interface ConditionFieldOption {
 const CURRENT_USER_PATHS = ['_hid', 'username', 'email', 'realName'] as const;
 
 /**
+ * The loop levels a node's conditions evaluate in, OUTERMOST first: its
+ * enclosing loop containers — plus the node ITSELF when it is a loop
+ * container with a conditions builder. A While re-checks its conditions
+ * inside the iteration scope it is about to run (engine: WhileNode →
+ * createChildContext), so there `loop` is the While's own `{ index }` and
+ * `loops` ends with the While.
+ */
+function conditionLoopLevels(nodeId: string, nodes: ScopeNode[]): ScopeNode[] {
+    const enclosing = enclosingLoopContainers(nodeId, nodes);
+    const self = nodes.find((node) => node.id === nodeId);
+    const ownScope = self !== undefined
+        && self.data.descriptor.container === true
+        && nodeTypeBehavior(self.data.descriptor.id).conditionsBuilder === true;
+    return ownScope ? [...enclosing, self] : enclosing;
+}
+
+/**
  * Grouped context-path options for a node's conditions builder — everything
  * the engine's evaluation snapshot exposes for THIS node at runtime:
  * `trigger.*` from the trigger node's output schema, `nodes.<id>.*` for
  * UPSTREAM nodes only (loop-scope aware via upstreamNodesByDistance),
  * `vars.*` from upstream Variables nodes, the static `workflow.*` job meta,
- * `loop.*` while the node lives inside a container, and `currentUser` with
- * free subpaths. The options are offers, not a whitelist — the builder's
- * field side stays freeSolo (arbitrary paths and `{{…}}` computed keys).
+ * `loop.*` for the innermost loop the conditions evaluate in (the enclosing
+ * container, or a While's own pass), `loops.<containerId>.*` for every such
+ * loop while nested, and `currentUser` with free subpaths. The options are
+ * offers, not a whitelist — the builder's field side stays freeSolo
+ * (arbitrary paths and `{{…}}` computed keys).
  */
 export function conditionFieldOptions(
     nodeId: string,
@@ -408,24 +529,31 @@ export function conditionFieldOptions(
         options.push(option('workflow', `workflow.${key}`, 'string'));
     }
 
-    // Loop scope: exists at runtime exactly while the node is a container
-    // child; `item` only inside a ForEach. When the container's items pill
-    // points at a typed list, the ELEMENT schema expands into typed
-    // `loop.item.<field>` paths (same derivation the pill picker uses).
-    const self = nodes.find((node) => node.id === nodeId);
-    const parent = self?.parentNode ? nodes.find((node) => node.id === self.parentNode) : undefined;
-    if (parent) {
-        if (nodeTypeBehavior(parent.data.descriptor.id).loopItemSource) {
-            const element = loopItemElement(parent, nodes, edges, { entitySchemas: entitySchemas ?? {} });
-            options.push(option('loop', 'loop.item', element?.fieldType));
+    // Loop scope: one level per loop the conditions evaluate in (see
+    // conditionLoopLevels); `item` only for a ForEach level. When its items
+    // pill points at a typed list, the ELEMENT schema expands into typed
+    // `….item.<field>` paths (same derivation the pill picker uses).
+    const levelOptions = (group: string, base: string, container: ScopeNode): void => {
+        if (nodeTypeBehavior(container.data.descriptor.id).loopItemSource) {
+            const element = loopItemElement(container, nodes, edges, { entitySchemas: entitySchemas ?? {} });
+            options.push(option(group, `${base}.item`, element?.fieldType));
             if (element) {
                 for (const { key, fieldType } of flattenOutputSchema({ item: element })) {
                     if (key === 'item') continue; // the bare path is already offered
-                    options.push(option('loop', `loop.${key}`, fieldType));
+                    options.push(option(group, `${base}.${key}`, fieldType));
                 }
             }
         }
-        options.push(option('loop', 'loop.index', 'number'));
+        options.push(option(group, `${base}.index`, 'number'));
+    };
+    const levels = conditionLoopLevels(nodeId, nodes);
+    const innermost = levels[levels.length - 1];
+    // `loop` = the innermost level.
+    if (innermost) levelOptions('loop', 'loop', innermost);
+    // Nested loops: every level by container id (outermost first), the
+    // same `loops` scope the pill picker offers.
+    if (levels.length >= 2) {
+        for (const container of levels) levelOptions('loops', `loops.${container.id}`, container);
     }
 
     options.push(option('currentUser', 'currentUser'));

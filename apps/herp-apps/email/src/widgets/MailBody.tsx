@@ -1,5 +1,6 @@
-import { Typography } from "@mui/material";
+import { Text } from "herp-ui";
 import type { DisplayWidgetProps } from "herp-widget";
+import styles from "./MailBody.module.css";
 
 /**
  * @file The `mailBody` display widget: a mail's plain-text part with its line
@@ -9,5 +10,5 @@ import type { DisplayWidgetProps } from "herp-widget";
 
 export default function MailBody(props: DisplayWidgetProps<string | null>) {
     const text = typeof props.value === "string" ? props.value : "";
-    return <Typography component="div" variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</Typography>;
+    return <Text component="div" variant="body2" className={styles.text}>{text}</Text>;
 }

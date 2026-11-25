@@ -1,7 +1,7 @@
 import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
-import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase, Hid } from 'herp-types';
+import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase, Hid, IListSort } from 'herp-types';
 import { fieldTypeOf, hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
@@ -16,10 +16,10 @@ import Resolver from '../../resolver/Resolver.js';
 /**
  * @file The referenceBackwards field type. It is a virtual field and stores nothing. It lists the
  * records of another type (`reference.type`) whose reference (`reference.field`) points to this
- * record. The lookup of the storage fills it on a read. A populated record goes into the Resolver
- * cache only for a build that asks for it (`primeResolver`: server code building what the lookup
- * returned), and only when it has the type the field reads back. What a request carries (a filter,
- * a write) never goes there.
+ * record. The lookup of the storage fills it on a read, leaves soft-deleted records out and orders
+ * them by `reference.sort`. A populated record goes into the Resolver cache only for a build that
+ * asks for it (`primeResolver`: server code building what the lookup returned), and only when it
+ * has the type the field reads back. What a request carries (a filter, a write) never goes there.
  */
 
 export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBackwardsBase, {
@@ -31,13 +31,26 @@ export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBa
         field: string;
         fieldKey: string;
         multiple: boolean;
+        /** Order of the looked-up records (see IFieldReferenceBackwards in herp-types). */
+        sort?: IListSort;
     };
 }> {}
 
+/** A sort key: a (dotted) field path, never an operator. */
+const SORT_KEY = /^[A-Za-z_][\w.]*$/;
+
+/** A sort as validated: Joi converts numeric strings (a text input sends "-1"), the lookup needs numbers. */
+function sortDirections(sort: IListSort | undefined): IListSort | undefined {
+    if (!sort) {
+        return undefined;
+    }
+    return Object.fromEntries(Object.entries(sort).map(([key, direction]) => [key, Number(direction) === -1 ? -1 : 1]));
+}
+
 /**
- * A field handling string values
+ * A virtual reverse relationship
  *
- * @class FieldReference
+ * @class FieldReferenceBackwards
  * @extends {Field}
  */
 export default class FieldReferenceBackwards extends Field {
@@ -50,6 +63,7 @@ export default class FieldReferenceBackwards extends Field {
     private readonly _referenceField: string;
     private readonly _fieldKey: string;
     private readonly _multiple: boolean;
+    private readonly _sort?: IListSort;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
@@ -60,6 +74,17 @@ export default class FieldReferenceBackwards extends Field {
                 type: Joi.string(),
                 fieldKey: Joi.string(),
                 multiple: Joi.boolean(),
+                // Like a list sort (IListSort): a key is a field path of the referencing records,
+                // never an operator. Checked as a rule, not as the pattern's key schema: a key the
+                // pattern does not match would be stripped silently instead of refused.
+                sort: Joi.object()
+                    .pattern(Joi.string(), Joi.number().valid(1, -1))
+                    .custom((value: Record<string, unknown>, helpers) =>
+                        Object.keys(value).every((key) => SORT_KEY.test(key)) ? value : helpers.error("any.invalid"))
+                    .optional()
+                    .label("Sort")
+                    .description("Order of the referencing records: a field key of theirs to 1 (ascending) or -1 (descending), e.g. sequence: 1")
+                    .meta({ fieldType: "keyValue" }),
             }),
         })
         .id('FieldReferenceBackwards');
@@ -77,6 +102,7 @@ export default class FieldReferenceBackwards extends Field {
         this._type = field.reference.type;
         this._fieldKey = field.reference.fieldKey;
         this._multiple = field.reference.multiple;
+        this._sort = sortDirections(field.reference.sort);
     }
 
     public get referenceBackTo(): string {
@@ -90,6 +116,11 @@ export default class FieldReferenceBackwards extends Field {
 
     public get multiple(): boolean {
         return this._multiple;
+    }
+
+    /** Order of the looked-up records; undefined keeps the storage order. */
+    public get sort(): IListSort | undefined {
+        return this._sort;
     }
 
     /**
@@ -203,6 +234,7 @@ export default class FieldReferenceBackwards extends Field {
                 field: this._referenceField,
                 fieldKey: this._fieldKey,
                 multiple: this._multiple,
+                ...this._sort ? { sort: this._sort } : {},
             },
         } as IFieldReferenceBackwards;
     }

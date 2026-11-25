@@ -18,6 +18,8 @@
 
 # Standalone repo, checked out here but versioned separately (formerly the services-internal submodule).
 /apps/his-apps/
+# Same for the DAV apps: an island with its own lockfile, versioned separately.
+/apps/dav-apps/
 
 # Logs
 **/logs

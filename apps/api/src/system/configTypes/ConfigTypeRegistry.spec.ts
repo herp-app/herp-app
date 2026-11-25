@@ -32,7 +32,7 @@ import { appConfigType } from '../apps/model/app.configType.js';
 import { bundleConfigType } from '../bundles/bundle.configType.js';
 import { entityConfigType } from '../entities/entity.configType.js';
 import { fieldConfigType } from '../fields/field.configType.js';
-import { ENTITY_KEYS } from '../migrations/configOperations/entityOperations.js';
+import { ENTITY_KEYS } from '../entities/entityMigrationOperations.js';
 import AppService from '../apps/AppService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
 import BundleService from '../bundles/BundleService.js';

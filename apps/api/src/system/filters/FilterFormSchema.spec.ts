@@ -2,6 +2,10 @@ import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import Schema from "../schemas/Schema.js";
 import FilterFormSchema from "./FilterFormSchema.js";
 
+/**
+ * @file Tests of the filter FORM schema served to the filter widget: one condition block per
+ * field with its per-type operators, incl. `$exists` on a backwards-reference list.
+ */
 describe("Testing FilterFormSchema", () => {
 
     it("get a filter schema out of a schema", async () => {
@@ -33,5 +37,22 @@ describe("Testing FilterFormSchema", () => {
             });
         }).not.toThrow();
 
+    });
+
+    it("offers $in and $exists (has / has no referencing record) for a backwards-reference list", () => {
+        const schema = new Schema("Test").load({
+            customers: ConfigurationGenerator.fields.fieldMultiple({
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "referenceBackwards",
+                name: "customerBack",
+                label: "Customers",
+                reference: { type: "Content__repro__customers", field: "Field__reference.657b2407a7c3fb2008e1c2ff", fieldKey: "addresses", multiple: true },
+            }),
+        });
+
+        const block = new FilterFormSchema(schema).getDefinition().filters.items["fields"]["customers"] as { fields: Record<string, unknown> };
+
+        expect(Object.keys(block.fields)).toEqual(["$not", "$in", "$exists"]);
     });
 });

@@ -1,0 +1,46 @@
+# A conversation in full, built like the other record pages (designer, 2026-11-20): its assignment
+# as a chip under the subject, its key facts (dates, number of mails, category, assignees, linked
+# records) in a strip, and the timeline of its mails below it.
+_hid: Layout.6afee638e2e6f3f9fd36538b
+type: layout
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadLayout
+label: Conversation
+description: The assignment as a chip under the subject, the key facts in a strip, the mails in a timeline below
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - pageArea:
+        id: header-meta
+        props:
+          area: headerMeta
+          region:
+            id: region-header-meta
+            layout: stack
+            gap: xs
+            elements:
+              - slot:
+                  id: header-chips
+                  layout: inline
+    # Key facts: the strip draws the cells and puts the labels on top; as many cells per row as fit.
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-mails
+        layout: stack
+        elements:
+          - slot:
+              id: timeline

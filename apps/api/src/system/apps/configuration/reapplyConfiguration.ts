@@ -52,8 +52,8 @@ export async function reapplyConfiguration(service: AppService, id: string): Pro
     // The same gate the install and the update run before their first write: the checksum
     // proves the payload was consented to, not that the environment still satisfies it —
     // and drift repair's premise is that somebody edited exactly that environment.
-    await validateAppConfigurations(response.configurations);
+    await validateAppConfigurations(response.configurations, app.bundle);
 
-    await applyAppConfigurations(app.name, response.configurations);
+    await applyAppConfigurations(app, response.configurations);
     return { reapplied: true };
 }

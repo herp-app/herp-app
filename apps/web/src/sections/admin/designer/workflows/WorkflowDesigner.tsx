@@ -1,12 +1,18 @@
-import type { Connection, ConnectionLineComponentProps, Edge, Node, NodeDragHandler, OnConnect, OnConnectEnd, OnEdgesChange, OnNodesChange, ReactFlowInstance } from 'reactflow';
-import { Button } from "herp-ui";
+import type {
+    Connection, ConnectionLineComponentProps, Edge, Node, NodeChange, NodeDragHandler, OnConnect, OnConnectEnd, OnEdgesChange,
+    OnNodesChange, ReactFlowInstance, SelectionDragHandler,
+} from 'reactflow';
+import { Alert, Button } from "herp-ui";
 import type { IListResponse, IWorkflow } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowGhostData, WorkflowNodeData } from './workflowTypes';
 import type { ConnectionDropState } from './ui/ConnectionLine';
+import type { WorkflowNodeMove } from './WorkflowDesignerContext';
+import type { WorkflowDropFeedback } from './WorkflowDropFeedbackContext';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Chip, styled } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
-import ReactFlow, { Background, ControlButton, Controls, getRectOfNodes, getTransformForBounds } from 'reactflow';
+import ReactFlow, { Background, ControlButton, Controls, Panel, getRectOfNodes, getTransformForBounds } from 'reactflow';
+import { WORKFLOW_MAX_CONTAINER_DEPTH } from 'herp-types';
 import { toPng } from 'html-to-image';
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import { useTheme } from '@mui/material';
@@ -44,11 +50,18 @@ import {
     WORKFLOW_COMMENT_NODE_TYPE,
     WORKFLOW_GHOST_NODE_TYPE,
     WORKFLOW_PLACEHOLDER_NODE_TYPE,
+    absolutePosition,
+    canPlaceInContainer,
     derivePlaceholders,
+    dragGestureNodeId,
     extractWorkflowMeta,
-    findContainerDrop,
+    isOverlayNodeId,
     isValidConnection,
+    resolveContainerDrop,
     toReactFlow,
+    withContainerStructureErrors,
+    withLevelEdgeZIndex,
+    withLevelZIndex,
 } from './workflowMapping';
 import { nodeRegistry } from './nodes/NodeRegistry';
 import EdgeLine from './ui/EdgeLine';
@@ -58,18 +71,27 @@ import WorkflowContextPublisher from './WorkflowContextPublisher';
 import WorkflowSync from './WorkflowSync';
 import { WorkflowTraceProvider } from './trace/WorkflowTraceContext';
 import { WorkflowHidProvider } from './WorkflowHidContext';
+import { WorkflowDropFeedbackProvider, sameDropFeedback } from './WorkflowDropFeedbackContext';
 import outer from "../../../../ui/spacing/outerSpacing.module.css";
 import { initialViewport } from './utils/initialViewport';
 
 /**
  * @file The workflow designer page: loads the workflow and the node-type descriptors, then
  * renders the ReactFlow canvas (placeholders, edge-drop ghost, palette drag & drop, comment
- * drag-along, image export), the sidebar, the save modal, the context publisher and the saved-hid
- * provider for sidebar widgets such as the scan trigger's QR code builder.
+ * drag-along, image export, nested loop containers with per-level layering, drop target
+ * feedback and the drop refusal hint), the sidebar, the save modal, the context publisher and
+ * the saved-hid provider for sidebar widgets such as the scan trigger's QR code builder.
  */
 
 /** Widest zoom-out (ReactFlow default is 0.5) — large graphs need to fit. */
 const MIN_ZOOM = 0.25;
+
+/** How long a refused drop keeps its hint on the canvas. */
+const REFUSAL_HINT_MS = 4000;
+
+/** The edge-drop ghost renders above every nesting level (two z layers per
+ *  level, see withLevelZIndex). */
+const GHOST_Z_INDEX = 2 * (WORKFLOW_MAX_CONTAINER_DEPTH + 1);
 
 const DesignerBox = styled(Box)(({ theme }) => ({
     background: theme.palette.background.paper,
@@ -227,17 +249,19 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             : undefined;
         // A source inside a loop container forces the new node into the same
         // container (a cross-level edge would be rejected) — position becomes
-        // container-relative and keeps clear of the label row.
+        // relative to the (possibly nested) container and keeps clear of the
+        // label row.
         const fromNode = nodes.find((n) => n.id === pendingGhost.fromNodeId);
         const container = loopContainerId
             ? nodes.find((n) => n.id === loopContainerId)
             : fromNode?.parentNode
                 ? nodes.find((n) => n.id === fromNode.parentNode)
                 : undefined;
-        const position = container
+        const origin = container ? absolutePosition(container, nodes) : undefined;
+        const position = origin
             ? {
-                x: Math.max(GROUP_CHILD_MIN_X, pendingGhost.position.x - container.position.x),
-                y: Math.max(GROUP_CHILD_MIN_Y, pendingGhost.position.y - container.position.y),
+                x: Math.max(GROUP_CHILD_MIN_X, pendingGhost.position.x - origin.x),
+                y: Math.max(GROUP_CHILD_MIN_Y, pendingGhost.position.y - origin.y),
             }
             : pendingGhost.position;
         actions.addNodePlaced(
@@ -250,15 +274,15 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     }, [actions, nodes, pendingGhost]);
 
     // Types the ghost may become: no triggers (they never take an inbound
-    // edge); no containers inside a container (no nesting).
+    // edge), no comments (they take no connections); inside a loop only what
+    // the container accepts (loops up to the nesting limit, no pausing
+    // nodes — see canPlaceInContainer).
     const ghostFilter = useCallback((descriptor: INodeTypeDescriptor) => {
-        if (descriptor.trigger) return false;
-        if (pendingGhost?.fromNodeId.startsWith(PLACEHOLDER_LOOP_START_PREFIX)) {
-            return descriptor.container !== true;
-        }
-        const fromNode = nodes.find((n) => n.id === pendingGhost?.fromNodeId);
-        if (fromNode?.parentNode && descriptor.container === true) return false;
-        return true;
+        if (descriptor.trigger || descriptor.decorative === true) return false;
+        const containerId = pendingGhost?.fromNodeId.startsWith(PLACEHOLDER_LOOP_START_PREFIX)
+            ? pendingGhost.fromNodeId.slice(PLACEHOLDER_LOOP_START_PREFIX.length)
+            : nodes.find((n) => n.id === pendingGhost?.fromNodeId)?.parentNode;
+        return containerId === undefined || canPlaceInContainer(descriptor, containerId, nodes);
     }, [nodes, pendingGhost]);
 
     const ghost = useMemo((): { nodes: Node<WorkflowGhostData>[]; edges: Edge[] } => {
@@ -272,6 +296,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                 selectable: true,
                 connectable: false,
                 deletable: false,
+                zIndex: GHOST_Z_INDEX,
                 style: { width: 200 },
                 data: { filter: ghostFilter, onPick: materializeGhost, onCancel: cancelGhost },
             }],
@@ -290,10 +315,25 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         };
     }, [pendingGhost, traceMode, ghostFilter, materializeGhost, cancelGhost]);
 
+    // ── Drop feedback ────────────────────────────────────────────────
+    // While a node is dragged, the container it would land in is marked
+    // (accept / refuse, see WorkflowGroupNode); a refusal shows its reason
+    // as a canvas hint — during the drag and for a moment after the drop
+    // was reverted. Never a notification.
+    const [dropFeedback, setDropFeedback] = useState<WorkflowDropFeedback | undefined>(undefined);
+    const [refusalHint, setRefusalHint] = useState<{ reason: string; at: number } | undefined>(undefined);
+    useEffect(() => {
+        if (!refusalHint) return undefined;
+        const timer = setTimeout(() => setRefusalHint(undefined), REFUSAL_HINT_MS);
+        return () => clearTimeout(timer);
+    }, [refusalHint]);
+    const hint = dropFeedback?.refusal ?? refusalHint?.reason;
+
     // ── Palette drag & drop ──────────────────────────────────────────
     // Sidebar palette entries are draggable (NODE_DRAG_MIME carries the node
-    // type id); dropping places the node at the cursor — onto a loop
-    // container box directly as its child. Click-to-add stays untouched.
+    // type id); dropping places the node at the cursor — onto a (nested)
+    // loop container box directly as its child of the innermost container.
+    // Click-to-add stays untouched.
     const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
     const theme = useTheme();
 
@@ -359,8 +399,8 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         if (!descriptor) return;
         event.preventDefault();
         const cursor = rfInstance.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-        // Center the node body on the cursor, then check for a container hit
-        // with the same geometry findContainerDrop uses for drag-onto-group.
+        // Center the node body on the cursor, then resolve the level with the
+        // same geometry and rules a dragged node gets (resolveContainerDrop).
         const position = { x: Math.round(cursor.x - 100), y: Math.round(cursor.y - 28) };
         const probe: Node<WorkflowNodeData> = {
             id: '__palette-drop__',
@@ -369,43 +409,86 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             height: 56,
             data: { descriptor, config: {}, inputs: {} },
         };
-        const containerDrop = findContainerDrop(probe, nodes);
-        actions.addNodePlaced(descriptor, containerDrop?.position ?? position, undefined, containerDrop?.parentId);
+        const drop = resolveContainerDrop(probe, nodes);
+        if (drop.kind === 'refused') {
+            setRefusalHint({ reason: drop.reason, at: Date.now() });
+            return;
+        }
+        if (drop.kind === 'move' && drop.parentId !== undefined) {
+            actions.addNodePlaced(descriptor, drop.position, undefined, drop.parentId);
+            return;
+        }
+        actions.addNodePlaced(descriptor, position);
     }, [traceMode, rfInstance, descriptors, nodes, actions]);
 
     // The canvas renders store nodes/edges plus the overlays (empty-state
-    // placeholders, edge-drop ghost).
+    // placeholders, edge-drop ghost). Structural problems of the container
+    // graph (hand-edited ymls) show as error chips, derived per render.
+    // Nested loops are layered per level: a container's (transparent) body
+    // must never swallow the clicks on its children's edges, an inner
+    // container's body never those of the enclosing level (see
+    // withLevelZIndex).
     const displayNodes: Node[] = useMemo(() => {
-        if (placeholders.nodes.length === 0 && ghost.nodes.length === 0) return nodes;
-        return [...nodes, ...placeholders.nodes, ...ghost.nodes];
+        const canvasNodes = withContainerStructureErrors(nodes);
+        const all: Node[] = placeholders.nodes.length === 0 && ghost.nodes.length === 0
+            ? canvasNodes
+            : [...canvasNodes, ...placeholders.nodes, ...ghost.nodes];
+        return withLevelZIndex(all);
     }, [nodes, placeholders, ghost]);
     const displayEdges = useMemo(() => {
         const all = placeholders.edges.length === 0 && ghost.edges.length === 0
             ? edges
             : [...edges, ...placeholders.edges, ...ghost.edges];
-        // Edges between loop children must render ABOVE the container: the
-        // group node's (transparent) body otherwise sits over the edge layer
-        // and swallows every click — the edge is visible but unselectable,
-        // and Backspace hits the selected loop instead. ReactFlow renders
-        // zIndex-1 edges in a layer above the z-0 nodes (its documented
-        // subflow pattern); only child-level edges are elevated.
-        const parentOf = new Map<string, string | undefined>();
-        for (const node of nodes) parentOf.set(node.id, node.parentNode);
-        for (const node of placeholders.nodes) parentOf.set(node.id, node.parentNode);
-        for (const node of ghost.nodes) parentOf.set(node.id, node.parentNode);
-        return all.map((edge) => (parentOf.get(edge.source) ? { ...edge, zIndex: 1 } : edge));
-    }, [edges, placeholders, ghost, nodes]);
+        return withLevelEdgeZIndex(all, displayNodes);
+    }, [edges, placeholders, ghost, displayNodes]);
 
-    // Drop-into-container: dropping a node with its
-    // center inside a loop container's box reparents it (position becomes
-    // container-relative, extent clamps it from then on). Dragging OUT is
-    // impossible with extent:'parent' — the node-edit sidebar offers
-    // "Remove from loop" instead.
-    const onNodeDragStop: NodeDragHandler = useCallback((_event, node) => {
-        dragCompanions.current = null;
-        const drop = findContainerDrop(node as Node<WorkflowNodeData>, nodes);
-        if (drop) actions.reparentNode(node.id, drop.parentId, drop.position);
+    // ── Moving nodes between loop levels ─────────────────────────────
+    // Children are not clamped to their container: a drop resolves the
+    // level from the node's center (resolveContainerDrop) — into the
+    // innermost container under it, between nesting levels, or back out to
+    // the enclosing level / the top level. Refused drops (nesting limit,
+    // pausing nodes, triggers) snap back to where the drag started and show
+    // the reason; the store re-checks every move (moveNodes).
+    const dragOrigins = useRef<Map<string, { x: number; y: number }>>(new Map());
+    const recordDragOrigins = useCallback((dragged: Node[]) => {
+        dragOrigins.current = new Map(dragged.map((n) => [n.id, { ...n.position }]));
+    }, []);
+    const settleDrop = useCallback((dragged: Node[], gestureNodeId: string) => {
+        setDropFeedback(undefined);
+        const origins = dragOrigins.current;
+        dragOrigins.current = new Map();
+        const moves: WorkflowNodeMove[] = [];
+        const reverts: NodeChange[] = [];
+        let refusal: string | undefined;
+        for (const node of dragged) {
+            if (isOverlayNodeId(node.id)) continue;
+            const result = resolveContainerDrop(node as Node<WorkflowNodeData>, nodes);
+            if (result.kind === 'refused') {
+                refusal = refusal ?? result.reason;
+                const origin = origins.get(node.id);
+                if (origin) reverts.push({ id: node.id, type: 'position', position: origin });
+                continue;
+            }
+            moves.push({
+                nodeId: node.id,
+                parentId: result.kind === 'move' ? result.parentId : node.parentNode,
+                position: result.position,
+            });
+        }
+        if (moves.length > 0) actions.moveNodes(moves, gestureNodeId);
+        if (reverts.length > 0) actions.applyNodeChanges(reverts);
+        if (refusal) setRefusalHint({ reason: refusal, at: Date.now() });
     }, [actions, nodes]);
+    const onNodeDragStop: NodeDragHandler = useCallback((_event, node, dragged) => {
+        dragCompanions.current = null;
+        settleDrop(dragged.length > 0 ? dragged : [node], dragGestureNodeId(dragged, node));
+    }, [settleDrop]);
+    const onSelectionDragStart: SelectionDragHandler = useCallback((_event, dragged) => {
+        recordDragOrigins(dragged);
+    }, [recordDragOrigins]);
+    const onSelectionDragStop: SelectionDragHandler = useCallback((_event, dragged) => {
+        if (dragged.length > 0) settleDrop(dragged, dragGestureNodeId(dragged, dragged[0]));
+    }, [settleDrop]);
 
     // ── Comment drag-along ───────────────────────────────────────────
     // Dragging a comment box carries every intersecting node along. The
@@ -414,7 +497,8 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     // top-level only: loop containers move as a whole (children follow via
     // relative positions), overlays are skipped.
     const dragCompanions = useRef<{ ids: string[]; last: { x: number; y: number } } | null>(null);
-    const onNodeDragStart: NodeDragHandler = useCallback((event, node) => {
+    const onNodeDragStart: NodeDragHandler = useCallback((event, node, dragged) => {
+        recordDragOrigins(dragged.length > 0 ? dragged : [node]);
         if (node.type !== WORKFLOW_COMMENT_NODE_TYPE || !rfInstance) {
             dragCompanions.current = null;
             return;
@@ -431,8 +515,19 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                 && other.type !== WORKFLOW_PLACEHOLDER_NODE_TYPE
                 && other.type !== WORKFLOW_GHOST_NODE_TYPE);
         dragCompanions.current = { ids: companions.map((other) => other.id), last: { ...node.position } };
-    }, [rfInstance]);
+    }, [rfInstance, recordDragOrigins]);
     const onNodeDrag: NodeDragHandler = useCallback((_event, node) => {
+        if (node.type !== WORKFLOW_COMMENT_NODE_TYPE) {
+            // Drop target feedback — the same resolution the drop applies.
+            const result = resolveContainerDrop(node as Node<WorkflowNodeData>, nodes);
+            const next: WorkflowDropFeedback | undefined = result.kind === 'refused'
+                ? { containerId: result.containerId, refusal: result.reason }
+                : result.kind === 'move' && result.parentId !== undefined
+                    ? { containerId: result.parentId }
+                    : undefined;
+            setDropFeedback((current) => (sameDropFeedback(current, next) ? current : next));
+            return;
+        }
         const state = dragCompanions.current;
         if (!state || node.type !== WORKFLOW_COMMENT_NODE_TYPE) return;
         const dx = node.position.x - state.last.x;
@@ -476,34 +571,45 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             sidebar={<WorkflowDesignerSidebar />}
         >
             <DesignerBox ref={canvasRef} onDragOver={onDragOver} onDrop={onDrop}>
-                <ReactFlow
-                    onInit={setRfInstance}
-                    nodes={displayNodes}
-                    edges={displayEdges}
-                    onNodesChange={onNodesChange}
-                    onEdgesChange={onEdgesChange}
-                    onConnect={onConnect}
-                    onNodeDragStart={traceMode ? undefined : onNodeDragStart}
-                    onNodeDrag={traceMode ? undefined : onNodeDrag}
-                    onNodeDragStop={traceMode ? undefined : onNodeDragStop}
-                    onConnectEnd={onConnectEnd}
-                    isValidConnection={checkConnection}
-                    nodeTypes={nodeTypes}
-                    edgeTypes={edgeTypes}
-                    connectionLineComponent={connectionLineComponent}
-                    nodesDraggable={!traceMode}
-                    nodesConnectable={!traceMode}
-                    edgesUpdatable={!traceMode}
-                    deleteKeyCode={traceMode ? null : 'Backspace'}
-                    minZoom={MIN_ZOOM}
-                >
-                    <Background />
-                    <Controls>
-                        <ControlButton onClick={handleExportImage} title={t('Export as image')}>
-                            <PhotoCameraOutlinedIcon />
-                        </ControlButton>
-                    </Controls>
-                </ReactFlow>
+                <WorkflowDropFeedbackProvider value={dropFeedback}>
+                    <ReactFlow
+                        onInit={setRfInstance}
+                        nodes={displayNodes}
+                        edges={displayEdges}
+                        onNodesChange={onNodesChange}
+                        onEdgesChange={onEdgesChange}
+                        onConnect={onConnect}
+                        onNodeDragStart={traceMode ? undefined : onNodeDragStart}
+                        onNodeDrag={traceMode ? undefined : onNodeDrag}
+                        onNodeDragStop={traceMode ? undefined : onNodeDragStop}
+                        onSelectionDragStart={traceMode ? undefined : onSelectionDragStart}
+                        onSelectionDragStop={traceMode ? undefined : onSelectionDragStop}
+                        onConnectEnd={onConnectEnd}
+                        isValidConnection={checkConnection}
+                        nodeTypes={nodeTypes}
+                        edgeTypes={edgeTypes}
+                        connectionLineComponent={connectionLineComponent}
+                        nodesDraggable={!traceMode}
+                        nodesConnectable={!traceMode}
+                        edgesUpdatable={!traceMode}
+                        deleteKeyCode={traceMode ? null : 'Backspace'}
+                        minZoom={MIN_ZOOM}
+                    >
+                        <Background />
+                        <Controls>
+                            <ControlButton onClick={handleExportImage} title={t('Export as image')}>
+                                <PhotoCameraOutlinedIcon />
+                            </ControlButton>
+                        </Controls>
+                        {hint && (
+                            <Panel position="top-center">
+                                <Alert severity="warning">
+                                    <T>{hint}</T>
+                                </Alert>
+                            </Panel>
+                        )}
+                    </ReactFlow>
+                </WorkflowDropFeedbackProvider>
             </DesignerBox>
         </SidebarRight>
     );

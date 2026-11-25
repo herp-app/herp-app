@@ -1,6 +1,6 @@
 import type { ILayoutSidebarRail, ILayoutSlotMapping } from 'herp-types';
 import type { ReactElement, ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { SidebarRail, type SidebarRailSection } from 'herp-ui';
@@ -11,13 +11,17 @@ import { useT } from '../translation/Translation';
 import RecordInfo, { useRecordInfo } from '../recordInfo/RecordInfo';
 import { MenuButtonFullWidthContext } from '../fields/displayWidgets/string/FieldStringMarkdown';
 import { useHostRecordHid, useTimelineCount } from '../timeline/useTimeline';
+import useWorkflowActions from '../workflowActions/useWorkflowActions';
 import { getHid, isHidOrTempId } from '../../utils/helper';
 import {
     setSidebarRailCollapsedAtom,
+    setSidebarRailOpenSectionAtom,
     setSidebarRightWidthAtom,
     sidebarRailCollapsedAtom,
+    sidebarRailOpenSectionAtom,
     sidebarRightWidthAtom,
 } from '../../app/AppContext';
+import ResizeHandle from '../../ui/resizeHandle/ResizeHandle';
 import styles from './LayoutSidebarRail.module.css';
 
 /**
@@ -31,17 +35,25 @@ import styles from './LayoutSidebarRail.module.css';
  *
  * Body: the rail's sections as an accordion, one open at a time. A section is a slot; it shows the
  * placements the host mapped to its id (timeline, embedded app widget, fields, …) and is left out
- * while it has none, while a visibility group hides it, and — holding only timelines — without a
- * record. A section holding timelines carries their event count; menu buttons in a section take
+ * while it has none, while a visibility group hides it, — holding only timelines — without a
+ * record, and — holding only workflow actions — while the record has none a person can start. A section holding timelines carries their event count; menu buttons in a section take
  * its full width. A section holding fields stays
  * mounted while it is closed or the rail collapsed, so its fields stay registered (validation
  * errors, the "+N empty" count); the others load only while open. Footer: the record's created /
  * updated lines, always, when the page has a record. A rail with neither renders nothing.
  *
  * Per person and layout the rail remembers its width (drag the left edge or use the arrow keys on
- * it; at most half of the tab and never leaving the page less than `MIN_PAGE_WIDTH`) and whether it
- * is collapsed to its strip. In a tab too narrow for both, the rail is the strip and opens over the
- * page.
+ * it, the app's shared `ResizeHandle`; at most half of the tab and never leaving the page less than
+ * `MIN_PAGE_WIDTH`), whether it is collapsed to its strip, and the section the person opened last
+ * (a rail nobody touched opens its first section; a remembered section that is not there right now
+ * falls back to the first one). In a tab too narrow for both, the rail is the strip and opens over
+ * the page. This frame (`SidebarRailFrame`: place, width, strip, open section) is also used by a
+ * host that has a rail without a layout to render (the kanban view while no card is chosen).
+ *
+ * The page as a section: a host that shows no page of its own (`PageAreaTargets.railPage`, the form
+ * of a chosen kanban card) hands the layout's page in as `pageSection`. It is then the rail's first
+ * section, always there and always mounted (its fields stay registered), with the host's header
+ * above it and the host's action (a ⋮ menu) beside its title; the layout's own sections follow. The rail then also renders for a layout without one.
  */
 
 /** Width of the rail until a person resizes it, and its smallest width (px). */
@@ -51,8 +63,6 @@ const MIN_WIDTH = 280;
 const MIN_PAGE_WIDTH = 480;
 /** Below this tab width the rail no longer fits beside the page: strip, opening as an overlay. */
 const NARROW_TAB_WIDTH = MIN_PAGE_WIDTH + MIN_WIDTH;
-/** Width step of the arrow keys on the resize handle (px). */
-const KEY_STEP = 16;
 
 /** The widest the rail may be in a tab of `tabWidth`: half the tab, leaving the page its minimum. */
 export function maxSidebarRailWidth(tabWidth: number): number {
@@ -94,68 +104,71 @@ function timelinesOf(slots: ReadonlyArray<ILayoutSlotMapping>, slotId: string): 
     return { hids, only: placements.length > 0 && hids.length === placements.length };
 }
 
+/** Whether the slot `slotId` holds workflow actions and nothing else: such a section is left out
+ *  while the record has no action a person can start. */
+function onlyWorkflowActions(slots: ReadonlyArray<ILayoutSlotMapping>, slotId: string): boolean {
+    const placements = slots.filter((slot) => slot.slotId === slotId);
+    return placements.length > 0 && placements.every((slot) => !!slot.element?.workflowActions);
+}
+
 /** Whether the slot `slotId` holds a field placement: such a section stays mounted while it is closed
  *  or the rail collapsed, so its fields stay registered (validation errors, the "+N empty" count). */
 function holdsFields(slots: ReadonlyArray<ILayoutSlotMapping>, slotId: string): boolean {
     return slots.some((slot) => slot.slotId === slotId && !!slot.element?.field);
 }
 
-type Props = {
-    /** Hid of the layout: the key the rail's width and collapsed state are remembered under. */
-    layoutHid: string;
-    sidebarRail: ILayoutSidebarRail;
-    /** The host's slot mappings (which placements sit in which section). */
-    slots: ReadonlyArray<ILayoutSlotMapping>;
-    /** The rendered placements by slot id, as the layout built them. */
-    slotMap: Map<string, ReactNode>;
+/** Id of the page's section in the rail (see `pageSection`); no layout section may use it. */
+export const SIDEBAR_RAIL_PAGE_SECTION = '__page';
+
+type FrameProps = {
+    /** The key the width, the collapsed state and the open section are remembered under: the layout's hid. */
+    storageKey: string;
     /** The place the page host offers; `null` while it is not attached. */
     target: HTMLElement | null;
-    /** The host's record may not be updated: every control in the rail's sections is disabled. */
-    disabled?: boolean;
+    /** The sections, ready for the kit rail (translated titles, content). */
+    sections: ReadonlyArray<SidebarRailSection>;
+    footer?: ReactNode;
+    /** Only the strip, whatever the person chose, and it does not open (nothing to show yet, e.g. a
+     *  kanban without a chosen card). A press on a section's icon still remembers that section. */
+    stripOnly?: boolean;
 };
 
-export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotMap, target, disabled }: Props): ReactElement | null {
+/**
+ * The rail in its place: portalled into `target`, with the width, the collapsed state and the open
+ * section the person left it in (per `storageKey`), the resize handle on its left edge, and the
+ * strip that opens over the page in a narrow tab.
+ */
+export function SidebarRailFrame({ storageKey, target, sections, footer, stripOnly = false }: FrameProps): ReactElement | null {
     const t = useT();
-    const visibility = useLayoutVisibilityContext();
-    const { emptiedSlots } = useLayoutSlotState();
-    const recordHid = useHostRecordHid();
-    const hasRecord = isHidOrTempId(recordHid);
-    const recordInfo = useRecordInfo(hasRecord ? recordHid : undefined);
-
-    // The sections that show something.
-    const sections = useMemo(() => (sidebarRail.sections ?? []).flatMap((section) => {
-        if (!section?.id || !slotMap.has(section.id) || emptiedSlots.has(section.id)) return [];
-        if (!visibility.isNodeVisible(section.id)) return [];
-        const timelines = timelinesOf(slots, section.id);
-        // A timeline needs a record: a section of timelines only has nothing to show on a create form.
-        if (timelines.only && !hasRecord) return [];
-        return [{ section, timelines, keepMounted: holdsFields(slots, section.id) }];
-    }), [sidebarRail.sections, slotMap, emptiedSlots, visibility, slots, hasRecord]);
 
     // Width and collapsed state, per person and layout.
-    const widthKey = `sidebarRail:${layoutHid}`;
+    const widthKey = `sidebarRail:${storageKey}`;
     const storedWidth = useAtomValue(sidebarRightWidthAtom)[widthKey] ?? DEFAULT_WIDTH;
     const setStoredWidth = useSetAtom(setSidebarRightWidthAtom);
-    const storedCollapsed = useAtomValue(sidebarRailCollapsedAtom)[layoutHid] === true;
+    const storedCollapsed = useAtomValue(sidebarRailCollapsedAtom)[storageKey] === true;
     const setStoredCollapsed = useSetAtom(setSidebarRailCollapsedAtom);
     const tabWidth = useElementWidth(target?.parentElement ?? null);
     const narrow = tabWidth !== undefined && tabWidth < NARROW_TAB_WIDTH;
     // In a narrow tab the rail is the strip until it is opened there (not remembered).
     const [narrowOpen, setNarrowOpen] = useState(false);
-    const collapsed = narrow ? !narrowOpen : storedCollapsed;
+    const collapsed = stripOnly || (narrow ? !narrowOpen : storedCollapsed);
     const width = clampSidebarRailWidth(storedWidth, tabWidth);
     const onCollapse = useCallback((next: boolean) => {
         if (narrow) setNarrowOpen(!next);
-        else setStoredCollapsed({ key: layoutHid, collapsed: next });
-    }, [narrow, layoutHid, setStoredCollapsed]);
+        else setStoredCollapsed({ key: storageKey, collapsed: next });
+    }, [narrow, storageKey, setStoredCollapsed]);
 
-    // The open section: the first one until a person picks another; a section that left falls back.
-    const [openChoice, setOpenChoice] = useState<string | null | undefined>(undefined);
-    const openSection = openChoice === null || sections.some(({ section }) => section.id === openChoice)
-        ? openChoice as string | null
-        : sections[0]?.section.id ?? null;
+    // The open section, per person and layout: the first one until a person picks another (or
+    // closes them all); a remembered section that is not there right now falls back to the first.
+    const storedOpen = useAtomValue(sidebarRailOpenSectionAtom)[storageKey];
+    const setStoredOpen = useSetAtom(setSidebarRailOpenSectionAtom);
+    const openSection = storedOpen === null || sections.some((section) => section.id === storedOpen)
+        ? storedOpen as string | null
+        : sections[0]?.id ?? null;
+    const onOpenSectionChange = useCallback((section: string | null) => {
+        setStoredOpen({ key: storageKey, section });
+    }, [storageKey, setStoredOpen]);
 
-    if (sections.length === 0 && !recordInfo) return null;
     if (!target) return null;
 
     return createPortal(
@@ -167,25 +180,57 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         >
             {!collapsed && !narrow && (
                 <ResizeHandle
+                    edge="left"
                     width={width}
                     label={t('Resize sidebar')}
                     onChange={(next) => setStoredWidth({ key: widthKey, width: clampSidebarRailWidth(next, tabWidth) })}
                 />
             )}
-            <RailSections
+            <SidebarRail
+                className={styles.rail}
                 sections={sections}
-                slotMap={slotMap}
-                disabled={disabled}
                 openSection={openSection}
-                onOpenSectionChange={setOpenChoice}
+                onOpenSectionChange={onOpenSectionChange}
                 collapsed={collapsed}
-                onCollapse={onCollapse}
-                footer={recordInfo ? <RecordInfo info={recordInfo} /> : undefined}
+                onCollapse={stripOnly ? undefined : onCollapse}
+                collapseLabel={t('Collapse sidebar')}
+                expandLabel={t('Expand sidebar')}
+                footer={footer}
             />
         </div>,
         target,
     );
 }
+
+/** The page of a host as the rail's first section (see `PageAreaTargets.railPage`). */
+export type SidebarRailPageSection = {
+    /** Title of the section, already translated. */
+    title: string;
+    icon?: string;
+    /** Shown above the page inside the section. */
+    header?: ReactNode;
+    /** One small control in the section's header, beside its title (e.g. a ⋮ menu). */
+    action?: ReactNode;
+    /** The page: the layout's root region, or the host's fields without a layout. */
+    children: ReactNode;
+};
+
+type Props = {
+    /** Hid of the layout: the key the rail's width, collapsed state and open section are remembered under. */
+    layoutHid: string;
+    /** The layout's rail; none for a layout without a rail whose page is a section (`pageSection`). */
+    sidebarRail?: ILayoutSidebarRail;
+    /** The host's slot mappings (which placements sit in which section). */
+    slots: ReadonlyArray<ILayoutSlotMapping>;
+    /** The rendered placements by slot id, as the layout built them. */
+    slotMap: Map<string, ReactNode>;
+    /** The place the page host offers; `null` while it is not attached. */
+    target: HTMLElement | null;
+    /** The host's record may not be updated: every control in the rail's sections is disabled. */
+    disabled?: boolean;
+    /** The page as the rail's first section, for a host that shows no page of its own. */
+    pageSection?: SidebarRailPageSection;
+};
 
 type VisibleSection = {
     section: NonNullable<ILayoutSidebarRail['sections']>[number];
@@ -194,25 +239,46 @@ type VisibleSection = {
     keepMounted: boolean;
 };
 
-type RailSectionsProps = {
-    sections: ReadonlyArray<VisibleSection>;
-    slotMap: Map<string, ReactNode>;
-    disabled?: boolean;
-    openSection: string | null;
-    onOpenSectionChange: (id: string | null) => void;
-    collapsed: boolean;
-    onCollapse: (collapsed: boolean) => void;
-    footer: ReactNode;
-};
-
-/** The kit rail with the sections' counts: one count hook per section, so each section is an own
- *  component reporting its count up. */
-function RailSections({ sections, slotMap, disabled, openSection, onOpenSectionChange, collapsed, onCollapse, footer }: RailSectionsProps): ReactElement {
+export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotMap, target, disabled, pageSection }: Props): ReactElement | null {
     const t = useT();
+    const visibility = useLayoutVisibilityContext();
+    const { emptiedSlots } = useLayoutSlotState();
+    const recordHid = useHostRecordHid();
+    const hasRecord = isHidOrTempId(recordHid);
+    const recordInfo = useRecordInfo(hasRecord ? recordHid : undefined);
+
+    // The layout's sections that show something.
+    const railSections = sidebarRail?.sections;
+    // The record's workflow actions, asked for only when a section holds nothing else. The element
+    // in the section reads the same cached list.
+    const watchesActions = useMemo(
+        () => (railSections ?? []).some((section) => !!section?.id && onlyWorkflowActions(slots, section.id)),
+        [railSections, slots],
+    );
+    const { actions } = useWorkflowActions(watchesActions && hasRecord ? recordHid : undefined);
+    // Known to be none: no record, or the list arrived empty. While it loads the section stays.
+    const noActions = !hasRecord || (actions !== undefined && actions.length === 0);
+    const sections = useMemo<VisibleSection[]>(() => (railSections ?? []).flatMap((section) => {
+        if (!section?.id || !slotMap.has(section.id) || emptiedSlots.has(section.id)) return [];
+        if (!visibility.isNodeVisible(section.id)) return [];
+        const timelines = timelinesOf(slots, section.id);
+        // A timeline needs a record: a section of timelines only has nothing to show on a create form.
+        if (timelines.only && !hasRecord) return [];
+        // Workflow actions need a record too, and at least one action the person can start.
+        if (noActions && onlyWorkflowActions(slots, section.id)) return [];
+        return [{ section, timelines, keepMounted: holdsFields(slots, section.id) }];
+    }), [railSections, slotMap, emptiedSlots, visibility, slots, hasRecord, noActions]);
+
+    // The counts of the sections' timelines: one count hook per section, so each section is an own
+    // component reporting its count up.
     const [counts, setCounts] = useState<Record<string, number | undefined>>({});
     const reportCount = useCallback((id: string, count: number | undefined) => {
         setCounts((current) => (current[id] === count ? current : { ...current, [id]: count }));
     }, []);
+
+    if (sections.length === 0 && !pageSection && !recordInfo) return null;
+    if (!target) return null;
+
     const kitSections: SidebarRailSection[] = sections.map(({ section, timelines, keepMounted }) => {
         const count = timelines.hids.length > 0 ? counts[section.id] : undefined;
         return {
@@ -232,21 +298,33 @@ function RailSections({ sections, slotMap, disabled, openSection, onOpenSectionC
             ),
         };
     });
+    if (pageSection) {
+        kitSections.unshift({
+            id: SIDEBAR_RAIL_PAGE_SECTION,
+            title: pageSection.title,
+            icon: pageSection.icon ?? 'edit',
+            action: pageSection.action,
+            // The page holds the host's fields: it stays mounted while another section is open.
+            keepMounted: true,
+            children: (
+                <fieldset disabled={!!disabled} className={styles.body} data-padded="">
+                    {pageSection.header}
+                    {pageSection.children}
+                </fieldset>
+            ),
+        });
+    }
+
     return (
         <>
             {sections.map(({ section, timelines }) => timelines.hids.length > 0 && (
                 <SectionCount key={section.id} id={section.id} timelineHids={timelines.hids} onCount={reportCount} />
             ))}
-            <SidebarRail
-                className={styles.rail}
+            <SidebarRailFrame
+                storageKey={layoutHid}
+                target={target}
                 sections={kitSections}
-                openSection={openSection}
-                onOpenSectionChange={onOpenSectionChange}
-                collapsed={collapsed}
-                onCollapse={onCollapse}
-                collapseLabel={t('Collapse sidebar')}
-                expandLabel={t('Expand sidebar')}
-                footer={footer}
+                footer={recordInfo ? <RecordInfo info={recordInfo} /> : undefined}
             />
         </>
     );
@@ -259,38 +337,4 @@ function SectionCount({ id, timelineHids, onCount }: { id: string; timelineHids:
         onCount(id, count);
     }, [id, count, onCount]);
     return null;
-}
-
-/** The left edge of the rail as a separator: drag it, or focus it and use the arrow keys. */
-function ResizeHandle({ width, label, onChange }: { width: number; label: string; onChange: (width: number) => void }): ReactElement {
-    const start = useRef<{ x: number; width: number } | null>(null);
-    return (
-        <div
-            className={styles.handle}
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={label}
-            aria-valuenow={width}
-            tabIndex={0}
-            onPointerDown={(event) => {
-                start.current = { x: event.clientX, width };
-                event.currentTarget.setPointerCapture(event.pointerId);
-                event.preventDefault();
-            }}
-            onPointerMove={(event) => {
-                if (start.current) onChange(start.current.width + (start.current.x - event.clientX));
-            }}
-            onPointerUp={(event) => {
-                start.current = null;
-                event.currentTarget.releasePointerCapture(event.pointerId);
-            }}
-            onPointerCancel={() => { start.current = null; }}
-            onKeyDown={(event) => {
-                if (event.key === 'ArrowLeft') onChange(width + KEY_STEP);
-                else if (event.key === 'ArrowRight') onChange(width - KEY_STEP);
-                else return;
-                event.preventDefault();
-            }}
-        />
-    );
 }

@@ -10,7 +10,7 @@ import ReviewPermissions from "./review/ReviewPermissions";
 import ReviewPorts from "./review/ReviewPorts";
 import ReviewSidecars from "./review/ReviewSidecars";
 import ReviewWorkflowNodes from "./review/ReviewWorkflowNodes";
-import { type ChangeMap, groupByBundle } from "./review/reviewConfiguration";
+import { type ChangeMap, dockedHidsOf, groupByBundle } from "./review/reviewConfiguration";
 import u from "../../../../ui/layout/utils.module.css";
 
 /**
@@ -19,7 +19,8 @@ import u from "../../../../ui/layout/utils.module.css";
  */
 
 /**
- * The review of an install or update: release notes, permissions, the ask to act as the user,
+ * The review of an install or update: release notes, permissions, what every user gets (install
+ * only), the ask to act as the user,
  * the public api, ports, sidecars, workflow nodes, configuration and migrations. The install and
  * the update wizard show the same review. Release notes come only with an update: they say what
  * changed from the version before, and the core sends none for an install.
@@ -43,9 +44,14 @@ export default function AppInstallReview({ data, nodes = [], sidecarChoice, mana
     const sidecars = data.sidecars ?? [];
     const configurationBundles = groupByBundle(data.configurations ?? []);
     const changes: ChangeMap = new Map((data.changes ?? []).map((change) => [change.hid, change.kind]));
+    const docked = dockedHidsOf(data.changes ?? []);
+
+    // What the default user role gets. Only a first install grants it, so an update shows none.
+    const userRolePermissions = data.version === undefined ? data.userRolePermissions ?? [] : [];
 
     const deliversNothing = releases.length === 0
         && permissions.length === 0
+        && userRolePermissions.length === 0
         && ingress.length === 0
         && sidecars.length === 0
         && nodes.length === 0
@@ -67,12 +73,17 @@ export default function AppInstallReview({ data, nodes = [], sidecarChoice, mana
                 </Box>
             )}
             <ReviewPermissions permissions={permissions} />
+            <ReviewPermissions
+                permissions={userRolePermissions}
+                title={t("Every user gets these permissions")}
+                hint={t("The install adds them to the default user role, so users can work with the content of the app. You can change the role afterwards.")}
+            />
             {data.actAsUser === true && <ReviewActAsUser />}
             {data.publicApi !== undefined && <ReviewPublicApi prefix={data.publicApi.prefix} />}
             <ReviewPorts ingress={ingress} />
             <ReviewSidecars sidecars={sidecars} sidecarChoice={sidecarChoice} managed={managed} />
             <ReviewWorkflowNodes nodes={nodes} />
-            <ReviewConfigurationTree bundles={configurationBundles} changes={changes} />
+            <ReviewConfigurationTree bundles={configurationBundles} changes={changes} docked={docked} />
             <ReviewMigrations migrations={migrations} />
         </Stack>
     );

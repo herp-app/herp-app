@@ -9,11 +9,18 @@ import { rejectInvalidConditions } from "./configValidation.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
+ * @file Node type `workflow/logic/while`: loop container repeating its body while filter
+ * conditions match the iteration scope; may be nested into other loop containers.
+ */
+
+/**
  * Loop container: repeats its child subgraph while `config.conditions` (a
  * mingo/Mongo-style filter, the same shape the If node uses) matches the
  * JOB CONTEXT ROOT. Conditions re-evaluate before every iteration against
  * the CHILD scope, so context paths like `vars.counter` observe variables
  * the body just wrote and `loop.index` carries the iteration number.
+ * Nested in another container, the conditions also see the enclosing
+ * loops (`loops.<containerId>.index` / `.item`).
  *
  * ONE child scope spans all iterations: `vars` persist between passes (a
  * counter via a Variables node in the body works), while child node outputs
@@ -75,7 +82,7 @@ export class WhileNode extends WorkflowNodeType {
         const traceInputs: Record<string, unknown> = {};
         let index = 0;
         for (;;) {
-            const childContext = context.createChildContext({ loop: { index }, vars });
+            const childContext = context.createChildContext({ containerId: node.id, loop: { index }, vars });
             const { matched, inspected } = evaluateConditions(conditions, childContext);
             traceInputs[String(index)] = inspected;
             if (!matched) { break; }

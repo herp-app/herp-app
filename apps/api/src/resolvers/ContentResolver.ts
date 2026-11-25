@@ -211,9 +211,9 @@ const SKIP_VERSION_FLAG = "Special__content__skipVersion";
  * The highest populateLevel a content read takes. The read mask and the credential walk stop at a
  * depth (MAX_VALUE_DEPTH) that a deep level reaches. The REST content routes refuse a higher level
  * (400); apps read content over REST, so they meet the cap there. The reads of server code
- * (workflow nodes) are clamped to it here. The his workflows read at levels 1 and 2. The
- * ordermanagement pricing asks for level 3, but herp-connect sends it as `populateByLevel`, a
- * parameter the routes drop, so that level has no effect until herp-connect is fixed.
+ * (workflow nodes) are clamped to it here. The his workflows read at levels 1 and 2. herp-connect
+ * sends `populateLevel` (it used to send `populateByLevel`, which the routes dropped); the
+ * ordermanagement pricing reads unpopulated.
  */
 export const MAX_POPULATE_LEVEL = 5;
 

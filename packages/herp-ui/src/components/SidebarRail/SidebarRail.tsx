@@ -12,7 +12,9 @@ import styles from "./SidebarRail.module.css";
  * 2026-11-12/17), the successor of the ActivityRail. Open, it is a paper column with a slim top bar
  * holding the collapse button, its sections as an accordion on Base UI Accordion — only one section
  * open at a time, each with a header (icon, title, count, chevron — the chevrons of all sections in
- * one column; a section's own buttons, e.g. the reading order, belong in its content) and a body as
+ * one column; a section's own buttons, e.g. the reading order, belong in its content; one small
+ * `action`, e.g. a ⋮ menu for the record the section shows, may sit in the header before the
+ * chevron, beside the header's button and not inside it) and a body as
  * tall as its content, at most the rail's room, then scrolling, with the closed sections right below
  * — and a fixed footer (e.g. created / updated). Collapsed, it is a 48px
  * strip: the expand button and one button per section, its icon carrying the count as a badge; a
@@ -35,6 +37,12 @@ export interface SidebarRailSection {
     /** Text for the count, already translated (e.g. "3 events"): its accessible name and the strip tooltip;
      *  the header shows the number only. Default the number. */
     countLabel?: string;
+    /**
+     * One small control in the section's header between the title and the chevron, e.g. a small
+     * IconButton that opens a ⋮ menu. It is not part of the header's button, so a press on it does
+     * not open or close the section. Not shown on the collapsed strip.
+     */
+    action?: React.ReactNode;
     /** The section's content. */
     children?: React.ReactNode;
     /** Keep the content mounted (hidden) while the section is closed or the rail collapsed, e.g. for
@@ -143,17 +151,22 @@ export const SidebarRail = React.forwardRef<HTMLElement, SidebarRailProps>(funct
                 >
                     {sections.map((section) => {
                         const countText = section.countLabel ?? (section.count !== undefined ? String(section.count) : undefined);
+                        const hasAction = hasContent(section.action);
                         return (
                             <Accordion.Item key={section.id} value={section.id} className={styles.section}>
-                                <Accordion.Header className={styles.header}>
+                                <Accordion.Header className={styles.header} data-has-action={hasAction ? "" : undefined}>
                                     <Accordion.Trigger className={styles.trigger}>
                                         <Icon name={section.icon ?? "view_sidebar"} size="sm" className={styles.icon} />
                                         <span className={styles.title}>{section.title}</span>
                                         {/* Only the number shows; the title says what is counted (designer, 2026-11-17).
                                             The count label names it for screen readers. */}
                                         {section.count !== undefined && <span className={styles.count} aria-label={countText}>{section.count}</span>}
+                                        {/* The room of the section's action: the action itself lies over it (below),
+                                            so the chevron stays in the column of all chevrons. */}
+                                        {hasAction && <span className={styles.actionRoom} aria-hidden="true" />}
                                         <Icon name="expand_more" size="md" className={styles.chevron} />
                                     </Accordion.Trigger>
+                                    {hasAction && <span className={styles.action}>{section.action}</span>}
                                 </Accordion.Header>
                                 <Accordion.Panel className={styles.panel} keepMounted={section.keepMounted === true}>{section.children}</Accordion.Panel>
                             </Accordion.Item>

@@ -4,9 +4,21 @@ import { isCloudAppPrefix } from "herp-types/cloud";
 /**
  * @file The gate an app's installation answer passes, from its endpoint or read out of its image:
  * manifest, icon and note images (identity and illustration) next to what the consent covers —
- * configuration, permissions, migrations, release notes, the sidecars and volumes, and the ask to
- * act as the user.
+ * configuration, permissions, what the default user role gets, migrations, release notes, the
+ * sidecars and volumes, and the ask to act as the user.
  */
+
+/** One permission entry, of the app's own role or of what it gives the default user role. */
+const PERMISSION = Joi.object().keys({
+    label: Joi.string().required(),
+    type: Joi.string().valid('allow', 'disallow').required(),
+    schema: Joi.string().required(),
+    actions: Joi.array().items(Joi.string()).min(1).required(),
+    fields: Joi.array().items(Joi.string()).optional(),
+    // Singular, matching IPermission.filter — the SDK deliberately forwards that field, and
+    // the plural key this schema once carried rejected every row-scoped permission shipped.
+    filter: Joi.string().optional(),
+});
 
 // @todo remove joi and create an own Schema for it instead
 export const AppInstallSchema = Joi.object().keys({
@@ -56,18 +68,11 @@ export const AppInstallSchema = Joi.object().keys({
             name: Joi.string().optional(),
         }).unknown()
     ).optional(),
-    permissions: Joi.array().items(
-        Joi.object().keys({
-            label: Joi.string().required(),
-            type: Joi.string().valid('allow', 'disallow').required(),
-            schema: Joi.string().required(),
-            actions: Joi.array().items(Joi.string()).min(1).required(),
-            fields: Joi.array().items(Joi.string()).optional(),
-            // Singular, matching IPermission.filter — the SDK deliberately forwards that field, and
-            // the plural key this schema once carried rejected every row-scoped permission shipped.
-            filter: Joi.string().optional(),
-        }),
-    ),
+    permissions: Joi.array().items(PERMISSION),
+    // What every user gets on the app's content: the first install adds these to the default user
+    // role. The same shape as a permission; whose content they may open is checked by the install
+    // (install/userRolePermissions).
+    userRolePermissions: Joi.array().items(PERMISSION).optional(),
     migrations: Joi.array().items(
         Joi.object().keys({
             bundle: Joi.string().required(),

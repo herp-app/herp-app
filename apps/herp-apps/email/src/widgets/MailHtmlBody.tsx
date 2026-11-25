@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Stack, Tooltip } from "@mui/material";
+import { Alert, Button, Stack, Tooltip } from "herp-ui";
 import { useAppQuery, useMergedDataContext, useT, type DisplayWidgetProps } from "herp-widget";
 import { frameDocument, prepareBody } from "../bodies/bodyHtml.js";
 import { hostMail, type IHostMail } from "./hostMail.js";
 import MailBody from "./MailBody.js";
+import styles from "./MailHtmlBody.module.css";
 
 /**
  * @file The `mailHtmlBody` display widget: a mail as its sender wrote it — its html, read live from
@@ -56,12 +57,12 @@ function HtmlBody(props: DisplayWidgetProps<string | null> & { mail: IHostMail }
     const srcDoc = useMemo(() => (prepared ? frameDocument(prepared, { showQuote, loadImages }) : undefined), [prepared, showQuote, loadImages]);
 
     const gone = data?.gone === true || goneError(error);
-    const goneNote = gone ? <Alert severity="info" sx={{ width: "100%", boxSizing: "border-box" }}>{t("This mail is no longer on the mail server")}</Alert> : null;
+    const goneNote = gone ? <Alert severity="info" className={styles.fullWidth}>{t("This mail is no longer on the mail server")}</Alert> : null;
 
     if (!prepared || !srcDoc) {
         if (!goneNote) return <MailBody {...widgetProps} />;
         return (
-            <Stack spacing={0.5} sx={{ width: "100%" }}>
+            <Stack spacing={0.5} className={styles.fullWidth}>
                 {goneNote}
                 <MailBody {...widgetProps} />
             </Stack>
@@ -69,17 +70,17 @@ function HtmlBody(props: DisplayWidgetProps<string | null> & { mail: IHostMail }
     }
     const offerImages = prepared.externalImages && !loadImages;
     return (
-        <Stack spacing={0.5} alignItems="flex-start" sx={{ width: "100%" }}>
+        <Stack spacing={0.5} alignItems="flex-start" className={styles.fullWidth}>
             {goneNote}
             <MailFrame srcDoc={srcDoc} title={t("Mail")} />
             {prepared.hasQuote || offerImages ? (
                 <Stack direction="row" spacing={1}>
                     {prepared.hasQuote ? (
                         <Tooltip title={showQuote ? t("Hide quoted text") : t("Show quoted text")}>
-                            <Button size="small" variant="outlined" onClick={() => setShowQuote((shown) => !shown)} sx={{ minWidth: 0, px: 1, py: 0, lineHeight: 1.4 }}>…</Button>
+                            <Button size="small" variant="outlined" onClick={() => setShowQuote((shown) => !shown)}>…</Button>
                         </Tooltip>
                     ) : null}
-                    {offerImages ? <Button size="small" onClick={() => setLoadImages(true)} sx={{ py: 0 }}>{t("Load images")}</Button> : null}
+                    {offerImages ? <Button size="small" onClick={() => setLoadImages(true)}>{t("Load images")}</Button> : null}
                 </Stack>
             ) : null}
         </Stack>
@@ -121,15 +122,17 @@ function MailFrame({ srcDoc, title }: { srcDoc: string; title: string }) {
     }, []);
 
     return (
-        <Box sx={{ width: "100%", bgcolor: "#fff", borderRadius: 1, overflow: "hidden", border: 1, borderColor: "divider" }}>
+        <div className={styles.frame}>
             <iframe
                 ref={ref}
                 title={title}
                 srcDoc={srcDoc}
                 sandbox={SANDBOX}
                 referrerPolicy="no-referrer"
-                style={{ display: "block", width: "100%", height, border: 0 }}
+                className={styles.frameContent}
+                // The height is measured from the mail, so it stays a one-off style.
+                style={{ height }}
             />
-        </Box>
+        </div>
     );
 }

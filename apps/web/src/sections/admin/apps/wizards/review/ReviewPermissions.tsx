@@ -6,8 +6,9 @@ import { useT } from "../../../../../components/translation/Translation";
 import u from "../../../../../ui/layout/utils.module.css";
 
 /**
- * @file The section of the install review with the permissions the app asks for: one table row
- * per permission with its type, its schema and its actions.
+ * @file A section of the install review with permissions: one table row per permission with its
+ * type, its schema and its actions. Used for the permissions the app asks for itself, and under
+ * another title for what it gives every user (the default user role).
  */
 
 /**
@@ -28,14 +29,21 @@ function SchemaChips({ schema }: { schema?: string }) {
     );
 }
 
-export default function ReviewPermissions({ permissions }: { permissions: NonNullable<IAppReviewData["permissions"]> }) {
+export default function ReviewPermissions({ permissions, title, hint }: {
+    permissions: NonNullable<IAppReviewData["permissions"]>;
+    /** The translated title of the section. Without one it is the permissions of the app itself. */
+    title?: string;
+    /** A translated line below the title that says what the permissions are for. */
+    hint?: string;
+}) {
     const t = useT();
     if (permissions.length === 0) {
         return null;
     }
     return (
         <Box>
-            <Text className={u.mb05} variant="subtitle2">{t("Following permissions")}</Text>
+            <Text className={u.mb05} variant="subtitle2">{title ?? t("Following permissions")}</Text>
+            {hint && <Text className={u.mb1} variant="caption" color="muted" component="div">{hint}</Text>}
             <TableContainer>
                 <Table size="small">
                     <TableHead>

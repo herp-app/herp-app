@@ -166,4 +166,45 @@ describe("Menu", () => {
         expect(onDelete).toHaveBeenCalledTimes(1);
         expect(onApply).not.toHaveBeenCalled();
     });
+
+    it("renders several trailing actions in their order, each its own item in the row", () => {
+        const onOpen = vi.fn();
+        const onNewTab = vi.fn();
+        const onSplit = vi.fn();
+        React.act(() => {
+            root.render(
+                <Menu open anchorEl={anchor} onClose={vi.fn()} aria-label="Actions">
+                    <MenuItem
+                        onClick={onOpen}
+                        trailingAction={[
+                            { icon: "open_in_new", label: "Open in new tab", onClick: onNewTab },
+                            { icon: "vertical_split", label: "Open in split", onClick: onSplit },
+                        ]}
+                    >
+                        Show
+                    </MenuItem>
+                </Menu>,
+            );
+        });
+        const items = Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']"));
+        expect(items.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual(["Show", "Open in new tab", "Open in split"]);
+        expect(new Set(items.map((item) => item.parentElement)).size).toBe(1);
+        React.act(() => items[2].click());
+        expect(onSplit).toHaveBeenCalledTimes(1);
+        expect(onNewTab).not.toHaveBeenCalled();
+        expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("renders a plain item for an empty list of trailing actions", () => {
+        React.act(() => {
+            root.render(
+                <Menu open anchorEl={anchor} onClose={vi.fn()} aria-label="Actions">
+                    <MenuItem trailingAction={[]}>Show</MenuItem>
+                </Menu>,
+            );
+        });
+        const items = Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']"));
+        expect(items).toHaveLength(1);
+        expect(items[0].parentElement?.getAttribute("role")).toBe("menu");
+    });
 });

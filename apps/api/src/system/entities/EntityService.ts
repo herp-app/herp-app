@@ -16,7 +16,7 @@ import Filter from "../filters/Filter.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
-import { ENTITY_KEYS } from "../migrations/configOperations/entityOperations.js";
+import { ENTITY_KEYS } from "./entityMigrationOperations.js";
 
 /**
  * @file Holds the entity configurations in memory: load, list (with filter and

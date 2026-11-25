@@ -1,8 +1,8 @@
 /**
  * @file Styles of a layout's sidebar rail in its place right of the page: the frame that carries
- * the rail's width (the kit rail fills it), the resize handle on its left edge, the body of a
- * section (a reset fieldset that carries the host's disabled state; padded unless it holds only
- * timelines, which pad themselves) and the overlay of a narrow tab.
+ * the rail's width (the kit rail fills it; positioned, so the app's ResizeHandle can lie over its
+ * left edge), the body of a section (a reset fieldset that carries the host's disabled state; padded
+ * unless it holds only timelines, which pad themselves) and the overlay of a narrow tab.
  */
 
 .root {
@@ -31,24 +31,6 @@
 
 .root[data-collapsed] .rail {
     width: var(--herp-size-rail-collapsed);
-}
-
-.handle {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: calc(-1 * var(--herp-space-0-5));
-    z-index: 1;
-    width: var(--herp-space-1);
-    cursor: ew-resize;
-    touch-action: none;
-}
-
-.handle:hover,
-.handle:focus-visible {
-    outline: none;
-    background-color: var(--herp-color-primary);
-    opacity: 0.4;
 }
 
 .body {

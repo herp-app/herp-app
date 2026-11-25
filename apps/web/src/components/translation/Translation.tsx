@@ -52,6 +52,17 @@ export function reportMissingTranslationKey(key: string): void {
         .catch((e) => console.error("Could not report missing translation", e));
 }
 
+/**
+ * A text that comes from data, in the user's language when it has a translation: the title of a
+ * workflow task, the label of one of its buttons. A text without a translation stays as it is and
+ * is NOT reported as untranslated, because such a text often names a record ("Order 2647004
+ * arrived") and would fill the list of untranslated texts with one entry per record.
+ */
+export function translateKnown(text: string): string {
+    const known = translation[text];
+    return typeof known === "string" ? known : text;
+}
+
 function translateInternal(textId: string, replace?: {[key: string]: any}, sendRequests: boolean = true): string {
     // The templating logic ({{r}} replacements, {{t}} nesting, key lookup,
     // {{d}} conditionals/plurals, final substitution) lives in the shared

@@ -36,6 +36,7 @@ const LITERAL_MIGRATION_ACTIONS = [
     'ensureWorkflow', 'removeWorkflow',
     'ensureTranslation', 'removeTranslation',
     'ensureCounter', 'removeCounter',
+    'removeConfigurationListEntry',
     'script',
     'databaseScript',
 ] as const;
@@ -64,7 +65,7 @@ describe('CONFIG_TYPES', () => {
         assert.equal(counterAction, 'ensureCounter');
         const capitalized = (type: string): string => type.charAt(0).toUpperCase() + type.slice(1);
         const derived = CONFIG_TYPES.filter((row) => row.migration).flatMap((row) => [`ensure${capitalized(row.type)}`, `remove${capitalized(row.type)}`]);
-        const instructions = ['createEntity', 'renameEntity', 'ensureFieldInEntity', 'addField', 'renameField', 'changeFieldType', 'setDefault', 'script', 'databaseScript'];
+        const instructions = ['createEntity', 'renameEntity', 'ensureFieldInEntity', 'addField', 'renameField', 'changeFieldType', 'setDefault', 'removeConfigurationListEntry', 'script', 'databaseScript'];
         assert.deepEqual([...derived, ...instructions].sort(), [...LITERAL_MIGRATION_ACTIONS].sort());
     });
 

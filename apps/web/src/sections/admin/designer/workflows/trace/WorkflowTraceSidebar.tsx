@@ -1,12 +1,22 @@
 import type { IWorkflowJobRecord, IWorkflowNodeRun } from '../workflowTypes';
-import { Alert, Button, Text } from "herp-ui";
+import { useCallback } from 'react';
+import { Alert, Button, Text, Tooltip } from "herp-ui";
 import { Box, Chip, Divider } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { formatWorkflowIterationPath } from 'herp-types';
 import T from '../../../../../components/translation/Translation';
-import { useWorkflowDesignerActions, useWorkflowSelectedNode } from '../WorkflowDesignerContext';
+import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowSelectedNode } from '../WorkflowDesignerContext';
 import { useWorkflowTrace } from './WorkflowTraceContext';
 import type { LeftoversCause } from './workflowTrace';
-import { RUN_STATUS_COLOR, formatDurationMs, hasUnresolvedLeftovers, jobLeftovers, runDurationMs } from './workflowTrace';
+import {
+    RUN_STATUS_COLOR,
+    formatDurationMs,
+    hasUnresolvedLeftovers,
+    iterationPathLabel,
+    jobLeftovers,
+    runDurationMs,
+    runIterationPath,
+} from './workflowTrace';
 import ResolveJobButton from './ResolveJobButton';
 import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 import u from "../../../../../ui/layout/utils.module.css";
@@ -14,7 +24,9 @@ import u from "../../../../../ui/layout/utils.module.css";
 /**
  * @file Sidebar of the workflow designer's trace mode: the job summary (with the notice and
  * resolve action of a run that left records behind — its undo failed, or it was cancelled or
- * crashed after creating them) and the runs of the selected canvas node.
+ * crashed after creating them), then every run of the selected canvas node — status, attempt,
+ * branch, timing, errors, logs, debug snapshots and, for loop children, the iteration path
+ * through every enclosing loop (labelled with the container labels).
  */
 
 /** The notice's explanation per cause of the leftovers. */
@@ -36,8 +48,9 @@ function JsonBlock({ label, value }: { label: string; value: unknown }) {
     </Box>;
 }
 
-function NodeRunDetails({ run }: { run: IWorkflowNodeRun }) {
+function NodeRunDetails({ run, labelOf }: { run: IWorkflowNodeRun; labelOf: (containerId: string) => string | undefined }) {
     const duration = runDurationMs(run);
+    const path = runIterationPath(run);
     return <Box sx={{ mb: 1.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
             <Chip size="small" color={RUN_STATUS_COLOR[run.status]} label={run.status} />
@@ -46,6 +59,15 @@ function NodeRunDetails({ run }: { run: IWorkflowNodeRun }) {
                 {run.branch ? <> · <T>branch</T> {run.branch}</> : null}
             </Text>
         </Box>
+        {path.length > 0 && (
+            // The technical path (container ids) is the one engine errors
+            // name, e.g. "failed in iteration n2[1].n5[0]".
+            <Tooltip title={formatWorkflowIterationPath(path)} placement="left">
+                <Text variant="caption" color="muted" component="div">
+                    <T>iteration</T> {iterationPathLabel(path, labelOf)}
+                </Text>
+            </Tooltip>
+        )}
         <Text variant="caption" color="muted" component="div">
             {new Date(run.startedAt).toLocaleString()}
             {duration !== undefined ? ` · ${formatDurationMs(duration)}` : ''}
@@ -101,14 +123,19 @@ function LeftoversNotice({ job, onResolved }: { job: IWorkflowJobRecord; onResol
 
 /**
  * Sidebar of the trace mode: job summary on top, then the runs of the
- * selected canvas node (loop children list one entry per iteration).
- * Input/output snapshots only exist on debug jobs — milestone traces show
- * status/timing/branch/logs.
+ * selected canvas node (loop children list one entry per iteration, with
+ * its iteration path). Input/output snapshots only exist on debug jobs —
+ * milestone traces show status/timing/branch/logs.
  */
 export default function WorkflowTraceSidebar() {
     const trace = useWorkflowTrace();
     const { setTraceJob } = useWorkflowDesignerActions();
     const selectedNode = useWorkflowSelectedNode();
+    const nodes = useWorkflowNodes();
+    const labelOf = useCallback((containerId: string): string | undefined => {
+        const container = nodes.find((node) => node.id === containerId);
+        return container ? container.data.label ?? container.data.descriptor.label : undefined;
+    }, [nodes]);
 
     if (!trace) return null;
     const { job } = trace;
@@ -160,7 +187,7 @@ export default function WorkflowTraceSidebar() {
                     </Text>
                 )}
                 {nodeInfo?.runs.map((run, index) => (
-                    <NodeRunDetails key={`${run.nodeId}-${index}`} run={run} />
+                    <NodeRunDetails key={`${run.nodeId}-${index}`} run={run} labelOf={labelOf} />
                 ))}
             </>
         )}

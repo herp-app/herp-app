@@ -16,13 +16,25 @@ import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
  * @file State of a rendered view: data, query, settings, selection and open-record atoms, their
  * persistence, and the provider that loads the view's data. The request path carries the bundle
  * NAME (see `contentPathOf`), like the content events do. Every view loads again a short random
- * time after a record of its entity is created or deleted, a list + detail view also after an
- * update. A delete of a row the view shows loads at once instead. An update of a shown row loads
- * at once, too, and a list + detail view loads again after the wait as well. A view that waits for
- * a context value at that time loads nothing.
+ * time after a record of its entity is created or deleted. A list + detail view and a view with a
+ * fixed filter (its own `defaultFilter` or the filter of its placement) also load again after an
+ * update, because an update can move a record into them. A delete of a row the view shows loads
+ * at once instead. An update of a shown row loads at once, too, and a list + detail view loads
+ * again after the wait as well. A view that waits for a context value at that time loads nothing.
  */
 
 const localStorageKey = "views";
+
+/** Whether a serialized filter holds at least one condition. Text that is no filter holds none. */
+export function hasFilterConditions(serialized: string | undefined): boolean {
+    if (!serialized) return false;
+    try {
+        const filter = JSON.parse(serialized) as IFilter | undefined;
+        return !!filter && typeof filter === "object" && Object.keys(filter.fields ?? {}).length > 0;
+    } catch {
+        return false;
+    }
+}
 
 /** Shortest wait before a view loads again after a record of its entity arrived or went away.
  *  Keep it at least the staleTime of useContent (see the arrival refetch in ViewProviderInner). */
@@ -711,6 +723,10 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // no second load here. A list + detail view also loads again on an update, because an update
     // can move a record into its page (a conversation's latest date). Other views load an update
     // only for the rows they show (see above).
+    // A view with a fixed filter loads again on an update as well, after the same wait: the update
+    // can move a record into the filter (a ticket that is checked in now shows up in "who is in
+    // the hall"). An update of a row it shows already loads at once, so it gives no second load.
+    // Views without a fixed filter stay as they are, an update of another record is not theirs.
     // The source of a content event carries the bundle name, so the request path must carry it
     // too (see contentPathOf). A path with a bundle hid hears nothing.
     // The view waits a random time between 1 and 3 seconds, so many clients do not ask the core
@@ -721,6 +737,8 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // would send the old filter, and a stalled view does not show the rows. The record is not
     // lost: the wait is never shorter than the staleTime of useContent (1 second), so React Query
     // loads the list again when the value comes back.
+    const viewFilter = (configuration as IView).defaultFilter;
+    const hasFixedFilter = useMemo(() => hasFilterConditions(viewFilter) || hasFilterConditions(placementFilter), [viewFilter, placementFilter]);
     const arrivalRefetch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     useEffect(() => () => clearTimeout(arrivalRefetch.current), []);
     // The timer reads the gate of the latest render, not of the render that started it.
@@ -728,7 +746,9 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     requestBlocked.current = contextGate.blocked;
     const [, listBundle, listEntity] = (requestPath ?? "").split("/");
     useSystemEvents(["content", listBundle ?? "", listEntity ?? ""], ["create", "update", "delete"], (event) => {
-        if (event.action === "update" && !configuration.viewType?.listDetail) return;
+        if (event.action === "update" && !configuration.viewType?.listDetail) {
+            if (!hasFixedFilter || showsRow(event.payload?.content)) return;
+        }
         if (event.action === "delete" && showsRow(event.payload?.content)) return;
         if (!listBundle || !requestQuery || arrivalRefetch.current) return;
         arrivalRefetch.current = setTimeout(() => {

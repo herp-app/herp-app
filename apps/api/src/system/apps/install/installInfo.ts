@@ -60,6 +60,6 @@ export async function getInstallInfo(service: AppService, id: string) {
         // A fresh installation applies no migration — the shipped configuration already is the
         // target state — and the review says what *will happen*, not what the package carries.
         migrations: [],
-        changes: await appConfigurationChanges(result.configurations ?? []),
+        changes: await appConfigurationChanges(result.configurations ?? [], app.bundle),
     };
 }

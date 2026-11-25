@@ -1,25 +1,72 @@
 import { describe, expect, it } from "@jest/globals";
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
-import { loadContext, type PricingClient } from "./loadContext.js";
+import { asStored, loadContext, type PricingClient } from "./loadContext.js";
 import { resolvePrice } from "./resolve.js";
-import { eur } from "./types.js";
+import { eur, type ResolveResult } from "./types.js";
+
+/**
+ * @file Specs of the pricing loader against a client that answers like the core: references as
+ * hids, an order's and an inquiry's `positions` filled in from the positions naming them, and on
+ * request populated `populateLevel` hops deep the way SchemaUtils.populateByLevel does (schema
+ * driven, in schema order). Covers saved and inline positions, inquiry positions, computed prices,
+ * that one position is loaded with a request per record whatever the size of its order, and that
+ * the loader hands the resolution the stored shape — so a populated shape reaching it neither moves
+ * the context hash nor the frozen tax or chosen rules, and rule filters keep their contract.
+ */
 
 const CUSTOMER = "Content__masterdata__customers.c1";
 const OTHER_CUSTOMER = "Content__masterdata__customers.c2";
 const PRODUCT = "Content__masterdata__product.p1";
+const PRODUCT_TYPE = "Content__masterdata__productType.pt1";
 const VARIANT = "Content__masterdata__productVariant.v1";
 const ORDER = "Content__ordermanagement__order.o1";
 const POSITION = "Content__ordermanagement__orderPosition.pos1";
 const TAX_CLASS = "Content__masterdata__taxes.t1";
+const NOW = new Date("2026-09-12T00:00:00Z");
 
 const records: Record<string, IValues> = {
-    [PRODUCT]: { _hid: PRODUCT, title: "Sign", tax: TAX_CLASS, productType: "Content__masterdata__productType.pt1", priceTable: { tiers: [{ qty: 1, price: eur(3) }] } },
+    [PRODUCT]: { _hid: PRODUCT, title: "Sign", tax: TAX_CLASS, productType: PRODUCT_TYPE, priceTable: { tiers: [{ qty: 1, price: eur(3) }] } },
     [VARIANT]: { _hid: VARIANT, product: PRODUCT, priceTable: { tiers: [{ qty: 1, price: eur(2.3) }, { qty: 100, price: eur(1.95) }] } },
     [CUSTOMER]: { _hid: CUSTOMER, name: "Daimler", taxScheme: "euB2b" },
     [ORDER]: { _hid: ORDER, customer: CUSTOMER, status: "created", createdAt: "2026-09-01T08:00:00.000Z" },
-    [POSITION]: { _hid: POSITION, order: ORDER, variant: VARIANT, qty: { amount: 120, unit: "piece" }, price: null },
-    "Content__masterdata__productType.pt1": { _hid: "Content__masterdata__productType.pt1", code: "SG" },
+    // A variant position names its product too, as every stored one does.
+    [POSITION]: { _hid: POSITION, order: ORDER, product: PRODUCT, variant: VARIANT, qty: { amount: 120, unit: "piece" }, price: null },
+    [PRODUCT_TYPE]: { _hid: PRODUCT_TYPE, code: "SG" },
+    [TAX_CLASS]: { _hid: TAX_CLASS, name: "Standard" },
 };
+
+/**
+ * How the fake core treats a field: a plain value, a reference, a list of references, the virtual
+ * list of the records of one entity whose `key` names this one (referenceBackwards), or a document
+ * or list of documents with fields of their own.
+ */
+type FakeField = "value" | "reference" | "references" | { backwards: string; key: string } | { document: FakeSchema } | { list: FakeSchema };
+/** A type's fields in schema order (the order the core builds a record's values in). */
+type FakeSchema = Record<string, FakeField>;
+
+const PRICE: FakeField = { document: { rulesApplied: { list: { rule: "reference" } } } };
+const TAX: FakeField = { document: { taxClass: "reference" } };
+/** The schemas of the entities in play, cut to the fields the specs use, in the configuration's order. */
+const schemas: Record<string, FakeSchema> = {
+    orderPosition: { order: "reference", product: "reference", variant: "reference", qty: "value", price: PRICE, calculatedPrice: "value", tax: TAX, notes: "value" },
+    inquiryPosition: { inquiry: "reference", product: "reference", variant: "reference", qty: "value", price: PRICE, calculatedPrice: "value", tax: TAX },
+    order: { status: "value", customer: "reference", positions: { backwards: "orderPosition", key: "order" }, createdAt: "value" },
+    inquiry: { customer: { document: { existingCustomer: "reference", customerDetails: "value" } }, positions: { backwards: "inquiryPosition", key: "inquiry" }, createdAt: "value" },
+    customers: { name: "value", taxScheme: "value" },
+    product: { title: "value", priceTable: "value", tax: "reference", productType: "reference" },
+    productVariant: { tax: "reference", priceTable: "value", product: "reference" },
+    productType: { code: "value" },
+    taxes: { name: "value" },
+    priceRule: { label: "value", operation: "value", value: "value", priority: "value", mode: "value", active: "value", filter: "value" },
+};
+
+function entityOf(hid: string): string {
+    return hid.split(".")[0].split("__")[2] ?? "";
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 const lists: Record<string, Array<IValues>> = {
     "masterdata/customerArticleInfo": [
@@ -38,32 +85,110 @@ const lists: Record<string, Array<IValues>> = {
     ],
 };
 
-/** A client that answers like the core: hid strings for references, populated on request. */
-function fakeClient(): PricingClient & { calls: Array<string> } {
-    const calls: Array<string> = [];
-    const populate = (value: IValues, level: number): IValues => {
-        if (level <= 0) return value;
-        const out: IValues = { ...value };
-        for (const [key, entry] of Object.entries(value)) {
-            if (key !== "_hid" && typeof entry === "string" && records[entry]) {
-                out[key] = populate(records[entry], level - 1);
-            }
+interface FakeClientOptions {
+    /**
+     * Answers every read populated this many hops deep, asked or not: stands for a populated shape
+     * reaching the loader. Without it the fake populates only on request, like the core.
+     */
+    populateLevel?: number;
+    /** Lists replacing the shared ones of the same `bundle/entity`. */
+    lists?: Record<string, Array<IValues>>;
+}
+
+interface FakeClient extends PricingClient {
+    /** `get <hid>` per read, `list <bundle>/<entity> <filter>` per listing. */
+    calls: Array<string>;
+    /** The parameters of every read, in order. */
+    reads: Array<RestApiQueryString | undefined>;
+    /** Every record the fake loaded to populate a reference (the core's Resolver.resolve). */
+    populated: Array<string>;
+}
+
+/** The label the core attaches to a read record and to every populated one (title, label or name). */
+function labelled(values: IValues): IValues {
+    const label = values.title ?? values.label ?? values.name;
+    return typeof label === "string" ? { ...values, _label: label } : values;
+}
+
+/**
+ * A record as the core loads it: its values in schema order, and its virtual backwards lists (an
+ * order's `positions`) filled in with the hids of the records naming it.
+ */
+function load(hid: string): IValues {
+    const stored = structuredClone(records[hid]);
+    const schema = schemas[entityOf(hid)] ?? {};
+    const out: IValues = { _hid: hid };
+    for (const [key, field] of Object.entries(schema)) {
+        if (typeof field === "object" && "backwards" in field) {
+            out[key] = Object.values(records).filter((entry) => entityOf(String(entry._hid)) === field.backwards && entry[field.key] === hid).map((entry) => entry._hid);
+        } else if (key in stored) {
+            out[key] = stored[key];
         }
-        return out;
+    }
+    for (const [key, value] of Object.entries(stored)) {
+        if (!(key in out)) out[key] = value;
+    }
+    return out;
+}
+
+/**
+ * A client that answers like the core (SchemaUtils.populateByLevel): references are hid strings;
+ * with `populateLevel: n` the fields the schema names as references — top-level and inside
+ * documents and lists alike, backwards lists included — are replaced by the referenced records,
+ * walked in schema order. Levels count from 0; a reference is expanded while `level + 1 < n`, and a
+ * record already expanded on the read is populated again but not expanded again. Lists come
+ * unpopulated.
+ */
+function fakeClient(options: FakeClientOptions = {}): FakeClient {
+    const calls: Array<string> = [];
+    const reads: Array<RestApiQueryString | undefined> = [];
+    const populated: Array<string> = [];
+
+    const populate = (rootHid: string, maxLevel: number): IValues => {
+        const visited = new Set<string>([rootHid]);
+        const reference = (value: unknown, level: number): unknown => {
+            if (typeof value !== "string" || !records[value]) return value;
+            populated.push(value);
+            const values = labelled(load(value));
+            if (visited.has(value) || level + 1 >= maxLevel) return values;
+            visited.add(value);
+            return walk(values, schemas[entityOf(value)] ?? {}, level + 1);
+        };
+        const field = (value: unknown, kind: FakeField, level: number): unknown => {
+            if (kind === "value") return value;
+            if (kind === "reference") return reference(value, level);
+            if (kind === "references" || "backwards" in kind) return Array.isArray(value) ? value.map((entry) => reference(entry, level)) : value;
+            if ("document" in kind) return isObject(value) ? walk(value, kind.document, level) : value;
+            return Array.isArray(value) ? value.map((entry) => (isObject(entry) ? walk(entry, kind.list, level) : entry)) : value;
+        };
+        const walk = <T extends Record<string, unknown>>(values: T, schema: FakeSchema, level: number): T => {
+            const out: Record<string, unknown> = { ...values };
+            for (const [key, value] of Object.entries(values)) {
+                const kind = schema[key];
+                if (kind) out[key] = field(value, kind, level);
+            }
+            return out as T;
+        };
+        return walk(load(rootHid), schemas[entityOf(rootHid)] ?? {}, 0);
     };
+
     return {
         calls,
+        reads,
+        populated,
         async labelize(text: string) { return text; },
         async getRaw<T extends IValues>(id: string, params?: RestApiQueryString): Promise<T> {
             calls.push(`get ${id}`);
-            const record = records[id];
-            if (!record) throw new Error(`unknown ${id}`);
-            return populate(record, params?.populateLevel ?? 0) as T;
+            reads.push(params);
+            if (!records[id]) throw new Error(`unknown ${id}`);
+            const level = options.populateLevel ?? params?.populateLevel ?? 0;
+            return labelled(level > 0 ? populate(id, level) : load(id)) as T;
         },
         async listRaw<T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString): Promise<IListResponse<T>> {
             calls.push(`list ${bundle}/${entity} ${params?.filter ?? ""}`);
             const filter = params?.filter ? (JSON.parse(params.filter) as { fields: Record<string, { $eq?: unknown }> }) : { fields: {} };
-            const data = (lists[`${bundle}/${entity}`] ?? []).filter((entry) =>
+            const all = { ...lists, ...options.lists };
+            const data = (all[`${bundle}/${entity}`] ?? []).filter((entry) =>
                 Object.entries(filter.fields).every(([key, condition]) => condition.$eq === undefined || entry[key] === condition.$eq));
             return { data: data as Array<T>, length: data.length };
         },
@@ -228,5 +353,204 @@ describe("calculated price of a position", () => {
         const cleared = await loadContext(client, { positionHid: POSITION, position: { calculatedPrice: null } });
         expect(cleared.levels.map((level) => level.source)).not.toContain("calculated");
         delete records[POSITION].calculatedPrice;
+    });
+});
+
+describe("read cost", () => {
+    it("loads one position with a request per record it needs, none populated, however many positions its order holds", async () => {
+        /** One position of an order of `size` positions: what loading it reads and populates. */
+        const cost = async (size: number): Promise<{ gets: Array<string>; populated: number; reads: Array<RestApiQueryString | undefined> }> => {
+            const order = `Content__ordermanagement__order.size${size}`;
+            const positions = Array.from({ length: size }, (_, index) => `Content__ordermanagement__orderPosition.size${size}p${index}`);
+            records[order] = { ...records[ORDER], _hid: order };
+            for (const hid of positions) records[hid] = { _hid: hid, order, product: PRODUCT, variant: VARIANT, qty: { amount: 10, unit: "piece" } };
+            try {
+                const client = fakeClient();
+                await loadContext(client, { positionHid: positions[0] }, NOW);
+                return {
+                    gets: client.calls.filter((call) => call.startsWith("get ")).map((call) => call.replace(order, "<order>").replace(positions[0], "<position>")),
+                    populated: client.populated.length,
+                    reads: client.reads,
+                };
+            } finally {
+                delete records[order];
+                for (const hid of positions) delete records[hid];
+            }
+        };
+        const small = await cost(2);
+        const large = await cost(40);
+
+        // A populated read would also expand the order's positions (a virtual backwards list), and
+        // each of them its own references: its cost would grow with the order.
+        expect(large).toEqual(small);
+        expect(small.populated).toBe(0);
+        expect(small.reads.every((params) => !params?.populateLevel && !params?.populate)).toBe(true);
+        expect(small.gets).toEqual(["get <position>", "get <order>", `get ${CUSTOMER}`, `get ${VARIANT}`, `get ${PRODUCT}`, `get ${PRODUCT_TYPE}`]);
+    });
+});
+
+describe("a populated shape reaching the loader", () => {
+    const SAVED = "Content__ordermanagement__orderPosition.saved";
+    const EXPRESS = "Content__ordermanagement__priceRule.express";
+    const express: IValues = { _hid: EXPRESS, label: "Express +2 EUR", operation: "amount", value: 2, priority: 90, mode: "optional", active: true };
+    const withExpress = { "ordermanagement/priceRule": [...lists["ordermanagement/priceRule"], express] };
+    /** The read as stored, and the same read populated three hops deep the way the core would answer it. */
+    const shapes: Array<FakeClientOptions> = [{}, { populateLevel: 3 }];
+
+    /** Saves a position (and the rules it may name) for one spec and removes them afterwards. */
+    async function withPosition(values: Record<string, unknown>, run: () => Promise<void>, extra: Array<IValues> = [express]): Promise<void> {
+        records[SAVED] = { _hid: SAVED, order: ORDER, product: PRODUCT, variant: VARIANT, qty: { amount: 120, unit: "piece" }, ...values };
+        for (const record of extra) records[String(record._hid)] = record;
+        try {
+            await run();
+        } finally {
+            delete records[SAVED];
+            for (const record of extra) delete records[String(record._hid)];
+        }
+    }
+
+    /** What the workflow writes when the node answers changed. */
+    function freeze(result: ResolveResult): void {
+        if (result.changed) records[SAVED] = { ...records[SAVED], price: result.price, tax: result.tax };
+    }
+
+    /** The context without the labels the core attaches to records it reads or populates. */
+    function withoutLabels(value: unknown): unknown {
+        return JSON.parse(JSON.stringify(value, (key, entry: unknown) => (key === "_label" ? undefined : entry))) as unknown;
+    }
+
+    it("the fake populates like the core: schema driven, in schema order, backwards lists filled in", async () => {
+        await withPosition({ tax: { taxClass: TAX_CLASS, taxScheme: "euB2b", rate: 0 }, price: { rulesApplied: [{ rule: EXPRESS, label: "Express" }] }, notes: CUSTOMER }, async () => {
+            const client = fakeClient();
+            const read = await client.getRaw<IValues>(SAVED, { populateLevel: 3 });
+            const at = (path: string): unknown => path.split(".").reduce<unknown>((value, key) => (Array.isArray(value) ? value[Number(key)] : isObject(value) ? value[key] : undefined), read);
+            expect(at("order.customer.name")).toBe("Daimler");
+            expect(at("tax.taxClass._hid")).toBe(TAX_CLASS);
+            expect(at("price.rulesApplied.0.rule._hid")).toBe(EXPRESS);
+            // Only reference fields: a hid in a text field stays text.
+            expect(at("notes")).toBe(CUSTOMER);
+            // The order brings its positions, the read one among them — populated, not expanded again.
+            expect((at("order.positions") as Array<IValues>).map((position) => position._hid)).toEqual([POSITION, SAVED]);
+            expect(at("order.positions.1.order")).toBe(ORDER);
+            // The product comes before the variant: expanded there, so the variant's product is
+            // populated but no longer expanded.
+            expect(at("product.productType.code")).toBe("SG");
+            expect(at("variant.product._hid")).toBe(PRODUCT);
+            expect(at("variant.product.productType")).toBe(PRODUCT_TYPE);
+            // One hop: the variant as a record, its own references as hids.
+            const oneHop = await client.getRaw<IValues>(SAVED, { populateLevel: 1 });
+            expect((oneHop.variant as IValues).product).toBe(PRODUCT);
+            // Unasked, nothing is populated, but the backwards list is there as hids.
+            const plain = await client.getRaw<IValues>(ORDER);
+            expect(plain.customer).toBe(CUSTOMER);
+            expect(plain.positions).toEqual([POSITION, SAVED]);
+            // Forced, a read comes populated without being asked.
+            expect((await fakeClient({ populateLevel: 3 }).getRaw<IValues>(SAVED)).order).toMatchObject({ _hid: ORDER, customer: { name: "Daimler" } });
+        });
+    });
+
+    it("answers changed=false when the frozen position is resolved again", async () => {
+        for (const shape of shapes) {
+            await withPosition({}, async () => {
+                const client = fakeClient(shape);
+                const first = resolvePrice(await loadContext(client, { positionHid: SAVED }, NOW));
+                expect(first.changed).toBe(true);
+                expect(first.tax?.taxClass).toBe(TAX_CLASS);
+                freeze(first);
+
+                // A populated read hands the frozen tax class back as the tax record; the loader keeps its hid.
+                const context = await loadContext(client, { positionHid: SAVED }, NOW);
+                expect(context.existingTax?.taxClass).toBe(TAX_CLASS);
+                const second = resolvePrice(context);
+                expect(second.changed).toBe(false);
+                expect(second.price?.contextHash).toBe(first.price?.contextHash);
+            });
+        }
+    });
+
+    it("keeps an optional rule the user chose when the position is resolved again", async () => {
+        for (const shape of shapes) {
+            await withPosition({}, async () => {
+                const client = fakeClient({ ...shape, lists: withExpress });
+                freeze(resolvePrice(await loadContext(client, { positionHid: SAVED }, NOW), { optionalRules: [EXPRESS] }));
+
+                const settled = resolvePrice(await loadContext(client, { positionHid: SAVED }, NOW));
+                expect(settled.price?.manual).toBe(true);
+                expect(settled.price?.rulesApplied.map((applied) => applied.rule)).toEqual(["rule-daimler", EXPRESS]);
+                expect(settled.price?.unitPrice).toEqual(eur(4.2));
+                freeze(settled);
+
+                const again = resolvePrice(await loadContext(client, { positionHid: SAVED }, NOW));
+                expect(again.changed).toBe(false);
+                expect(again.price?.rulesApplied.map((applied) => applied.rule)).toEqual(["rule-daimler", EXPRESS]);
+                expect(again.price?.unitPrice).toEqual(eur(4.2));
+            });
+        }
+    });
+
+    it("matches rule filters against the stored hids and the records the filter contract populates", async () => {
+        const rule = (hid: string, priority: number, fields: Record<string, unknown>): IValues => ({
+            _hid: hid, label: hid, operation: "percent", value: 0, priority, active: true, filter: JSON.stringify({ _hid: "", fields }),
+        });
+        const rules = [
+            // Records by the contract: the order's customer, the variant's product and its type.
+            rule("Content__ordermanagement__priceRule.byCustomer", 1, { "order.customer._hid": { $eq: CUSTOMER } }),
+            rule("Content__ordermanagement__priceRule.byScheme", 2, { "order.customer.taxScheme": { $eq: "euB2b" } }),
+            rule("Content__ordermanagement__priceRule.byType", 3, { "variant.product.productType.code": { $eq: "SG" } }),
+            // Hids as stored: a reference of one of those records, a reference in the position's own document.
+            rule("Content__ordermanagement__priceRule.byClass", 4, { "variant.product.tax": { $eq: TAX_CLASS } }),
+            rule("Content__ordermanagement__priceRule.byFrozenClass", 5, { "tax.taxClass": { $in: [TAX_CLASS] } }),
+        ];
+        await withPosition({ tax: { taxClass: TAX_CLASS, taxScheme: "euB2b", rate: 0, amount: eur(0) } }, async () => {
+            for (const shape of shapes) {
+                const context = await loadContext(fakeClient({ ...shape, lists: { "ordermanagement/priceRule": rules } }), { positionHid: SAVED }, NOW);
+                expect(resolvePrice(context).price?.rulesApplied.map((applied) => applied.rule)).toEqual(rules.map((entry) => entry._hid));
+            }
+        }, rules);
+    });
+
+    it("loads the same context — and so the same context hash — whether the read came populated or not", async () => {
+        await withPosition({}, async () => {
+            freeze(resolvePrice(await loadContext(fakeClient({ lists: withExpress }), { positionHid: SAVED }, NOW), { optionalRules: [EXPRESS] }));
+
+            const populated = await loadContext(fakeClient({ populateLevel: 3, lists: withExpress }), { positionHid: SAVED }, NOW);
+            const unpopulated = await loadContext(fakeClient({ lists: withExpress }), { positionHid: SAVED }, NOW);
+
+            expect(populated.existing).toEqual(unpopulated.existing);
+            expect(populated.existingTax).toEqual(unpopulated.existingTax);
+            expect(withoutLabels(populated.filterContext)).toEqual(withoutLabels(unpopulated.filterContext));
+            expect(populated.levels).toEqual(unpopulated.levels);
+            expect(resolvePrice(populated).price?.contextHash).toBe(resolvePrice(unpopulated).price?.contextHash);
+        });
+    });
+});
+
+describe("asStored", () => {
+    it("turns populated content records back into their hids and keeps embedded values as they are", () => {
+        const block = { _hid: "Field_block_61f7fce3db983375bd8a4a68_customerDetails.63e3bab862db890337597e75", existingCustomer: { _hid: CUSTOMER, name: "Daimler", _label: "Daimler" } };
+        const attribute = { _hid: "Field__reference.6aa547f7c426ba76ce490974", fieldType: "reference", reference: { type: "Content__masterdata__material" } };
+        const stored = asStored({
+            _hid: POSITION,
+            _label: "10 · Sign",
+            order: { _hid: ORDER, customer: { _hid: CUSTOMER, name: "Daimler" } },
+            customer: block,
+            variationAttributes: { material: attribute },
+            price: { rulesApplied: [{ rule: { _hid: "Content__ordermanagement__priceRule.r1", label: "R1" }, label: "R1" }] },
+            tax: { taxClass: { _hid: TAX_CLASS, name: "Standard" }, rate: 0.19 },
+            qty: { amount: 1, unit: "piece" },
+            notes: null,
+        });
+        expect(stored).toEqual({
+            _hid: POSITION,
+            _label: "10 · Sign",
+            order: ORDER,
+            customer: { _hid: block._hid, existingCustomer: CUSTOMER },
+            variationAttributes: { material: attribute },
+            price: { rulesApplied: [{ rule: "Content__ordermanagement__priceRule.r1", label: "R1" }] },
+            tax: { taxClass: TAX_CLASS, rate: 0.19 },
+            qty: { amount: 1, unit: "piece" },
+            notes: null,
+        });
+        expect(asStored(undefined)).toBeUndefined();
     });
 });

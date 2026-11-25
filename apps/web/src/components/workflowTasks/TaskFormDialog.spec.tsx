@@ -10,7 +10,9 @@ import { Provider, createStore } from "jotai";
  * Escape leave the task open; a form task carrying a presentation hint (Scan code) renders as the
  * normal form, and every form task opens with the caret in its first field; a task that only takes
  * files (Capture photo) shows its file area, holds the standard button until its minimum of files
- * is uploaded (read from the live inbox entry) and submits without values.
+ * is uploaded (read from the live inbox entry) and submits without values. The title, the
+ * description and the button labels of a task show in the user's language when they have a
+ * translation, and are never reported as untranslated.
  */
 
 // The form's first field arrives with the form — the autofocus waits for it.
@@ -36,7 +38,7 @@ vi.mock("./workflowTasksApi", () => ({
     workflowTaskFileUrl: (taskHid: string, fileId: string) => `/files/${taskHid}/${fileId}`,
 }));
 
-const { TranslationProvider } = await import("../translation/Translation");
+const { TranslationProvider, getTranslations, setTranslationStrings } = await import("../translation/Translation");
 const { activeWorkflowTaskAtom, workflowTasksAtom } = await import("./TaskInboxContext");
 const { default: TaskFormDialog } = await import("./TaskFormDialog");
 
@@ -197,6 +199,38 @@ const PHOTO_TASK: IWorkflowTaskWire = {
     jobId: "job-1",
     nodeId: "node-1",
 };
+
+describe("TaskFormDialog — texts of the task in the user's language", () => {
+    const RESOLVE_TASK: IWorkflowTaskWire = {
+        ...SCAN_TASK,
+        title: "Resolve the scan",
+        description: "Write down what was the matter.",
+        buttons: [{ key: "submit", submit: true, label: "Mark as resolved" }, { key: "cancel", submit: false, label: "Cancel" }],
+    };
+
+    it("shows the title, the description and the button labels translated when they have a translation", () => {
+        setTranslationStrings({ "Resolve the scan": "Scan erledigen", "Write down what was the matter.": "Notiere, was los war.", "Mark as resolved": "Als erledigt markieren", Cancel: "Abbrechen" });
+        renderDialog(RESOLVE_TASK);
+
+        expect(screen.getByText("Scan erledigen")).toBeTruthy();
+        expect(screen.getByText("Notiere, was los war.")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Als erledigt markieren" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Abbrechen" })).toBeTruthy();
+        setTranslationStrings({});
+    });
+
+    it("leaves a text without a translation as it is and never reports it: a title often names a record", () => {
+        setTranslationStrings({});
+        renderDialog({ ...RESOLVE_TASK, title: "Order 2647004 arrived", description: "From Ada Lovelace" });
+
+        expect(screen.getByText("Order 2647004 arrived")).toBeTruthy();
+        expect(screen.getByText("From Ada Lovelace")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Mark as resolved" })).toBeTruthy();
+        expect(Object.keys(getTranslations())).not.toContain("Order 2647004 arrived");
+        expect(Object.keys(getTranslations())).not.toContain("From Ada Lovelace");
+        expect(Object.keys(getTranslations())).not.toContain("Mark as resolved");
+    });
+});
 
 describe("TaskFormDialog — task that takes files", () => {
     it("shows the file area instead of a form error, and holds the standard button below the minimum", () => {

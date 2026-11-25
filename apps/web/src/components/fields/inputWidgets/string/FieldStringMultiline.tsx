@@ -14,8 +14,9 @@ import styles from '../inputSpacing.module.css';
 /**
  * @file Multiline input widget of a string field on herp-ui's TextField (`multiline`): the label
  * above the box like every kit field instead of MUI's outline with a legend (designer, 2026-11-20),
- * `minRows` visible lines (default 3; the box grows by dragging its corner). `autoResize` and
- * `maxRows` stay in the configuration but the kit field has no automatic growth yet.
+ * `minRows` visible lines (default 3). It grows with its text up to `maxRows` (no limit without
+ * it), as it did on MUI. With `autoResize` switched off in the widget configuration it keeps its
+ * height and grows only by dragging its corner.
  */
 
 interface IFieldStringMultilineConfiguration extends IValues {
@@ -44,6 +45,9 @@ function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldStrin
     const path = props.path ? props.path : [];
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
     const rows = widget?.configuration?.minRows ? widget.configuration.minRows : 3;
+    // The widget type's default is on. Only an explicit false keeps the height.
+    const autoResize = widget?.configuration?.autoResize !== false;
+    const maxRows = widget?.configuration?.maxRows ? widget.configuration.maxRows : undefined;
 
     // A long text always keeps its label on top (no `labelPlacement` static): never a left label row.
     const { compact } = useFieldPresentation();
@@ -59,6 +63,8 @@ function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldStrin
         <TextField
             multiline
             rows={rows}
+            autoResize={autoResize}
+            maxRows={maxRows}
             id={getHid(field._hid)}
             className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
             label={label}

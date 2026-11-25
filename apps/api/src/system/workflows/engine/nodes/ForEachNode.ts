@@ -5,11 +5,23 @@ import { effectiveMaxIterations } from "./loopSupport.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
+ * @file Node type `workflow/logic/forEach`: loop container running its body once per item, with
+ * a fresh iteration scope per pass and an optional per-pass `collect`; may be nested into other
+ * loop containers.
+ */
+
+/**
  * Loop container: runs its child subgraph (the nodes with `parent === <id>`)
  * once per item of the `items` array. Every iteration gets a FRESH child
  * scope — `{{context(loop:item)}}` / `{{context(loop:index)}}`, an empty
  * child `nodes` area and OWN empty `vars` (writes stay local; the parent's
  * trigger/nodes/vars/workflow/currentUser stay readable through the overlay).
+ * Nested in another container, the parent is the enclosing iteration scope:
+ * its node outputs stay readable and the enclosing loops stay addressable
+ * via `{{context(loops:<containerId>/item)}}`; `loop:` is always this loop.
+ * The outputs (`iterations`, `results`) publish into the scope the
+ * container itself runs in — the job context at top level, the enclosing
+ * iteration scope when nested.
  *
  * `config.collect` — an expression template resolved per iteration against
  * the child scope — gathers `results[]`. It lives in config on purpose: as an
@@ -76,7 +88,7 @@ export class ForEachNode extends WorkflowNodeType {
 
         const results: unknown[] = [];
         for (let index = 0; index < items.length; index++) {
-            const childContext = context.createChildContext({ loop: { item: items[index], index } });
+            const childContext = context.createChildContext({ containerId: node.id, loop: { item: items[index], index } });
             await subgraph.runIteration({ containerId: node.id, iteration: index, context: childContext });
             if (collect !== undefined) {
                 results.push(childContext.resolveValue(collect));

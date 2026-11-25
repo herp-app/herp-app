@@ -10,6 +10,7 @@ import type {
     IColumnsBlock,
     IFormatting,
     IImageBlock,
+    IQrCodeBlock,
     ISlotOverrides,
     ISpacerBlock,
     IStyleToken,
@@ -19,6 +20,8 @@ import type {
 } from "herp-blocks";
 import type { IPageSetup, IPdfTemplate } from "./types.js";
 import { bind, bindInline, boundOrOverride, fallbacksOf, renderBlock, rowPrefix, rowsOf } from "herp-blocks";
+import QRCode from "qrcode";
+import { pageSizeCss } from "./pageSize.js";
 
 /**
  * @file The PDF app's renderer of the shared block model (herp-blocks): renders
@@ -97,6 +100,9 @@ function cssToken(value: string): string {
     return value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 }
 
+/** Edge length of a QR code that names no size, in mm. */
+const DEFAULT_QR_SIZE_MM = 30;
+
 /** The inline size of an image in mm. */
 function sizeStyle(width: number | undefined, height: number | undefined): string {
     const size = [
@@ -127,6 +133,7 @@ class Renderer {
         table: (block, scope) => this._table(block, scope),
         totals: (block, scope) => this._totals(block, scope),
         image: (block, scope) => this._image(block, scope),
+        qrCode: (block, scope) => this._qrCode(block, scope),
         spacer: (block) => this._spacer(block),
         columns: (block, scope) => this._columns(block, scope),
     } satisfies BlockRenderers<"pdf", [IBindScope], string | Promise<string>>;
@@ -163,7 +170,7 @@ class Renderer {
 <meta charset="utf-8">
 <style>
 @page {
-    size: ${page.size ?? "A4"};
+    size: ${pageSizeCss(page.size)};
     margin: ${top}mm ${right}mm ${bottom}mm ${left}mm;
 ${footerRules}
 }
@@ -336,6 +343,20 @@ ${body}
         if (!source) return "";
         return `<div${attributes(block, this._styles)}>`
             + `<img src="${escapeHtml(source)}"${sizeStyle(block.width, block.height)}></div>`;
+    }
+
+
+    private async _qrCode(block: IQrCodeBlock, scope: IBindScope): Promise<string> {
+        // Nothing to encode draws nothing: an empty code would scan as an empty text.
+        const value = bind(block.value, scope).trim();
+        if (!value) return "";
+        // Inline svg stays sharp at every print size. No quiet zone of its own: the block's
+        // style gives the room around it.
+        const svg = await QRCode.toString(value, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
+        const size = block.size ?? DEFAULT_QR_SIZE_MM;
+        return `<div${attributes(block, this._styles)}>`
+            // inline-block, so the alignment of the block's style places the code.
+            + `<div style="display:inline-block;width:${size}mm;height:${size}mm">${svg.replace("<svg ", '<svg style="display:block;width:100%;height:100%" ')}</div></div>`;
     }
 
 

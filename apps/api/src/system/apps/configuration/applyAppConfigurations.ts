@@ -7,7 +7,8 @@ import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
  * @file Applies the bundle configurations an app ships in its install manifest. Each bundle group
- * runs as ensure operations, one group after the other.
+ * runs as ensure operations, one group after the other: the app's own bundles as their owner, the
+ * bundles of other parties as docks (appConfigurationGroups).
  */
 
 /**
@@ -20,10 +21,10 @@ import { errorMessage } from '../../utils/errorMessage.js';
  * stay where they belong, with the core.
  *
  * Configurations are grouped by bundle because an app may legitimately deliver into more than
- * one: its own, plus shared bundles such as masterdata that several apps extend. Each group
- * becomes one migration through {@link MigrationService.createAndApplyMigration}, which merges into
- * existing config (preserving operator edits), tracks the result and is idempotent — a re-install
- * that changes nothing writes nothing.
+ * one: its own, plus bundles of other parties it docks into, such as masterdata. Each group is
+ * applied through {@link MigrationService.applyConfigurationOperations}, which merges into existing
+ * config and is idempotent — a re-install that changes nothing writes nothing. Lists (placements,
+ * actions, columns, enum items) merge additively, so what the instance or another app added stays.
  *
  * A group's bundle name comes from the shipped bundle config when the app owns the bundle, and
  * from the local configuration when it only extends an existing one. A bundle that is neither
@@ -35,7 +36,8 @@ import { errorMessage } from '../../utils/errorMessage.js';
  * between iterations, so concurrent applies would compute duplicate sequence numbers.
  */
 export async function applyAppConfigurations(
-    appName: string,
+    /** The app delivering: its name for the messages, the bundle of its manifest as its own. */
+    app: { name: string; bundle: string },
     configurations?: Array<ServiceConfiguration>,
     onOperation?: MigrationProgress,
 ): Promise<void> {
@@ -43,7 +45,7 @@ export async function applyAppConfigurations(
         return;
     }
 
-    const { groups, unresolved } = await appConfigurationGroups(configurations);
+    const { groups, unresolved } = await appConfigurationGroups(configurations, app.bundle);
     const failures: Array<string> = [...unresolved];
 
     for (const group of unresolved) {
@@ -69,7 +71,7 @@ export async function applyAppConfigurations(
     // through a half-configured UI. Every bundle is attempted first so one call names every problem.
     if (failures.length) {
         throw new AdministrationError({
-            message: `The configuration of "${appName}" was only applied in part. `
+            message: `The configuration of "${app.name}" was only applied in part. `
                 + `A migration stops at its first failing operation, so everything after it is missing. `
                 + `Affected: ${failures.join(' | ')}`,
             readableOnUi: true,

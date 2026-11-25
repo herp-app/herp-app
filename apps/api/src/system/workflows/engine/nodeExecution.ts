@@ -1,4 +1,4 @@
-import type { IWorkflowNode } from "herp-types";
+import type { IWorkflowIterationStep, IWorkflowNode } from "herp-types";
 import type { INodeRun, IWaitState, JobLogLevel } from "./types.js";
 import type { ISubgraphRunner, WorkflowNodeType } from "./NodeType.js";
 import type { JobContext } from "./JobContext.js";
@@ -10,10 +10,11 @@ import { OMITTED_KEY } from "./jobStateSize.js";
 import NodeTypeService from "./NodeTypeService.js";
 
 /**
- * @file One node execution, shared by the main engine loop and the loop-container subgraph
- * runner: the run record, input resolution, the node type's execute() (a loop child learns its
- * pass), output publication and the run's snapshots (the compensation snapshot first, then the
- * trimmed trace copies, which can never fail the run) and its budgeted log messages.
+ * @file One node execution, shared by the main engine loop and the (nested) loop-container
+ * subgraph runners: the run record, input resolution, the node type's execute() (with its loop
+ * iteration path), output publication to the given context scope and the run's snapshots (the
+ * compensation snapshot first, then the trimmed trace copies, which can never fail the run) and
+ * its budgeted log messages.
  */
 
 export interface IExecuteNodeOnceArgs {
@@ -23,15 +24,17 @@ export interface IExecuteNodeOnceArgs {
     user: User;
     jobId: string;
     debug: boolean;
-    /** Trims the trace snapshots (debug inputs/outputs, decision inputs) —
-     *  one budget per job execution, shared with the subgraph runner. */
+    /** Trims the trace snapshots (debug inputs/outputs, decision inputs) and
+     *  log messages — one budget per job execution, shared with the (nested)
+     *  subgraph runners. */
     trace: TraceSnapshotBudget;
     attempt: number;
     /** Runner for this node's child subgraph (container nodes only; child
-     *  executions receive a rejecting stub — nesting is unsupported). */
+     *  executions receive a nested runner one level deeper). */
     subgraph: ISubgraphRunner;
-    /** The loop pass a child node runs in (subgraph runner only). */
-    iteration?: { containerId: string; index: number };
+    /** The loop iterations the execution runs in, outermost first; absent
+     *  at top level. */
+    iterationPath?: ReadonlyArray<IWorkflowIterationStep>;
     resuming: boolean;
     resumePayload?: Record<string, unknown>;
 }
@@ -98,7 +101,7 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
             resuming: args.resuming,
             resumePayload: args.resumePayload,
             subgraph: args.subgraph,
-            iteration: args.iteration,
+            iterationPath: args.iterationPath,
         });
 
         // Decision nodes report everything they looked at — always stored

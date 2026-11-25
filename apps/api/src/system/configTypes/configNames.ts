@@ -31,6 +31,8 @@ const INSTRUCTION_NAME_PARAMS: Partial<Record<MigrationAction, ReadonlyArray<str
     renameField: ['bundle', 'to'],
     changeFieldType: ['bundle'],
     setDefault: ['bundle'],
+    // The document a list entry is removed from is only looked up, by its type and name.
+    removeConfigurationListEntry: ['bundle'],
 };
 
 /**

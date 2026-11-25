@@ -14,6 +14,7 @@ import AppInstallProgress from "./AppInstallProgress";
 import CodeView from "../shared/AppCodeView";
 import { appInstallReviewQueryKey } from "../shared/appQueries";
 import AppSidecarChoiceForm from "../shared/AppSidecarChoiceForm";
+import AppUserRoleGrantForm from "../shared/AppUserRoleGrantForm";
 import { optionalSidecars } from "../shared/appSidecars";
 import { messageOf } from "../shared/appErrors";
 import WizardRunFailed from "./WizardRunFailed";
@@ -22,8 +23,9 @@ import { workflowNodesOf } from "./appWorkflowNodes";
 
 /**
  * @file The install wizard of an app: intro, the choice of optional sidecars, review of what the app
- * delivers, and the run itself. It tells its host when its dialog opens and closes, so the host can
- * keep it mounted while the dialog shows the result.
+ * delivers (with a checkbox for the permissions it asks for the default user role), and the run
+ * itself. It tells its host when its dialog opens and closes, so the host can keep it mounted while
+ * the dialog shows the result.
  */
 
 type WizardStep = "App" | "Sidecars" | "Review" | "Install";
@@ -65,6 +67,7 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
     /** The choice of optional sidecars, set when the operator leaves the sidecar step. */
     const [sidecarChoice, setSidecarChoice] = useState<Record<string, boolean>>();
     const sidecarFormRef = useRef<FormActionRef>(null);
+    const userRoleGrantFormRef = useRef<FormActionRef>(null);
 
     // The review is read once the operator reaches the review step. The server stores what this
     // GET answered, and the install POST is checked against it.
@@ -91,6 +94,8 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         () => (app.managed ? optionalSidecars(installData?.sidecars) : []),
         [app.managed, installData?.sidecars],
     );
+    /** Whether the app asks for permissions for the default user role, so the review has the checkbox for them. */
+    const asksForUserRole = (installData?.userRolePermissions?.length ?? 0) > 0;
     const steps = choosable.length ? STEPS_WITH_SIDECARS : STEPS;
     const current: WizardStep = steps[step] ?? "App";
     const goTo = (name: WizardStep) => setStep(Math.max(0, steps.indexOf(name)));
@@ -117,14 +122,20 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         }
     };
 
-    const execute = async () => {
+    /** Runs the install. `grantUserRole` false keeps the default user role from getting what the app asks for it. */
+    const execute = async (grantUserRole = true) => {
         goTo("Install");
         setInstalling(true);
         setRunSince(Date.now());
         setError(undefined);
         try {
-            // A body only when there is a choice to make. An app without optional sidecars sends none.
-            const body = choosable.length && sidecarChoice ? { sidecars: sidecarChoice } : undefined;
+            // A body only when there is a choice that differs from the default. An app without
+            // optional sidecars sends none of them, and the grant for the default user role is on
+            // unless the operator switched it off.
+            const sidecars = choosable.length && sidecarChoice ? { sidecars: sidecarChoice } : undefined;
+            const body = sidecars || !grantUserRole
+                ? { ...sidecars, ...(grantUserRole ? {} : { userRolePermissions: false }) }
+                : undefined;
             const response = await Axios.post<IAppInstallationResponse>(`${Config.backend_uri}/apps/install/${appId}`, body);
             setInstalled(response.data);
         } catch (e) {
@@ -186,9 +197,18 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                             managed={Boolean(app.managed)}
                         />
                     )}
+                    {/* The one choice of the review: whether every user gets what the app asks for the
+                        default user role. Its answer starts the installation. */}
+                    {!isFetching && asksForUserRole && (
+                        <AppUserRoleGrantForm grant actionRef={userRoleGrantFormRef} onChoice={execute} />
+                    )}
                     <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                         <Button onClick={() => setStep(step - 1)}>{t("Back")}</Button>
-                        <Button variant="contained" disabled={!installData || isFetching} onClick={execute}>
+                        <Button
+                            variant="contained"
+                            disabled={!installData || isFetching}
+                            onClick={() => (asksForUserRole ? userRoleGrantFormRef.current?.saved() : execute())}
+                        >
                             {t("Run installation")}
                         </Button>
                     </Box>

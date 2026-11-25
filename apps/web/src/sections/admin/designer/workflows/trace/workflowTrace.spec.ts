@@ -5,15 +5,18 @@ import {
     failedUndos,
     formatDurationMs,
     hasUnresolvedLeftovers,
+    iterationPathLabel,
     jobLeftovers,
     lastRunCanvasNodeId,
     runDurationMs,
+    runIterationPath,
 } from "./workflowTrace";
 
 /**
- * @file Specs of the pure trace helpers: per-canvas-node aggregation (loop children, iterations),
- * the execution frontier, durations and the leftovers of a job whose undo failed or that was
- * cancelled or crashed after creating records.
+ * @file Specs of the pure trace helpers: per-canvas-node aggregation (loop children, iterations on
+ * their containers, nested loops summed per enclosing pass), the iteration path of a run and its
+ * labelled form, the execution frontier, durations and the leftovers of a job whose undo failed or
+ * that was cancelled or crashed after creating records.
  */
 
 function run(nodeId: string, overrides: Partial<IWorkflowNodeRun> = {}): IWorkflowNodeRun {
@@ -33,6 +36,18 @@ function run(nodeId: string, overrides: Partial<IWorkflowNodeRun> = {}): IWorkfl
 /** Loop child run: real node id + structured containerId/iteration. */
 function childRun(nodeId: string, containerId: string, iteration: number, overrides: Partial<IWorkflowNodeRun> = {}): IWorkflowNodeRun {
     return run(nodeId, { containerId, iteration, ...overrides });
+}
+
+/** Nested loop child run: the full iteration path (outermost first), the
+ *  innermost level repeated as containerId/iteration — the engine's shape. */
+function nestedRun(nodeId: string, path: Array<[string, number]>, overrides: Partial<IWorkflowNodeRun> = {}): IWorkflowNodeRun {
+    const [containerId, iteration] = path[path.length - 1];
+    return run(nodeId, {
+        containerId,
+        iteration,
+        iterationPath: path.map(([id, index]) => ({ containerId: id, iteration: index })),
+        ...overrides,
+    });
 }
 
 describe("buildNodeTraceMap", () => {
@@ -81,6 +96,44 @@ describe("buildNodeTraceMap", () => {
         ]);
         expect(map.get("f1")?.status).toBe("cancelled");
         expect(map.get("f1")?.iterations).toBe(1);
+    });
+});
+
+describe("nested loop traces", () => {
+    //  positions[0]: steps 0, 1 · positions[1]: steps 0 · positions[2]: steps 0, 1, 2
+    const passes: Array<[number, number]> = [[0, 2], [1, 1], [2, 3]];
+    const runs: IWorkflowNodeRun[] = [];
+    for (const [position, stepCount] of passes) {
+        for (let step = 0; step < stepCount; step++) {
+            runs.push(nestedRun("plan", [["positions", position], ["steps", step]]));
+        }
+        // The inner container's own run is a child run of the outer pass.
+        runs.push(nestedRun("steps", [["positions", position]]));
+    }
+    runs.push(run("positions"));
+
+    it("sums an inner loop's iterations over every enclosing pass", () => {
+        const map = buildNodeTraceMap(runs);
+        expect(map.get("steps")?.iterations).toBe(6);
+        expect(map.get("steps")?.runs).toHaveLength(3);
+        expect(map.get("positions")?.iterations).toBe(3);
+        expect(map.get("plan")?.runs).toHaveLength(6);
+    });
+
+    it("reads a run's iteration path, falling back to containerId/iteration for older traces", () => {
+        expect(runIterationPath(nestedRun("plan", [["positions", 2], ["steps", 1]]))).toEqual([
+            { containerId: "positions", iteration: 2 },
+            { containerId: "steps", iteration: 1 },
+        ]);
+        expect(runIterationPath(childRun("c1", "f1", 4))).toEqual([{ containerId: "f1", iteration: 4 }]);
+        expect(runIterationPath(run("n1"))).toEqual([]);
+    });
+
+    it("labels an iteration path with the container labels, falling back to the id", () => {
+        const labels: Record<string, string> = { positions: "Positions" };
+        const path = runIterationPath(nestedRun("plan", [["positions", 3], ["steps", 2]]));
+        expect(iterationPathLabel(path, (id) => labels[id])).toBe("Positions [3] › steps [2]");
+        expect(iterationPathLabel([], (id) => labels[id])).toBe("");
     });
 });
 

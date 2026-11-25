@@ -1,8 +1,15 @@
 import { Box, Drawer } from "@mui/material";
 import { useAtomValue, useSetAtom } from "jotai";
 import { sidebarRightWidthAtom, setSidebarRightWidthAtom } from "../app/AppContext";
-import DrawerResizeDragger from "../app/DrawerResizeDragger";
+import { useT } from "../components/translation/Translation";
+import ResizeHandle from "./resizeHandle/ResizeHandle";
 
+/**
+ * @file A page with a sidebar on its right (the designers): the page scrolls on the left, the
+ * sidebar keeps its width per `id` and is resized on its left edge with the app's shared
+ * `ResizeHandle`. The sidebar scrolls in an inner box, so the handle is not clipped and stays in
+ * place while the sidebar scrolls. Still on the MUI Drawer, herp-ui has no drawer yet.
+ */
 
 type Props = {
     sidebar: React.ReactNode;
@@ -14,6 +21,7 @@ type Props = {
 
 export default function SidebarRight(props: Props) {
     const {sidebar, children, open, id} = props;
+    const t = useT();
     const sidebarRightWidth = useAtomValue(sidebarRightWidthAtom);
     const drawerWidth = sidebarRightWidth[id] ? sidebarRightWidth[id] : 350;
     const setSidebarWidth = useSetAtom(setSidebarRightWidthAtom);
@@ -48,7 +56,8 @@ export default function SidebarRight(props: Props) {
                     },
                     '& .MuiPaper-root': {
                         position: "static",
-                        overflow: "auto",
+                        // The paper does not scroll or clip: the resize handle lies over its left edge.
+                        overflow: "visible",
                         height: "100%",
                     },
                     position: "relative",
@@ -57,15 +66,16 @@ export default function SidebarRight(props: Props) {
                 anchor="right"
                 open={open}
             >
-            <DrawerResizeDragger 
-                position="left" 
-                drawerWidth={drawerWidth}
-                onChange={(width) => setSidebarWidth({ key: id, width })}
-            />
-                <Box sx={{p: 2}}>
+                <ResizeHandle
+                    edge="left"
+                    width={drawerWidth}
+                    label={t("Resize sidebar")}
+                    onChange={(width) => setSidebarWidth({ key: id, width })}
+                />
+                <Box sx={{ p: 2, height: "100%", overflow: "auto", boxSizing: "border-box" }}>
                     {sidebar}
                 </Box>
             </Drawer>
-        
+
     </Box>
 }

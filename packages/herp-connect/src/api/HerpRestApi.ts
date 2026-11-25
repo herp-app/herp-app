@@ -13,7 +13,8 @@ import { currentTenant } from "../tenantScope.js";
  * (a workflow node's job, see tenantScope), else the installation's default.
  * A call scope (HerpConnect.asUser / appApi) adds the delegated user token the
  * core forwarded — sent and covered by the signature — or another route prefix,
- * `/apps/<safe>/api` for another app behind the core's proxy.
+ * `/apps/<safe>/api` for another app behind the core's proxy. A read builds its query string
+ * under the parameter names the core's REST routes accept.
  */
 
 /** Options shared by every call. */
@@ -151,8 +152,10 @@ export default class HerpRestApi {
         if (params?.filter) {
             parameters.push("filter=" + encodeURIComponent(params.filter));
         }
+        // The content routes accept "populateLevel"; their querystring schema drops any
+        // other key without an error, so a different name would silently never populate.
         if (params?.populateLevel) {
-            parameters.push("populateByLevel=" + params.populateLevel);
+            parameters.push("populateLevel=" + params.populateLevel);
         }
 
         const pathWithParams = (parameters.length > 0 ? "?" + parameters.join("&") : "");
