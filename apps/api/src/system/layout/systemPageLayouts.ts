@@ -10,8 +10,9 @@ import type { ILayout } from "./Layout.js";
  *   "Details" card (`details`, the host's label placement, lines between rows) and the sidebar rail
  *   with the record's workflow actions first, then the activity; empty sections and an empty header
  *   take no room.
- * - `record_card`: a record as a card (search result, a card of a board or a list): `title` and
- *   `chips` as lines, `facts` as many columns as fit, `footer` as a line.
+ * - `record_card`: a record as a card (search result, a card of a board or a list): `title` as a
+ *   line, a `subtitle` below it (a short description), `chips` as a line, `facts` as many columns as
+ *   fit, `footer` as a line.
  * - `record_row`: a record as a row (a search row, an entry of the activity rail): `title` and
  *   `meta` as lines, optional `details` below.
  * - `record_embedded`: a record inside another page or a dialog (a reference display, a modal):
@@ -88,7 +89,7 @@ export const SYSTEM_PAGE_LAYOUTS: ReadonlyArray<ILayout> = [
         bundle: SYSTEM_BUNDLE,
         name: "record_card",
         label: "Record card",
-        description: "A record as a card: title, chips, facts in as many columns as fit, footer",
+        description: "A record as a card: title, subtitle, chips, facts in as many columns as fit, footer",
         template: true,
         root: {
             id: "root",
@@ -96,6 +97,7 @@ export const SYSTEM_PAGE_LAYOUTS: ReadonlyArray<ILayout> = [
             gap: "xs",
             elements: [
                 { slot: { id: "title", layout: "inline", gap: "sm" } },
+                { slot: { id: "subtitle" } },
                 { slot: { id: "chips", layout: "inline", gap: "xs" } },
                 { slot: { id: "facts", layout: "grid", minColumnWidth: 140, gap: "sm" } },
                 { slot: { id: "footer", layout: "inline", gap: "sm" } },

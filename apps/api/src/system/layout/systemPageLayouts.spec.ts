@@ -29,7 +29,7 @@ describe('system page layouts', () => {
 
     it('offer the area names configurations place into', () => {
         expect(layoutTreeSlotIds(byName('record_simple').root)).toEqual(['header-chips', 'details']);
-        expect(layoutTreeSlotIds(byName('record_card').root)).toEqual(['title', 'chips', 'facts', 'footer']);
+        expect(layoutTreeSlotIds(byName('record_card').root)).toEqual(['title', 'subtitle', 'chips', 'facts', 'footer']);
         expect(layoutTreeSlotIds(byName('record_row').root)).toEqual(['title', 'meta', 'details']);
         expect(layoutTreeSlotIds(byName('record_embedded').root)).toEqual(['title', 'facts', 'main']);
     });
