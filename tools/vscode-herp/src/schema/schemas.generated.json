@@ -104,18 +104,32 @@
         ]
       },
       {
-        "key": "tenantScoped",
+        "key": "disableTenantScope",
         "optional": true,
         "fieldType": "boolean",
-        "label": "Tenant Scoped",
-        "description": "When false, this entity is excluded from automatic tenant scoping."
+        "label": "No tenant scope",
+        "description": "Records of this entity belong to the installation, not to a tenant."
       },
       {
-        "key": "versionSnapshot",
+        "key": "disableVersionSnapshot",
         "optional": true,
         "fieldType": "boolean",
-        "label": "Store version snapshots",
-        "description": "Whether full snapshots are stored for this entity's changes."
+        "label": "No version snapshots",
+        "description": "Changes to this entity are recorded without storing the full values."
+      },
+      {
+        "key": "disableVersion",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "No version history",
+        "description": "Changes to this entity are not recorded at all."
+      },
+      {
+        "key": "versionSquashWindowMinutes",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Version squash window (minutes)",
+        "description": "Consecutive saves by the same user within this many minutes are kept as one version. Empty uses the system default, 0 keeps every save."
       },
       {
         "key": "defaultMenu",
@@ -136,6 +150,13 @@
         "references": [
           "Display"
         ]
+      },
+      {
+        "key": "defaultReferenceLabel",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Default reference label",
+        "description": "Label shown for a document of this entity when referenced, e.g. {{context(referencedContent:./number)}} {{context(referencedContent:./name)}}"
       },
       {
         "key": "search",
@@ -319,6 +340,7 @@
           "Field__block",
           "Field__enumeration",
           "Field__password",
+          "Field__secret",
           "Field__serial",
           "Field__hid",
           "Field__reference",
@@ -326,7 +348,15 @@
           "Field__referenceMultiple",
           "Field__keyValue",
           "Field__unknown",
-          "Field__filter"
+          "Field__filter",
+          "Field__asset",
+          "Field__dynamicDocumentSchema",
+          "Field__dynamicDocumentValues",
+          "Field__vocabulary",
+          "Field__measure",
+          "Field__percentage",
+          "Field__dateOnly",
+          "Field__phone"
         ]
       },
       {
@@ -442,6 +472,67 @@
         "fieldType": "boolean",
         "label": "System only",
         "description": "If true this widget is reserved for system use and hidden from the widget chooser."
+      },
+      {
+        "key": "frame",
+        "optional": true,
+        "fieldType": "enumeration",
+        "label": "Frame",
+        "description": "How the web frames an app-provided input widget: a card with label and description (the document look), or a fieldset (the label above the widget, no visible frame). Default: card for document fields, else fieldset.",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "labelPlacement",
+        "optional": true,
+        "fieldType": "enumeration",
+        "label": "Label position",
+        "description": "Where the label of this widget type sits by default. An instance setting wins.",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "source",
+        "optional": true,
+        "fieldType": "document",
+        "label": "Source",
+        "description": "Where the widget's ESM bundle is served from. Only for widgets provided by an app.",
+        "nested": [
+          {
+            "key": "app",
+            "optional": false,
+            "fieldType": "reference",
+            "label": "App",
+            "description": "The app that serves the bundle.",
+            "references": [
+              "App"
+            ]
+          },
+          {
+            "key": "entry",
+            "optional": false,
+            "fieldType": "string",
+            "label": "Entry",
+            "description": "Bundle path relative to the app's UI root, e.g. widgets/price.js"
+          },
+          {
+            "key": "export",
+            "optional": true,
+            "fieldType": "string",
+            "label": "Export",
+            "description": "Name of the module export holding the component; default when empty."
+          }
+        ]
       }
     ]
   },
@@ -495,6 +586,20 @@
         "fieldType": "string",
         "label": "Header title",
         "description": "Optional herp-expression overriding the section header title. Resolved against the form values. Falls back to the label when empty."
+      },
+      {
+        "key": "defaultLabelPlacement",
+        "optional": true,
+        "fieldType": "enumeration",
+        "label": "Label position",
+        "description": "Default label position for fields in this form; a slot or placement wins",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
+          }
+        ]
       },
       {
         "key": "entity",
@@ -575,6 +680,7 @@
                                   "Field__block",
                                   "Field__enumeration",
                                   "Field__password",
+                                  "Field__secret",
                                   "Field__serial",
                                   "Field__hid",
                                   "Field__reference",
@@ -582,7 +688,15 @@
                                   "Field__referenceMultiple",
                                   "Field__keyValue",
                                   "Field__unknown",
-                                  "Field__filter"
+                                  "Field__filter",
+                                  "Field__asset",
+                                  "Field__dynamicDocumentSchema",
+                                  "Field__dynamicDocumentValues",
+                                  "Field__vocabulary",
+                                  "Field__measure",
+                                  "Field__percentage",
+                                  "Field__dateOnly",
+                                  "Field__phone"
                                 ]
                               },
                               {
@@ -810,6 +924,48 @@
                                 ]
                               }
                             ]
+                          },
+                          {
+                            "key": "versions",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Versions",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
+                          },
+                          {
+                            "key": "usages",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Used in",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
+                          },
+                          {
+                            "key": "workflowActions",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Workflow actions",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
                           }
                         ]
                       },
@@ -820,6 +976,28 @@
                         "label": "Widget",
                         "references": [
                           "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "displayWidget",
+                        "optional": true,
+                        "fieldType": "reference",
+                        "label": "Read widget",
+                        "references": [
+                          "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "labelPlacement",
+                        "optional": true,
+                        "fieldType": "enumeration",
+                        "label": "Label position",
+                        "isList": false,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false
+                          }
                         ]
                       },
                       {
@@ -956,7 +1134,7 @@
         "optional": true,
         "fieldType": "schema",
         "label": "Context schema",
-        "description": "Extra context keys this form publishes under `hostContext` (e.g. a `duplicate` flag for visibility rules). Filled at runtime by workflows/services."
+        "description": "Extra context keys this form publishes under `hostContext` (e.g. a `duplicate` flag for visibility rules). Filled at runtime by workflows/apps."
       }
     ]
   },
@@ -1010,12 +1188,6 @@
         "fieldType": "block",
         "label": "View Type",
         "nested": [
-          {
-            "key": "_hid",
-            "optional": true,
-            "fieldType": "hid",
-            "label": "hERP ID"
-          },
           {
             "key": "table",
             "optional": false,
@@ -1100,6 +1272,12 @@
                     "optional": true,
                     "fieldType": "boolean",
                     "label": "Disable pagination"
+                  },
+                  {
+                    "key": "disableBulkOperations",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable bulk operations"
                   },
                   {
                     "key": "hideHeader",
@@ -1199,6 +1377,167 @@
                     "optional": true,
                     "fieldType": "boolean",
                     "label": "Disable pagination"
+                  },
+                  {
+                    "key": "disableBulkOperations",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable bulk operations"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "key": "cardList",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Card List",
+            "nested": [
+              {
+                "key": "display",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Display for Card",
+                "description": "The display layout to render inside each card",
+                "references": [
+                  "Display"
+                ]
+              },
+              {
+                "key": "columnsCount",
+                "optional": false,
+                "fieldType": "number",
+                "label": "Columns",
+                "description": "Number of columns in the card grid"
+              },
+              {
+                "key": "itemActions",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Actions",
+                "description": "Enables action for each card",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "reference",
+                    "label": "Action",
+                    "references": [
+                      "Menu"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "settings",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Block Settings",
+                "nested": [
+                  {
+                    "key": "disableFilter",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable filter bar"
+                  },
+                  {
+                    "key": "disableSorting",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable column sorting"
+                  },
+                  {
+                    "key": "disablePagination",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable pagination"
+                  },
+                  {
+                    "key": "disableBulkOperations",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable bulk operations"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "key": "listDetail",
+            "optional": false,
+            "fieldType": "document",
+            "label": "List and Detail",
+            "nested": [
+              {
+                "key": "display",
+                "optional": true,
+                "fieldType": "reference",
+                "label": "Display for list items",
+                "description": "The display layout every record of the list is drawn with",
+                "references": [
+                  "Display"
+                ]
+              },
+              {
+                "key": "detailAction",
+                "optional": true,
+                "fieldType": "reference",
+                "label": "Detail action",
+                "description": "Menu whose display or edit form opens the selected record beside the list; without one, the entity's default display",
+                "references": [
+                  "Menu"
+                ]
+              },
+              {
+                "key": "itemActions",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Actions",
+                "description": "Actions for each list item",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "reference",
+                    "label": "Action",
+                    "references": [
+                      "Menu"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "settings",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Block Settings",
+                "nested": [
+                  {
+                    "key": "disableFilter",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable filter bar"
+                  },
+                  {
+                    "key": "disableSorting",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable column sorting"
+                  },
+                  {
+                    "key": "disablePagination",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable pagination"
+                  },
+                  {
+                    "key": "disableBulkOperations",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable bulk operations"
                   }
                 ]
               }
@@ -1339,6 +1678,27 @@
         "description": "Optional herp-expression overriding the section header title. Resolved against the content values. Falls back to the label when empty."
       },
       {
+        "key": "defaultLabelPlacement",
+        "optional": true,
+        "fieldType": "enumeration",
+        "label": "Label position",
+        "description": "Default label position for fields in this display; a slot or placement wins",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "hideEmptyFields",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Hide empty fields",
+        "description": "Hide fields without a value in read mode; the person can show them again"
+      },
+      {
         "key": "entity",
         "optional": false,
         "fieldType": "reference",
@@ -1417,6 +1777,7 @@
                                   "Field__block",
                                   "Field__enumeration",
                                   "Field__password",
+                                  "Field__secret",
                                   "Field__serial",
                                   "Field__hid",
                                   "Field__reference",
@@ -1424,7 +1785,15 @@
                                   "Field__referenceMultiple",
                                   "Field__keyValue",
                                   "Field__unknown",
-                                  "Field__filter"
+                                  "Field__filter",
+                                  "Field__asset",
+                                  "Field__dynamicDocumentSchema",
+                                  "Field__dynamicDocumentValues",
+                                  "Field__vocabulary",
+                                  "Field__measure",
+                                  "Field__percentage",
+                                  "Field__dateOnly",
+                                  "Field__phone"
                                 ]
                               },
                               {
@@ -1652,6 +2021,48 @@
                                 ]
                               }
                             ]
+                          },
+                          {
+                            "key": "versions",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Versions",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
+                          },
+                          {
+                            "key": "usages",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Used in",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
+                          },
+                          {
+                            "key": "workflowActions",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Workflow actions",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
                           }
                         ]
                       },
@@ -1662,6 +2073,28 @@
                         "label": "Widget",
                         "references": [
                           "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "displayWidget",
+                        "optional": true,
+                        "fieldType": "reference",
+                        "label": "Read widget",
+                        "references": [
+                          "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "labelPlacement",
+                        "optional": true,
+                        "fieldType": "enumeration",
+                        "label": "Label position",
+                        "isList": false,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false
+                          }
                         ]
                       },
                       {
@@ -1763,7 +2196,7 @@
         "optional": true,
         "fieldType": "multiple",
         "label": "Actions",
-        "description": "Add actions to the display. Actions appear in the section header.",
+        "description": "Add actions to the display. Actions appear in the section header and act on the shown record; when the display renders timeline entries, they also appear on each entry and act on that entry's record.",
         "isList": true,
         "nested": [
           {
@@ -1782,7 +2215,7 @@
         "optional": true,
         "fieldType": "schema",
         "label": "Context schema",
-        "description": "Extra context keys this display publishes under `hostContext` (e.g. a flag for visibility rules). Filled at runtime by workflows/services."
+        "description": "Extra context keys this display publishes under `hostContext` (e.g. a flag for visibility rules). Filled at runtime by workflows/apps."
       }
     ]
   },
@@ -1873,12 +2306,6 @@
         "label": "UI Actions that can be performed in the frontend",
         "nested": [
           {
-            "key": "_hid",
-            "optional": false,
-            "fieldType": "hid",
-            "label": "hERP ID"
-          },
-          {
             "key": "link",
             "optional": false,
             "fieldType": "referenceMultiple",
@@ -1926,6 +2353,31 @@
             "description": "Selected Entity can be deleted.",
             "references": [
               "Entity"
+            ]
+          },
+          {
+            "key": "workflow",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Workflow trigger",
+            "description": "Renders a button that starts the workflow through one of its menu triggers",
+            "nested": [
+              {
+                "key": "workflow",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Workflow",
+                "references": [
+                  "Workflow"
+                ]
+              },
+              {
+                "key": "trigger",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Trigger key",
+                "description": "Key of the menu trigger node; empty while the workflow has exactly one"
+              }
             ]
           }
         ]
@@ -2004,6 +2456,57 @@
         "optional": true,
         "fieldType": "boolean",
         "label": "Template"
+      },
+      {
+        "key": "sidebarRail",
+        "optional": true,
+        "fieldType": "document",
+        "label": "Sidebar rail",
+        "nested": [
+          {
+            "key": "enabled",
+            "optional": true,
+            "fieldType": "boolean",
+            "label": "Show sidebar rail",
+            "description": "A column right of the page with sections and the record's created / updated lines. Only shown where the layout is the main layout of a tab."
+          },
+          {
+            "key": "sections",
+            "optional": true,
+            "fieldType": "multiple",
+            "label": "Sections",
+            "isList": true,
+            "nested": [
+              {
+                "key": "items",
+                "optional": false,
+                "fieldType": "document",
+                "label": "Section",
+                "nested": [
+                  {
+                    "key": "label",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Label"
+                  },
+                  {
+                    "key": "icon",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Icon"
+                  },
+                  {
+                    "key": "id",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Slot ID",
+                    "description": "The slot of this section: forms and displays place their elements under this id."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -2059,25 +2562,19 @@
         "description": "Type of the embedded content",
         "nested": [
           {
-            "key": "_hid",
-            "optional": true,
-            "fieldType": "hid",
-            "label": "hERP ID"
-          },
-          {
-            "key": "microservice",
+            "key": "app",
             "optional": false,
             "fieldType": "document",
-            "label": "Embedded Microservice",
-            "description": "Content provided by a microservice",
+            "label": "Embedded App",
+            "description": "Content provided by an app",
             "nested": [
               {
-                "key": "microservice",
+                "key": "app",
                 "optional": false,
                 "fieldType": "reference",
-                "label": "Microservice",
+                "label": "App",
                 "references": [
-                  "Microservice"
+                  "App"
                 ]
               },
               {
@@ -2085,7 +2582,7 @@
                 "optional": false,
                 "fieldType": "string",
                 "label": "Endpoint",
-                "description": "The endpoint of the embedded content on the microservice without the host or ip address"
+                "description": "The endpoint of the embedded content on the app without the host or ip address"
               }
             ]
           },
@@ -2182,10 +2679,10 @@
       }
     ]
   },
-  "microservice": {
-    "schemaName": "Microservice",
-    "yamlType": "microservice",
-    "sourceFile": "apps/api/src/system/microservices/MicroserviceSchema.ts",
+  "app": {
+    "schemaName": "App",
+    "yamlType": "app",
+    "sourceFile": "apps/api/src/system/apps/AppSchema.ts",
     "fields": [
       {
         "key": "_hid",
@@ -2228,52 +2725,225 @@
       },
       {
         "key": "host",
-        "optional": false,
+        "optional": true,
         "fieldType": "string",
         "label": "Host",
-        "description": "Hostname and path to the services endpoints"
+        "description": "Hostname and path to the apps endpoints"
       },
       {
         "key": "port",
-        "optional": false,
+        "optional": true,
         "fieldType": "number",
         "label": "Port",
-        "description": "Port to the microservices webserver"
+        "description": "Port to the apps webserver"
       },
       {
         "key": "frontendURI",
         "optional": true,
         "fieldType": "string",
         "label": "URI for the frontend",
-        "description": "Hostname and path for the ui to reach the microservice when different to host uri"
+        "description": "Hostname and path for the ui to reach the app when different to host uri"
       },
       {
         "key": "installationChecksum",
         "optional": true,
         "fieldType": "string",
         "label": "Installation Checksum",
-        "description": "A Number that is generated on getInstallInfo request of the service and will be used to check if the final installation process is the same"
+        "description": "A Number that is generated on getInstallInfo request of the app and will be used to check if the final installation process is the same"
       },
       {
         "key": "installed",
         "optional": true,
         "fieldType": "boolean",
         "label": "Installed",
-        "description": "Indicates if the service is installed and usable"
+        "description": "Indicates if the app is installed and usable"
+      },
+      {
+        "key": "actAsUser",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Acts as user",
+        "description": "The operator granted the manifest's actAsUser at install or update: the app may act as the user it works for"
+      },
+      {
+        "key": "publicApiPrefix",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Public api prefix",
+        "description": "The operator granted the manifest's public api: the app is reachable through herp Cloud under <slug>.cloud.herp.app/<prefix>/"
       },
       {
         "key": "version",
         "optional": false,
         "fieldType": "string",
         "label": "Version",
-        "description": "Installed version of the service"
+        "description": "Version the running container reports"
+      },
+      {
+        "key": "updateChecksum",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Update checksum",
+        "description": "Manifest of a pending update, armed when it was reviewed"
+      },
+      {
+        "key": "installedVersion",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Installed version",
+        "description": "Version the configuration is at — differs from the reported version while an update is pending"
+      },
+      {
+        "key": "managed",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Managed",
+        "description": "Whether the core runs and manages this app's container itself (Docker-managed) rather than it being an external/dev self-registered app"
+      },
+      {
+        "key": "alias",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Container Alias",
+        "description": "Name the managed container runs under: container name, network alias and config folder — assigned by the core at add time"
+      },
+      {
+        "key": "image",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Container Image",
+        "description": "Image reference incl. tag or digest the managed container runs"
+      },
+      {
+        "key": "pullSource",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Pull Source",
+        "description": "Optional registry or pull server the image is fetched from"
+      },
+      {
+        "key": "configurationPath",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Configuration Path",
+        "description": "Path inside the container the app keeps its own configuration in, read from its manifest"
+      },
+      {
+        "key": "icon",
+        "optional": true,
+        "fieldType": "asset",
+        "label": "Icon",
+        "description": "Icon of the app — written by the core at install, refreshed by updates"
+      },
+      {
+        "key": "publishedPorts",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Published Ports",
+        "description": "Ports of this app the operator publishes on the docker host — applied when the container is next created",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Published Port",
+            "description": "One host→container port mapping",
+            "nested": [
+              {
+                "key": "container",
+                "optional": false,
+                "fieldType": "number",
+                "label": "Container Port",
+                "description": "The port inside the container — one the app declares as ingress"
+              },
+              {
+                "key": "host",
+                "optional": false,
+                "fieldType": "number",
+                "label": "Host Port",
+                "description": "The port on the docker host it is published as"
+              },
+              {
+                "key": "bindAddress",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Bind Address",
+                "description": "Host interface to bind to — empty means all of them"
+              },
+              {
+                "key": "protocol",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Protocol",
+                "description": "tcp or udp — follows the app's ingress declaration"
+              },
+              {
+                "key": "sidecar",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Sidecar",
+                "description": "The sidecar this port belongs to — empty means the app container"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "containerId",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Container ID",
+        "description": "Runtime-assigned container id the core steers for start/stop/restart"
+      },
+      {
+        "key": "containerStatus",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Container Status",
+        "description": "Last observed container lifecycle state"
+      },
+      {
+        "key": "sidecars",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Sidecars",
+        "description": "The helper containers of the app the operator agreed to at install or update"
+      },
+      {
+        "key": "volumes",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Volumes",
+        "description": "The named volumes of the app the operator agreed to at install or update"
+      },
+      {
+        "key": "sidecarsEnabled",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Sidecars Enabled",
+        "description": "The choice for the optional sidecars, by name — a sidecar without an entry follows its default"
+      },
+      {
+        "key": "sidecarContainers",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Sidecar Containers",
+        "description": "The sidecar containers this installation runs: name, container id and status. An optional sidecar that did not start has no container id and the status failed"
+      },
+      {
+        "key": "settingsSchema",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Settings Schema",
+        "description": "The settings this app declares in its manifest; the values live in its settings document"
       },
       {
         "key": "endpoints",
         "optional": true,
         "fieldType": "multiple",
         "label": "Endpoints",
-        "description": "Available endpoints of this service",
+        "description": "Available endpoints of this app",
         "isList": true,
         "nested": [
           {
@@ -2283,12 +2953,6 @@
             "label": "Endpoint",
             "description": "A single endpoint for different purposes",
             "nested": [
-              {
-                "key": "_hid",
-                "optional": true,
-                "fieldType": "hid",
-                "label": "hERP ID"
-              },
               {
                 "key": "task",
                 "optional": false,
@@ -2315,7 +2979,7 @@
                     "optional": false,
                     "fieldType": "string",
                     "label": "Endpoint path",
-                    "description": "Endpoint path of the service. Post to start, Get to request status, Delete to cancel task."
+                    "description": "Endpoint path of the app. Post to start, Get to request status, Delete to cancel task."
                   },
                   {
                     "key": "confirmDialogTitle",
@@ -2355,6 +3019,26 @@
                     "description": "The path on the host to reach this endpoint"
                   },
                   {
+                    "key": "label",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Label",
+                    "description": "Palette label of the workflow node"
+                  },
+                  {
+                    "key": "description",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Description"
+                  },
+                  {
+                    "key": "icon",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Icon",
+                    "description": "Material icon name"
+                  },
+                  {
                     "key": "timeout",
                     "optional": true,
                     "fieldType": "number",
@@ -2369,32 +3053,30 @@
                   {
                     "key": "inputs",
                     "optional": true,
-                    "fieldType": "keyValue",
+                    "fieldType": "schema",
                     "label": "Inputs",
-                    "isList": false,
-                    "nested": [
-                      {
-                        "key": "items",
-                        "optional": false,
-                        "references": [
-                          "Field__schema"
-                        ]
-                      }
-                    ]
+                    "description": "Runtime input fields of the workflow node this endpoint provides"
                   },
                   {
                     "key": "outputs",
                     "optional": true,
-                    "fieldType": "keyValue",
+                    "fieldType": "schema",
                     "label": "Outputs",
+                    "description": "Output fields the workflow node publishes to the job context"
+                  },
+                  {
+                    "key": "outputSchemaFrom",
+                    "optional": true,
+                    "fieldType": "keyValue",
+                    "label": "Output schema from",
+                    "description": "Outputs whose fields a schema setting of the node defines (output key → setting key)",
                     "isList": false,
                     "nested": [
                       {
                         "key": "items",
                         "optional": false,
-                        "references": [
-                          "Field__schema"
-                        ]
+                        "fieldType": "string",
+                        "label": "Setting key"
                       }
                     ]
                   }
@@ -2449,6 +3131,34 @@
         "optional": true,
         "fieldType": "string",
         "label": "Description"
+      },
+      {
+        "key": "pageSize",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Page size",
+        "description": "Entries per page"
+      },
+      {
+        "key": "collapseThreshold",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Collapse threshold",
+        "description": "Collapse a run of a collapsible source from this length"
+      },
+      {
+        "key": "collapseVisibleBefore",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Visible before",
+        "description": "Newer entries kept visible before the cut (lower, near the comment input)"
+      },
+      {
+        "key": "collapseVisibleAfter",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Visible after",
+        "description": "Older entries kept visible after the cut (higher up in the list)"
       },
       {
         "key": "target",
@@ -2532,6 +3242,45 @@
                     "optional": true,
                     "fieldType": "string",
                     "label": "Icon"
+                  },
+                  {
+                    "key": "limit",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "Limit"
+                  },
+                  {
+                    "key": "filter",
+                    "optional": true,
+                    "fieldType": "filter",
+                    "label": "Filter"
+                  },
+                  {
+                    "key": "collapsible",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Collapsible"
+                  },
+                  {
+                    "key": "collapseThreshold",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "Collapse threshold",
+                    "description": "Overrides the timeline default for this source"
+                  },
+                  {
+                    "key": "collapseVisibleBefore",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "Visible before",
+                    "description": "Newer entries kept visible before the cut (lower, near the comment input)"
+                  },
+                  {
+                    "key": "collapseVisibleAfter",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "Visible after",
+                    "description": "Older entries kept visible after the cut (higher up in the list)"
                   }
                 ]
               }
@@ -2553,6 +3302,249 @@
             "label": "Action",
             "references": [
               "Menu"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "workflow": {
+    "schemaName": "Workflow",
+    "yamlType": "workflow",
+    "sourceFile": "apps/api/src/system/workflows/WorkflowSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "icon",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Icon",
+        "description": "Material icon name shown in lists and menus"
+      },
+      {
+        "key": "debug",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Debug",
+        "description": "Record per-node data snapshots in the traces of this workflow's jobs (trimmed to 64 KB each, 4 MB per job)"
+      },
+      {
+        "key": "disabled",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Disabled",
+        "description": "Suspend new runs (triggers and manual starts); configuration and existing jobs are kept"
+      },
+      {
+        "key": "concurrency",
+        "optional": true,
+        "fieldType": "document",
+        "label": "Concurrency",
+        "nested": [
+          {
+            "key": "policy",
+            "optional": false,
+            "fieldType": "enumeration",
+            "label": "Policy",
+            "isList": false,
+            "nested": [
+              {
+                "key": "items",
+                "optional": false
+              }
+            ]
+          },
+          {
+            "key": "key",
+            "optional": true,
+            "fieldType": "string",
+            "label": "Key",
+            "description": "Expression resolving to a scope key (e.g. the triggering content); the policy applies per key"
+          }
+        ]
+      },
+      {
+        "key": "timeout",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Timeout",
+        "description": "Job timeout in seconds of active execution time (waiting time excluded)"
+      },
+      {
+        "key": "runAs",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Run as",
+        "description": "User hid the jobs run as; absent = the triggering user",
+        "references": [
+          "Content__system__users"
+        ]
+      },
+      {
+        "key": "nodes",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Nodes",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Node",
+            "nested": [
+              {
+                "key": "id",
+                "optional": false,
+                "fieldType": "string",
+                "label": "Id"
+              },
+              {
+                "key": "nodeType",
+                "optional": false,
+                "fieldType": "string",
+                "label": "Node type"
+              },
+              {
+                "key": "label",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Label"
+              },
+              {
+                "key": "comment",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Comment",
+                "description": "Author note shown on the canvas node — the \"why\" of this node"
+              },
+              {
+                "key": "position",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Position",
+                "nested": [
+                  {
+                    "key": "x",
+                    "optional": false,
+                    "fieldType": "number",
+                    "label": "X"
+                  },
+                  {
+                    "key": "y",
+                    "optional": false,
+                    "fieldType": "number",
+                    "label": "Y"
+                  }
+                ]
+              },
+              {
+                "key": "width",
+                "optional": true,
+                "fieldType": "number",
+                "label": "Width"
+              },
+              {
+                "key": "height",
+                "optional": true,
+                "fieldType": "number",
+                "label": "Height"
+              },
+              {
+                "key": "config",
+                "optional": true,
+                "fieldType": "unknown",
+                "label": "Configuration",
+                "description": "Design-time settings, validated against the node type's configuration schema"
+              },
+              {
+                "key": "inputs",
+                "optional": true,
+                "fieldType": "unknown",
+                "label": "Inputs",
+                "description": "Runtime inputs; values may contain {{...}} expressions against the job context"
+              },
+              {
+                "key": "parent",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Parent",
+                "description": "Id of the container node (loop) this node belongs to; absent = top level"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "edges",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Edges",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Edge",
+            "nested": [
+              {
+                "key": "from",
+                "optional": false,
+                "fieldType": "string",
+                "label": "From"
+              },
+              {
+                "key": "fromBranch",
+                "optional": true,
+                "fieldType": "string",
+                "label": "From branch",
+                "description": "Named output branch of the source node; defaults to \"default\""
+              },
+              {
+                "key": "to",
+                "optional": false,
+                "fieldType": "string",
+                "label": "To"
+              }
             ]
           }
         ]
@@ -2672,6 +3664,7 @@
                                   "Field__block",
                                   "Field__enumeration",
                                   "Field__password",
+                                  "Field__secret",
                                   "Field__serial",
                                   "Field__hid",
                                   "Field__reference",
@@ -2679,7 +3672,15 @@
                                   "Field__referenceMultiple",
                                   "Field__keyValue",
                                   "Field__unknown",
-                                  "Field__filter"
+                                  "Field__filter",
+                                  "Field__asset",
+                                  "Field__dynamicDocumentSchema",
+                                  "Field__dynamicDocumentValues",
+                                  "Field__vocabulary",
+                                  "Field__measure",
+                                  "Field__percentage",
+                                  "Field__dateOnly",
+                                  "Field__phone"
                                 ]
                               },
                               {
@@ -2907,6 +3908,48 @@
                                 ]
                               }
                             ]
+                          },
+                          {
+                            "key": "versions",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Versions",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
+                          },
+                          {
+                            "key": "usages",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Used in",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
+                          },
+                          {
+                            "key": "workflowActions",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Workflow actions",
+                            "nested": [
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              }
+                            ]
                           }
                         ]
                       },
@@ -2917,6 +3960,28 @@
                         "label": "Widget",
                         "references": [
                           "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "displayWidget",
+                        "optional": true,
+                        "fieldType": "reference",
+                        "label": "Read widget",
+                        "references": [
+                          "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "labelPlacement",
+                        "optional": true,
+                        "fieldType": "enumeration",
+                        "label": "Label position",
+                        "isList": false,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false
+                          }
                         ]
                       },
                       {

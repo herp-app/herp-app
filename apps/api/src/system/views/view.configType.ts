@@ -1,5 +1,5 @@
 import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigType.js";
-import type { IListBody } from "../configTypes/configurationListMerge.js";
+import { viewTypeLists } from "./viewTypes.js";
 
 /**
  * @file View as a registered configuration type: the keys its `ensureView` writer persists, its
@@ -16,9 +16,10 @@ import type { IListBody } from "../configTypes/configurationListMerge.js";
 /**
  * The lists inside the type of a view, for the merge of a delivery: they sit under the kind of the
  * view (`table`, `kanban`, …). A column is told apart by its field, an action by its menu. Every
- * other key of the kind (its settings) is a plain key.
+ * other key of the kind (its settings) is a plain key. Every view type names its lists in the
+ * registry (viewTypes.ts).
  */
-const VIEW_TYPE_LISTS: IListBody = { variants: true, lists: { columns: { hid: "field" }, rowActions: "hid", itemActions: "hid" } };
+const VIEW_TYPE_LISTS = viewTypeLists();
 
 export const viewConfigType = defineConfigType({
     info: configTypeInfo("view"),

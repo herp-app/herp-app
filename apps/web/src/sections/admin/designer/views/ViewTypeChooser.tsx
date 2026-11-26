@@ -8,11 +8,12 @@ import { Text } from "herp-ui";
 import T, { useT } from '../../../../components/translation/Translation';
 import { Modal } from '../../../../app/modal/Modal';
 import { ViewTypeTilePreview, type ViewTypeKind } from './ViewTypeTilePreview';
+import { VIEW_TYPE_DESIGNERS, VIEW_TYPE_DESIGNER_KEYS } from './viewTypeDesigner';
 import u from "../../../../ui/layout/utils.module.css";
 
 /**
- * @file The view type chooser: one tile per view type (table, kanban, card list, list and detail),
- * as an inline grid or in a modal.
+ * @file The view type chooser: one tile per view type, as an inline grid or in a modal.
+ * The tiles and their order come from the view type registry (viewTypeDesigner.ts).
  */
 
 /**
@@ -30,29 +31,6 @@ export interface ViewTypeChooserProps {
     onSelect: (kind: ViewTypeKind) => void;
 }
 
-const TILES: Array<{ kind: ViewTypeKind; label: string; description: string }> = [
-    {
-        kind: 'table',
-        label: 'Table',
-        description: 'Rows + columns. Sortable headers, optional pagination, optional filter bar.',
-    },
-    {
-        kind: 'kanban',
-        label: 'Kanban',
-        description: 'Cards grouped into columns. Drag to reorder; pick which enumeration field drives columns.',
-    },
-    {
-        kind: 'cardList',
-        label: 'Card List',
-        description: 'A flat, paginated grid of cards rendered by a Display. Configurable column count, filter, sort and pagination.',
-    },
-    {
-        kind: 'listDetail',
-        label: 'List and detail',
-        description: 'A list beside the record it opens. Each item is drawn by a Display; a click shows the record in the pane next to the list.',
-    },
-];
-
 /**
  * The bare tile grid — reused by `ViewTypeChooser` (dialog wrapping) and
  * by `ViewDesignerInner` to show the choices inline whenever the view
@@ -66,20 +44,21 @@ export function ViewTypeTileGrid({
 }) {
     return (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 2, pt: 1 }}>
-            {TILES.map((tile) => {
-                const isCurrent = current === tile.kind;
+            {VIEW_TYPE_DESIGNER_KEYS.map((kind) => {
+                const tile = VIEW_TYPE_DESIGNERS[kind];
+                const isCurrent = current === kind;
                 return (
                     <Card
-                        key={tile.kind}
+                        key={kind}
                         variant="outlined"
                         sx={{
                             borderColor: isCurrent ? 'primary.main' : 'divider',
                             borderWidth: isCurrent ? 2 : 1,
                         }}
                     >
-                        <CardActionArea onClick={() => onSelect(tile.kind)}>
+                        <CardActionArea onClick={() => onSelect(kind)}>
                             <Box sx={{ p: 2, pb: 0, color: isCurrent ? 'primary.main' : 'text.secondary' }}>
-                                <ViewTypeTilePreview kind={tile.kind} />
+                                <ViewTypeTilePreview kind={kind} />
                             </Box>
                             <CardContent>
                                 <Text variant="subtitle1">

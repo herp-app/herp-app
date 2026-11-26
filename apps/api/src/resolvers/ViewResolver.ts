@@ -9,6 +9,7 @@ import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import View from "../system/views/View.js";
 import ViewService from "../system/views/ViewService.js";
+import { populateViewType } from "../system/views/viewTypePopulate.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
@@ -112,29 +113,8 @@ class ViewResolver {
         // Merged under `entity`, one level below the answer's top.
         const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, depthOffset: 1});
 
-        // Populate per-column display-widget overrides. The column
-        // `widget` is a FieldWidget reference nested deep in the table
-        // structure; the maxLevel:3 walk above may not reach it, so
-        // resolve any still-string hids explicitly here. Already-
-        // populated objects (resolved by the walk) are left as-is.
-        const columns = (output as { viewType?: { table?: { columns?: Array<{ widget?: unknown }> } } })
-            .viewType?.table?.columns;
-        if (columns) {
-            for (const column of columns) {
-                if (column.widget && typeof column.widget === "string") {
-                    try {
-                        const widget = await Resolver.resolve("FieldWidget", column.widget);
-                        column.widget = widget.cloneValues();
-                    } catch (e) {
-                        // Unresolvable widget hid — drop the override so the
-                        // runtime falls back to the field's default widget
-                        // instead of choking on a bare hid string.
-                        consoleLog("ViewResolver._populate: column widget could not be resolved", column.widget, e);
-                        delete column.widget;
-                    }
-                }
-            }
-        }
+        // The view type can have an extra populate step (e.g. a table removes column widgets that do not exist)
+        await populateViewType((output as { viewType?: unknown }).viewType);
 
         //  merge both populations together
         return {

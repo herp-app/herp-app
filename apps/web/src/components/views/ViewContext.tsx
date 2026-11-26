@@ -6,6 +6,7 @@ import { ScopeProvider } from 'jotai-scope';
 import * as _ from "lodash";
 import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
+import { viewBlockSettingsOf, viewTypeBehaviorOf } from './viewTypeBehaviors';
 import { isOfType, getHid } from '../../utils/helper';
 import useSystemEvents from '../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
@@ -16,11 +17,14 @@ import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
  * @file State of a rendered view: data, query, settings, selection and open-record atoms, their
  * persistence, and the provider that loads the view's data. The request path carries the bundle
  * NAME (see `contentPathOf`), like the content events do. Every view loads again a short random
- * time after a record of its entity is created or deleted. A list + detail view and a view with a
+ * time after a record of its entity is created or deleted. A view whose view type sets
+ * `refetchOnUpdate` (see viewTypeBehaviors.ts, today list + detail) and a view with a
  * fixed filter (its own `defaultFilter` or the filter of its placement) also load again after an
  * update, because an update can move a record into them. A delete of a row the view shows loads
- * at once instead. An update of a shown row loads at once, too, and a list + detail view loads
- * again after the wait as well. A view that waits for a context value at that time loads nothing.
+ * at once instead. An update of a shown row loads at once, too, and a view type with
+ * `refetchOnUpdate` loads again after the wait as well. A view that waits for a context value at
+ * that time loads nothing. What is different for a view type comes from the registry in
+ * viewTypeBehaviors.ts.
  */
 
 const localStorageKey = "views";
@@ -458,23 +462,18 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         return resolved;
     }, [configuration._hid]);
 
+    // What is different for the view type of this view comes from the registry
+    const viewTypeBehavior = viewTypeBehaviorOf(configuration);
+
     // Generate default Queries depending on viewType
-    let defaultQueryByViewType: IQuery = {};
-    const indexFieldName = getKanbanOrderFieldName(configuration);
-    if (indexFieldName) {
-        defaultQueryByViewType.sort = {[indexFieldName]: -1};
-    }
+    const defaultQueryByViewType: IQuery = viewTypeBehavior.defaultQuery?.(configuration) ?? {};
 
     // Config-level defaults from the view itself. `defaultSort` is a serialized
     // IListSort; `defaultLimit` a number. They seed the initial query — and when
     // the matching control is hidden (sorting/pagination disabled) they are
     // enforced, since the user can't change them and stale localStorage must not
     // win.
-    const blockSettings = (configuration.viewType?.table?.settings
-        ?? configuration.viewType?.kanban?.settings
-        ?? configuration.viewType?.cardList?.settings
-        ?? configuration.viewType?.listDetail?.settings
-        ?? {}) as { disableSorting?: boolean; disablePagination?: boolean };
+    const blockSettings = viewBlockSettingsOf(configuration);
     let configDefaultSort: IQuery["sort"];
     if (configuration.defaultSort) {
         try { configDefaultSort = JSON.parse(configuration.defaultSort) as IQuery["sort"]; }
@@ -483,13 +482,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const configDefaultLimit = typeof configuration.defaultLimit === "number" ? configuration.defaultLimit : undefined;
 
     // generate settings depending on viewType
-    let defaultSettings: IViewState["settings"] = {};
-    if (configuration.viewType?.kanban) {
-        defaultSettings = {type: "kanbanSettings", scrollColumnsSeparately: true};
-    }
-    if (configuration.viewType?.table) {
-        defaultSettings = {type: "tableSettings"};
-    }
+    const defaultSettings: IViewState["settings"] = viewTypeBehavior.defaultSettings ?? {};
 
     // Initialize scoped atoms once
     const initialized = useRef(false);
@@ -636,18 +629,13 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         return dropEmptyFilterValues(resolvedBase?.live as IFilter | undefined);
     }, [liveFilterHasExpr, liveQuery.filter, resolvedBase]);
 
-    // The reference columns of a table are populated by the list request, so
-    // their cells render from the row instead of each fetching the referenced
-    // record on its own (50 rows × 3 reference columns were 150 requests).
+    // A view type can let the list request populate references, e.g. the reference
+    // columns of a table (50 rows × 3 reference columns were 150 requests).
     // Derived from the configuration, never persisted with the user's query.
-    const columnPopulate = useMemo<string[] | undefined>(() => {
-        const columns = configuration.viewType?.table?.columns ?? [];
-        const entityFields = Object.entries(configuration.entity?.fields ?? {});
-        const paths = columns
-            .filter((column) => column.field?.fieldType === "reference")
-            .map((column) => entityFields.find(([, field]) => field.name === column.field.name)?.[0] ?? column.field.name);
-        return paths.length > 0 ? paths : undefined;
-    }, [configuration]);
+    const columnPopulate = useMemo<string[] | undefined>(
+        () => viewTypeBehaviorOf(configuration).populate?.(configuration),
+        [configuration],
+    );
 
     const effectiveQuery = useMemo<IQuery>(() => {
         const filter = mergeFilters(baseFilter, resolvedLiveFilter);
@@ -720,9 +708,10 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // another tab, through the API or by a workflow. A delete of a record the view does not show
     // loads the list again, too, because the total and the rows of the next page move up.
     // A delete of a row the view shows loads at once through the row listener above, so it gives
-    // no second load here. A list + detail view also loads again on an update, because an update
-    // can move a record into its page (a conversation's latest date). Other views load an update
-    // only for the rows they show (see above).
+    // no second load here. A view type with `refetchOnUpdate` (see viewTypeBehaviors.ts, e.g. list +
+    // detail) also loads again on an update, because an update can move a record into its page
+    // (a conversation's latest date). Other view types load an update only for the rows they show
+    // (see above).
     // A view with a fixed filter loads again on an update as well, after the same wait: the update
     // can move a record into the filter (a ticket that is checked in now shows up in "who is in
     // the hall"). An update of a row it shows already loads at once, so it gives no second load.
@@ -746,7 +735,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     requestBlocked.current = contextGate.blocked;
     const [, listBundle, listEntity] = (requestPath ?? "").split("/");
     useSystemEvents(["content", listBundle ?? "", listEntity ?? ""], ["create", "update", "delete"], (event) => {
-        if (event.action === "update" && !configuration.viewType?.listDetail) {
+        if (event.action === "update" && !viewTypeBehavior.refetchOnUpdate) {
             if (!hasFixedFilter || showsRow(event.payload?.content)) return;
         }
         if (event.action === "delete" && showsRow(event.payload?.content)) return;

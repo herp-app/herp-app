@@ -6,21 +6,18 @@ import Schema from "../schemas/Schema.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldBlock from "../fields/fields/FieldBlock.js";
-import { tableSchema } from "./types/ViewTable.js";
 import View from "./View.js";
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import FieldString from "../fields/fields/FieldString.js";
 import FieldNumber from "../fields/fields/FieldNumber.js";
 import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
-import { kanbanSchema } from "./types/ViewKanban.js";
-import { cardListSchema } from "./types/ViewCardList.js";
-import { listDetailSchema } from "./types/ViewListDetail.js";
+import { viewTypeSchemas } from "./viewTypes.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
- * @file The schema of a view configuration: identity, the view type block (table, kanban, card list,
- * list + detail), entity, header actions, the default filter, sort and limit, the default field
+ * @file The schema of a view configuration: identity, the view type block (one for every view type
+ * of the registry in viewTypes.ts), entity, header actions, the default filter, sort and limit, the default field
  * design and the predefined filters. Its build passes the validation options on (e.g. a build
  * without defaults for a configuration's save-back).
  */
@@ -57,12 +54,8 @@ export default class ViewSchema extends Schema {
             // the user makes a pick. Marking the block optional lets
             // that empty shape round-trip through the schema validator.
             optional: true,
-            fields: {
-                table: tableSchema,
-                kanban: kanbanSchema,
-                cardList: cardListSchema,
-                listDetail: listDetailSchema,
-            }
+            // One block for every view type of the registry
+            fields: viewTypeSchemas(),
         }));
 
         this.setField("entity", new FieldReference({

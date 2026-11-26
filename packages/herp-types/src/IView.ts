@@ -11,6 +11,7 @@ import type { IValues } from "./general.js";
 /**
  * @file View configuration wire types: the view types (table, kanban, card list, list + detail)
  * with their block settings, default query, predefined filters and the runtime view state.
+ * IViewTypeConfigs is the map of all view types. Api and web build their registries on it.
  */
 
 /**
@@ -111,18 +112,48 @@ export interface IViewListDetail {
 }
 
 
+/**
+ * All view types with their configuration. A new view type gets one line here
+ * and one in VIEW_TYPE_KEY_MAP.
+ */
+export interface IViewTypeConfigs {
+    table: IViewTable;
+    kanban: IViewKanban;
+    cardList: IViewCardList;
+    listDetail: IViewListDetail;
+}
+
+export type ViewTypeKey = keyof IViewTypeConfigs;
+
+// The record makes sure that no view type is missing in the list.
+const VIEW_TYPE_KEY_MAP: Record<ViewTypeKey, true> = {
+    table: true,
+    kanban: true,
+    cardList: true,
+    listDetail: true,
+};
+
+/** The keys of all view types. */
+export const VIEW_TYPE_KEYS = Object.keys(VIEW_TYPE_KEY_MAP) as ReadonlyArray<ViewTypeKey>;
+
+/**
+ * Returns the view type a view is configured with.
+ * A new view has no view type yet, then it returns undefined.
+ * A view should have only one view type. When it has more, the first one in the object wins.
+ */
+export function viewTypeKeyOf(view: { viewType?: Partial<Record<ViewTypeKey, unknown>> } | undefined): ViewTypeKey | undefined {
+    const viewType = view?.viewType;
+    if (!viewType) return undefined;
+    return (Object.keys(viewType) as Array<ViewTypeKey>).find((key) => VIEW_TYPE_KEY_MAP[key] === true && !!viewType[key]);
+}
+
 export interface IView extends IValues {
     type: "view";
     bundle: string;
     name: string;
     label: string;
     description?: string;
-    viewType: {
-        table?: IViewTable;
-        kanban?: IViewKanban;
-        cardList?: IViewCardList;
-        listDetail?: IViewListDetail;
-    };
+    viewType: Partial<IViewTypeConfigs>;
     entity: IEntity;
     actions?: Array<IMenu>;
     filterSchema?: IFilter;
@@ -158,23 +189,18 @@ export interface IViewSettings {
     
 }
 
-export interface IViewType<T extends keyof IView["viewType"]> extends IView {
-    viewType: T extends "table" ? {
-        table: IViewTable;
-    }
-    : T extends "kanban" ? {
-        kanban: IViewKanban;
-    }
-    : T extends "cardList" ? {
-        cardList: IViewCardList;
-    }
-    : T extends "listDetail" ? {
-        listDetail: IViewListDetail;
-    }
-    : {};
+/** A view with one known view type. */
+export interface IViewType<T extends ViewTypeKey> extends IView {
+    viewType: Pick<IViewTypeConfigs, T>;
 }
 
-export type ViewSettings = IViewKanbanSettings | IViewTableSettings | {};
+/** The runtime settings of the view types that have some. */
+export interface IViewTypeSettings {
+    table: IViewTableSettings;
+    kanban: IViewKanbanSettings;
+}
+
+export type ViewSettings = IViewTypeSettings[keyof IViewTypeSettings] | {};
 
 export type ViewLocalSave = {query: IQuery, settings?: ViewSettings, userFilters?: Array<ISavedViewFilter>, activeFilterLabel?: string};
 

@@ -11,11 +11,13 @@ import MenuAction from '../../../../components/menus/MenuAction';
 import { getAdminMenu } from '../../adminMenuItems';
 import T, { useT } from '../../../../components/translation/Translation';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
+import { viewTypeLabelOf } from './viewTypeDesigner';
 import u from "../../../../ui/layout/utils.module.css";
 
 /**
- * @file Admin listing of all views as cards, each naming its view type (table, kanban, card list,
- * list and detail) and opening the view designer.
+ * @file Admin listing of all views as cards, each naming its view type and opening the view
+ * designer. The name of the view type comes from the view type registry (viewTypeDesigner.ts)
+ * and is translated.
  */
 
 interface ViewListResponse {
@@ -57,15 +59,9 @@ export default function ViewsListView() {
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 2 }}>
                     {views.map((view) => {
                         const hid = String(view._hid);
-                        const kind = view.viewType?.table
-                            ? 'Table'
-                            : view.viewType?.kanban
-                                ? 'Kanban'
-                                : view.viewType?.cardList
-                                    ? 'Card List'
-                                    : view.viewType?.listDetail
-                                        ? 'List and detail'
-                                        : '—';
+                        // The label is translated. A view without a view type shows a dash.
+                        const typeLabel = viewTypeLabelOf(view);
+                        const kind = typeLabel ? t(typeLabel) : '—';
                         return (
                             <Card key={hid} variant="outlined">
                                 <CardActionArea
