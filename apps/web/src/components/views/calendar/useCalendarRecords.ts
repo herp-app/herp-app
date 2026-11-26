@@ -38,6 +38,8 @@ const NO_FILTER = () => ({ _hid: "", fields: {} });
 
 export interface ICalendarRecordsInput {
     time: ICalendarTime;
+    /** Lets a live load through, or holds it while own writes run (useViewWrites). Without it every live load goes. */
+    arrivalGate?: { through: (load: () => Promise<void>) => Promise<void> };
     /** The first shown day and the day after the last one. Undefined sends nothing. */
     days: { firstDay: Day; endDay: Day } | undefined;
     /** The display zone. Undefined sends nothing (it is not known yet). */
@@ -96,7 +98,7 @@ function useHeldPair(live: IRecordPair, entriesLoading: boolean, backgroundLoadi
     return { records, backgroundRecords };
 }
 
-export function useCalendarRecords({ time, days, displayZone, backgroundFilter }: ICalendarRecordsInput): ICalendarRecords {
+export function useCalendarRecords({ time, days, displayZone, backgroundFilter, arrivalGate }: ICalendarRecordsInput): ICalendarRecords {
     const requestPath = useAtomValue(viewRequestPathAtom);
     const main = useAtomValue(viewSendableQueryAtom);
     const query = main.query;
@@ -171,7 +173,8 @@ export function useCalendarRecords({ time, days, displayZone, backgroundFilter }
         await Promise.all([refetchEntries(), hasBackground ? refetchBackground() : Promise.resolve()]);
     }, [refetchEntries, refetchBackground, hasBackground]);
     // A drag moves an entry to another time, so every update counts. An update of a shown entry loads once.
-    useEntityArrival(requestPath, refetch, {
+    const liveLoad = useCallback(() => (arrivalGate ? arrivalGate.through(refetch) : refetch()), [arrivalGate, refetch]);
+    useEntityArrival(requestPath, liveLoad, {
         showsRecord,
         refetchOnUpdate: true,
         onceForShown: true,

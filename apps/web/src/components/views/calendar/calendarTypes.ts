@@ -123,3 +123,6 @@ export interface ICalendarPlacedBar extends ICalendarBar {
     /** 0-based lane. */
     lane: number;
 }
+
+/** The hid of the draft entry that shows while a new entry is pulled open or its create form is open. */
+export const CALENDAR_DRAFT_HID = "Draft.calendar";

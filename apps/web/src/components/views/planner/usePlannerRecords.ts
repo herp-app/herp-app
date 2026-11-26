@@ -24,7 +24,7 @@ import { backlogFilterOf, backlogSortOf, rankSortOf } from "./plannerQuery";
  * which is the case while the tenant zone of a date field is not known yet. Both lists listen to the
  * content events of the entity. An update of a shown card (a drop) loads once at once, every other
  * create, update or delete loads after the short wait. Such a live load goes through the arrival
- * gate of the planner, which holds it while own drops are written (usePlannerWrites).
+ * gate of the planner, which holds it while own drops are written (useViewWrites).
  */
 
 const QUIET_FORBIDDEN = [403];

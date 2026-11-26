@@ -2,7 +2,7 @@ import { RANK_STEP, rankBetween } from "herp-types/utils";
 import type { IValues } from "herp-types";
 import { dayBounds, toInstant, toLocal, type Day } from "herp-times";
 import { getHid } from "../../../utils/helper";
-import { sameFieldValue } from "./pendingWrites";
+import { sameFieldValue, type IPlannedWrite } from "../writes/pendingWrites";
 import type { IPlannerKeys, PlannerDateFieldType } from "./plannerKeys";
 import { groupValueOf, layoutDay, rankOf, type IPlannerEntry } from "./plannerLayout";
 
@@ -20,12 +20,6 @@ import { groupValueOf, layoutDay, rankOf, type IPlannerEntry } from "./plannerLa
 export interface IRankedCard {
     hid: string;
     rank?: number | null;
-}
-
-/** One write of a drop: the record and the fields it gets. null empties a field. */
-export interface IPlannedWrite {
-    hid: string;
-    patch: Record<string, unknown>;
 }
 
 /**

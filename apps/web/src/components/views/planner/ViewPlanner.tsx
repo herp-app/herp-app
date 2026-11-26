@@ -8,7 +8,7 @@ import type { IPlannerDayCapacity } from "./PlannerDay";
 import type { ICapacityReport } from "./PlannerCapacityLoader";
 import type { PlannerDragData } from "./insertionIndex";
 import type { PlannerDropPlace } from "./plannerDrop";
-import type { PlannerWriteFailure } from "./usePlannerWrites";
+import type { ViewWriteFailure } from "../writes/useViewWrites";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { Alert, Skeleton } from "herp-ui";
@@ -32,7 +32,8 @@ import { browserLocale } from "../time/dayFormat";
 import { usePlannerStorage } from "./plannerStorage";
 import { useToday } from "../time/useToday";
 import { usePlannerRecords } from "./usePlannerRecords";
-import { loadedRecordsOf, shownRecordsOf, useArrivalGate, usePlannerWrites } from "./usePlannerWrites";
+import { useArrivalGate, useViewWrites } from "../writes/useViewWrites";
+import { loadedRecordsOf, shownRecordsOf } from "./plannerShown";
 import { planDrop } from "./plannerDrop";
 import PlannerDndContext from "./PlannerDndContext";
 import { PlannerCardPreview } from "./PlannerCard";
@@ -64,9 +65,9 @@ import styles from "./ViewPlanner.module.css";
  *
  * A card is dragged by its body and a group by its header (on touch only by the grip,
  * PlannerDragHandle) to a day, into its group or to the backlog (PlannerDndContext). planDrop gives
- * the writes, usePlannerWrites sends them one after another and lays them over the loaded records
- * at once, so the card shows on its new place until a load shows it. A drop that is taken back
- * shows an inline hint. The live load waits while own writes run.
+ * the writes, useViewWrites sends them one after another and shownRecordsOf lays them over the
+ * loaded records at once, so the card shows on its new place until a load shows it. A drop that
+ * is taken back shows an inline hint. The live load waits while own writes run.
  */
 
 export default function ViewPlanner(props: ViewComponentProps): ReactElement {
@@ -172,7 +173,7 @@ function PlannerView({ view, planner, setup, cardDisplay, disableActions }: Plan
     const { nameOf } = useBundleDirectory();
     const contentPath = useMemo(() => contentPathOf(view.entity, nameOf), [view.entity, nameOf]);
     const loaded = useMemo(() => loadedRecordsOf(records.window, records.backlog), [records.window, records.backlog]);
-    const writes = usePlannerWrites({ contentPath, gate: arrivalGate, load: records.refetch, loaded });
+    const writes = useViewWrites({ contentPath, gate: arrivalGate, load: records.refetch, loaded });
     const shown = useMemo(
         () => shownRecordsOf(records.window, records.backlog, writes.pending, { dateKey, rankKey }, records.backlogByRank),
         [records.window, records.backlog, writes.pending, dateKey, rankKey, records.backlogByRank],
@@ -369,7 +370,7 @@ function PlannerView({ view, planner, setup, cardDisplay, disableActions }: Plan
 const NO_RECORDS: IValues[] = [];
 
 /** The hint of a drop that was taken back. */
-const FAILURE_TEXTS: Record<PlannerWriteFailure, string> = {
+const FAILURE_TEXTS: Record<ViewWriteFailure, string> = {
     denied: "You may not change this record. The card went back to its place.",
     missing: "The record no longer exists. The card went back to its place.",
     failed: "The card could not be moved. It went back to its place.",

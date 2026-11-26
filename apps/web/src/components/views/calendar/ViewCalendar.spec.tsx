@@ -6,6 +6,7 @@ import type { FakeSocketListener } from "../../../../test/util/contentPathServer
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import axios from "axios";
 import { Provider, createStore, useAtomValue } from "jotai";
 import { BUNDLE_LIST, ORDERMANAGEMENT_HID, refused, servePaths } from "../../../../test/util/contentPathServer";
 
@@ -18,7 +19,8 @@ import { BUNDLE_LIST, ORDERMANAGEMENT_HID, refused, servePaths } from "../../../
  * at the same time side by side, background entries behind the others. The text of an entry is its
  * title template or its label, its tooltip the time, its colour the one of its status. The mode
  * switch and the navigation change the days and are remembered. A click opens the record rail. A
- * 403 shows a quiet hint. "Today" is fixed with a fake clock (also run under LA and Auckland).
+ * 403 shows a quiet hint. The month shows six rows with bars and lines and "+N" for a full day,
+ * the agenda lists the days with entries, and a narrow calendar opens in the agenda. "Today" is fixed with a fake clock (also run under LA and Auckland).
  */
 
 const socket = vi.hoisted(() => new Set<FakeSocketListener>());
@@ -63,6 +65,17 @@ vi.mock("../../bulkOperations/ViewBulkActions", () => ({ default: () => null }))
 vi.mock("../recordRail/RecordRail", () => ({
     default: ({ form, contentId }: { form: IForm; contentId: string }) => <div data-testid="rail" data-form={form._hid} data-content-id={contentId} />,
 }));
+// The create rail shows the values it got and offers its two ends: a save and a close.
+vi.mock("../recordRail/RecordRailCreate", async (importOriginal) => {
+    const original = await importOriginal<typeof import("../recordRail/RecordRailCreate")>();
+    return {
+        ...original,
+        default: ({ prefill, onCreated, onCancel }: { prefill: IValues; onCreated: (hid: string) => void; onCancel: () => void }) => <div data-testid="create-rail" data-prefill={JSON.stringify(prefill)}>
+            <button type="button" onClick={() => onCreated("Content__ordermanagement__appointment.6b069f5747c374cfa3a00099")}>save new</button>
+            <button type="button" onClick={onCancel}>cancel new</button>
+        </div>,
+    };
+});
 vi.mock("../recordRail/RecordRailStrip", () => ({
     default: ({ form }: { form: IForm }) => <div data-testid="strip" data-form={form._hid} />,
 }));
@@ -134,7 +147,22 @@ const RECORDS: IValues[] = [
     timed(6, "Early shift", "2026-11-23T06:00", "2026-11-23T14:00", { kind: "shift" }),
 ];
 
+/** The records of a live server: a PUT changes them, the next load shows the change. */
+const db = new Map<string, IValues>();
+
+function save(url: string, patch: Record<string, unknown>): { data: IValues } {
+    const key = url.split("/").pop() ?? "";
+    const next: IValues = { ...(db.get(key) as IValues), ...patch };
+    db.set(key, next);
+    return { data: next };
+}
+
+/** The PUTs to content. */
+const contentPuts = (calls: ReadonlyArray<ReadonlyArray<unknown>>) => calls.filter(([url]) => String(url).includes("/content/"));
+
 interface IServeOptions {
+    /** Answer from the live records of `db` (filled with `records`). */
+    live?: boolean;
     forbidden?: boolean;
     records?: ReadonlyArray<IValues>;
     /** A day whose chunks answer with more matches than one request returns. */
@@ -169,13 +197,18 @@ function touches(context: QueryFunctionContext, day: string): boolean {
 
 function serve(options: IServeOptions = {}) {
     const records = options.records ?? RECORDS;
+    if (options.live) {
+        db.clear();
+        for (const record of records) db.set(String(record._hid), { ...record });
+    }
     return servePaths(async (path, context) => {
         if (path === "/bundles") return BUNDLE_LIST;
         if (path === PATH) {
             if (options.forbidden) throw refused(403, context);
             // the background request carries the background filter on "kind"
             const background = String(partOf(context, "filter=")).includes("\"kind\"");
-            const data = background ? records.filter((record) => record.kind === "shift") : [...records];
+            const source = options.live ? [...db.values()] : [...records];
+            const data = background ? source.filter((record) => record.kind === "shift") : source;
             const crowded = !!options.crowdedDay && touches(context, options.crowdedDay);
             return { data, length: crowded ? 501 : data.length };
         }
@@ -341,11 +374,18 @@ describe("ViewCalendar", () => {
         expect(dayColumns().map((column) => column.dataset.calendarDay)).toEqual(["2026-11-25"]);
     });
 
-    it("offers only the modes of the view that F1 can show", async () => {
+    it("offers only the modes of the view", async () => {
         renderCalendar(viewOf(calendarOf({ modes: ["week", "day"] })));
         await settle();
         const group = screen.getByRole("group", { name: "Calendar mode" });
         expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Week", "Day"]);
+    });
+
+    it("offers all five modes when the view sets none", async () => {
+        renderCalendar(viewOf(calendarOf()));
+        await settle();
+        const group = screen.getByRole("group", { name: "Calendar mode" });
+        expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Month", "Week", "Work week", "Day", "Agenda"]);
     });
 
     it("steps a week back and forth and back to today", async () => {
@@ -394,5 +434,428 @@ describe("ViewCalendar", () => {
         // every split chunk answers in its own round, down to the single day
         for (let round = 0; round < 10; round++) await settle(100);
         expect(screen.getByText("More entries in this time than the calendar can show. Narrow the filter.")).toBeTruthy();
+    });
+
+    describe("month", () => {
+        it("shows six weeks from the week of the first day of the month", async () => {
+            renderCalendar(viewOf(calendarOf({ defaultMode: "month" })));
+            await settle();
+            const cells = Array.from(document.querySelectorAll<HTMLElement>("[data-calendar-month-day]"));
+            expect(cells).toHaveLength(42);
+            expect(cells[0].dataset.calendarMonthDay).toBe("2026-10-26");
+            expect(cells[41].dataset.calendarMonthDay).toBe("2026-12-06");
+            expect(document.querySelector("[data-calendar-month-day=\"2026-11-02\"]")?.hasAttribute("data-outside")).toBe(false);
+            expect(document.querySelector("[data-calendar-month-day=\"2026-10-30\"]")?.hasAttribute("data-outside")).toBe(true);
+        });
+
+        it("shows a timed entry as a line with its time and an all-day entry as a bar", async () => {
+            renderCalendar(viewOf(calendarOf({ defaultMode: "month" })));
+            await settle();
+            const wednesday = document.querySelector<HTMLElement>("[data-calendar-month-day=\"2026-11-25\"]");
+            if (!wednesday) throw new Error("no cell");
+            expect(entryOf("Standup", wednesday).textContent).toContain("09:00");
+            const bars = Array.from(document.querySelectorAll<HTMLElement>("[data-calendar-month-bar]")).map((bar) => bar.textContent ?? "");
+            // an entry over midnight is a bar in the month too
+            expect(bars).toEqual(expect.arrayContaining([expect.stringContaining("Holiday"), expect.stringContaining("Night job")]));
+        });
+
+        it("shows +N for a full day and lists every entry of the day in a popover", async () => {
+            const busy = Array.from({ length: 6 }, (_, index) => timed(20 + index, `Busy ${index}`, `2026-11-18T${String(8 + index).padStart(2, "0")}:00`, `2026-11-18T${String(8 + index).padStart(2, "0")}:30`));
+            renderCalendar(viewOf(calendarOf({ defaultMode: "month" })), serve({ records: [...RECORDS, ...busy] }));
+            await settle();
+            const more = screen.getByRole("button", { name: /^\+\d+ more$/ });
+            fireEvent.click(more);
+            await settle();
+            const dialog = screen.getByRole("dialog");
+            expect(within(dialog).getAllByText(/^Busy \d$/)).toHaveLength(6);
+        });
+    });
+
+    describe("agenda", () => {
+        it("lists only the days with entries, all-day entries first", async () => {
+            renderCalendar(viewOf(calendarOf({ defaultMode: "agenda" })));
+            await settle();
+            const days = Array.from(document.querySelectorAll<HTMLElement>("[data-calendar-agenda-day]")).map((day) => day.dataset.calendarAgendaDay);
+            expect(days).toEqual(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"]);
+            const friday = document.querySelector<HTMLElement>("[data-calendar-agenda-day=\"2026-11-27\"]");
+            expect(friday?.textContent).toContain("Holiday");
+            expect(friday?.textContent).toContain("All day");
+        });
+
+        it("shows an entry over midnight on both days and an end at midnight as 24:00", async () => {
+            const late = timed(30, "Late shift", "2026-11-26T20:00", "2026-11-27T00:00");
+            renderCalendar(viewOf(calendarOf({ defaultMode: "agenda" })), serve({ records: [...RECORDS, late] }));
+            await settle();
+            const dayOf = (day: string) => document.querySelector<HTMLElement>(`[data-calendar-agenda-day="${day}"]`) ?? document.body;
+            expect(entryOf("Night job", dayOf("2026-11-24")).textContent).toContain("22:00–");
+            expect(entryOf("Night job", dayOf("2026-11-25")).textContent).toContain("–02:00");
+            expect(entryOf("Late shift", dayOf("2026-11-26")).textContent).toContain("20:00–24:00");
+        });
+
+        it("shows the time of an entry in the display zone", async () => {
+            renderCalendar(viewOf(calendarOf({ defaultMode: "agenda" })));
+            await settle();
+            expect(entryOf("Standup").textContent).toContain("09:00–09:30");
+        });
+    });
+
+    describe("narrow", () => {
+        // clientWidth lives on Element.prototype, the specs lay their own one over it on HTMLElement
+        afterEach(() => {
+            Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+        });
+
+        it("opens in the agenda and switches the mode with a select", async () => {
+            Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 400 });
+            renderCalendar(viewOf(calendarOf()));
+            await settle();
+            expect(document.querySelector("[data-calendar-agenda]")).toBeTruthy();
+            expect(screen.queryByRole("group", { name: "Calendar mode" })).toBeNull();
+            expect(screen.getByRole("combobox", { name: "Calendar mode" })).toBeTruthy();
+        });
+
+        it("keeps a mode the person chose also when narrow", async () => {
+            localStorage.setItem("calendar", JSON.stringify({ "View.6b069f559d0616b61f9f3a3d": { mode: "day" } }));
+            Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 400 });
+            renderCalendar(viewOf(calendarOf()));
+            await settle();
+            expect(dayColumns().map((column) => column.dataset.calendarDay)).toEqual(["2026-11-25"]);
+        });
+    });
+
+    describe("drag", () => {
+        const HOUR = 40;
+
+        /** Fake rects: day columns 100 px wide from x 100, 24 hours of 40 px from y 0, the band above at y -60. */
+        function fakeRects(): void {
+            vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function rectOf(this: HTMLElement) {
+                const rect = (left: number, top: number, width: number, height: number) =>
+                    ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+                const days = Array.from(document.querySelectorAll("[data-calendar-day]"));
+                if (this.hasAttribute("data-calendar-band")) return rect(100, -60, days.length * 100, 40);
+                // the scroller shows the whole day, nothing is scrolled away
+                if (this.hasAttribute("data-calendar-scroller")) return rect(0, 0, 1000, 24 * HOUR);
+                const column = this.closest("[data-calendar-day]");
+                const left = column ? 100 + days.indexOf(column) * 100 : 0;
+                if (this === column) return rect(left, 0, 100, 24 * HOUR);
+                const entry = this.closest<HTMLElement>("[data-calendar-entry]");
+                if (entry && column) {
+                    const top = parseFloat(entry.style.top || "0");
+                    const height = parseFloat(entry.style.height || "20");
+                    if (this.hasAttribute("data-calendar-resize")) return rect(left, top + height - 6, 100, 6);
+                    return rect(left, top, 100, height);
+                }
+                return rect(0, 0, 0, 0);
+            });
+        }
+
+        function pointer(target: EventTarget, type: string, at: { x: number; y: number }): void {
+            act(() => {
+                target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 0, isPrimary: true, pointerType: "mouse" }));
+            });
+        }
+
+        function pressAndMove(element: Element, from: { x: number; y: number }, to: { x: number; y: number }): void {
+            pointer(element, "pointerdown", from);
+            pointer(document, "pointermove", { x: from.x + 10, y: from.y + 10 });
+            pointer(document, "pointermove", to);
+        }
+
+        beforeEach(() => fakeRects());
+        afterEach(() => vi.restoreAllMocks());
+
+        it("moves an entry to another day and time with one PUT, and it shows there at once", async () => {
+            const put = vi.spyOn(axios, "put").mockImplementation(async (url: string, body?: unknown) => save(url, body as Record<string, unknown>));
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            const standup = entryOf("Standup", dayColumn("2026-11-25"));
+            // grabbed 10 px (15 minutes) below its top at 09:00 (360 px), dropped so it starts at 14:00 on Thursday
+            pressAndMove(standup, { x: 350, y: 370 }, { x: 450, y: 14 * HOUR + 10 });
+            pointer(document, "pointerup", { x: 450, y: 14 * HOUR + 10 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([[
+                expect.stringContaining(`/content/ordermanagement/appointment/${hid(1)}`),
+                { when: { startLocal: "2026-11-26T14:00", endLocal: "2026-11-26T14:30", timeZone: "Europe/Berlin" } },
+            ]]);
+            expect(entryOf("Standup", dayColumn("2026-11-26")).style.top).toBe(`${14 * HOUR}px`);
+        });
+
+        it("keeps the drag when the entry moved into another column and is dragged on to a third day", async () => {
+            const put = vi.spyOn(axios, "put").mockImplementation(async (url: string, body?: unknown) => save(url, body as Record<string, unknown>));
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            const standup = entryOf("Standup", dayColumn("2026-11-25"));
+            // the preview draws the entry in Thursday's column, then the pointer goes on to Friday
+            pressAndMove(standup, { x: 350, y: 370 }, { x: 450, y: 14 * HOUR + 10 });
+            pointer(document, "pointermove", { x: 500, y: 14 * HOUR + 10 });
+            pointer(document, "pointermove", { x: 550, y: 14 * HOUR + 10 });
+            pointer(document, "pointerup", { x: 550, y: 14 * HOUR + 10 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([[
+                expect.stringContaining(hid(1)),
+                { when: { startLocal: "2026-11-27T14:00", endLocal: "2026-11-27T14:30", timeZone: "Europe/Berlin" } },
+            ]]);
+        });
+
+        it("resizes an entry at its bottom edge", async () => {
+            const put = vi.spyOn(axios, "put").mockImplementation(async (url: string, body?: unknown) => save(url, body as Record<string, unknown>));
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            const review = entryOf("Review", dayColumn("2026-11-25"));
+            const edge = review.querySelector("[data-calendar-resize]");
+            if (!edge) throw new Error("no resize edge");
+            pressAndMove(edge, { x: 350, y: 10 * HOUR - 3 }, { x: 350, y: 11 * HOUR });
+            pointer(document, "pointerup", { x: 350, y: 11 * HOUR });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([[
+                expect.stringContaining(hid(2)),
+                { when: { startLocal: "2026-11-25T09:00", endLocal: "2026-11-25T11:00", timeZone: "Europe/Berlin" } },
+            ]]);
+        });
+
+        it("makes an entry all day when it is dropped on the band", async () => {
+            const put = vi.spyOn(axios, "put").mockImplementation(async (url: string, body?: unknown) => save(url, body as Record<string, unknown>));
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            pressAndMove(entryOf("Standup", dayColumn("2026-11-25")), { x: 350, y: 370 }, { x: 250, y: -40 });
+            pointer(document, "pointerup", { x: 250, y: -40 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([[
+                expect.stringContaining(hid(1)),
+                { when: { startLocal: "2026-11-24", endLocal: "2026-11-25", allDay: true } },
+            ]]);
+        });
+
+        it("keeps the place where an entry over midnight was grabbed on its second day", async () => {
+            const put = vi.spyOn(axios, "put").mockImplementation(async (url: string, body?: unknown) => save(url, body as Record<string, unknown>));
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            // the Wednesday part of the night job (Tue 22:00 to Wed 02:00) is grabbed at 01:00 and moved 15 minutes down
+            const part = entryOf("Night job", dayColumn("2026-11-25"));
+            pressAndMove(part, { x: 350, y: 1 * HOUR }, { x: 350, y: 1.25 * HOUR });
+            pointer(document, "pointerup", { x: 350, y: 1.25 * HOUR });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([[
+                expect.stringContaining(hid(3)),
+                { when: { startLocal: "2026-11-24T22:15", endLocal: "2026-11-25T02:15", timeZone: "Europe/Berlin" } },
+            ]]);
+        });
+
+        it("moves a bar of several days by one day when it is grabbed on a later day", async () => {
+            const put = vi.spyOn(axios, "put").mockImplementation(async (url: string, body?: unknown) => save(url, body as Record<string, unknown>));
+            const fair = { _hid: hid(40), _label: "Fair", title: "Fair", when: { startLocal: "2026-11-23", endLocal: "2026-11-26", allDay: true } };
+            renderCalendar(viewOf(calendarOf()), serve({ live: true, records: [...RECORDS, fair] }));
+            await settle();
+            const band = document.querySelector<HTMLElement>("[data-calendar-band]");
+            if (!band) throw new Error("no band");
+            // grabbed over Wednesday, its last day, and moved to Thursday
+            pressAndMove(entryOf("Fair", band), { x: 350, y: -40 }, { x: 450, y: -40 });
+            pointer(document, "pointerup", { x: 450, y: -40 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([[
+                expect.stringContaining(hid(40)),
+                { when: { startLocal: "2026-11-24", endLocal: "2026-11-27", allDay: true } },
+            ]]);
+        });
+
+        it("writes nothing for a drop where the entry already is", async () => {
+            const put = vi.spyOn(axios, "put");
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            pressAndMove(entryOf("Standup", dayColumn("2026-11-25")), { x: 350, y: 370 }, { x: 350, y: 370 });
+            pointer(document, "pointerup", { x: 350, y: 370 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([]);
+        });
+
+        it("writes nothing when Esc cancels the drag", async () => {
+            const put = vi.spyOn(axios, "put");
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            pressAndMove(entryOf("Standup", dayColumn("2026-11-25")), { x: 350, y: 370 }, { x: 450, y: 600 });
+            act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })); });
+            pointer(document, "pointerup", { x: 450, y: 600 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([]);
+            expect(entryOf("Standup", dayColumn("2026-11-25"))).toBeTruthy();
+        });
+
+        it("does not drag in a read-only calendar", async () => {
+            const put = vi.spyOn(axios, "put");
+            renderCalendar(viewOf(calendarOf({ editable: false })), serve({ live: true }));
+            await settle();
+            const standup = entryOf("Standup", dayColumn("2026-11-25"));
+            expect(standup.querySelector("[data-calendar-resize]")).toBeNull();
+            pressAndMove(standup, { x: 350, y: 370 }, { x: 450, y: 600 });
+            pointer(document, "pointerup", { x: 450, y: 600 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([]);
+        });
+
+        it("takes a refused move back and says so", async () => {
+            vi.spyOn(axios, "put").mockRejectedValue(Object.assign(new Error("Forbidden"), { isAxiosError: true, response: { status: 403, data: {} } }));
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }));
+            await settle();
+            pressAndMove(entryOf("Standup", dayColumn("2026-11-25")), { x: 350, y: 370 }, { x: 450, y: 14 * HOUR + 10 });
+            pointer(document, "pointerup", { x: 450, y: 14 * HOUR + 10 });
+            await settle(100);
+            expect(entryOf("Standup", dayColumn("2026-11-25"))).toBeTruthy();
+            expect(screen.getByText("You may not change this record. The entry went back to its place.")).toBeTruthy();
+        });
+    });
+
+    describe("create", () => {
+        const HOUR = 40;
+        const ADD = { _hid: "Menu.6b069f56b754187bf6528840", label: "Add appointment", action: { link: { _hid: "Form.6b069f568e05d44ba1f1fc34", type: "form" } } } as unknown as IMenu;
+
+        function fakeRects(): void {
+            vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function rectOf(this: HTMLElement) {
+                const rect = (left: number, top: number, width: number, height: number) =>
+                    ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+                const days = Array.from(document.querySelectorAll("[data-calendar-day]"));
+                if (this.hasAttribute("data-calendar-band")) return rect(100, -60, days.length * 100, 40);
+                // the scroller shows the whole day, nothing is scrolled away
+                if (this.hasAttribute("data-calendar-scroller")) return rect(0, 0, 1000, 24 * HOUR);
+                if (this.hasAttribute("data-calendar-day")) return rect(100 + days.indexOf(this) * 100, 0, 100, 24 * HOUR);
+                const cells = Array.from(document.querySelectorAll("[data-calendar-month-day]"));
+                const index = cells.indexOf(this);
+                if (index >= 0) return rect((index % 7) * 100, Math.floor(index / 7) * 100, 100, 100);
+                return rect(0, 0, 0, 0);
+            });
+        }
+
+        function pointer(target: EventTarget, type: string, at: { x: number; y: number }): void {
+            act(() => {
+                target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 0, isPrimary: true, pointerType: "mouse" }));
+            });
+        }
+
+        const prefillOf = (): Record<string, unknown> => JSON.parse(screen.getByTestId("create-rail").dataset.prefill ?? "{}");
+
+        beforeEach(() => fakeRects());
+        afterEach(() => vi.restoreAllMocks());
+
+        it("opens the create form in the rail with the range a person pulled open", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })));
+            await settle();
+            const thursday = dayColumn("2026-11-26");
+            pointer(thursday, "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointermove", { x: 450, y: 11 * HOUR });
+            pointer(document, "pointermove", { x: 450, y: 11.5 * HOUR });
+            // while it is pulled open, a draft shows where the entry will be
+            expect(thursday.querySelector("[data-calendar-draft]")).toBeTruthy();
+            pointer(document, "pointerup", { x: 450, y: 11.5 * HOUR });
+            await settle();
+            expect(prefillOf()).toEqual({ when: { startLocal: "2026-11-26T10:00", endLocal: "2026-11-26T11:30", timeZone: "Europe/Berlin" } });
+        });
+
+        it("starts an entry of the default length on a click", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })));
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            expect(prefillOf()).toEqual({ when: { startLocal: "2026-11-26T10:00", endLocal: "2026-11-26T11:00", timeZone: "Europe/Berlin" } });
+            expect(dayColumn("2026-11-26").querySelector("[data-calendar-draft]")).toBeTruthy();
+        });
+
+        it("starts an all-day entry on a click in a day of the month", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD, defaultMode: "month" })));
+            await settle();
+            const cell = document.querySelector<HTMLElement>("[data-calendar-month-day=\"2026-11-04\"]");
+            if (!cell) throw new Error("no cell");
+            pointer(cell, "pointerdown", { x: 250, y: 150 });
+            pointer(document, "pointerup", { x: 250, y: 150 });
+            await settle();
+            expect(prefillOf()).toEqual({ when: { startLocal: "2026-11-04", endLocal: "2026-11-05", allDay: true } });
+        });
+
+        it("chooses the new record for the rail after the save and drops the draft", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })));
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            fireEvent.click(screen.getByRole("button", { name: "save new" }));
+            await settle();
+            expect(probe.selected).toEqual(["Content__ordermanagement__appointment.6b069f5747c374cfa3a00099"]);
+            expect(screen.queryByTestId("create-rail")).toBeNull();
+            expect(document.querySelector("[data-calendar-draft]")).toBeNull();
+        });
+
+        it("drops the draft when the create form is closed", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })));
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            fireEvent.click(screen.getByRole("button", { name: "cancel new" }));
+            await settle();
+            expect(screen.queryByTestId("create-rail")).toBeNull();
+            expect(document.querySelector("[data-calendar-draft]")).toBeNull();
+        });
+
+        it("only closes the open rail on the first click into an empty slot", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })));
+            await settle();
+            fireEvent.click(entryOf("Standup"));
+            await settle();
+            expect(screen.getByTestId("rail")).toBeTruthy();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            expect(probe.selected).toEqual([]);
+            expect(screen.queryByTestId("create-rail")).toBeNull();
+        });
+
+        it("ends the create when an entry is chosen", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })));
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            fireEvent.click(entryOf("Standup"));
+            await settle();
+            expect(screen.queryByTestId("create-rail")).toBeNull();
+            expect(document.querySelector("[data-calendar-draft]")).toBeNull();
+            expect(screen.getByTestId("rail").dataset.contentId).toBe(hid(1));
+        });
+
+        it("chooses nothing after the save when the view has no edit form", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD, editForm: undefined })));
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            fireEvent.click(screen.getByRole("button", { name: "save new" }));
+            await settle();
+            expect(probe.selected).toEqual([]);
+        });
+
+        it("starts in the slot under the pointer, not in the next one", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })));
+            await settle();
+            // 10:12 is in the 10:00 slot of 15 minutes
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10.2 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10.2 * HOUR });
+            await settle();
+            expect(prefillOf()).toEqual({ when: { startLocal: "2026-11-26T10:00", endLocal: "2026-11-26T11:00", timeZone: "Europe/Berlin" } });
+        });
+
+        it("creates nothing without a create action or in a read-only calendar", async () => {
+            renderCalendar(viewOf(calendarOf()));
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            expect(screen.queryByTestId("create-rail")).toBeNull();
+            cleanup();
+            renderCalendar(viewOf(calendarOf({ createAction: ADD, editable: false })));
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointerup", { x: 450, y: 10 * HOUR });
+            await settle();
+            expect(screen.queryByTestId("create-rail")).toBeNull();
+        });
     });
 });

@@ -46,7 +46,12 @@ import outer from "../../ui/spacing/outerSpacing.module.css";
  * their targets (header media and meta), and the layout's sidebar rail sits right of the whole
  * page; all disabled together with the form when the record may not be updated. The save buttons
  * are herp-ui Buttons (busy while saving, focusable while disabled so the tooltip gives the reason);
- * the warnings are still MUI Alerts. A host can pass `onSaved` to hear about a save that went through.
+ * the warnings are herp-ui Alerts. A host can pass `onSaved` to hear about a save that went through,
+ * and `onCreated` to take the new record of a create itself (then the form does not switch to the
+ * record and the tab is not promoted to its edit). `onCreatedUnreadable` tells a host about a create
+ * whose record the user may not read. An empty contentId in the own scope means "no record": a host
+ * that shows a create form inside a record page hides that record with it. The prefill is checked
+ * field by field, so one refused value drops only itself.
  */
 
 /** The answer of the api to a value the schema refuses. */
@@ -64,6 +69,14 @@ type Props = {
     }
     /** Called once a save went through, not after a failed one. The profile loads the user again with it. */
     onSaved?: () => void;
+    /** Called with the hid of the new record after a create went through. A host that shows the
+     *  form in its own place (the rail of a calendar) uses it. The form then does not switch to the
+     *  new record, and the tab is not promoted to its edit. */
+    onCreated?: (hid: string) => void;
+    /** Called after a create went through when the answer holds no record the user may read (the
+     *  role may create but not read). There is no hid then, so onCreated is not called. The form
+     *  starts again with its start values. */
+    onCreatedUnreadable?: () => void;
 }
 
 const FormSection= (props: Props) => {
@@ -72,8 +85,11 @@ const FormSection= (props: Props) => {
     // pane's scope must not turn this form into an edit of that record
     // (classic symptom: a half-filled create form suddenly adopts the values
     // of a record opened elsewhere).
+    // An empty contentId is "no record" too. A host that shows a create form inside a record page
+    // (the create rail of a calendar) sets it, so the layout elements of the form do not find
+    // the record of that page.
     const action = useDataContextById("action");
-    const contentId = useOwnDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
+    const contentId = useOwnDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId || undefined;
     const mode: "create" | "edit" = action && action.hasOwnProperty("edit") ? "edit" : "create";
 
     if (mode === "edit" && !contentId) {
@@ -100,6 +116,32 @@ const NoRecordNotice = ({ form }: { form: Props["form"] }) => {
             </Alert>
         </SectionContent>
     </Section>;
+}
+
+
+/**
+ * The prefill checked against the entity schema, field by field. A refused value (text in a
+ * number field) drops only itself, so the other values stay, e.g. the time of the slot a calendar
+ * create starts with. Keys the schema does not know are kept, as the whole check keeps them.
+ */
+function validPrefill(fields: ISchema, prefill: IValues): IValues {
+    const validator = getSchemaValidation(fields, {mode: FormValidationModes.edit, forceOptional: true});
+    const kept: IValues = { ...prefill };
+    for (const key of Object.keys(prefill)) {
+        if (key === "_hid" || !(key in validator.fields)) continue;
+        try {
+            validator.validateSyncAt(key, prefill);
+        } catch (e) {
+            console.log(`The prefill value of "${key}" is not valid`, e instanceof Error ? e.message : e);
+            delete kept[key];
+        }
+    }
+    try {
+        return validator.validateSync(kept) as IValues;
+    } catch (e) {
+        console.log("The prefill data is not valid", e instanceof Error ? e.message : e);
+        return {_hid: ""};
+    }
 }
 
 
@@ -154,7 +196,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // Prefilling form values: from the url `?prefill=` param AND from the
     // `prefill` data context set by a menu `link` action (already resolved
     // against the source context, e.g. the timeline's current record). Both are
-    // validated against the entity schema (unknown/invalid fields dropped).
+    // validated against the entity schema, field by field (see validPrefill).
     const contextPrefill = useDataContextById<IValues>("prefill");
     let prefilledValues: IValues = useMemo(() => {
         if (contentId || !configuration) return { _hid: "" };
@@ -164,13 +206,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             ...(contextPrefill ?? {}),
         };
         if (Object.keys(merged).filter((k) => k !== "_hid").length === 0) return { _hid: "" };
-        const validator = getSchemaValidation(configuration.entity.fields as ISchema, {mode: FormValidationModes.edit, forceOptional: true});
-        try {
-            return validator.validateSync(merged) as IValues;
-        } catch (e) {
-            console.log("The prefill data is not valid", e instanceof Error ? e.message : e);
-            return {_hid: ""};
-        }
+        return validPrefill(configuration.entity.fields as ISchema, merged);
     }, [searchParams, contextPrefill, configuration, contentId])
 
 
@@ -368,7 +404,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     // returns only what the user may see, so there is no
                                     // record to switch to.
                                     const newHid = getHid(result.data);
-                                    if (newHid) {
+                                    // A host with its own place for the form takes the new record
+                                    // itself. The form does not switch to it then, else it would
+                                    // load the record for a moment before the host closes it.
+                                    if (newHid && !props.onCreated) {
                                         setContentId({contentId: newHid});
                                     }
                                     // The response may carry values the server reveals this one
@@ -387,12 +426,23 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     // Without a readable record the create form stays,
                                     // emptied for the next entry instead of offering
                                     // the saved values for a second, duplicate create.
-                                    if (!saveBackInFlightRef.current) {
+                                    // A host with its own place for the form takes the new record
+                                    // itself. Then the tab stays as it is.
+                                    if (props.onCreated) {
+                                        if (newHid) {
+                                            props.onCreated(newHid);
+                                        } else {
+                                            setResetSignal(s => s + 1);
+                                        }
+                                    } else if (!saveBackInFlightRef.current) {
                                         if (newHid) {
                                             promoteToEdit(String(form._hid), newHid);
                                         } else {
                                             setResetSignal(s => s + 1);
                                         }
+                                    }
+                                    if (!newHid) {
+                                        props.onCreatedUnreadable?.();
                                     }
                                 }
 

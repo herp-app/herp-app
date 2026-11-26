@@ -11,8 +11,9 @@ import { placeSegments } from "./calendarOverlap";
 import { placeBars } from "./calendarLanes";
 import { boxOf, hourHeightOf, msUntilNextMinute, nowMinuteOf, scrollTopOf } from "./calendarGrid";
 import { entryColorOf, entryTimeTextOf, entryTitleOf } from "./calendarEntryText";
+import { canResize } from "./calendarDrop";
 import CalendarEntry from "./CalendarEntry";
-import { useElementHeight } from "./useElementHeight";
+import { useElementSize } from "./useElementSize";
 import styles from "./ViewCalendar.module.css";
 
 /**
@@ -43,7 +44,7 @@ type Props = {
 
 export default function CalendarTimeGrid({ days, split, setup, entrySetup, colorItems, displayZone, locale }: Props): ReactElement {
     const scrollerRef = useRef<HTMLDivElement>(null);
-    const viewportHeight = useElementHeight(scrollerRef);
+    const viewportHeight = useElementSize(scrollerRef).height;
     const hourHeight = hourHeightOf(viewportHeight, setup.dayStartHour, setup.dayEndHour);
 
     // Opens at the first visible hour: once at mount and once more when the height is first known.
@@ -59,6 +60,7 @@ export default function CalendarTimeGrid({ days, split, setup, entrySetup, color
     }, [hourHeight, setup.dayStartHour, heightKnown]);
 
     const dayList = useMemo(() => days.map((day) => day.day), [days]);
+    const resizable = canResize(setup.time);
     const textsOf = (occurrence: ICalendarOccurrence) => ({
         title: entryTitleOf(setup.title, occurrence.record),
         timeText: entryTimeTextOf(occurrence, displayZone, locale),
@@ -111,6 +113,8 @@ export default function CalendarTimeGrid({ days, split, setup, entrySetup, color
                     return <CalendarEntry
                         key={bar.occurrence.id}
                         record={bar.occurrence.record}
+                        id={bar.occurrence.id}
+                        partKey="band"
                         hid={bar.occurrence.hid}
                         title={texts.title}
                         timeText={texts.timeText}
@@ -118,13 +122,14 @@ export default function CalendarTimeGrid({ days, split, setup, entrySetup, color
                         variant="bar"
                         continuesBefore={bar.continuesBefore}
                         continuesAfter={bar.continuesAfter}
+                        resizable={resizable && bar.occurrence.allDay && !bar.continuesAfter}
                         style={{ gridColumn: `${bar.firstIndex + 1} / ${bar.lastIndex + 2}`, gridRow: bar.lane + 1 }}
                         setup={entrySetup}
                     />;
                 })}
             </div>
         </div>
-        <div ref={scrollerRef} className={styles.scroller}>
+        <div ref={scrollerRef} className={styles.scroller} data-calendar-scroller="">
             <div className={styles.gridBody} style={{ height: `${24 * hourHeight}px` }}>
                 <div className={styles.gutter}>
                     {HOURS.map((hour) => <div key={hour} className={styles.hourLabel} style={{ top: `${hour * hourHeight}px` }}>
@@ -177,6 +182,8 @@ export default function CalendarTimeGrid({ days, split, setup, entrySetup, color
                                 return <CalendarEntry
                                     key={segment.occurrence.id}
                                     record={segment.occurrence.record}
+                                    id={segment.occurrence.id}
+                                    partKey={day.day}
                                     hid={segment.occurrence.hid}
                                     title={texts.title}
                                     timeText={texts.timeText}
@@ -185,6 +192,8 @@ export default function CalendarTimeGrid({ days, split, setup, entrySetup, color
                                     showDisplay={segment.endMinute - segment.startMinute >= DISPLAY_MIN_MINUTES}
                                     continuesBefore={segment.continuesBefore}
                                     continuesAfter={segment.continuesAfter}
+                                    // the end can only move inside its day (decision 13), so only the last part resizes
+                                    resizable={resizable && !segment.continuesAfter && !segment.continuesBefore}
                                     style={{
                                         top: `${box.top}px`,
                                         height: `${box.height}px`,
