@@ -131,6 +131,7 @@ packages/herp-ui/
 │   │   └── renderTokensCss.ts (+ .spec.ts)  naming rule and the stale check
 │   ├── utils/cx.ts        joins class names: cx(styles.root, cond && styles.x, className)
 │   ├── utils/accent.ts    the accent palette's keys and how other MUI colour names map onto them
+│   ├── utils/timeValue.ts the plain time values "HH:mm" and "YYYY-MM-DDTHH:mm" (no zone), minute step, min / max
 │   └── components/
 │       ├── TextField/     TextField.tsx, TextField.module.css, TextField.spec.tsx
 │       ├── Text/          Text.tsx, Text.module.css, Text.spec.tsx
@@ -144,6 +145,8 @@ packages/herp-ui/
 │       ├── Chip/, SectionCard/, FieldRow/, FieldRowList/, FactStrip/, SidebarRail/, Activity/   the detail page parts
 │       ├── FieldFrame/    internal: label, control box, helper / error shared by the field components
 │       ├── Select/, Autocomplete/
+│       ├── DatePicker/    DatePicker, DateTimePicker (same box and styles), CalendarBody (internal: the popup's days and years)
+│       ├── TimeField/     TimeField, useTimeDraft (internal: draft, minute step, min / max, shared with DateTimePicker)
 │       └── Icon/          Icon.tsx, Icon.module.css
 └── gallery/
     ├── index.html, main.tsx   page + entry (Roboto from @fontsource)
@@ -386,5 +389,7 @@ the sweep starts once all of them are covered.
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |
 | SidebarRail | Base UI Accordion | **done (kit)**: sections as an accordion (one open), each with icon, title, count, actions; fixed footer; collapsed 48px strip with one icon + count badge per section | |
 | ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
-| DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); time and range open | |
+| DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); range open | |
+| TimeField | React Aria Components | **done**: typed time segments, hour cycle by locale, value "HH:mm" (24 h text, no zone), `minuteStep` (arrow keys step, typed minutes round), `minTime` / `maxTime`, all field states | |
+| DateTimePicker | React Aria Components (DatePicker, minute granularity) | **done**: date and time segments + the DatePicker's calendar popup (a picked day keeps the time), local value "YYYY-MM-DDTHH:mm" without zone (the caller converts with herp-times), `minuteStep`, `minDate` / `maxDate`, all field states; DateRangePicker open | |
 | Tree | React Aria Components | open | |

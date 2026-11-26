@@ -1,0 +1,23 @@
+/**
+ * @file Styles of the herp-ui TimeField beyond FieldFrame's (label, box, states, helper text) and the
+ * DatePicker's segments: the field stacks label, box and helper text like the DatePicker, and the
+ * clock icon at the box's end is muted (disabled colour on a disabled field). It sits where the
+ * DatePicker's calendar button sits, so a date and a time field side by side line up.
+ */
+@layer herp.components {
+    .field {
+        display: flex;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        min-width: 0;
+    }
+
+    .clockIcon {
+        flex-shrink: 0;
+        color: var(--herp-color-text-muted);
+    }
+
+    .field[data-disabled] .clockIcon {
+        color: var(--herp-color-text-disabled);
+    }
+}

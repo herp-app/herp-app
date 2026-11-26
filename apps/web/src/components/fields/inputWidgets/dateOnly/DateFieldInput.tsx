@@ -1,6 +1,6 @@
 import type { FieldPath, IField, IFormFieldState } from 'herp-types';
 import type { IFormOverrides } from '../../../forms/FormInterfaces';
-import { DatePicker } from 'herp-ui';
+import { DatePicker, DateTimePicker } from 'herp-ui';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import type { FieldInputMargin } from '../../FieldUtils';
@@ -16,7 +16,8 @@ import styles from '../inputSpacing.module.css';
  * presence avatars in the end adornment, the label placement (a left label row labels it) and the compact `strip` size, the
  * form override's hidden label and margin. The value is an ISO date ("2024-03-07" or null); the
  * picker reports only complete dates, so the widgets need no mask checks. The segment order follows
- * the translated `dateInputFormat` (useDatePickerLocale).
+ * the translated `dateInputFormat` (useDatePickerLocale). With `time` it is the herp-ui
+ * DateTimePicker instead, and the value is a local date time ("2024-03-07T14:30", no zone).
  */
 
 const marginClassName: Record<FieldInputMargin, string | undefined> = {
@@ -31,12 +32,20 @@ const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
     none: undefined,
 };
 
+/** The time part of the input. */
+export interface DateFieldInputTime {
+    /** Minutes between two times, default 1. */
+    minuteStep?: number;
+}
+
 interface Props {
     field: IField;
-    /** The day shown, as an ISO date, or null. */
+    /** The day shown as an ISO date, with `time` the local date time "YYYY-MM-DDTHH:mm", or null. */
     value: string | null;
-    /** Called with a complete day or null. */
+    /** Called with a complete day (with `time` a complete local date time) or null. */
     onValueChange: (value: string | null) => void;
+    /** Shows the time of day too. */
+    time?: DateFieldInputTime;
     onFocus: () => void;
     onBlur: () => void;
     error?: string | null;
@@ -50,7 +59,7 @@ interface Props {
 export default function DateFieldInput(props: Props) {
     const t = useT();
     const locale = useDatePickerLocale();
-    const { field, value, onValueChange, onFocus, onBlur, error, errorShow, disabled, focusingUsers, overrides, path } = props;
+    const { field, value, onValueChange, onFocus, onBlur, error, errorShow, disabled, focusingUsers, overrides, path, time } = props;
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
     const { externalLabel, compact } = useFieldPresentation();
 
@@ -60,26 +69,28 @@ export default function DateFieldInput(props: Props) {
     const helperText = invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined;
     const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
-    return <DatePicker
-        id={getHid(field._hid)}
-        className={(label && !hideLabel ? labelledMarginClassName : marginClassName)[margin]}
-        label={label}
-        hideLabel={hideLabel}
-        size={compact ? "small" : undefined}
-        required={!field.optional}
-        disabled={disabled}
-        error={invalid}
-        helperText={helperText}
-        value={value}
-        onValueChange={onValueChange}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        locale={locale}
-        chooseYearLabel={t("Choose year")}
-        startAdornment={field.options?.prefix}
-        endAdornment={<>
+    const shared = {
+        id: getHid(field._hid),
+        className: (label && !hideLabel ? labelledMarginClassName : marginClassName)[margin],
+        label,
+        hideLabel,
+        size: compact ? "small" as const : undefined,
+        required: !field.optional,
+        disabled,
+        error: invalid,
+        helperText,
+        value,
+        onValueChange,
+        onFocus,
+        onBlur,
+        locale,
+        chooseYearLabel: t("Choose year"),
+        startAdornment: field.options?.prefix,
+        endAdornment: <>
             {field.options?.suffix}
             <FieldFocusingUsers focusing={focusingUsers} />
-        </>}
-    />;
+        </>,
+    };
+
+    return time ? <DateTimePicker {...shared} minuteStep={time.minuteStep} /> : <DatePicker {...shared} />;
 }

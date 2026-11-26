@@ -1,11 +1,8 @@
 import * as React from "react";
-import { CalendarDate, DateFormatter, parseDate } from "@internationalized/date";
+import { CalendarDate, parseDate } from "@internationalized/date";
 import {
     Button as AriaButton,
     Calendar,
-    CalendarCell,
-    CalendarGrid,
-    CalendarYearPicker,
     DateInput,
     DatePicker as AriaDatePicker,
     DateSegment,
@@ -13,17 +10,14 @@ import {
     Group,
     I18nProvider,
     Label,
-    ListBox,
-    ListBoxItem,
     Popover,
     Text,
-    useLocale,
-    type CalendarRenderProps,
 } from "react-aria-components";
 import { cx } from "../../utils/cx";
 import frame from "../FieldFrame/FieldFrame.module.css";
 import { hasContent } from "../FieldFrame/FieldFrame";
 import { Icon } from "../Icon/Icon";
+import { CalendarBody } from "./CalendarBody";
 import styles from "./DatePicker.module.css";
 
 /**
@@ -36,8 +30,9 @@ import styles from "./DatePicker.module.css";
  * Aria reports every complete set of segments, also the year 202 while "2025" is typed, so the field
  * keeps a year below 1000 to itself; left half typed (a short year or a cleared segment) it shows the
  * stored date again (controlled). The
- * calendar: the month heading is a button that switches to a grid of years (as MUI's year view; a
- * year picked goes back to its days, the month kept), previous / next beside it, round 36px days,
+ * calendar (CalendarBody, shared with the DateTimePicker): the month heading is a button that switches
+ * to a grid of years (as MUI's year view; a year picked goes back to its days, the month kept),
+ * previous / next beside it, round 36px days,
  * today ringed, the chosen day filled in the readable blue. `locale` sets the order and the names (default: the browser's). Validity comes
  * only from `error`.
  */
@@ -97,84 +92,6 @@ function toCalendarDate(value: string | null | undefined): CalendarDate | null {
     } catch {
         return null;
     }
-}
-
-/** Years shown in the year grid: a century around the shown year (MUI shows 1900–2099). */
-const VISIBLE_YEARS = 101;
-
-/** The calendar's content: the header and either the days or the year grid. */
-function CalendarBody(props: { state: CalendarRenderProps["state"]; chooseYearLabel: string }) {
-    const { state, chooseYearLabel } = props;
-    const { locale } = useLocale();
-    const [view, setView] = React.useState<"day" | "year">("day");
-    const yearsRef = React.useRef<HTMLDivElement>(null);
-    // The years open on the shown one, centred, not on the first of the century.
-    React.useEffect(() => {
-        if (view === "year") {
-            yearsRef.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView?.({ block: "center" });
-        }
-    }, [view]);
-    const title = React.useMemo(
-        () => new DateFormatter(locale, { month: "long", year: "numeric", timeZone: state.timeZone })
-            .format(state.visibleRange.start.toDate(state.timeZone)),
-        [locale, state.timeZone, state.visibleRange.start],
-    );
-
-    return (
-        <>
-            <header className={styles.calendarHeader}>
-                {/* `slot={null}`: not one of the calendar's previous / next buttons. */}
-                <AriaButton
-                    slot={null}
-                    className={styles.titleButton}
-                    aria-label={`${title}, ${chooseYearLabel}`}
-                    aria-expanded={view === "year"}
-                    onPress={() => setView(view === "day" ? "year" : "day")}
-                >
-                    {title}
-                    <Icon name="arrow_drop_down" size="md" className={styles.titleIcon} />
-                </AriaButton>
-                {view === "day" && (
-                    <>
-                        <AriaButton slot="previous" className={styles.navButton}><Icon name="chevron_left" size="md" /></AriaButton>
-                        <AriaButton slot="next" className={styles.navButton}><Icon name="chevron_right" size="md" /></AriaButton>
-                    </>
-                )}
-            </header>
-            {view === "day"
-                ? (
-                    <CalendarGrid className={styles.grid}>
-                        {(date) => <CalendarCell date={date} className={styles.day} />}
-                    </CalendarGrid>
-                )
-                : (
-                    <CalendarYearPicker visibleYears={VISIBLE_YEARS}>
-                        {({ "aria-label": ariaLabel, value, onChange, items }) => (
-                            <ListBox
-                                ref={yearsRef}
-                                aria-label={ariaLabel}
-                                className={styles.years}
-                                layout="grid"
-                                selectionMode="single"
-                                selectedKeys={[value]}
-                                autoFocus
-                                items={items}
-                                onSelectionChange={(keys) => {
-                                    // A press on the shown year deselects it: then only go back to the days.
-                                    const next = keys === "all" ? undefined : [...keys][0];
-                                    if (next !== undefined) {
-                                        onChange(next);
-                                    }
-                                    setView("day");
-                                }}
-                            >
-                                {(item) => <ListBoxItem id={item.id} textValue={item.formatted} className={styles.year}>{item.formatted}</ListBoxItem>}
-                            </ListBox>
-                        )}
-                    </CalendarYearPicker>
-                )}
-        </>
-    );
 }
 
 /** A year below 1000 is a year still being typed ("2", "20", "202"), never a date herp stores. */

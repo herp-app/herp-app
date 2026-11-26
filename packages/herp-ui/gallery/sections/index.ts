@@ -7,6 +7,7 @@ import { ButtonSection } from "./ButtonSection";
 import { ChipSection } from "./ChipSection";
 import { ContextMenuSection } from "./ContextMenuSection";
 import { DatePickerSection } from "./DatePickerSection";
+import { DateTimePickerSection } from "./DateTimePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
 import { FieldRowListSection } from "./FieldRowListSection";
@@ -25,6 +26,7 @@ import { TableSection } from "./TableSection";
 import { TabsSection } from "./TabsSection";
 import { TextFieldSection } from "./TextFieldSection";
 import { TextSection } from "./TextSection";
+import { TimeFieldSection } from "./TimeFieldSection";
 import { TokensSection } from "./TokensSection";
 import { TooltipSection } from "./TooltipSection";
 
@@ -53,6 +55,8 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "text-field", title: "TextField", component: TextFieldSection },
     { id: "select", title: "Select", component: SelectSection },
     { id: "date-picker", title: "DatePicker", component: DatePickerSection },
+    { id: "time-field", title: "TimeField", component: TimeFieldSection },
+    { id: "date-time-picker", title: "DateTimePicker", component: DateTimePickerSection },
     { id: "autocomplete", title: "Autocomplete", component: AutocompleteSection },
     { id: "button", title: "Button", component: ButtonSection },
     { id: "icon-button", title: "IconButton", component: IconButtonSection },

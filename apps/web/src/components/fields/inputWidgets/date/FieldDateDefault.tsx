@@ -3,7 +3,7 @@ import { useMemo, useRef } from "react";
 import { toInstant, toLocal, type LocalDateTime } from "herp-times";
 import FieldEditedUsersDefaultWrapper from "../../../forms/fieldsLayer/FieldEditedUsersDefault";
 import { isFieldInputDisabled } from "../../FieldUtils";
-import DateFieldInput from "../dateOnly/DateFieldInput";
+import DateFieldInput, { type DateFieldInputTime } from "../dateOnly/DateFieldInput";
 import { isValidDate, sameDate } from "../dateOnly/FieldDateOnlyDefault";
 import { useDisplayTimeZone } from "../../../../utils/displayTimeZone";
 
@@ -11,11 +11,17 @@ import { useDisplayTimeZone } from "../../../../utils/displayTimeZone";
  * @file Default input widget of a date field: the herp-ui DatePicker (DateFieldInput) for its day.
  * The field stores a moment. The picker shows the day of that moment in the display zone, never in
  * the zone of the browser. A picked day keeps the stored time of day in the display zone. A new
- * value, and every value in a search form, starts at 00:00 in the display zone.
+ * value, and every value in a search form, starts at 00:00 in the display zone. With the widget
+ * option withTime it is the herp-ui DateTimePicker: it shows the local time of the moment in the
+ * display zone and writes the picked local time in that zone (to the minute). A search form stays
+ * day only.
  */
 
 interface IFieldDateDefaultConfiguration extends IValues {
-
+    /** Shows and edits the time of day too. */
+    withTime?: boolean;
+    /** Minutes between two times with withTime, default 1. */
+    minuteStep?: number;
 }
 
 /** Stored value (Date, ISO string or empty) → Date; null when unset. */
@@ -47,13 +53,23 @@ function toMoment(day: string, zone: string, kept: { local: LocalDateTime; milli
     return new Date(moment.getTime() + kept.milliseconds);
 }
 
+/** The time part of the input, or undefined for a day-only input. A search form is always day only. */
+function timeOf(configuration: IFieldDateDefaultConfiguration | undefined, mode: string | undefined): DateFieldInputTime | undefined {
+    if (configuration?.withTime !== true || mode === "search") return undefined;
+    const step = configuration.minuteStep;
+    return { minuteStep: typeof step === "number" && step >= 1 ? step : undefined };
+}
+
 function FieldDateDefault(props: IFieldsInputWidgetProps<Date, IFieldDate, IFieldWidget<IFieldDateDefaultConfiguration>>) {
-    const { value, field, onChange, onBlur, onFocus, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration } = props;
+    const { value, field, onChange, onBlur, onFocus, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration, widget } = props;
     const path = props.path ? props.path : [];
     const zone = useDisplayTimeZone();
+    const time = timeOf(widget?.configuration, formConfiguration.mode);
     const storedDate = useMemo(() => toDateValue(value), [value]);
     const storedLocal = useMemo(() => localOf(storedDate, zone), [storedDate, zone]);
     const day = storedLocal ? storedLocal.slice(0, 10) : null;
+    // "YYYY-MM-DDTHH:mm": the picker with time works to the minute.
+    const dateTime = storedLocal ? storedLocal.slice(0, 16) : null;
     // The date last handed to the form: onBlur may run before the new value comes back as a prop.
     const latest = useRef<Date | null>(storedDate);
     latest.current = storedDate;
@@ -70,9 +86,13 @@ function FieldDateDefault(props: IFieldsInputWidgetProps<Date, IFieldDate, IFiel
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <DateFieldInput
             field={field}
-            value={day}
+            value={time ? dateTime : day}
+            time={time}
             onValueChange={(next) => {
-                const date = next === null ? null : toDate(next);
+                // The picker with time hands a local date time. It becomes a moment without seconds.
+                // The picker never hands the minute it shows, so an untouched value keeps its seconds
+                // (and the second of two equal times on the day of the change to winter time).
+                const date = next === null ? null : time ? toInstant(next, zone) : toDate(next);
                 if (!sameDate(date, latest.current)) {
                     latest.current = date;
                     onChange(date, path);
