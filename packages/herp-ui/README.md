@@ -147,6 +147,7 @@ packages/herp-ui/
 │       ├── Select/, Autocomplete/
 │       ├── DatePicker/    DatePicker, DateTimePicker (same box and styles), CalendarBody (internal: the popup's days and years)
 │       ├── TimeField/     TimeField, useTimeDraft (internal: draft, minute step, min / max, shared with DateTimePicker)
+│       ├── DateRangeField/ DateRangeField (a range as text + popover with all day, start, end, seconds, zone)
 │       └── Icon/          Icon.tsx, Icon.module.css
 └── gallery/
     ├── index.html, main.tsx   page + entry (Roboto from @fontsource)
@@ -391,5 +392,6 @@ the sweep starts once all of them are covered.
 | ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
 | DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); range open | |
 | TimeField | React Aria Components | **done**: typed time segments, hour cycle by locale, value "HH:mm" (24 h text, no zone), `minuteStep` (arrow keys step, typed minutes round), `minTime` / `maxTime`, all field states | |
-| DateTimePicker | React Aria Components (DatePicker, minute granularity) | **done**: date and time segments + the DatePicker's calendar popup (a picked day keeps the time), local value "YYYY-MM-DDTHH:mm" without zone (the caller converts with herp-times), `minuteStep`, `minDate` / `maxDate`, all field states; DateRangePicker open | |
+| DateTimePicker | React Aria Components (DatePicker, minute granularity) | **done**: date and time segments + the DatePicker's calendar popup (a picked day keeps the time), local value "YYYY-MM-DDTHH:mm" without zone (the caller converts with herp-times), `minuteStep`, `minDate` / `maxDate`, all field states | |
+| DateRangeField | React Aria Components (via DatePicker / DateTimePicker), Base UI (Popover, Switch, Autocomplete) | **done**: the range as caller-formatted text in a read-only box + calendar button; popover with all day, start, end (last day for all day), seconds fields (`withSeconds`), a zone chooser folded to a button (`foldTimeZone`), Clear (`onClear`) and Close; plain local strings, reports each change on its own, the edit rules stay with the caller; translated `labels` | |
 | Tree | React Aria Components | open | |

@@ -2,12 +2,9 @@ import type { IDateRangeValue } from "herp-types";
 import { describe, expect, it } from "vitest";
 import {
     firstProblem,
-    fromPicker,
     inclusiveEndDay,
     newRange,
-    pickerValue,
     rangeText,
-    secondsOf,
     toStored,
     withAllDay,
     withEnd,
@@ -154,24 +151,8 @@ describe("withZone", () => {
 });
 
 describe("seconds", () => {
-    it("shows the picker the minute of a local time", () => {
-        expect(pickerValue("2026-11-24T09:00:30")).toBe("2026-11-24T09:00");
-        expect(pickerValue("2026-11-24T09:00")).toBe("2026-11-24T09:00");
-        expect(pickerValue(undefined)).toBeNull();
-    });
-
-    it("keeps the stored seconds when the picker changes the minute and seconds are on", () => {
-        expect(fromPicker("2026-11-24T09:05", "2026-11-24T09:00:30", true)).toBe("2026-11-24T09:05:30");
-        expect(fromPicker("2026-11-24T09:05", "2026-11-24T09:00", true)).toBe("2026-11-24T09:05");
-    });
-
-    it("drops the seconds when the picker changes the minute and seconds are off", () => {
-        expect(fromPicker("2026-11-24T09:05", "2026-11-24T09:00:30", false)).toBe("2026-11-24T09:05");
-    });
-
-    it("reads and sets the seconds of a local time", () => {
-        expect(secondsOf("2026-11-24T09:00:07")).toBe(7);
-        expect(secondsOf("2026-11-24T09:00")).toBe(0);
+    // Reading the seconds and keeping them on a picker change is the job of the herp-ui DateRangeField.
+    it("sets the seconds of a local time", () => {
         expect(setLocalSeconds("2026-11-24T09:00", 45)).toBe("2026-11-24T09:00:45");
         expect(setLocalSeconds("2026-11-24T09:00:45", 0)).toBe("2026-11-24T09:00");
     });

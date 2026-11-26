@@ -7,6 +7,7 @@ import { ButtonSection } from "./ButtonSection";
 import { ChipSection } from "./ChipSection";
 import { ContextMenuSection } from "./ContextMenuSection";
 import { DatePickerSection } from "./DatePickerSection";
+import { DateRangeFieldSection } from "./DateRangeFieldSection";
 import { DateTimePickerSection } from "./DateTimePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
@@ -57,6 +58,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "date-picker", title: "DatePicker", component: DatePickerSection },
     { id: "time-field", title: "TimeField", component: TimeFieldSection },
     { id: "date-time-picker", title: "DateTimePicker", component: DateTimePickerSection },
+    { id: "date-range-field", title: "DateRangeField", component: DateRangeFieldSection },
     { id: "autocomplete", title: "Autocomplete", component: AutocompleteSection },
     { id: "button", title: "Button", component: ButtonSection },
     { id: "icon-button", title: "IconButton", component: IconButtonSection },

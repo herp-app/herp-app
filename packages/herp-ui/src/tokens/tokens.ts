@@ -93,6 +93,9 @@ export const herpTokens = {
             hairline: "1px",
             /** Narrowest menu and popover. */
             popupMinWidth: "180px",
+            /** Width of the DateRangeField's popover and of a seconds field beside a picker. */
+            rangePanelWidth: "360px",
+            secondsFieldWidth: "88px",
             /** Dialog widths (`maxWidth` xs … xl, MUI's breakpoints) and the gap a dialog keeps to the window edge. */
             dialogXs: "444px",
             dialogSm: "600px",

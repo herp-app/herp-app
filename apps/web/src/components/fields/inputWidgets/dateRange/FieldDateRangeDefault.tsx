@@ -1,5 +1,5 @@
 import type { IDateRangeValue, IFieldDateRange, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
-import { Autocomplete, Button, DatePicker, DateTimePicker, Icon, IconButton, Popover, Switch, TextField } from "herp-ui";
+import { DateRangeField } from "herp-ui";
 import { useMemo, useRef, useState } from "react";
 import FieldEditedUsersDefaultWrapper from "../../../forms/fieldsLayer/FieldEditedUsersDefault";
 import FieldFocusingUsers from "../../../forms/fieldsLayer/FieldFocusingUsers";
@@ -11,16 +11,11 @@ import { getHid } from "../../../../utils/helper";
 import { useDatePickerLocale } from "../../../../utils/dateFormats";
 import { useDisplayTimeZone } from "../../../../utils/displayTimeZone";
 import spacing from "../inputSpacing.module.css";
-import styles from "./FieldDateRangeDefault.module.css";
 import {
     firstProblem,
-    fromPicker,
     inclusiveEndDay,
     newRange,
-    pickerValue,
     rangeText,
-    secondsOf,
-    setLocalSeconds,
     toStored,
     withAllDay,
     withEnd,
@@ -30,14 +25,13 @@ import {
 } from "./dateRangeEdit";
 
 /**
- * @file Default input widget of a dateRange field. The field shows the range as text in the display
- * zone, and a calendar button opens a herp-ui Popover with the start, the end (DateTimePicker, or
- * DatePicker for all day), an all-day switch and the zone of the event. The zone is a list of the
- * zones as suggestions. It starts as the display zone and shows fully only when it differs. Every
- * change writes the whole value (startLocal, endLocal, allDay, timeZone), the server derives the
- * moments. The edit rules live in dateRangeEdit.ts. The problems of herp-times (for example an end
- * before the start) show as the error. The widget options minuteStep and withSeconds set the step of
- * the minutes and a seconds field beside each picker. The layout is plain on purpose.
+ * @file Default input widget of a dateRange field, on the herp-ui DateRangeField. The field shows the
+ * range as text in the display zone, and its popover edits the start, the end, all day and the zone
+ * of the event. The zone starts as the display zone and shows fully only when it differs. This file
+ * only joins the field to the form: every change writes the whole value (startLocal, endLocal,
+ * allDay, timeZone) by the edit rules of dateRangeEdit.ts, the server derives the moments. The
+ * problems of herp-times (for example an end before the start) show as the error. The widget options
+ * minuteStep and withSeconds set the step of the minutes and a seconds field beside each picker.
  */
 
 interface IFieldDateRangeDefaultConfiguration extends IValues {
@@ -79,14 +73,11 @@ function FieldDateRangeDefault(props: IFieldsInputWidgetProps<IDateRangeValue, I
     const step = configuration?.minuteStep;
     const minuteStep = typeof step === "number" && step >= 1 ? step : undefined;
     const keepSeconds = configuration?.withSeconds === true;
-    const id = getHid(field._hid);
 
     const stored = rangeOf(value);
     // The value last handed to the form: onBlur may run before the new value comes back as a prop.
     const latest = useRef<IDateRangeValue | null>(stored);
     latest.current = stored;
-    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const [zoneOpen, setZoneOpen] = useState(false);
     // Before there is a value, all day and the zone are only chosen here.
     const [draftAllDay, setDraftAllDay] = useState(false);
     const [draftZone, setDraftZone] = useState<string | undefined>(undefined);
@@ -102,28 +93,12 @@ function FieldDateRangeDefault(props: IFieldsInputWidgetProps<IDateRangeValue, I
         onChange(out, path);
     };
 
-    // A read-only field has a disabled input and button, so this never runs there.
-    const open = (target: HTMLElement) => {
-        setAnchor(target);
-        onFocus();
-    };
-
-    const close = () => {
-        setAnchor(null);
-        setZoneOpen(false);
-        onBlur(latest.current, path);
-    };
-
     const changeStart = (next: string | null) => {
         if (next === null) {
             if (stored) write(null);
             return;
         }
-        if (!stored) {
-            write(newRange(next, allDay, zone));
-            return;
-        }
-        write(withStart(stored, allDay ? next : fromPicker(next, stored.startLocal, keepSeconds), displayZone, keepSeconds));
+        write(stored ? withStart(stored, next, displayZone, keepSeconds) : newRange(next, allDay, zone));
     };
 
     const changeEnd = (next: string | null) => {
@@ -133,7 +108,7 @@ function FieldDateRangeDefault(props: IFieldsInputWidgetProps<IDateRangeValue, I
             write(withStart({ ...stored, endLocal: "" }, stored.startLocal, displayZone));
             return;
         }
-        write(withEnd(stored, allDay ? next : fromPicker(next, stored.endLocal, keepSeconds)));
+        write(withEnd(stored, next));
     };
 
     const changeAllDay = (next: boolean) => {
@@ -145,8 +120,7 @@ function FieldDateRangeDefault(props: IFieldsInputWidgetProps<IDateRangeValue, I
         write(withAllDay(stored, next, displayZone));
     };
 
-    const changeZone = (next: string | null) => {
-        if (!next) return;
+    const changeZone = (next: string) => {
         if (!stored) {
             setDraftZone(next);
             return;
@@ -154,126 +128,64 @@ function FieldDateRangeDefault(props: IFieldsInputWidgetProps<IDateRangeValue, I
         write(withZone(stored, next));
     };
 
-    const changeSeconds = (part: "startLocal" | "endLocal", raw: string) => {
-        const seconds = Number(raw);
-        if (!stored || raw.trim() === "" || !Number.isInteger(seconds) || seconds < 0 || seconds > 59) return;
-        const local = setLocalSeconds(stored[part], seconds);
-        write(part === "startLocal" ? withStart(stored, local, displayZone) : withEnd(stored, local));
-    };
-
     const invalid = !!problem || !!(errorShow && error);
     const helperText = problem
         ? t(problem.message)
         : errorShow && error ? t(error) : field.description && !compact ? t(field.description) : undefined;
     const label = externalLabel ? undefined : t(field.label);
-    const labelVisible = !!label && !textFieldOverrides.props.hideLabel;
+    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel === true;
+    const labelVisible = !!label && !hideLabel;
     const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
-
-    const pickerShared = {
-        locale,
-        chooseYearLabel: t("Choose year"),
-        size: "small" as const,
-    };
-
-    const secondsField = (part: "startLocal" | "endLocal", suffix: string) => keepSeconds && !allDay
-        ? <TextField
-            id={`${id}-${suffix}`}
-            className={styles.seconds}
-            label={t("Seconds")}
-            size="small"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={59}
-            value={String(secondsOf(stored?.[part]))}
-            disabled={!stored}
-            onValueChange={(raw) => changeSeconds(part, raw)}
-        />
-        : null;
-
-    const startPicker = allDay
-        ? <DatePicker {...pickerShared} id={`${id}-start`} label={t("Start")} value={stored?.startLocal ?? null} onValueChange={changeStart} />
-        : <DateTimePicker {...pickerShared} id={`${id}-start`} label={t("Start")} value={pickerValue(stored?.startLocal)} onValueChange={changeStart} minuteStep={minuteStep} />;
-
     const endError = problem?.field === "endLocal";
-    const endShared = {
-        ...pickerShared,
-        id: `${id}-end`,
-        label: t("End"),
-        disabled: !stored,
-        error: endError,
-        helperText: endError && problem ? t(problem.message) : undefined,
-        onValueChange: changeEnd,
-    };
-    const endPicker = allDay
-        ? <DatePicker {...endShared} value={inclusiveEndDay(stored)} />
-        : <DateTimePicker {...endShared} value={pickerValue(stored?.endLocal)} minuteStep={minuteStep} />;
-
-    const zoneDiffers = zone !== displayZone;
-    const zoneChooser = allDay ? null : zoneDiffers || zoneOpen
-        ? <Autocomplete<string>
-            id={`${id}-timeZone`}
-            label={t("Time zone")}
-            size="small"
-            options={zones}
-            value={zone}
-            onChange={changeZone}
-            disableClearable
-            openLabel={t("Show options")}
-            clearLabel={t("Clear")}
-            noOptionsText={t("No time zone found")}
-            error={problem?.field === "timeZone"}
-        />
-        : <Button variant="text" size="small" className={styles.zoneButton} onClick={() => setZoneOpen(true)}>
-            {`${t("Time zone")}: ${zone}`}
-        </Button>;
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <TextField
-            id={id}
+        <DateRangeField
+            id={getHid(field._hid)}
             className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
             label={label}
-            hideLabel={externalLabel}
+            hideLabel={hideLabel}
             size={compact ? "small" : undefined}
-            value={rangeText(stored, displayZone, locale)}
-            readOnly
-            disabled={disabled}
+            placeholder={textFieldOverrides.props.placeholder}
+            autoFocus={textFieldOverrides.props.autoFocus}
             required={!field.optional}
+            disabled={disabled}
             error={invalid}
             helperText={helperText}
-            onClick={(event) => open(event.currentTarget)}
-            endAdornment={<>
-                <IconButton
-                    size="small"
-                    aria-label={t("Edit date range")}
-                    disabled={disabled}
-                    onClick={(event) => open(event.currentTarget)}
-                >
-                    <Icon name="calendar_today" size="md" />
-                </IconButton>
-                <FieldFocusingUsers focusing={focusingUsers} />
-            </>}
-            {...textFieldOverrides.props}
+            text={rangeText(stored, displayZone, locale)}
+            start={stored?.startLocal ?? null}
+            end={allDay ? inclusiveEndDay(stored) : stored?.endLocal ?? null}
+            allDay={allDay}
+            onStartChange={changeStart}
+            onEndChange={changeEnd}
+            onAllDayChange={changeAllDay}
+            timeZone={allDay ? undefined : zone}
+            timeZoneOptions={zones}
+            foldTimeZone={zone === displayZone}
+            onTimeZoneChange={changeZone}
+            endError={endError}
+            endHelperText={endError && problem ? t(problem.message) : undefined}
+            timeZoneError={problem?.field === "timeZone"}
+            onClear={field.optional ? () => write(null) : undefined}
+            onOpen={onFocus}
+            onClose={() => onBlur(latest.current, path)}
+            minuteStep={minuteStep}
+            withSeconds={keepSeconds}
+            locale={locale}
+            labels={{
+                edit: t("Edit date range"),
+                start: t("Start"),
+                end: t("End"),
+                allDay: t("All day"),
+                timeZone: t("Time zone"),
+                seconds: t("Seconds"),
+                clear: t("Clear"),
+                close: t("Close"),
+                chooseYear: t("Choose year"),
+                showOptions: t("Show options"),
+                noTimeZone: t("No time zone found"),
+            }}
+            endAdornment={<FieldFocusingUsers focusing={focusingUsers} />}
         />
-        <Popover open={anchor !== null} anchorEl={anchor} onClose={close} placement="bottom-end" aria-label={t(field.label)} className={styles.panel}>
-            {/* The calendar of a picker opens in a portal, but Base UI follows the React tree, so a pick there keeps the popover open. */}
-            <div className={styles.content}>
-                <Switch id={`${id}-allDay`} label={t("All day")} checked={allDay} onCheckedChange={changeAllDay} size="small" />
-                <div className={styles.row}>
-                    {startPicker}
-                    {secondsField("startLocal", "startSeconds")}
-                </div>
-                <div className={styles.row}>
-                    {endPicker}
-                    {secondsField("endLocal", "endSeconds")}
-                </div>
-                {zoneChooser}
-                <div className={styles.actions}>
-                    {field.optional && stored && <Button variant="text" size="small" onClick={() => write(null)}>{t("Clear")}</Button>}
-                    <Button variant="text" size="small" onClick={close}>{t("Close")}</Button>
-                </div>
-            </div>
-        </Popover>
     </FieldEditedUsersDefaultWrapper>;
 }
 

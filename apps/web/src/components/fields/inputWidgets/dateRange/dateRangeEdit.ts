@@ -16,7 +16,8 @@ import {
  * truth. Ticking all day keeps the days and drops the zone, back to timed it starts at 09:00 for
  * one hour. The end of an all-day value is the day after the last day (exclusive), the widget shows
  * the last day. The widget writes only startLocal, endLocal, allDay and timeZone, so the server
- * derives the moments again. Without seconds in the widget a moved end loses its seconds too.
+ * derives the moments again. Without seconds in the widget a moved end loses its seconds too. The
+ * herp-ui DateRangeField reads the seconds and keeps them on a picker change.
  */
 
 /** Seconds of the default length of a new timed value. */
@@ -86,29 +87,10 @@ export function withZone(value: IDateRangeValue, timeZone: string): IDateRangeVa
     return { ...toStored(value), timeZone };
 }
 
-/** The value of the DateTimePicker, which works to the minute: "YYYY-MM-DDTHH:mm" or null. */
-export function pickerValue(local: string | undefined): string | null {
-    return local ? local.slice(0, 16) : null;
-}
-
-/** The seconds of a local time, 0 when it has none. */
-export function secondsOf(local: string | undefined): number {
-    const match = local ? LOCAL_TIME.exec(local) : null;
-    return match?.[1] ? Number(match[1]) : 0;
-}
-
 /** The local time with these seconds. Zero seconds are left out, as herp-times writes them. */
 export function setLocalSeconds(local: string, seconds: number): string {
     const minute = local.slice(0, 16);
     return seconds === 0 ? minute : `${minute}:${String(seconds).padStart(2, "0")}`;
-}
-
-/**
- * The local time from a picker that works to the minute. With seconds on it keeps the stored
- * seconds, without them a change drops them.
- */
-export function fromPicker(next: string, stored: string | undefined, keepSeconds: boolean): string {
-    return keepSeconds ? setLocalSeconds(next, secondsOf(stored)) : next;
 }
 
 /** Only the parts the widget writes: the local times, allDay when true and the zone of a timed value. */

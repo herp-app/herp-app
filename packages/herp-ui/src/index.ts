@@ -22,6 +22,7 @@ export { Breadcrumbs, type BreadcrumbsProps } from "./components/Breadcrumbs/Bre
 export { Checkbox, type CheckboxProps } from "./components/Checkbox/Checkbox";
 export { Chip, StatusChip, type ChipProps, type StatusChipProps } from "./components/Chip/Chip";
 export { Collapse, type CollapseProps } from "./components/Collapse/Collapse";
+export { DateRangeField, type DateRangeFieldLabels, type DateRangeFieldProps } from "./components/DateRangeField/DateRangeField";
 export { DatePicker, type DatePickerProps } from "./components/DatePicker/DatePicker";
 export { DateTimePicker, type DateTimePickerProps } from "./components/DatePicker/DateTimePicker";
 export {
