@@ -1,6 +1,6 @@
 import type { IValues } from "herp-types";
 import { atom, useAtomValue } from "jotai";
-import { resolveTimeZone } from "herp-times";
+import { isTimeZone, resolveTimeZone } from "herp-times";
 import { selectedTenantAtom } from "../app/AppContext";
 import { userAtom } from "../components/user/UserContext";
 import { getHid } from "./helper";
@@ -85,6 +85,25 @@ export const displayTimeZoneAtom = atom(
     },
 );
 displayTimeZoneAtom.debugLabel = "App:displayTimeZone";
+
+/**
+ * The display zone once it is decided, else undefined: a fixed zone, a valid zone of the user, or
+ * the known zone of the tenant. Before that the display zone is "UTC" for a moment. A view that
+ * draws by the hour (the calendar) waits for this one, so its entries do not jump.
+ */
+export const knownDisplayTimeZoneAtom = atom((get): string | undefined => {
+    const fixed = get(fixedTimeZoneAtom);
+    if (fixed) return fixed;
+    const userZone = get(userAtom).timezone;
+    if (isTimeZone(userZone)) return userZone;
+    return get(tenantTimeZoneAtom);
+});
+knownDisplayTimeZoneAtom.debugLabel = "App:knownDisplayTimeZone";
+
+/** The display zone once it is decided, undefined before (see knownDisplayTimeZoneAtom). */
+export function useKnownDisplayTimeZone(): string | undefined {
+    return useAtomValue(knownDisplayTimeZoneAtom);
+}
 
 /** The display zone as an IANA name. It only reads the atom, so it is cheap in every table cell. */
 export function useDisplayTimeZone(): string {

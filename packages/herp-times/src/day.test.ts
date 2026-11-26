@@ -1,12 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dayBounds, dayOfWeek, daysBetween, startOfWeek, todayIn } from "./day.js";
+import { addDays, addMonths, dayBounds, dayOfWeek, daysBetween, startOfMonth, startOfWeek, todayIn } from "./day.js";
 
 /**
  * @file Specs of calendar days in a zone: which day it is now, and where a day starts and ends.
  * The moments sit on both sides of midnight in the zone, so the runs under other process zones
  * really prove that nothing reads the zone of the process. The day helpers (addDays, dayOfWeek,
- * daysBetween, startOfWeek) are pure day math, their specs prove that a zone change day is a normal day.
+ * daysBetween, startOfWeek, startOfMonth, addMonths) are pure day math, their specs prove that a
+ * zone change day is a normal day. addMonths sets a day that is too big to the last day of the month.
  */
 
 const HOUR = 60 * 60 * 1000;
@@ -358,5 +359,73 @@ describe("startOfWeek", () => {
         assert.throws(() => startOfWeek("2026-02-30", 1), /invalid day "2026-02-30"/);
         assert.throws(() => startOfWeek("0001-01-01", 7), /out of the years 1 to 9999/);
         assert.equal(startOfWeek("0001-01-01", 1), "0001-01-01");
+    });
+});
+
+describe("startOfMonth", () => {
+
+    it("gives the first day of the month of the day", () => {
+        assert.equal(startOfMonth("2026-11-25"), "2026-11-01");
+        assert.equal(startOfMonth("2026-11-01"), "2026-11-01");
+        assert.equal(startOfMonth("2026-11-30"), "2026-11-01");
+        assert.equal(startOfMonth("2028-02-29"), "2028-02-01");
+    });
+
+    it("works at the edges of the years 1 to 9999", () => {
+        assert.equal(startOfMonth("0001-01-31"), "0001-01-01");
+        assert.equal(startOfMonth("9999-12-31"), "9999-12-01");
+    });
+
+    it("throws on a bad day", () => {
+        assert.throws(() => startOfMonth("2026-02-30"), /invalid day "2026-02-30"/);
+        assert.throws(() => startOfMonth("2026-11"), /invalid day "2026-11"/);
+    });
+});
+
+describe("addMonths", () => {
+
+    it("moves the day by whole months and keeps the day of the month", () => {
+        assert.equal(addMonths("2026-11-25", 1), "2026-12-25");
+        assert.equal(addMonths("2026-11-25", 0), "2026-11-25");
+        assert.equal(addMonths("2026-11-25", 2), "2027-01-25");
+        assert.equal(addMonths("2026-11-25", 14), "2028-01-25");
+        assert.equal(addMonths("2026-11-25", 120), "2036-11-25");
+    });
+
+    it("goes back with negative months", () => {
+        assert.equal(addMonths("2026-11-25", -1), "2026-10-25");
+        assert.equal(addMonths("2026-01-15", -1), "2025-12-15");
+        assert.equal(addMonths("2026-01-15", -13), "2024-12-15");
+        assert.equal(addMonths("2026-01-15", -24), "2024-01-15");
+    });
+
+    it("sets a day that is too big to the last day of the target month", () => {
+        assert.equal(addMonths("2026-01-31", 1), "2026-02-28");
+        assert.equal(addMonths("2028-01-31", 1), "2028-02-29");
+        assert.equal(addMonths("2026-03-31", -1), "2026-02-28");
+        assert.equal(addMonths("2026-05-31", -1), "2026-04-30");
+        assert.equal(addMonths("2028-02-29", 12), "2029-02-28");
+        assert.equal(addMonths("2026-08-31", 1), "2026-09-30");
+        assert.equal(addMonths("2026-01-31", 2), "2026-03-31");
+    });
+
+    it("works at the edges of the years 1 to 9999", () => {
+        assert.equal(addMonths("0001-02-28", -1), "0001-01-28");
+        assert.equal(addMonths("9999-11-30", 1), "9999-12-30");
+    });
+
+    it("throws when the month is out of the years 1 to 9999", () => {
+        assert.throws(() => addMonths("0001-01-01", -1), /out of the years 1 to 9999/);
+        assert.throws(() => addMonths("9999-12-01", 1), /out of the years 1 to 9999/);
+    });
+
+    it("throws on a count of months that is not a whole number", () => {
+        for (const months of [1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+            assert.throws(() => addMonths("2026-11-25", months), /invalid count of months/, String(months));
+        }
+    });
+
+    it("throws on a bad day", () => {
+        assert.throws(() => addMonths("2026-02-30", 1), /invalid day "2026-02-30"/);
     });
 });

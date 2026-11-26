@@ -17,7 +17,8 @@ import {
  * must not move a save target unnoticed.
  * The block "view types" pins the reference paths of a view for every view type. It lists the
  * paths, and it checks what the save does with a view of each type and with a view without a type.
- * The planner also has references inside its list of capacities and inside the limit block.
+ * The planner also has references inside its list of capacities and inside the limit block. The
+ * calendar has its time fields inside the time block, one case per kind of the block.
  */
 
 const DISPLAY_HID = 'Display.6130d1c90fe8d5d65f214d03';
@@ -133,6 +134,17 @@ const VIEW_TYPE_PATHS: Record<string, ReferenceLocation[]> = {
         { path: 'viewType.planner.capacities[].limit.fromEntity.dateField', refType: 'field', flatten: true },
         { path: 'viewType.planner.capacities[].limit.fromEntity.valueField', refType: 'field', flatten: true },
     ],
+    calendar: [
+        { path: 'viewType.calendar.time.range.field', refType: 'field', flatten: true },
+        { path: 'viewType.calendar.time.fields.start', refType: 'field', flatten: true },
+        { path: 'viewType.calendar.time.fields.end', refType: 'field', flatten: true },
+        { path: 'viewType.calendar.time.fields.allDay', refType: 'field', flatten: true },
+        { path: 'viewType.calendar.display', refType: 'display', flatten: true },
+        { path: 'viewType.calendar.color.field', refType: 'field', flatten: true },
+        { path: 'viewType.calendar.editForm', refType: 'form', flatten: true },
+        { path: 'viewType.calendar.createAction', refType: 'menu', flatten: true },
+        { path: 'viewType.calendar.itemActions[]', refType: 'menu', flatten: true },
+    ],
 };
 
 /** Writes one reference of a test view. The three shapes below use it. */
@@ -200,6 +212,24 @@ const VIEW_BUILDERS: Record<string, (ref: RefShape) => Record<string, unknown>> 
             settings: { disableFilter: true },
         },
     }),
+    // The time of a calendar is one of two kinds, so each kind is its own case.
+    calendar: (ref) => ({
+        calendar: {
+            time: { range: { field: ref(FIELD_A_HID) } },
+            display: ref(DISPLAY_HID),
+            color: { field: ref(GROUP_FIELD_HID) },
+            editForm: ref(FORM_HID),
+            createAction: ref(DETAIL_MENU_HID),
+            itemActions: [ref(ITEM_MENU_HID)],
+            settings: { disableFilter: true },
+        },
+    }),
+    'calendar with single fields': (ref) => ({
+        calendar: {
+            time: { fields: { start: ref(FIELD_A_HID), end: ref(FIELD_B_HID), allDay: ref(PIN_FIELD_HID), defaultDuration: 30 } },
+            color: { token: 'teal' },
+        },
+    }),
     // A new view has no view type yet.
     'no view type': () => ({}),
 };
@@ -214,6 +244,8 @@ const VIEW_HIDS: Record<string, string[]> = {
         ENTITY_HID, TOOLBAR_MENU_HID, FIELD_A_HID, FIELD_B_HID, PIN_FIELD_HID, GROUP_FIELD_HID, DISPLAY_HID, FORM_HID, ITEM_MENU_HID,
         SUM_FIELD_HID, LIMIT_ENTITY_HID, LIMIT_DATE_HID, LIMIT_VALUE_HID,
     ],
+    calendar: [ENTITY_HID, TOOLBAR_MENU_HID, FIELD_A_HID, DISPLAY_HID, GROUP_FIELD_HID, FORM_HID, DETAIL_MENU_HID, ITEM_MENU_HID],
+    'calendar with single fields': [ENTITY_HID, TOOLBAR_MENU_HID, FIELD_A_HID, FIELD_B_HID, PIN_FIELD_HID],
     'no view type': [ENTITY_HID, TOOLBAR_MENU_HID],
 };
 

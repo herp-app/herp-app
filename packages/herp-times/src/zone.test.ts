@@ -1,10 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { FALLBACK_TIME_ZONE, assertTimeZone, isTimeZone, resolveTimeZone } from "./zone.js";
+import { FALLBACK_TIME_ZONE, MAX_CACHED_ZONES, assertTimeZone, cachedZoneCount, isTimeZone, resolveTimeZone } from "./zone.js";
 
 /**
  * @file Specs of the zone rule: which strings are valid time zones, and which zone wins when the
- * user, the tenant or nobody has one.
+ * user, the tenant or nobody has one. A second call gives the same answer as the first one, also
+ * with the cache of valid zones. The cache stays small, also when a client sends many spellings of
+ * a zone (Intl takes any letter case).
  */
 
 describe("FALLBACK_TIME_ZONE", () => {
@@ -85,5 +87,34 @@ describe("resolveTimeZone", () => {
         if (processZone && processZone !== "UTC") {
             assert.notEqual(resolved, processZone);
         }
+    });
+});
+
+describe("isTimeZone on repeated calls", () => {
+
+    it("gives the same answer on the second call, so the cache of valid zones changes nothing", () => {
+        for (let call = 0; call < 2; call++) {
+            assert.equal(isTimeZone("Asia/Tokyo"), true, `call ${call}`);
+            assert.equal(isTimeZone("Mars/X"), false, `call ${call}`);
+            assert.equal(isTimeZone(""), false, `call ${call}`);
+            assert.equal(isTimeZone("+01:00"), false, `call ${call}`);
+            assert.equal(isTimeZone(undefined), false, `call ${call}`);
+        }
+    });
+});
+
+describe("isTimeZone cache size", () => {
+
+    it("stops growing at MAX_CACHED_ZONES and still accepts every spelling", () => {
+        const name = "america/argentina/comodrivadavia";
+        const letters = [...name].map((char, index) => ({ char, index })).filter(({ char }) => /[a-z]/.test(char));
+        for (let variant = 0; variant < MAX_CACHED_ZONES + 200; variant++) {
+            const chars = [...name];
+            letters.forEach(({ index }, bit) => {
+                if (bit < 31 && (variant >> bit) & 1) chars[index] = chars[index].toUpperCase();
+            });
+            assert.equal(isTimeZone(chars.join("")), true);
+        }
+        assert.ok(cachedZoneCount() <= MAX_CACHED_ZONES, `cache has ${cachedZoneCount()} zones`);
     });
 });

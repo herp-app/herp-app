@@ -31,6 +31,7 @@ const LABELS: Record<ViewTypeKey, string> = {
     cardList: "Card List",
     listDetail: "List and detail",
     planner: "Planner",
+    calendar: "Calendar",
 };
 
 /** A view with the given view type block. Only the block counts for the registry. */
@@ -45,7 +46,7 @@ describe("VIEW_TYPE_DESIGNERS", () => {
     });
 
     it("keeps the order of the tiles", () => {
-        expect(VIEW_TYPE_DESIGNER_KEYS).toEqual(["table", "kanban", "cardList", "listDetail", "planner"]);
+        expect(VIEW_TYPE_DESIGNER_KEYS).toEqual(["table", "kanban", "cardList", "listDetail", "planner", "calendar"]);
     });
 
     it.each(Object.entries(LABELS) as Array<[ViewTypeKey, string]>)("names %s %s", (key, label) => {
@@ -76,6 +77,7 @@ describe("VIEW_TYPE_DESIGNERS", () => {
             ["cardList", [["itemActions", "Item actions"]]],
             ["listDetail", [["itemActions", "Item actions"]]],
             ["planner", [["itemActions", "Item actions"]]],
+            ["calendar", [["itemActions", "Item actions"]]],
         ]);
     });
 
@@ -88,10 +90,11 @@ describe("VIEW_TYPE_DESIGNERS", () => {
             ["cardList", []],
             ["listDetail", []],
             ["planner", []],
+            ["calendar", []],
         ]);
     });
 
-    it("hides the shared switches sorting and pagination only for the planner", () => {
+    it("hides the shared switches sorting and pagination only for the planner and the calendar", () => {
         const hidden = VIEW_TYPE_KEYS.map((key) => [key, VIEW_TYPE_DESIGNERS[key].hiddenSharedSwitches ?? []]);
 
         expect(hidden).toEqual([
@@ -100,6 +103,7 @@ describe("VIEW_TYPE_DESIGNERS", () => {
             ["cardList", []],
             ["listDetail", []],
             ["planner", ["disableSorting", "disablePagination"]],
+            ["calendar", ["disableSorting", "disablePagination"]],
         ]);
     });
 
@@ -159,7 +163,7 @@ describe("viewTypeReferenceLocations", () => {
         })));
 
         expect(viewTypeReferenceLocations()).toEqual(expected);
-        expect(expected.length).toBe(24);
+        expect(expected.length).toBe(33);
     });
 
     it("hands on only path, refType and flatten", () => {
@@ -178,6 +182,8 @@ describe("viewTypePreviewSwaps", () => {
             { viewType: "listDetail", parents: [], key: "detailAction", list: false },
             { viewType: "listDetail", parents: [], key: "itemActions", list: true },
             { viewType: "planner", parents: [], key: "itemActions", list: true },
+            { viewType: "calendar", parents: [], key: "createAction", list: false },
+            { viewType: "calendar", parents: [], key: "itemActions", list: true },
         ]);
     });
 
@@ -186,10 +192,11 @@ describe("viewTypePreviewSwaps", () => {
             { viewType: "cardList", parents: [], key: "display", list: false },
             { viewType: "listDetail", parents: [], key: "display", list: false },
             { viewType: "planner", parents: [], key: "cardDisplay", list: false },
+            { viewType: "calendar", parents: [], key: "display", list: false },
         ]);
     });
 
-    it("lists the fields the preview swaps, only the ones of the planner", () => {
+    it("lists the fields the preview swaps, the ones of the planner and the calendar", () => {
         const capacities = { key: "capacities", list: true };
         const fromEntity = [capacities, { key: "limit", list: false }, { key: "fromEntity", list: false }];
 
@@ -201,6 +208,11 @@ describe("viewTypePreviewSwaps", () => {
             { viewType: "planner", parents: [capacities], key: "sumField", list: false },
             { viewType: "planner", parents: fromEntity, key: "dateField", list: false },
             { viewType: "planner", parents: fromEntity, key: "valueField", list: false },
+            { viewType: "calendar", parents: [{ key: "time", list: false }, { key: "range", list: false }], key: "field", list: false },
+            { viewType: "calendar", parents: [{ key: "time", list: false }, { key: "fields", list: false }], key: "start", list: false },
+            { viewType: "calendar", parents: [{ key: "time", list: false }, { key: "fields", list: false }], key: "end", list: false },
+            { viewType: "calendar", parents: [{ key: "time", list: false }, { key: "fields", list: false }], key: "allDay", list: false },
+            { viewType: "calendar", parents: [{ key: "color", list: false }], key: "field", list: false },
         ]);
     });
 
@@ -223,7 +235,7 @@ describe("viewTypePreviewSwaps", () => {
     it("marks only menus, displays, fields and entities for the preview", () => {
         const marked = VIEW_TYPE_DESIGNER_KEYS.flatMap((key) => VIEW_TYPE_DESIGNERS[key].references.filter((reference) => reference.swapInPreview));
 
-        expect(marked.length).toBe(17);
+        expect(marked.length).toBe(25);
         expect(marked.filter((reference) => !["menu", "display", "field", "entity"].includes(reference.refType))).toEqual([]);
     });
 

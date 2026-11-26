@@ -144,6 +144,8 @@ packages/herp-ui/
 │       ├── Avatar/, Badge/, Breadcrumbs/, Collapse/, Divider/, List/, Menu/, PageHeader/, Popover/, Skeleton/, Switch/
 │       ├── Chip/, SectionCard/, FieldRow/, FieldRowList/, FactStrip/, SidebarRail/, Activity/   the detail page parts
 │       ├── FieldFrame/    internal: label, control box, helper / error shared by the field components
+│       ├── ToggleGroup/   ToggleGroup.tsx, ToggleGroup.module.css, ToggleGroup.spec.tsx
+│       ├── Segmented/     internal: Segmented.module.css, the segment strip look of ToggleGroup and MenuSegmentedItem
 │       ├── Select/, Autocomplete/
 │       ├── DatePicker/    DatePicker, DateTimePicker (same box and styles), CalendarBody (internal: the popup's days and years)
 │       ├── TimeField/     TimeField, useTimeDraft (internal: draft, minute step, min / max, shared with DateTimePicker)
@@ -364,7 +366,7 @@ the sweep starts once all of them are covered.
 | Table | none (native table elements) | **done**: TableContainer (`outlined`), Table (`size`, `stickyHeader`), TableHead/Body/Row (`hover`, `selected`), TableCell (`align`, `padding`, `sortDirection`), TableSortLabel, TablePagination | |
 | Switch | Base UI Switch | **done**: `onCheckedChange`, `label`, two sizes | |
 | Radio | Base UI Radio, RadioGroup | open | |
-| ToggleGroup | Base UI ToggleGroup, Toggle | open | |
+| ToggleGroup | Base UI ToggleGroup, Toggle | **done**: single choice as segments in a toolbar, `options` (label, icon), `iconOnly` (label as name + tooltip), two sizes, disabled; one option always chosen; look shared with MenuSegmentedItem | |
 | NumberField | Base UI NumberField | open | |
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
 | Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link; MenuSwitchItem (on / off setting); MenuSegmentedItem (a few choices as icon segments in one row); MenuGroup (heading over items); `trailingAction` (an icon action at an item's row end) | |

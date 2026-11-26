@@ -1,0 +1,258 @@
+/**
+ * @file Layout of the calendar view. The calendar fills the padding of its section like the planner,
+ * with the place of the record rail on the right. The time grid has a fixed head (day headers and
+ * the all-day band) and a scroller with the hours on the left and one column per day. Slot lines
+ * are a background of the column, entries and background bands lie absolutely in it. An entry shows
+ * its colour (--entry-color, the primary colour without one) as a left border on a tint of it.
+ * Today is tinted, past days are dimmed, a new week gets a stronger border.
+ */
+
+.root {
+    position: relative;
+    display: flex;
+    height: calc(100% + 2 * var(--herp-space-2));
+    margin: calc(-1 * var(--herp-space-2));
+}
+
+.main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    min-width: 0;
+    height: 100%;
+    padding: var(--herp-space-2);
+    container: calendar / inline-size;
+}
+
+.notice {
+    padding: var(--herp-space-2);
+}
+
+.spacer {
+    flex: 1;
+}
+
+.loading {
+    flex: none;
+}
+
+/* --- time grid --- */
+
+.timeGrid {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.gridHead,
+.bandRow {
+    display: flex;
+    flex: none;
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.gutterHead {
+    flex: none;
+    width: var(--herp-space-7);
+}
+
+.headDays,
+.band {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+
+.dayHead {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--herp-space-0-5) 0;
+    border-left: 1px solid var(--herp-color-divider);
+}
+
+.dayHead[data-today] {
+    color: var(--herp-color-primary-text);
+    background-color: var(--herp-color-primary-tint);
+}
+
+.dayHead[data-past] {
+    color: var(--herp-color-text-muted);
+}
+
+.weekday {
+    text-transform: uppercase;
+}
+
+.band {
+    gap: var(--herp-space-0-5);
+    min-height: var(--herp-space-3);
+    padding: var(--herp-space-0-5) 0;
+}
+
+/* The hour height is measured from this element. Inside a layout without a fixed height (a view
+   placed on a dashboard) the height would follow its own content and grow without end, so it
+   stops at the height of the window. */
+.scroller {
+    flex: 1;
+    min-height: 0;
+    max-height: 100vh;
+    overflow-y: auto;
+}
+
+.gridBody {
+    position: relative;
+    display: flex;
+}
+
+.gutter {
+    position: relative;
+    flex: none;
+    width: var(--herp-space-7);
+}
+
+.hourLabel {
+    position: absolute;
+    right: var(--herp-space-1);
+    transform: translateY(-50%);
+    color: var(--herp-color-text-muted);
+}
+
+.columns {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+
+.dayColumn {
+    position: relative;
+    border-left: 1px solid var(--herp-color-divider);
+    background-image: repeating-linear-gradient(
+        to bottom,
+        var(--herp-color-divider) 0,
+        var(--herp-color-divider) 1px,
+        transparent 1px,
+        transparent var(--slot-height)
+    );
+}
+
+.dayColumn[data-past] {
+    background-color: var(--herp-color-surface-paper);
+}
+
+.dayColumn[data-today] {
+    background-color: var(--herp-color-primary-tint);
+}
+
+.dayHead[data-week-start]:not(:first-child),
+.dayColumn[data-week-start]:not(:first-child) {
+    border-left: 2px solid var(--herp-color-border-control);
+}
+
+/* --- entries --- */
+
+.entry,
+.bar {
+    --entry-tint: color-mix(in srgb, var(--entry-color, var(--herp-color-primary)) 16%, var(--herp-color-surface));
+
+    overflow: hidden;
+    color: var(--herp-color-text);
+    background-color: var(--entry-tint);
+    border-left: 3px solid var(--entry-color, var(--herp-color-primary));
+    border-radius: var(--herp-radius-sm);
+    cursor: pointer;
+}
+
+.entry {
+    position: absolute;
+    z-index: 1;
+    padding: var(--herp-space-0-5) var(--herp-space-1);
+    outline: 1px solid var(--herp-color-surface);
+}
+
+.bar {
+    padding: 0 var(--herp-space-1);
+    white-space: nowrap;
+}
+
+.entry:hover,
+.bar:hover {
+    box-shadow: var(--herp-elevation-1);
+}
+
+.entry[data-selected],
+.bar[data-selected] {
+    outline: 2px solid var(--herp-color-primary-text);
+    outline-offset: -1px;
+}
+
+.entry[data-continues-before] {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.entry[data-continues-after] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.bar[data-continues-before] {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.entryTitle {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.entryDisplay {
+    overflow: hidden;
+}
+
+.entryActions {
+    position: absolute;
+    top: var(--herp-space-0-5);
+    right: var(--herp-space-0-5);
+}
+
+/* --- background entries: a band behind the blocks --- */
+
+.background,
+.backgroundDay {
+    position: absolute;
+    right: 0;
+    left: 0;
+    padding: var(--herp-space-0-5) var(--herp-space-1);
+    overflow: hidden;
+    background-color: color-mix(in srgb, var(--entry-color, var(--herp-color-neutral-fill)) 10%, transparent);
+    border-left: 2px dashed var(--entry-color, var(--herp-color-border-control));
+}
+
+.backgroundDay {
+    top: 0;
+    bottom: 0;
+}
+
+.backgroundLabel {
+    color: var(--herp-color-text-muted);
+}
+
+/* --- now --- */
+
+.nowLine {
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    height: 2px;
+    background-color: var(--herp-color-error);
+    pointer-events: none;
+}

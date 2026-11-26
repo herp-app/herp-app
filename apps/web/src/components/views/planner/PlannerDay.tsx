@@ -10,7 +10,7 @@ import { Skeleton, Text } from "herp-ui";
 import { useT } from "../../translation/Translation";
 import { getHid } from "../../../utils/helper";
 import { layoutDay, sumOf } from "./plannerLayout";
-import { plannerDayLabelOf } from "./plannerFormat";
+import { dayLabelOf } from "../time/dayFormat";
 import PlannerCapacityBar from "./PlannerCapacityBar";
 import PlannerCard from "./PlannerCard";
 import PlannerGroup from "./PlannerGroup";
@@ -59,7 +59,7 @@ type Props = {
 export default function PlannerDay(props: Props): ReactElement {
     const { day, records, keys, capacities, filtered, overflow, loading, groupField, collapsed, onToggleGroup, cardSetup, locale, hiddenCount = 0 } = props;
     const t = useT();
-    const label = plannerDayLabelOf(day.day, locale);
+    const label = dayLabelOf(day.day, locale);
     const entries = useMemo(() => layoutDay(records, keys), [records, keys]);
     const first = capacities[0];
     const dnd = usePlannerDndState();

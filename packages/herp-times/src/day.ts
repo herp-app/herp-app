@@ -5,8 +5,8 @@ import { assertTimeZone } from "./zone.js";
  * @file Calendar days in a zone. A day is the text "YYYY-MM-DD" (a floating day, no zone).
  * todayIn gives the day of a moment in a zone, dayBounds gives the moments where a day starts and
  * ends in a zone. A day can have 23 or 25 hours when the zone changes its offset.
- * addDays, dayOfWeek, daysBetween and startOfWeek are pure day math without any zone, they count
- * whole days in the proleptic Gregorian calendar of the years 1 to 9999.
+ * addDays, dayOfWeek, daysBetween, startOfWeek, startOfMonth and addMonths are pure day math
+ * without any zone, they count whole days in the proleptic Gregorian calendar of the years 1 to 9999.
  */
 
 /** A calendar day as "YYYY-MM-DD", for example "2026-11-24". */
@@ -167,4 +167,29 @@ export function startOfWeek(day: Day, firstDayOfWeek: number): Day {
     // 0 and 7 give the same rest, so both mean Sunday
     const back = (dayOfWeek(day) - firstDayOfWeek + 7) % 7;
     return addDays(day, -back);
+}
+
+/** The first day of the month that holds the day. */
+export function startOfMonth(day: Day): Day {
+    return formatDay(parseDay(day).set({ day: 1 }));
+}
+
+/**
+ * The day that is months after the day (before it when months is negative). When the target month
+ * is shorter, the day becomes its last day, so 2026-01-31 plus one month is 2026-02-28.
+ */
+export function addMonths(day: Day, months: number): Day {
+    if (!Number.isSafeInteger(months)) {
+        throw new RangeError(`herp-times: invalid count of months ${String(months)}, expected a whole number`);
+    }
+    const date = parseDay(day);
+    // count the months from the year 0, so the year and the month come back with one division
+    const monthIndex = date.year * 12 + (date.month - 1) + months;
+    const year = Math.floor(monthIndex / 12);
+    const month = monthIndex - year * 12 + 1;
+    if (year < 1 || year > 9999) {
+        throw new RangeError("herp-times: the day is out of the years 1 to 9999");
+    }
+    // CalendarDate moves a day that is too big to the last day of the month
+    return formatDay(new CalendarDate(year, month, date.day));
 }

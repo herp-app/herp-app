@@ -1,11 +1,26 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { PLANNER_DEFAULT_FIRST_DAY_OF_WEEK, PLANNER_DEFAULT_WEEKS, PLANNER_MAX_WEEKS, VIEW_TYPE_KEYS, viewTypeKeyOf } from "./IView.js";
-import type { IView, IViewPlanner, IViewPlannerLimit, IViewType, IViewTypeConfigs, ViewTypeKey } from "./IView.js";
+import {
+    CALENDAR_DEFAULT_DAY_END_HOUR,
+    CALENDAR_DEFAULT_DAY_START_HOUR,
+    CALENDAR_DEFAULT_DURATION_MINUTES,
+    CALENDAR_DEFAULT_MODE,
+    CALENDAR_MODES,
+    CALENDAR_SLOT_MINUTES,
+    CALENDAR_SNAP_MINUTES,
+    PLANNER_DEFAULT_FIRST_DAY_OF_WEEK,
+    PLANNER_DEFAULT_WEEKS,
+    PLANNER_MAX_WEEKS,
+    VIEW_TYPE_KEYS,
+    viewTypeKeyOf,
+} from "./IView.js";
+import type { IFieldDateRange } from "./fields/IFieldDateRange.js";
+import type { IView, IViewCalendar, IViewCalendarTime, IViewPlanner, IViewPlannerLimit, IViewType, IViewTypeConfigs, ViewTypeKey } from "./IView.js";
 
 /**
  * @file Tests for the list of view types and for finding the view type of a view.
- * It also checks the planner: its key, its window defaults and the two kinds of a capacity limit.
+ * It also checks the planner: its key, its window defaults and the two kinds of a capacity limit,
+ * and the calendar: its key, its defaults and the two kinds of the time of an entry.
  */
 
 // Type checks. They fail at compile time when the type map and the key list do not match.
@@ -13,6 +28,7 @@ type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const keysMatchMap: Equal<ViewTypeKey, keyof IViewTypeConfigs> = true;
 const tableViewHasTable: Equal<IViewType<"table">["viewType"], { table: IViewTypeConfigs["table"] }> = true;
 const plannerInMap: Equal<IViewTypeConfigs["planner"], IViewPlanner> = true;
+const calendarInMap: Equal<IViewTypeConfigs["calendar"], IViewCalendar> = true;
 
 // A limit is a fixed value or comes from another entity, never both.
 const fixedLimit: IViewPlannerLimit = { value: 420 };
@@ -20,12 +36,43 @@ const entityLimit: IViewPlannerLimit = { fromEntity: { entity: {} as IView["enti
 // @ts-expect-error A limit with both kinds is not allowed.
 const mixedLimit: IViewPlannerLimit = { value: 420, fromEntity: entityLimit.fromEntity };
 
+// The time of a calendar entry is one dateRange field or single fields, never both.
+const rangeTime: IViewCalendarTime = { range: { field: {} as IFieldDateRange } };
+const fieldsTime: IViewCalendarTime = { fields: { start: {} as IViewPlanner["dateField"], defaultDuration: 30 } };
+// @ts-expect-error A time with both kinds is not allowed.
+const mixedTime: IViewCalendarTime = { range: rangeTime.range, fields: fieldsTime.fields };
+
 describe("VIEW_TYPE_KEYS", () => {
     it("lists every view type once", () => {
-        assert.deepEqual([...VIEW_TYPE_KEYS], ["table", "kanban", "cardList", "listDetail", "planner"]);
+        assert.deepEqual([...VIEW_TYPE_KEYS], ["table", "kanban", "cardList", "listDetail", "planner", "calendar"]);
         assert.equal(keysMatchMap, true);
         assert.equal(tableViewHasTable, true);
         assert.equal(plannerInMap, true);
+        assert.equal(calendarInMap, true);
+    });
+});
+
+describe("calendar", () => {
+    it("offers five modes and opens the week by default", () => {
+        assert.deepEqual([...CALENDAR_MODES], ["month", "week", "workWeek", "day", "agenda"]);
+        assert.equal(CALENDAR_DEFAULT_MODE, "week");
+    });
+
+    it("knows the allowed grid and snap steps", () => {
+        assert.deepEqual([...CALENDAR_SLOT_MINUTES], [15, 30, 60]);
+        assert.deepEqual([...CALENDAR_SNAP_MINUTES], [5, 10, 15, 30]);
+    });
+
+    it("shows 07:00 to 19:00 when it opens and makes an entry without an end one hour long", () => {
+        assert.equal(CALENDAR_DEFAULT_DAY_START_HOUR, 7);
+        assert.equal(CALENDAR_DEFAULT_DAY_END_HOUR, 19);
+        assert.equal(CALENDAR_DEFAULT_DURATION_MINUTES, 60);
+    });
+
+    it("takes the time of an entry from a dateRange field or from single fields", () => {
+        assert.ok("range" in rangeTime);
+        assert.ok("fields" in fieldsTime);
+        assert.ok(mixedTime);
     });
 });
 
@@ -52,6 +99,7 @@ describe("viewTypeKeyOf", () => {
         assert.equal(viewTypeKeyOf(viewWith({ cardList: { columnsCount: 4 } })), "cardList");
         assert.equal(viewTypeKeyOf(viewWith({ listDetail: {} })), "listDetail");
         assert.equal(viewTypeKeyOf(viewWith({ planner: { dateField: "Field__dateOnly.1" } })), "planner");
+        assert.equal(viewTypeKeyOf(viewWith({ calendar: { time: { range: { field: "Field__dateRange.1" } } } })), "calendar");
     });
 
     it("ignores the _hid of the block", () => {

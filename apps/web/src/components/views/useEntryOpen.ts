@@ -13,7 +13,9 @@ import { canOpenInNewTab, isNewTabClick, preventMiddleScroll } from "../../app/t
  * only when the view has an edit form. In selection mode a click toggles the card instead, and a
  * double click selects and applies it. A Cmd/Ctrl click or a middle click opens the first item
  * action in a new tab, but not in selection mode. A view without an edit form can open the first
- * item action as a page on a click (`openWithoutForm`), the planner does that.
+ * item action as a page on a click (`openWithoutForm`), the planner does that. A view can also let
+ * a Cmd/Ctrl or middle click without a fitting item action open the record itself in a new tab
+ * (`recordInNewTab`), the calendar does that.
  */
 
 export interface IEntryOpenOptions {
@@ -23,6 +25,8 @@ export interface IEntryOpenOptions {
     itemActions?: ReadonlyArray<IMenu | undefined>;
     /** Without an edit form, a click opens the first item action as a page. Default false (kanban). */
     openWithoutForm?: boolean;
+    /** Without an item action for a new tab, a Cmd/Ctrl or middle click opens the record in a new tab. Default false. */
+    recordInNewTab?: boolean;
 }
 
 export interface IEntryOpen {
@@ -42,21 +46,23 @@ export interface IEntryOpen {
 
 /** The click logic of a card with the hid `hid`. The callbacks stay the same while the inputs stay. */
 export function useEntryOpen(hid: string, options: IEntryOpenOptions): IEntryOpen {
-    const { editForm, itemActions, openWithoutForm = false } = options;
+    const { editForm, itemActions, openWithoutForm = false, recordInNewTab = false } = options;
     const selection = useViewSelection();
     const setSelection = useSetAtom(setViewSelectionAtom);
     const clearSelection = useSetAtom(clearViewSelectionAtom);
-    const { openInNewTab, go } = useTabNavigate();
+    const { openInNewTab, go, goToContent } = useTabNavigate();
     const isSelected = selection.isSelected(hid);
     const firstAction = itemActions?.[0];
-    const newTabActive = !selection.active && !!firstAction && canOpenInNewTab(firstAction);
+    const actionInNewTab = !!firstAction && canOpenInNewTab(firstAction);
+    const newTabActive = !selection.active && (actionInNewTab || recordInNewTab);
 
     const openFirstActionInNewTab = useCallback((event: React.MouseEvent): boolean => {
-        if (!newTabActive || !firstAction || !isNewTabClick(event)) return false;
+        if (!newTabActive || !isNewTabClick(event)) return false;
         event.stopPropagation();
-        openInNewTab(firstAction, { item: { _hid: hid } });
+        if (actionInNewTab && firstAction) openInNewTab(firstAction, { item: { _hid: hid } });
+        else void goToContent(hid, { target: "newTab" });
         return true;
-    }, [newTabActive, firstAction, openInNewTab, hid]);
+    }, [newTabActive, actionInNewTab, firstAction, openInNewTab, goToContent, hid]);
 
     // Normal mode: a click chooses the card (one at a time, a second click lets it go). Selection
     // mode: a click toggles the card, a double click selects and applies it.

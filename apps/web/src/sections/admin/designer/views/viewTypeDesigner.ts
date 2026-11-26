@@ -5,6 +5,7 @@ import { kanbanViewType } from './viewTypes/kanbanViewType';
 import { cardListViewType } from './viewTypes/cardListViewType';
 import { listDetailViewType } from './viewTypes/listDetailViewType';
 import { plannerViewType } from './viewTypes/plannerViewType';
+import { calendarViewType } from './viewTypes/calendarViewType';
 
 /**
  * @file The view type registry of the view designer. Every view type has one entry here.
@@ -101,6 +102,7 @@ export const VIEW_TYPE_DESIGNERS: { [K in ViewTypeKey]: IViewTypeDesigner<K> } =
     cardList: cardListViewType,
     listDetail: listDetailViewType,
     planner: plannerViewType,
+    calendar: calendarViewType,
 };
 
 /** The keys of all view types, in the order of the tiles. */

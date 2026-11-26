@@ -67,6 +67,12 @@ const TILES: Tile[] = [
         description: "Cards on days over several weeks, with a backlog. Drag to plan; a bar per day shows the sum against a limit.",
         shapes: { rects: 27, lines: 0, groups: 4 },
     },
+    {
+        kind: "calendar",
+        title: "Calendar",
+        description: "Entries in a month, week, day or agenda, from a date range or date fields. Drag to move, pull the edge to resize.",
+        shapes: { rects: 13, lines: 0, groups: 5 },
+    },
 ];
 
 const noop = () => undefined;

@@ -7,7 +7,8 @@ import { calendarDateOf, formatDay, isEpochMs, pad, zonedAt } from "./day.js";
  * of dateRange startLocal, "YYYY-MM-DDTHH:mm" or "YYYY-MM-DDTHH:mm:ss". A moment comes in as a
  * Date, epoch milliseconds or ISO text with Z or an offset, and goes out as a Date. At a time
  * change the rules of RFC 5545 apply. A local time in the gap moves forward by the gap, a local
- * time that exists twice gives the first moment.
+ * time that exists twice gives the first moment. minutesOfDay reads the wall clock of a local time,
+ * a calendar view uses it to place an entry in the day.
  */
 
 /** A local time as "YYYY-MM-DDTHH:mm" or "YYYY-MM-DDTHH:mm:ss", without zone or offset. */
@@ -76,4 +77,13 @@ export function toLocal(instant: InstantInput, zone: string): LocalDateTime {
     const date = zonedAt(toEpochMs(instant), zone);
     const time = `${pad(date.hour, 2)}:${pad(date.minute, 2)}`;
     return `${formatDay(date)}T${date.second === 0 ? time : `${time}:${pad(date.second, 2)}`}`;
+}
+
+/**
+ * The wall clock minutes since the local midnight of a local time, seconds as a part of a minute
+ * (13:45:30 gives 825.5). No zone, so on a time change day 03:00 is still 180.
+ */
+export function minutesOfDay(local: LocalDateTime): number {
+    const time = parseLocal(local);
+    return time.hour * 60 + time.minute + time.second / 60;
 }

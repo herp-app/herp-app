@@ -1815,6 +1815,305 @@
                 ]
               }
             ]
+          },
+          {
+            "key": "calendar",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Calendar",
+            "nested": [
+              {
+                "key": "time",
+                "optional": false,
+                "fieldType": "block",
+                "label": "Time",
+                "description": "Where the time of an entry is. The calendar loads, draws and writes these fields",
+                "nested": [
+                  {
+                    "key": "range",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Date range field",
+                    "description": "One field with start, end, time zone and all day",
+                    "nested": [
+                      {
+                        "key": "field",
+                        "optional": false,
+                        "fieldType": "referenceMultiple",
+                        "label": "Field",
+                        "references": [
+                          "Field__dateRange"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "key": "fields",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Single fields",
+                    "description": "A start field, and an end field if the entity has one",
+                    "nested": [
+                      {
+                        "key": "start",
+                        "optional": false,
+                        "fieldType": "referenceMultiple",
+                        "label": "Start field",
+                        "references": [
+                          "Field__date",
+                          "Field__dateOnly"
+                        ]
+                      },
+                      {
+                        "key": "end",
+                        "optional": true,
+                        "fieldType": "referenceMultiple",
+                        "label": "End field",
+                        "description": "A dateOnly end is the last day. Without an end, or with an empty one, an entry has the default duration",
+                        "references": [
+                          "Field__date",
+                          "Field__dateOnly"
+                        ]
+                      },
+                      {
+                        "key": "defaultDuration",
+                        "optional": true,
+                        "fieldType": "number",
+                        "label": "Default duration",
+                        "description": "Minutes of an entry without an end. 60 when empty"
+                      },
+                      {
+                        "key": "allDay",
+                        "optional": true,
+                        "fieldType": "referenceMultiple",
+                        "label": "All-day field",
+                        "description": "True shows an entry of a date field as all day",
+                        "references": [
+                          "Field__boolean"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "title",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Title",
+                "description": "The text of an entry with pills. The label of the record when empty"
+              },
+              {
+                "key": "display",
+                "optional": true,
+                "fieldType": "reference",
+                "label": "Display",
+                "description": "The content of an entry in the week, the day and the agenda",
+                "references": [
+                  "Display"
+                ]
+              },
+              {
+                "key": "color",
+                "optional": true,
+                "fieldType": "block",
+                "label": "Colour",
+                "description": "The primary colour when empty",
+                "nested": [
+                  {
+                    "key": "token",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Fixed colour",
+                    "description": "An accent name of the theme, e.g. teal, or a colour value"
+                  },
+                  {
+                    "key": "field",
+                    "optional": false,
+                    "fieldType": "referenceMultiple",
+                    "label": "Colour of the item",
+                    "description": "Every entry takes the colour of its enumeration item",
+                    "references": [
+                      "Field__enumeration"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "background",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Background",
+                "description": "Records that match the filter lie as a band behind the other entries",
+                "nested": [
+                  {
+                    "key": "filter",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Filter",
+                    "description": "A JSON filter like the default filter"
+                  }
+                ]
+              },
+              {
+                "key": "editable",
+                "optional": true,
+                "fieldType": "boolean",
+                "label": "Editable",
+                "description": "Off shows the entries read only: no drag, no resize, no create"
+              },
+              {
+                "key": "createAction",
+                "optional": true,
+                "fieldType": "reference",
+                "label": "Create action",
+                "description": "A menu with a form. A free slot opens it with start and end filled in",
+                "references": [
+                  "Menu"
+                ]
+              },
+              {
+                "key": "editForm",
+                "optional": true,
+                "fieldType": "reference",
+                "label": "Form",
+                "description": "The form that edits an entry in the sidebar rail",
+                "references": [
+                  "Form"
+                ]
+              },
+              {
+                "key": "itemActions",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Actions",
+                "description": "Actions for each entry",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "reference",
+                    "label": "Action",
+                    "references": [
+                      "Menu"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "modes",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Modes",
+                "description": "The modes the switch offers. All when empty",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "enumeration",
+                    "label": "Mode",
+                    "description": "A mode of the calendar",
+                    "isList": false,
+                    "nested": [
+                      {
+                        "key": "items",
+                        "optional": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "defaultMode",
+                "optional": true,
+                "fieldType": "enumeration",
+                "label": "Default mode",
+                "description": "The mode it opens with. Week when empty",
+                "isList": false,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false
+                  }
+                ]
+              },
+              {
+                "key": "firstDayOfWeek",
+                "optional": true,
+                "fieldType": "number",
+                "label": "First day of the week",
+                "description": "1 is Monday and 7 is Sunday. Monday when empty"
+              },
+              {
+                "key": "slotMinutes",
+                "optional": true,
+                "fieldType": "number",
+                "label": "Grid lines",
+                "description": "Minutes between two lines: 15, 30 or 60. 30 when empty"
+              },
+              {
+                "key": "snapMinutes",
+                "optional": true,
+                "fieldType": "number",
+                "label": "Snap",
+                "description": "Minutes a drag snaps to: 5, 10, 15 or 30. 15 when empty"
+              },
+              {
+                "key": "dayStartHour",
+                "optional": true,
+                "fieldType": "number",
+                "label": "First visible hour",
+                "description": "The hour that is at the top when the calendar opens. 7 when empty"
+              },
+              {
+                "key": "dayEndHour",
+                "optional": true,
+                "fieldType": "number",
+                "label": "Last visible hour",
+                "description": "The hours up to this one fill the height when the calendar opens. 19 when empty"
+              },
+              {
+                "key": "hideWeekends",
+                "optional": true,
+                "fieldType": "boolean",
+                "label": "Hide weekends",
+                "description": "Hides Saturday and Sunday in the week and the month"
+              },
+              {
+                "key": "settings",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Block Settings",
+                "nested": [
+                  {
+                    "key": "disableFilter",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable filter bar"
+                  },
+                  {
+                    "key": "disableSorting",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable column sorting"
+                  },
+                  {
+                    "key": "disablePagination",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable pagination"
+                  },
+                  {
+                    "key": "disableBulkOperations",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable bulk operations"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },

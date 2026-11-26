@@ -52,6 +52,8 @@ describe("VIEW_TYPE_EDITORS", () => {
             ["cardList", ["Card & columns"]],
             ["listDetail", ["List & detail"]],
             ["planner", ["Planner"]],
+            // the calendar editor comes with stage F4
+            ["calendar", []],
         ]);
         for (const key of VIEW_TYPE_KEYS) {
             for (const section of VIEW_TYPE_EDITORS[key].sidebar) expect(typeof section.Editor).toBe("function");
@@ -63,6 +65,7 @@ describe("VIEW_TYPE_EDITORS", () => {
         ["cardList", { cardList: { columnsCount: 4, settings: {} } }],
         ["listDetail", { listDetail: { settings: {} } }],
         ["planner", { planner: { settings: {} } }],
+        ["calendar", { calendar: { settings: {} } }],
     ] as const)("starts a %s view with its start shape and stages no change", (key, viewType) => {
         const pushChange = vi.fn();
 

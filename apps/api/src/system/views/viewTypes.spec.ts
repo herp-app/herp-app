@@ -6,6 +6,7 @@ import { kanbanSchema } from "./types/ViewKanban.js";
 import { cardListSchema } from "./types/ViewCardList.js";
 import { listDetailSchema } from "./types/ViewListDetail.js";
 import { plannerSchema } from "./types/ViewPlanner.js";
+import { calendarSchema } from "./types/ViewCalendar.js";
 
 /**
  * @file Specs of the view type registry of the api. It holds the schema and the merge lists of
@@ -27,6 +28,7 @@ describe("view type registry", () => {
         expect(schemas.cardList).toBe(cardListSchema);
         expect(schemas.listDetail).toBe(listDetailSchema);
         expect(schemas.planner).toBe(plannerSchema);
+        expect(schemas.calendar).toBe(calendarSchema);
     });
 
     it("names the schema of a view type like its key", () => {

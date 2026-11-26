@@ -68,6 +68,10 @@ export const VIEW_TYPE_BEHAVIORS: Record<ViewTypeKey, IViewTypeBehavior> = {
         // The planner loads its window and backlog itself. It passes refetchOnUpdate to its own arrival.
         ownLoading: true,
     },
+    calendar: {
+        // The calendar loads its window (and its background entries) itself.
+        ownLoading: true,
+    },
 };
 
 const NO_BEHAVIOR: IViewTypeBehavior = {};

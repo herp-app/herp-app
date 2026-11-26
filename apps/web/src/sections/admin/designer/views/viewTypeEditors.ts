@@ -1,4 +1,4 @@
-import type { IEntity, IView, IViewCardList, IViewPlanner, IViewTypeConfigs, ViewTypeKey } from 'herp-types';
+import type { IEntity, IView, IViewCalendar, IViewCardList, IViewPlanner, IViewTypeConfigs, ViewTypeKey } from 'herp-types';
 import type { ComponentType } from 'react';
 import type { DesignerChange } from '../_shared/save/references';
 import { TableColumnsEditor } from './viewSidebar/TableColumnsEditor';
@@ -85,5 +85,12 @@ export const VIEW_TYPE_EDITORS: { [K in ViewTypeKey]: IViewTypeEditor<K> } = {
         // Cast through unknown because the fields are still empty.
         seed: () => ({ viewType: { planner: { settings: {} } as unknown as IViewPlanner } }),
         sidebar: [{ label: 'Planner', Editor: PlannerSidebar }],
+    },
+    calendar: {
+        // No fields of its own. The time, the display and the rest are picked in the sidebar.
+        // The time block is still empty, the calendar shows a hint until it is set.
+        seed: () => ({ viewType: { calendar: { settings: {} } as unknown as IViewCalendar } }),
+        // The calendar editor comes with stage F4.
+        sidebar: [],
     },
 };

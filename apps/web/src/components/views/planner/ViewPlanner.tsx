@@ -28,9 +28,9 @@ import { plannerFieldOf, plannerSetupOf } from "./plannerKeys";
 import { plannerDaysOf } from "./plannerDays";
 import { overflowDaysOf, plannerDateWindowOf } from "./plannerQuery";
 import { capacityLoadOf, daySums, fixedLimits, hiddenDayCountsOf, splitByDay } from "./plannerLayout";
-import { plannerLocale } from "./plannerFormat";
+import { browserLocale } from "../time/dayFormat";
 import { usePlannerStorage } from "./plannerStorage";
-import { usePlannerToday } from "./usePlannerToday";
+import { useToday } from "../time/useToday";
 import { usePlannerRecords } from "./usePlannerRecords";
 import { loadedRecordsOf, shownRecordsOf, useArrivalGate, usePlannerWrites } from "./usePlannerWrites";
 import { planDrop } from "./plannerDrop";
@@ -136,7 +136,7 @@ const NO_COUNTS: Record<Day, number> = {};
 
 function PlannerView({ view, planner, setup, cardDisplay, disableActions }: PlannerViewProps): ReactElement {
     const t = useT();
-    const locale = useMemo(() => plannerLocale(), []);
+    const locale = useMemo(() => browserLocale(), []);
     const { dateKey, rankKey, groupKey, pinKey } = setup.keys;
 
     // The day of a date field is the day in the tenant zone, so it waits for that zone. A dateOnly
@@ -144,7 +144,7 @@ function PlannerView({ view, planner, setup, cardDisplay, disableActions }: Plan
     const tenantZone = useTenantTimeZone();
     const displayZone = useDisplayTimeZone();
     const zone = setup.dateFieldType === "date" ? tenantZone : tenantZone ?? displayZone;
-    const today = usePlannerToday(zone);
+    const today = useToday(zone);
 
     const storage = usePlannerStorage(getHid(view._hid));
     const windowDays = useMemo(

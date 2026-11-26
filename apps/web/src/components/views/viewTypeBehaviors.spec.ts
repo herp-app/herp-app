@@ -33,10 +33,11 @@ describe("VIEW_TYPE_BEHAVIORS", () => {
         expect(reloading).toEqual(["listDetail"]);
     });
 
-    it("only the planner loads its records itself", () => {
+    it("only the planner and the calendar load their records themselves", () => {
         const ownLoading = VIEW_TYPE_KEYS.filter((key) => VIEW_TYPE_BEHAVIORS[key].ownLoading !== undefined);
-        expect(ownLoading).toEqual(["planner"]);
+        expect(ownLoading).toEqual(["planner", "calendar"]);
         expect(VIEW_TYPE_BEHAVIORS.planner.ownLoading).toBe(true);
+        expect(VIEW_TYPE_BEHAVIORS.calendar.ownLoading).toBe(true);
     });
 });
 

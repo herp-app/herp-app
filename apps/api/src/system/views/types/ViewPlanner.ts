@@ -1,16 +1,14 @@
 import type { IViewPlanner as IViewPlannerBase, Hid } from "herp-types";
 import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
-import type { IFieldReferenceMultiple } from "../../fields/fields/FieldReferenceMultiple.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import { PLANNER_MAX_WEEKS } from "herp-types";
 import { viewBlockSettingsField } from "./viewBlockSettings.js";
+import { VIEW_TYPE_BUNDLE, fieldOfTypes } from "./viewFieldReference.js";
 
 /**
  * @file The planner view type: records are dragged onto days, in a rank order inside the day,
  * with a sum per day against a limit for every capacity. A record without a day is in the backlog.
- * Field references keep their typed hid (Field__dateOnly.<hex>). A reference to the type "Field"
- * would rewrite it to Field.<hex>, so every field reference names the field types it takes. They
- * are all referenceMultiple, so a hid of another type is refused and never rewritten.
+ * Field references keep their typed hid (Field__dateOnly.<hex>), see viewFieldReference.ts.
  */
 
 /** A date field the planner can use for the day. */
@@ -45,24 +43,7 @@ export interface IViewPlanner extends OverrideKeys<IViewPlannerBase, {
     editForm?: Hid<"Form">;
 }> {}
 
-const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
-
-/**
- * A reference to a field of one of the given types, also of only one type. It stores one hid, like a
- * single reference. A single reference is not used: it rewrites a hid of another type to its own
- * type (Field__string.<hex> becomes Field__number.<hex>). This one refuses it.
- */
-function fieldOfTypes(name: string, label: string, fieldTypes: string[], options: { optional?: boolean; description?: string } = {}): IFieldReferenceMultiple {
-    return {
-        type: "field",
-        bundle: BUNDLE,
-        fieldType: "referenceMultiple",
-        name,
-        label,
-        ...options,
-        references: fieldTypes.map((fieldType) => ({ type: `Field__${fieldType}` })),
-    };
-}
+const BUNDLE = VIEW_TYPE_BUNDLE;
 
 const DATE_FIELD_TYPES = ["dateOnly", "date"];
 

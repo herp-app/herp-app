@@ -1,0 +1,19 @@
+/**
+ * @file Styles of the date navigation of a time view: one row of buttons, the range label and the
+ * date jump, wrapping on a narrow view.
+ */
+
+.navigator {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    align-items: center;
+}
+
+.rangeLabel {
+    padding: 0 var(--herp-space-1);
+}
+
+.jump {
+    width: 180px;
+}

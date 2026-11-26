@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-    millisUntilDayEnd,
     plannerDaysOf,
     plannerFirstDayOfWeekOf,
     plannerWeeksOf,
@@ -9,7 +8,8 @@ import {
 /**
  * @file Unit tests of the days a planner shows. They check the weeks and the first day of a week
  * with their defaults and limits, the window that always starts on a week start, hidden weekends,
- * the week separators, today and the past days, and the time until the next day in a zone. Days are
+ * the week separators, today and the past days. The time until the next day is tested with the shared
+ * day math (../time/viewDays.spec.ts). Days are
  * plain "YYYY-MM-DD" math, so the results are the same in every process zone. test:tz runs this
  * spec also in America/Los_Angeles and Pacific/Auckland.
  */
@@ -137,22 +137,5 @@ describe("plannerDaysOf", () => {
         expect(plannerDaysOf("2026-11-23", { weeks: 1 }, "2026-11-23").days).toHaveLength(7);
         expect(plannerDaysOf("2026-11-23", { weeks: 1 }, "2026-11-23").endDay).toBe("2026-11-30");
         expect(plannerDaysOf("2026-11-23", { weeks: 99 }, "2026-11-23").days).toHaveLength(52 * 7);
-    });
-});
-
-describe("millisUntilDayEnd", () => {
-    it("gives the time until the next day starts in the zone", () => {
-        // the next Berlin day starts at 23:00 UTC in winter
-        expect(millisUntilDayEnd("2026-11-24", "Europe/Berlin", Date.parse("2026-11-24T22:30:00Z"))).toBe(30 * 60 * 1000);
-        // the next Auckland day starts at 11:00 UTC (UTC+13 in summer)
-        expect(millisUntilDayEnd("2026-11-24", "Pacific/Auckland", Date.parse("2026-11-24T10:00:00Z"))).toBe(60 * 60 * 1000);
-    });
-
-    it("counts a day with 25 hours", () => {
-        expect(millisUntilDayEnd("2026-10-25", "Europe/Berlin", Date.parse("2026-10-24T22:00:00Z"))).toBe(25 * 60 * 60 * 1000);
-    });
-
-    it("gives 0 when the day is already over", () => {
-        expect(millisUntilDayEnd("2026-11-24", "Europe/Berlin", Date.parse("2026-11-25T08:00:00Z"))).toBe(0);
     });
 });

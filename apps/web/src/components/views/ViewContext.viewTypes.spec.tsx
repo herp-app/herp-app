@@ -8,8 +8,9 @@ import { Provider, createStore, useAtomValue } from "jotai";
 /**
  * @file Tests what the view provider does different for each view type: the sort a kanban starts
  * with, the runtime settings, the block settings that fix sort and limit, and the references a
- * table lets the list request populate. A planner loads its records itself: the provider sends no
- * list request for it and publishes the query it may send, without the paging of a list.
+ * table lets the list request populate. A planner and a calendar load their records themselves:
+ * the provider sends no list request for them and publishes the query they may send, without the
+ * paging of a list.
  */
 
 // Local-only providers and live updates: the server sync and sockets are not under test.
@@ -147,10 +148,10 @@ describe("ViewProvider by view type", () => {
         });
     });
 
-    describe("planner", () => {
+    describe.each(["planner", "calendar"])("%s", (key) => {
         it("sends no list request and publishes the query without paging, with the sort of the view", async () => {
             localStorage.setItem("views", JSON.stringify({ [VIEW_HID]: { query: { limit: 99, skip: 50, q: "epson" } } }));
-            const requests = renderProvider(viewConfig({ planner: { settings: {} } }, { defaultSort: '{"createdAt":-1}', defaultFilter: '{"_hid":"","fields":{"title":{"$eq":"a"}}}' }));
+            const requests = renderProvider(viewConfig({ [key]: { settings: {} } }, { defaultSort: '{"createdAt":-1}', defaultFilter: '{"_hid":"","fields":{"title":{"$eq":"a"}}}' }));
             await waitFor(() => expect(JSON.parse(screen.getByTestId("sendable").textContent ?? "{}").query).toBeDefined());
             expect(JSON.parse(screen.getByTestId("sendable").textContent ?? "{}")).toEqual({
                 query: { q: "epson", sort: { createdAt: -1 }, filter: { _hid: "", fields: { title: { $eq: "a" } } } },

@@ -3,6 +3,7 @@ import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { cx } from "../../utils/cx";
 import { Icon } from "../Icon/Icon";
 import { ListItemIcon } from "../List/List";
+import segmentedStyles from "../Segmented/Segmented.module.css";
 import { Tooltip, type TooltipPlacement } from "../Tooltip/Tooltip";
 import styles from "./Menu.module.css";
 
@@ -19,7 +20,7 @@ import styles from "./Menu.module.css";
  * track at its end shows the state, and the menu stays open (a departure from MUI, see PROTOCOL.md).
  * MenuSegmentedItem is a choice of a few options in one row (Base UI RadioGroup / RadioItem, role
  * menuitemradio): an optional icon and a label, then the options as icon segments; the menu stays
- * open (see PROTOCOL.md). MenuGroup puts items under a small heading (Base UI Group / GroupLabel), the
+ * open (see PROTOCOL.md); its strip shares the look of ToggleGroup (Segmented.module.css). MenuGroup puts items under a small heading (Base UI Group / GroupLabel), the
  * counterpart of a ListSubheader in an MUI menu; the heading names the group.
  */
 
@@ -260,7 +261,7 @@ function MenuSegmentedItemInner<V extends string>(props: MenuSegmentedItemProps<
             {icon && <ListItemIcon><Icon name={icon} size="md" /></ListItemIcon>}
             <span id={labelId} className={styles.segmentedLabel}>{label}</span>
             <BaseMenu.RadioGroup
-                className={styles.segmented}
+                className={segmentedStyles.strip}
                 aria-labelledby={labelId}
                 value={value}
                 onValueChange={(next: V) => onValueChange(next)}
@@ -268,7 +269,7 @@ function MenuSegmentedItemInner<V extends string>(props: MenuSegmentedItemProps<
             >
                 {options.map((option) => (
                     <Tooltip key={option.value} title={option.label}>
-                        <BaseMenu.RadioItem value={option.value} label={option.label} aria-label={option.label} className={styles.segment}>
+                        <BaseMenu.RadioItem value={option.value} label={option.label} aria-label={option.label} className={cx(segmentedStyles.segment, styles.segment)}>
                             <Icon name={option.icon} size="md" />
                         </BaseMenu.RadioItem>
                     </Tooltip>

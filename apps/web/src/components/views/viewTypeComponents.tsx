@@ -7,6 +7,7 @@ import ViewTable from "./table/ViewTable";
 import ViewCardList from "./cardList/ViewCardList";
 import ViewListDetail from "./listDetail/ViewListDetail";
 import ViewPlanner from "./planner/ViewPlanner";
+import ViewCalendar from "./calendar/ViewCalendar";
 
 /**
  * @file The component of every view type. View.tsx picks the component from here.
@@ -33,6 +34,7 @@ export function viewTypeComponentOf(key: ViewTypeKey): ComponentType<ViewCompone
         cardList: ViewCardList,
         listDetail: ViewListDetail,
         planner: ViewPlanner,
+        calendar: ViewCalendar,
     };
     return components[key];
 }

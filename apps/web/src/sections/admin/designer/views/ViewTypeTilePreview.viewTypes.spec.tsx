@@ -61,6 +61,14 @@ const DRAWINGS: Record<Kind, Drawing> = {
         xs: [4, 8, 11, 42, 45, 70, 73, 98, 101, 126, 129],
         ys: [4, 10, 14, 16, 22, 32, 38, 48, 54, 70],
     },
+    // A header row, then five day columns with entries at different times.
+    calendar: {
+        rects: 13,
+        lines: 0,
+        groups: 5,
+        xs: [4, 8, 11, 37, 40, 66, 69, 95, 98, 124, 127],
+        ys: [4, 8, 20, 24, 28, 36, 44, 52, 60],
+    },
 };
 
 const KINDS = Object.keys(DRAWINGS) as Kind[];

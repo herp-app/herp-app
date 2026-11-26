@@ -1,10 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { toInstant, toLocal, toEpochMs } from "./convert.js";
+import { minutesOfDay, toInstant, toLocal, toEpochMs } from "./convert.js";
 
 /**
  * @file Specs of the conversion between local time in a zone and a moment (instant). They pin the
- * rules for the two time changes (RFC 5545) and the strict input formats.
+ * rules for the two time changes (RFC 5545) and the strict input formats. minutesOfDay reads only
+ * the wall clock of a local time.
  */
 
 const iso = (value: Date): string => value.toISOString();
@@ -199,5 +200,33 @@ describe("toLocal with milliseconds", () => {
 
     it("gives the form without seconds when the second is zero and only milliseconds are left", () => {
         assert.equal(toLocal(Date.UTC(2026, 6, 1, 7, 0, 0, 500), "Europe/Berlin"), "2026-07-01T09:00");
+    });
+});
+
+describe("minutesOfDay", () => {
+
+    it("gives the wall clock minutes since local midnight", () => {
+        assert.equal(minutesOfDay("2026-11-24T00:00"), 0);
+        assert.equal(minutesOfDay("2026-11-24T09:00"), 540);
+        assert.equal(minutesOfDay("2026-11-24T13:45"), 825);
+        assert.equal(minutesOfDay("2026-11-24T23:59"), 1439);
+    });
+
+    it("counts the seconds as a part of a minute", () => {
+        assert.equal(minutesOfDay("2026-11-24T13:45:30"), 825.5);
+        assert.equal(minutesOfDay("2026-11-24T13:45:00"), 825);
+        assert.equal(minutesOfDay("2026-11-24T23:59:59"), 1439 + 59 / 60);
+    });
+
+    it("reads the wall clock only, a time change day is a normal day", () => {
+        // in Berlin 03:00 on 29.03. is only two hours after midnight, but the wall clock says 180
+        assert.equal(minutesOfDay("2026-03-29T03:00"), 180);
+        assert.equal(minutesOfDay("2026-10-25T02:30"), 150);
+    });
+
+    it("throws on a bad local time", () => {
+        for (const local of ["2026-11-24", "2026-11-24T9:00", "2026-11-24T24:00", "2026-11-24T09:60", "2026-02-30T09:00", "2026-11-24T09:00Z", ""]) {
+            assert.throws(() => minutesOfDay(local), /invalid local time/, local);
+        }
     });
 });
