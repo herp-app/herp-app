@@ -198,7 +198,7 @@ function RootPanel({
                         variant={kind ? 'filled' : 'outlined'}
                     />
                     <Button size="small" onClick={onChangeViewType}>
-                        <T>Change…</T>
+                        <T>Change</T>
                     </Button>
                 </Box>
             </Box>
