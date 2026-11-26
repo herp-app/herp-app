@@ -15,7 +15,12 @@ import { Provider, createStore } from "jotai";
  * the row listener, and only once. A view that waits for a context value sends nothing, also when
  * it loses the value after its first load. A create in such a wait is not lost: the view loads
  * again when the value comes back.
- * The socket is a fake, but the real useSystemEvents matches the source and the action.
+ * The last block tests more rules. A list + detail view loads twice on an update of a row it
+ * shows. A create during the first wait gives no second load. A stalled view forgets its rows. A
+ * view without a path and an event of another bundle load nothing. A view type that loads its
+ * records itself gets no list load from the provider.
+ * The socket is a fake, but the real useSystemEvents matches the source and the action. The wait
+ * bounds come from useEntityArrival, the provider does not export them.
  */
 
 // The fake socket: every "log" listener of the /events namespace gets the events the test emits.
@@ -50,7 +55,9 @@ vi.mock("../translation/Translation", async () => {
 const { DataContextProvider, useDataContextClear, useDataContextSet } = await import("../../app/dataContext/DataContext");
 const { CONTEXT_WAIT_GRACE_MS } = await import("../../app/dataContext/useContextRequestGate");
 const { SystemLogMessagesProvider } = await import("../systemLogMessages/SystemLogMessagesContext");
-const { ViewProvider, arrivalRefetchDelay, ARRIVAL_REFETCH_MIN_MS, ARRIVAL_REFETCH_MAX_MS } = await import("./ViewContext");
+const { ViewProvider } = await import("./ViewContext");
+const { arrivalRefetchDelay, ARRIVAL_REFETCH_MIN_MS, ARRIVAL_REFETCH_MAX_MS } = await import("./useEntityArrival");
+const { VIEW_TYPE_BEHAVIORS } = await import("./viewTypeBehaviors");
 const { default: View } = await import("./View");
 
 // The bounds the user agreed to. They are kept here too, so a wrong export does not move the tests with it.
@@ -103,8 +110,8 @@ function CurrentUser({ hid }: { hid?: string }) {
 }
 
 /** Renders the view. With `user` the root data context publishes a current user, and
- *  `setUser` changes or clears it later. */
-function renderView(client: QueryClient, view: IView, user?: string, placementFilter?: string) {
+ *  `setUser` changes or clears it later. An empty `requestPath` renders the view without a path. */
+function renderView(client: QueryClient, view: IView, user?: string, placementFilter?: string, requestPath = REQUEST_PATH) {
     const store = createStore();
     const publishesUser = user !== undefined;
     const tree = (userHid?: string) => (
@@ -113,7 +120,7 @@ function renderView(client: QueryClient, view: IView, user?: string, placementFi
                 <SystemLogMessagesProvider>
                     <DataContextProvider contextName="root">
                         {publishesUser && <CurrentUser hid={userHid} />}
-                        <ViewProvider configuration={view} requestPath={REQUEST_PATH} {...(placementFilter ? { baseFilter: placementFilter } : {})}>
+                        <ViewProvider configuration={view} {...(requestPath ? { requestPath } : {})} {...(placementFilter ? { baseFilter: placementFilter } : {})}>
                             <View view={view} disableActions={true} />
                         </ViewProvider>
                     </DataContextProvider>
@@ -494,5 +501,94 @@ describe("ViewProvider arrival refetch", () => {
         unmount();
         await advance(MAX_MS);
         expect(requests).toHaveLength(1);
+    });
+});
+
+describe("ViewProvider arrival refetch, more rules", () => {
+    it("a list + detail view loads again at once and again after the wait on an update of a record it shows", async () => {
+        const { client, requests } = serve([hidOf(2)]);
+        renderView(client, viewConfig("View.65f000000000000000000070", "listDetail"));
+        await firstLoad(requests);
+
+        useFakeClock();
+        emit(contentEvent("update", hidOf(2)));
+        await advance(0);
+        expect(requests).toHaveLength(2);
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(3);
+    });
+
+    it("a create during the first wait for a context value gives only the first load", async () => {
+        const { client, requests } = serve();
+        // An empty user hid publishes no current user yet.
+        const { setUser } = renderView(client, viewConfig("View.65f000000000000000000071", "table", USER_FILTER), "");
+        await settle(100);
+        expect(requests).toEqual([]);
+
+        useFakeClock();
+        emit(contentEvent("create", hidOf(1)));
+        await advance(200);
+        setUser(USER);
+        await advance(0);
+        expect(requests).toHaveLength(1);
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(1);
+    });
+
+    it("a view that lost its context value does not load again when a row it showed changes", async () => {
+        const { client, requests } = serve([hidOf(9)]);
+        const { setUser } = renderView(client, viewConfig("View.65f000000000000000000072", "table", USER_FILTER), USER);
+        await firstLoad(requests);
+
+        // The wait stalls, so the view shows no rows now.
+        useFakeClock();
+        setUser(undefined);
+        await advance(CONTEXT_WAIT_GRACE_MS);
+        emit(contentEvent("update", hidOf(9)), contentEvent("delete", hidOf(9)));
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(1);
+    });
+
+    it("a view without a request path loads nothing on a content event", async () => {
+        const { client, requests } = serve();
+        renderView(client, viewConfig("View.65f000000000000000000073", "table"), undefined, undefined, "");
+        await settle(100);
+        expect(requests).toEqual([]);
+
+        // Such a view listens to an empty bundle. This event fits it anyway.
+        useFakeClock();
+        emit({ ...contentEvent("create", hidOf(1)), source: ["content", "", "", hidOf(1)] } as IEventLog);
+        await advance(MAX_MS);
+        expect(requests).toEqual([]);
+    });
+
+    it("a create of the same entity in another bundle does not load the list again", async () => {
+        const { client, requests } = serve();
+        renderView(client, viewConfig("View.65f000000000000000000074", "table"));
+        await firstLoad(requests);
+
+        useFakeClock();
+        emit({ ...contentEvent("create", hidOf(1)), source: ["content", "otherShop", "orders", hidOf(1)] } as IEventLog);
+        await advance(MAX_MS);
+        expect(requests).toHaveLength(1);
+    });
+
+    it("a view type that loads its records itself gets no list load from the provider on a content event", async () => {
+        // The table entry stands in for a planner or a calendar. They listen to their records themselves.
+        const tableBehavior = VIEW_TYPE_BEHAVIORS.table;
+        VIEW_TYPE_BEHAVIORS.table = { ...tableBehavior, ownLoading: true };
+        try {
+            const { client, requests } = serve([hidOf(2)]);
+            renderView(client, viewConfig("View.65f000000000000000000075", "table", OPEN_FILTER));
+            await settle(100);
+            expect(requests).toEqual([]);
+
+            useFakeClock();
+            emit(contentEvent("create", hidOf(1)), contentEvent("update", hidOf(3)), contentEvent("delete", hidOf(4)));
+            await advance(MAX_MS);
+            expect(requests).toEqual([]);
+        } finally {
+            VIEW_TYPE_BEHAVIORS.table = tableBehavior;
+        }
     });
 });

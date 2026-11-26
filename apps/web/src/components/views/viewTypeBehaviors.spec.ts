@@ -5,8 +5,10 @@ import { VIEW_TYPE_BEHAVIORS, viewBlockSettingsOf, viewTypeBehaviorOf } from "./
 
 /**
  * @file Tests the runtime registry of the view types: the query and settings a view type starts
- * with, the references it lets the list populate, if it loads again on an update, and where the
- * block settings of a view are read from.
+ * with, the references it lets the list populate, if it loads again on an update, if it loads its
+ * records itself, and where the block settings of a view are read from. Kanban and table find the
+ * key of a field by its name. On two fields with the same name the kanban takes the last key and the
+ * table the first one.
  */
 
 const entity = {
@@ -29,6 +31,11 @@ describe("VIEW_TYPE_BEHAVIORS", () => {
         const reloading = VIEW_TYPE_KEYS.filter((key) => VIEW_TYPE_BEHAVIORS[key].refetchOnUpdate === true);
         expect(reloading).toEqual(["listDetail"]);
     });
+
+    it("no view type of today loads its records itself", () => {
+        const ownLoading = VIEW_TYPE_KEYS.filter((key) => VIEW_TYPE_BEHAVIORS[key].ownLoading !== undefined);
+        expect(ownLoading).toEqual([]);
+    });
 });
 
 describe("viewTypeBehaviorOf", () => {
@@ -48,6 +55,17 @@ describe("viewTypeBehaviorOf", () => {
         expect(viewTypeBehaviorOf(kanban).defaultQuery?.(kanban)).toEqual({ sort: { position: -1 } });
     });
 
+    it("a kanban sorts by the name of its weight field when the entity does not know it", () => {
+        const kanban = viewWith({ kanban: { weight: { name: "unknownWeight", fieldType: "number" } } });
+        expect(viewTypeBehaviorOf(kanban).defaultQuery?.(kanban)).toEqual({ sort: { unknownWeight: -1 } });
+    });
+
+    it("a kanban takes the last key when two fields of the entity have the weight name", () => {
+        const twice = { fields: { first: { name: "dup", fieldType: "number" }, second: { name: "dup", fieldType: "number" } } };
+        const kanban = { entity: twice, viewType: { kanban: { weight: { name: "dup", fieldType: "number" } } } } as unknown as IView;
+        expect(viewTypeBehaviorOf(kanban).defaultQuery?.(kanban)).toEqual({ sort: { second: -1 } });
+    });
+
     it("a kanban without a weight field starts without a sort", () => {
         const kanban = viewWith({ kanban: {} });
         expect(viewTypeBehaviorOf(kanban).defaultQuery?.(kanban)).toEqual({});
@@ -65,9 +83,35 @@ describe("viewTypeBehaviorOf", () => {
         expect(viewTypeBehaviorOf(table).populate?.(table)).toEqual(["customer"]);
     });
 
+    it("a table does not populate a column that is no reference", () => {
+        const table = viewWith({ table: { columns: [{ field: entity.fields.position }, { field: entity.fields.customer }] } });
+        expect(viewTypeBehaviorOf(table).populate?.(table)).toEqual(["customer"]);
+    });
+
     it("a table uses the name of the field when the entity does not know it", () => {
         const table = viewWith({ table: { columns: [{ field: { name: "unknownRef", fieldType: "reference" } }] } });
         expect(viewTypeBehaviorOf(table).populate?.(table)).toEqual(["unknownRef"]);
+    });
+
+    it("a table uses the names of the fields when the view has no entity or the entity has no fields", () => {
+        const table = { table: { columns: [{ field: entity.fields.customer }] } };
+        const withoutEntity = { viewType: table } as unknown as IView;
+        const withoutFields = { entity: {}, viewType: table } as unknown as IView;
+        expect(viewTypeBehaviorOf(withoutEntity).populate?.(withoutEntity)).toEqual(["orderCustomer"]);
+        expect(viewTypeBehaviorOf(withoutFields).populate?.(withoutFields)).toEqual(["orderCustomer"]);
+    });
+
+    it("a table takes the first key when two fields of the entity have the same name, and keeps the column order", () => {
+        const twice = {
+            fields: {
+                first: { name: "dup", fieldType: "reference" },
+                second: { name: "dup", fieldType: "reference" },
+                customer: { name: "orderCustomer", fieldType: "reference" },
+            },
+        };
+        const columns = [{ field: { name: "orderCustomer", fieldType: "reference" } }, { field: { name: "dup", fieldType: "reference" } }];
+        const table = { entity: twice, viewType: { table: { columns } } } as unknown as IView;
+        expect(viewTypeBehaviorOf(table).populate?.(table)).toEqual(["customer", "first"]);
     });
 
     it("a table without a reference column asks for no populate", () => {

@@ -1,6 +1,6 @@
 import type { IFilter, IQuery, IValues, IView, IViewState, ISavedViewFilter, ISelectionOptions, ISelectionState, ViewLocalSave } from 'herp-types';
-import { hasExpressions } from 'herp-expressions';
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import type { IContextRequestGate } from '../../app/dataContext/useContextRequestGate';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { ScopeProvider } from 'jotai-scope';
 import * as _ from "lodash";
@@ -8,10 +8,9 @@ import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
 import { viewBlockSettingsOf, viewTypeBehaviorOf } from './viewTypeBehaviors';
 import { isOfType, getHid } from '../../utils/helper';
-import useSystemEvents from '../../utils/socket/useSystemEvents';
-import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
-import useContextRequestGate, { type IContextRequestGate } from '../../app/dataContext/useContextRequestGate';
-import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
+import useMergedViewFilter from './useMergedViewFilter';
+import useEntityArrival from './useEntityArrival';
+import { hasFilterConditions } from './viewQueryHelpers';
 
 /**
  * @file State of a rendered view: data, query, settings, selection and open-record atoms, their
@@ -25,34 +24,17 @@ import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
  * `refetchOnUpdate` loads again after the wait as well. A view that waits for a context value at
  * that time loads nothing. What is different for a view type comes from the registry in
  * viewTypeBehaviors.ts.
+ * The provider merges the filters with useMergedViewFilter and listens to the content events with
+ * useEntityArrival. A view type with `ownLoading` (planner, calendar) loads its records itself.
+ * For it the provider sends no list request and never shows loading, but it still resolves the
+ * filters and publishes them. Such a view type reads the query of its main entity from
+ * `viewSendableQueryAtom`, so it does not resolve the same filter a second time. This is also the
+ * only place where it gets the filter of the placement. The query holds the filter, q, sort and
+ * populate, but no paging. A calendar with one source adds the filter of its source under `$and`,
+ * see useMergedViewFilter.
  */
 
 const localStorageKey = "views";
-
-/** Whether a serialized filter holds at least one condition. Text that is no filter holds none. */
-export function hasFilterConditions(serialized: string | undefined): boolean {
-    if (!serialized) return false;
-    try {
-        const filter = JSON.parse(serialized) as IFilter | undefined;
-        return !!filter && typeof filter === "object" && Object.keys(filter.fields ?? {}).length > 0;
-    } catch {
-        return false;
-    }
-}
-
-/** Shortest wait before a view loads again after a record of its entity arrived or went away.
- *  Keep it at least the staleTime of useContent (see the arrival refetch in ViewProviderInner). */
-export const ARRIVAL_REFETCH_MIN_MS = 1000;
-/** Longest wait before a view loads again after a record of its entity arrived or went away. */
-export const ARRIVAL_REFETCH_MAX_MS = 3000;
-
-/** How long a view waits before it loads again after a record of its entity arrived or went away, in whole
- *  milliseconds from ARRIVAL_REFETCH_MIN_MS to ARRIVAL_REFETCH_MAX_MS. It is random, so the open
- *  views of many clients do not ask the core at the same moment. `random` gives a number from 0
- *  to 1, like Math.random. */
-export function arrivalRefetchDelay(random: () => number = Math.random): number {
-    return Math.round(ARRIVAL_REFETCH_MIN_MS + random() * (ARRIVAL_REFETCH_MAX_MS - ARRIVAL_REFETCH_MIN_MS));
-}
 
 // --- State Atoms (scoped per ViewProvider via ScopeProvider) ---
 
@@ -96,6 +78,35 @@ viewRequestPathAtom.debugLabel = 'View:requestPath';
  *  asks the server for exactly the records the list shows. */
 export const viewEffectiveQueryAtom = atom<IQuery>({});
 viewEffectiveQueryAtom.debugLabel = 'View:effectiveQuery';
+
+/** The keys of the list query a view type that loads its records itself may use. */
+const OWN_LOADING_QUERY_KEYS = ["filter", "q", "sort", "populate"] as const;
+
+/** The query of the main entity for a view type that loads its records itself. */
+export type IViewOwnLoadingQuery = Pick<IQuery, typeof OWN_LOADING_QUERY_KEYS[number]>;
+
+/** What a view type that loads its records itself reads for its main entity. */
+export interface IViewSendableQuery {
+    /**
+     * The last query the view could send. It holds the merged and resolved filter (the view filter,
+     * the filter of the placement and the filter of the user), the search text `q`, the sort and the
+     * populate of the view type. It never holds the paging of the list (skip, limit), because the
+     * view type loads in its own chunks or pages. Undefined until the first one and while the view
+     * has no request path. While `blocked` it stays the last one, so it never holds a placeholder.
+     */
+    query?: IViewOwnLoadingQuery;
+    /** The filter waits for a context value. Send no new request now. */
+    blocked: boolean;
+    /** The wait is longer than its grace period. Show no records, the view shows the hint. */
+    stalled: boolean;
+}
+
+/** The sendable query for a view type with `ownLoading` (planner, calendar). The provider resolves
+ *  the filters once and publishes the result here. A planner or a calendar uses it for its main
+ *  entity, and calls useMergedViewFilter only for its other filters (a calendar source, the
+ *  capacity limits). Other view types do not get it, their list request is in viewEffectiveQueryAtom. */
+export const viewSendableQueryAtom = atom<IViewSendableQuery>({ blocked: false, stalled: false });
+viewSendableQueryAtom.debugLabel = 'View:sendableQuery';
 
 export const viewSettingsAtom = atom<IViewState["settings"]>({});
 viewSettingsAtom.debugLabel = 'View:settings';
@@ -246,9 +257,11 @@ export const setViewQueryAtom = atom(null, (get, set, queryPatch: Partial<IQuery
             set(viewSelectedAtom, []);
         }
         set(viewQueryAtom, newQuery);
-        set(viewDataFetchingAtom, true);
-
         const config = get(viewConfigAtom);
+        // A view type that loads its records itself gets no list data from here, and only list data
+        // would end the loading again.
+        if (!viewTypeBehaviorOf(config).ownLoading) set(viewDataFetchingAtom, true);
+
         const settings = get(viewSettingsAtom);
         persistViewToLocalStorage(getHid(config._hid), newQuery, settings);
     }
@@ -394,7 +407,7 @@ viewContextWaitAtom.debugLabel = 'View:contextWait';
 
 const scopedAtoms = [
     viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom, viewOpenRecordAtom,
-    viewSelectionAtom, viewSelectionApplyAtom, viewRequestPathAtom, viewEffectiveQueryAtom,
+    viewSelectionAtom, viewSelectionApplyAtom, viewRequestPathAtom, viewEffectiveQueryAtom, viewSendableQueryAtom,
     viewSettingsAtom, viewConfigAtom, viewUserFiltersAtom, activeFilterLabelAtom,
     setViewDataAtom, setViewDataItemAtom, kanbanSetIndexAtom,
     setViewQueryAtom, selectViewItemAtom, applyViewSelectionAtom, setViewSelectionAtom, clearViewSelectionAtom,
@@ -448,6 +461,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const setSelectionApply = useSetAtom(viewSelectionApplyAtom);
     const setRequestPath = useSetAtom(viewRequestPathAtom);
     const setEffectiveQuery = useSetAtom(viewEffectiveQueryAtom);
+    const setSendableQuery = useSetAtom(viewSendableQueryAtom);
     const setSettings = useSetAtom(viewSettingsAtom);
     const setUserFilters = useSetAtom(viewUserFiltersAtom);
     const setActiveFilterLabel = useSetAtom(activeFilterLabelAtom);
@@ -559,59 +573,18 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const liveQuery = useAtomValue(viewQueryAtom);
 
     // Always-appended base filter: the view's own `defaultFilter` + the
-    // placement's `baseFilter`. Both may carry herp-expressions in their values
-    // (e.g. `{{context(contentId:/contentId)}}`), resolved here against the
-    // surrounding data context. Merged into the fetch query but kept out of
+    // placement's `baseFilter`. Merged into the fetch query but kept out of
     // `viewQueryAtom` so it stays invisible in the filter bar and non-clearable.
-    // The user's live filter may itself carry herp-expressions — when a
-    // predefined / saved filter like `createdBy $eq {{context(currentUser…)}}`
-    // is applied it's stored raw in `viewQueryAtom` (so it stays dynamic and
-    // visible in the bar) and resolved here at fetch time, alongside the base.
-    const liveFilterHasExpr = useMemo(
-        () => !!liveQuery.filter && hasExpressions(JSON.stringify(liveQuery.filter)),
-        [liveQuery.filter],
-    );
-
-    const baseFilterResolveInput = useMemo<IValues | undefined>(() => {
-        const parse = (s?: string): IFilter | undefined => {
-            if (!s) return undefined;
-            try { return JSON.parse(s) as IFilter; } catch { return undefined; }
-        };
-        const view = parse((configuration as IView).defaultFilter);
-        const placement = parse(placementFilter);
-        const live = liveFilterHasExpr ? (liveQuery.filter as IFilter) : undefined;
-        if (!view && !placement && !live) return undefined;
-        return {
-            _hid: "",
-            ...(view ? { view } : {}),
-            ...(placement ? { placement } : {}),
-            ...(live ? { live } : {}),
-        } as unknown as IValues;
-    }, [configuration, placementFilter, liveFilterHasExpr, liveQuery.filter]);
-
-    const { resolved: resolvedBase, error: resolveError, unresolved, errorExpressions } = useDataContextResolver(baseFilterResolveInput);
-
-    // Fail-closed: a filter expression without a value (its leaf holds the pill's
-    // "Could not resolve …" placeholder, or an `error:` pill threw) blocks the
-    // request — sending the placeholder is invalid, dropping the condition would
-    // widen the list. Mostly a short wait (currentUser / contentId are published
-    // right after mount); a wait that stalls shows a hint instead of the list.
-    // Static data (no request path) sends nothing, so it never waits.
-    const contextGate = useContextRequestGate(
-        requestPath ? { unresolved, error: resolveError, errorExpressions, unavailable: !!baseFilterResolveInput && !resolvedBase } : {},
-        { diagnostic: `View ${getHid(configuration._hid)}` },
-    );
-
-    const baseFilter = useMemo<IFilter | undefined>(() => {
-        if (!resolvedBase) return undefined;
-        // Drop conditions whose values are empty (a pill with an explicitly
-        // empty fallback) so we never send an invalid empty reference like
-        // `{$in: [""]}`. A pill without a value blocks the request instead.
-        return dropEmptyFilterValues(mergeFilters(
-            resolvedBase.view as IFilter | undefined,
-            resolvedBase.placement as IFilter | undefined,
-        ));
-    }, [resolvedBase]);
+    // The hook resolves the expressions of both and of the user's live filter.
+    // Its gate blocks the request while a context value is missing.
+    const viewFilter = (configuration as IView).defaultFilter;
+    const { baseFilter, filter, gate: contextGate, ready: filterReady } = useMergedViewFilter({
+        viewFilter,
+        placementFilter,
+        liveFilter: liveQuery.filter,
+        requestPath,
+        diagnostic: `View ${getHid(configuration._hid)}`,
+    });
 
     // Published for the filter bar: a base filter pinning a source record
     // switches the runtime-attribute filter offer from aggregate to scoped.
@@ -619,15 +592,6 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     useEffect(() => {
         if (!contextGate.blocked) setResolvedBaseFilter(baseFilter);
     }, [baseFilter, contextGate.blocked, setResolvedBaseFilter]);
-
-    // The live filter, with any expressions resolved (pass-through when it
-    // has none). ALWAYS drop empty values — a half-built condition in the
-    // filter form (e.g. an `$in` picker whose next entry isn't chosen yet)
-    // emits while incomplete, and the backend rejects `""` as a reference.
-    const resolvedLiveFilter = useMemo<IFilter | undefined>(() => {
-        if (!liveFilterHasExpr) return dropEmptyFilterValues(liveQuery.filter);
-        return dropEmptyFilterValues(resolvedBase?.live as IFilter | undefined);
-    }, [liveFilterHasExpr, liveQuery.filter, resolvedBase]);
 
     // A view type can let the list request populate references, e.g. the reference
     // columns of a table (50 rows × 3 reference columns were 150 requests).
@@ -637,10 +601,10 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         [configuration],
     );
 
-    const effectiveQuery = useMemo<IQuery>(() => {
-        const filter = mergeFilters(baseFilter, resolvedLiveFilter);
-        return { ...liveQuery, filter: filter ?? undefined, ...(columnPopulate ? { populate: columnPopulate } : {}) };
-    }, [liveQuery, baseFilter, resolvedLiveFilter, columnPopulate]);
+    const effectiveQuery = useMemo<IQuery>(
+        () => ({ ...liveQuery, filter: filter ?? undefined, ...(columnPopulate ? { populate: columnPopulate } : {}) }),
+        [liveQuery, filter, columnPopulate],
+    );
 
     // While blocked, the view keeps its last sendable query: the rows it shows,
     // "select all matching" and refetches stay on that query, and nothing with a
@@ -662,10 +626,28 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         setSelectionApply(() => onSelectionApply);
     }, [onSelectionApply, setSelectionApply]);
 
+    // A view type with `ownLoading` loads its records itself. The provider then has no list path.
+    // So it sends no list request and does not listen to the content events for a list.
+    const ownLoading = !!viewTypeBehavior.ownLoading;
+    const listPath = ownLoading ? undefined : requestPath;
+
+    // Such a view type reads the query it may send from here and does not resolve the filter again.
+    // The hook is ready only after a render with a request path and an open gate. The last sendable
+    // query was kept in that render, too, so it never holds a placeholder. Only the keys the view
+    // type may use go out, so it can not send the limit or an old skip of the list.
+    const sendableQuery = useMemo<IViewOwnLoadingQuery | undefined>(
+        () => (filterReady && requestQuery ? _.pick(requestQuery, OWN_LOADING_QUERY_KEYS) : undefined),
+        [filterReady, requestQuery],
+    );
+    useLayoutEffect(() => {
+        if (!ownLoading) return;
+        setSendableQuery({ query: sendableQuery, blocked: contextGate.blocked, stalled: contextGate.stalled });
+    }, [ownLoading, sendableQuery, contextGate.blocked, contextGate.stalled, setSendableQuery]);
+
     const {data, isInitialLoading, refetch} = useContent(
-        requestPath && requestQuery ? "/" + requestPath : undefined,
+        listPath && requestQuery ? "/" + listPath : undefined,
         requestQuery,
-        { enabled: !!requestPath && !!requestQuery && !contextGate.blocked },
+        { enabled: !!listPath && !!requestQuery && !contextGate.blocked },
     );
 
     // Hydrate the scoped data atom from react-query's result — the cached
@@ -691,61 +673,30 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // and false for a DISABLED query (static `data` prop, no request path),
     // where plain `isLoading` would report loading forever.
     // A first load that waits for a context value looks like loading, too.
-    const awaitingFirstQuery = contextGate.blocked && !contextGate.stalled && !requestQuery;
+    // A view type that loads its records itself never looks like loading here.
+    const awaitingFirstQuery = !ownLoading && contextGate.blocked && !contextGate.stalled && !requestQuery;
     useLayoutEffect(() => {
         setFetching(isInitialLoading || awaitingFirstQuery);
     }, [isInitialLoading, awaitingFirstQuery, setFetching]);
 
-    // An update or a delete of a row the view shows loads the list again at once.
-    const showsRow = (hid: unknown): boolean => typeof hid === "string" && loadedIds.current.includes(hid);
-    useSystemEvents(["content"], ["update", "delete"], (updateEvent) => {
-        if (showsRow(updateEvent.payload?.content)) {
-            refetch();
-        }
-    });
-
     // Every view shows a new record of its entity, also when it was created somewhere else: in
-    // another tab, through the API or by a workflow. A delete of a record the view does not show
-    // loads the list again, too, because the total and the rows of the next page move up.
-    // A delete of a row the view shows loads at once through the row listener above, so it gives
-    // no second load here. A view type with `refetchOnUpdate` (see viewTypeBehaviors.ts, e.g. list +
-    // detail) also loads again on an update, because an update can move a record into its page
-    // (a conversation's latest date). Other view types load an update only for the rows they show
-    // (see above).
-    // A view with a fixed filter loads again on an update as well, after the same wait: the update
-    // can move a record into the filter (a ticket that is checked in now shows up in "who is in
-    // the hall"). An update of a row it shows already loads at once, so it gives no second load.
-    // Views without a fixed filter stay as they are, an update of another record is not theirs.
-    // The source of a content event carries the bundle name, so the request path must carry it
-    // too (see contentPathOf). A path with a bundle hid hears nothing.
-    // The view waits a random time between 1 and 3 seconds, so many clients do not ask the core
-    // at the same moment. More events in this time give no second load.
+    // another tab, through the API or by a workflow. A view type with `refetchOnUpdate` (see
+    // viewTypeBehaviors.ts, e.g. list + detail) also loads again on an update, because an update
+    // can move a record into its page (a conversation's latest date). A view with a fixed filter
+    // loads again on an update as well: the update can move a record into the filter (a ticket
+    // that is checked in now shows up in "who is in the hall"). useEntityArrival has all rules.
     // A view that has no query yet (it waits for a context value) loads nothing. Its refetch
     // would send a request without a path, and its first load comes later anyway.
     // A view that waits for a context value when the time is over loads nothing, too. Its refetch
-    // would send the old filter, and a stalled view does not show the rows. The record is not
-    // lost: the wait is never shorter than the staleTime of useContent (1 second), so React Query
-    // loads the list again when the value comes back.
-    const viewFilter = (configuration as IView).defaultFilter;
+    // would send the old filter, and a stalled view does not show the rows.
     const hasFixedFilter = useMemo(() => hasFilterConditions(viewFilter) || hasFilterConditions(placementFilter), [viewFilter, placementFilter]);
-    const arrivalRefetch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    useEffect(() => () => clearTimeout(arrivalRefetch.current), []);
-    // The timer reads the gate of the latest render, not of the render that started it.
-    const requestBlocked = useRef(contextGate.blocked);
-    requestBlocked.current = contextGate.blocked;
-    const [, listBundle, listEntity] = (requestPath ?? "").split("/");
-    useSystemEvents(["content", listBundle ?? "", listEntity ?? ""], ["create", "update", "delete"], (event) => {
-        if (event.action === "update" && !viewTypeBehavior.refetchOnUpdate) {
-            if (!hasFixedFilter || showsRow(event.payload?.content)) return;
-        }
-        if (event.action === "delete" && showsRow(event.payload?.content)) return;
-        if (!listBundle || !requestQuery || arrivalRefetch.current) return;
-        arrivalRefetch.current = setTimeout(() => {
-            arrivalRefetch.current = undefined;
-            if (!requestBlocked.current) {
-                void refetch();
-            }
-        }, arrivalRefetchDelay());
+    const showsRow = useCallback((hid: string): boolean => loadedIds.current.includes(hid), []);
+    useEntityArrival(listPath, refetch, {
+        showsRecord: showsRow,
+        refetchOnUpdate: viewTypeBehavior.refetchOnUpdate,
+        hasFixedFilter,
+        canLoad: !!requestQuery,
+        blocked: contextGate.blocked,
     });
 
     return <>{children}</>;

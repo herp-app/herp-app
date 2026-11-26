@@ -1,10 +1,12 @@
 import type { IQuery, IView, IViewBlockSettings, ViewSettings, ViewTypeKey } from "herp-types";
 import { viewTypeKeyOf } from "herp-types";
 import { getKanbanOrderFieldName } from "./kanban/ViewKanbanUtils";
+import { fieldKeyOf } from "./viewQueryHelpers";
 
 /**
  * @file The runtime registry of the view types. Every view type has one entry here.
  * The view provider reads from it what is different for a view type. A new view type adds one entry.
+ * A view type that loads its records itself sets `ownLoading`.
  * This file must stay free of components, the view provider imports it. The components are in viewTypeComponents.tsx.
  */
 
@@ -20,6 +22,14 @@ export interface IViewTypeBehavior {
      * Without it the list loads again only on create and delete, or when the view has a fixed filter.
      */
     refetchOnUpdate?: boolean;
+    /**
+     * The view type loads its records itself, like planner and calendar.
+     * The view provider then sends no list request and does not show the view as loading.
+     * It still merges and resolves the filters and publishes them in viewSendableQueryAtom
+     * (filter, q, sort and populate, no paging). The view type reads the query of its main entity
+     * from there and does not call useMergedViewFilter for it.
+     */
+    ownLoading?: boolean;
 }
 
 // A kanban is sorted by its weight field.
@@ -34,10 +44,9 @@ function kanbanDefaultQuery(configuration: IView): IQuery {
  */
 function tableReferencePopulate(configuration: IView): string[] | undefined {
     const columns = configuration.viewType?.table?.columns ?? [];
-    const entityFields = Object.entries(configuration.entity?.fields ?? {});
     const paths = columns
         .filter((column) => column.field?.fieldType === "reference")
-        .map((column) => entityFields.find(([, field]) => field.name === column.field.name)?.[0] ?? column.field.name);
+        .map((column) => fieldKeyOf(configuration.entity, column.field));
     return paths.length > 0 ? paths : undefined;
 }
 
