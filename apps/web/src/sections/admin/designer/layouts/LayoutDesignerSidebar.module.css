@@ -1,9 +1,7 @@
 /**
- * @file Styles of the layout designer palette: an item as a card (icon, label, description) that
- * shows the hover colour and dims while dragged; in a palette narrower than 240px (a container
- * query, the palette panel is the container) the icon sits above the label and the description is
- * left out. A page-area item whose area the root already holds is dimmed and cannot be grabbed (its
- * tooltip says "Already placed").
+ * @file Styles of the layout designer palette (its cards are the shared `PaletteCard`): a page-area
+ * item whose area the root already holds is dimmed and cannot be grabbed (its tooltip says "Already
+ * placed").
  */
 
 .placed {
@@ -13,55 +11,4 @@
 
 .placed > * {
     pointer-events: none;
-}
-
-.item {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--herp-space-1-5);
-    padding: var(--herp-space-1-5);
-    border: 1px solid var(--herp-color-divider);
-    border-radius: var(--herp-radius-sm);
-    background-color: var(--herp-color-surface);
-    cursor: grab;
-    transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-.item:hover {
-    border-color: var(--herp-color-primary);
-    background-color: var(--herp-color-hover);
-}
-
-.item[data-dragging] {
-    opacity: 0.4;
-}
-
-.icon {
-    display: inline-flex;
-    flex-shrink: 0;
-    margin-top: var(--herp-space-0-5);
-    color: var(--herp-color-text-muted);
-}
-
-.text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-@container (width < 240px) {
-    .item {
-        flex-direction: column;
-        align-items: center;
-        gap: var(--herp-space-0-5);
-        text-align: center;
-    }
-
-    .icon {
-        margin-top: 0;
-    }
-
-    .description {
-        display: none;
-    }
 }

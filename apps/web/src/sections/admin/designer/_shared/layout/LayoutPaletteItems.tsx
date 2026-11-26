@@ -16,7 +16,7 @@ import { PALETTE_ITEMS, PaletteItem, paletteItemKey } from '../../layouts/Layout
 export function LayoutPaletteItems({ allowPageAreas = true }: { allowPageAreas?: boolean } = {}) {
     const items = allowPageAreas ? PALETTE_ITEMS : PALETTE_ITEMS.filter((item) => item.type !== 'pageArea');
     return (
-        <Stack spacing={0.5} sx={{ p: 1 }}>
+        <Stack spacing={0} sx={{ p: 1 }}>
             <Text variant="caption" color="muted">
                 Drag layout elements onto the canvas.
             </Text>

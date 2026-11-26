@@ -29,6 +29,7 @@ import SidebarRailSettings from './SidebarRailSettings';
 import LayoutDesignerElementSettings from './LayoutDesignerElementSettings';
 import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import styles from './LayoutDesignerSidebar.module.css';
+import { PaletteCard } from '../_shared/field/PaletteCard';
 import u from "../../../../ui/layout/utils.module.css";
 
 /**
@@ -82,24 +83,16 @@ export function PaletteItem({ item }: { item: IPaletteItem }) {
         disabled: placed,
     });
 
-    // The card answers the width of the palette (a container query): narrow, the icon sits above the
-    // label and the description is left out (designer, 2026-11-25).
     const card = (
-        <div
-            ref={setNodeRef}
-            {...listeners}
-            {...attributes}
-            className={styles.item}
-            data-dragging={isDragging ? '' : undefined}
-        >
-            <span className={styles.icon}>{item.icon}</span>
-            <span className={styles.text}>
-                <Text variant="subtitle2">{item.label}</Text>
-                <Text variant="caption" color="muted" className={styles.description}>
-                    {item.description}
-                </Text>
-            </span>
-        </div>
+        <PaletteCard
+            dragRef={setNodeRef}
+            listeners={listeners}
+            attributes={attributes}
+            icon={item.icon}
+            label={item.label}
+            description={item.description}
+            dragging={isDragging}
+        />
     );
 
     if (!placed) return card;
