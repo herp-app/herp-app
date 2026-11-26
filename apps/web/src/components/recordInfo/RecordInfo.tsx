@@ -1,10 +1,11 @@
 import type { IUser, IValues } from "herp-types";
 import { RECORD_META_FIELDS } from "herp-types";
-import format from "date-fns/format";
 import { Text } from "herp-ui";
 import { useT } from "../translation/Translation";
 import useContentById from "../../utils/useContentById";
 import { useDateTimeFormat } from "../../utils/dateFormats";
+import { useDisplayTimeZone } from "../../utils/displayTimeZone";
+import { formatTimestamp } from "../../utils/relativeTime";
 import { isHidOrTempId } from "../../utils/helper";
 import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 import styles from "./RecordInfo.module.css";
@@ -15,7 +16,8 @@ import styles from "./RecordInfo.module.css";
  * `RECORD_META_FIELDS`: value keys and the translated field labels). Entity-agnostic. It is the
  * fixed footer of the sidebar rail: `useRecordInfo` tells whether a record has anything to show
  * (so the rail knows whether it has a footer), `RecordInfo` draws the lines. It reads the users
- * quietly, so a role that may not read users gets no 403 in the system log bar.
+ * quietly, so a role that may not read users gets no 403 in the system log bar. The dates show in
+ * the display zone.
  */
 
 /** A user reference as stored on a record: a hid, or the populated user. */
@@ -69,23 +71,24 @@ function useUserName(ref: unknown): string {
     return resolved?.realName || resolved?.username || "";
 }
 
-function InfoLine({ label, date, user, dateTimeFormat }: { label: string; date: Date; user: string; dateTimeFormat: string }) {
+function InfoLine({ label, date, user, dateTimeFormat, zone }: { label: string; date: Date; user: string; dateTimeFormat: string; zone: string }) {
     const t = useT();
     return (
         <Text variant="caption" color="muted" component="p" className={styles.line}>
-            {t(label)} {format(date, dateTimeFormat)}{user ? ` · ${user}` : ""}
+            {t(label)} {formatTimestamp(date, zone, dateTimeFormat)}{user ? ` · ${user}` : ""}
         </Text>
     );
 }
 
 export default function RecordInfo({ info }: { info: RecordInfoData }) {
     const dateTimeFormat = useDateTimeFormat();
+    const zone = useDisplayTimeZone();
     const updatedBy = useUserName(info.updatedBy);
     const createdBy = useUserName(info.createdBy);
     return (
         <>
-            {info.updatedAt && <InfoLine label={RECORD_META_FIELDS.updatedAt.label} date={info.updatedAt} user={updatedBy} dateTimeFormat={dateTimeFormat} />}
-            {info.createdAt && <InfoLine label={RECORD_META_FIELDS.createdAt.label} date={info.createdAt} user={createdBy} dateTimeFormat={dateTimeFormat} />}
+            {info.updatedAt && <InfoLine label={RECORD_META_FIELDS.updatedAt.label} date={info.updatedAt} user={updatedBy} dateTimeFormat={dateTimeFormat} zone={zone} />}
+            {info.createdAt && <InfoLine label={RECORD_META_FIELDS.createdAt.label} date={info.createdAt} user={createdBy} dateTimeFormat={dateTimeFormat} zone={zone} />}
         </>
     );
 }

@@ -18,7 +18,7 @@ An app is its own release unit: it carries its own version, its own `releases/<v
 own image, and it is released whenever it changes — independently of the core. What makes a folder
 one is the `manifest.yml` next to its `package.json`; nothing has to be registered anywhere.
 
-The internal packages `herp-types`, `herp-context`, `herp-expressions` are **not** released on
+The internal packages `herp-types`, `herp-context`, `herp-expressions`, `herp-times` are **not** released on
 their own — they are `workspace:*` dependencies compiled into the core and the SDKs.
 
 ## Day-to-day: add a changeset with every PR

@@ -9,9 +9,10 @@ import UserService from "./UserService.js";
 import { actingAppRole } from "../permissions/actingApp.js";
 
 /**
- * @file A user: the account's values and its roles, loaded once per instance. `withActingApp` gives
- * the view an app acting as the user works with on a delegated request — a separate instance whose
- * roles are acting-app copies (permissions/actingApp), so the cached user is never marked.
+ * @file A user: the account's values (the own time zone among them) and its roles, loaded once per
+ * instance. `withActingApp` gives the view an app acting as the user works with on a delegated
+ * request — a separate instance whose roles are acting-app copies (permissions/actingApp), so the
+ * cached user is never marked.
  */
 
 export interface IUser extends OverrideKeys<IUserBase, {
@@ -33,6 +34,8 @@ export default class User extends Content {
     public email: IUser["email"];
     public password: IUser["password"];
     public language: IUser["language"];
+    /** The user's own time zone. Undefined means the zone of the tenant. */
+    public timezone: IUser["timezone"];
     public roles: Array<Hid>;
 
     /** The roles once loaded (see getRoles). */
@@ -52,6 +55,7 @@ export default class User extends Content {
         this.email = values.email;
         this.password = values.password;
         this.language = values.language;
+        this.timezone = values.timezone ?? undefined;
         this.roles = values.roles.map(role => String(role) as Hid);
     }
 

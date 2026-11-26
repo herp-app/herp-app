@@ -1,10 +1,8 @@
 import React from "react";
-import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Text, type DialogProps } from "herp-ui";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import type { IWorkflowTaskButton, IWorkflowTaskFileWire, WorkflowTaskDialogSize } from "herp-types";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
-import type { DialogProps } from "@mui/material";
-import { Box } from "@mui/material";
 import Form from "../forms/Form";
 import T, { t as translateText, translateKnown } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
@@ -15,6 +13,8 @@ import TaskDisplayBody from "./TaskDisplayBody";
 import TaskCaptureFiles from "./TaskCaptureFiles";
 import useAutofocusFirstField from "./useAutofocusFirstField";
 import { fetchMyWorkflowTasks } from "./workflowTasksApi";
+import { useDisplayTimeZone } from "../../utils/displayTimeZone";
+import { localeTimestamp } from "../../utils/relativeTime";
 import outer from "../../ui/spacing/outerSpacing.module.css";
 import u from "../../ui/layout/utils.module.css";
 
@@ -24,17 +24,18 @@ import u from "../../ui/layout/utils.module.css";
  * file area of a task that takes files (Capture photo), and submits / acknowledges through
  * useWorkflowTaskSubmit. A form task opens with the caret in its first field (keyboard-wedge
  * scanners type straight into it, e.g. a Scan code task's code). The title and the description of
- * a task show in the user's language when they have a translation.
+ * a task show in the user's language when they have a translation. The due time shows in the
+ * display zone.
  */
 
 // Stable component (module scope, see Form's memo note): presence chips of
 // everyone currently in the task form, rendered above the fields.
 const CollaboratorsWrapper = ({ children }: { children: React.ReactElement }) => (
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mb: 1 }}>{children}</Box>
+    <Stack direction="row" flexWrap="wrap" spacing={0.5} className={u.mb1}>{children}</Stack>
 );
 
-/** The node's size step as MUI dialog widths. `full` drops the breakpoint cap —
- *  MUI still keeps its margin to the viewport, so no step outgrows a screen. */
+/** The node's size step as dialog widths. `full` drops the breakpoint cap —
+ *  the dialog still keeps its margin to the viewport, so no step outgrows a screen. */
 const DIALOG_WIDTHS: Record<WorkflowTaskDialogSize, DialogProps["maxWidth"]> = {
     small: "sm",
     medium: "md",
@@ -62,6 +63,7 @@ export default function TaskFormDialog() {
     const [task, setTask] = useAtom(activeWorkflowTaskAtom);
     const tasks = useAtomValue(workflowTasksAtom);
     const setTasks = useSetAtom(workflowTasksAtom);
+    const zone = useDisplayTimeZone();
     const [uploading, setUploading] = React.useState(false);
 
     const isDisplay = workflowTaskKind(task?.kind) === "display";
@@ -127,7 +129,7 @@ export default function TaskFormDialog() {
                 )}
                 {task.due && (
                     <Text className={u.mb1} variant="caption" color="muted" component="div">
-                        <T>Due</T>: {new Date(task.due).toLocaleString()}
+                        <T>Due</T>: {localeTimestamp(task.due, zone)}
                     </Text>
                 )}
                 {!stillOpen && (

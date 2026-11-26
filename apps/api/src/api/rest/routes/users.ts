@@ -344,7 +344,7 @@ export function routeUsers(fastify: FastifyInstance) {
         },
         
         handler: async function (request, reply) {
-            // The caller's own projection: identity, language and roles in stored order (the
+            // The caller's own projection: identity, language, time zone and roles in stored order (the
             // personal role first), never the password hash the authenticated User carries.
             reply.status(200).send({
                 user: selfUserValues(request.User),

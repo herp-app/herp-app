@@ -333,7 +333,7 @@ describe("Guarded system entities on the content API", () => {
             expect(response.statusCode).toBe(200);
             return response.json<IValues & { _can: IRecordCapabilities }>()._can;
         };
-        const PROFILE = ["realName", "password", "language", "avatar"];
+        const PROFILE = ["realName", "password", "language", "timezone", "avatar"];
         const ADMIN_ONLY = ["email", "username", "roles", "userType"];
 
         // The profile form shows username and email next to the profile fields.

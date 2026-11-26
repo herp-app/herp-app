@@ -343,6 +343,69 @@ app.onReady(async () => {
 | `invalid` | 400, the stored values do not fit the schema. The message is the core's own. It names the setting and the rule, never a value | an admin fixes them on the app page |
 | `failed` | anything else, for example the core is not reachable | retry |
 
+## Time in the zone of the tenant
+
+An app runs in a container whose clock is usually UTC. "Today", the start of a day or a time as
+text depend on a time zone, and that is the zone of the tenant. `app.time()` loads it once and
+gives the functions of `herp-times` with the zone already set. After the one `await` they are
+synchronous.
+
+The app has to declare this entry in manifest.yml, so the operator sees it in the install review:
+
+```yaml
+permissions:
+  - label: Tenants
+    type: allow
+    schema: Content__system__tenants
+    actions: [read]
+```
+
+```ts
+node.onExecute(async ({ inputs }) => {
+    // inside a node this is the zone of the job's tenant
+    const time = await app.time();
+
+    const today = time.today();                            // "2026-03-29"
+    const { start, end } = time.dayBounds(today);          // first moment of today and of tomorrow
+    const due = time.toInstant("2026-03-30T09:00");        // a Date
+    const local = time.toLocal(inputs.createdAt);          // "2026-03-29T00:30"
+    const text = time.format(due, "dd.MM.yyyy HH:mm");     // "30.03.2026 09:00"
+    const long = time.format(due, { dateStyle: "long" }, "de-DE");
+
+    return { outputs: { today, text, long } };
+});
+```
+
+- **Which tenant.** `app.time(tenant)` takes the tenant hid you name. `app.time(null)` takes the
+  default tenant (the oldest one). Without an argument it takes the tenant of the work in progress
+  (a node's job, or `runInTenant`), else the default tenant. App routes run without a tenant, so
+  there it is the default tenant unless you name one.
+- **Another zone.** Every function takes a zone as the last argument, for example
+  `time.today("America/New_York")` or `time.format(due, "HH:mm", "en-US", "Asia/Tokyo")`.
+- **`zone` and `source`.** `time.zone` is the zone in use. `time.source` is `"tenant"`, or
+  `"fallback"` when the tenant has no valid zone. Then the zone is `FALLBACK_TIME_ZONE` of
+  herp-times, which is `"UTC"`, and the app logs it once for that tenant. The zone of the process is
+  never used.
+- **`format`** takes a pattern (`y yy yyyy`, `M MM MMM MMMM`, `d dd`, `H HH h hh`, `m mm`, `s ss`,
+  `S SS SSS`, `a`, `E EE EEE EEEE`, `xxx XXX`, text in single quotes) or Intl options. Another letter
+  throws. The locale is `en-US` when you give none.
+- **Kept for 10 minutes.** All tenants come with one request and are kept about 10 minutes. After
+  that `app.time()` answers at once with the zones it has and loads them again in the background, so
+  a core that does not answer does not block it. Calls at the same time share the request. A tenant
+  hid the app does not know yet causes one reload, and that call waits for it. When a reload fails,
+  the app keeps the zones it has and logs it once. The built-in task "Clear Cache" forgets them.
+- **In specs** `createAppTime(zone, { now })` (exported by `herp-app`) gives the same object with
+  a clock you set.
+- **It can fail** with an `AppTimeError` whose `reason` says why:
+
+| reason | when | what to do |
+|---|---|---|
+| `notDeclared` | the manifest has no `Content__system__tenants` with `read`. No request was sent | add the entry above |
+| `notInstalled` | no credentials yet, or the core answers 401 | call it in `onReady` or later |
+| `refused` | 403, the core does not let the app read tenants, for example the operator did not grant the entry | the message names the entry, grant it on the app page |
+| `unknownTenant` | the tenant hid is not in the list of the core, also after a reload | check the hid |
+| `failed` | anything else when nothing was loaded yet, or when the reload for an unknown tenant hid fails, for example the core is not reachable | retry |
+
 ## Finding your sidecars
 
 A sidecar is a container the core starts next to the app, declared under `sidecars` in

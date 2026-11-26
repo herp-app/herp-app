@@ -19,10 +19,11 @@ like built-in widgets: same props, same form hooks, same theme — no iframe, no
    settings form from `configurationSchema`; fields and forms reference it by its hid.
 
 At runtime the host publishes an import map: `react`, `@mui/material`, `@tanstack/react-query`,
-`jotai`, `@emotion/*`, `herp-ui` and `herp-widget` itself resolve to the host's own instances under
-`/herp-shared/`. The `herp-widget` module is the host's implementation of `HerpWidgetRuntime`
-(`src/contract.ts`): form hooks, data context, translation, configuration queries, the app API
-client. Import it like any module; nothing of it ends up in the bundle.
+`jotai`, `@emotion/*`, `herp-ui`, `herp-times` and `herp-widget` itself resolve to the host's own
+instances under `/herp-shared/`. The `herp-widget` module is the host's implementation of
+`HerpWidgetRuntime` (`src/contract.ts`): form hooks, data context, display zone, translation,
+configuration queries, the app API client. Import it like any module; nothing of it ends up in the
+bundle.
 
 ## Writing a widget
 
@@ -48,6 +49,13 @@ export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number 
   layout with CSS Modules (see "Styling a widget"). Add `herp-ui` as a devDependency: the bundle
   never contains it, but the type check needs its types. herp-widget names it as an optional peer
   dependency in the version the host ships, so a mismatch shows up on install.
+- Show dates and times in the display zone, never in the browser zone (since 1.5.0). Take the zone
+  from `useDisplayTimeZone()` (the user's zone, else the tenant's, else `"UTC"`) and pass it to the
+  functions of `herp-times`, for example `formatInZone(value, zone, "en-US", "dd.MM.yyyy HH:mm")` or
+  `todayIn(zone)`. Pass `"en-US"` with a pattern to look like the host (month and day names stay
+  English). The runtime has no locale hook. Do not use `toLocaleString()` or the local `Date` getters for display: they read
+  the browser zone. Import `herp-times` from `herp-times` only (the host shares it) and add it as a
+  devDependency for its types, like `herp-ui`.
 - Call the app's own API with `useAppQuery` / `createAppApi`; both authenticate as the current user.
 - Diagnostics go through `useSystemLogMessage`, never a notification.
 - A widget that shows a computed value leads to the record behind it with `useOpenRecord()(hid)`:

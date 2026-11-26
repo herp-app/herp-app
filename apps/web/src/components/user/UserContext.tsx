@@ -13,7 +13,7 @@ import { resetFiredWorkflowJobsAtom } from "../workflowTasks/TaskInboxContext";
 /**
  * @file Global user atoms (Pattern S): the signed-in user, authentication and admin mode, plus
  * login, logout and user-info writers that drop the previous user's state on a session end or a
- * user switch.
+ * user switch, and the loader of /users/info.
  */
 
 const initialUser: IUser = {
@@ -94,3 +94,19 @@ export const setUserInfoAtom = atom(null, (_get, set, payload: { user: IUser; ad
     set(adminModeAtom, payload.adminMode ?? false);
 });
 setUserInfoAtom.debugLabel = 'User:setInfo';
+
+/** The answer of GET /users/info. */
+type UserInfoAnswer = { user: IUser; adminMode?: boolean };
+
+/**
+ * Loads the signed-in user from /users/info and sets it with setUserInfoAtom. The login uses it
+ * and the profile after a save, so a new language or time zone works at once. Gives true when the
+ * user was set. A failed request throws, the caller decides what that means.
+ */
+export const loadUserInfoAtom = atom(null, async (_get, set): Promise<boolean> => {
+    const userInfo = await axios.get<UserInfoAnswer>(Config.backend_uri + '/users/info', {});
+    if (userInfo.status !== 200) return false;
+    set(setUserInfoAtom, { user: userInfo.data.user, adminMode: userInfo.data.adminMode });
+    return true;
+});
+loadUserInfoAtom.debugLabel = 'User:loadInfo';

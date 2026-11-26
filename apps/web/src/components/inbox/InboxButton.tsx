@@ -9,6 +9,8 @@ import TaskInboxSync from "../workflowTasks/TaskInboxSync";
 import { clearAllNotificationsAtom, markAllReadAtom, notificationsAtom } from "../notifications/NotificationContext";
 import { dismissServerNotification, markServerNotificationRead } from "../notifications/notificationsApi";
 import NotificationSync from "../notifications/NotificationSync";
+import { useDisplayTimeZone } from "../../utils/displayTimeZone";
+import { localeTimestamp } from "../../utils/relativeTime";
 import InboxNotificationRow from "./InboxNotificationRow";
 import styles from "./InboxButton.module.css";
 
@@ -17,13 +19,14 @@ import styles from "./InboxButton.module.css";
  * notifications. The red number counts open tasks, the blue dot shows unread notifications. The
  * panel lists "To do" (tasks, each with Open) above "Updates" (notifications), filtered by the chips
  * All · Tasks · Notifications. Mounts the task and notification syncs and the task dialog. The title
- * of a task shows in the user's language when it has a translation.
+ * of a task shows in the user's language when it has a translation, its due time in the display zone.
  */
 
 type InboxFilter = "all" | "tasks" | "notifications";
 
 export default function InboxButton() {
     const t = useT();
+    const zone = useDisplayTimeZone();
     const tasks = useAtomValue(workflowTasksAtom);
     const setActiveTask = useSetAtom(activeWorkflowTaskAtom);
     const notifications = useAtomValue(notificationsAtom);
@@ -147,7 +150,7 @@ export default function InboxButton() {
                                             primary={<span className={styles.strong}>{translateKnown(task.title)}</span>}
                                             secondary={(task.description || task.due) ? <>
                                                 {task.description && <span className={styles.line}>{task.description}</span>}
-                                                {task.due && <span className={styles.line}><T>Due</T>: {new Date(task.due).toLocaleString()}</span>}
+                                                {task.due && <span className={styles.line}><T>Due</T>: {localeTimestamp(task.due, zone)}</span>}
                                             </> : undefined}
                                         />
                                     </ListItem>

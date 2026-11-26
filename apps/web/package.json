@@ -31,6 +31,7 @@
     "fast-json-patch": "^3.1.1",
     "herp-context": "workspace:*",
     "herp-expressions": "workspace:*",
+    "herp-times": "workspace:*",
     "herp-types": "workspace:*",
     "herp-ui": "workspace:*",
     "herp-widget": "workspace:*",
@@ -69,6 +70,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:tz": "TZ=America/Los_Angeles vitest run src/utils/displayTimeZone.spec.tsx src/utils/relativeTime.spec.ts src/components/dates src/components/fields/inputWidgets/date src/components/recordInfo src/Initializer.displayTimeZone.spec.tsx && TZ=Pacific/Auckland vitest run src/utils/displayTimeZone.spec.tsx src/utils/relativeTime.spec.ts src/components/dates src/components/fields/inputWidgets/date src/components/recordInfo src/Initializer.displayTimeZone.spec.tsx",
     "type-check": "tsc -p tsconfig.check.json"
   },
   "eslintConfig": {

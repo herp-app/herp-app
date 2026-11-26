@@ -14,6 +14,8 @@ import { configurationPathOf } from "herp-types/app";
 import { userConnectorOf, type UserTokenSource } from "./core/userConnector.js";
 import { sidecarAddress, type ISidecarAddress } from "./core/sidecars.js";
 import { registerBuiltinTasks } from "./builtinTasks.js";
+import { createAppTime, type IAppTime } from "./core/appTime.js";
+import { TenantZones } from "./core/tenantZones.js";
 import type { IAppConfiguration, IHerpAppOptions } from "./HerpAppOptions.js";
 
 /**
@@ -21,7 +23,8 @@ import type { IAppConfiguration, IHerpAppOptions } from "./HerpAppOptions.js";
  * The constructor reads the manifest, loads the configuration, builds the connector to the
  * core and creates the running app (runtime/HerpAppInstance.ts). The methods register routes,
  * tasks, workflow nodes, files, addons and static folders, and give access to the settings,
- * a user connector and the address of a sidecar. The package exports are in index.ts.
+ * a user connector, the address of a sidecar and the time in the zone of a tenant.
+ * The package exports are in index.ts.
  */
 
 /** The file inside the configuration folder that holds what an app was given at install. */
@@ -71,6 +74,8 @@ export default class HerpApp<AppConfiguration = {}> {
     get workdir() {
         return this._workdir;
     }
+
+    private _tenantZones: TenantZones;
 
     private _addons: Map<string, HerpAppAddon> = new Map();
     get addons() {
@@ -179,8 +184,11 @@ export default class HerpApp<AppConfiguration = {}> {
             this._configuration.save();
         });
 
+        // The zones of the tenants for app.time(), loaded on the first call.
+        this._tenantZones = new TenantZones(this._connector, this._manifest.permissions);
+
         // The tasks every app has: restart, and clear cache when the cache is on.
-        registerBuiltinTasks(this._app, this._connector, options?.cache?.enabled ?? true);
+        registerBuiltinTasks(this._app, this._connector, options?.cache?.enabled ?? true, this._tenantZones);
     }
 
     /**
@@ -227,6 +235,23 @@ export default class HerpApp<AppConfiguration = {}> {
      */
     public settings<T extends object = Record<string, unknown>>(): Promise<T> {
         return this._app.settings<T>();
+    }
+
+    /**
+     * The time functions of herp-times with the zone of a tenant already set: today, the bounds of
+     * a day, local time and instants, and formatted text. Call it once per job, the functions are
+     * synchronous after that. The tenant is the one named, `null` is the default tenant, else the
+     * tenant of the work in progress (a node's job), else the default tenant. A tenant without a
+     * valid zone gives FALLBACK_TIME_ZONE ("UTC") with `source: "fallback"`. The tenants are loaded
+     * once and kept about 10 minutes, the "Clear Cache" task forgets them.
+     *
+     * The manifest must hold `Content__system__tenants` with the action `read`.
+     *
+     * @throws AppTimeError when the zone cannot be found, see AppTimeErrorReason
+     */
+    public async time(tenant?: string | null): Promise<IAppTime> {
+        const { zone, source } = await this._tenantZones.zoneOf(tenant);
+        return createAppTime(zone, { source });
     }
 
     /**

@@ -1,0 +1,6 @@
+/** @file Styles of the version list: the muted history icon in front of each version. */
+
+.icon {
+    flex-shrink: 0;
+    color: var(--herp-color-text-muted);
+}

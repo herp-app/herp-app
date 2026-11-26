@@ -64,8 +64,9 @@ export function rewriteHerpSharedUrl(url: string): string | undefined {
 
 /**
  * The shared specifiers the dev server pre-bundles: all but the runtime (host source) and modules
- * marked `prebundle: false` — herp-ui is workspace source with CSS Modules, which esbuild's
- * pre-bundling would cut off from hot reload; Vite serves it as source like the host's own code.
+ * marked `prebundle: false` — herp-ui and herp-times are workspace source (the "herp-source"
+ * condition). herp-ui has CSS Modules, which esbuild's pre-bundling would cut off from hot reload.
+ * Vite serves both as source like the host's own code, so a widget gets the same instance.
  */
 export function herpSharedPrebundle(): string[] {
     return HERP_SHARED_MODULES

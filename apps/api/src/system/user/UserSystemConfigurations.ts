@@ -2,8 +2,8 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 
 /**
  * @file The system configurations of users and roles: the user entity and its fields (the user
- * type among them: human, app, technical, as tags whose colours come from the type items), forms,
- * views and menus.
+ * type among them: human, app, technical, as tags whose colours come from the type items, and the
+ * time zone, empty for the tenant's), forms, views and menus.
  */
 
 
@@ -108,6 +108,24 @@ export default function userSystemConfiguration() {
                 en: "English",
                 de: "German",
             }
+        },
+        protectedFields: [],
+    });
+
+    // Timezone: the zone the user sees dates and times in. The items come from the same list as
+    // the tenant's zone. It has no default, because empty means the zone of the tenant.
+    // It must stay above the user entity, otherwise the entity can not find it and is left out.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__enumeration.6b04b7f051571535a1f56efa",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userTimezone",
+            fieldType: "enumeration",
+            label: "Timezone",
+            description: "Empty means the time zone of the tenant.",
+            optional: true,
+            options: { itemsSource: "timezones" },
         },
         protectedFields: [],
     });
@@ -221,6 +239,7 @@ export default function userSystemConfiguration() {
                 password: sysConf.getHid("field", "system", "userPassword"),
                 roles: sysConf.getHid("field", "system", "userRoles"),
                 language: sysConf.getHid("field", "system", "userLanguage"),
+                timezone: sysConf.getHid("field", "system", "userTimezone"),
                 avatar: sysConf.getHid("field", "system", "userAvatar"),
                 userType: sysConf.getHid("field", "system", "userType"),
             },
@@ -400,6 +419,12 @@ export default function userSystemConfiguration() {
                             _hid: "Item.6aff14911132811445ecf455",
                             slotId: "middle"
                         },
+                        // timezone
+                        {
+                            element: { field: { fieldReference: "Field__enumeration.6b04b7f051571535a1f56efa" } },
+                            _hid: "Item.6b04b7f09f1633dbd5e43521",
+                            slotId: "middle"
+                        },
                         // userType
                         {
                             element: { field: { fieldReference: "Field__multiple.69efd80100000000000000a2" } },
@@ -425,9 +450,9 @@ export default function userSystemConfiguration() {
     });
 
     // Profile Form: the self-service subset of the user form. A user edits their own name,
-    // password, language and avatar here and sees their username and email, which only the
-    // privileged change: the record's `_can.readOnlyFields` (guardedEntities) renders them
-    // read-only for everyone else. User type and roles stay on the admin user form above.
+    // password, language, time zone and avatar here and sees their username and email, which
+    // only the privileged change: the record's `_can.readOnlyFields` (guardedEntities) renders
+    // them read-only for everyone else. User type and roles stay on the admin user form above.
     sysConf.setConfiguration({
         configuration: {
             _hid: "Form.6acdd5204fe4aa0578ddd6aa",
@@ -474,6 +499,12 @@ export default function userSystemConfiguration() {
                         {
                             element: { field: { fieldReference: "Field__enumeration.60744674d910fa1620a17eb7" } },
                             _hid: "Item.6aff149354ca68b5b945a267",
+                            slotId: "middle"
+                        },
+                        // timezone
+                        {
+                            element: { field: { fieldReference: "Field__enumeration.6b04b7f051571535a1f56efa" } },
+                            _hid: "Item.6b04b7f08d301b383b62e97f",
                             slotId: "middle"
                         },
                     ]

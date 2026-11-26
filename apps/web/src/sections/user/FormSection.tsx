@@ -46,7 +46,7 @@ import outer from "../../ui/spacing/outerSpacing.module.css";
  * their targets (header media and meta), and the layout's sidebar rail sits right of the whole
  * page; all disabled together with the form when the record may not be updated. The save buttons
  * are herp-ui Buttons (busy while saving, focusable while disabled so the tooltip gives the reason);
- * the warnings are still MUI Alerts.
+ * the warnings are still MUI Alerts. A host can pass `onSaved` to hear about a save that went through.
  */
 
 /** The answer of the api to a value the schema refuses. */
@@ -62,6 +62,8 @@ type Props = {
         description?: string;
         entity: string;
     }
+    /** Called once a save went through, not after a failed one. The profile loads the user again with it. */
+    onSaved?: () => void;
 }
 
 const FormSection= (props: Props) => {
@@ -434,7 +436,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
                                 throw e;
                             }
-
+                            // Only reached when the save went through, a failed save throws above.
+                            props.onSaved?.();
                         }}
                         collaborationId={collaborationId}
                         formCollaborationEditorsWrapper={FormCollaborationEditorsWrapper}

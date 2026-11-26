@@ -103,6 +103,11 @@ export interface HerpWidgetRuntime {
     // ── Context, configuration, translation, diagnostics ────────────────
     /** The merged data context chain (currentUser, contentId, …) the widget renders in. */
     useMergedDataContext(): IDataContextState;
+    /**
+     * The display zone as an IANA name (since 1.5.0): the zone of the user, else of the tenant,
+     * else "UTC". Pass it to the herp-times functions. Never show a date in the browser zone.
+     */
+    useDisplayTimeZone(): string;
     /** A cached GET of a core configuration endpoint (path starts with `/`, e.g. `/fieldWidgets/types/<hid>`). */
     useConfiguration<R>(backendPath?: string, options?: ConfigurationQueryOptions): UseQueryResult<R, unknown>;
     t(textId: string, replace?: TranslationReplacements): string;

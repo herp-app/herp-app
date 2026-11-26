@@ -132,6 +132,9 @@ importers:
       herp-expressions:
         specifier: workspace:*
         version: link:../../packages/herp-expressions
+      herp-times:
+        specifier: workspace:*
+        version: link:../../packages/herp-times
       herp-types:
         specifier: workspace:*
         version: link:../../packages/herp-types
@@ -1318,6 +1321,9 @@ importers:
       herp-expressions:
         specifier: workspace:*
         version: link:../../packages/herp-expressions
+      herp-times:
+        specifier: workspace:*
+        version: link:../../packages/herp-times
       herp-types:
         specifier: workspace:*
         version: link:../../packages/herp-types
@@ -1517,6 +1523,9 @@ importers:
       herp-connect:
         specifier: workspace:*
         version: link:../herp-connect
+      herp-times:
+        specifier: workspace:*
+        version: link:../herp-times
       herp-types:
         specifier: workspace:*
         version: link:../herp-types
@@ -1639,6 +1648,19 @@ importers:
         specifier: ~5.9.3
         version: 5.9.3
 
+  packages/herp-times:
+    dependencies:
+      '@internationalized/date':
+        specifier: ^3.12.4
+        version: 3.12.4
+    devDependencies:
+      '@types/node':
+        specifier: ^24.10.9
+        version: 24.10.9
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
   packages/herp-types:
     dependencies:
       herp-expressions:
@@ -1737,6 +1759,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^5.0.4
         version: 5.1.2(vite@7.3.1(@types/node@24.10.9)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      herp-times:
+        specifier: workspace:*
+        version: link:../herp-times
       herp-ui:
         specifier: workspace:*
         version: link:../herp-ui

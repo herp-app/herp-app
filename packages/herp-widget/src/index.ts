@@ -37,6 +37,7 @@ export declare const useFormActions: HerpWidgetRuntime["useFormActions"];
 export declare const useSharedDocumentVersion: HerpWidgetRuntime["useSharedDocumentVersion"];
 
 export declare const useMergedDataContext: HerpWidgetRuntime["useMergedDataContext"];
+export declare const useDisplayTimeZone: HerpWidgetRuntime["useDisplayTimeZone"];
 export declare const useConfiguration: HerpWidgetRuntime["useConfiguration"];
 export declare const t: HerpWidgetRuntime["t"];
 export declare const useT: HerpWidgetRuntime["useT"];
