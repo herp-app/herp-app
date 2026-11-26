@@ -61,7 +61,8 @@ export const herpTokens = {
             controlHeightLarge: "40px",
             /** Widest a tooltip grows before it wraps. */
             tooltipMaxWidth: "300px",
-            /** Avatar diameters: small for presence and collaboration, medium default, large for headers. */
+            /** Avatar diameters: xsmall on a field's label line (presence), small for collaboration, medium default, large for headers. */
+            avatarXsmall: "20px",
             avatarSmall: "24px",
             avatarMedium: "32px",
             avatarLarge: "40px",

@@ -67,6 +67,15 @@
         }
     }
 
+    /* labelEnd: floats to the end of the label's first line (the label line is 20px, body line height). */
+    .labelEnd {
+        float: inline-end;
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--herp-text-body-line-height);
+        margin-inline-start: var(--herp-space-1);
+    }
+
     .required {
         color: var(--herp-color-error-text);
     }

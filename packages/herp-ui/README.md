@@ -378,11 +378,12 @@ the sweep starts once all of them are covered.
 | Card / Surface | none | open | |
 | List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem, ListItemButton (button or link), ListItemIcon, ListItemText, ListSubheader | |
 | Divider | Base UI Separator | **done** | |
-| Avatar | Base UI Avatar | **done**: Avatar (accent colours, three sizes), AvatarGroup | |
+| Avatar | Base UI Avatar | **done**: Avatar (accent colours, four sizes: xsmall 20px for a field's label line), AvatarGroup | |
 | Breadcrumbs | none (`<nav>` + `<ol>`) | **done** | |
 | PageHeader | none | **done**: breadcrumb, media, title, subtitle, meta, actions | |
 | SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible, custom toggle icons, title as toggle, `collapseDisabled` (no toggle, content stays mounted); hides the divider under its header | |
-| FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own | |
+| FieldHighlight | none (context) | **done (kit)**: ring in an accent colour around every kit field's box inside it (presence, 2026-11-26); own focus wins, a nested one without colour clears it | |
+| FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own; `labelEnd` at the end of the label's first line (presence avatars) | |
 | FieldRowList | none | **done**: stacks field rows and draws the lines between read-mode rows (none above the first, none in edit mode) | |
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |
 | FlowNode | none | **done (kit)**: workflow canvas node as a card: kind icon square in an accent tint, kind as icon tooltip, title, comment, details; selected, error, dimmed (2026-11-20) | |

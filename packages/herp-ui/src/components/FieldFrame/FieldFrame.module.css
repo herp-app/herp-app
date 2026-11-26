@@ -2,9 +2,9 @@
  * @file Styles of the internal FieldFrame shared by TextField, Select and Autocomplete: label above, a
  * bordered control box holding adornments and the control, helper/error text below. States come from
  * data attributes on the root — Base UI sets `data-invalid` / `data-disabled`, the frame sets
- * `data-changed`, `data-locked` and `data-size`. Order matters at equal specificity: the box border
- * lets `disabled` and then `locked` win over `invalid`/`changed`, while label and helper text keep the
- * error colour on a disabled field.
+ * `data-changed`, `data-locked`, `data-highlight` and `data-size`. Order matters at equal specificity:
+ * the box border lets `disabled` and then `locked` win over `invalid`/`changed`, while label and helper
+ * text keep the error colour on a disabled field.
  */
 @layer herp.components {
     .root {
@@ -93,6 +93,54 @@
         border-color: transparent;
         background-color: transparent;
         padding-inline-start: 0;
+    }
+
+    /* Highlight (FieldHighlight): a ring in an accent colour around the box, e.g. while another person
+       works in the field. The field's own focus ring wins while it has focus. */
+
+    .root[data-highlight="primary"] {
+        --field-highlight: var(--herp-color-accent-primary-fill);
+    }
+
+    .root[data-highlight="secondary"] {
+        --field-highlight: var(--herp-color-accent-secondary-fill);
+    }
+
+    .root[data-highlight="indigo"] {
+        --field-highlight: var(--herp-color-accent-indigo-fill);
+    }
+
+    .root[data-highlight="teal"] {
+        --field-highlight: var(--herp-color-accent-teal-fill);
+    }
+
+    .root[data-highlight="green"] {
+        --field-highlight: var(--herp-color-accent-green-fill);
+    }
+
+    .root[data-highlight="amber"] {
+        --field-highlight: var(--herp-color-accent-amber-fill);
+    }
+
+    .root[data-highlight="red"] {
+        --field-highlight: var(--herp-color-accent-red-fill);
+    }
+
+    .root[data-highlight="pink"] {
+        --field-highlight: var(--herp-color-accent-pink-fill);
+    }
+
+    .root[data-highlight="brown"] {
+        --field-highlight: var(--herp-color-accent-brown-fill);
+    }
+
+    .root[data-highlight="grey"] {
+        --field-highlight: var(--herp-color-accent-grey-fill);
+    }
+
+    .root[data-highlight] .control:not(:focus-within) {
+        outline: 2px solid var(--field-highlight);
+        outline-offset: 1px;
     }
 
     /* Adornments */

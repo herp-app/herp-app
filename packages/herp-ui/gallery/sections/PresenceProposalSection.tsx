@@ -1,15 +1,16 @@
 import * as React from "react";
-import { Avatar, AvatarGroup, Badge, FieldRow, Text, TextField, Tooltip } from "../../src";
+import { Avatar, AvatarGroup, Badge, FieldHighlight, FieldRow, Text, TextField, Tooltip } from "../../src";
 import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./PresenceProposalSection.module.css";
 
 /**
- * @file Gallery proposal (designer, 2026-11-09, idea A, not agreed with Johannes yet): where a form
- * shows who else is working on a field. The avatars leave the input and sit at the end of the label
- * line (24px); while someone is in the field, the field gets a ring in that person's colour; "changed
- * by" is a dot on the person's avatar with a tooltip. Built only from kit parts (TextField with a
- * hidden label, Text, Avatar, AvatarGroup, Badge, Tooltip, FieldRow); the ring is a gallery class.
- * The first tile shows today's placement inside the input for comparison.
+ * @file Gallery proposal (designer, 2026-11-09, idea A, agreed with Johannes 2026-11-26, built in
+ * apps/web `FieldPresence`): where a form shows who else is working on a field. The avatars leave the
+ * input and sit at the end of the label line (xsmall, 20px); while someone is in the field, the field
+ * gets a ring in that person's colour (FieldHighlight); "changed by" is a dot on the person's avatar
+ * with a tooltip. Built only from kit parts (TextField with a hidden label, Text, Avatar, Badge,
+ * Tooltip, FieldRow `labelEnd`, FieldHighlight). The first tile shows the old placement inside the
+ * input for comparison.
  */
 
 interface Person {
@@ -22,10 +23,6 @@ interface Person {
 const JOHANNES: Person = { name: "Johannes", initial: "J", color: "teal" };
 const ANNA: Person = { name: "Anna", initial: "A", color: "secondary" };
 
-/** The ring colour of a person: the fill of their accent. */
-function ringStyle(person: Person | undefined): React.CSSProperties | undefined {
-    return person ? ({ "--presence-color": `var(--herp-color-accent-${person.color}-fill)` } as React.CSSProperties) : undefined;
-}
 
 interface PresenceAvatarsProps {
     /** People in the field right now. */
@@ -39,7 +36,7 @@ function PresenceAvatars({ present = [], changedBy = [] }: PresenceAvatarsProps)
     const people = [...present, ...changedBy.filter((person) => !present.includes(person))];
     if (people.length === 0) return null;
     return (
-        <AvatarGroup max={3} size="small" className={styles.avatars}>
+        <span className={styles.avatars}>
             {people.map((person) => {
                 const changed = changedBy.includes(person);
                 const here = present.includes(person);
@@ -49,13 +46,13 @@ function PresenceAvatars({ present = [], changedBy = [] }: PresenceAvatarsProps)
                     <Tooltip key={person.name} title={title}>
                         <span className={styles.avatarTrigger} tabIndex={0}>
                             <Badge variant="dot" color="primary" invisible={!changed}>
-                                <Avatar size="small" color={person.color}>{person.initial}</Avatar>
+                                <Avatar size="xsmall" color={person.color}>{person.initial}</Avatar>
                             </Badge>
                         </span>
                     </Tooltip>
                 );
             })}
-        </AvatarGroup>
+        </span>
     );
 }
 
@@ -76,9 +73,9 @@ function ProposalField({ label, value, present = [], changedBy = [], suffix }: P
                 <Text variant="label" color="muted" component="span">{label}</Text>
                 <PresenceAvatars present={present} changedBy={changedBy} />
             </div>
-            <div className={present.length > 0 ? styles.ring : undefined} style={ringStyle(present[0])}>
+            <FieldHighlight color={present[0]?.color}>
                 <TextField label={label} hideLabel value={text} onValueChange={setText} endAdornment={suffix} />
-            </div>
+            </FieldHighlight>
         </div>
     );
 }
@@ -105,12 +102,10 @@ function LeftRowTile() {
     const [text, setText] = React.useState("0");
     return (
         <Tile name="Left label row (edit mode)">
-            <FieldRow
-                label={<span className={styles.rowLabel}>Gewicht<PresenceAvatars present={[JOHANNES]} /></span>}
-            >
-                <div className={styles.ring} style={ringStyle(JOHANNES)}>
+            <FieldRow label="Gewicht" labelEnd={<PresenceAvatars present={[JOHANNES]} />}>
+                <FieldHighlight color={JOHANNES.color}>
                     <TextField label="Gewicht" hideLabel value={text} onValueChange={setText} endAdornment="g" />
-                </div>
+                </FieldHighlight>
             </FieldRow>
         </Tile>
     );
@@ -118,7 +113,7 @@ function LeftRowTile() {
 
 export function PresenceProposalSection() {
     return (
-        <TileGroup title="Proposal (idea A): who is working on a field — avatars on the label line, a ring in the person's colour">
+        <TileGroup title="Idea A (agreed): who is working on a field — avatars on the label line, a ring in the person's colour">
             <TileGrid>
                 <TodayTile />
                 <Tile name="Nobody else">

@@ -54,7 +54,8 @@ export function AvatarSection() {
             </TileGroup>
             <TileGroup title="Sizes and shapes">
                 <TileGrid>
-                    <Tile name="small 24 · medium 32 · large 40">
+                    <Tile name="xsmall 20 · small 24 · medium 32 · large 40">
+                        <Avatar size="xsmall" color="primary">JH</Avatar>
                         <Avatar size="small" color="primary">JH</Avatar>
                         <Avatar color="primary">JH</Avatar>
                         <Avatar size="large" color="primary">JH</Avatar>

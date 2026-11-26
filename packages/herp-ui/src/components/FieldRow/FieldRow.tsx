@@ -11,7 +11,7 @@ import styles from "./FieldRow.module.css";
  * (handover 10.1); the row marks itself (`data-field-row="read" | "edit"`) for it. In edit mode
  * (`htmlFor` set) the label is a real `<label for>` of the input, and label and input align at the
  * top, the label on the input's first text line, so a multi-line input keeps its label beside its
- * first line.
+ * first line. `labelEnd` holds small content at the end of the label's first line (presence avatars).
  */
 
 export interface FieldRowProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -23,6 +23,8 @@ export interface FieldRowProps extends React.HTMLAttributes<HTMLDivElement> {
     htmlFor?: string;
     /** `left` (default) or `top`. */
     labelPlacement?: "left" | "top";
+    /** Small content at the end of the label's first line, e.g. presence avatars (20px high). */
+    labelEnd?: React.ReactNode;
     /** The value (read mode) or the input (edit mode). */
     children?: React.ReactNode;
     /** Class on the root element (layout only; the root has no outer margin). */
@@ -30,10 +32,14 @@ export interface FieldRowProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const FieldRow = React.forwardRef<HTMLDivElement, FieldRowProps>(function FieldRow(props, ref) {
-    const { label, required = false, htmlFor, labelPlacement = "left", className, children, ...divProps } = props;
+    const { label, required = false, htmlFor, labelPlacement = "left", labelEnd, className, children, ...divProps } = props;
     const mode = htmlFor !== undefined ? "edit" : "read";
     const labelContent = (
         <>
+            {/* First in the markup: it floats to the cell's end, on the label's first line. */}
+            {labelEnd !== undefined && labelEnd !== null && labelEnd !== false && (
+                <span className={styles.labelEnd} data-label-end="">{labelEnd}</span>
+            )}
             {label}
             {required && <span className={styles.required} aria-hidden="true">{" *"}</span>}
         </>

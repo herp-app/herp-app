@@ -22,8 +22,8 @@ export interface AvatarProps extends Omit<React.HTMLAttributes<HTMLSpanElement>,
     alt?: string;
     /** Shape: `circular` (default), `rounded` (4px corners) or `square`. */
     variant?: "circular" | "rounded" | "square";
-    /** Diameter: `small` (24px), `medium` (32px, default) or `large` (40px). */
-    size?: "small" | "medium" | "large";
+    /** Diameter: `xsmall` (20px, a field's label line), `small` (24px), `medium` (32px, default) or `large` (40px). */
+    size?: "xsmall" | "small" | "medium" | "large";
     /** Fill: an accent key (`teal`), another MUI colour name (`deepPurple`) or a hex value (`#7b1fa2`); default a neutral grey. */
     color?: AccentColor | string;
     /** Fallback content: initials or an `<Icon>`. */

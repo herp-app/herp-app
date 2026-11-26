@@ -10,6 +10,7 @@ import { DatePickerSection } from "./DatePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
 import { FlowNodeSection } from "./FlowNodeSection";
+import { FieldHighlightSection } from "./FieldHighlightSection";
 import { FieldRowListSection } from "./FieldRowListSection";
 import { IconButtonSection } from "./IconButtonSection";
 import { IconSection } from "./IconSection";
@@ -56,6 +57,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "text-field", title: "TextField", component: TextFieldSection },
     { id: "select", title: "Select", component: SelectSection },
     { id: "date-picker", title: "DatePicker", component: DatePickerSection },
+    { id: "field-highlight", title: "FieldHighlight", component: FieldHighlightSection },
     { id: "autocomplete", title: "Autocomplete", component: AutocompleteSection },
     { id: "button", title: "Button", component: ButtonSection },
     { id: "icon-button", title: "IconButton", component: IconButtonSection },
