@@ -1,0 +1,32 @@
+/**
+ * @file Presence avatars of a form field: a row of 20px avatars with a small gap, each a tooltip
+ * trigger with the focus ring of the kit. `.field` makes the field box the anchor of the avatars on
+ * the label line (top placement), `.presence` puts them at its top right, centred on the 16px label line.
+ */
+
+.root {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+.trigger {
+    display: inline-flex;
+    border-radius: var(--herp-radius-pill);
+}
+
+.trigger:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+    outline-offset: 2px;
+}
+
+.field {
+    position: relative;
+}
+
+.presence {
+    position: absolute;
+    top: calc((var(--herp-text-label-line-height) - var(--herp-size-avatar-xsmall)) / 2);
+    right: 0;
+    z-index: 1;
+}

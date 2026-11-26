@@ -1,10 +1,9 @@
 import type { IFormFieldState } from "herp-types";
-import FieldEditedUsers from "./FieldEditedUsers";
-import styles from "./FieldEditedUsersDefault.module.css";
 
 /**
- * @file Wraps an input widget and shows who edited the field in this session (FieldEditedUsers) at
- * its top right, on the label line, inside the field's box, so no clipping container cuts it off.
+ * @file Former wrapper that drew the "edited by" avatars of a field. Presence moved to the field's
+ * label line (`FieldPresence`, placed by `Field`, idea A agreed 2026-11-26), where "changed by" is a
+ * dot on the person's avatar; the wrapper only keeps its block box until the widgets drop it.
  */
 
 type Props = {
@@ -12,13 +11,7 @@ type Props = {
     children: React.ReactNode;
 }
 
+/** @deprecated Presence is drawn by `Field` (FieldPresence); remove from the widgets in the sweep. */
 export default function FieldEditedUsersDefaultWrapper (props: Props) {
-    const {editors, children} = props;
-
-    return <div className={styles.root}>
-        {children}
-        <div className={styles.editors}>
-            <FieldEditedUsers editors={editors} />
-        </div>
-    </div>;
+    return <div>{props.children}</div>;
 }

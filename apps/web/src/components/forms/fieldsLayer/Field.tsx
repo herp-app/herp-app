@@ -21,6 +21,10 @@ import { FieldReadOnlyContext } from "./FieldReadOnlyContext";
 import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "../../fields/fieldPresentation";
 import { FieldLabelRow } from "../../fields/FieldLabelRow";
 import { useT } from "../../translation/Translation";
+import { FieldHighlight } from "herp-ui";
+import FieldPresence, { useFieldPresence } from "./FieldPresence";
+import { presenceAccent } from "./presenceModel";
+import presenceStyles from "./FieldPresence.module.css";
 
 /**
  * @file A form field: reads the field state from the form, picks the input widget (placement
@@ -31,7 +35,9 @@ import { useT } from "../../translation/Translation";
  * proposal > system default. In a `strip` wrapper the inputs are compact (the wrapper draws the
  * cells). Components without the static cannot hide their
  * own label and always keep `top`, even against an instance setting. Inside a designer it shows
- * unsaved field and widget edits live.
+ * unsaved field and widget edits live. Who else works on the field (FieldPresence) shows at the end
+ * of its label line, and the field gets a ring in the colour of the first person in it (FieldHighlight;
+ * a nested field sets its own, so the ring never reaches into it).
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -205,6 +211,7 @@ type PropsRenderer = {
         [formConfiguration, dataInput],
     );
 
+    const presentPeople = useFieldPresence(fieldState?.focus, fieldState?.edits);
 
     // Defensive guard (after all hooks have run): a parent renderer can
     // hand down an incomplete field descriptor — see FieldDisplay's note.
@@ -333,12 +340,26 @@ type PropsRenderer = {
         : inputWidget;
 
     // Nested fields (document/multiple items) never inherit this field's label placement.
-    return <FieldReadOnlyContext.Provider value={subtreeReadOnly}><Box data-field-path={path.join(".")}>
-        <FieldPresentationScope labelPlacement={labelPlacement} externalLabel={externalLabel}>
-            {externalLabel
-                ? <FieldLabelRow mode="edit" label={t(field.label)} required={!field.optional} htmlFor={getHid(field._hid)}>{body}</FieldLabelRow>
-                : body}
-        </FieldPresentationScope>
+    // Presence: the ring takes the colour of the first person in the field; the avatars end the label
+    // line (top: placed over the widget's own label line; left: in the label cell).
+    const firstHere = presentPeople.find((person) => person.here);
+    const hasPresence = presentPeople.length > 0;
+
+    return <FieldReadOnlyContext.Provider value={subtreeReadOnly}><Box data-field-path={path.join(".")} className={presenceStyles.field}>
+        <FieldHighlight color={firstHere ? presenceAccent(firstHere.hid) : undefined}>
+            <FieldPresentationScope labelPlacement={labelPlacement} externalLabel={externalLabel}>
+                {externalLabel
+                    ? <FieldLabelRow
+                        mode="edit"
+                        label={t(field.label)}
+                        required={!field.optional}
+                        htmlFor={getHid(field._hid)}
+                        labelEnd={hasPresence ? <FieldPresence people={presentPeople} inLabel /> : undefined}
+                    >{body}</FieldLabelRow>
+                    : body}
+            </FieldPresentationScope>
+        </FieldHighlight>
+        {!externalLabel && hasPresence && <span className={presenceStyles.presence}><FieldPresence people={presentPeople} /></span>}
         {debugging}
     </Box></FieldReadOnlyContext.Provider>
 })

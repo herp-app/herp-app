@@ -25,15 +25,18 @@ interface FieldLabelRowProps {
     mode?: 'read' | 'edit';
     /** `left` (default) or `top` (label above the value, still a row with its divider). */
     labelPlacement?: 'left' | 'top';
+    /** Small content at the end of the label's first line (the form's presence avatars). */
+    labelEnd?: ReactNode;
     children: ReactNode;
 }
 
-export function FieldLabelRow({ label, required = false, htmlFor, mode = 'read', labelPlacement = 'left', children }: FieldLabelRowProps) {
+export function FieldLabelRow({ label, required = false, htmlFor, mode = 'read', labelPlacement = 'left', labelEnd, children }: FieldLabelRowProps) {
     return (
         <FieldRow
             label={label}
             required={required}
             labelPlacement={labelPlacement}
+            labelEnd={labelEnd}
             // FieldRow is in edit mode (a real label, top-aligned) exactly when it names an input.
             htmlFor={mode === 'edit' ? (htmlFor ?? '') : undefined}
             data-field-label-row=""
