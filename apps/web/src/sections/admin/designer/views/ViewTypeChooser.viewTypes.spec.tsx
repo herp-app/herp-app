@@ -61,6 +61,12 @@ const TILES: Tile[] = [
         description: "A list beside the record it opens. Each item is drawn by a Display; a click shows the record in the pane next to the list.",
         shapes: { rects: 20, lines: 0, groups: 4 },
     },
+    {
+        kind: "planner",
+        title: "Planner",
+        description: "Cards on days over several weeks, with a backlog. Drag to plan; a bar per day shows the sum against a limit.",
+        shapes: { rects: 27, lines: 0, groups: 4 },
+    },
 ];
 
 const noop = () => undefined;

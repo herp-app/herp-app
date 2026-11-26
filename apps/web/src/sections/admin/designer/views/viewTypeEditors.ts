@@ -1,4 +1,4 @@
-import type { IEntity, IView, IViewCardList, IViewTypeConfigs, ViewTypeKey } from 'herp-types';
+import type { IEntity, IView, IViewCardList, IViewPlanner, IViewTypeConfigs, ViewTypeKey } from 'herp-types';
 import type { ComponentType } from 'react';
 import type { DesignerChange } from '../_shared/save/references';
 import { TableColumnsEditor } from './viewSidebar/TableColumnsEditor';
@@ -6,6 +6,7 @@ import { KanbanBindingsEditor } from './viewSidebar/KanbanBindingsEditor';
 import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
 import { CardListSidebar } from './viewSidebar/CardListSidebar';
 import { ListDetailSidebar } from './viewSidebar/ListDetailSidebar';
+import { PlannerSidebar } from './viewSidebar/PlannerSidebar';
 import { seedKanban } from './viewTypes/kanbanSeed';
 
 /**
@@ -78,5 +79,11 @@ export const VIEW_TYPE_EDITORS: { [K in ViewTypeKey]: IViewTypeEditor<K> } = {
         // default display), both picked in the sidebar.
         seed: () => ({ viewType: { listDetail: { settings: {} } } }),
         sidebar: [{ label: 'List & detail', Editor: ListDetailSidebar }],
+    },
+    planner: {
+        // Like cardList, no entity fields: the fields are picked from the entity in the editor.
+        // Cast through unknown because the fields are still empty.
+        seed: () => ({ viewType: { planner: { settings: {} } as unknown as IViewPlanner } }),
+        sidebar: [{ label: 'Planner', Editor: PlannerSidebar }],
     },
 };

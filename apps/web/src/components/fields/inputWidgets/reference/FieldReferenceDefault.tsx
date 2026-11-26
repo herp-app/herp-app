@@ -20,7 +20,7 @@ import { Query } from "mingo";
 import { has } from 'lodash';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import type { ReferenceOption } from './referenceWidgetHelpers';
-import { autoSearchLabelFields, buildReferenceSearchFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
+import { autoSearchLabelFields, buildReferenceSearchFilter, matchesReferenceFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
 
 /**
  * @file Default input widget of a reference field: a search field over the referenceable documents,
@@ -28,6 +28,8 @@ import { autoSearchLabelFields, buildReferenceSearchFilter, referenceOptionValue
  * `$regex` on the label field), the selected record loads on its own so it always displays, and a
  * deleted or missing reference stays visible with a prefix. Like FieldStringDefault it honours the
  * label placement and renders compact in a `strip` wrapper, without the field description.
+ * The selected record is checked against the reference filter also with its references as hids.
+ * A field of one field type (`Field__dateOnly`) loads by its id too, through the fields endpoint.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -188,10 +190,11 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         // independently of the list. A value whose content still satisfies the
         // reference filter is valid; deleted content is kept too (shown with a
         // "deleted" prefix).
-        const referenceFilterQuery = new Query((!filterBlocked ? (resolvedFilter as IFilter | undefined)?.fields : undefined) ?? {});
+        // A loaded record has its references as objects, the filter names them by hid.
+        const referenceFilterFields = (!filterBlocked ? (resolvedFilter as IFilter | undefined)?.fields : undefined) ?? {};
         const selectedContentMatchesValue = !!(content && value && getHid(content) === value);
         const selectedValueValid = selectedContentMatchesValue &&
-            (!!content!.deleted || referenceFilterQuery.find([content!]).count() > 0);
+            (!!content!.deleted || matchesReferenceFilter(referenceFilterFields, content!));
 
         if (selectedValueValid && !options.some(o => o.value === getHid(content!))) {
             let name: string = getLabel(content!, widget?.configuration?.labelField);

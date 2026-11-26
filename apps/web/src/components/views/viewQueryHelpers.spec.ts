@@ -7,7 +7,8 @@ import { andBranch, fieldKeyOf, hasFilterConditions } from "./viewQueryHelpers";
  * @file Tests the small query helpers of the views. hasFilterConditions says if a stored filter
  * text holds a condition. andBranch puts a condition as its own branch under `$and`, so that
  * mergeFilters only appends it and never replaces or widens a condition of the view. fieldKeyOf
- * finds the key of a configured field in its entity by the name of the field.
+ * finds the key of a configured field in its entity by the hid of the field, and by its name when
+ * no hid matches.
  */
 
 const OPEN: IFilterFields = { status: { $eq: "open" } };
@@ -133,5 +134,50 @@ describe("fieldKeyOf", () => {
     it("gives the first key when two fields of the entity have the same name", () => {
         const twice = { fields: { first: fieldNamed("dup"), second: fieldNamed("dup") } };
         expect(fieldKeyOf(twice, { name: "dup" })).toBe("first");
+    });
+
+    describe("by hid", () => {
+        const DATE_HID = "Field__dateOnly.6a0f3c2e9b1d4e7f8a2c5b10";
+        const OTHER_HID = "Field__dateOnly.6a0f3c2e9b1d4e7f8a2c5b11";
+
+        function fieldWith(hid: string, name: string): IField {
+            return { ...fieldNamed(name), _hid: hid, fieldType: "dateOnly" };
+        }
+
+        it("gives the key of the field with the same hid when two fields have the same name", () => {
+            const twice = { fields: { first: fieldWith(OTHER_HID, "date"), second: fieldWith(DATE_HID, "date") } };
+            expect(fieldKeyOf(twice, fieldWith(DATE_HID, "date"))).toBe("second");
+        });
+
+        it("prefers the hid over a field with the same name under another key", () => {
+            const entity = { fields: { start: fieldWith(OTHER_HID, "start"), begin: fieldWith(DATE_HID, "begin") } };
+            expect(fieldKeyOf(entity, fieldWith(DATE_HID, "start"))).toBe("begin");
+        });
+
+        it("reads a populated hid of the configured field", () => {
+            const entity = { fields: { first: fieldWith(OTHER_HID, "date"), second: fieldWith(DATE_HID, "date") } };
+            expect(fieldKeyOf(entity, { name: "date", _hid: { _hid: DATE_HID } })).toBe("second");
+        });
+
+        it("matches an entity field that is only a hid", () => {
+            // An entity that is not populated keeps its fields as hids.
+            const entity = { fields: { first: OTHER_HID, second: DATE_HID } as unknown as Record<string, IField> };
+            expect(fieldKeyOf(entity, fieldWith(DATE_HID, "date"))).toBe("second");
+        });
+
+        it("matches by name when no field of the entity has the hid", () => {
+            const entity = { fields: { start: fieldWith(OTHER_HID, "date") } };
+            expect(fieldKeyOf(entity, fieldWith(DATE_HID, "date"))).toBe("start");
+        });
+
+        it("matches by name when the configured field has an empty hid", () => {
+            const entity = { fields: { start: fieldWith(OTHER_HID, "date"), blank: { ...fieldWith("", "other") } } };
+            expect(fieldKeyOf(entity, { name: "date", _hid: "" })).toBe("start");
+        });
+
+        it("gives the name when neither hid nor name match", () => {
+            const entity = { fields: { start: fieldWith(OTHER_HID, "begin") } };
+            expect(fieldKeyOf(entity, fieldWith(DATE_HID, "date"))).toBe("date");
+        });
     });
 });

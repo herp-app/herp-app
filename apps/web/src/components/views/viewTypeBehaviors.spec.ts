@@ -6,7 +6,8 @@ import { VIEW_TYPE_BEHAVIORS, viewBlockSettingsOf, viewTypeBehaviorOf } from "./
 /**
  * @file Tests the runtime registry of the view types: the query and settings a view type starts
  * with, the references it lets the list populate, if it loads again on an update, if it loads its
- * records itself, and where the block settings of a view are read from. Kanban and table find the
+ * records itself, and where the block settings of a view are read from. Only the planner loads its
+ * records itself. Kanban and table find the
  * key of a field by its name. On two fields with the same name the kanban takes the last key and the
  * table the first one.
  */
@@ -32,9 +33,10 @@ describe("VIEW_TYPE_BEHAVIORS", () => {
         expect(reloading).toEqual(["listDetail"]);
     });
 
-    it("no view type of today loads its records itself", () => {
+    it("only the planner loads its records itself", () => {
         const ownLoading = VIEW_TYPE_KEYS.filter((key) => VIEW_TYPE_BEHAVIORS[key].ownLoading !== undefined);
-        expect(ownLoading).toEqual([]);
+        expect(ownLoading).toEqual(["planner"]);
+        expect(VIEW_TYPE_BEHAVIORS.planner.ownLoading).toBe(true);
     });
 });
 

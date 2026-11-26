@@ -1542,6 +1542,277 @@
                 ]
               }
             ]
+          },
+          {
+            "key": "planner",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Planner",
+            "nested": [
+              {
+                "key": "dateField",
+                "optional": false,
+                "fieldType": "referenceMultiple",
+                "label": "Day field",
+                "description": "An optional dateOnly (recommended) or date field. A record without a day is in the backlog",
+                "references": [
+                  "Field__dateOnly",
+                  "Field__date"
+                ]
+              },
+              {
+                "key": "rankField",
+                "optional": false,
+                "fieldType": "referenceMultiple",
+                "label": "Rank field",
+                "description": "A number field without unique that stores the order inside a day",
+                "references": [
+                  "Field__number"
+                ]
+              },
+              {
+                "key": "pinField",
+                "optional": true,
+                "fieldType": "referenceMultiple",
+                "label": "Pin field",
+                "description": "A manual drop sets it to true",
+                "references": [
+                  "Field__boolean"
+                ]
+              },
+              {
+                "key": "groupField",
+                "optional": true,
+                "fieldType": "referenceMultiple",
+                "label": "Group field",
+                "description": "Cards of a day with the same value are shown as a group",
+                "references": [
+                  "Field__string",
+                  "Field__enumeration",
+                  "Field__reference"
+                ]
+              },
+              {
+                "key": "cardDisplay",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Display for Card",
+                "description": "The display layout to render inside the Cards content",
+                "references": [
+                  "Display"
+                ]
+              },
+              {
+                "key": "capacities",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Capacities",
+                "description": "Every capacity shows a bar per day with its sum against its limit",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Capacity",
+                    "nested": [
+                      {
+                        "key": "key",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Key"
+                      },
+                      {
+                        "key": "label",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Label"
+                      },
+                      {
+                        "key": "sumField",
+                        "optional": false,
+                        "fieldType": "referenceMultiple",
+                        "label": "Sum field",
+                        "description": "This number field is summed for every day",
+                        "references": [
+                          "Field__number"
+                        ]
+                      },
+                      {
+                        "key": "limit",
+                        "optional": true,
+                        "fieldType": "block",
+                        "label": "Limit",
+                        "description": "Without a limit the day shows only the sum",
+                        "nested": [
+                          {
+                            "key": "value",
+                            "optional": false,
+                            "fieldType": "number",
+                            "label": "Fixed limit",
+                            "description": "The same limit on every day"
+                          },
+                          {
+                            "key": "fromEntity",
+                            "optional": false,
+                            "fieldType": "document",
+                            "label": "Limit from records",
+                            "description": "Records of another entity give the limit of their day. Several records on one day are summed",
+                            "nested": [
+                              {
+                                "key": "entity",
+                                "optional": false,
+                                "fieldType": "reference",
+                                "label": "Entity",
+                                "references": [
+                                  "Entity"
+                                ]
+                              },
+                              {
+                                "key": "dateField",
+                                "optional": false,
+                                "fieldType": "referenceMultiple",
+                                "label": "Day field",
+                                "references": [
+                                  "Field__dateOnly",
+                                  "Field__date"
+                                ]
+                              },
+                              {
+                                "key": "valueField",
+                                "optional": false,
+                                "fieldType": "referenceMultiple",
+                                "label": "Limit field",
+                                "references": [
+                                  "Field__number"
+                                ]
+                              },
+                              {
+                                "key": "filter",
+                                "optional": true,
+                                "fieldType": "filter",
+                                "label": "Filter"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "range",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Days",
+                "nested": [
+                  {
+                    "key": "weeks",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "Weeks",
+                    "description": "4 weeks when empty"
+                  },
+                  {
+                    "key": "hideWeekends",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Hide weekends"
+                  },
+                  {
+                    "key": "firstDayOfWeek",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "First day of the week",
+                    "description": "1 is Monday and 7 is Sunday. Monday when empty"
+                  }
+                ]
+              },
+              {
+                "key": "backlog",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Backlog",
+                "nested": [
+                  {
+                    "key": "enabled",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Show backlog",
+                    "description": "The backlog is shown unless this is off"
+                  },
+                  {
+                    "key": "sort",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Sort",
+                    "description": "JSON sort of the backlog, e.g. {\"dueDate\":1}. Sorted by the rank when empty"
+                  }
+                ]
+              },
+              {
+                "key": "itemActions",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Actions",
+                "description": "Actions for each card",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "reference",
+                    "label": "Action",
+                    "references": [
+                      "Menu"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "editForm",
+                "optional": true,
+                "fieldType": "reference",
+                "label": "Form",
+                "description": "The form that edits a card in the sidebar rail",
+                "references": [
+                  "Form"
+                ]
+              },
+              {
+                "key": "settings",
+                "optional": true,
+                "fieldType": "document",
+                "label": "Block Settings",
+                "nested": [
+                  {
+                    "key": "disableFilter",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable filter bar"
+                  },
+                  {
+                    "key": "disableSorting",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable column sorting"
+                  },
+                  {
+                    "key": "disablePagination",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable pagination"
+                  },
+                  {
+                    "key": "disableBulkOperations",
+                    "optional": true,
+                    "fieldType": "boolean",
+                    "label": "Disable bulk operations"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },

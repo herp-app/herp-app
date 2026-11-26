@@ -29,6 +29,7 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/inbox",
     "apps/web/src/components/recordInfo",
     "apps/web/src/components/serverAvailability",
+    "apps/web/src/components/views/planner",
     "apps/web/src/components/views/recordRail",
     "apps/web/src/components/views/table",
     "apps/web/src/components/views/viewFilter",

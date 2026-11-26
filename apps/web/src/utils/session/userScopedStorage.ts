@@ -1,11 +1,11 @@
 /**
  * @file localStorage (and per-tab sessionStorage) that belongs to the signed-in user rather than
  * to the browser: active persona and tenant, open tabs, per-view query/filter state, the
- * workflow jobs a tab fired. It must not
+ * window start and collapsed groups of a planner view, the workflow jobs a tab fired. It must not
  * bleed into the next session — a different user would otherwise start out in
  * their predecessor's workspace.
  */
-const USER_SCOPED_STORAGE_KEYS = ["ui", "tabs", "views"];
+const USER_SCOPED_STORAGE_KEYS = ["ui", "tabs", "views", "planner"];
 
 /** sessionStorage key of the jobs this tab fired (workflow tasks of those jobs open here). */
 export const FIRED_WORKFLOW_JOBS_SESSION_KEY = "workflowTasks:firedJobs";

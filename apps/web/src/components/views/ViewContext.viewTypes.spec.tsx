@@ -8,7 +8,8 @@ import { Provider, createStore, useAtomValue } from "jotai";
 /**
  * @file Tests what the view provider does different for each view type: the sort a kanban starts
  * with, the runtime settings, the block settings that fix sort and limit, and the references a
- * table lets the list request populate.
+ * table lets the list request populate. A planner loads its records itself: the provider sends no
+ * list request for it and publishes the query it may send, without the paging of a list.
  */
 
 // Local-only providers and live updates: the server sync and sockets are not under test.
@@ -19,7 +20,7 @@ vi.mock("../../utils/socket/useSystemEvents", () => ({ default: () => undefined 
 
 const { DataContextProvider } = await import("../../app/dataContext/DataContext");
 const { SystemLogMessagesProvider } = await import("../systemLogMessages/SystemLogMessagesContext");
-const { ViewProvider, viewSettingsAtom } = await import("./ViewContext");
+const { ViewProvider, viewSettingsAtom, viewSendableQueryAtom } = await import("./ViewContext");
 
 const REQUEST_PATH = "content/shop/orders";
 const VIEW_HID = "View.65f000000000000000000010";
@@ -60,7 +61,10 @@ function serve() {
 }
 
 function SettingsProbe() {
-    return <span data-testid="settings">{JSON.stringify(useAtomValue(viewSettingsAtom))}</span>;
+    return <>
+        <span data-testid="settings">{JSON.stringify(useAtomValue(viewSettingsAtom))}</span>
+        <span data-testid="sendable">{JSON.stringify(useAtomValue(viewSendableQueryAtom))}</span>
+    </>;
 }
 
 function renderProvider(view: IView) {
@@ -140,6 +144,22 @@ describe("ViewProvider by view type", () => {
                 expect(requests[0]).not.toContain("populate=");
                 cleanup();
             }
+        });
+    });
+
+    describe("planner", () => {
+        it("sends no list request and publishes the query without paging, with the sort of the view", async () => {
+            localStorage.setItem("views", JSON.stringify({ [VIEW_HID]: { query: { limit: 99, skip: 50, q: "epson" } } }));
+            const requests = renderProvider(viewConfig({ planner: { settings: {} } }, { defaultSort: '{"createdAt":-1}', defaultFilter: '{"_hid":"","fields":{"title":{"$eq":"a"}}}' }));
+            await waitFor(() => expect(JSON.parse(screen.getByTestId("sendable").textContent ?? "{}").query).toBeDefined());
+            expect(JSON.parse(screen.getByTestId("sendable").textContent ?? "{}")).toEqual({
+                query: { q: "epson", sort: { createdAt: -1 }, filter: { _hid: "", fields: { title: { $eq: "a" } } } },
+                blocked: false,
+                stalled: false,
+            });
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(requests).toEqual([]);
+            expect(settings()).toBe("{}");
         });
     });
 

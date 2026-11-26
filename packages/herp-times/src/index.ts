@@ -5,6 +5,6 @@
  */
 
 export { FALLBACK_TIME_ZONE, assertTimeZone, isTimeZone, resolveTimeZone } from "./zone.js";
-export { dayBounds, todayIn, type Day, type DayBounds } from "./day.js";
+export { addDays, dayBounds, dayOfWeek, daysBetween, startOfWeek, todayIn, type Day, type DayBounds } from "./day.js";
 export { toInstant, toLocal, type InstantInput, type LocalDateTime } from "./convert.js";
 export { formatInZone } from "./format.js";

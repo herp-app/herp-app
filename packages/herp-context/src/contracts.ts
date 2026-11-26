@@ -1,9 +1,11 @@
 import { defineContext } from './registry.js';
+import { REFERENCE_CACHE_KEY } from './resolveContextValue.js';
 
 /**
  * @file The code-origin contracts that wrap today's context keys. Importing any of
  * these named consts registers its definition (via `defineContext`), so the
  * registry is populated by use — no side-effect-only import required.
+ * `referenceCache` is the records a path may follow from a hid (see resolveContextValue).
  */
 
 /** The authenticated user, published at the app root. Client-owned like
@@ -123,4 +125,17 @@ export const referencedContent = defineContext({
     side: 'fe',
     synced: false,
     description: 'The entity referenced by a reference field.',
+});
+
+/** The reference cache: hid → the record of that hid, filled by the web loader. A
+ *  path that meets a hid continues there (see resolveContextValue). Client-owned,
+ *  so it never syncs into a shared document. Not a key to pick in a pill. */
+export const referenceCache = defineContext({
+    key: REFERENCE_CACHE_KEY,
+    availability: 'root',
+    schemaSource: 'static',
+    valueSource: 'api',
+    side: 'fe',
+    synced: false,
+    description: 'Records loaded for hids a context path follows (hid → record).',
 });

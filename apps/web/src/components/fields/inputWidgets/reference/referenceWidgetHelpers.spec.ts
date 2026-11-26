@@ -12,8 +12,16 @@ import {
     withoutFallbackConditions,
     parseFillFields,
     fillValuesFromItem,
+    matchesReferenceFilter,
+    withReferencesAsHids,
     type ReferenceOption,
 } from "./referenceWidgetHelpers";
+
+/**
+ * @file Tests of the pure helpers of the default reference widget: the stored value of an option,
+ * the server search filter, the raw value option, the fill mappings and the filter check of a
+ * loaded record (also with its references loaded as objects).
+ */
 
 // ── Fixtures ───────────────────────────────────────────────────────────────
 
@@ -324,5 +332,54 @@ describe("fillValuesFromItem", () => {
         expect(fillValuesFromItem(item, parseFillFields("product"), ["variant"])).toEqual([
             { fieldPath: ["product"], value: "Content__masterdata__product.9" },
         ]);
+    });
+});
+
+// ── matchesReferenceFilter (the filter check of the selected record) ─────────
+
+describe("withReferencesAsHids", () => {
+    it("gives the hid for every loaded reference on the top level, also in lists", () => {
+        const loaded = {
+            _hid: "Display.6b053bbb0d071572f2e73dbf",
+            name: "jobCard",
+            entity: { _hid: "Entity.6b053bb75b0ea4786938e0cb", name: "job" },
+            menus: [{ _hid: "Menu.6b053bbc8f086491108ec4a0" }, "Menu.6b053bbcf781f1d6fef2ff3a", 3],
+            layout: { columns: 2 },
+        } as unknown as IValues;
+
+        expect(withReferencesAsHids(loaded)).toEqual({
+            _hid: "Display.6b053bbb0d071572f2e73dbf",
+            name: "jobCard",
+            entity: "Entity.6b053bb75b0ea4786938e0cb",
+            menus: ["Menu.6b053bbc8f086491108ec4a0", "Menu.6b053bbcf781f1d6fef2ff3a", 3],
+            layout: { columns: 2 },
+        });
+    });
+});
+
+describe("matchesReferenceFilter", () => {
+    const loaded = {
+        _hid: "Display.6b053bbb0d071572f2e73dbf",
+        name: "jobCard",
+        entity: { _hid: "Entity.6b053bb75b0ea4786938e0cb", name: "job" },
+    } as unknown as IValues;
+
+    it("matches a filter on the hid of a reference that came loaded as an object", () => {
+        expect(matchesReferenceFilter({ entity: { $eq: "Entity.6b053bb75b0ea4786938e0cb" } }, loaded)).toBe(true);
+        expect(matchesReferenceFilter({ entity: { $in: ["Entity.6b053bb75b0ea4786938e0cb"] } }, loaded)).toBe(true);
+    });
+
+    it("does not match the hid of another record", () => {
+        expect(matchesReferenceFilter({ entity: { $eq: "Entity.6b053bb8c5a337c75a5198ce" } }, loaded)).toBe(false);
+    });
+
+    it("still matches a filter on a path inside the loaded reference", () => {
+        expect(matchesReferenceFilter({ "entity.name": { $eq: "job" } }, loaded)).toBe(true);
+        expect(matchesReferenceFilter({ "entity.name": { $eq: "day" } }, loaded)).toBe(false);
+    });
+
+    it("matches without a filter", () => {
+        expect(matchesReferenceFilter(undefined, loaded)).toBe(true);
+        expect(matchesReferenceFilter({}, loaded)).toBe(true);
     });
 });

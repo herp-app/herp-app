@@ -5,6 +5,8 @@ import { assertTimeZone } from "./zone.js";
  * @file Calendar days in a zone. A day is the text "YYYY-MM-DD" (a floating day, no zone).
  * todayIn gives the day of a moment in a zone, dayBounds gives the moments where a day starts and
  * ends in a zone. A day can have 23 or 25 hours when the zone changes its offset.
+ * addDays, dayOfWeek, daysBetween and startOfWeek are pure day math without any zone, they count
+ * whole days in the proleptic Gregorian calendar of the years 1 to 9999.
  */
 
 /** A calendar day as "YYYY-MM-DD", for example "2026-11-24". */
@@ -88,4 +90,81 @@ export function dayBounds(day: Day, zone: string): DayBounds {
     const start = toZoned(date, zone, "compatible").toDate();
     const end = toZoned(next, zone, "compatible").toDate();
     return { start, end };
+}
+
+/** Days from 1970-01-01 to the date in the proleptic Gregorian calendar (the "days from civil" method). */
+function epochDayOf(year: number, month: number, day: number): number {
+    // count the year from March, so the leap day is the last day of the year
+    const marchYear = month <= 2 ? year - 1 : year;
+    const era = Math.floor(marchYear / 400);
+    const yearOfEra = marchYear - era * 400;
+    const dayOfYear = Math.floor((153 * (month > 2 ? month - 3 : month + 9) + 2) / 5) + day - 1;
+    const dayOfEra = yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+    return era * 146097 + dayOfEra - 719468;
+}
+
+/** The day "YYYY-MM-DD" of a count of days from 1970-01-01, the way back of epochDayOf. */
+function dayOfEpochDay(epochDay: number): Day {
+    const shifted = epochDay + 719468;
+    const era = Math.floor(shifted / 146097);
+    const dayOfEra = shifted - era * 146097;
+    const leapDays = Math.floor(dayOfEra / 1460) - Math.floor(dayOfEra / 36524) + Math.floor(dayOfEra / 146096);
+    const yearOfEra = Math.floor((dayOfEra - leapDays) / 365);
+    const dayOfYear = dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+    const monthFromMarch = Math.floor((5 * dayOfYear + 2) / 153);
+    const day = dayOfYear - Math.floor((153 * monthFromMarch + 2) / 5) + 1;
+    const month = monthFromMarch < 10 ? monthFromMarch + 3 : monthFromMarch - 9;
+    const year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0);
+    return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+}
+
+/** The first and the last day that herp-times can hold, as days from 1970-01-01. */
+const FIRST_EPOCH_DAY = epochDayOf(1, 1, 1);
+const LAST_EPOCH_DAY = epochDayOf(9999, 12, 31);
+
+/** Reads a day "YYYY-MM-DD" as days from 1970-01-01, throws on anything else. */
+function epochDayOfDay(day: Day): number {
+    const date = parseDay(day);
+    return epochDayOf(date.year, date.month, date.day);
+}
+
+/** The day of a count of days from 1970-01-01, throws when it is out of the years 1 to 9999. */
+function dayInRange(epochDay: number): Day {
+    if (epochDay < FIRST_EPOCH_DAY || epochDay > LAST_EPOCH_DAY) {
+        throw new RangeError("herp-times: the day is out of the years 1 to 9999");
+    }
+    return dayOfEpochDay(epochDay);
+}
+
+/** The day that is days after the day (before it when days is negative). Pure day math, a zone change day is a normal day. */
+export function addDays(day: Day, days: number): Day {
+    if (!Number.isSafeInteger(days)) {
+        throw new RangeError(`herp-times: invalid count of days ${String(days)}, expected a whole number`);
+    }
+    return dayInRange(epochDayOfDay(day) + days);
+}
+
+/** The ISO weekday of the day, Monday 1 to Sunday 7. */
+export function dayOfWeek(day: Day): number {
+    // 1970-01-01 was a Thursday (4)
+    const fromMonday = (epochDayOfDay(day) + 3) % 7;
+    return (fromMonday < 0 ? fromMonday + 7 : fromMonday) + 1;
+}
+
+/** The count of days from the day from to the day to. It is negative when to is before from. */
+export function daysBetween(from: Day, to: Day): number {
+    return epochDayOfDay(to) - epochDayOfDay(from);
+}
+
+/**
+ * The first day of the week that holds the day. firstDayOfWeek is the ISO weekday the week starts on
+ * (Monday 1 to Sunday 7). 0 is also Sunday, so the 0 to 6 setting of a view works too.
+ */
+export function startOfWeek(day: Day, firstDayOfWeek: number): Day {
+    if (!Number.isInteger(firstDayOfWeek) || firstDayOfWeek < 0 || firstDayOfWeek > 7) {
+        throw new RangeError(`herp-times: invalid first day of the week ${String(firstDayOfWeek)}, expected 0 to 7`);
+    }
+    // 0 and 7 give the same rest, so both mean Sunday
+    const back = (dayOfWeek(day) - firstDayOfWeek + 7) % 7;
+    return addDays(day, -back);
 }

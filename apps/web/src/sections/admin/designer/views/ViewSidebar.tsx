@@ -22,7 +22,7 @@ import { useViewMenu } from './viewSidebar/useViewMenu';
 import { extractActionHids } from './viewSidebar/extractActionHids';
 import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
 import { ActionsList } from './viewSidebar/ActionsList';
-import { VIEW_TYPE_DESIGNERS, designerViewTypeKeyOf } from './viewTypeDesigner';
+import { VIEW_TYPE_DESIGNERS, designerViewTypeKeyOf, type ViewSharedSwitchKey } from './viewTypeDesigner';
 import { VIEW_TYPE_EDITORS } from './viewTypeEditors';
 import u from "../../../../ui/layout/utils.module.css";
 
@@ -30,8 +30,21 @@ import u from "../../../../ui/layout/utils.module.css";
  * @file Right sidebar of the view designer: view type, the type's own editors, block settings,
  * actions, filters and metadata (the editors live in `viewSidebar/`). What a view type shows here
  * comes from the view type registry (viewTypeDesigner.ts and viewTypeEditors.ts).
+ * A view type can hide shared switches it has no use for (hiddenSharedSwitches), then the
+ * default sort or the limit below them is hidden too.
  * The filter editors get the entity's content type with the bundle name.
  */
+
+const ALL_SWITCHES_CAPTION = 'Toggle the filter bar, sorting, pagination and bulk operations.';
+
+/** The text above the display options. It names only the shared switches the view type shows. */
+function displayOptionsCaption(hidden: ReadonlyArray<ViewSharedSwitchKey>): string {
+    if (hidden.length === 0) return ALL_SWITCHES_CAPTION;
+    if (hidden.length === 2 && hidden.includes('disableSorting') && hidden.includes('disablePagination')) {
+        return 'Toggle the filter bar and bulk operations.';
+    }
+    return 'Toggle the options of this view type.';
+}
 
 export interface ViewSidebarProps {
     view: IView;
@@ -105,6 +118,9 @@ function RootPanel({
         onSettingsChange({ ...settings, [key]: !checked });
     }, [settings, onSettingsChange]);
 
+    const hidden = designer?.hiddenSharedSwitches ?? [];
+    const shows = (key: ViewSharedSwitchKey) => !hidden.includes(key);
+
     // Locate the menu that targets this view; actions hang underneath it.
     const { allMenus, viewMenu, viewMenuHid } = useViewMenu(view);
 
@@ -173,33 +189,39 @@ function RootPanel({
 
             <LayoutFieldsetRaw _hid="" label="Display options" labelComponent="subtitle1">
                 <Text variant="caption" color="muted">
-                    <T>Toggle the filter bar, sorting, pagination and bulk operations.</T>
+                    <T>{displayOptionsCaption(hidden)}</T>
                 </Text>
                 <Stack sx={{ mt: 1 }}>
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disableFilter} onChange={handleSwitch('disableFilter')} />}
-                        label={<T>Filter bar</T>}
-                    />
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disableSorting} onChange={handleSwitch('disableSorting')} />}
-                        label={<T>Sorting</T>}
-                    />
+                    {shows('disableFilter') && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.disableFilter} onChange={handleSwitch('disableFilter')} />}
+                            label={<T>Filter bar</T>}
+                        />
+                    )}
+                    {shows('disableSorting') && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.disableSorting} onChange={handleSwitch('disableSorting')} />}
+                            label={<T>Sorting</T>}
+                        />
+                    )}
                     {/* With column sorting off, the user can't sort — expose the
                         fixed default sort that the view loads with. */}
-                    {settings.disableSorting && (
+                    {shows('disableSorting') && settings.disableSorting && (
                         <DefaultSortSetting
                             view={view}
                             value={view.defaultSort ?? ''}
                             onChange={onDefaultSortChange}
                         />
                     )}
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disablePagination} onChange={handleSwitch('disablePagination')} />}
-                        label={<T>Pagination</T>}
-                    />
+                    {shows('disablePagination') && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.disablePagination} onChange={handleSwitch('disablePagination')} />}
+                            label={<T>Pagination</T>}
+                        />
+                    )}
                     {/* With pagination off, the pager can't change the page size —
                         expose the fixed number of records to load. */}
-                    {settings.disablePagination && (
+                    {shows('disablePagination') && settings.disablePagination && (
                         <TextField
                             type="number"
                             size="small"
@@ -217,10 +239,12 @@ function RootPanel({
                     )}
                     {/* Multi selection + bulk dropdown ("Select multiple" in the
                         filter bar). Pickers inject their own selection regardless. */}
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disableBulkOperations} onChange={handleSwitch('disableBulkOperations')} />}
-                        label={<T>Bulk operations</T>}
-                    />
+                    {shows('disableBulkOperations') && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.disableBulkOperations} onChange={handleSwitch('disableBulkOperations')} />}
+                            label={<T>Bulk operations</T>}
+                        />
+                    )}
                     {/* The switches only this view type has, e.g. the header row of a table. */}
                     {designer?.settingSwitches?.map((item) => (
                         <FormControlLabel

@@ -8,14 +8,14 @@ import { ViewDesignerInner } from "./ViewDesignerInner";
 
 /**
  * @file Pins what the view designer does per view type (table, kanban, card list, list and
- * detail) and for a view without a type. It checks how the designer finds the type of a view,
+ * detail, planner) and for a view without a type. It checks how the designer finds the type of a view,
  * which start shape a view gets when a tile is chosen, and where changed block settings land.
  * The tests click the real tiles and read the edited view and the pending changes.
  */
 
-type Kind = "table" | "kanban" | "cardList" | "listDetail";
+type Kind = "table" | "kanban" | "cardList" | "listDetail" | "planner";
 
-const KINDS: Kind[] = ["table", "kanban", "cardList", "listDetail"];
+const KINDS: Kind[] = ["table", "kanban", "cardList", "listDetail", "planner"];
 
 /** The text on the tile of each view type. */
 const TILE: Record<Kind, string> = {
@@ -23,6 +23,7 @@ const TILE: Record<Kind, string> = {
     kanban: "Kanban",
     cardList: "Card List",
     listDetail: "List and detail",
+    planner: "Planner",
 };
 
 const VIEW_HID = "View.6130d1c90fe8d5d65f214e01";
@@ -34,6 +35,8 @@ const WEIGHT_FIELD_HID = "Field.6130d1c90fe8d5d65f214e06";
 const DISPLAY_HID = "Display.6130d1c90fe8d5d65f214e07";
 const FORM_HID = "Form.6130d1c90fe8d5d65f214e08";
 const MENU_HID = "Menu.6130d1c90fe8d5d65f214e09";
+const DAY_FIELD_HID = "Field__dateOnly.6b0537caa39c1ab530158379";
+const RANK_FIELD_HID = "Field__number.6b0537caa2e98a66358dc8f2";
 
 const { SEEN, NEXT_SETTINGS } = vi.hoisted(() => ({
     SEEN: {
@@ -156,6 +159,14 @@ const LOADED: Record<Kind, Record<string, unknown>> = {
         itemActions: [MENU_HID],
         settings: { disableSorting: true },
     },
+    planner: {
+        dateField: DAY_FIELD_HID,
+        rankField: RANK_FIELD_HID,
+        cardDisplay: DISPLAY_HID,
+        editForm: FORM_HID,
+        itemActions: [MENU_HID],
+        settings: { disableSorting: true },
+    },
 };
 
 /** The start shape of the view types that need no new fields. */
@@ -163,6 +174,7 @@ const SEED: Record<Exclude<Kind, "kanban">, Record<string, unknown>> = {
     table: { table: { columns: [], settings: {} } },
     cardList: { cardList: { columnsCount: 4, settings: {} } },
     listDetail: { listDetail: { settings: {} } },
+    planner: { planner: { settings: {} } },
 };
 
 const TEMP_FIELD_HID = /^__tmp_field_/;
@@ -276,7 +288,7 @@ describe("ViewDesignerInner finds the view type of the view", () => {
     it.each<[string, Record<string, unknown> | undefined]>([
         ["no viewType", undefined],
         ["an empty viewType", {}],
-    ])("shows the four tiles and no preview for a view with %s", (_label, viewType) => {
+    ])("shows every tile and no preview for a view with %s", (_label, viewType) => {
         renderDesigner(viewOf(viewType));
 
         expect(screen.queryByTestId("view-preview")).toBeNull();
@@ -291,6 +303,7 @@ describe("ViewDesignerInner finds the view type of the view", () => {
         ["table", "kanban"],
         ["kanban", "cardList"],
         ["cardList", "listDetail"],
+        ["listDetail", "planner"],
     ])("takes %s before %s when the view holds both", (winner, loser) => {
         const loaded = viewOf({ [loser]: LOADED[loser], [winner]: LOADED[winner] });
         renderDesigner(loaded);
@@ -308,7 +321,7 @@ describe("ViewDesignerInner finds the view type of the view", () => {
 });
 
 describe("ViewDesignerInner start shape after a tile is chosen", () => {
-    it.each<Exclude<Kind, "kanban">>(["table", "cardList", "listDetail"])("gives a new view the start shape of %s and creates nothing else", (kind) => {
+    it.each<Exclude<Kind, "kanban">>(["table", "cardList", "listDetail", "planner"])("gives a new view the start shape of %s and creates nothing else", (kind) => {
         const loaded = viewOf(undefined);
         renderDesigner(loaded);
 
@@ -418,6 +431,8 @@ describe("ViewDesignerInner start shape after a tile is chosen", () => {
         ["kanban", "cardList"],
         ["cardList", "listDetail"],
         ["listDetail", "table"],
+        ["listDetail", "planner"],
+        ["planner", "kanban"],
     ])("replaces the whole %s configuration when the %s tile is chosen", (from, to) => {
         renderDesigner(viewOf({ [from]: LOADED[from] }));
 
@@ -462,7 +477,7 @@ describe("ViewDesignerInner block settings", () => {
         expect(screen.queryByTestId("view-preview")).toBeNull();
     });
 
-    it.each<Exclude<Kind, "kanban">>(["table", "cardList", "listDetail"])("writes the settings into the %s start shape after its tile was chosen", (kind) => {
+    it.each<Exclude<Kind, "kanban">>(["table", "cardList", "listDetail", "planner"])("writes the settings into the %s start shape after its tile was chosen", (kind) => {
         const from: Kind = kind === "table" ? "kanban" : "table";
         renderDesigner(viewOf({ [from]: LOADED[from] }));
 

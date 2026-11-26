@@ -3,6 +3,7 @@ import type { IPairingTokenRequest, IPairRequest, IRefreshTokenBody } from "herp
 import UserService from "../../../system/user/UserService.js";
 import DeviceSessionResolver from "../../../resolvers/DeviceSessionResolver.js";
 import ApiKeyResolver from "../../../resolvers/ApiKeyResolver.js";
+import TenantResolver from "../../../resolvers/TenantResolver.js";
 import { bearerFromHeader } from "../plugins/jwt.js";
 import Bcrypt from "bcryptjs";
 import * as Configs from "../../../serverconfig/index.js";
@@ -14,7 +15,7 @@ import SystemLogMessageService from "../../../system/systemLogMessages/SystemLog
  * @file REST routes of the user session: password login, logout and token refresh for browsers
  * (cookies) and for phones (refresh token in the body), the media cookie a cookie-less page needs
  * for `<img>` assets, phone pairing (mint, poll and cancel a one-time pairing token, then
- * `POST /api/users/pair`), the signed-in user's info, and whether they may issue api keys for other
+ * `POST /api/users/pair`), the signed-in user's info (with the request tenant and its zone), and whether they may issue api keys for other
  * users (the api key form asks it). Refusals the client handles itself carry
  * `readableOnUi: false`; a session check that fails for transient reasons answers 503, never 401.
  */
@@ -346,8 +347,11 @@ export function routeUsers(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             // The caller's own projection: identity, language, time zone and roles in stored order (the
             // personal role first), never the password hash the authenticated User carries.
+            // The request tenant comes with its zone, so the web knows the tenant zone also for a
+            // role that cannot read the tenant list.
             reply.status(200).send({
                 user: selfUserValues(request.User),
+                tenant: await TenantResolver.getInstance().getRequestTenant(request.tenant),
             });
         }
     });

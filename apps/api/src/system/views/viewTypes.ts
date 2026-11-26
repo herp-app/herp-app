@@ -5,6 +5,7 @@ import { tableSchema, type IViewTable } from "./types/ViewTable.js";
 import { kanbanSchema, type IViewKanban } from "./types/ViewKanban.js";
 import { cardListSchema, type IViewCardList } from "./types/ViewCardList.js";
 import { listDetailSchema, type IViewListDetail } from "./types/ViewListDetail.js";
+import { plannerSchema, type IViewPlanner } from "./types/ViewPlanner.js";
 
 /**
  * @file The registry of view types on the api side. Every view type has one entry here.
@@ -19,6 +20,7 @@ export interface IViewTypeConfigs {
     kanban: IViewKanban;
     cardList: IViewCardList;
     listDetail: IViewListDetail;
+    planner: IViewPlanner;
 }
 
 export interface IViewTypeDefinition {
@@ -53,6 +55,11 @@ export const VIEW_TYPES: Record<ViewTypeKey, IViewTypeDefinition> = {
     listDetail: {
         schema: listDetailSchema,
         lists: { itemActions: "hid" },
+    },
+    planner: {
+        schema: plannerSchema,
+        // A capacity has no hid, its key tells it apart.
+        lists: { itemActions: "hid", capacities: { text: "key" } },
     },
 };
 

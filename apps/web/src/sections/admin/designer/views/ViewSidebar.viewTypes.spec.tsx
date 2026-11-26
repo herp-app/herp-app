@@ -3,17 +3,19 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ViewSidebar from "./ViewSidebar";
+import { VIEW_TYPE_DESIGNERS } from "./viewTypeDesigner";
 
 /**
  * @file Pin tests of the view designer sidebar for every view type (table, kanban, cardList,
- * listDetail) and for a view with no view type yet. They pin what the sidebar shows today.
+ * listDetail, planner) and for a view with no view type yet. They pin what the sidebar shows today.
  * This is the label of the type, the editors of the type inside their fieldsets, the action
  * list of the type with its hids, the key a changed action list is written to and the block
  * settings the switches read. The view types move into a registry and these tests must stay green.
+ * The planner hides the shared switches sorting and pagination, and with them the default sort and the limit.
  */
 
-type Kind = "table" | "kanban" | "cardList" | "listDetail";
-const KINDS: ReadonlyArray<Kind> = ["table", "kanban", "cardList", "listDetail"];
+type Kind = "table" | "kanban" | "cardList" | "listDetail" | "planner";
+const KINDS: ReadonlyArray<Kind> = ["table", "kanban", "cardList", "listDetail", "planner"];
 
 type EditorProps = { view: IView; onViewTypeChange: (next: IView["viewType"]) => void };
 
@@ -86,6 +88,9 @@ vi.mock("./viewSidebar/CardListSidebar", () => ({
 }));
 vi.mock("./viewSidebar/ListDetailSidebar", () => ({
     ListDetailSidebar: (props: EditorProps) => <EditorStandIn name="ListDetailSidebar" {...props} />,
+}));
+vi.mock("./viewSidebar/PlannerSidebar", () => ({
+    PlannerSidebar: (props: EditorProps) => <EditorStandIn name="PlannerSidebar" {...props} />,
 }));
 
 vi.mock("./viewSidebar/ActionsList", () => ({
@@ -161,6 +166,7 @@ const TYPE_ACTION_HIDS: Record<Kind, [string, string]> = {
     kanban: ["Menu.6179165c20b32aa362bfba61", "Menu.6179165c20b32aa362bfba62"],
     cardList: ["Menu.6179165c20b32aa362bfba71", "Menu.6179165c20b32aa362bfba72"],
     listDetail: ["Menu.6179165c20b32aa362bfba81", "Menu.6179165c20b32aa362bfba82"],
+    planner: ["Menu.6b0537c93cc6fe4ac2ed100e", "Menu.6b0537c9a4f21c59ebf819a6"],
 };
 
 /** The first action is stored as hid, the second one as loaded menu. */
@@ -196,13 +202,20 @@ const TYPE_CONFIGS: Record<Kind, Record<string, unknown>> = {
         itemActions: storedActions("listDetail"),
         settings: { disableBulkOperations: true },
     },
+    planner: {
+        dateField: "Field__dateOnly.6b0537caa39c1ab530158379",
+        rankField: "Field__number.6b0537caa2e98a66358dc8f2",
+        cardDisplay: "Display.6b0537ca42dd8fd54cb59f7b",
+        itemActions: storedActions("planner"),
+        settings: { disableFilter: true, disableBulkOperations: true },
+    },
 };
 
-/** What the area "Display options" shows. `header` is "absent" when there is no header switch. */
+/** What the area "Display options" shows. A switch is "absent" when the sidebar does not show it. */
 type DisplayOptions = {
     filterBar: boolean;
-    sorting: boolean;
-    pagination: boolean;
+    sorting: boolean | "absent";
+    pagination: boolean | "absent";
     bulkOperations: boolean;
     header: boolean | "absent";
     defaultSort: string | "absent";
@@ -270,6 +283,15 @@ const EXPECTED: Record<Kind, Expected> = {
         actionsSubtitle: "Per-item buttons shown on each list item.",
         displayOptions: { ...ALL_ON, bulkOperations: false },
         settingsAfterFilterClick: { disableBulkOperations: true, disableFilter: true },
+    },
+    planner: {
+        label: "Planner",
+        fieldsets: [["Planner", ["PlannerSidebar"]]],
+        actionsKey: "itemActions",
+        actionsTitle: "Item actions",
+        actionsSubtitle: "Per-card buttons shown on each planner card.",
+        displayOptions: { ...ALL_ON, filterBar: false, bulkOperations: false, sorting: "absent", pagination: "absent" },
+        settingsAfterFilterClick: { disableFilter: false, disableBulkOperations: true },
     },
 };
 
@@ -359,13 +381,18 @@ function isOn(label: string): boolean {
     return input.checked;
 }
 
+/** Whether a switch is on, or "absent" when the sidebar does not show it. */
+function onOrAbsent(label: string): boolean | "absent" {
+    return switchOf(label) ? isOn(label) : "absent";
+}
+
 function displayOptions(): DisplayOptions {
     const header = switchOf("Header");
     const limit = screen.queryByLabelText("Limit (records to load)") as HTMLInputElement | null;
     return {
         filterBar: isOn("Filter bar"),
-        sorting: isOn("Sorting"),
-        pagination: isOn("Pagination"),
+        sorting: onOrAbsent("Sorting"),
+        pagination: onOrAbsent("Pagination"),
         bulkOperations: isOn("Bulk operations"),
         header: header ? header.checked : "absent",
         defaultSort: screen.queryByTestId("default-sort")?.textContent ?? "absent",
@@ -486,7 +513,8 @@ describe("ViewSidebar per view type", () => {
             const { settings: _dropped, ...withoutSettings } = TYPE_CONFIGS[kind];
             renderSidebar(viewOf({ [kind]: withoutSettings } as IView["viewType"]));
 
-            expect(displayOptions()).toEqual({ ...ALL_ON, header: kind === "table" ? true : "absent" });
+            const hidden = kind === "planner" ? { sorting: "absent", pagination: "absent" } as const : {};
+            expect(displayOptions()).toEqual({ ...ALL_ON, header: kind === "table" ? true : "absent", ...hidden });
         });
 
         it("sends a switched setting up together with the other settings of the view type", () => {
@@ -514,6 +542,46 @@ describe("ViewSidebar per view type", () => {
             renderSidebar(viewOf({ [kind]: config } as IView["viewType"]));
 
             expect(switchOf("Header")).toBeNull();
+        });
+    });
+
+    describe("the shared switches a view type hides", () => {
+        it("shows no sorting, no pagination, no default sort and no limit for a planner, also when its settings switch them off", () => {
+            const config = { ...TYPE_CONFIGS.planner, settings: { disableSorting: true, disablePagination: true } };
+            renderSidebar(viewOf({ planner: config } as IView["viewType"]));
+
+            expect(displayOptions()).toEqual({ ...ALL_ON, sorting: "absent", pagination: "absent" });
+        });
+
+        it("names only the switches it shows in the text of the display options", () => {
+            renderSidebar(viewOf(viewTypeOf("planner")));
+
+            expect(screen.queryByText("Toggle the filter bar, sorting, pagination and bulk operations.")).toBeNull();
+            expect(screen.getByText("Toggle the filter bar and bulk operations.")).toBeTruthy();
+        });
+
+        it.each(KINDS.filter((kind) => kind !== "planner"))("keeps the text of all switches for a %s view", (kind) => {
+            renderSidebar(viewOf(viewTypeOf(kind)));
+
+            expect(screen.getByText("Toggle the filter bar, sorting, pagination and bulk operations.")).toBeTruthy();
+        });
+
+        // No view type of today hides the filter bar or the bulk operations, so the test lends the
+        // mark to the table for the time of one test.
+        it("hides the filter bar and the bulk operations of a type that lists them and names no switch in the text", () => {
+            const table = VIEW_TYPE_DESIGNERS.table;
+            table.hiddenSharedSwitches = ["disableFilter", "disableBulkOperations"];
+            try {
+                renderSidebar(viewOf(viewTypeOf("table")));
+
+                expect(switchOf("Filter bar")).toBeNull();
+                expect(switchOf("Bulk operations")).toBeNull();
+                expect(switchOf("Sorting")).not.toBeNull();
+                expect(switchOf("Pagination")).not.toBeNull();
+                expect(screen.getByText("Toggle the options of this view type.")).toBeTruthy();
+            } finally {
+                delete table.hiddenSharedSwitches;
+            }
         });
     });
 
@@ -557,11 +625,12 @@ describe("ViewSidebar per view type", () => {
     });
 
     // The designer stores one view type per view. A yml written by hand can hold more.
-    // Today the order table, kanban, cardList, listDetail decides, not the order of the keys.
+    // Today the order table, kanban, cardList, listDetail, planner decides, not the order of the keys.
     describe.each<[Kind, Kind[]]>([
         ["table", ["listDetail", "cardList", "kanban", "table"]],
         ["kanban", ["listDetail", "cardList", "kanban"]],
         ["cardList", ["listDetail", "cardList"]],
+        ["listDetail", ["planner", "listDetail"]],
     ])("a view with more than one view type where %s wins", (winner, kinds) => {
         const expected = EXPECTED[winner];
 

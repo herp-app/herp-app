@@ -6,17 +6,22 @@ import { DataContextChainContext, dataContextInstancesAtom, useDataContext } fro
 import Path from "path-browserify";
 import { parse, resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
-import { resolveContextValue, type ContextData } from "herp-context";
+import { resolveContextValueDetailed, type ContextData } from "herp-context";
 import { getTranslations, reportMissingTranslationKey } from "../../components/translation/Translation";
 import { atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { unresolvedExpressionsOf, type IUnresolvedContextExpression } from "./unresolvedContext";
+import { referenceCacheAtom, withReferenceCache } from "./referenceCache";
+import useReferenceLoader from "./useReferenceLoader";
 
 /**
  * @file Resolves herp-expression templates against the merged data-context chain: the pure
  * `resolveContextDetailed` and the `useDataContextResolver` hook, which also reports the context
  * expressions that found no value, so request-sending callers can wait for them, and the `error:`
  * pills whose fallback fired, so a caller can tell a context key nobody publishes from an empty one.
+ * A path that follows a hid reads the record from the reference cache, and the hook loads the
+ * records it misses (useReferenceLoader), so such an expression waits and then resolves. The hook
+ * also keeps watching the records it read, so a save or a refetch of one reaches the expression.
  */
 
 export interface IResolveContextResult {
@@ -30,17 +35,29 @@ export interface IResolveContextResult {
      *  diagnostic placeholder. Their leaves carry that text: fine to display,
      *  never a value — a request built from them must wait (useContextRequestGate). */
     unresolved: IUnresolvedContextExpression[];
+    /** The hids a context path had to follow but the reference cache does not hold (each once).
+     *  Absent when there are none. useDataContextResolver loads them. */
+    missingReferences?: string[];
+    /** The hids whose cached record a context path read (each once). Absent when there are none.
+     *  useDataContextResolver keeps them fresh. */
+    followedReferences?: string[];
 }
 
 /** What resolveContextDetailed throws when an `error:` pill found no value: the pill's message
  *  (the author's hint) and the context expression(s) whose error fallback fired. */
 export class ContextExpressionError extends Error {
     readonly expressions: IUnresolvedContextExpression[];
+    /** The hids missed so far (see IResolveContextResult.missingReferences). */
+    readonly missingReferences?: string[];
+    /** The hids read so far (see IResolveContextResult.followedReferences). */
+    readonly followedReferences?: string[];
 
-    constructor(message: string, expressions: IUnresolvedContextExpression[]) {
+    constructor(message: string, expressions: IUnresolvedContextExpression[], missingReferences?: string[], followedReferences?: string[]) {
         super(message);
         this.name = "ContextExpressionError";
         this.expressions = expressions;
+        if (missingReferences && missingReferences.length > 0) this.missingReferences = missingReferences;
+        if (followedReferences && followedReferences.length > 0) this.followedReferences = followedReferences;
     }
 }
 
@@ -64,6 +81,10 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
     const unresolved: IUnresolvedContextExpression[] = [];
     // `<contextKey>:<path>` of every lookup of the current leaf that found nothing.
     const missedLookups = new Set<string>();
+    // Hids a path had to follow but the reference cache does not hold.
+    const missingReferences = new Set<string>();
+    // Hids whose cached record a path read.
+    const followedReferences = new Set<string>();
 
     const lookupPath = (contextKey: string, path: string): unknown => {
         // Relative path → resolve against the current field position first.
@@ -71,7 +92,9 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
             path = Path.join(...(currentPosition ? currentPosition : ["/"]), path);
         }
         // One shared lookup across FE designer/runtime + backend.
-        const gotten = resolveContextValue(context.data as ContextData, contextKey, path);
+        const { value: gotten, missingReference, followedReferences: followed } = resolveContextValueDetailed(context.data as ContextData, contextKey, path);
+        if (missingReference) missingReferences.add(missingReference);
+        for (const hid of followed ?? []) followedReferences.add(hid);
         // FE presentation extras: drop an empty array, compact a sparse one.
         if (Array.isArray(gotten) && gotten.length === 0) {
             return undefined;
@@ -127,7 +150,7 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
             } catch (e: unknown) {
                 const fired = errorExpressionsOf(value, missedLookups, path);
                 if (fired.length === 0) throw e;
-                throw new ContextExpressionError(e instanceof Error ? e.message : String(e), fired);
+                throw new ContextExpressionError(e instanceof Error ? e.message : String(e), fired, [...missingReferences], [...followedReferences]);
             }
             if (result.usedFallback) {
                 usedFallback = true;
@@ -141,7 +164,12 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         return value;
     };
 
-    return { resolved: runner(resolveValues) as IValues, usedFallback, fallbackPaths, unresolved };
+    const resolved = runner(resolveValues) as IValues;
+    return {
+        resolved, usedFallback, fallbackPaths, unresolved,
+        ...(missingReferences.size > 0 ? { missingReferences: [...missingReferences] } : {}),
+        ...(followedReferences.size > 0 ? { followedReferences: [...followedReferences] } : {}),
+    };
 }
 
 export function resolveContext(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
@@ -157,12 +185,22 @@ interface IResolverResult<T extends IValues> {
     unresolved?: IUnresolvedContextExpression[],
     /** With `error`: the `error:` pill(s) that found no value (see ContextExpressionError). */
     errorExpressions?: IUnresolvedContextExpression[],
+    /** See IResolveContextResult.missingReferences — the hook loads them itself. */
+    missingReferences?: string[],
+    /** See IResolveContextResult.followedReferences — the hook keeps them fresh itself. */
+    followedReferences?: string[],
 }
 
 interface IResolveOptions {
     onChange?: (resolved: IValues | undefined) => void,
     currentPosition?: FieldPath,
 }
+
+/** What the resolver reads: every data context instance and the loaded reference records. */
+const resolverSourceAtom = atom((get) => ({
+    instances: get(dataContextInstancesAtom),
+    references: get(referenceCacheAtom),
+}));
 
 /**
  * Deep-equal stable reference hook — returns the previous reference if the value is deep-equal.
@@ -194,8 +232,8 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
             return empty;
         }
         return selectAtom(
-            dataContextInstancesAtom,
-            (instances): IResolverResult<T> => {
+            resolverSourceAtom,
+            ({ instances, references }): IResolverResult<T> => {
                 // Resolve against the MERGED chain (outermost → innermost, inner
                 // wins) so a single template can reference keys from different
                 // scopes — e.g. `currentUser` (root) alongside `contentId` /
@@ -209,16 +247,28 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
                     data = { ...data, ...instance.data };
                 }
                 if (!hasInstance) return { resolved: undefined, error: undefined };
+                // The loaded records of the reference cache, for paths that follow a hid.
+                data = withReferenceCache(data, references);
                 const merged: IDataContextState = { _hid: "", owner: {} as IDataContextState["owner"], root: false, data };
                 try {
                     const out = resolveContextDetailed(stableResolve, merged, stablePosition);
-                    return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback, fallbackPaths: out.fallbackPaths, unresolved: out.unresolved };
+                    return {
+                        resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback, fallbackPaths: out.fallbackPaths, unresolved: out.unresolved,
+                        ...(out.missingReferences ? { missingReferences: out.missingReferences } : {}),
+                        ...(out.followedReferences ? { followedReferences: out.followedReferences } : {}),
+                    };
                 } catch (e: unknown) {
                     // An `error:` fallback without a message is an error all the same: callers
                     // test `error` for truthiness, and an empty one would let a request through.
                     const message = e instanceof Error ? e.message : String(e);
                     const errorExpressions = e instanceof ContextExpressionError ? e.expressions : undefined;
-                    return { resolved: undefined, error: message || "A context value this expression needs is missing.", errorExpressions };
+                    const missingReferences = e instanceof ContextExpressionError ? e.missingReferences : undefined;
+                    const followedReferences = e instanceof ContextExpressionError ? e.followedReferences : undefined;
+                    return {
+                        resolved: undefined, error: message || "A context value this expression needs is missing.", errorExpressions,
+                        ...(missingReferences ? { missingReferences } : {}),
+                        ...(followedReferences ? { followedReferences } : {}),
+                    };
                 }
             },
             isEqual,
@@ -226,6 +276,12 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
     }, [chain, stableResolve, stablePosition]);
 
     const output = useAtomValue(resolvedAtom);
+    // Load the records the paths missed and keep the ones they read fresh.
+    const references = useMemo(
+        () => [...(output.missingReferences ?? []), ...(output.followedReferences ?? [])],
+        [output.missingReferences, output.followedReferences],
+    );
+    useReferenceLoader(references);
 
     // Fire onChange when resolved actually changes.
     const onChangeRef = useRef(options?.onChange);

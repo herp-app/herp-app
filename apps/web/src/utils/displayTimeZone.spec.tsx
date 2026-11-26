@@ -13,14 +13,16 @@ import { Provider, createStore, useAtomValue } from "jotai";
  * selected tenant, then "UTC". The zone of the browser is never used, so run this spec under a
  * process zone like TZ=Pacific/Auckland. The tenant list is asked for once, and only while a user
  * is signed in. A consumer never renders with an old zone once the user or the tenant changed, and
- * a spec or a preview can set a fixed zone.
+ * a spec or a preview can set a fixed zone. useTenantTimeZone gives the zone of the selected
+ * tenant alone, and undefined until it is known. When the tenant list is forbidden, the publisher
+ * asks /users/info for the selected tenant, so such a role gets the tenant zone instead of UTC.
  */
 
 // No cookie refresh at import: the test signs the user in itself.
 window.history.replaceState(null, "", "/install");
 
 const { default: DisplayTimeZonePublisher } = await import("../app/dataContext/DisplayTimeZonePublisher");
-const { useDisplayTimeZone, displayTimeZoneAtom } = await import("./displayTimeZone");
+const { useDisplayTimeZone, useTenantTimeZone, displayTimeZoneAtom } = await import("./displayTimeZone");
 const { userAtom, loadUserInfoAtom } = await import("../components/user/UserContext");
 const { selectedTenantAtom } = await import("../app/AppContext");
 const { queryClient } = await import("./queryClient");
@@ -55,6 +57,29 @@ function ok<T>(data: T): AxiosResponse<T> {
 /** The user /users/info gives. A test changes it to play a profile save. */
 let infoUser: IUser = user();
 
+/** The tenant hid /users/info names for a request, like the api: the X-Tenant header, else the first tenant. */
+function infoTenantOf(config?: AxiosRequestConfig): { _hid: string; timezone?: string } | undefined {
+    const header = (config?.headers as Record<string, unknown> | undefined)?.["X-Tenant"];
+    const tenant = typeof header === "string" ? TENANTS.find((item) => item._hid === header) : TENANTS[0];
+    return tenant ? { _hid: tenant._hid, ...(tenant.timezone ? { timezone: tenant.timezone } : {}) } : undefined;
+}
+
+/** The X-Tenant header of every /users/info request, "-" for a request without one. */
+function infoRequests(): string[] {
+    return vi.mocked(Axios.get).mock.calls
+        .filter(([url]) => String(url).endsWith("/users/info"))
+        .map(([, config]) => String((config?.headers as Record<string, unknown> | undefined)?.["X-Tenant"] ?? "-"));
+}
+
+/** Answers the tenant list with a quiet 403, like the api for a role without read on tenants. */
+function forbidTenantList(info: (config?: AxiosRequestConfig) => unknown = (config) => ({ user: infoUser, tenant: infoTenantOf(config) })) {
+    vi.mocked(Axios.get).mockImplementation(async (url: string, config?: AxiosRequestConfig) => {
+        if (url.endsWith("/content/system/tenants")) throw Object.assign(new Error("Forbidden"), { config, response: { status: 403 } });
+        if (url.endsWith("/users/info")) return ok(info(config));
+        return ok({ data: [], length: 0 });
+    });
+}
+
 /** How often the tenant list was asked for. */
 function tenantRequests(): number {
     return vi.mocked(Axios.get).mock.calls.filter(([url]) => String(url).endsWith("/content/system/tenants")).length;
@@ -64,6 +89,22 @@ function tenantRequests(): number {
 function Consumer({ index }: { index: number }) {
     const zone = useDisplayTimeZone();
     return <span data-testid={`zone-${index}`}>{zone}</span>;
+}
+
+/** Shows the tenant zone like the planner would read it, "-" while it is not known. */
+function TenantConsumer() {
+    return <span data-testid="tenant-zone">{useTenantTimeZone() ?? "-"}</span>;
+}
+
+/** Notes the tenant zone of every render, the first render included. */
+function TenantRecorder({ seen }: { seen: Array<string | undefined> }) {
+    seen.push(useTenantTimeZone());
+    return null;
+}
+
+/** The tenant zone the tenant consumer shows. */
+function shownTenantZone(): string {
+    return screen.getByTestId("tenant-zone").textContent ?? "";
 }
 
 /** Notes the zone of every render of a consumer, the first render included. */
@@ -110,8 +151,8 @@ async function tenantsLoaded(): Promise<void> {
 beforeEach(() => {
     localStorage.clear();
     infoUser = user();
-    vi.spyOn(Axios, "get").mockImplementation(async (url: string) => {
-        if (url.endsWith("/users/info")) return ok({ user: infoUser, adminMode: false });
+    vi.spyOn(Axios, "get").mockImplementation(async (url: string, config?: AxiosRequestConfig) => {
+        if (url.endsWith("/users/info")) return ok({ user: infoUser, adminMode: false, tenant: infoTenantOf(config) });
         if (url.endsWith("/content/system/tenants")) return ok({ data: TENANTS, length: TENANTS.length });
         return ok({ data: [], length: 0 });
     });
@@ -365,5 +406,125 @@ describe("useDisplayTimeZone", () => {
 
         act(() => store.set(displayTimeZoneAtom, undefined));
         expect(shownZone()).toBe("Europe/Berlin");
+    });
+});
+
+describe("useTenantTimeZone", () => {
+    it("is undefined until the tenant list is known, then the selected tenant's zone over the user's zone", async () => {
+        renderWithPublisher(signedInStore("America/New_York", BERLIN), <TenantConsumer />);
+        expect(shownTenantZone()).toBe("-");
+        await waitFor(() => expect(shownTenantZone()).toBe("Europe/Berlin"));
+        // A readable list needs no /users/info.
+        expect(infoRequests()).toEqual([]);
+    });
+
+    it("gives the first tenant's zone when the selected tenant is not in the list", async () => {
+        renderWithPublisher(signedInStore(undefined, "Content__system__tenants.6add8df6c23a17a953bb0999"), <TenantConsumer />);
+        await waitFor(() => expect(shownTenantZone()).toBe("Asia/Tokyo"));
+    });
+
+    it("gives UTC for a tenant without a zone or with an invalid one, and for an empty list", async () => {
+        const store = signedInStore("America/New_York", NO_ZONE);
+        renderWithPublisher(store, <TenantConsumer />);
+        await waitFor(() => expect(shownTenantZone()).toBe("UTC"));
+        act(() => store.set(selectedTenantAtom, BAD_ZONE));
+        expect(shownTenantZone()).toBe("UTC");
+        cleanup();
+        queryClient.clear();
+
+        vi.mocked(Axios.get).mockImplementation(async () => ok({ data: [], length: 0 }));
+        renderWithPublisher(signedInStore(undefined, BERLIN), <TenantConsumer />);
+        await tenantsLoaded();
+        await waitFor(() => expect(shownTenantZone()).toBe("UTC"));
+    });
+
+    it("is undefined while nobody is signed in", async () => {
+        const store = signedInStore(undefined, BERLIN);
+        renderWithPublisher(store, <TenantConsumer />);
+        await waitFor(() => expect(shownTenantZone()).toBe("Europe/Berlin"));
+        act(() => store.set(userAtom, SIGNED_OUT));
+        expect(shownTenantZone()).toBe("-");
+    });
+
+    it("gives the new tenant's zone in the first render after a switch", async () => {
+        const seen: Array<string | undefined> = [];
+        function PerTenant() {
+            return <TenantRecorder key={useAtomValue(selectedTenantAtom)} seen={seen} />;
+        }
+        const store = signedInStore(undefined, BERLIN);
+        renderWithPublisher(store, <PerTenant />);
+        await waitFor(() => expect(seen.at(-1)).toBe("Europe/Berlin"));
+
+        const before = seen.length;
+        act(() => store.set(selectedTenantAtom, TOKYO));
+        expect(seen.slice(before)).not.toHaveLength(0);
+        expect(new Set(seen.slice(before))).toEqual(new Set(["Asia/Tokyo"]));
+    });
+});
+
+describe("the tenant zone from /users/info when the tenant list is forbidden", () => {
+    it("asks /users/info for the selected tenant and gives its zone, also as display zone", async () => {
+        forbidTenantList();
+        renderWithPublisher(signedInStore(undefined, BERLIN), <><TenantConsumer /><Consumer index={0} /></>);
+        expect(shownTenantZone()).toBe("-");
+        await waitFor(() => expect(shownTenantZone()).toBe("Europe/Berlin"));
+        expect(shownZone()).toBe("Europe/Berlin");
+        expect(infoRequests()).toEqual([BERLIN]);
+    });
+
+    it("keeps the user's zone as display zone", async () => {
+        forbidTenantList();
+        renderWithPublisher(signedInStore("America/New_York", BERLIN), <><TenantConsumer /><Consumer index={0} /></>);
+        await waitFor(() => expect(shownTenantZone()).toBe("Europe/Berlin"));
+        expect(shownZone()).toBe("America/New_York");
+    });
+
+    it("asks without X-Tenant when no tenant is selected, then the api names the default tenant", async () => {
+        forbidTenantList();
+        renderWithPublisher(signedInStore(undefined, undefined), <TenantConsumer />);
+        await waitFor(() => expect(shownTenantZone()).toBe("Asia/Tokyo"));
+        expect(infoRequests()).toEqual(["-"]);
+    });
+
+    it("asks again after a tenant switch and never shows the old tenant's zone for the new one", async () => {
+        forbidTenantList();
+        const seen: Array<string | undefined> = [];
+        function PerTenant() {
+            return <TenantRecorder key={useAtomValue(selectedTenantAtom)} seen={seen} />;
+        }
+        const store = signedInStore(undefined, BERLIN);
+        renderWithPublisher(store, <><PerTenant /><TenantConsumer /></>);
+        await waitFor(() => expect(shownTenantZone()).toBe("Europe/Berlin"));
+
+        const before = seen.length;
+        act(() => store.set(selectedTenantAtom, TOKYO));
+        await waitFor(() => expect(shownTenantZone()).toBe("Asia/Tokyo"));
+        expect(seen.slice(before)).not.toContain("Europe/Berlin");
+        expect(infoRequests()).toEqual([BERLIN, TOKYO]);
+    });
+
+    it("gives UTC when /users/info names no tenant or a tenant without a zone", async () => {
+        forbidTenantList(() => ({ user: infoUser }));
+        renderWithPublisher(signedInStore(undefined, BERLIN), <><TenantConsumer /><Consumer index={0} /></>);
+        await waitFor(() => expect(infoRequests()).toHaveLength(1));
+        await waitFor(() => expect(shownTenantZone()).toBe("UTC"));
+        expect(shownZone()).toBe("UTC");
+        cleanup();
+        queryClient.clear();
+
+        forbidTenantList();
+        renderWithPublisher(signedInStore(undefined, NO_ZONE), <TenantConsumer />);
+        await waitFor(() => expect(shownTenantZone()).toBe("UTC"));
+    });
+
+    it("is undefined while nobody is signed in, and asks nothing", async () => {
+        forbidTenantList();
+        const store = createStore();
+        store.set(userAtom, SIGNED_OUT);
+        store.set(selectedTenantAtom, BERLIN);
+        renderWithPublisher(store, <TenantConsumer />);
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+        expect(shownTenantZone()).toBe("-");
+        expect(infoRequests()).toEqual([]);
     });
 });

@@ -13,7 +13,9 @@ import { Provider, createStore } from "jotai";
  * child (a dialog, a menu), or one that ends a text selection inside it (copying). A middle click
  * on the ⋮ button never opens the row in a new tab. A double-click with a selected word still
  * counts, so a picker's double-click keeps working. A right-click keeps the browser's own menu on a
- * link or an input inside the entry and while text inside it is selected (to copy it).
+ * link or an input inside the entry and while text inside it is selected (to copy it). A press
+ * (pointer down) on a control or in a portal inside the entry is the control's, so it can not start
+ * a drag of the entry (isFromControl). A text selection does not count for a press.
  */
 
 const navigate = vi.hoisted(() => ({ go: vi.fn(), openInNewTab: vi.fn(), goToContent: vi.fn() }));
@@ -42,7 +44,7 @@ vi.mock("./kanban/ViewKanbanItemActions", () => ({
     default: () => <button type="button" aria-label="Actions">⋮</button>,
 }));
 
-const { isOwnEntryClick, keepsBrowserMenu } = await import("./entryClick");
+const { isFromControl, isOwnEntryClick, keepsBrowserMenu } = await import("./entryClick");
 const { default: ViewTableRow } = await import("./table/ViewTableRow");
 const { default: ViewListDetailItem } = await import("./listDetail/ViewListDetailItem");
 
@@ -159,6 +161,35 @@ describe("isOwnEntryClick", () => {
         selectText(screen.getByText("Elsewhere"), 4);
         fireEvent.click(screen.getByText("Ada Lovelace"), { detail: 1 });
         expect(open).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("isFromControl", () => {
+    const press = vi.fn();
+
+    function Entry() {
+        return <div role="button" tabIndex={0} onPointerDown={(event) => press(isFromControl(event.currentTarget, event.target))}>
+            <span>Ada Lovelace</span>
+            <a href="tel:123">call</a>
+            <span role="checkbox" aria-checked={false}>pick</span>
+            <button type="button">Edit</button>
+            <ConfirmCell />
+        </div>;
+    }
+
+    it("is false for a press on the text of the entry, also when the entry itself is a button, and with text selected", () => {
+        render(<Entry />);
+        selectText(screen.getByText("Ada Lovelace"), 3);
+        fireEvent.pointerDown(screen.getByText("Ada Lovelace"));
+        expect(press.mock.calls).toEqual([[false]]);
+    });
+
+    it("is true for a press on a link, a checkbox, a button or in a portal the entry renders", () => {
+        render(<Entry />);
+        for (const text of ["call", "pick", "Edit", "Remove"]) fireEvent.pointerDown(screen.getByText(text));
+        fireEvent.click(screen.getByText("Remove"), { detail: 1 });
+        fireEvent.pointerDown(screen.getByText("Really?"));
+        expect(press.mock.calls).toEqual([[true], [true], [true], [true], [true]]);
     });
 });
 

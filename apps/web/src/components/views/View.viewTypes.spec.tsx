@@ -20,6 +20,7 @@ vi.mock("./table/ViewTable", () => standIn("table"));
 vi.mock("./kanban/ViewKanban", () => standIn("kanban"));
 vi.mock("./cardList/ViewCardList", () => standIn("cardList"));
 vi.mock("./listDetail/ViewListDetail", () => standIn("listDetail"));
+vi.mock("./planner/ViewPlanner", () => standIn("planner"));
 vi.mock("./ViewActions", () => ({
     default: (props: { actions?: Array<unknown> }) => <div data-testid="view-actions">{props.actions?.length ?? 0} actions</div>,
 }));
@@ -64,6 +65,7 @@ describe("View", () => {
         ["kanban", { kanban: { columns: {} } }],
         ["cardList", { cardList: { columnsCount: 4 } }],
         ["listDetail", { listDetail: {} }],
+        ["planner", { planner: {} }],
     ])("renders the %s component for a %s view", (name, viewType) => {
         render(<View view={viewConfig(viewType)} />);
         expect(screen.getByTestId("view-component").textContent).toContain(`${name}|orders`);
@@ -74,14 +76,14 @@ describe("View", () => {
         expect(screen.getByTestId("view-component").textContent).toContain("kanban|orders");
     });
 
-    it.each(["table", "kanban", "cardList", "listDetail"])("shows the actions of the view above a %s view", (key) => {
+    it.each(["table", "kanban", "cardList", "listDetail", "planner"])("shows the actions of the view above a %s view", (key) => {
         render(<View view={viewConfig({ [key]: {} })} />);
         expect(screen.getByTestId("view-actions").textContent).toBe("2 actions");
         expect(isBefore(screen.getByTestId("view-actions"), screen.getByTestId("view-component"))).toBe(true);
         expect(screen.queryByTestId("wait-hint")).toBeNull();
     });
 
-    it.each(["table", "kanban", "cardList", "listDetail"])("shows the wait hint between the actions and a %s view", (key) => {
+    it.each(["table", "kanban", "cardList", "listDetail", "planner"])("shows the wait hint between the actions and a %s view", (key) => {
         renderWaiting(viewConfig({ [key]: {} }));
         expect(isBefore(screen.getByTestId("view-actions"), screen.getByTestId("wait-hint"))).toBe(true);
         expect(isBefore(screen.getByTestId("wait-hint"), screen.getByTestId("view-component"))).toBe(true);
@@ -92,7 +94,7 @@ describe("View", () => {
         expect(screen.queryByTestId("wait-hint")).toBeNull();
     });
 
-    it.each(["table", "kanban", "cardList", "listDetail"])("hides the actions of a %s view when they are disabled", (key) => {
+    it.each(["table", "kanban", "cardList", "listDetail", "planner"])("hides the actions of a %s view when they are disabled", (key) => {
         render(<View view={viewConfig({ [key]: {} })} disableActions={true} />);
         expect(screen.queryByTestId("view-actions")).toBeNull();
         expect(screen.getByTestId("view-component")).toBeTruthy();

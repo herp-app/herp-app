@@ -1,4 +1,4 @@
-import type { IDisplay, IMenu, IView, ViewTypeKey } from 'herp-types';
+import type { IDisplay, IEntity, IField, IMenu, IView, ViewTypeKey } from 'herp-types';
 import { Text } from "herp-ui";
 import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,8 +22,10 @@ import {
  * of every view type in its own scoped provider. The action and display hids of the unsaved
  * view are swapped for their menus and displays. Which hids a view type has is in its entry of
  * the view type registry (viewTypeDesigner.ts). A hid can be on the top level of the view type
- * or inside a list or an object of it. The records load from
- * `content/<bundle name>/<entity>`, so the preview waits for the bundle list.
+ * or inside a list or an object of it. An entity hid (the limit entity of a planner capacity) is
+ * swapped for the loaded entity. A field hid is swapped for the field object of the view entity or
+ * of an entity of the view type, so a field the designer did not save yet needs no request.
+ * The records load from `content/<bundle name>/<entity>`, so the preview waits for the bundle list.
  */
 
 // The hids the preview swaps, over all view types. The registry marks them with swapInPreview.
@@ -33,6 +35,9 @@ const DISPLAY_SWAPS = viewTypePreviewSwaps('display');
 const SINGLE_DISPLAY_SWAPS = DISPLAY_SWAPS.filter((swap) => !isInList(swap));
 // Displays inside a list are any number of hids. A loader component loads each of them.
 const LISTED_DISPLAY_SWAPS = DISPLAY_SWAPS.filter(isInList);
+// Entities are loaded by a loader component each, fields are taken from the entities.
+const ENTITY_SWAPS = viewTypePreviewSwaps('entity');
+const FIELD_SWAPS = viewTypePreviewSwaps('field');
 
 /** The configuration of one view type of the view, to read a key by its name. */
 function typeConfigOf(view: IView, swap: IViewTypePreviewSwap): Record<string, unknown> | undefined {
@@ -58,10 +63,29 @@ function valuesAt(holder: unknown, steps: IViewTypePreviewStep[]): unknown[] {
     return rest.length === 0 ? entries : entries.flatMap((entry) => valuesAt(entry, rest));
 }
 
-/** The display hids the view holds at the place of a swap. A display that is an object is left out. */
-function displayHidsAt(view: IView, swap: IViewTypePreviewSwap): string[] {
+/** The hids the view holds at the place of a swap. A document that is an object is left out. */
+function hidsAt(view: IView, swap: IViewTypePreviewSwap): string[] {
     return valuesAt(typeConfigOf(view, swap), stepsOf(swap))
         .filter((value): value is string => typeof value === 'string' && value !== '');
+}
+
+/** The entities the view type holds as objects at the place of a swap. */
+function entityObjectsAt(view: IView, swap: IViewTypePreviewSwap): IEntity[] {
+    return valuesAt(typeConfigOf(view, swap), stepsOf(swap))
+        .filter((value): value is IEntity => !!value && typeof value === 'object' && !Array.isArray(value));
+}
+
+/** The fields of the entities by their hid. */
+function fieldsByHid(entities: Array<IEntity | undefined>): Map<string, IField> {
+    const fields = new Map<string, IField>();
+    for (const entity of entities) {
+        const entityFields = entity?.fields && typeof entity.fields === 'object' ? Object.values(entity.fields) : [];
+        for (const field of entityFields) {
+            const hid = getHid(field);
+            if (hid) fields.set(hid, field as IField);
+        }
+    }
+    return fields;
 }
 
 /** Changes every entry of a list. It gives back the same list when no entry changed. */
@@ -104,6 +128,15 @@ function PreviewDisplayLoader({ hid, onLoaded }: { hid: string; onLoaded: (hid: 
     return null;
 }
 
+/** Loads one entity of the view type by its hid and hands it up. It draws nothing. */
+function PreviewEntityLoader({ hid, onLoaded }: { hid: string; onLoaded: (hid: string, entity: IEntity) => void }) {
+    const { data: entity } = useConfiguration<IEntity>(`/entities/${hid}`);
+    useEffect(() => {
+        if (entity) onLoaded(hid, entity);
+    }, [hid, entity, onLoaded]);
+    return null;
+}
+
 /**
  * Live-preview wrapper around the runtime `<View>`. Mounts a scoped
  * `ViewProvider` so it fetches its own data without leaking into the
@@ -134,30 +167,48 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
     // A display just picked rides as a hid as well; the runtime draws with its layout.
     // SINGLE_DISPLAY_SWAPS never changes, so the hooks run in the same order on every render.
     const singleDisplays = SINGLE_DISPLAY_SWAPS.map((swap) => {
-        const [displayHid] = displayHidsAt(view, swap);
+        const [displayHid] = hidsAt(view, swap);
         return useConfiguration<IDisplay>(displayHid ? `/displays/${displayHid}` : undefined).data;
     });
     // The displays inside lists, by their hid. The loaders at the end of this component fill it.
     const [listedDisplays, setListedDisplays] = useState<Record<string, IDisplay>>({});
     const listedDisplayHids = useMemo(
-        () => [...new Set(LISTED_DISPLAY_SWAPS.flatMap((swap) => displayHidsAt(view, swap)))],
+        () => [...new Set(LISTED_DISPLAY_SWAPS.flatMap((swap) => hidsAt(view, swap)))],
         [view],
     );
     const handleDisplayLoaded = useCallback((hid: string, display: IDisplay) => {
         setListedDisplays((loaded) => (loaded[hid] === display ? loaded : { ...loaded, [hid]: display }));
     }, []);
+    // The entities of the view type by their hid. The loaders at the end of this component fill it.
+    const [loadedEntities, setLoadedEntities] = useState<Record<string, IEntity>>({});
+    const entityHids = useMemo(
+        () => [...new Set(ENTITY_SWAPS.flatMap((swap) => hidsAt(view, swap)))],
+        [view],
+    );
+    const handleEntityLoaded = useCallback((hid: string, entity: IEntity) => {
+        setLoadedEntities((loaded) => (loaded[hid] === entity ? loaded : { ...loaded, [hid]: entity }));
+    }, []);
     const populatedView = useMemo<IView>(
         () => {
             const displays = new Map<string, IDisplay>(Object.entries(listedDisplays));
             SINGLE_DISPLAY_SWAPS.forEach((swap, index) => {
-                const [displayHid] = displayHidsAt(view, swap);
+                const [displayHid] = hidsAt(view, swap);
                 const display = singleDisplays[index];
                 if (displayHid && display) displays.set(displayHid, display);
             });
-            return withPickedDisplays(allMenus ? populateActionMenus(view, allMenus) : view, displays);
+            // The fields come from the view entity, from the loaded entities and from the entities
+            // the view type already holds as objects.
+            const fields = fieldsByHid([
+                view.entity,
+                ...Object.values(loadedEntities),
+                ...ENTITY_SWAPS.flatMap((swap) => entityObjectsAt(view, swap)),
+            ]);
+            const withMenusAndDisplays = withPickedDisplays(allMenus ? populateActionMenus(view, allMenus) : view, displays);
+            const withEntities = withSwapped(withMenusAndDisplays, ENTITY_SWAPS, new Map(Object.entries(loadedEntities)));
+            return withSwapped(withEntities, FIELD_SWAPS, fields);
         },
         // One entry per single display swap, so the list keeps its length.
-        [view, allMenus, listedDisplays, ...singleDisplays],
+        [view, allMenus, listedDisplays, loadedEntities, ...singleDisplays],
     );
     // The entity keeps its bundle as a hid, but records are addressed by the bundle name.
     // The path stays empty until the bundle list is there.
@@ -189,6 +240,9 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
             {listedDisplayHids.map((hid) => (
                 <PreviewDisplayLoader key={hid} hid={hid} onLoaded={handleDisplayLoaded} />
             ))}
+            {entityHids.map((hid) => (
+                <PreviewEntityLoader key={hid} hid={hid} onLoaded={handleEntityLoaded} />
+            ))}
             <ScopedSectionActions anchorSx={{ px: 1 }}>
                 <ViewProvider
                     configuration={populatedView}
@@ -215,10 +269,19 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
  * then its hid stays.
  */
 function withPickedDisplays(view: IView, displays: Map<string, IDisplay>): IView {
-    if (displays.size === 0) return view;
-    const pick = (value: unknown): unknown => (typeof value === 'string' ? displays.get(value) ?? value : value);
+    return withSwapped(view, DISPLAY_SWAPS, displays);
+}
+
+/**
+ * The loaded documents swapped in for the hids at the places of the swaps.
+ * `documents` has the loaded documents by their hid. A hid without a document stays.
+ * It gives back the same view when nothing changed.
+ */
+function withSwapped(view: IView, swaps: IViewTypePreviewSwap[], documents: Map<string, unknown>): IView {
+    if (documents.size === 0) return view;
+    const pick = (value: unknown): unknown => (typeof value === 'string' ? documents.get(value) ?? value : value);
     const swapped: Partial<Record<ViewTypeKey, Record<string, unknown>>> = {};
-    for (const swap of DISPLAY_SWAPS) {
+    for (const swap of swaps) {
         const config = swapped[swap.viewType] ?? typeConfigOf(view, swap);
         if (!config) continue;
         const next = changeAt(config, stepsOf(swap), (value, list) => {

@@ -1,11 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { dayBounds, todayIn } from "./day.js";
+import { addDays, dayBounds, dayOfWeek, daysBetween, startOfWeek, todayIn } from "./day.js";
 
 /**
  * @file Specs of calendar days in a zone: which day it is now, and where a day starts and ends.
  * The moments sit on both sides of midnight in the zone, so the runs under other process zones
- * really prove that nothing reads the zone of the process.
+ * really prove that nothing reads the zone of the process. The day helpers (addDays, dayOfWeek,
+ * daysBetween, startOfWeek) are pure day math, their specs prove that a zone change day is a normal day.
  */
 
 const HOUR = 60 * 60 * 1000;
@@ -150,5 +151,212 @@ describe("years at the edges", () => {
     it("throws for a moment before the year 1 or after the year 9999", () => {
         assert.throws(() => todayIn("UTC", Date.parse("-000001-06-01T00:00:00Z")), /out of the years 1 to 9999/);
         assert.throws(() => todayIn("UTC", Date.parse("+010000-06-15T12:00:00Z")), /out of the years 1 to 9999/);
+    });
+});
+
+/** The next day of a UTC midnight, built with Date only as a second opinion for the day math. */
+const oracleNext = (value: Date): Date => new Date(value.getTime() + 24 * HOUR);
+
+/** The day "YYYY-MM-DD" of a UTC midnight. */
+const oracleDay = (value: Date): string => value.toISOString().slice(0, 10);
+
+/** The ISO weekday (Monday 1 to Sunday 7) of a UTC midnight. */
+const oracleWeekday = (value: Date): number => value.getUTCDay() || 7;
+
+describe("addDays", () => {
+
+    it("moves over the Berlin zone change days by exactly one day", () => {
+        assert.equal(addDays("2026-03-28", 1), "2026-03-29");
+        assert.equal(addDays("2026-03-29", 1), "2026-03-30");
+        assert.equal(addDays("2026-10-24", 1), "2026-10-25");
+        assert.equal(addDays("2026-10-25", 1), "2026-10-26");
+        assert.equal(addDays("2026-10-26", -1), "2026-10-25");
+    });
+
+    it("crosses the end of a month and of a year in both directions", () => {
+        assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+        assert.equal(addDays("2027-01-01", -1), "2026-12-31");
+        assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+        assert.equal(addDays("2026-04-30", 1), "2026-05-01");
+        assert.equal(addDays("2026-11-23", 28), "2026-12-21");
+    });
+
+    it("knows the leap years", () => {
+        assert.equal(addDays("2028-02-28", 1), "2028-02-29");
+        assert.equal(addDays("2028-03-01", -1), "2028-02-29");
+        assert.equal(addDays("2100-02-28", 1), "2100-03-01");
+        assert.equal(addDays("2000-02-28", 1), "2000-02-29");
+        assert.equal(addDays("2026-11-24", 365), "2027-11-24");
+        assert.equal(addDays("2027-11-24", 366), "2028-11-24");
+    });
+
+    it("gives the same day for zero and for minus zero", () => {
+        assert.equal(addDays("2026-11-24", 0), "2026-11-24");
+        assert.equal(addDays("2026-11-24", -0), "2026-11-24");
+    });
+
+    it("agrees with a day by day walk over ten years", () => {
+        let oracle = new Date(Date.UTC(1999, 11, 1));
+        let day = "1999-12-01";
+        for (let index = 0; index < 3700; index++) {
+            assert.equal(day, oracleDay(oracle));
+            assert.equal(addDays(day, 1), oracleDay(oracleNext(oracle)));
+            assert.equal(addDays("1999-12-01", index), day, String(index));
+            assert.equal(addDays(day, -index), "1999-12-01", String(index));
+            oracle = oracleNext(oracle);
+            day = oracleDay(oracle);
+        }
+    });
+
+    it("pads a year below 1000 to four digits", () => {
+        assert.equal(addDays("0099-12-31", 1), "0100-01-01");
+        assert.equal(addDays("0999-12-31", 1), "1000-01-01");
+    });
+
+    it("works up to the edges of the years 1 to 9999 and throws behind them", () => {
+        assert.equal(addDays("0001-01-01", 3652058), "9999-12-31");
+        assert.equal(addDays("9999-12-31", -3652058), "0001-01-01");
+        assert.equal(addDays("9999-12-31", 0), "9999-12-31");
+        assert.throws(() => addDays("9999-12-31", 1), /out of the years 1 to 9999/);
+        assert.throws(() => addDays("0001-01-01", -1), /out of the years 1 to 9999/);
+        assert.throws(() => addDays("2026-11-24", Number.MAX_SAFE_INTEGER), /out of the years 1 to 9999/);
+    });
+
+    it("throws on a bad day", () => {
+        for (const day of ["2026-02-30", "2026-13-01", "2026-1-1", "2026-11-24T00:00", "", "0000-01-01"]) {
+            assert.throws(() => addDays(day, 1), /invalid day/, day);
+        }
+    });
+
+    it("throws on a count that is not a whole number", () => {
+        for (const days of [1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2 ** 53]) {
+            assert.throws(() => addDays("2026-11-24", days), /invalid count of days/, String(days));
+        }
+    });
+});
+
+describe("dayOfWeek", () => {
+
+    it("gives the ISO weekday, Monday 1 to Sunday 7", () => {
+        assert.equal(dayOfWeek("2026-11-23"), 1);
+        assert.equal(dayOfWeek("2026-11-24"), 2);
+        assert.equal(dayOfWeek("2026-11-26"), 4);
+        assert.equal(dayOfWeek("2026-11-28"), 6);
+        assert.equal(dayOfWeek("2026-11-29"), 7);
+    });
+
+    it("knows the weekday far away from today", () => {
+        assert.equal(dayOfWeek("1970-01-01"), 4);
+        assert.equal(dayOfWeek("2000-01-01"), 6);
+        assert.equal(dayOfWeek("0001-01-01"), 1);
+        assert.equal(dayOfWeek("9999-12-31"), 5);
+    });
+
+    it("knows the weekday before 1970", () => {
+        assert.equal(dayOfWeek("1969-12-31"), 3);
+        assert.equal(dayOfWeek("1969-12-29"), 1);
+        assert.equal(dayOfWeek("1969-12-28"), 7);
+        assert.equal(dayOfWeek("1900-01-01"), 1);
+        assert.equal(dayOfWeek("1582-10-15"), 5);
+    });
+
+    it("agrees with a day by day walk over ten years", () => {
+        let oracle = new Date(Date.UTC(1999, 11, 1));
+        for (let index = 0; index < 3700; index++) {
+            assert.equal(dayOfWeek(oracleDay(oracle)), oracleWeekday(oracle), oracleDay(oracle));
+            oracle = oracleNext(oracle);
+        }
+    });
+
+    it("throws on a bad day", () => {
+        assert.throws(() => dayOfWeek("2026-02-30"), /invalid day "2026-02-30"/);
+    });
+});
+
+describe("daysBetween", () => {
+
+    it("counts the days from the first day to the second day", () => {
+        assert.equal(daysBetween("2026-11-23", "2026-12-21"), 28);
+        assert.equal(daysBetween("2026-12-21", "2026-11-23"), -28);
+        assert.equal(daysBetween("2026-11-24", "2026-11-24"), 0);
+        assert.equal(daysBetween("2026-11-24", "2026-11-25"), 1);
+    });
+
+    it("counts a zone change day as one day", () => {
+        assert.equal(daysBetween("2026-03-28", "2026-03-30"), 2);
+        assert.equal(daysBetween("2026-10-24", "2026-10-26"), 2);
+    });
+
+    it("knows the leap years", () => {
+        assert.equal(daysBetween("2026-01-01", "2027-01-01"), 365);
+        assert.equal(daysBetween("2028-01-01", "2029-01-01"), 366);
+        assert.equal(daysBetween("2100-01-01", "2101-01-01"), 365);
+        assert.equal(daysBetween("2000-01-01", "2001-01-01"), 366);
+        assert.equal(daysBetween("0001-01-01", "9999-12-31"), 3652058);
+    });
+
+    it("is the count that addDays needs to get from the first day to the second day", () => {
+        for (const [from, to] of [["2026-11-24", "2031-07-04"], ["2031-07-04", "1987-02-28"], ["0004-02-29", "0005-03-01"]]) {
+            assert.equal(addDays(from, daysBetween(from, to)), to, `${from} ${to}`);
+        }
+    });
+
+    it("throws on a bad day on either side", () => {
+        assert.throws(() => daysBetween("2026-02-30", "2026-03-01"), /invalid day "2026-02-30"/);
+        assert.throws(() => daysBetween("2026-03-01", "2026-3-1"), /invalid day "2026-3-1"/);
+    });
+});
+
+describe("startOfWeek", () => {
+
+    it("gives the Monday of the week when the week starts on Monday", () => {
+        assert.equal(startOfWeek("2026-11-26", 1), "2026-11-23");
+        assert.equal(startOfWeek("2026-11-23", 1), "2026-11-23");
+        assert.equal(startOfWeek("2026-11-29", 1), "2026-11-23");
+        assert.equal(startOfWeek("2026-11-30", 1), "2026-11-30");
+    });
+
+    it("takes 7 and 0 both for Sunday", () => {
+        assert.equal(startOfWeek("2026-11-26", 7), "2026-11-22");
+        assert.equal(startOfWeek("2026-11-26", 0), "2026-11-22");
+        assert.equal(startOfWeek("2026-11-29", 7), "2026-11-29");
+        assert.equal(startOfWeek("2026-11-29", 0), "2026-11-29");
+        assert.equal(startOfWeek("2026-11-28", 0), "2026-11-22");
+    });
+
+    it("works with any other first day", () => {
+        assert.equal(startOfWeek("2026-11-26", 6), "2026-11-21");
+        assert.equal(startOfWeek("2026-11-26", 4), "2026-11-26");
+        assert.equal(startOfWeek("2026-11-26", 5), "2026-11-20");
+        assert.equal(startOfWeek("2026-11-26", 2), "2026-11-24");
+    });
+
+    it("crosses the end of a month and of a year", () => {
+        assert.equal(startOfWeek("2027-01-01", 1), "2026-12-28");
+        assert.equal(startOfWeek("2026-03-01", 1), "2026-02-23");
+    });
+
+    it("gives a day on the first day of the week, at most six days back, for every pair of weekday and first day", () => {
+        for (let offset = 0; offset < 7; offset++) {
+            const day = addDays("2026-11-23", offset);
+            for (let first = 0; first <= 7; first++) {
+                const start = startOfWeek(day, first);
+                const back = daysBetween(start, day);
+                assert.equal(dayOfWeek(start), first === 0 ? 7 : first, `${day} ${first}`);
+                assert.ok(back >= 0 && back <= 6, `${day} ${first} ${back}`);
+            }
+        }
+    });
+
+    it("throws on a first day that is not 0 to 7", () => {
+        for (const first of [-1, 8, 1.5, Number.NaN]) {
+            assert.throws(() => startOfWeek("2026-11-26", first), /invalid first day of the week/, String(first));
+        }
+    });
+
+    it("throws on a bad day and on a week that starts before the year 1", () => {
+        assert.throws(() => startOfWeek("2026-02-30", 1), /invalid day "2026-02-30"/);
+        assert.throws(() => startOfWeek("0001-01-01", 7), /out of the years 1 to 9999/);
+        assert.equal(startOfWeek("0001-01-01", 1), "0001-01-01");
     });
 });

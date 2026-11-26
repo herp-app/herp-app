@@ -6,9 +6,11 @@ import { ViewPreview } from "./ViewPreview";
 
 /**
  * @file Pins what the view designer preview does for every view type (table, kanban, cardList,
- * listDetail) and for a view without a view type. The designer keeps picked actions and displays
+ * listDetail, planner) and for a view without a view type. The designer keeps picked actions and displays
  * as hids. The preview swaps them for the loaded menus and displays before the runtime view gets
- * the view. The tests read the view that the runtime view receives.
+ * the view. The planner also has field and entity hids: a field comes from the view entity or from a
+ * limit entity, a limit entity is loaded by its hid (E23 D4). The tests read the view that the
+ * runtime view receives.
  */
 
 const BUNDLE_HID = "Bundle.6179165c20b32aa362bfba11";
@@ -20,11 +22,18 @@ const DISPLAY_HID = "Display.6179165c20b32aa362bfba51";
 const FORM_HID = "Form.6179165c20b32aa362bfba61";
 const FIELD_STATE_HID = "Field__enumeration.6179165c20b32aa362bfba71";
 const FIELD_WEIGHT_HID = "Field__number.6179165c20b32aa362bfba72";
+const FIELD_DAY_HID = "Field__dateOnly.6b0537cad1bb1f16c1b5f6c1";
+const FIELD_POINTS_HID = "Field__number.6b053bbbda5bf7639b004190";
+/** A field the designer added and did not save yet. */
+const FIELD_PIN_TEMP_HID = "TmpField__boolean.1764000000";
+const LIMIT_ENTITY_HID = "Entity.6b053bb8c5a337c75a5198ce";
+const LIMIT_DAY_HID = "Field__date.6b053bbbbafa19a53451e1e9";
+const LIMIT_VALUE_HID = "Field__number.6b053bbc29d636e66c97c432";
 
 const PICK_MESSAGE = "Pick a view type to start designing.";
 const NO_ENTITY_MESSAGE = "This view has no entity bound to it.";
 
-const VIEW_TYPES = ["table", "kanban", "cardList", "listDetail"] as const;
+const VIEW_TYPES = ["table", "kanban", "cardList", "listDetail", "planner"] as const;
 type TypeKey = (typeof VIEW_TYPES)[number];
 
 /** A view as the designer holds it. A picked action or display is still a hid string. */
@@ -49,6 +58,26 @@ const MENU_DETAIL = menuOf(MENU_DETAIL_HID, "showInquiry");
 const MENUS: IMenu[] = [MENU_A, MENU_B, MENU_DETAIL];
 
 const DISPLAY = { _hid: DISPLAY_HID, type: "display", name: "inquiryCard", label: "Inquiry card", layouts: [] } as unknown as IDisplay;
+
+function fieldOf(hid: string, name: string, fieldType: string): Record<string, unknown> {
+    return { _hid: hid, type: "field", name, label: name, fieldType };
+}
+
+const FIELD_DAY = fieldOf(FIELD_DAY_HID, "due", "dateOnly");
+const FIELD_WEIGHT = fieldOf(FIELD_WEIGHT_HID, "rank", "number");
+const FIELD_POINTS = fieldOf(FIELD_POINTS_HID, "points", "number");
+const FIELD_PIN_TEMP = fieldOf(FIELD_PIN_TEMP_HID, "pinned", "boolean");
+const LIMIT_DAY = fieldOf(LIMIT_DAY_HID, "day", "date");
+const LIMIT_VALUE = fieldOf(LIMIT_VALUE_HID, "capacity", "number");
+const LIMIT_ENTITY = {
+    _hid: LIMIT_ENTITY_HID, type: "entity", bundle: BUNDLE_HID, name: "capacityDay", label: "Capacity day",
+    fields: { day: LIMIT_DAY, capacity: LIMIT_VALUE },
+};
+/** The entity of a planner view with its fields, one of them not saved yet. */
+const PLANNER_ENTITY = {
+    _hid: "Entity.6179165c20b32aa362bfba21", type: "entity", bundle: BUNDLE_HID, name: "inquiry", label: "Inquiry",
+    fields: { due: FIELD_DAY, rank: FIELD_WEIGHT, points: FIELD_POINTS, pinned: FIELD_PIN_TEMP },
+} as unknown as IView["entity"];
 
 const { CONFIG, SEEN } = vi.hoisted(() => ({
     CONFIG: {} as Record<string, unknown>,
@@ -93,6 +122,7 @@ const PLAIN: Record<TypeKey, Record<string, unknown>> = {
     kanban: { kanban: { columns: FIELD_STATE_HID, weight: FIELD_WEIGHT_HID, cardDisplay: DISPLAY } },
     cardList: { cardList: { display: DISPLAY, columnsCount: 3 } },
     listDetail: { listDetail: { display: DISPLAY } },
+    planner: { planner: { dateField: FIELD_DAY_HID, rankField: FIELD_WEIGHT_HID, cardDisplay: DISPLAY } },
 };
 
 function draftOf(viewType: Record<string, unknown>, extra: Partial<DraftView> = {}): DraftView {
@@ -124,6 +154,10 @@ function displayRequests(): string[] {
     return SEEN.paths.filter((path) => path.startsWith("/displays"));
 }
 
+function requestsOf(prefix: string): string[] {
+    return SEEN.paths.filter((path) => path.startsWith(prefix));
+}
+
 beforeEach(() => {
     CONFIG["/bundles"] = BUNDLES;
     CONFIG["/menus"] = MENUS;
@@ -141,7 +175,7 @@ afterEach(() => {
 describe("ViewPreview without a view type", () => {
     it.each([
         ["an empty view type", {}],
-        ["view type keys without a value", { table: undefined, kanban: undefined, cardList: undefined, listDetail: undefined }],
+        ["view type keys without a value", { table: undefined, kanban: undefined, cardList: undefined, listDetail: undefined, planner: undefined }],
     ])("asks to pick a view type for %s", (_name, viewType) => {
         const seen = previewOf(draftOf(viewType, { actions: [MENU_A_HID] }));
 
@@ -405,12 +439,134 @@ describe("ViewPreview of a listDetail view: display, detail action and item acti
     });
 });
 
+describe("ViewPreview of a planner view: item actions", () => {
+    it("swaps the item action hids for the loaded menus and drops unknown ones", () => {
+        const seen = previewOf(draftOf({
+            planner: { ...PLAIN.planner.planner as object, itemActions: [MENU_B_HID, MENU_GONE_HID, MENU_A_HID], settings: { disableFilter: true } },
+        }));
+
+        expect(typePart(seen, "planner")).toEqual({
+            dateField: FIELD_DAY_HID,
+            rankField: FIELD_WEIGHT_HID,
+            cardDisplay: DISPLAY,
+            itemActions: [MENU_B, MENU_A],
+            settings: { disableFilter: true },
+        });
+    });
+
+    it("does not read row actions of a planner", () => {
+        const draft = draftOf({ planner: { ...PLAIN.planner.planner as object, rowActions: [MENU_A_HID] } });
+        const seen = previewOf(draft);
+
+        expect(seen).toBe(draft);
+    });
+});
+
+describe("ViewPreview of a planner view: card display, fields and limit entities", () => {
+    it("swaps the card display hid for the loaded display and leaves the edit form as a hid", () => {
+        const seen = previewOf(draftOf({ planner: { cardDisplay: DISPLAY_HID, editForm: FORM_HID } }));
+
+        expect(typePart(seen, "planner")).toEqual({ cardDisplay: DISPLAY, editForm: FORM_HID });
+        expect(displayRequests()).toEqual([`/displays/${DISPLAY_HID}`]);
+    });
+
+    it("swaps the field hids for the fields of the view entity without a request, also a field not saved yet", () => {
+        const seen = previewOf(draftOf({
+            planner: {
+                dateField: FIELD_DAY_HID,
+                rankField: FIELD_WEIGHT_HID,
+                pinField: FIELD_PIN_TEMP_HID,
+                cardDisplay: DISPLAY,
+                capacities: [{ key: "people", label: "People", sumField: FIELD_POINTS_HID, limit: { value: 4 } }],
+            },
+        }, { entity: PLANNER_ENTITY }));
+
+        expect(typePart(seen, "planner")).toEqual({
+            dateField: FIELD_DAY,
+            rankField: FIELD_WEIGHT,
+            pinField: FIELD_PIN_TEMP,
+            cardDisplay: DISPLAY,
+            capacities: [{ key: "people", label: "People", sumField: FIELD_POINTS, limit: { value: 4 } }],
+        });
+        expect(requestsOf("/fields")).toEqual([]);
+        expect(requestsOf("/entities")).toEqual([]);
+    });
+
+    it("loads every limit entity once and takes the limit fields from it", () => {
+        CONFIG[`/entities/${LIMIT_ENTITY_HID}`] = LIMIT_ENTITY;
+        const fromEntity = { entity: LIMIT_ENTITY_HID, dateField: LIMIT_DAY_HID, valueField: LIMIT_VALUE_HID, filter: "{}" };
+        const seen = previewOf(draftOf({
+            planner: {
+                cardDisplay: DISPLAY,
+                capacities: [
+                    { key: "a", label: "A", sumField: FIELD_POINTS_HID, limit: { fromEntity } },
+                    { key: "b", label: "B", sumField: FIELD_POINTS_HID, limit: { fromEntity } },
+                ],
+            },
+        }, { entity: PLANNER_ENTITY }));
+
+        const loaded = { entity: LIMIT_ENTITY, dateField: LIMIT_DAY, valueField: LIMIT_VALUE, filter: "{}" };
+        expect(typePart(seen, "planner")?.capacities).toEqual([
+            { key: "a", label: "A", sumField: FIELD_POINTS, limit: { fromEntity: loaded } },
+            { key: "b", label: "B", sumField: FIELD_POINTS, limit: { fromEntity: loaded } },
+        ]);
+        expect(requestsOf("/entities")).toEqual([`/entities/${LIMIT_ENTITY_HID}`]);
+    });
+
+    it("takes the limit fields from a limit entity that is already an object and loads nothing", () => {
+        const seen = previewOf(draftOf({
+            planner: {
+                cardDisplay: DISPLAY,
+                capacities: [{ key: "a", label: "A", sumField: FIELD_POINTS, limit: { fromEntity: { entity: LIMIT_ENTITY, dateField: LIMIT_DAY_HID, valueField: LIMIT_VALUE_HID } } }],
+            },
+        }, { entity: PLANNER_ENTITY }));
+
+        expect(typePart(seen, "planner")?.capacities).toEqual([
+            { key: "a", label: "A", sumField: FIELD_POINTS, limit: { fromEntity: { entity: LIMIT_ENTITY, dateField: LIMIT_DAY, valueField: LIMIT_VALUE } } },
+        ]);
+        expect(requestsOf("/entities")).toEqual([]);
+    });
+
+    it("keeps the limit entity and its field hids while the entity loads, and a field hid no entity has", () => {
+        const draft = draftOf({
+            planner: {
+                dateField: "Field__dateOnly.6b053bbc813db82617deab71",
+                cardDisplay: DISPLAY,
+                capacities: [{ key: "a", label: "A", limit: { fromEntity: { entity: LIMIT_ENTITY_HID, dateField: LIMIT_DAY_HID, valueField: LIMIT_VALUE_HID } } }],
+            },
+        }, { entity: PLANNER_ENTITY });
+        const seen = previewOf(draft);
+
+        expect(seen).toBe(draft);
+        expect(requestsOf("/entities")).toEqual([`/entities/${LIMIT_ENTITY_HID}`]);
+    });
+
+    it("does not change the draft of the designer", () => {
+        CONFIG[`/entities/${LIMIT_ENTITY_HID}`] = LIMIT_ENTITY;
+        const capacities = [{ key: "a", label: "A", sumField: FIELD_POINTS_HID, limit: { fromEntity: { entity: LIMIT_ENTITY_HID, dateField: LIMIT_DAY_HID, valueField: LIMIT_VALUE_HID } } }];
+        const draft = draftOf({ planner: { dateField: FIELD_DAY_HID, cardDisplay: DISPLAY_HID, capacities } }, { entity: PLANNER_ENTITY });
+        const before = JSON.stringify(draft);
+
+        previewOf(draft);
+
+        expect(JSON.stringify(draft)).toBe(before);
+    });
+
+    it("does not swap fields of another view type", () => {
+        const draft = draftOf({ kanban: { columns: FIELD_DAY_HID, weight: FIELD_WEIGHT_HID, cardDisplay: DISPLAY, dateField: FIELD_DAY_HID } }, { entity: PLANNER_ENTITY });
+        const seen = previewOf(draft);
+
+        expect(seen).toBe(draft);
+    });
+});
+
 describe("ViewPreview display requests per view type", () => {
     it.each([
         ["table", { table: { columns: [], display: DISPLAY_HID, cardDisplay: DISPLAY_HID } }, []],
         ["kanban", { kanban: { columns: FIELD_STATE_HID, weight: FIELD_WEIGHT_HID, cardDisplay: DISPLAY_HID, display: DISPLAY_HID } }, []],
         ["cardList", { cardList: { display: DISPLAY_HID, columnsCount: 3 } }, [`/displays/${DISPLAY_HID}`]],
         ["listDetail", { listDetail: { display: DISPLAY_HID } }, [`/displays/${DISPLAY_HID}`]],
+        ["planner", { planner: { cardDisplay: DISPLAY_HID, display: DISPLAY_HID } }, [`/displays/${DISPLAY_HID}`]],
     ])("%s", (_key, viewType, expected) => {
         previewOf(draftOf(viewType));
 

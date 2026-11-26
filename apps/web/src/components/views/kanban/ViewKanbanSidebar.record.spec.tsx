@@ -16,8 +16,8 @@ import {
 
 /**
  * @file Tests what the rail of a chosen kanban card does with its record. The form saves the record
- * 1.2 seconds after the last change. It sends the values without their _hid as a PUT to the record's
- * path. The save status above the form says "Edited" after a change and "Saving changes" during the save.
+ * 1.2 seconds after the last change. It sends only the fields the person changed, without the _hid,
+ * as a PUT to the record's path. So a column the card moved to meanwhile is not written back. The save status above the form says "Edited" after a change and "Saving changes" during the save.
  * A value the api refuses gets its error on its field. The card's menu gets the loaded record. A card
  * that closes while a change still waits for its save does not fail.
  */
@@ -93,7 +93,7 @@ const RECORD_PATH = `/api${INQUIRY_PATH}/${RECORD}`;
 function serve() {
     return servePaths((path) => {
         if (path === "/bundles") return BUNDLE_LIST;
-        if (path === `${INQUIRY_PATH}/${RECORD}`) return { _hid: RECORD, title: "Old" };
+        if (path === `${INQUIRY_PATH}/${RECORD}`) return { _hid: RECORD, title: "Old", status: "open" };
         return undefined;
     });
 }
@@ -204,6 +204,18 @@ describe("ViewKanbanSidebar with its record", () => {
         await openCard();
 
         expect(await submit({ _hid: RECORD, title: "New" })).toBeUndefined();
+        expect(contentCalls(put.mock.calls)).toEqual([[RECORD_PATH, { title: "New" }]]);
+    });
+
+    it("does not write back the old column after the card was dragged to another one while its rail is open", async () => {
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: RECORD } });
+        const { client } = serve();
+        renderSidebar(client);
+        await screen.findByTestId("form");
+        act(() => { client.setQueryData([`${INQUIRY_PATH}/${RECORD}`], { _hid: RECORD, title: "Old", status: "done" }); });
+
+        // the form still has the column it started with
+        expect(await submit({ _hid: RECORD, title: "New", status: "open" })).toBeUndefined();
         expect(contentCalls(put.mock.calls)).toEqual([[RECORD_PATH, { title: "New" }]]);
     });
 

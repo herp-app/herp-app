@@ -2,6 +2,7 @@ import type { IEntity, IForm, IMenu, ISchema, IValues, IView } from "herp-types"
 import type { QueryClient } from "@tanstack/react-query";
 import type { FormActionChange, FormActionRef, FormActionSubmit } from "../../forms/FormAction";
 import type { FakeSocketListener } from "../../../../test/util/contentPathServer";
+import { getSchemaValidation } from "../../forms/SchemaValidator";
 import type { Ref } from "react";
 import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +25,8 @@ import {
  * rail place and item actions that change while the record stays open. Its title "Edit" is
  * translated. The save status says "Saving changes" until the api answers with the record. The ⋮
  * menu is small, as the menu of an entry. While the record loads, the section "Edit" has the id of
- * the page section, the same id it has once the form is there.
+ * the page section, the same id it has once the form is there. A save sends only the fields the
+ * person changed, also when the check of the form turned a date field into a Date.
  */
 
 /** What the test reads from the form. It keeps the handlers of the last render and a spy for a save. */
@@ -388,5 +390,109 @@ describe("RecordRail", () => {
 
         await act(async () => { await form.onSubmit?.({ _hid: INQUIRY_RECORD, title: "New" }, () => undefined); });
         expect(header()).toContain("Saving changes");
+    });
+});
+
+describe("RecordRail save", () => {
+    const INQUIRY_KEY = `${INQUIRY_PATH}/${INQUIRY_RECORD}`;
+    const loaded = { _hid: INQUIRY_RECORD, title: "Old", day: "2026-11-23", rank: 2, pinned: false, note: "n" };
+
+    it("marks the field of a refused value and fails the save", async () => {
+        const refusal = { response: { data: { name: "ValidationError", type: "string", path: ["title"], message: "m", schemaName: "s", errorText: "Too long" } } };
+        vi.spyOn(axios, "put").mockRejectedValue(refusal);
+        renderRail(serve(() => loaded).client, INQUIRY_SHOWN);
+        await screen.findByTestId("form");
+        const dispatch = vi.fn();
+
+        let failed: unknown;
+        await act(async () => {
+            try {
+                await form.onSubmit?.({ ...loaded, title: "New" }, dispatch);
+            } catch (error) {
+                failed = error;
+            }
+        });
+        expect(failed).toBe(refusal);
+        expect(dispatch.mock.calls).toEqual([
+            [{ type: "SHOW_ERROR", fieldPath: ["title"] }],
+            [{ type: "SET_ERROR", fieldPath: ["title"], error: "Too long" }],
+        ]);
+    });
+
+    it("sends a field the person emptied as null", async () => {
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: INQUIRY_RECORD } });
+        renderRail(serve(() => loaded).client, INQUIRY_SHOWN);
+        await screen.findByTestId("form");
+
+        await act(async () => { await form.onSubmit?.({ ...loaded, note: null } as unknown as IValues, () => undefined); });
+        expect(contentCalls(put.mock.calls)).toEqual([[`/api${INQUIRY_KEY}`, { note: null }]]);
+    });
+
+    it("sends only the fields the person changed, not the old values of fields that changed outside the form", async () => {
+        // A planner drop moved the open card. The form keeps the values it started with.
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: INQUIRY_RECORD } });
+        const { client } = serve(() => loaded);
+        renderRail(client, INQUIRY_SHOWN);
+        await screen.findByTestId("form");
+        act(() => { client.setQueryData([INQUIRY_KEY], { ...loaded, day: "2026-11-25", rank: 1.5, pinned: true }); });
+
+        await act(async () => { await form.onSubmit?.({ ...loaded, title: "New" }, () => undefined); });
+        expect(contentCalls(put.mock.calls)).toEqual([[`/api${INQUIRY_KEY}`, { title: "New" }]]);
+    });
+
+    it("does not send back the old moment of a date field that changed outside the form", async () => {
+        // The form checks its values before it saves, and the check turns a date field into a Date.
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: INQUIRY_RECORD } });
+        const timed = { _hid: INQUIRY_RECORD, title: "Old", plannedAt: "2026-11-23T08:00:00.000Z" };
+        const schema = {
+            title: { name: "title", fieldType: "string", optional: true },
+            plannedAt: { name: "plannedAt", fieldType: "date", optional: true },
+        } as unknown as ISchema;
+        const { client } = serve(() => timed);
+        renderRail(client, INQUIRY_SHOWN);
+        await screen.findByTestId("form");
+        act(() => { client.setQueryData([INQUIRY_KEY], { ...timed, plannedAt: "2026-11-25T08:00:00.000Z" }); });
+
+        const checked = await getSchemaValidation(schema).validate({ ...timed, title: "New" }, { abortEarly: false });
+        await act(async () => { await form.onSubmit?.(checked as IValues, () => undefined); });
+        expect(contentCalls(put.mock.calls)).toEqual([[`/api${INQUIRY_KEY}`, { title: "New" }]]);
+    });
+
+    it("compares a later save with what the rail saved before", async () => {
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: INQUIRY_RECORD } });
+        renderRail(serve(() => loaded).client, INQUIRY_SHOWN);
+        await screen.findByTestId("form");
+
+        await act(async () => { await form.onSubmit?.({ ...loaded, title: "New" }, () => undefined); });
+        await act(async () => { await form.onSubmit?.({ ...loaded, title: "New", note: "more" }, () => undefined); });
+        expect(contentCalls(put.mock.calls)).toEqual([
+            [`/api${INQUIRY_KEY}`, { title: "New" }],
+            [`/api${INQUIRY_KEY}`, { note: "more" }],
+        ]);
+    });
+
+    it("compares nested values as a whole and sends the whole field", async () => {
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: INQUIRY_RECORD } });
+        const nested = { ...loaded, address: { street: "A", city: "B" }, tags: ["x"] };
+        renderRail(serve(() => nested).client, INQUIRY_SHOWN);
+        await screen.findByTestId("form");
+
+        await act(async () => {
+            await form.onSubmit?.({ ...nested, address: { street: "A", city: "B" }, tags: ["x", "y"] } as unknown as IValues, () => undefined);
+        });
+        expect(contentCalls(put.mock.calls)).toEqual([[`/api${INQUIRY_KEY}`, { tags: ["x", "y"] }]]);
+    });
+
+    it("sends nothing when no field changed, and says saved", async () => {
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: INQUIRY_RECORD } });
+        renderRail(serve(() => loaded).client, INQUIRY_SHOWN);
+        await screen.findByTestId("form");
+        act(() => { form.onChange?.({ ...loaded }); });
+        expect(header()).toContain("Edited");
+
+        await act(async () => { await form.onSubmit?.({ ...loaded }, () => undefined); });
+        expect(contentCalls(put.mock.calls)).toEqual([]);
+        expect(header()).not.toContain("Edited");
+        expect(header()).not.toContain("Saving changes");
     });
 });

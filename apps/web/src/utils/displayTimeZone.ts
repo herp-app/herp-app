@@ -11,6 +11,8 @@ import { getHid } from "./helper";
  * tenant, else FALLBACK_TIME_ZONE ("UTC"). The zone of the browser is never used. The atom is
  * derived, so a consumer never renders with an old zone after the user or the tenant changed.
  * Only the tenant list comes later, DisplayTimeZonePublisher writes it into tenantTimeZonesAtom.
+ * When a role cannot read the tenant list, the publisher writes the tenant zone of /users/info
+ * into infoTenantTimeZoneAtom instead. useTenantTimeZone gives the tenant zone alone for the planner.
  */
 
 /** The part of a tenant record the display zone needs. */
@@ -21,6 +23,19 @@ export interface ITenantTimeZone extends IValues {
 /** The tenant list for the zone. DisplayTimeZonePublisher writes it, undefined until it is loaded. */
 export const tenantTimeZonesAtom = atom<ITenantTimeZone[] | undefined>(undefined);
 tenantTimeZonesAtom.debugLabel = "App:tenantTimeZones";
+
+/** The tenant zone /users/info gave, and the selected tenant it was asked for (undefined for none). */
+export interface IInfoTenantTimeZone {
+    requestedFor: string | undefined;
+    timezone?: string;
+}
+
+/**
+ * The tenant zone from /users/info. DisplayTimeZonePublisher writes it only when the tenant list is
+ * forbidden, undefined until it is loaded.
+ */
+export const infoTenantTimeZoneAtom = atom<IInfoTenantTimeZone | undefined>(undefined);
+infoTenantTimeZoneAtom.debugLabel = "App:infoTenantTimeZone";
 
 /** A fixed zone that wins over the rule. Only specs and previews set it. */
 const fixedTimeZoneAtom = atom<string | undefined>(undefined);
@@ -37,6 +52,25 @@ function tenantZoneOf(tenants: ITenantTimeZone[] | undefined, selected: string |
 }
 
 /**
+ * The zone of the selected tenant alone, without the user's zone. Undefined while nobody is signed
+ * in or while the tenant zone is not known yet. A known tenant without a valid zone gives
+ * FALLBACK_TIME_ZONE. The tenant list wins. Without it (a role that cannot read tenants) the zone
+ * comes from /users/info, but only when it was asked for the selected tenant.
+ */
+export const tenantTimeZoneAtom = atom((get): string | undefined => {
+    // Signed out there is no tenant zone, also when the list is still in the cache.
+    if (!get(userAtom)._hid) return undefined;
+    const selected = get(selectedTenantAtom);
+    const tenants = get(tenantTimeZonesAtom);
+    if (tenants) return resolveTimeZone(undefined, tenantZoneOf(tenants, selected));
+    // An answer for another tenant is old after a switch, so it does not count.
+    const info = get(infoTenantTimeZoneAtom);
+    if (info && info.requestedFor === selected) return resolveTimeZone(undefined, info.timezone);
+    return undefined;
+});
+tenantTimeZoneAtom.debugLabel = "App:tenantTimeZone";
+
+/**
  * The display zone. Signed out it is FALLBACK_TIME_ZONE. Setting a zone fixes it (for specs and
  * previews), setting undefined goes back to the rule.
  */
@@ -44,10 +78,7 @@ export const displayTimeZoneAtom = atom(
     (get): string => {
         const fixed = get(fixedTimeZoneAtom);
         if (fixed) return fixed;
-        const user = get(userAtom);
-        // Signed out there is no tenant zone, also when the list is still in the cache.
-        const tenantZone = user._hid ? tenantZoneOf(get(tenantTimeZonesAtom), get(selectedTenantAtom)) : undefined;
-        return resolveTimeZone(user.timezone, tenantZone);
+        return resolveTimeZone(get(userAtom).timezone, get(tenantTimeZoneAtom));
     },
     (_get, set, zone: string | undefined) => {
         set(fixedTimeZoneAtom, zone);
@@ -58,4 +89,12 @@ displayTimeZoneAtom.debugLabel = "App:displayTimeZone";
 /** The display zone as an IANA name. It only reads the atom, so it is cheap in every table cell. */
 export function useDisplayTimeZone(): string {
     return useAtomValue(displayTimeZoneAtom);
+}
+
+/**
+ * The zone of the selected tenant as an IANA name, undefined until it is known. The planner uses
+ * it for its days, so every user sees a record on the same day.
+ */
+export function useTenantTimeZone(): string | undefined {
+    return useAtomValue(tenantTimeZoneAtom);
 }

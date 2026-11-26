@@ -77,6 +77,7 @@ describe("EntityManageViewsOverview view type label", () => {
         ["kanban", { kanban: { columns: {} } }, "Kanban"],
         ["cardList", { cardList: { columnsCount: 4 } }, "Card List"],
         ["listDetail", { listDetail: {} }, "List and detail"],
+        ["planner", { planner: { settings: {} } }, "Planner"],
     ];
 
     it.each(CASES)("shows the label of a %s view", (name, viewType, label) => {
@@ -126,11 +127,12 @@ describe("EntityManageViewsOverview view type label", () => {
     });
 
     // A view should have one view type. This pins what the list shows today when it has more.
-    // The label follows the fixed order table, kanban, cardList, listDetail. The key order in the view does not count.
+    // The label follows the fixed order table, kanban, cardList, listDetail, planner. The key order in the view does not count.
     it.each([
         ["doubleA", { kanban: { columns: {} }, table: { columns: [] } }, "Table"],
         ["doubleB", { listDetail: {}, kanban: { columns: {} } }, "Kanban"],
         ["doubleC", { listDetail: {}, cardList: {} }, "Card List"],
+        ["doubleD", { planner: { settings: {} }, listDetail: {} }, "List and detail"],
     ] as Array<[string, Record<string, unknown>, string]>)("takes the first known type for a view with two types (%s)", (name, viewType, label) => {
         showViews([viewOf(name, viewType)]);
 

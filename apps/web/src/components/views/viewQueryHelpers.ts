@@ -1,4 +1,5 @@
-import type { IEntity, IField, IFilter, IFilterFields } from "herp-types";
+import type { HerpId, IEntity, IField, IFilter, IFilterFields } from "herp-types";
+import { getHid } from "../../utils/helper";
 
 /**
  * @file Small helpers to build the query of a view. They say if a stored filter holds a condition,
@@ -42,10 +43,18 @@ export function andBranch(condition: IFilter | IFilterFields | undefined): IFilt
 
 /**
  * The key of a configured field in its entity. A view config holds the field, but a filter, a sort
- * or a populate needs the key the entity keeps it under. The fields match by name, the first match
- * wins. Without a match the name of the field is the key.
+ * or a populate needs the key the entity keeps it under. The fields match by hid first, like the
+ * server does, because two fields can have the same name. A field of the entity can be a populated
+ * object or only its hid. Without a hid match the fields match by name, the first match wins.
+ * Without any match the name of the field is the key.
  */
-export function fieldKeyOf(entity: Partial<Pick<IEntity, "fields">> | undefined, field: Pick<IField, "name">): string {
-    const found = Object.entries(entity?.fields ?? {}).find(([, candidate]) => candidate.name === field.name);
+export function fieldKeyOf(
+    entity: Partial<Pick<IEntity, "fields">> | undefined,
+    field: Pick<IField, "name"> & { _hid?: HerpId },
+): string {
+    const entries = Object.entries(entity?.fields ?? {});
+    const hid = getHid(field._hid);
+    const byHid = hid ? entries.find(([, candidate]) => getHid(candidate) === hid) : undefined;
+    const found = byHid ?? entries.find(([, candidate]) => candidate?.name === field.name);
     return found?.[0] ?? field.name;
 }

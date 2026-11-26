@@ -53,6 +53,14 @@ const DRAWINGS: Record<Kind, Drawing> = {
         xs: [4, 8, 12, 58, 64],
         ys: [4, 10, 14, 16, 20, 30, 34, 38, 40, 46, 50, 54, 58, 60, 66, 70, 74, 80],
     },
+    // A backlog with three cards on the left, then four days with a bar and their cards.
+    planner: {
+        rects: 27,
+        lines: 0,
+        groups: 4,
+        xs: [4, 8, 11, 42, 45, 70, 73, 98, 101, 126, 129],
+        ys: [4, 10, 14, 16, 22, 32, 38, 48, 54, 70],
+    },
 };
 
 const KINDS = Object.keys(DRAWINGS) as Kind[];

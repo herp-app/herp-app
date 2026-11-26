@@ -7,7 +7,7 @@ import { VIEW_TYPE_EDITORS } from "./viewTypeEditors";
 /**
  * @file Tests of the editing part of the view type registry. Every view type of herp-types has an
  * entry with a start shape and with its sidebar editors. The start shape of the kanban needs
- * the save store, the test of the view designer covers it.
+ * the save store, the test of the view designer covers it. The planner starts without fields.
  */
 
 // The editors are not rendered here. The stand-ins keep the test free of their imports.
@@ -16,6 +16,7 @@ vi.mock("./viewSidebar/KanbanColumnItemsEditor", () => ({ KanbanColumnItemsEdito
 vi.mock("./viewSidebar/KanbanBindingsEditor", () => ({ KanbanBindingsEditor: () => null }));
 vi.mock("./viewSidebar/CardListSidebar", () => ({ CardListSidebar: () => null }));
 vi.mock("./viewSidebar/ListDetailSidebar", () => ({ ListDetailSidebar: () => null }));
+vi.mock("./viewSidebar/PlannerSidebar", () => ({ PlannerSidebar: () => null }));
 
 const ENTITY: IEntity = {
     _hid: "Entity.6130d1c90fe8d5d65f214e03",
@@ -50,6 +51,7 @@ describe("VIEW_TYPE_EDITORS", () => {
             ["kanban", ["Columns", "Card & sidebar"]],
             ["cardList", ["Card & columns"]],
             ["listDetail", ["List & detail"]],
+            ["planner", ["Planner"]],
         ]);
         for (const key of VIEW_TYPE_KEYS) {
             for (const section of VIEW_TYPE_EDITORS[key].sidebar) expect(typeof section.Editor).toBe("function");
@@ -60,6 +62,7 @@ describe("VIEW_TYPE_EDITORS", () => {
         ["table", { table: { columns: [], settings: {} } }],
         ["cardList", { cardList: { columnsCount: 4, settings: {} } }],
         ["listDetail", { listDetail: { settings: {} } }],
+        ["planner", { planner: { settings: {} } }],
     ] as const)("starts a %s view with its start shape and stages no change", (key, viewType) => {
         const pushChange = vi.fn();
 

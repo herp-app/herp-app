@@ -1,11 +1,12 @@
 import type { FieldPath, IFilter, IFilterFields, IValues } from 'herp-types';
 import { escapeRegexLiteral } from 'herp-types';
 import { get, isPlainObject } from 'lodash';
+import { Query } from 'mingo';
 import { getHid, getLabelKey } from '../../../../utils/helper';
 
 /**
- * Pure helpers of the default reference input widget (FieldReferenceDefault)
- * — extracted for spec coverage; the widget itself is glue around MUI's
+ * @file Pure helpers of the default reference input widget (FieldReferenceDefault)
+ * — extracted for spec coverage; the widget itself is glue around herp-ui's
  * Autocomplete.
  */
 
@@ -243,4 +244,32 @@ export function fillValuesFromItem(item: IValues, mappings: IFillFieldMapping[],
         writes.push({ fieldPath: [...parentPath, ...mapping.target], value });
     }
     return writes;
+}
+
+/** The hid of a loaded reference, or the value itself when it is no loaded reference. */
+function asHidWhenLoaded(value: unknown): unknown {
+    if (!isPlainObject(value)) return value;
+    return getHid(value) || value;
+}
+
+/**
+ * `content` with every loaded reference on its top level as its hid, also inside a list. A record
+ * loaded by its hid comes with its references as objects, the api stores and filters them as hids.
+ */
+export function withReferencesAsHids(content: IValues): IValues {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(content)) {
+        out[key] = Array.isArray(value) ? value.map(asHidWhenLoaded) : asHidWhenLoaded(value);
+    }
+    return out as IValues;
+}
+
+/**
+ * True when the selected record fits the reference filter. It checks the record as it was loaded
+ * and as the api stores it, with hids for its references. So a filter like `entity $eq <hid>`
+ * keeps a record whose entity came loaded as an object.
+ */
+export function matchesReferenceFilter(filterFields: IFilterFields | undefined, content: IValues): boolean {
+    const query = new Query(filterFields ?? {});
+    return query.test(content) || query.test(withReferencesAsHids(content));
 }

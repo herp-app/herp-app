@@ -5,7 +5,7 @@ import type { IView, ViewTypeKey } from "herp-types";
 import { VIEW_TYPE_KEYS } from "herp-types";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import type { IViewTypeReference } from "./viewTypeDesigner";
+import type { IViewTypeDesigner, IViewTypeReference } from "./viewTypeDesigner";
 import {
     VIEW_TYPE_DESIGNERS,
     VIEW_TYPE_DESIGNER_KEYS,
@@ -19,7 +19,8 @@ import {
  * @file Tests of the view type registry of the designer. Every view type of herp-types has an
  * entry, the entries are in the order of the tiles and every entry has what the designer reads.
  * It also checks the helpers that find the view type of a view and that list the reference paths,
- * and the places the preview swaps, also the ones inside a list or an object.
+ * the places the preview swaps, also the ones inside a list or an object, and the shared switches
+ * a view type hides.
  * The last block reads the files of the registry from disk and checks what they import
  * (Node types for this file only).
  */
@@ -29,6 +30,7 @@ const LABELS: Record<ViewTypeKey, string> = {
     kanban: "Kanban",
     cardList: "Card List",
     listDetail: "List and detail",
+    planner: "Planner",
 };
 
 /** A view with the given view type block. Only the block counts for the registry. */
@@ -43,7 +45,7 @@ describe("VIEW_TYPE_DESIGNERS", () => {
     });
 
     it("keeps the order of the tiles", () => {
-        expect(VIEW_TYPE_DESIGNER_KEYS).toEqual(["table", "kanban", "cardList", "listDetail"]);
+        expect(VIEW_TYPE_DESIGNER_KEYS).toEqual(["table", "kanban", "cardList", "listDetail", "planner"]);
     });
 
     it.each(Object.entries(LABELS) as Array<[ViewTypeKey, string]>)("names %s %s", (key, label) => {
@@ -73,6 +75,7 @@ describe("VIEW_TYPE_DESIGNERS", () => {
             ["kanban", [["itemActions", "Item actions"]]],
             ["cardList", [["itemActions", "Item actions"]]],
             ["listDetail", [["itemActions", "Item actions"]]],
+            ["planner", [["itemActions", "Item actions"]]],
         ]);
     });
 
@@ -84,7 +87,31 @@ describe("VIEW_TYPE_DESIGNERS", () => {
             ["kanban", []],
             ["cardList", []],
             ["listDetail", []],
+            ["planner", []],
         ]);
+    });
+
+    it("hides the shared switches sorting and pagination only for the planner", () => {
+        const hidden = VIEW_TYPE_KEYS.map((key) => [key, VIEW_TYPE_DESIGNERS[key].hiddenSharedSwitches ?? []]);
+
+        expect(hidden).toEqual([
+            ["table", []],
+            ["kanban", []],
+            ["cardList", []],
+            ["listDetail", []],
+            ["planner", ["disableSorting", "disablePagination"]],
+        ]);
+    });
+
+    it("takes only the flags of the four shared switches as hidden switches", () => {
+        // tsc checks this test. A flag of one view type is no shared switch.
+        const hidden: NonNullable<IViewTypeDesigner<"planner">["hiddenSharedSwitches"]> = [
+            "disableFilter", "disableSorting", "disablePagination", "disableBulkOperations",
+            // @ts-expect-error The header switch belongs to the table.
+            "hideHeader",
+        ];
+
+        expect(hidden.length).toBe(5);
     });
 });
 
@@ -132,7 +159,7 @@ describe("viewTypeReferenceLocations", () => {
         })));
 
         expect(viewTypeReferenceLocations()).toEqual(expected);
-        expect(expected.length).toBe(13);
+        expect(expected.length).toBe(24);
     });
 
     it("hands on only path, refType and flatten", () => {
@@ -150,6 +177,7 @@ describe("viewTypePreviewSwaps", () => {
             { viewType: "cardList", parents: [], key: "itemActions", list: true },
             { viewType: "listDetail", parents: [], key: "detailAction", list: false },
             { viewType: "listDetail", parents: [], key: "itemActions", list: true },
+            { viewType: "planner", parents: [], key: "itemActions", list: true },
         ]);
     });
 
@@ -157,34 +185,61 @@ describe("viewTypePreviewSwaps", () => {
         expect(viewTypePreviewSwaps("display")).toEqual([
             { viewType: "cardList", parents: [], key: "display", list: false },
             { viewType: "listDetail", parents: [], key: "display", list: false },
+            { viewType: "planner", parents: [], key: "cardDisplay", list: false },
+        ]);
+    });
+
+    it("lists the fields the preview swaps, only the ones of the planner", () => {
+        const capacities = { key: "capacities", list: true };
+        const fromEntity = [capacities, { key: "limit", list: false }, { key: "fromEntity", list: false }];
+
+        expect(viewTypePreviewSwaps("field")).toEqual([
+            { viewType: "planner", parents: [], key: "dateField", list: false },
+            { viewType: "planner", parents: [], key: "rankField", list: false },
+            { viewType: "planner", parents: [], key: "pinField", list: false },
+            { viewType: "planner", parents: [], key: "groupField", list: false },
+            { viewType: "planner", parents: [capacities], key: "sumField", list: false },
+            { viewType: "planner", parents: fromEntity, key: "dateField", list: false },
+            { viewType: "planner", parents: fromEntity, key: "valueField", list: false },
+        ]);
+    });
+
+    it("lists the entities the preview loads, the limit entity of a capacity", () => {
+        expect(viewTypePreviewSwaps("entity")).toEqual([
+            {
+                viewType: "planner",
+                parents: [{ key: "capacities", list: true }, { key: "limit", list: false }, { key: "fromEntity", list: false }],
+                key: "entity",
+                list: false,
+            },
         ]);
     });
 
     it("lists nothing for a type the preview does not swap", () => {
-        expect(viewTypePreviewSwaps("field")).toEqual([]);
         expect(viewTypePreviewSwaps("form")).toEqual([]);
+        expect(viewTypePreviewSwaps("layout")).toEqual([]);
     });
 
-    it("marks only menus and displays for the preview", () => {
+    it("marks only menus, displays, fields and entities for the preview", () => {
         const marked = VIEW_TYPE_DESIGNER_KEYS.flatMap((key) => VIEW_TYPE_DESIGNERS[key].references.filter((reference) => reference.swapInPreview));
 
-        expect(marked.length).toBe(7);
-        expect(marked.filter((reference) => reference.refType !== "menu" && reference.refType !== "display")).toEqual([]);
+        expect(marked.length).toBe(17);
+        expect(marked.filter((reference) => !["menu", "display", "field", "entity"].includes(reference.refType))).toEqual([]);
     });
 
-    it("takes the preview mark only on a menu and on a display", () => {
-        // tsc checks this test. The mark on a form or on a field is a type error.
+    it("takes the preview mark only on a menu, a display, a field and an entity", () => {
+        // tsc checks this test. The mark on a form is a type error.
         const references: IViewTypeReference[] = [
             { path: "display", refType: "display", swapInPreview: true },
             { path: "itemActions[]", refType: "menu", swapInPreview: true },
+            { path: "columns[].field", refType: "field", swapInPreview: true },
+            { path: "sources[].entity", refType: "entity", swapInPreview: true },
             { path: "editForm", refType: "form" },
             // @ts-expect-error The preview loads no form.
             { path: "editForm", refType: "form", swapInPreview: true },
-            // @ts-expect-error The preview loads no field.
-            { path: "columns[].field", refType: "field", swapInPreview: true },
         ];
 
-        expect(references.length).toBe(5);
+        expect(references.length).toBe(6);
     });
 });
 

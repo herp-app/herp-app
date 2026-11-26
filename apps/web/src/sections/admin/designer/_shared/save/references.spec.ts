@@ -17,6 +17,7 @@ import {
  * must not move a save target unnoticed.
  * The block "view types" pins the reference paths of a view for every view type. It lists the
  * paths, and it checks what the save does with a view of each type and with a view without a type.
+ * The planner also has references inside its list of capacities and inside the limit block.
  */
 
 const DISPLAY_HID = 'Display.6130d1c90fe8d5d65f214d03';
@@ -82,6 +83,12 @@ const FIELD_A_HID = 'Field__string.6130d1c90fe8d5d65f214d12';
 const FIELD_B_HID = 'Field__number.6130d1c90fe8d5d65f214d13';
 const WIDGET_HID = 'FieldWidget.6130d1c90fe8d5d65f214d14';
 const ROW_MENU_HID = 'Menu.6130d1c90fe8d5d65f214d15';
+const PIN_FIELD_HID = 'Field__boolean.6b053162b2d8f9896540e820';
+const GROUP_FIELD_HID = 'Field__enumeration.6b053163c23034aeea01f329';
+const SUM_FIELD_HID = 'Field__number.6b053163b74fac2be3742dc4';
+const LIMIT_ENTITY_HID = 'Entity.6b053163176bac7984bd0771';
+const LIMIT_DATE_HID = 'Field__date.6b0531635c52161b2932971b';
+const LIMIT_VALUE_HID = 'Field__number.6b0531639a78f7c086e638d3';
 const FORM_HID = 'Form.6130d1c90fe8d5d65f214d16';
 
 // The paths every view has, with or without a view type.
@@ -112,6 +119,19 @@ const VIEW_TYPE_PATHS: Record<string, ReferenceLocation[]> = {
         { path: 'viewType.listDetail.display', refType: 'display', flatten: true },
         { path: 'viewType.listDetail.detailAction', refType: 'menu', flatten: true },
         { path: 'viewType.listDetail.itemActions[]', refType: 'menu', flatten: true },
+    ],
+    planner: [
+        { path: 'viewType.planner.dateField', refType: 'field', flatten: true },
+        { path: 'viewType.planner.rankField', refType: 'field', flatten: true },
+        { path: 'viewType.planner.pinField', refType: 'field', flatten: true },
+        { path: 'viewType.planner.groupField', refType: 'field', flatten: true },
+        { path: 'viewType.planner.cardDisplay', refType: 'display', flatten: true },
+        { path: 'viewType.planner.editForm', refType: 'form', flatten: true },
+        { path: 'viewType.planner.itemActions[]', refType: 'menu', flatten: true },
+        { path: 'viewType.planner.capacities[].sumField', refType: 'field', flatten: true },
+        { path: 'viewType.planner.capacities[].limit.fromEntity.entity', refType: 'entity', flatten: true },
+        { path: 'viewType.planner.capacities[].limit.fromEntity.dateField', refType: 'field', flatten: true },
+        { path: 'viewType.planner.capacities[].limit.fromEntity.valueField', refType: 'field', flatten: true },
     ],
 };
 
@@ -163,6 +183,23 @@ const VIEW_BUILDERS: Record<string, (ref: RefShape) => Record<string, unknown>> 
             settings: { disableSorting: true },
         },
     }),
+    planner: (ref) => ({
+        planner: {
+            dateField: ref(FIELD_A_HID),
+            rankField: ref(FIELD_B_HID),
+            pinField: ref(PIN_FIELD_HID),
+            groupField: ref(GROUP_FIELD_HID),
+            cardDisplay: ref(DISPLAY_HID),
+            editForm: ref(FORM_HID),
+            itemActions: [ref(ITEM_MENU_HID)],
+            capacities: [
+                { key: 'people', label: 'People', sumField: ref(SUM_FIELD_HID), limit: { fromEntity: { entity: ref(LIMIT_ENTITY_HID), dateField: ref(LIMIT_DATE_HID), valueField: ref(LIMIT_VALUE_HID), filter: '{}' } } },
+                { key: 'machine', label: 'Machine', sumField: ref(SUM_FIELD_HID), limit: { value: 420 } },
+            ],
+            range: { weeks: 4 },
+            settings: { disableFilter: true },
+        },
+    }),
     // A new view has no view type yet.
     'no view type': () => ({}),
 };
@@ -173,6 +210,10 @@ const VIEW_HIDS: Record<string, string[]> = {
     kanban: [ENTITY_HID, TOOLBAR_MENU_HID, FIELD_A_HID, FIELD_B_HID, DISPLAY_HID, FORM_HID, ITEM_MENU_HID],
     cardList: [ENTITY_HID, TOOLBAR_MENU_HID, DISPLAY_HID, ITEM_MENU_HID],
     listDetail: [ENTITY_HID, TOOLBAR_MENU_HID, DISPLAY_HID, DETAIL_MENU_HID, ITEM_MENU_HID],
+    planner: [
+        ENTITY_HID, TOOLBAR_MENU_HID, FIELD_A_HID, FIELD_B_HID, PIN_FIELD_HID, GROUP_FIELD_HID, DISPLAY_HID, FORM_HID, ITEM_MENU_HID,
+        SUM_FIELD_HID, LIMIT_ENTITY_HID, LIMIT_DATE_HID, LIMIT_VALUE_HID,
+    ],
     'no view type': [ENTITY_HID, TOOLBAR_MENU_HID],
 };
 
@@ -209,7 +250,7 @@ describe('REFERENCES.view — view types', () => {
         expect(byPath(paths)).toEqual(byPath(VIEW_COMMON_PATHS));
     });
 
-    it('has no reference path besides the common ones and those of the four view types', () => {
+    it('has no reference path besides the common ones and those of the view types', () => {
         const all = [...VIEW_COMMON_PATHS, ...Object.values(VIEW_TYPE_PATHS).flat()];
 
         expect(byPath(viewPaths())).toEqual(byPath(all));

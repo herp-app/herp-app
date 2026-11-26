@@ -4,6 +4,7 @@ import { tableViewType } from './viewTypes/tableViewType';
 import { kanbanViewType } from './viewTypes/kanbanViewType';
 import { cardListViewType } from './viewTypes/cardListViewType';
 import { listDetailViewType } from './viewTypes/listDetailViewType';
+import { plannerViewType } from './viewTypes/plannerViewType';
 
 /**
  * @file The view type registry of the view designer. Every view type has one entry here.
@@ -14,8 +15,11 @@ import { listDetailViewType } from './viewTypes/listDetailViewType';
  * editors import references.ts on their way to the save store. Both in one file would be an import circle.
  */
 
-/** The types of documents the preview can load and put in the place of a hid. */
-type ViewTypePreviewSwapType = 'menu' | 'display';
+/**
+ * The types of documents the preview can load and put in the place of a hid. A field is taken from
+ * the loaded view entity or from a loaded entity of the view type, an entity is loaded by its hid.
+ */
+type ViewTypePreviewSwapType = 'menu' | 'display' | 'field' | 'entity';
 
 interface IViewTypeReferenceBase {
     /**
@@ -25,7 +29,7 @@ interface IViewTypeReferenceBase {
     path: string;
 }
 
-/** A reference to a menu or to a display. The preview can load these. */
+/** A reference to a menu, a display, a field or an entity. The preview can load these. */
 interface IViewTypeSwapReference extends IViewTypeReferenceBase {
     /** The type of the document behind the hid. */
     refType: ViewTypePreviewSwapType;
@@ -41,7 +45,7 @@ interface IViewTypeSwapReference extends IViewTypeReferenceBase {
 interface IViewTypePlainReference extends IViewTypeReferenceBase {
     /** The type of the document behind the hid. */
     refType: Exclude<ResourceType, ViewTypePreviewSwapType>;
-    /** The preview loads only menus and displays. So this mark is a type error here. */
+    /** The preview loads only menus, displays, fields and entities. So this mark is a type error here. */
     swapInPreview?: never;
 }
 
@@ -57,6 +61,9 @@ export interface IViewTypeActionList<K extends ViewTypeKey> {
     /** Text below the title. It is a translation key. */
     subtitle: string;
 }
+
+/** The flags of the switches every view type shows in the display options. */
+export type ViewSharedSwitchKey = 'disableFilter' | 'disableSorting' | 'disablePagination' | 'disableBulkOperations';
 
 /** A switch in the display options that only this view type has. */
 export interface IViewTypeSettingSwitch {
@@ -77,6 +84,11 @@ export interface IViewTypeDesigner<K extends ViewTypeKey> {
     actionLists: Array<IViewTypeActionList<K>>;
     /** Switches in the display options that only this view type has. */
     settingSwitches?: IViewTypeSettingSwitch[];
+    /**
+     * Shared switches this view type has no use for, so the sidebar does not show them.
+     * Without sorting there is no default sort, without pagination no limit.
+     */
+    hiddenSharedSwitches?: ViewSharedSwitchKey[];
     /** Makes hids out of the loaded references in the configuration. ViewSync compares and saves this shape. */
     normalize: (config: unknown) => unknown;
     /** Every reference in the configuration. The save and the preview read them. */
@@ -88,6 +100,7 @@ export const VIEW_TYPE_DESIGNERS: { [K in ViewTypeKey]: IViewTypeDesigner<K> } =
     kanban: kanbanViewType,
     cardList: cardListViewType,
     listDetail: listDetailViewType,
+    planner: plannerViewType,
 };
 
 /** The keys of all view types, in the order of the tiles. */

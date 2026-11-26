@@ -10,7 +10,8 @@ import { ViewSync } from './ViewSync';
  * and collapses its display, detail action and item actions to hids, so the type survives a save
  * and a populated load compares equal to the designer's hid-string state.
  * The second block pins the pushed shape for every view type (table, kanban, card list, list and
- * detail) and for a view without a view type.
+ * detail, planner) and for a view without a view type. The planner also collapses the references
+ * inside its capacities and their limit block.
  */
 
 const VIEW_HID = 'View.6130d1c90fe8d5d65f214d01';
@@ -122,9 +123,9 @@ const FIELD_B_HID = 'Field.6130d1c90fe8d5d65f214d12';
 const FORM_HID = 'Form.6130d1c90fe8d5d65f214d13';
 const WIDGET_HID = 'FieldWidget.6130d1c90fe8d5d65f214d14';
 
-type Kind = 'table' | 'kanban' | 'cardList' | 'listDetail';
+type Kind = 'table' | 'kanban' | 'cardList' | 'listDetail' | 'planner';
 
-const KINDS: Kind[] = ['table', 'kanban', 'cardList', 'listDetail'];
+const KINDS: Kind[] = ['table', 'kanban', 'cardList', 'listDetail', 'planner'];
 
 function fieldOf(hid: string, name: string) {
     return { _hid: hid, type: 'field', fieldType: 'string', name, label: name };
@@ -163,6 +164,27 @@ const POPULATED: Record<Kind, Record<string, unknown>> = {
         settings: { disablePagination: true },
     },
     listDetail: populatedListDetail,
+    planner: {
+        dateField: fieldOf(FIELD_A_HID, 'plannedDate'),
+        rankField: fieldOf(FIELD_B_HID, 'planRank'),
+        pinField: fieldOf(FIELD_B_HID, 'planPinned'),
+        groupField: fieldOf(FIELD_A_HID, 'groupKey'),
+        cardDisplay: populatedDisplay,
+        editForm: { _hid: FORM_HID, type: 'form', name: 'orderEdit', label: 'Edit order' },
+        itemActions: [menuOf(ITEM_MENU_HID, 'archive'), DETAIL_MENU_HID, null],
+        capacities: [
+            {
+                key: 'people',
+                label: 'People',
+                sumField: fieldOf(FIELD_B_HID, 'points'),
+                limit: { fromEntity: { entity: { _hid: ENTITY_HID, type: 'entity', name: 'capacityDay', fields: {} }, dateField: fieldOf(FIELD_A_HID, 'day'), valueField: fieldOf(FIELD_B_HID, 'capacityPoints'), filter: '{}' } },
+            },
+            { key: 'machine', label: 'Machine', sumField: FIELD_B_HID, limit: { value: 420 } },
+            { key: 'free', label: 'Free', sumField: fieldOf(FIELD_B_HID, 'points') },
+        ],
+        range: { weeks: 6 },
+        settings: { disableFilter: true },
+    },
 };
 
 /** The same view types as the designer holds and saves them. The references are hids. */
@@ -197,6 +219,22 @@ const FLAT: Record<Kind, Record<string, unknown>> = {
         itemActions: [ITEM_MENU_HID],
         settings: { disableBulkOperations: true },
     },
+    planner: {
+        dateField: FIELD_A_HID,
+        rankField: FIELD_B_HID,
+        pinField: FIELD_B_HID,
+        groupField: FIELD_A_HID,
+        cardDisplay: DISPLAY_HID,
+        editForm: FORM_HID,
+        itemActions: [ITEM_MENU_HID, DETAIL_MENU_HID, null],
+        capacities: [
+            { key: 'people', label: 'People', sumField: FIELD_B_HID, limit: { fromEntity: { entity: ENTITY_HID, dateField: FIELD_A_HID, valueField: FIELD_B_HID, filter: '{}' } } },
+            { key: 'machine', label: 'Machine', sumField: FIELD_B_HID, limit: { value: 420 } },
+            { key: 'free', label: 'Free', sumField: FIELD_B_HID },
+        ],
+        range: { weeks: 6 },
+        settings: { disableFilter: true },
+    },
 };
 
 /** The shape a view type has right after its tile was chosen in the designer. */
@@ -205,6 +243,7 @@ const SEEDED: Record<Kind, Record<string, unknown>> = {
     kanban: { columns: '__tmp_field_a', weight: '__tmp_field_b' },
     cardList: { columnsCount: 4, settings: {} },
     listDetail: { settings: {} },
+    planner: { settings: {} },
 };
 
 function viewWith(viewType: Record<string, unknown> | undefined, overrides: Partial<IView> = {}): IView {

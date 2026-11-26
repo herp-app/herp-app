@@ -16,7 +16,7 @@ import { contentPathOf } from "../../../utils/bundleDirectory";
 import { DataContextProvider } from "../../../app/dataContext/DataContext";
 import { PageAreaTargetProvider, type PageAreaTargets } from "../../../ui/section/PageAreaTargetContext";
 import { SIDEBAR_RAIL_PAGE_SECTION, SidebarRailFrame } from "../../layout/LayoutSidebarRail";
-import { recordRailKey } from "./recordRailForm";
+import { changedValues, recordRailKey } from "./recordRailForm";
 import styles from "./RecordRail.module.css";
 
 /**
@@ -25,7 +25,10 @@ import styles from "./RecordRail.module.css";
  * The record shows in the form it gets. The form has no page of its own here. Its page is the first
  * rail section "Edit", with the save status above it and the item actions as a ⋮ menu beside the
  * title. The sections of the form layout's own rail follow. The record saves 1.2 seconds after the
- * last change. While the record loads, or when it cannot load, the rail has the section "Edit" alone.
+ * last change. A save sends only the fields the person changed. The form keeps the values it started
+ * with, so a field that changed outside the form (a planner or kanban drop of the open card) is not
+ * written back with its old value. A save without a change sends nothing.
+ * While the record loads, or when it cannot load, the rail has the section "Edit" alone.
  * It saves under the bundle name of the entity, so the form shows once that name is known.
  * Another record starts a fresh rail. Another form for the same record keeps the rail and a change
  * that waits for its save. The rail knows no view type. It gets everything by props.
@@ -76,6 +79,8 @@ function RecordRailOfRecord(props: RecordRailProps): ReactElement {
     const { nameOf } = useBundleDirectory();
     // Empty until the bundle name is known. The form shows only then.
     const contentPath = useMemo(() => contentPathOf(configuration.entity, nameOf), [configuration.entity, nameOf]);
+    // The values the form started with, and after a save what the rail saved. A save sends the difference.
+    const startValues = useRef<IValues>();
 
     // Clear timeout when unmounting
     useEffect(() => () => {
@@ -128,6 +133,8 @@ function RecordRailOfRecord(props: RecordRailProps): ReactElement {
     }
 
     // DISPLAY FORM
+    // The form takes its values once, when it mounts.
+    if (!startValues.current) startValues.current = loadedValues;
     // The rail is mounted tab-independently by the view, so it carries no contentId from the tab.
     // Publish the chosen record's contentId into its own context layer so context-aware layout
     // elements (e.g. a Timeline in the rail) resolve the chosen record. The form fields read
@@ -158,15 +165,17 @@ function RecordRailOfRecord(props: RecordRailProps): ReactElement {
                         }, 1200);
                     }}
                     onSubmit={async (values, dispatch) => {
-                        const valuesToSend: Partial<IValues> = {
-                            ...values,
-                        };
-                        delete valuesToSend._hid;
+                        const valuesToSend = changedValues(values, startValues.current);
+                        if (Object.keys(valuesToSend).length === 0) {
+                            setSaveStatus("saved");
+                            return;
+                        }
 
                         try {
                             // update content
                             setSaveStatus("saving");
                             const result = await axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
+                            startValues.current = { ...startValues.current, ...valuesToSend } as IValues;
                             if (result.data._hid) {
                                 setSaveStatus("saved");
                             }

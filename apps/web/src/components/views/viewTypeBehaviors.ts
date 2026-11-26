@@ -64,6 +64,10 @@ export const VIEW_TYPE_BEHAVIORS: Record<ViewTypeKey, IViewTypeBehavior> = {
         // The list shows values of the record, an update can change what an item shows.
         refetchOnUpdate: true,
     },
+    planner: {
+        // The planner loads its window and backlog itself. It passes refetchOnUpdate to its own arrival.
+        ownLoading: true,
+    },
 };
 
 const NO_BEHAVIOR: IViewTypeBehavior = {};

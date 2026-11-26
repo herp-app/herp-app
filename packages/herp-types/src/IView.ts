@@ -4,13 +4,18 @@ import type { IField, IFieldWidget } from "./IFields.js";
 import type { IFilter, IQuery } from "./IFilter.js";
 import type { IForm } from "./IForm.js";
 import type { IMenu } from "./IMenu.js";
+import type { IFieldBoolean } from "./fields/IFieldBoolean.js";
+import type { IFieldDate } from "./fields/IFieldDate.js";
+import type { IFieldDateOnly } from "./fields/IFieldDateOnly.js";
 import type { IFieldEnumeration } from "./fields/IFieldEnumeration.js";
 import type { IFieldNumber } from "./fields/IFieldNumber.js";
+import type { IFieldReference } from "./fields/IFieldReference.js";
+import type { IFieldString } from "./fields/IFieldString.js";
 import type { IValues } from "./general.js";
 
 /**
- * @file View configuration wire types: the view types (table, kanban, card list, list + detail)
- * with their block settings, default query, predefined filters and the runtime view state.
+ * @file View configuration wire types: the view types (table, kanban, card list, list + detail,
+ * planner) with their block settings, default query, predefined filters and the runtime view state.
  * IViewTypeConfigs is the map of all view types. Api and web build their registries on it.
  */
 
@@ -111,6 +116,95 @@ export interface IViewListDetail {
     settings?: IViewBlockSettings;
 }
 
+/** The planner shows this many weeks when the view sets no number. */
+export const PLANNER_DEFAULT_WEEKS = 4;
+/** The planner shows at most this many weeks. A longer window would load too much. */
+export const PLANNER_MAX_WEEKS = 52;
+/** The first day of a planner week when the view sets none. ISO numbers, 1 is Monday. */
+export const PLANNER_DEFAULT_FIRST_DAY_OF_WEEK = 1;
+
+/** A day of the week as an ISO number. 1 is Monday, 7 is Sunday. */
+export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** A date field the planner can put records on a day with. */
+export type IViewPlannerDateField = IFieldDateOnly | IFieldDate;
+
+/** The same limit on every day. */
+export interface IViewPlannerLimitValue {
+    value: number;
+    fromEntity?: never;
+}
+
+/**
+ * The limit of a day comes from records of another entity. Every record names its day in
+ * `dateField` and its limit in `valueField`. Several records on one day are summed.
+ */
+export interface IViewPlannerLimitFromEntity {
+    fromEntity: {
+        entity: IEntity;
+        dateField: IViewPlannerDateField;
+        valueField: IFieldNumber;
+        /** JSON filter on the limit entity. Its values can hold expressions, e.g. a pot. */
+        filter?: string;
+    };
+    value?: never;
+}
+
+/** The limit of a capacity. It is a block with exactly one of the two kinds. */
+export type IViewPlannerLimit = IViewPlannerLimitValue | IViewPlannerLimitFromEntity;
+
+/** One pot of a planner day, e.g. people or machine. Its sum shows as a bar against the limit. */
+export interface IViewPlannerCapacity {
+    /** Tells the capacities apart, also when a delivery merges them. */
+    key: string;
+    label: string;
+    /** This number field is summed for every day. */
+    sumField: IFieldNumber;
+    /** Without a limit the day shows only the sum. */
+    limit?: IViewPlannerLimit;
+}
+
+/** The days the planner shows. */
+export interface IViewPlannerRange {
+    /** Number of weeks, PLANNER_DEFAULT_WEEKS when unset, at most PLANNER_MAX_WEEKS. */
+    weeks?: number;
+    /** Hides Saturday and Sunday. */
+    hideWeekends?: boolean;
+    /** The first day of a week, PLANNER_DEFAULT_FIRST_DAY_OF_WEEK (Monday) when unset. */
+    firstDayOfWeek?: IsoWeekday;
+}
+
+/** The column of records without a day. */
+export interface IViewPlannerBacklog {
+    /** The backlog is shown unless this is false. */
+    enabled?: boolean;
+    /** Sort of the backlog as a JSON IListSort. Without it the backlog is sorted by the rank. */
+    sort?: string;
+}
+
+/**
+ * Records are dragged onto days, in an order inside the day, with a sum per day against a limit.
+ * A record without a day sits in the backlog.
+ */
+export interface IViewPlanner {
+    /** The day of a record. An optional dateOnly (recommended) or date field, empty means backlog. */
+    dateField: IViewPlannerDateField;
+    /** The order inside a day, ascending. A number field with fractional ranks (rankBetween). */
+    rankField: IFieldNumber;
+    /** Set to true by a manual drop, so a planning workflow keeps the record where it is. */
+    pinField?: IFieldBoolean;
+    /** Records of a day with the same value are shown as a group. */
+    groupField?: IFieldString | IFieldEnumeration | IFieldReference;
+    /** The display of a card. */
+    cardDisplay: IDisplay;
+    capacities?: Array<IViewPlannerCapacity>;
+    range?: IViewPlannerRange;
+    backlog?: IViewPlannerBacklog;
+    itemActions?: Array<IMenu>;
+    /** The form of a card in the sidebar rail, like kanban.editForm. */
+    editForm?: IForm;
+    settings?: IViewBlockSettings;
+}
 
 /**
  * All view types with their configuration. A new view type gets one line here
@@ -121,6 +215,7 @@ export interface IViewTypeConfigs {
     kanban: IViewKanban;
     cardList: IViewCardList;
     listDetail: IViewListDetail;
+    planner: IViewPlanner;
 }
 
 export type ViewTypeKey = keyof IViewTypeConfigs;
@@ -131,6 +226,7 @@ const VIEW_TYPE_KEY_MAP: Record<ViewTypeKey, true> = {
     kanban: true,
     cardList: true,
     listDetail: true,
+    planner: true,
 };
 
 /** The keys of all view types. */
