@@ -43,6 +43,7 @@ import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDoc
 import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
+import FieldDateRangeDefault from "./dateRange/FieldDateRangeDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
@@ -83,6 +84,7 @@ const Widgets: {[key: string]: any} = {
     FieldMeasureDefault,
     FieldPercentageDefault,
     FieldDateOnlyDefault,
+    FieldDateRangeDefault,
     FieldPhoneDefault,
     FieldVocabularyDefault,
     FieldMultipleVocabularyDefault: FieldVocabularyMultipleTags,
@@ -165,6 +167,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__dateOnly
     "FieldWidgetType.6a8dff148e504814cdaf8cd3": FieldDateOnlyDefault,
+
+    // Field__dateRange
+    "FieldWidgetType.6b05efe76403450778306cc4": FieldDateRangeDefault,
 
     // Field__phone
     "FieldWidgetType.6a8dfff4932cf39a6be115f1": FieldPhoneDefault,

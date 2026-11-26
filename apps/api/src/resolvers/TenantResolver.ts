@@ -1,15 +1,17 @@
-import ContentService from "../system/content/ContentService.js";
+import TenantService from "../system/tenants/TenantService.js";
 
 /**
- * @file Provider of the request tenant as `/api/users/info` names it: its hid and its time zone.
- * The caller gets it without a read right on tenants, so the web knows the tenant zone for every
- * role. It hands out nothing else of the tenant record.
+ * @file Provider of the tenants for src/api: the request tenant as `/api/users/info` names it (its
+ * hid and its time zone), the default tenant for the tenant plugin, and the cache reset for the
+ * install. The caller gets the tenant without a read right on tenants, so the web knows the tenant
+ * zone for every role. It hands out nothing else of the tenant record. The reads go through the
+ * cache of the TenantService.
  */
 
 /** The tenant of the request in `/api/users/info`. */
 export interface IRequestTenant {
     _hid: string;
-    /** The tenant's time zone as stored. Missing when the tenant has none. */
+    /** The tenant's time zone in canonical spelling. Missing when the tenant has no valid zone. */
     timezone?: string;
 }
 
@@ -39,19 +41,29 @@ class TenantResolver {
         if (!tenant) {
             return undefined;
         }
-        let values;
-        try {
-            const content = await ContentService.getInstance().getByNameAndId({ bundle: "system", entity: "tenants", id: tenant });
-            values = content.values;
-        } catch {
-            // A header that is no hid, or names no tenant. The caller still gets their user.
+        // A header that is no hid, or names no tenant, gives undefined. The caller still gets their user.
+        const found = await TenantService.getInstance().getTenant(tenant);
+        if (!found) {
             return undefined;
         }
-        const output: IRequestTenant = { _hid: String(values._hid) };
-        if (typeof values.timezone === "string") {
-            output.timezone = values.timezone;
+        const output: IRequestTenant = { _hid: found.hid };
+        if (found.timeZone) {
+            output.timezone = found.timeZone;
         }
         return output;
+    }
+
+    /**
+     * The hid of the default tenant (the oldest one) for a request without an X-Tenant header.
+     * Undefined before the install, when there is no tenant.
+     */
+    public getDefaultTenantId(): Promise<string | undefined> {
+        return TenantService.getInstance().getDefaultTenantId();
+    }
+
+    /** Forgets the cached tenants. The install calls it, its tenant write sends no content event. */
+    public resetCache(): void {
+        TenantService.getInstance().reset();
     }
 }
 

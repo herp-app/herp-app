@@ -26,6 +26,8 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/dashboards",
     "apps/web/src/components/fields/inputWidgets/date",
     "apps/web/src/components/fields/inputWidgets/dateOnly",
+    "apps/web/src/components/fields/displayWidgets/dateRange",
+    "apps/web/src/components/fields/inputWidgets/dateRange",
     "apps/web/src/components/inbox",
     "apps/web/src/components/recordInfo",
     "apps/web/src/components/serverAvailability",

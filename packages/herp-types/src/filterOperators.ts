@@ -168,6 +168,9 @@ export const FILTER_OPERATOR_KEYS_PER_FIELD_TYPE: Record<string, readonly Filter
     // Composite parent — filter forms offer its COMPONENTS (amount/unit),
     // never the object itself; see FilterFormSchema's composite handling.
     "measure": [],
+    // Composite parent too. The form offers only the parts named in
+    // COMPOSITE_FIELD_TYPES (start, end, allDay), see compositeFields.ts.
+    "dateRange": [],
 };
 
 /** "form"-mode fallback for field types without an entry above. */

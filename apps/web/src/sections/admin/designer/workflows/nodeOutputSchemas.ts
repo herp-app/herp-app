@@ -1,7 +1,7 @@
 import type { Edge, Node } from 'reactflow';
 import type { IField, IFieldDocument, ISchema } from 'herp-types';
 import type { WorkflowNodeData } from './workflowTypes';
-import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, contentTypeOf, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, contentTypeOf, isCompositeFieldType, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import {
     contentReferenceBinding,
     elementFieldOf,
@@ -21,7 +21,8 @@ import { syntheticField } from './utils/syntheticFields';
  * via `outputSchemaFrom`) for the pill picker and the conditions builder, plus the conditions path
  * options, the loop-item element derivation and the loop scopes of nested loops (`loop` =
  * innermost, `loops.<containerId>` = every enclosing loop; a While's own conditions read its own
- * pass as the innermost level).
+ * pass as the innermost level). Composite fields (measure, dateRange, read from the composite table
+ * of herp-types) descend into their parts, so a condition can use range.start.
  */
 
 /**
@@ -84,7 +85,7 @@ function expandReferences(fields: ISchema, helpers: IOutputResolverHelpers, refe
     for (const [key, field] of Object.entries(fields)) {
         if (!field || typeof field !== 'object') continue;
         const sub = (field as IField & { fields?: ISchema }).fields;
-        if ((field.fieldType === 'document' || field.fieldType === 'block' || field.fieldType === 'measure') && sub && typeof sub === 'object') {
+        if ((field.fieldType === 'document' || field.fieldType === 'block' || isCompositeFieldType(field.fieldType)) && sub && typeof sub === 'object') {
             out[key] = { ...field, fields: expandReferences(sub, helpers, referenceDepth) } as IField;
             continue;
         }
@@ -404,7 +405,7 @@ export interface PublishedOutputField {
 
 /** Flat `a.b.c` key/type pairs of a nested output schema — the conditions
  *  builder's view, DERIVED from the same nested shape the picker shows.
- *  Documents and blocks descend; `multiple` stays a single path (per-element
+ *  Documents, blocks and composites descend; `multiple` stays a single path (per-element
  *  paths make no sense in a condition); reference fields descend only when
  *  the resolver embedded target `fields` (populateLevel). */
 export function flattenOutputSchema(schema: ISchema, maxDepth = 6): PublishedOutputField[] {
@@ -416,7 +417,7 @@ export function flattenOutputSchema(schema: ISchema, maxDepth = 6): PublishedOut
             const sub = (field as IField & { fields?: ISchema }).fields;
             const expandable = field.fieldType !== 'multiple' && depth > 1
                 && !!sub && typeof sub === 'object'
-                && ['document', 'block', 'reference', 'measure'].includes(field.fieldType);
+                && (['document', 'block', 'reference'].includes(field.fieldType) || isCompositeFieldType(field.fieldType));
             // A resolved TOP-LEVEL container (content/values) is replaced by
             // its children — a condition/pill on the whole record is noise;
             // deeper parents stay pickable alongside their children.

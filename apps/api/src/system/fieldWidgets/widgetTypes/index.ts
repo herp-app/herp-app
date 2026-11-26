@@ -10,6 +10,8 @@ import InputDateOnlyDefault from "./dateOnly/InputDateOnlyDefault.js";
 import InputPhoneDefault from "./phone/InputPhoneDefault.js";
 import DisplayPhoneDefault from "./phone/DisplayPhoneDefault.js";
 import DisplayDateOnlyDefault from "./dateOnly/DisplayDateOnlyDefault.js";
+import InputDateRangeDefault from "./dateRange/InputDateRangeDefault.js";
+import DisplayDateRangeDefault from "./dateRange/DisplayDateRangeDefault.js";
 import DisplayPercentageDefault from "./percentage/DisplayPercentageDefault.js";
 import DisplayMeasureDefault from "./measure/DisplayMeasureDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
@@ -225,6 +227,10 @@ const widgetList: Array<IFieldWidgetType> = [
     // dateOnly
     InputDateOnlyDefault,
     DisplayDateOnlyDefault,
+
+    // dateRange
+    InputDateRangeDefault,
+    DisplayDateRangeDefault,
 
     // phone
     InputPhoneDefault,

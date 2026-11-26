@@ -24,7 +24,8 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 /**
  * @file Specs of the widget type registry: the code types (incl. the core bindings input and the
  * pill types its picker scope may allow), the configured (app-provided) types with their source,
- * pending types during an install, and the shared instance options merged into app types.
+ * pending types during an install, and the shared instance options merged into app types. The
+ * dateRange widget types need the field type dateRange to be registered.
  */
 
 const APP_HID = "App.aa0000000000000000000001";
@@ -38,6 +39,8 @@ const OFFERED_PILL_TYPES: Record<Exclude<ExpressionType, "text" | "depending">, 
     user: true, mention: true, link: true, menuLink: true, translation: true, translate: true,
 };
 const BACKWARDS_LIST_TYPE_HID = "FieldWidgetType.62bab7138aa7ae27d6c61e85"; // the built-in backwards-reference list
+const DATE_RANGE_INPUT_HID = "FieldWidgetType.6b05efe76403450778306cc4"; // the built-in dateRange input
+const DATE_RANGE_DISPLAY_HID = "FieldWidgetType.6b05efe89944e82d4a1ed08f"; // the built-in dateRange display
 
 /** An app-provided widget type as an app ships it in its config folder. */
 function appWidgetType(overrides: Partial<IFieldWidgetType> = {}): IFieldWidgetType {
@@ -100,6 +103,20 @@ describe("FieldWidgetType App Tests", () => {
         await fieldWidgetService.init();
         const fieldWidget = fieldWidgetService.getFieldWidgetTypeById("FieldWidgetType.61b9e2a62bc24cb4aa9440e7");
         expect(fieldWidget.name).toBe("multiLine");
+    });
+
+    // Needs the field type dateRange registered, else forFieldsOf "Field__dateRange" is refused.
+    it("offers the dateRange input and display widget types for Field__dateRange", async () => {
+        const service = FieldWidgetTypeService.getInstance();
+        await service.init();
+        const input = service.getFieldWidgetTypeById(DATE_RANGE_INPUT_HID);
+        const display = service.getFieldWidgetTypeById(DATE_RANGE_DISPLAY_HID);
+        expect(input).toMatchObject({ widgetType: "input", forFieldsOf: "Field__dateRange" });
+        expect(display).toMatchObject({ widgetType: "display", forFieldsOf: "Field__dateRange" });
+        expect(input.isConfigured).toBe(false);
+        expect(display.isConfigured).toBe(false);
+        const inputs = service.getFieldWidgetTypes({ filter: { widgetType: "input", forFieldsOf: "Field__dateRange" } });
+        expect(inputs.data.map((type) => type._hid.toString())).toEqual([DATE_RANGE_INPUT_HID]);
     });
 
     it("should return undefined of a not existing specific fieldWidget", async () => {

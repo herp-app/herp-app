@@ -1,4 +1,4 @@
-import { BULK_EXCLUDED_FIELD_NAMES, BULK_EXCLUDED_FIELD_TYPES, isBulkEditableFieldType } from "herp-types";
+import { BULK_EXCLUDED_FIELD_NAMES, BULK_EXCLUDED_FIELD_TYPES, isBulkClosedComposite, isBulkEditableFieldType } from "herp-types";
 import type { ISchema } from "../schemas/ISchema.js";
 import type { IField } from "../fields/Field.js";
 import Schema from "../schemas/Schema.js";
@@ -14,7 +14,8 @@ export const BULK_PATH_DELIMITER = "/";
 /**
  * @file The bulk form schema of a content type: which field paths a bulk edit offers and which
  * operations each of them takes. The web builds the bulk form from it, and the server takes only
- * what it offers (BulkOperationService.assertOffered).
+ * what it offers (BulkOperationService.assertOffered). Nothing below a closed composite like a
+ * dateRange is offered (`bulkClosed` in the herp-types composite table).
  */
 
 /**
@@ -26,7 +27,8 @@ export const BULK_PATH_DELIMITER = "/";
  * forbidden and read-only (`options.disabled`) fields, composite parents
  * (their components are offered instead), and anything BELOW a multiple, a
  * block or a keyValue — an edit "inside every item" / "inside whichever
- * variant" / "inside every entry" has no meaningful single target.
+ * variant" / "inside every entry" has no meaningful single target. A dateRange
+ * offers neither itself nor its parts (`bulkClosed` in the herp-types composite table).
  */
 class BulkOperationFormSchema extends Schema {
 
@@ -34,7 +36,7 @@ class BulkOperationFormSchema extends Schema {
         super("BulkOperationForm" + schema.name);
 
         const blocks: ISchema = {};
-        // Paths whose subtree is never offered (multiples, blocks, keyValues).
+        // Paths whose subtree is never offered (multiples, blocks, keyValues, closed composites).
         const closedPrefixes: string[] = [];
         let labelChain: Array<string> = [];
 
@@ -56,7 +58,8 @@ class BulkOperationFormSchema extends Schema {
             }
             // A path below a keyValue would need the key of an entry, which a field path does not
             // have, so it could never be applied.
-            if (field.fieldType === "multiple" || field.fieldType === "block" || field.fieldType === "keyValue") {
+            if (field.fieldType === "multiple" || field.fieldType === "block" || field.fieldType === "keyValue"
+                || isBulkClosedComposite(field.fieldType)) {
                 closedPrefixes.push(joined);
             }
 

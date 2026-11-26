@@ -6,7 +6,7 @@ import AssetTypeService from '../../assetTypes/AssetTypeService.js';
 import ThumbnailService from '../../assets/ThumbnailService.js';
 import ContentService from '../../content/ContentService.js';
 import UserService from '../../user/UserService.js';
-import MongoAdapter from '../../../adapters/MongoAdapter.js';
+import TenantService from '../../tenants/TenantService.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import Resolver from '../../resolver/Resolver.js';
 import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
@@ -109,9 +109,7 @@ export async function storeAppIcon(icon: IAppIcon, creatorId: string, existingIc
     // Assets are tenant-scoped, and an app belongs to the instance: its icon lands in the
     // default tenant — the oldest one, the same resolution the request layer applies when a
     // request names none.
-    const tenantSchema = ContentService.getInstance().getContentSchemaByName('system', 'tenants');
-    const tenants = await MongoAdapter.getInstance().findDocuments('system__tenants', tenantSchema, { sort: { createdAt: 1 }, limit: 1 });
-    const tenant = tenants?.[0]?._hid?.toString();
+    const tenant = await TenantService.getInstance().getDefaultTenantId();
 
     const asset = await ContentService.getInstance().create(schema.build({
         assetType: IMAGE_ASSET_TYPE,

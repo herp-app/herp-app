@@ -3,6 +3,12 @@ import { useMemo } from "react";
 import { FILTER_STARTS_WITH_OPERATOR, offersStartsWithOperator } from "herp-types";
 import { t } from "../../translation/Translation";
 
+/**
+ * @file Reads the filter form schema of FilterFormSchema: the field options, the operators of a
+ * field and the value field of an operator. A stored filter keeps nested paths with dots
+ * (range.start), the schema keys them with "/" (range/start). Both forms find the same field.
+ */
+
 export interface FieldOption {
     path: string;
     label: string;
@@ -25,6 +31,9 @@ export interface FilterSchemaInfo {
     fieldOptions: Array<FieldOption>;
     getOperatorsForField: (fieldPath: string) => Array<OperatorOption>;
     getValueField: (fieldPath: string, operator: string) => IField | undefined;
+    /** The schema key of a path. A stored dot path (range.start) gives its "/" key (range/start).
+     *  A path the schema does not know comes back as it is. */
+    schemaPathOf: (fieldPath: string) => string;
 }
 
 /**
@@ -70,10 +79,19 @@ export function buildFilterSchemaInfo(filterSchema: IFilter | undefined): Filter
         }
     }
 
+    // The stored filter writes nested paths with dots, the schema keys them
+    // with "/". An exact key wins, so a key with a real dot still works.
+    const dotPathKeys = new Map<string, string>();
+    for (const key of Object.keys(filterFields ?? {})) {
+        if (key.includes("/")) dotPathKeys.set(key.replaceAll("/", "."), key);
+    }
+    const schemaPathOf = (fieldPath: string): string =>
+        filterFields?.[fieldPath] !== undefined ? fieldPath : dotPathKeys.get(fieldPath) ?? fieldPath;
+
     // Unknown paths fall back to the schema's wildcard block when one is
     // declared (freeSolo field paths) — declared paths keep their block.
     const getBlockField = (fieldPath: string): IField | undefined =>
-        (filterFields?.[fieldPath] ?? filterFields?.[FILTER_DEFAULT_FIELD_KEY]) as IField | undefined;
+        (filterFields?.[schemaPathOf(fieldPath)] ?? filterFields?.[FILTER_DEFAULT_FIELD_KEY]) as IField | undefined;
 
     // The VIRTUAL "starts with" operator rides along wherever the block offers
     // `$regex` on a string-ish field: it reuses the $regex value field (plain
@@ -122,7 +140,7 @@ export function buildFilterSchemaInfo(filterSchema: IFilter | undefined): Filter
         return (blockField.fields as ISchema)[operator] as IField | undefined;
     };
 
-    return {fieldOptions, getOperatorsForField, getValueField};
+    return {fieldOptions, getOperatorsForField, getValueField, schemaPathOf};
 }
 
 /**

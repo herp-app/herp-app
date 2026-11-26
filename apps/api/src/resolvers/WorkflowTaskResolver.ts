@@ -98,6 +98,12 @@ class WorkflowTaskResolver {
         return waiting ? job : undefined;
     }
 
+    /** The tenant the job runs in (the tenant of its trigger, as the content nodes use it), if any. */
+    private _runTenant(job: IWorkflowJobRecord | undefined): string | undefined {
+        const tenant = job?.context.trigger.tenant;
+        return typeof tenant === "string" && tenant.length > 0 ? tenant : undefined;
+    }
+
     /** The caller's task inbox (any of their roles). Defaults to open tasks. */
     public async getMyTasks(args: { user: User; status?: WorkflowTaskStatus }): Promise<IListResponse<IWorkflowTaskInboxRecord>> {
         const roleHids = args.user.roles.map((role) => String(role));
@@ -125,9 +131,11 @@ class WorkflowTaskResolver {
      * lands anymore, so the job gets exactly the files the task lists. When
      * the job turns out to be no longer waiting the seal is undone (the task
      * reopens, or is cancelled when the job has ended) — completing it
-     * without delivering the values would silently lose them.
+     * without delivering the values would silently lose them. Time values get
+     * the zone of the tenant the job runs in, else of `tenant` (the request's
+     * tenant), else of the default tenant.
      */
-    public async submitTask(args: { user: User; id: string; values: Record<string, unknown>; button?: string }): Promise<{ resumed: boolean }> {
+    public async submitTask(args: { user: User; id: string; values: Record<string, unknown>; button?: string; tenant?: string }): Promise<{ resumed: boolean }> {
         const service = WorkflowTaskService.getInstance();
         const task = await service.getById(args.id);
         if (!task) { throw new Error(`Workflow task ${args.id} not found`); }
@@ -140,25 +148,29 @@ class WorkflowTaskResolver {
             throw new Error(`Workflow task ${args.id} is not open (status: ${task.status})`);
         }
 
+        // Correlate task -> job wait: the token lives only in the job's
+        // waitState. The assignee check above is the authorization; the
+        // waitState token stays the gate for EXTERNAL resume callers.
+        const job = await this._jobWaitingFor(task);
+        // The values belong to the run, so time values get the zone of the run's tenant. The
+        // tenant of the request only counts for a run without a tenant (a cron or plain manual run).
+        const tenant = this._runTenant(job) ?? args.tenant;
+
         // Validate BEFORE sealing and resuming — a readable error without
         // touching the task. Dismiss buttons complete WITHOUT form values (no
         // validation); unknown keys fall back to the standard submit button.
         const button = service.buttonDefinition(task, args.button);
         if (button.submit !== false) {
-            service.validateTaskSubmission(task, args.values);
+            await service.validateTaskSubmission(task, args.values, tenant);
             service.assertFilesComplete(task);
         }
 
-        // Correlate task -> job wait: the token lives only in the job's
-        // waitState. The assignee check above is the authorization; the
-        // waitState token stays the gate for EXTERNAL resume callers.
-        const job = await this._jobWaitingFor(task);
         if (!job?.waitState?.token) {
             throw new Error(`Workflow job ${task.jobId} is no longer waiting — the task cannot be submitted`);
         }
 
         const submittedBy = args.user._hid.toString();
-        const sealed = await service.submit(args.id, args.values, submittedBy, button.key);
+        const sealed = await service.submit(args.id, args.values, submittedBy, button.key, tenant);
         const resumed = await JobStore.getInstance().resume(task.jobId, {
             token: job.waitState.token,
             payload: {

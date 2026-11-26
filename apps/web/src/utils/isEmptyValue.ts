@@ -6,10 +6,10 @@ import { isPlainObject } from "lodash";
  * empty fields and a fieldset counts them. Generic: `undefined`, `null`, `''`, `[]` and an object
  * without any non-empty own value (`_`-prefixed keys such as `_hid` ignored) are empty; `false` and
  * `0` are values, and strings are not trimmed (a blank is a value). Per field type: a measure without
- * an amount is empty, lists (multiple, referenceMultiple, back-references) are empty without items,
- * a reference/asset/vocabulary is empty only as `''`/null/undefined (a populated object is a value),
- * booleans and numbers only as null/undefined; documents, blocks and key-value maps recurse into
- * their sub fields.
+ * an amount is empty, a date range without a start is empty, lists (multiple, referenceMultiple,
+ * back-references) are empty without items, a reference/asset/vocabulary is empty only as
+ * `''`/null/undefined (a populated object is a value), booleans and numbers only as null/undefined;
+ * documents, blocks and key-value maps recurse into their sub fields.
  */
 
 /** Field types whose every non-null value — `false` and `0` included — is a value. */
@@ -64,6 +64,11 @@ export default function isEmptyValue(field: IField | undefined, value: unknown):
     if (fieldType === "measure" && isPlainObject(value)) {
         const amount = (value as { amount?: unknown }).amount;
         return amount === undefined || amount === null || amount === "";
+    }
+    // A date range without a start has no time to show, whatever else it holds
+    if (fieldType === "dateRange" && isPlainObject(value)) {
+        const startLocal = (value as { startLocal?: unknown }).startLocal;
+        return startLocal === undefined || startLocal === null || startLocal === "";
     }
     return isEmptyGeneric(field, value);
 }

@@ -1,4 +1,5 @@
-import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldPreparation, IFieldWithPreparation, IValidationOptions } from '../../schemas/ISchema.js';
+import type { IPreparedTimeZone } from '../../tenants/recordTimeZone.js';
 import type { IFieldDateOnly as IFieldDateOnlyBase, Hid } from 'herp-types';
 import { fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
@@ -9,9 +10,15 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import { FALLBACK_TIME_ZONE, toLocal } from 'herp-times';
+import { preparedOwnValue, preparedTimeZone, recordTimeZone } from '../../tenants/recordTimeZone.js';
 
 /**
  * @file The dateOnly field type. Its value is a calendar day without a time, stored as `"YYYY-MM-DD"`.
+ * A moment it gets (a Date, or ISO text with Z or an offset) is cut to its day in the zone of the
+ * record's tenant, which the preparation pass looks up. A build without that pass (a filter, a read)
+ * cuts in UTC, never in the zone of the process. ISO text without an offset is a local time already,
+ * so its own day is kept.
  */
 
 export interface IFieldDateOnly extends OverrideKeys<MakeHidOptional<IFieldDateOnlyBase>, {
@@ -23,6 +30,16 @@ export interface IFieldDateOnly extends OverrideKeys<MakeHidOptional<IFieldDateO
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** A calendar date followed by a time part — `2026-09-08T13:19:58.896Z`, with or without zone. */
 const ISO_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+/** ISO text of a local time without an offset, with a real time of day and nothing after it. */
+const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/;
+/** The end of ISO text that makes it a moment: Z or an offset. */
+const ISO_ZONE_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/** A moment that has to be cut to a day in a zone: a Date, or ISO text with Z or an offset. */
+function isMoment(value: unknown): value is Date | string {
+    if (value instanceof Date) { return true; }
+    return typeof value === "string" && ISO_DATE_TIME_PATTERN.test(value) && ISO_ZONE_SUFFIX.test(value);
+}
 
 /** True for a pattern-matching string that is a REAL calendar date. */
 export function isDateOnly(value: string): boolean {
@@ -37,7 +54,7 @@ export function isDateOnly(value: string): boolean {
  * delivery date means the same DAY everywhere, unlike an instant-typed `date`
  * that shifts across timezones. Lexicographically sortable and comparable.
  */
-export default class FieldDateOnly extends Field {
+export default class FieldDateOnly extends Field implements IFieldWithPreparation {
     static fieldType: IFieldDateOnly["fieldType"] = 'dateOnly';
     static fieldInformation = { label: "Date (day only)", description: "A calendar date without time — never shifts across timezones" };
 
@@ -56,6 +73,14 @@ export default class FieldDateOnly extends Field {
 
     constructor(field: IFieldDateOnly) {
         super(field, FieldDateOnly.schema);
+    }
+
+    /** Looks up the zone of the record's tenant when the value is a moment that validate cuts to a day. */
+    public async prepare(preparation: IFieldPreparation): Promise<IPreparedTimeZone | undefined> {
+        if (!isMoment(preparedOwnValue(preparation, this._path, this.name))) {
+            return undefined;
+        }
+        return { timeZone: await recordTimeZone(preparation.rootValues, preparation.rootValuesBefore) };
     }
 
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
@@ -114,18 +139,19 @@ export default class FieldDateOnly extends Field {
             return undefined;
         }
 
-        // A Date instance is accepted and collapsed to ITS LOCAL calendar day
-        // (a picker's midnight-local Date means that day, not the UTC one).
-        // The same goes for an ISO date-time string: herp-expressions like
-        // `{{date(now-5y)}}` resolve to an instant, and a filter or a workflow
-        // writing one into a calendar-date field means that day.
-        if (typeof value === "string" && ISO_DATE_TIME_PATTERN.test(value)) {
-            const parsed = new Date(value);
-            if (!isNaN(parsed.getTime())) { value = parsed; }
-        }
-        if (value instanceof Date && !isNaN(value.getTime())) {
-            const pad = (n: number) => String(n).padStart(2, "0");
-            value = `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+        // A moment is cut to its day in the zone of the record's tenant. herp-expressions like
+        // `{{date(now-5y)}}` resolve to a moment, and a filter or a workflow writing one into a
+        // calendar-date field means that day. Without a prepared zone it is UTC.
+        if (isMoment(value)) {
+            const timeZone = preparedTimeZone(validationOptions.prepared, this._path) ?? FALLBACK_TIME_ZONE;
+            try {
+                value = toLocal(value, timeZone).slice(0, 10);
+            } catch {
+                // an invalid moment is refused below with the value as it came
+            }
+        } else if (typeof value === "string" && LOCAL_DATE_TIME_PATTERN.test(value)) {
+            // A local time without an offset: its day is the day. Other text is refused below
+            value = value.slice(0, 10);
         }
 
         if (typeof value !== "string" || !isDateOnly(value)) {

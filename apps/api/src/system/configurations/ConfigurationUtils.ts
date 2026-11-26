@@ -12,7 +12,8 @@ import { consoleLog } from "../utils/helper.js";
  * what the schema generated, never for a default. A configuration is the server's own record,
  * loaded from its files, so the records it embeds may be staged in the Resolver cache
  * (`primeResolver`; every config schema hands the build options on). The entity schema needs this:
- * its content schema resolves a field defined inline in the entity through that stage.
+ * its content schema resolves a field defined inline in the entity through that stage. A file is a
+ * write, so the preparation pass of its schema runs before the first build (no counter is drawn).
  */
 
 /**
@@ -72,7 +73,10 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
         // (or a designer cleared) keeps falling back to the current default instead of being
         // pinned to it. Built first, so the running configuration carries the same generated hid.
         // This first build sees the records the file embeds, so it is the one that stages them.
-        const persistable = schema.build(configuration, undefined, { applyDefaults: false, primeResolver: true }).values as T;
+        // A file is a write too: its preparation pass runs first (a dateRange without a zone gets
+        // the zone of the default tenant), and what it adds is written back like a generated hid.
+        const prepared = await schema.prepare(configuration);
+        const persistable = schema.build(configuration, undefined, { applyDefaults: false, primeResolver: true, prepared }).values as T;
         const saveBack = !_.isEqual(configuration, persistable);
         const output = schema.build(persistable, undefined, { primeResolver: true }) as O;
         outputConfiguration = output.values as T;

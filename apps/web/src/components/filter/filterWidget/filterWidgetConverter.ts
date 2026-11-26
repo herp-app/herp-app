@@ -4,6 +4,17 @@ import { hasExpressions } from "herp-expressions";
 import { createCondition, createGroup, isFilterCondition, isFilterGroup, type FilterCondition, type FilterGroup, type FilterNode } from "./types";
 
 /**
+ * @file Converts between the stored IFilter and the state tree of the filter widget. Nested paths
+ * are stored with dots (range.start). Loading maps them back to the schema key (range/start)
+ * when the caller gives the schema's path lookup.
+ */
+
+/** Maps a stored field path to the key the filter schema uses for it. */
+type SchemaPathOf = (fieldPath: string) => string;
+
+const keepPath: SchemaPathOf = fieldPath => fieldPath;
+
+/**
  * The stored wire shape of a virtual "starts with" condition: the portable
  * anchored `{ $regex: "^…" }`. Literal prefixes are regex-escaped so the input
  * matches literally; a prefix carrying a `{{…}}` data-input expression is
@@ -100,22 +111,23 @@ function groupToFilterFields(group: FilterGroup): IFilterFields | undefined {
 /**
  * Converts an IFilter object into the internal FilterGroup state tree.
  * Parses $and/$or arrays recursively, generates IDs for all nodes.
+ * `schemaPathOf` maps a stored dot path to its schema key (see FilterSchemaInfo).
  */
-export function buildStateFromIFilter(filter: IFilter | undefined): FilterGroup {
+export function buildStateFromIFilter(filter: IFilter | undefined, schemaPathOf: SchemaPathOf = keepPath): FilterGroup {
     if (!filter?.fields || Object.keys(filter.fields).length === 0) {
         return createGroup("and");
     }
-    return parseFilterFields(filter.fields, "and");
+    return parseFilterFields(filter.fields, "and", schemaPathOf);
 }
 
-function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or"): FilterGroup {
+function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or", schemaPathOf: SchemaPathOf): FilterGroup {
     const children: FilterNode[] = [];
 
     for (const [key, value] of Object.entries(fields)) {
         if (key === "$and" && Array.isArray(value)) {
             // Nested AND group
             const groupChildren: FilterNode[] = value.map(subFields =>
-                parseFilterFields(subFields as IFilterFields, "and")
+                parseFilterFields(subFields as IFilterFields, "and", schemaPathOf)
             );
             // If this is the only key, return as AND group directly
             if (Object.keys(fields).length === 1) {
@@ -125,7 +137,7 @@ function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or")
         } else if (key === "$or" && Array.isArray(value)) {
             // Nested OR group
             const groupChildren: FilterNode[] = value.map(subFields =>
-                parseFilterFields(subFields as IFilterFields, "or")
+                parseFilterFields(subFields as IFilterFields, "or", schemaPathOf)
             );
             if (Object.keys(fields).length === 1) {
                 return createGroup("or", flattenSingleChildGroups(groupChildren));
@@ -133,6 +145,7 @@ function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or")
             children.push(createGroup("or", flattenSingleChildGroups(groupChildren)));
         } else if (value && typeof value === "object" && !Array.isArray(value)) {
             // Field condition: split each operator into its own condition
+            const fieldPath = schemaPathOf(key);
             for (const [operator, opValue] of Object.entries(value)) {
                 // A recognizable anchored $regex renders as the virtual
                 // "starts with" operator with the plain prefix in the input.
@@ -142,7 +155,7 @@ function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or")
                     const prefix = startsWithPrefixFromRegex(opValue);
                     if (prefix !== undefined) {
                         children.push(createCondition({
-                            fieldPath: key,
+                            fieldPath,
                             operator: FILTER_STARTS_WITH_OPERATOR.key,
                             value: prefix,
                         }));
@@ -150,7 +163,7 @@ function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or")
                     }
                 }
                 children.push(createCondition({
-                    fieldPath: key,
+                    fieldPath,
                     operator,
                     value: opValue,
                 }));

@@ -1,5 +1,7 @@
 import { jest } from '@jest/globals';
+import type { IValues } from '../fields/BaseCollection.js';
 import Schema from '../schemas/Schema.js';
+import TenantService from '../tenants/TenantService.js';
 import ConfigurationDAO from './ConfigurationDAO.js';
 import { rebuildRegistry, setConfiguration } from './ConfigurationUtils.js';
 
@@ -7,7 +9,9 @@ import { rebuildRegistry, setConfiguration } from './ConfigurationUtils.js';
  * @file Specs of the two helpers every config service loads with: `rebuildRegistry`, which empties
  * a registry before its rebuild and restores it when the rebuild fails, and `setConfiguration`,
  * where a configuration file replaces the system seed it overrides instead of merging into it, also
- * when both carry placements under different stable ids.
+ * when both carry placements under different stable ids. setConfiguration runs the preparation pass
+ * of its schema first, so a dateRange without a zone in a file gets the zone of the default tenant
+ * and the file is written back with it.
  */
 
 /**
@@ -165,5 +169,45 @@ describe('setConfiguration', () => {
         expect(list[0].values.slots).toEqual(fileSlots);
         // The file has every id, so nothing is generated and nothing is written back.
         expect(ConfigurationDAO.getInstance().set).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A configuration file is a write path too. The preparation pass runs before the build, so a field
+ * that needs asynchronous work gets it. A file has no tenant, so a dateRange without a zone gets
+ * the zone of the default tenant, and the file is written back with the zone and the moments.
+ */
+describe('setConfiguration preparation', () => {
+    const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+    const schema = new Schema("Holiday").load({
+        name: { type: "field", name: "name", bundle: BUNDLE, fieldType: "string", label: "Name", optional: true },
+        range: { type: "field", name: "range", bundle: BUNDLE, fieldType: "dateRange", label: "Range", optional: true },
+    });
+
+    beforeEach(() => {
+        jest.spyOn(ConfigurationDAO.getInstance(), "set").mockResolvedValue(undefined);
+        jest.spyOn(TenantService.getInstance(), "getTimeZone").mockImplementation(async (hid?: string) => hid ? undefined : "Europe/Berlin");
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('gives a dateRange without a zone the zone of the default tenant and writes it back', async () => {
+        const list: Array<ReturnType<typeof schema.build>> = [];
+
+        await setConfiguration(
+            { _hid: "Holiday.6b0602fcab803abdecf7fa82", name: "winter", range: { startLocal: "2026-12-24T09:00", endLocal: "2026-12-24T12:00" } },
+            schema,
+            list,
+            (item) => String(item._hid) === "Holiday.6b0602fcab803abdecf7fa82",
+        );
+
+        expect(list).toHaveLength(1);
+        const range = list[0].values.range as IValues;
+        expect(range.timeZone).toBe("Europe/Berlin");
+        expect(range.start).toEqual(new Date("2026-12-24T08:00:00.000Z"));
+        const written = jest.mocked(ConfigurationDAO.getInstance().set).mock.calls[0]?.[0] as IValues | undefined;
+        expect((written?.range as IValues | undefined)?.timeZone).toBe("Europe/Berlin");
     });
 });

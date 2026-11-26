@@ -1,3 +1,4 @@
+import type BaseCollection from "../../system/fields/BaseCollection.js";
 import type { IValues } from "../../system/fields/BaseCollection.js";
 import type { IPatchClient, IPatchServer, ISyncDocumentPresent, ISyncDocumentServer as ISyncDocumentServerBase, PatchResult } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
@@ -14,6 +15,24 @@ import Permission from "../../system/permissions/Permission.js";
 import ValidationError from "../../system/schemas/ValidationError.js";
 import SystemLogMessageService from "../../system/systemLogMessages/SystemLogMessageService.js";
 import { presentUserValues } from "../user/userProjections.js";
+
+/**
+ * @file One shared document room: it holds the document, applies client and server patches
+ * through the schema and sends the patches to every joined user.
+ * The document is kept in its JSON form (a Date is an ISO string), the same form the clients get
+ * over the wire. So a diff never compares a Date with a Date, and the state hash matches the client.
+ */
+
+/**
+ * The JSON form of a built document: a Date becomes its ISO string, like on the wire.
+ * fast-json-patch would diff two Date objects into one op per character of the date.
+ * The JSON round trip is already a deep copy, so it reads the values without cloneValues().
+ * Empty values become undefined, the same as cloneValues() does it.
+ */
+const toJsonDocument = (doc: BaseCollection): IValues => {
+    const json = JSON.parse(JSON.stringify(doc.values ?? {})) as IValues;
+    return (Object.keys(json).length > 0 ? json : undefined) as IValues;
+};
 
 
 export type { ISyncDocumentPresent };
@@ -173,7 +192,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
     private _applyInitialDocument(values: IValues) {
         if (Object.keys(this._document).length <= 1) { // 1 because of _hid
-            this._document = this._schema.build(values).cloneValues();
+            this._document = toJsonDocument(this._schema.build(values));
             this._version = 0;
 
             for (const [, doc] of this._users.entries()) {
@@ -269,9 +288,10 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
                     ? await preparable.buildPrepared(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true})
                     : this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
 
-                const diff = jsonPatch.compare(this._document, doc.cloneValues());
+                const built = toJsonDocument(doc);
+                const diff = jsonPatch.compare(this._document, built);
 
-                this._document = doc.cloneValues();
+                this._document = built;
 
                 this._patchHistory.push({
                     // Mirror the originating client patch's id so the sender can
@@ -336,12 +356,12 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
     private _applyServerUpdate(values: IValues): boolean {
         try {
             // No defensive input clone: build() reads the values and the
-            // built document is only consumed through cloneValues() below —
-            // nothing retains references into the caller's object.
+            // built document is only consumed through toJsonDocument() below.
+            // Nothing retains references into the caller's object.
             const doc = this._schema.build(values, undefined, {validationMode: ValidationMode.update, strict: true});
-            // One clone for compare AND assign — cloneValues() is the
-            // expensive part of every publish.
-            const built = doc.cloneValues();
+            // One copy for compare AND assign, the copy is the expensive part
+            // of every publish. The JSON form keeps the diff free of Date objects.
+            const built = toJsonDocument(doc);
             const diff = jsonPatch.compare(this._document, built);
             if (diff.length === 0) {
                 return false;

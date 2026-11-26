@@ -185,6 +185,8 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 id: request.params.taskId,
                 values: request.body.values,
                 button: request.body.button,
+                // Time values without a zone get the zone of this tenant
+                tenant: request.tenant,
             });
             reply.status(200).send(result);
         },

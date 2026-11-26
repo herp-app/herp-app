@@ -736,7 +736,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect(completed?.status).toBe("done");
         expect(completed?.kind).toBe("display");
         expect(completed?.values ?? {}).toEqual({});
-        expect(WorkflowTaskService.getInstance().validateTaskSubmission({ kind: "display" }, { anything: 1 })).toEqual({});
+        expect(await WorkflowTaskService.getInstance().validateTaskSubmission({ kind: "display" }, { anything: 1 })).toEqual({});
     });
 
     it("never resolves expressions in submitted values", async () => {

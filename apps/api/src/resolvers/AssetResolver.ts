@@ -21,6 +21,12 @@ import UsageService from "../system/usages/UsageService.js";
 import VersionService from "../system/versions/VersionService.js";
 import { getFieldInstance } from "../system/fields/fields/index.js";
 
+/**
+ * @file The Asset resolver: uploads, blob and preview streams, byte replace and the metadata of an
+ * asset. The metadata is written like record values: the preparation pass of a write runs first, so
+ * time values get the zone of the asset's tenant, and the checked values are stored.
+ */
+
 const ASSET_BUNDLE = "system";
 const ASSET_ENTITY = "assets";
 
@@ -97,7 +103,8 @@ class AssetResolver {
         PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, { assetType: args.assetType, filename });
 
         const assetType = this._requireAssetType(args.assetType);
-        if (meta) { this._validateMeta(assetType, meta); }
+        // The new record belongs to the request's tenant, so its time values take that tenant's zone.
+        const builtMeta = meta ? await this._buildMeta(assetType, meta, tenant ? { tenant } : {}) : undefined;
 
         const blob = await AssetService.getInstance().storeBlob(assetType, filename, mimeType, data);
 
@@ -109,7 +116,7 @@ class AssetResolver {
                 assetType: assetType._hid.toString(),
                 filename,
                 blob,
-                meta,
+                meta: builtMeta,
                 // preview stays absent until the preview app writes one —
                 // an explicit null would trip schema walkers on stored values.
             } as unknown as IContent,
@@ -343,14 +350,15 @@ class AssetResolver {
 
         const existing = await this.getById({ user, id, tenant });
         const assetType = this._requireAssetType(String(existing.assetType ?? ""));
-        this._validateMeta(assetType, meta);
+        // The stored record names its tenant, so its time values take that tenant's zone.
+        const builtMeta = await this._buildMeta(assetType, meta, existing);
 
         return ContentResolver.getInstance().updateContent({
             user,
             bundle: ASSET_BUNDLE,
             entity: ASSET_ENTITY,
             id,
-            content: { meta } as unknown as Partial<IContent>,
+            content: { meta: builtMeta } as unknown as Partial<IContent>,
             tenant,
         });
     }
@@ -425,25 +433,35 @@ class AssetResolver {
     }
 
     /**
-     * Validate meta against the AssetType's author-defined fields by building
+     * Check meta against the AssetType's author-defined fields by building
      * a synthetic schema from them (string entries = field-config hids, the
      * shape the entity designer produces; inline objects work too).
+     * The preparation pass of a write runs first, with `record` as the values of
+     * the asset record (its tenant gives the zone of time values). Gives the meta
+     * to store: the declared fields as built, other keys as they were sent.
      */
-    private _validateMeta(assetType: AssetType, meta: IValues): void {
+    private async _buildMeta(assetType: AssetType, meta: IValues, record: IValues): Promise<IValues> {
         const fields = assetType.values.fields as Record<string, unknown> | undefined;
-        if (!fields || Object.keys(fields).length === 0) { return; }
+        if (!fields || Object.keys(fields).length === 0) { return meta; }
 
-        const schema = new Schema("AssetMeta");
+        // No hid: the meta is a part of the asset record, not a record of its own.
+        const schema = new Schema("AssetMeta", { generateHid: false });
+        const declared: Array<string> = [];
         for (const [name, definition] of Object.entries(fields)) {
             if (typeof definition === "string") {
                 const field = FieldService.getInstance().getFieldById(definition);
-                if (field) { schema.setField(name, field); }
+                if (field) { schema.setField(name, field); declared.push(name); }
             } else if (definition && typeof definition === "object") {
                 schema.setField(name, getFieldInstance(definition as IField) as unknown as Field);
+                declared.push(name);
             }
         }
+        const values = meta as IAsset["meta"] & IValues;
+        const prepared = await schema.prepare(values, undefined, { rootValues: record });
         // Throws a readable validation error on mismatch.
-        schema.build(meta as IAsset["meta"] & IValues);
+        const built = schema.build(values, undefined, { prepared }).values;
+        const builtDeclared = Object.fromEntries(Object.entries(built).filter(([name]) => declared.includes(name)));
+        return { ...meta, ...builtDeclared };
     }
 }
 

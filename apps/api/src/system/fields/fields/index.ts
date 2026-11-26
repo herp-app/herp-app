@@ -26,6 +26,7 @@ import type { IFieldMeasure } from './FieldMeasure.js';
 import type { IFieldPercentage } from './FieldPercentage.js';
 import type { IFieldDateOnly } from './FieldDateOnly.js';
 import type { IFieldPhone } from './FieldPhone.js';
+import type { IFieldDateRange } from './FieldDateRange.js';
 import FieldBoolean from './FieldBoolean.js';
 import FieldDate from './FieldDate.js';
 import FieldEnumeration from './FieldEnumeration.js';
@@ -53,6 +54,7 @@ import FieldMeasure from './FieldMeasure.js';
 import FieldPercentage from './FieldPercentage.js';
 import FieldDateOnly from './FieldDateOnly.js';
 import FieldPhone from './FieldPhone.js';
+import FieldDateRange from './FieldDateRange.js';
 
 /**
  * @file The registry of the field types: the list of field classes and the factory that builds a
@@ -87,6 +89,7 @@ export default [
     FieldPercentage,
     FieldDateOnly,
     FieldPhone,
+    FieldDateRange,
 ];
 
 export type IFields = IFieldDate
@@ -115,6 +118,7 @@ export type IFields = IFieldDate
                                     | IFieldPercentage
                                     | IFieldDateOnly
                                     | IFieldPhone
+                                    | IFieldDateRange
                                     | IField;
 
 /**
@@ -184,6 +188,8 @@ export function getFieldInstance(fieldDefinition: IFields) {
             return new FieldDateOnly(fieldDefinition as IFieldDateOnly);
         case 'phone':
             return new FieldPhone(fieldDefinition as IFieldPhone);
+        case 'dateRange':
+            return new FieldDateRange(fieldDefinition as IFieldDateRange);
         default:
             throw new Error(`field with the fieldType ${fieldDefinition.fieldType} does not exist`);
     }

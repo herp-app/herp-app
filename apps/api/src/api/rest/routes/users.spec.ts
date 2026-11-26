@@ -7,7 +7,7 @@ import TestSetup from "../../../../test/TestSetup.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 import TenantResolver from "../../../resolvers/TenantResolver.js";
-import { pluginTenant, resetDefaultTenantCache } from "../plugins/tenant.js";
+import { pluginTenant } from "../plugins/tenant.js";
 import { routeUsers } from "./users.js";
 
 /**
@@ -71,7 +71,7 @@ describe("GET /api/users/info", () => {
     });
 
     beforeEach(async () => {
-        resetDefaultTenantCache();
+        TenantResolver.getInstance().resetCache();
         // The oldest tenant is the default one, so Berlin is created first.
         berlin = await createTenant("berlin", "Europe/Berlin");
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -119,7 +119,7 @@ describe("GET /api/users/info", () => {
 
     it("leaves the tenant out before the install, when there is no tenant", async () => {
         await test.afterEach();
-        resetDefaultTenantCache();
+        TenantResolver.getInstance().resetCache();
         const body = await info();
         expect(body).not.toHaveProperty("tenant");
         expect(String(body.user._hid)).toBe(String(caller._hid));

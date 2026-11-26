@@ -356,7 +356,8 @@
           "Field__measure",
           "Field__percentage",
           "Field__dateOnly",
-          "Field__phone"
+          "Field__phone",
+          "Field__dateRange"
         ]
       },
       {
@@ -696,7 +697,8 @@
                                   "Field__measure",
                                   "Field__percentage",
                                   "Field__dateOnly",
-                                  "Field__phone"
+                                  "Field__phone",
+                                  "Field__dateRange"
                                 ]
                               },
                               {
@@ -2064,7 +2066,8 @@
                                   "Field__measure",
                                   "Field__percentage",
                                   "Field__dateOnly",
-                                  "Field__phone"
+                                  "Field__phone",
+                                  "Field__dateRange"
                                 ]
                               },
                               {
@@ -3951,7 +3954,8 @@
                                   "Field__measure",
                                   "Field__percentage",
                                   "Field__dateOnly",
-                                  "Field__phone"
+                                  "Field__phone",
+                                  "Field__dateRange"
                                 ]
                               },
                               {

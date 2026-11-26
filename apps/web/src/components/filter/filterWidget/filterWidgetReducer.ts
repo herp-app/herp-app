@@ -5,6 +5,11 @@ import type { FilterSchemaInfo } from "./useFilterSchema";
 import { getDefaultOperatorForFieldType } from "./filterDefaults";
 
 /**
+ * @file Reducer of the filter widget state tree: add, change, move and remove conditions and
+ * groups, and load a stored filter (its dot paths mapped back to the schema keys).
+ */
+
+/**
  * Find a node and its parent group by ID in the tree.
  */
 function findNode(root: FilterGroup, nodeId: FilterNodeId): { node: FilterNode; parent: FilterGroup; index: number } | undefined {
@@ -162,7 +167,7 @@ export function createFilterWidgetReducer(schemaInfo: FilterSchemaInfo | undefin
                 }
 
                 case "LOAD_FILTER": {
-                    const newState = buildStateFromIFilter(action.filter);
+                    const newState = buildStateFromIFilter(action.filter, schemaInfo?.schemaPathOf);
                     draft.id = newState.id;
                     draft.operator = newState.operator;
                     draft.children = newState.children;

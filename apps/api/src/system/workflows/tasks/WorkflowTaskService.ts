@@ -190,16 +190,19 @@ class WorkflowTaskService {
     /**
      * One optimistic write: read the record, compute the change from it, and replace the record
      * only while its revision is still the one read (counting it up). A conflict re-reads and
-     * recomputes, up to {@link WRITE_ATTEMPTS} times, so `change` must be a pure function of the
-     * record it gets (it may throw to refuse the write). Emits the update event.
+     * recomputes, up to {@link WRITE_ATTEMPTS} times, so `change` must depend only on the record
+     * it gets and on reference data that does not change with it (it may throw to refuse the
+     * write). It may be async and read such data, like the tenant zone a submission is prepared
+     * with (TenantService caches it). The revision check keeps such a slower change safe. Emits
+     * the update event.
      */
-    private async _write(id: string, change: (task: IWorkflowTaskRecord) => TaskChange | undefined): Promise<IWorkflowTaskRecord | undefined> {
+    private async _write(id: string, change: (task: IWorkflowTaskRecord) => TaskChange | undefined | Promise<TaskChange | undefined>): Promise<IWorkflowTaskRecord | undefined> {
         for (let attempt = 1; ; attempt++) {
             const existing = await ContentService.getInstance().getByNameAndId({
                 bundle: WORKFLOW_TASK_BUNDLE, entity: WORKFLOW_TASK_ENTITY, id,
             });
             const task = existing.values as IWorkflowTaskRecord;
-            const patch = change(task);
+            const patch = await change(task);
             if (!patch) { return undefined; }
             const merged: IValues = { ...existing.values, ...patch, revision: revisionOf(task) + 1, updatedAt: new Date() };
             for (const [key, value] of Object.entries(patch)) {
@@ -307,11 +310,11 @@ class WorkflowTaskService {
      * returns the validated values.
      * Public so the resolver can validate BEFORE resuming the job — a resume
      * followed by a failing validation would wake the job without completing
-     * the task.
+     * the task. Time values get the zone of `tenant` (the tenant of the run,
+     * else of the submitting request), else of the default tenant.
      */
-    public validateSubmission(formSchema: ISchema | IWorkflowUserForm, values: Record<string, unknown>): Record<string, unknown> {
-        const validated = WorkflowUserFormSchema.fromConfig(formSchema).build(values, undefined, { strict: true });
-        return validated.values as Record<string, unknown>;
+    public async validateSubmission(formSchema: ISchema | IWorkflowUserForm, values: Record<string, unknown>, tenant?: string): Promise<Record<string, unknown>> {
+        return await WorkflowUserFormSchema.fromConfig(formSchema).buildInput(values, tenant) as Record<string, unknown>;
     }
 
     /**
@@ -322,13 +325,13 @@ class WorkflowTaskService {
      * has no readable form (absent or `{}`) takes no values either: its
      * submission is the files.
      */
-    public validateTaskSubmission(task: Pick<IWorkflowTaskRecord, "kind" | "formSchema" | "fileIntake">, values: Record<string, unknown>): Record<string, unknown> {
+    public async validateTaskSubmission(task: Pick<IWorkflowTaskRecord, "kind" | "formSchema" | "fileIntake">, values: Record<string, unknown>, tenant?: string): Promise<Record<string, unknown>> {
         if (workflowTaskKind(task.kind) === "display") { return {}; }
         if (workflowTaskFileIntake(task.fileIntake) && parseWorkflowUserForm(task.formSchema)?.kind === "empty") { return {}; }
         if (task.formSchema === undefined) {
             throw new Error("The workflow task has no form to validate the submission against");
         }
-        return this.validateSubmission(task.formSchema, values);
+        return this.validateSubmission(task.formSchema, values, tenant);
     }
 
     /** Refuses a submission of a task that takes files while fewer than its `minFiles` are
@@ -362,14 +365,14 @@ class WorkflowTaskService {
      *  values + submittedBy + button. Optimistic: a file uploaded in the
      *  meantime re-runs the checks on the record that gets sealed, so the
      *  returned record holds exactly the files the submission carries. */
-    public async submit(id: string, values: Record<string, unknown>, submittedByHid: string, buttonKey?: string): Promise<IWorkflowTaskRecord> {
-        const record = await this._write(id, (task) => {
+    public async submit(id: string, values: Record<string, unknown>, submittedByHid: string, buttonKey?: string, tenant?: string): Promise<IWorkflowTaskRecord> {
+        const record = await this._write(id, async (task) => {
             if (task.status !== "open") {
                 throw new Error(`Workflow task ${id} is not open (status: ${task.status})`);
             }
             const button = this.buttonDefinition(task, buttonKey);
             const submitting = button.submit !== false;
-            const validated = submitting ? this.validateTaskSubmission(task, values) : {};
+            const validated = submitting ? await this.validateTaskSubmission(task, values, tenant) : {};
             if (submitting) { this.assertFilesComplete(task); }
             return { status: "done", values: validated, submittedBy: submittedByHid, button: button.key };
         });

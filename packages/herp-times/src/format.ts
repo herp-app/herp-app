@@ -1,6 +1,7 @@
 import { DateFormatter, type ZonedDateTime } from "@internationalized/date";
-import { toEpochMs, type InstantInput } from "./convert.js";
-import { pad, zonedAt } from "./day.js";
+import { toEpochMs, toInstant, type InstantInput } from "./convert.js";
+import { deriveDateRange, type DateRangeValue } from "./dateRange.js";
+import { addDays, pad, zonedAt } from "./day.js";
 import { assertTimeZone } from "./zone.js";
 
 /**
@@ -9,6 +10,9 @@ import { assertTimeZone } from "./zone.js";
  * today stays the same. The numbers come from the date parts of the instant in the zone, the
  * month and weekday names and AM/PM come from Intl with the locale and the zone. An Intl options
  * object goes to Intl with the zone set. The process zone is never read.
+ * formatRangeInZone shows a dateRange value or two moments the same way. Without a pattern Intl
+ * shortens the range by locale, with a pattern both ends are joined with a dash. An all-day value
+ * shows its days with the end inclusive and is never converted into a zone.
  */
 
 /** One part of the instant, read from Intl in the locale and the zone (a month name, a weekday or AM/PM). */
@@ -133,4 +137,81 @@ export function formatInZone(
         return formatPattern(date, ms, zone, locale, patternOrOptions);
     }
     return new DateFormatter(locale, { ...patternOrOptions, timeZone: zone }).format(new Date(ms));
+}
+
+/** Two moments, for example the start and end fields of a calendar source. */
+export interface InstantRange {
+    start: InstantInput;
+    end: InstantInput;
+}
+
+/** The dash between both ends of a range with a pattern. */
+const RANGE_DASH = " \u2013 ";
+
+/** True when the range has local times, so it is a dateRange value and not two moments. */
+function isLocalRange(range: DateRangeValue | InstantRange): range is DateRangeValue {
+    return typeof (range as DateRangeValue).startLocal === "string";
+}
+
+/** True when a valid timed local time has seconds that are not "00". */
+function hasLocalSeconds(local: string): boolean {
+    const match = /T\d{2}:\d{2}:(\d{2})$/.exec(local);
+    return !!match && match[1] !== "00";
+}
+
+/**
+ * Formats a range as text in the display zone. range is a dateRange value (local times, read in
+ * its own zone or else in the display zone) or two moments. Without a pattern Intl formatRange
+ * shortens the range by locale (one day shows the date once), with dateStyle "medium" and
+ * timeStyle "short" ("medium" when a local time of the value, or a moment in the display zone,
+ * has seconds that are not zero). Intl options replace these. With a
+ * date-fns pattern of formatInZone the ends are joined as "a – b". An all-day value shows its days
+ * with the end inclusive, one day once, and is never converted. Throws a RangeError on an invalid
+ * value, zone or pattern.
+ */
+export function formatRangeInZone(
+    range: DateRangeValue | InstantRange,
+    zone: string,
+    locale: string,
+    patternOrOptions?: string | Intl.DateTimeFormatOptions,
+): string {
+    assertTimeZone(zone);
+    let startMs: number;
+    let endMs: number;
+    // an all-day value is formatted at UTC midnight in UTC, so its days stay as they are
+    let formatZone = zone;
+    let allDay = false;
+    // the seconds of a dateRange value come from its local times, an old zone offset with seconds must not add them
+    let localSeconds: boolean | undefined;
+    if (isLocalRange(range)) {
+        localSeconds = hasLocalSeconds(range.startLocal as string) || hasLocalSeconds(range.endLocal as string);
+        const derived = deriveDateRange(range, zone);
+        startMs = derived.start.getTime();
+        endMs = derived.end.getTime();
+        if (range.allDay === true) {
+            allDay = true;
+            formatZone = "UTC";
+            endMs = toInstant(`${addDays(range.endLocal as string, -1)}T00:00`, "UTC").getTime();
+        }
+    } else {
+        startMs = toEpochMs(range.start);
+        endMs = toEpochMs(range.end);
+    }
+    if (typeof patternOrOptions === "string") {
+        const startText = formatInZone(startMs, formatZone, locale, patternOrOptions);
+        if (allDay && startMs === endMs) {
+            return startText;
+        }
+        return `${startText}${RANGE_DASH}${formatInZone(endMs, formatZone, locale, patternOrOptions)}`;
+    }
+    // the same rule of the years 1 to 9999 as formatInZone
+    const startDate = zonedAt(startMs, formatZone);
+    const endDate = zonedAt(endMs, formatZone);
+    // two moments show seconds when they have whole seconds in the display zone, milliseconds do not count
+    const hasSeconds = localSeconds ?? (startDate.second !== 0 || endDate.second !== 0);
+    const defaults: Intl.DateTimeFormatOptions = allDay
+        ? { dateStyle: "medium" }
+        : { dateStyle: "medium", timeStyle: hasSeconds ? "medium" : "short" };
+    const options = patternOrOptions ?? defaults;
+    return new DateFormatter(locale, { ...options, timeZone: formatZone }).formatRange(new Date(startMs), new Date(endMs));
 }
