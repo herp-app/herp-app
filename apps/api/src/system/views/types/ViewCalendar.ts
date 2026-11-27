@@ -11,7 +11,8 @@ import { VIEW_TYPE_BUNDLE as BUNDLE, fieldOfTypes } from "./viewFieldReference.j
  * week, day and agenda, with drag, resize and create. The time of an entry is a block with exactly
  * one kind, one dateRange field or single date fields. Field references keep their typed hid
  * (Field__dateRange.<hex>), see viewFieldReference.ts. Grid and snap steps are plain numbers, the
- * web rounds them to an allowed step, so a yml can set its own.
+ * web rounds them to an allowed step, so a yml can set its own. The title keeps its pills as text
+ * (expressions mode "store"), like the default reference label of an entity.
  */
 
 /** A date field for the start or the end of an entry. */
@@ -147,6 +148,9 @@ const calendarSchema: IFieldDocument = {
             label: "Title",
             description: "The text of an entry with pills. The label of the record when empty",
             optional: true,
+            // The pills are kept as text and resolved for each record in the web. Without this, an
+            // update that does not send the title again would drop it.
+            expressions: { mode: "store", allowed: ["context"] },
         },
         display: {
             type: "field",

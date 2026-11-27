@@ -8,7 +8,9 @@ import { calendarSchema } from "./ViewCalendar.js";
  * @file Specs of the calendar view type schema. The time of an entry is a block with exactly one
  * kind: one dateRange field, or single date fields (start, end, default duration, all day). Field
  * references keep their typed hid (Field__dateRange.<hex>), a field of another type is refused and
- * never rewritten. The modes, the grid steps and the visible hours are checked.
+ * never rewritten. The modes, the grid steps and the visible hours are checked. An update (the
+ * designer save) keeps a key it does not get, clears a key it gets as null (a reference also as an
+ * empty text), and a block it gets with another kind keeps only that kind (calendar editor, F4).
  */
 
 const RANGE = "Field__dateRange.6b069d1ad1c7c78ca9461b5d";
@@ -28,6 +30,27 @@ const build = (calendar: Record<string, unknown>, validationMode: ValidationMode
     schema().build({ calendar } as IValues, undefined, { validationMode }).values.calendar as Record<string, unknown>;
 
 const withRange = { time: { range: { field: RANGE } } };
+
+/** The calendar after an update of the stored one with the sent keys, like the designer save. */
+const update = (stored: Record<string, unknown>, sent: Record<string, unknown>) =>
+    schema().build({ calendar: sent } as IValues, { calendar: stored } as IValues, { validationMode: ValidationMode.update }).values.calendar as Record<string, unknown>;
+
+const STORED = {
+    time: { range: { field: RANGE } },
+    title: "{{context(referencedContent:/title)}}",
+    display: DISPLAY,
+    color: { field: STATUS },
+    background: { filter: "{\"kind\":{\"$eq\":\"shift\"}}" },
+    createAction: MENU,
+    editForm: FORM,
+    itemActions: [MENU],
+    modes: ["week", "month"],
+    defaultMode: "month",
+    firstDayOfWeek: 7,
+    slotMinutes: 20,
+    dayStartHour: 6,
+    hideWeekends: true,
+};
 
 describe("calendar view type schema", () => {
 
@@ -114,5 +137,44 @@ describe("calendar view type schema", () => {
 
     it("keeps a grid step a yml sets, the web rounds it to an allowed one", () => {
         expect(build({ ...withRange, slotMinutes: 20, snapMinutes: 7 })).toMatchObject({ slotMinutes: 20, snapMinutes: 7 });
+    });
+
+    describe("update", () => {
+        it("keeps every key it does not get, also the title with pills", () => {
+            expect(update(STORED, { hideWeekends: false })).toEqual({ ...STORED, hideWeekends: false });
+        });
+
+        it("keeps the title with pills when the designer sends the whole calendar", () => {
+            expect(update(STORED, { ...STORED, hideWeekends: false }).title).toBe(STORED.title);
+        });
+
+        it("keeps only the single fields when the time switches from the range, and drops their null keys", () => {
+            const next = update(STORED, { ...STORED, time: { fields: { start: DATE, end: null, defaultDuration: null, allDay: null } } });
+            expect(next.time).toEqual({ fields: { start: DATE } });
+        });
+
+        it("keeps only the range when the time switches from the single fields", () => {
+            const stored = { ...STORED, time: { fields: { start: DATE, end: DATE_END, defaultDuration: 30, allDay: ALL_DAY } } };
+            expect(update(stored, { ...stored, time: { range: { field: RANGE } } }).time).toEqual({ range: { field: RANGE } });
+        });
+
+        it("clears a key of the single fields it gets as null", () => {
+            const stored = { ...STORED, time: { fields: { start: DATE, end: DATE_END, defaultDuration: 30, allDay: ALL_DAY } } };
+            const next = update(stored, { time: { fields: { start: DATE, end: null, defaultDuration: null, allDay: ALL_DAY } } });
+            expect(next.time).toEqual({ fields: { start: DATE, allDay: ALL_DAY } });
+        });
+
+        it("keeps only the token when the colour switches from the field, and only the field the other way", () => {
+            expect(update(STORED, { color: { token: "teal" } }).color).toEqual({ token: "teal" });
+            expect(update({ ...STORED, color: { token: "teal" } }, { color: { field: STATUS } }).color).toEqual({ field: STATUS });
+        });
+
+        it.each(["title", "color", "background", "modes", "defaultMode", "firstDayOfWeek", "slotMinutes", "dayStartHour"])("clears %s it gets as null", (key) => {
+            expect(update(STORED, { [key]: null })).not.toHaveProperty(key);
+        });
+
+        it.each(["display", "createAction", "editForm"])("clears the reference %s it gets as an empty text", (key) => {
+            expect(update(STORED, { [key]: "" })[key]).toBeFalsy();
+        });
     });
 });
