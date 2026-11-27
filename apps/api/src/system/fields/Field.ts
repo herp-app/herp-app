@@ -13,7 +13,8 @@ import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemF
  * @file The abstract base of every field type: the configuration all fields share (bundle, name,
  * label, optional/protected/forbidden/sensitive, default widgets, unique/index, expressions), its Joi
  * schema, and the field's path inside its schema. A field also says which validated value counts as
- * no value (`isEmptyValue`), so the required check of a build works for every field type.
+ * no value (`isEmptyValue`), so the required check of a build works for every field type. Its
+ * definition keeps all of this, also `expressions`, because a document builds its fields from it.
  */
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
@@ -257,6 +258,8 @@ export default abstract class Field extends BaseCollection {
             options: this.options,
             defaultDisplayWidget: this.defaultDisplayWidget,
             defaultInputWidget: this.defaultInputWidget,
+            // A document builds its fields again from these definitions, so the field must keep how it treats expressions.
+            expressions: this.expressions,
         };
     }
 
