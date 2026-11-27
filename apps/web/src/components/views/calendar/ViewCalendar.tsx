@@ -15,6 +15,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { Alert, LinearProgress, Select, Skeleton, ToggleGroup } from "herp-ui";
 import { useT } from "../../translation/Translation";
 import { getHid } from "../../../utils/helper";
+import { derivePopulatePaths } from "../../../utils/referenceTemplate";
 import useBundleDirectory from "../../../utils/useBundleDirectory";
 import { contentPathOf } from "../../../utils/bundleDirectory";
 import { isQuietError } from "../../../utils/quietStatuses";
@@ -59,10 +60,13 @@ import styles from "./ViewCalendar.module.css";
  * with its time; after the save the rail shows the new record (useCalendarCreate,
  * RecordRailCreate). A narrow calendar (below NARROW_WIDTH) opens in the agenda unless the
  * person chose a mode, and its mode switch is a select (decisions 21, 22). The calendar loads its records itself (ownLoading) with the query
- * the view provider resolved (useCalendarRecords). Nothing draws or loads before the display zone is
+ * the view provider resolved (useCalendarRecords). It also loads the references the title template
+ * reads through a chain (`customer.name`), like the text displays of references (decision 19).
+ * Nothing draws or loads before the display zone is
  * known, so no entry jumps (decision 18). The mode and the shown day are remembered per view. A
  * click opens the entry in the record rail with the edit form and the item actions, like the kanban
- * and the planner. The shown records go into viewDataAtom, so "select all on this page" selects them.
+ * and the planner. A read-only calendar (`editable: false`, or the designer preview with `readOnly`,
+ * decision 23) does not drag, resize or create. In the preview the rail shows the entry locked. The shown records go into viewDataAtom, so "select all on this page" selects them.
  * A thin bar shows while entries load, a hint says when a day has more entries than one request
  * returns.
  */
@@ -94,14 +98,14 @@ const STEP_LABELS: Record<CalendarMode, [string, string]> = {
     agenda: ["Previous month", "Next month"],
 };
 
-export default function ViewCalendar({ view, disableActions }: ViewComponentProps): ReactElement {
+export default function ViewCalendar({ view, disableActions, readOnly }: ViewComponentProps): ReactElement {
     const t = useT();
     const calendar = view.viewType?.calendar;
     const setup = useMemo(() => calendarSetupOf(view.entity, calendar), [view.entity, calendar]);
     if (!calendar?.time || !setup) {
         return <CalendarNotice>{t("This calendar is not set up yet. It needs the field of its time.")}</CalendarNotice>;
     }
-    return <CalendarView view={view} calendar={calendar} setup={setup} disableActions={disableActions} />;
+    return <CalendarView view={view} calendar={calendar} setup={setup} disableActions={disableActions} readOnly={readOnly} />;
 }
 
 function CalendarNotice({ children }: { children: string }): ReactElement {
@@ -128,11 +132,13 @@ type CalendarViewProps = {
     calendar: IViewCalendar;
     setup: ICalendarSetup;
     disableActions?: boolean;
+    /** The preview of the view designer: no drag, no resize, no create (decision 23). */
+    readOnly?: boolean;
 };
 
 const NO_RECORDS: IValues[] = [];
 
-function CalendarView({ view, calendar, setup, disableActions }: CalendarViewProps): ReactElement {
+function CalendarView({ view, calendar, setup, disableActions, readOnly }: CalendarViewProps): ReactElement {
     const t = useT();
     const locale = useMemo(() => browserLocale(), []);
     const zone = useKnownDisplayTimeZone();
@@ -167,7 +173,9 @@ function CalendarView({ view, calendar, setup, disableActions }: CalendarViewPro
         [windowDays],
     );
     const arrivalGate = useArrivalGate();
-    const records = useCalendarRecords({ time: setup.time, days: loadDays, displayZone: zone, backgroundFilter: calendar.background?.filter, arrivalGate });
+    // A title pill like `customer.name` needs the reference "customer" loaded with the record.
+    const populate = useMemo(() => derivePopulatePaths(setup.title), [setup.title]);
+    const records = useCalendarRecords({ time: setup.time, days: loadDays, displayZone: zone, backgroundFilter: calendar.background?.filter, populate, arrivalGate });
 
     // --- writes: a drop shows at once over the loaded records, a running drag shows where it lands ---
     const { nameOf } = useBundleDirectory();
@@ -226,7 +234,7 @@ function CalendarView({ view, calendar, setup, disableActions }: CalendarViewPro
     const colorItems = useMemo(() => colorItemsOf(calendar), [calendar]);
 
     // --- drag and drop ---
-    const canDrag = setup.editable && !disableActions && !!contentPath && !!zone && !selectionMode;
+    const canDrag = setup.editable && !readOnly && !disableActions && !!contentPath && !!zone && !selectionMode;
     const patchOf = useCallback((drag: ICalendarDragData, target: CalendarTarget, grab: CalendarTarget | undefined) => {
         const occurrence = writtenOccurrences.find((candidate) => candidate.id === drag.id);
         if (!occurrence || !zone) return undefined;
@@ -255,7 +263,7 @@ function CalendarView({ view, calendar, setup, disableActions }: CalendarViewPro
     const menus = useAtomValue(menusAtom);
     const createHid = createAction ? getHid(createAction._hid) : undefined;
     const mayCreate = menus.length === 0 || menus.some((menu) => getHid(menu._hid) === createHid);
-    const canCreate = setup.editable && !disableActions && !!zone && !selectionMode && mayCreate && canCreateInRail(createAction);
+    const canCreate = setup.editable && !readOnly && !disableActions && !!zone && !selectionMode && mayCreate && canCreateInRail(createAction);
     const setSelection = useSetAtom(setViewSelectionAtom);
     const clearSelection = useSetAtom(clearViewSelectionAtom);
     const valuesOf = useCallback((start: CalendarTarget, end: CalendarTarget | undefined) =>
@@ -386,7 +394,7 @@ function CalendarView({ view, calendar, setup, disableActions }: CalendarViewPro
         {draft?.open && createAction
             ? <RecordRailCreate menu={createAction} prefill={draft.values as IValues} target={railPlace} onCreated={onCreated} onCreatedUnreadable={onCreatedUnreadable} onCancel={() => setDraft(undefined)} />
             : editForm && (contentId
-                ? <RecordRail form={editForm} entity={view.entity} contentId={contentId} target={railPlace} itemActions={calendar.itemActions} />
+                ? <RecordRail form={editForm} entity={view.entity} contentId={contentId} target={railPlace} itemActions={calendar.itemActions} readOnly={readOnly} />
                 : <RecordRailStrip form={editForm} target={railPlace} />)}
     </div>;
 }

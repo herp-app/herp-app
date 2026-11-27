@@ -1,4 +1,4 @@
-import type { IDisplay, IEntity, IField, IMenu, IView, ViewTypeKey } from 'herp-types';
+import type { IDisplay, IEntity, IField, IForm, IMenu, IView, ViewTypeKey } from 'herp-types';
 import { Text } from "herp-ui";
 import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,7 +25,11 @@ import {
  * or inside a list or an object of it. An entity hid (the limit entity of a planner capacity) is
  * swapped for the loaded entity. A field hid is swapped for the field object of the view entity or
  * of an entity of the view type, so a field the designer did not save yet needs no request.
+ * An edit form hid is swapped for the loaded form, because the planner and the calendar show their
+ * record rail only with a loaded form.
  * The records load from `content/<bundle name>/<entity>`, so the preview waits for the bundle list.
+ * The runtime view is read only (decision 23): it shows its actions, but a calendar or a planner
+ * does not drag, resize or create, so the preview never changes real records.
  */
 
 // The hids the preview swaps, over all view types. The registry marks them with swapInPreview.
@@ -38,6 +42,8 @@ const LISTED_DISPLAY_SWAPS = DISPLAY_SWAPS.filter(isInList);
 // Entities are loaded by a loader component each, fields are taken from the entities.
 const ENTITY_SWAPS = viewTypePreviewSwaps('entity');
 const FIELD_SWAPS = viewTypePreviewSwaps('field');
+// Forms are loaded by a loader component each, like the entities.
+const FORM_SWAPS = viewTypePreviewSwaps('form');
 
 /** The configuration of one view type of the view, to read a key by its name. */
 function typeConfigOf(view: IView, swap: IViewTypePreviewSwap): Record<string, unknown> | undefined {
@@ -137,6 +143,15 @@ function PreviewEntityLoader({ hid, onLoaded }: { hid: string; onLoaded: (hid: s
     return null;
 }
 
+/** Loads one form of the view type by its hid and hands it up. It draws nothing. */
+function PreviewFormLoader({ hid, onLoaded }: { hid: string; onLoaded: (hid: string, form: IForm) => void }) {
+    const { data: form } = useConfiguration<IForm>(`/forms/${hid}`);
+    useEffect(() => {
+        if (form) onLoaded(hid, form);
+    }, [hid, form, onLoaded]);
+    return null;
+}
+
 /**
  * Live-preview wrapper around the runtime `<View>`. Mounts a scoped
  * `ViewProvider` so it fetches its own data without leaking into the
@@ -188,6 +203,15 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
     const handleEntityLoaded = useCallback((hid: string, entity: IEntity) => {
         setLoadedEntities((loaded) => (loaded[hid] === entity ? loaded : { ...loaded, [hid]: entity }));
     }, []);
+    // The forms of the view type by their hid. The loaders at the end of this component fill it.
+    const [loadedForms, setLoadedForms] = useState<Record<string, IForm>>({});
+    const formHids = useMemo(
+        () => [...new Set(FORM_SWAPS.flatMap((swap) => hidsAt(view, swap)))],
+        [view],
+    );
+    const handleFormLoaded = useCallback((hid: string, form: IForm) => {
+        setLoadedForms((loaded) => (loaded[hid] === form ? loaded : { ...loaded, [hid]: form }));
+    }, []);
     const populatedView = useMemo<IView>(
         () => {
             const displays = new Map<string, IDisplay>(Object.entries(listedDisplays));
@@ -205,10 +229,11 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
             ]);
             const withMenusAndDisplays = withPickedDisplays(allMenus ? populateActionMenus(view, allMenus) : view, displays);
             const withEntities = withSwapped(withMenusAndDisplays, ENTITY_SWAPS, new Map(Object.entries(loadedEntities)));
-            return withSwapped(withEntities, FIELD_SWAPS, fields);
+            const withForms = withSwapped(withEntities, FORM_SWAPS, new Map(Object.entries(loadedForms)));
+            return withSwapped(withForms, FIELD_SWAPS, fields);
         },
         // One entry per single display swap, so the list keeps its length.
-        [view, allMenus, listedDisplays, loadedEntities, ...singleDisplays],
+        [view, allMenus, listedDisplays, loadedEntities, loadedForms, ...singleDisplays],
     );
     // The entity keeps its bundle as a hid, but records are addressed by the bundle name.
     // The path stays empty until the bundle list is there.
@@ -243,6 +268,9 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
             {entityHids.map((hid) => (
                 <PreviewEntityLoader key={hid} hid={hid} onLoaded={handleEntityLoaded} />
             ))}
+            {formHids.map((hid) => (
+                <PreviewFormLoader key={hid} hid={hid} onLoaded={handleFormLoaded} />
+            ))}
             <ScopedSectionActions anchorSx={{ px: 1 }}>
                 <ViewProvider
                     configuration={populatedView}
@@ -255,8 +283,11 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
                         wired up. Keep it off — actions render; the
                         outer scope (DataContextProvider in
                         ViewDesignerInner) keeps any navigation
-                        contained to the designer's own context. */}
-                    <View view={populatedView} />
+                        contained to the designer's own context.
+                        `readOnly` stops the drag, resize and create of the
+                        calendar and the planner, so the preview never
+                        changes real records (decision 23). */}
+                    <View view={populatedView} readOnly />
                 </ViewProvider>
             </ScopedSectionActions>
         </Box>

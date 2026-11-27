@@ -4,7 +4,7 @@ import { getHid } from "../../../../../utils/helper";
 /**
  * @file The calendar view type in the view designer. It has the texts of the calendar, the picture
  * of its tile, its action list, its references and the shared switches it hides. The calendar
- * editor in the sidebar comes with stage F4. Keep this file free of editors and of the save store,
+ * editor is viewSidebar/CalendarSidebar.tsx. Keep this file free of editors and of the save store,
  * see viewTypeDesigner.ts.
  */
 
@@ -80,7 +80,7 @@ export const calendarViewType: IViewTypeDesigner<"calendar"> = {
     hiddenSharedSwitches: ["disableSorting", "disablePagination"],
     normalize: normalizeCalendar,
     // The time fields, the colour field, the display, the menus and the edit form. The runtime reads
-    // the fields and the display as objects, so the preview swaps them. The rail loads the edit form by itself.
+    // all of them as objects, so the preview swaps them. Without a loaded edit form the calendar shows no rail.
     references: [
         { path: "time.range.field", refType: "field", swapInPreview: true },
         { path: "time.fields.start", refType: "field", swapInPreview: true },
@@ -88,7 +88,7 @@ export const calendarViewType: IViewTypeDesigner<"calendar"> = {
         { path: "time.fields.allDay", refType: "field", swapInPreview: true },
         { path: "display", refType: "display", swapInPreview: true },
         { path: "color.field", refType: "field", swapInPreview: true },
-        { path: "editForm", refType: "form" },
+        { path: "editForm", refType: "form", swapInPreview: true },
         { path: "createAction", refType: "menu", swapInPreview: true },
         { path: "itemActions[]", refType: "menu", swapInPreview: true },
     ],

@@ -18,9 +18,9 @@ import { calendarViewType } from './viewTypes/calendarViewType';
 
 /**
  * The types of documents the preview can load and put in the place of a hid. A field is taken from
- * the loaded view entity or from a loaded entity of the view type, an entity is loaded by its hid.
+ * the loaded view entity or from a loaded entity of the view type, an entity and a form are loaded by their hid.
  */
-type ViewTypePreviewSwapType = 'menu' | 'display' | 'field' | 'entity';
+type ViewTypePreviewSwapType = 'menu' | 'display' | 'field' | 'entity' | 'form';
 
 interface IViewTypeReferenceBase {
     /**
@@ -30,7 +30,7 @@ interface IViewTypeReferenceBase {
     path: string;
 }
 
-/** A reference to a menu, a display, a field or an entity. The preview can load these. */
+/** A reference to a menu, a display, a field, an entity or a form. The preview can load these. */
 interface IViewTypeSwapReference extends IViewTypeReferenceBase {
     /** The type of the document behind the hid. */
     refType: ViewTypePreviewSwapType;
@@ -46,7 +46,7 @@ interface IViewTypeSwapReference extends IViewTypeReferenceBase {
 interface IViewTypePlainReference extends IViewTypeReferenceBase {
     /** The type of the document behind the hid. */
     refType: Exclude<ResourceType, ViewTypePreviewSwapType>;
-    /** The preview loads only menus, displays, fields and entities. So this mark is a type error here. */
+    /** The preview loads only menus, displays, fields, entities and forms. So this mark is a type error here. */
     swapInPreview?: never;
 }
 

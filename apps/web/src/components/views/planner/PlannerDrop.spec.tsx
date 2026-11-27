@@ -20,7 +20,8 @@ import { BUNDLE_LIST, ORDERMANAGEMENT_HID, contentEvent, deferred, emitEvents, s
  * still has the old value and a 404 take the card back and show an inline hint. A group drop
  * writes its cards one after another and stops at the first failure. While own writes run, the
  * live loads only mark that a load is wanted, and one load follows the last write. A view without
- * actions has no drag handle, and neither has a planner whose save path is not known yet. The place
+ * actions has no drag handle, and neither has a planner whose save path is not known yet or the
+ * read-only preview of the view designer (decision 23), which also writes no rank numbers. The place
  * comes from the pointer of the collision check, because the delta of dnd-kit also holds the scroll
  * of the days. A backlog with its own sort shows no insertion line. A moving insertion line does not
  * render the cards again.
@@ -88,7 +89,7 @@ vi.mock("../viewFilter/ViewFilter", () => ({
     default: ({ filterAddons }: { filterAddons?: ReactNode }) => <div data-testid="filter-bar">{filterAddons}</div>,
 }));
 vi.mock("../../bulkOperations/ViewBulkActions", () => ({ default: () => null }));
-vi.mock("../recordRail/RecordRail", () => ({ default: () => <div data-testid="rail" /> }));
+vi.mock("../recordRail/RecordRail", () => ({ default: ({ readOnly }: { readOnly?: boolean }) => <div data-testid="rail" data-read-only={String(!!readOnly)} /> }));
 vi.mock("../recordRail/RecordRailStrip", () => ({ default: () => <div data-testid="strip" /> }));
 
 const { DataContextProvider } = await import("../../../app/dataContext/DataContext");
@@ -197,7 +198,7 @@ function Probe() {
     return null;
 }
 
-function renderPlanner(view: IView = VIEW, disableActions = false, bundles?: Promise<unknown>) {
+function renderPlanner(view: IView = VIEW, disableActions = false, bundles?: Promise<unknown>, readOnly = false) {
     const server = serve(bundles);
     render(<QueryClientProvider client={server.client}>
         <Provider store={createStore()}>
@@ -205,7 +206,7 @@ function renderPlanner(view: IView = VIEW, disableActions = false, bundles?: Pro
                 <DataContextProvider contextName="root">
                     <ViewProvider configuration={view} requestPath="content/ordermanagement/job">
                         <Probe />
-                        <ViewPlanner view={view} disableActions={disableActions} />
+                        <ViewPlanner view={view} disableActions={disableActions} {...(readOnly ? { readOnly } : {})} />
                     </ViewProvider>
                 </DataContextProvider>
             </SystemLogMessagesProvider>
@@ -569,6 +570,23 @@ describe("planner drop", () => {
         await settle(100);
         expect(contentPuts(put.mock.calls)).toEqual([]);
         expect(titlesIn(dayColumn("2026-11-23"))).toEqual(["B", "A"]);
+    });
+
+    it("writes nothing and has no drag handle in the read-only preview of the designer", async () => {
+        const put = vi.spyOn(axios, "put");
+        renderPlanner(VIEW, false, undefined, true);
+        await ready();
+        expect(document.querySelectorAll("[data-drag-handle]")).toHaveLength(0);
+
+        // a drop elsewhere would write the day and the rank, also the rank numbers of other cards
+        drop({ type: "card", hids: [hidOf("A")] }, { type: "day", day: "2026-11-24" }, 0);
+        await settle(100);
+        expect(contentPuts(put.mock.calls)).toEqual([]);
+        expect(titlesIn(dayColumn("2026-11-23"))).toEqual(["B", "A"]);
+
+        // a card still opens in the rail, locked: the preview changes no data
+        fireEvent.click(screen.getByText("A"));
+        expect(screen.getByTestId("rail").dataset.readOnly).toBe("true");
     });
 
     it("has no drag handle while the save path is not known, the bundle list still loads", async () => {

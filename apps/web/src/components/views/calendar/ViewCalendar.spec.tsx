@@ -17,10 +17,13 @@ import { BUNDLE_LIST, ORDERMANAGEMENT_HID, refused, servePaths } from "../../../
  * from the first day of the week, today marked, an entry at its local time in the display zone (a
  * Tokyo entry moves), all-day entries in the band, an entry over midnight in two parts, two entries
  * at the same time side by side, background entries behind the others. The text of an entry is its
- * title template or its label, its tooltip the time, its colour the one of its status. The mode
+ * title template or its label (a chained pill loads its reference with the records, also for the
+ * background), its tooltip the time, its colour the one of its status. The mode
  * switch and the navigation change the days and are remembered. A click opens the record rail. A
  * 403 shows a quiet hint. The month shows six rows with bars and lines and "+N" for a full day,
- * the agenda lists the days with entries, and a narrow calendar opens in the agenda. "Today" is fixed with a fake clock (also run under LA and Auckland).
+ * the agenda lists the days with entries, and a narrow calendar opens in the agenda. A read-only
+ * calendar (the preview of the view designer, decision 23) has no drag, no resize and no create, its
+ * entries still open in the rail. "Today" is fixed with a fake clock (also run under LA and Auckland).
  */
 
 const socket = vi.hoisted(() => new Set<FakeSocketListener>());
@@ -63,7 +66,7 @@ vi.mock("../viewFilter/ViewFilter", () => ({
 }));
 vi.mock("../../bulkOperations/ViewBulkActions", () => ({ default: () => null }));
 vi.mock("../recordRail/RecordRail", () => ({
-    default: ({ form, contentId }: { form: IForm; contentId: string }) => <div data-testid="rail" data-form={form._hid} data-content-id={contentId} />,
+    default: ({ form, contentId, readOnly }: { form: IForm; contentId: string; readOnly?: boolean }) => <div data-testid="rail" data-form={form._hid} data-content-id={contentId} data-read-only={String(!!readOnly)} />,
 }));
 // The create rail shows the values it got and offers its two ends: a save and a close.
 vi.mock("../recordRail/RecordRailCreate", async (importOriginal) => {
@@ -167,6 +170,15 @@ interface IServeOptions {
     records?: ReadonlyArray<IValues>;
     /** A day whose chunks answer with more matches than one request returns. */
     crowdedDay?: string;
+    /** The documents of the reference "customer". A request with `populate=customer` gets them in place of their hids. */
+    customers?: Record<string, IValues>;
+}
+
+/** The record with its customer populated, like the api does for `populate=customer`. */
+function withCustomer(record: IValues, context: QueryFunctionContext, customers: Record<string, IValues> | undefined): IValues {
+    const populates = context.queryKey.map(String).includes("populate=customer");
+    const customer = typeof record.customer === "string" ? customers?.[record.customer] : undefined;
+    return populates && customer ? { ...record, customer } : record;
 }
 
 const partOf = (context: QueryFunctionContext, prefix: string): string | undefined =>
@@ -208,7 +220,8 @@ function serve(options: IServeOptions = {}) {
             // the background request carries the background filter on "kind"
             const background = String(partOf(context, "filter=")).includes("\"kind\"");
             const source = options.live ? [...db.values()] : [...records];
-            const data = background ? source.filter((record) => record.kind === "shift") : source;
+            const data = (background ? source.filter((record) => record.kind === "shift") : source)
+                .map((record) => withCustomer(record, context, options.customers));
             const crowded = !!options.crowdedDay && touches(context, options.crowdedDay);
             return { data, length: crowded ? 501 : data.length };
         }
@@ -226,7 +239,7 @@ function Probe() {
     return null;
 }
 
-function renderCalendar(view: IView, server = serve()) {
+function renderCalendar(view: IView, server = serve(), more: { readOnly?: boolean } = {}) {
     const store = createStore();
     const tree = () => <QueryClientProvider client={server.client}>
         <Provider store={store}>
@@ -234,7 +247,7 @@ function renderCalendar(view: IView, server = serve()) {
                 <DataContextProvider contextName="root">
                     <ViewProvider configuration={view} requestPath="content/ordermanagement/appointment">
                         <Probe />
-                        <ViewCalendar view={view} />
+                        <ViewCalendar view={view} {...more} />
                     </ViewProvider>
                 </DataContextProvider>
             </SystemLogMessagesProvider>
@@ -361,6 +374,30 @@ describe("ViewCalendar", () => {
         const standup = entryOf("Standup!");
         expect(standup.getAttribute("title")).toContain("09:00–09:30");
         expect(standup.style.getPropertyValue("--entry-color")).toBe("var(--herp-color-accent-indigo-fill)");
+    });
+
+    it("populates the references of the title, so a chained pill shows in the entries and in the background", async () => {
+        const acme = "Content__ordermanagement__customer.6b069f5747c374cfa3a10001";
+        const bolt = "Content__ordermanagement__customer.6b069f5747c374cfa3a10002";
+        const customers: Record<string, IValues> = {
+            [acme]: { _hid: acme, name: "Acme" },
+            [bolt]: { _hid: bolt, name: "Bolt" },
+        };
+        const records = [
+            timed(1, "Standup", "2026-11-25T09:00", "2026-11-25T09:30", { customer: acme }),
+            timed(6, "Early shift", "2026-11-23T06:00", "2026-11-23T14:00", { kind: "shift", customer: bolt }),
+        ];
+        const background = { filter: JSON.stringify({ _hid: "", fields: { kind: { $eq: "shift" } } }) };
+        const { server } = renderCalendar(
+            viewOf(calendarOf({ title: "{{context(referencedContent:/customer.name)}}", background })),
+            serve({ records, customers }),
+        );
+        await settle();
+        expect(entryOf("Acme", dayColumn("2026-11-25"))).toBeTruthy();
+        expect(dayColumn("2026-11-23").querySelector("[data-calendar-background]")?.textContent).toContain("Bolt");
+        const loads = server.requests.filter((request) => request.startsWith(PATH + "&"));
+        expect(loads.length).toBeGreaterThan(0);
+        expect(loads.every((request) => request.includes("populate=customer"))).toBe(true);
     });
 
     it("switches to the day and remembers it", async () => {
@@ -692,6 +729,23 @@ describe("ViewCalendar", () => {
             expect(contentPuts(put.mock.calls)).toEqual([]);
         });
 
+        it("does not drag or resize in the read-only preview of the designer, a click still opens the rail", async () => {
+            const put = vi.spyOn(axios, "put");
+            renderCalendar(viewOf(calendarOf()), serve({ live: true }), { readOnly: true });
+            await settle();
+            const standup = entryOf("Standup", dayColumn("2026-11-25"));
+            expect(standup.querySelector("[data-calendar-resize]")).toBeNull();
+            pressAndMove(standup, { x: 350, y: 370 }, { x: 450, y: 600 });
+            pointer(document, "pointerup", { x: 450, y: 600 });
+            await settle();
+            expect(contentPuts(put.mock.calls)).toEqual([]);
+            fireEvent.click(entryOf("Standup"));
+            await settle();
+            expect(screen.getByTestId("rail").dataset.contentId).toBe(hid(1));
+            // the rail shows the record locked, the preview changes no data (decision 23)
+            expect(screen.getByTestId("rail").dataset.readOnly).toBe("true");
+        });
+
         it("takes a refused move back and says so", async () => {
             vi.spyOn(axios, "put").mockRejectedValue(Object.assign(new Error("Forbidden"), { isAxiosError: true, response: { status: 403, data: {} } }));
             renderCalendar(viewOf(calendarOf()), serve({ live: true }));
@@ -840,6 +894,17 @@ describe("ViewCalendar", () => {
             pointer(document, "pointerup", { x: 450, y: 10.2 * HOUR });
             await settle();
             expect(prefillOf()).toEqual({ when: { startLocal: "2026-11-26T10:00", endLocal: "2026-11-26T11:00", timeZone: "Europe/Berlin" } });
+        });
+
+        it("creates nothing in the read-only preview of the designer", async () => {
+            renderCalendar(viewOf(calendarOf({ createAction: ADD })), serve(), { readOnly: true });
+            await settle();
+            pointer(dayColumn("2026-11-26"), "pointerdown", { x: 450, y: 10 * HOUR });
+            pointer(document, "pointermove", { x: 450, y: 11 * HOUR });
+            expect(document.querySelector("[data-calendar-draft]")).toBeNull();
+            pointer(document, "pointerup", { x: 450, y: 11 * HOUR });
+            await settle();
+            expect(screen.queryByTestId("create-rail")).toBeNull();
         });
 
         it("creates nothing without a create action or in a read-only calendar", async () => {

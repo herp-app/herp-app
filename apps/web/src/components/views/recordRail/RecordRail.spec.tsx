@@ -26,7 +26,8 @@ import {
  * translated. The save status says "Saving changes" until the api answers with the record. The ⋮
  * menu is small, as the menu of an entry. While the record loads, the section "Edit" has the id of
  * the page section, the same id it has once the form is there. A save sends only the fields the
- * person changed, also when the check of the form turned a date field into a Date.
+ * person changed, also when the check of the form turned a date field into a Date. In the preview of
+ * the view designer the rail is read only: its controls are off and it saves nothing.
  */
 
 /** What the test reads from the form. It keeps the handlers of the last render and a spy for a save. */
@@ -84,6 +85,7 @@ vi.mock("../../forms/Form", async () => {
                 data-place={targets?.sidebarRail === rail.place ? "rail" : "none"}
                 data-title={targets?.railPage?.title}
                 data-key={targets?.railPage?.storageKey}
+                data-disabled={String(!!targets?.disabled)}
             >
                 <div data-testid="header">{targets?.railPage?.header}</div>
                 <div data-testid="action">{targets?.railPage?.action}</div>
@@ -168,6 +170,8 @@ type Shown = {
     itemActions?: IMenu[];
     /** The place of the rail. The test's place when it is left out. */
     target?: HTMLElement | null;
+    /** The rail shows the record but saves nothing, as in the preview of the view designer. */
+    readOnly?: boolean;
 };
 
 const INQUIRY_SHOWN: Shown = { form: INQUIRY_FORM, entity: INQUIRY, contentId: INQUIRY_RECORD };
@@ -184,6 +188,7 @@ function renderRail(client: QueryClient, shown: Shown, store: ReturnType<typeof 
                     contentId={next.contentId}
                     target={next.target !== undefined ? next.target : rail.place}
                     itemActions={next.itemActions}
+                    {...(next.readOnly ? { readOnly: true } : {})}
                 />
             </DataContextProvider>
         </Provider>
@@ -396,6 +401,27 @@ describe("RecordRail", () => {
 describe("RecordRail save", () => {
     const INQUIRY_KEY = `${INQUIRY_PATH}/${INQUIRY_RECORD}`;
     const loaded = { _hid: INQUIRY_RECORD, title: "Old", day: "2026-11-23", rank: 2, pinned: false, note: "n" };
+
+    it("is open for changes outside the preview of the view designer", async () => {
+        renderRail(serve(() => loaded).client, INQUIRY_SHOWN);
+        expect((await screen.findByTestId("form")).getAttribute("data-disabled")).toBe("false");
+    });
+
+    it("is locked in the preview of the view designer: its controls are off and nothing is saved", async () => {
+        const put = vi.spyOn(axios, "put").mockResolvedValue({ data: { _hid: INQUIRY_RECORD } });
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        renderRail(serve(() => loaded).client, { ...INQUIRY_SHOWN, readOnly: true });
+        const shown = await screen.findByTestId("form");
+        expect(shown.getAttribute("data-disabled")).toBe("true");
+
+        act(() => { form.onChange?.({ ...loaded, title: "New" }); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+        expect(form.saved).not.toHaveBeenCalled();
+
+        await act(async () => { await form.onSubmit?.({ ...loaded, title: "New" }, () => undefined); });
+        expect(contentCalls(put.mock.calls)).toEqual([]);
+        expect(header()).not.toContain("Saving");
+    });
 
     it("marks the field of a refused value and fails the save", async () => {
         const refusal = { response: { data: { name: "ValidationError", type: "string", path: ["title"], message: "m", schemaName: "s", errorText: "Too long" } } };

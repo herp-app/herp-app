@@ -91,15 +91,15 @@ export const plannerViewType: IViewTypeDesigner<"planner"> = {
     hiddenSharedSwitches: ["disableSorting", "disablePagination"],
     normalize: normalizePlanner,
     // The fields of the entity, the card display, the edit form, the item actions, and the sum field
-    // and limit entity of every capacity. The runtime reads the fields, the display and the limit
-    // entity as objects, so the preview swaps them. The rail loads the edit form by itself.
+    // and limit entity of every capacity. The runtime reads the fields, the display, the edit form and
+    // the limit entity as objects, so the preview swaps them. Without a loaded edit form the planner shows no rail.
     references: [
         { path: "dateField", refType: "field", swapInPreview: true },
         { path: "rankField", refType: "field", swapInPreview: true },
         { path: "pinField", refType: "field", swapInPreview: true },
         { path: "groupField", refType: "field", swapInPreview: true },
         { path: "cardDisplay", refType: "display", swapInPreview: true },
-        { path: "editForm", refType: "form" },
+        { path: "editForm", refType: "form", swapInPreview: true },
         { path: "itemActions[]", refType: "menu", swapInPreview: true },
         { path: "capacities[].sumField", refType: "field", swapInPreview: true },
         { path: "capacities[].limit.fromEntity.entity", refType: "entity", swapInPreview: true },

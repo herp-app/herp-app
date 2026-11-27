@@ -67,7 +67,9 @@ import styles from "./ViewPlanner.module.css";
  * PlannerDragHandle) to a day, into its group or to the backlog (PlannerDndContext). planDrop gives
  * the writes, useViewWrites sends them one after another and shownRecordsOf lays them over the
  * loaded records at once, so the card shows on its new place until a load shows it. A drop that
- * is taken back shows an inline hint. The live load waits while own writes run.
+ * is taken back shows an inline hint. The live load waits while own writes run. The preview of the
+ * view designer is read only (`readOnly`, decision 23): nothing can be dragged there, and the rail
+ * shows a card locked.
  */
 
 export default function ViewPlanner(props: ViewComponentProps): ReactElement {
@@ -83,7 +85,7 @@ export default function ViewPlanner(props: ViewComponentProps): ReactElement {
     if (setup.dateOptional === false) {
         return <PlannerNotice>{t("The date field of this planner is required. A planner needs an optional date field, so a record can go back to the backlog.")}</PlannerNotice>;
     }
-    return <PlannerView view={view} planner={planner} setup={setup} cardDisplay={cardDisplay} disableActions={props.disableActions} />;
+    return <PlannerView view={view} planner={planner} setup={setup} cardDisplay={cardDisplay} disableActions={props.disableActions} readOnly={props.readOnly} />;
 }
 
 /** A display the planner can render cards with. A plain hid is not loaded yet. */
@@ -130,12 +132,14 @@ type PlannerViewProps = {
     setup: IPlannerSetup;
     cardDisplay: IDisplay;
     disableActions?: boolean;
+    /** The preview of the view designer: no drag, so no writes and no rank numbers (decision 23). */
+    readOnly?: boolean;
 };
 
 const NO_DAYS: Day[] = [];
 const NO_COUNTS: Record<Day, number> = {};
 
-function PlannerView({ view, planner, setup, cardDisplay, disableActions }: PlannerViewProps): ReactElement {
+function PlannerView({ view, planner, setup, cardDisplay, disableActions, readOnly }: PlannerViewProps): ReactElement {
     const t = useT();
     const locale = useMemo(() => browserLocale(), []);
     const { dateKey, rankKey, groupKey, pinKey } = setup.keys;
@@ -266,7 +270,7 @@ function PlannerView({ view, planner, setup, cardDisplay, disableActions }: Plan
 
     // --- drag and drop ---
     const rootRef = useRef<HTMLDivElement>(null);
-    const canDrop = !disableActions && !!contentPath && !!zone;
+    const canDrop = !readOnly && !disableActions && !!contentPath && !!zone;
     const writeDrop = writes.write;
     const onDrop = useCallback((drag: PlannerDragData, place: PlannerDropPlace) => {
         if (!zone) return;
@@ -362,7 +366,7 @@ function PlannerView({ view, planner, setup, cardDisplay, disableActions }: Plan
         </div>
         {editForm && <div ref={setRailPlace} className={targetStyles.sidebarRail} />}
         {editForm && (contentId
-            ? <RecordRail form={editForm} entity={view.entity} contentId={contentId} target={railPlace} itemActions={planner.itemActions} />
+            ? <RecordRail form={editForm} entity={view.entity} contentId={contentId} target={railPlace} itemActions={planner.itemActions} readOnly={readOnly} />
             : <RecordRailStrip form={editForm} target={railPlace} />)}
     </div>;
 }

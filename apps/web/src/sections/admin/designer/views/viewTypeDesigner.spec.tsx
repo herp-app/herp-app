@@ -227,31 +227,39 @@ describe("viewTypePreviewSwaps", () => {
         ]);
     });
 
+    it("lists the edit forms the preview loads, the ones of the planner and the calendar", () => {
+        // The planner and the calendar show the record rail only with a loaded form. The kanban form stays a hid.
+        expect(viewTypePreviewSwaps("form")).toEqual([
+            { viewType: "planner", parents: [], key: "editForm", list: false },
+            { viewType: "calendar", parents: [], key: "editForm", list: false },
+        ]);
+    });
+
     it("lists nothing for a type the preview does not swap", () => {
-        expect(viewTypePreviewSwaps("form")).toEqual([]);
         expect(viewTypePreviewSwaps("layout")).toEqual([]);
     });
 
-    it("marks only menus, displays, fields and entities for the preview", () => {
+    it("marks only menus, displays, fields, entities and forms for the preview", () => {
         const marked = VIEW_TYPE_DESIGNER_KEYS.flatMap((key) => VIEW_TYPE_DESIGNERS[key].references.filter((reference) => reference.swapInPreview));
 
-        expect(marked.length).toBe(25);
-        expect(marked.filter((reference) => !["menu", "display", "field", "entity"].includes(reference.refType))).toEqual([]);
+        expect(marked.length).toBe(27);
+        expect(marked.filter((reference) => !["menu", "display", "field", "entity", "form"].includes(reference.refType))).toEqual([]);
     });
 
-    it("takes the preview mark only on a menu, a display, a field and an entity", () => {
-        // tsc checks this test. The mark on a form is a type error.
+    it("takes the preview mark only on a menu, a display, a field, an entity and a form", () => {
+        // tsc checks this test. The mark on a layout is a type error.
         const references: IViewTypeReference[] = [
             { path: "display", refType: "display", swapInPreview: true },
             { path: "itemActions[]", refType: "menu", swapInPreview: true },
             { path: "columns[].field", refType: "field", swapInPreview: true },
             { path: "sources[].entity", refType: "entity", swapInPreview: true },
-            { path: "editForm", refType: "form" },
-            // @ts-expect-error The preview loads no form.
             { path: "editForm", refType: "form", swapInPreview: true },
+            { path: "layout", refType: "layout" },
+            // @ts-expect-error The preview loads no layout.
+            { path: "layout", refType: "layout", swapInPreview: true },
         ];
 
-        expect(references.length).toBe(6);
+        expect(references.length).toBe(7);
     });
 });
 

@@ -21,7 +21,8 @@ import { calendarWindowOf } from "./calendarQuery";
  * window loads in month chunks (useWindowQuery) with the window filter of the time fields
  * (calendarQuery.ts). A calendar with a background filter loads a second time with that filter on
  * top, as its own `$and` branch, so an `$or` of the background never joins an `$or` of the view. The
- * records of that answer lie as a band behind the others. A background filter without a condition
+ * records of that answer lie as a band behind the others. Both loads populate the same references
+ * (the ones the title template reads). A background filter without a condition
  * (no JSON, no fields, or every condition dropped as empty after resolving) is off: it loads nothing
  * and no entry lies in the background. The records and the background hids always come from the
  * same answered state. Until both answered for the current keys the hook keeps loading and gives
@@ -46,6 +47,8 @@ export interface ICalendarRecordsInput {
     displayZone: string | undefined;
     /** The JSON filter of the background entries (viewType.calendar.background.filter). */
     backgroundFilter?: string;
+    /** The references to load with the records, as dot paths. The entries and the background get the same. */
+    populate?: Array<string>;
 }
 
 export interface ICalendarRecords {
@@ -98,7 +101,7 @@ function useHeldPair(live: IRecordPair, entriesLoading: boolean, backgroundLoadi
     return { records, backgroundRecords };
 }
 
-export function useCalendarRecords({ time, days, displayZone, backgroundFilter, arrivalGate }: ICalendarRecordsInput): ICalendarRecords {
+export function useCalendarRecords({ time, days, displayZone, backgroundFilter, populate, arrivalGate }: ICalendarRecordsInput): ICalendarRecords {
     const requestPath = useAtomValue(viewRequestPathAtom);
     const main = useAtomValue(viewSendableQueryAtom);
     const query = main.query;
@@ -114,6 +117,7 @@ export function useCalendarRecords({ time, days, displayZone, backgroundFilter, 
         q: query?.q,
         window: calendarWindow?.window ?? NO_WINDOW,
         rangeFilter: calendarWindow?.rangeFilter ?? NO_FILTER,
+        populate,
         enabled: canSend,
         quietStatuses: QUIET_FORBIDDEN,
     });
@@ -142,6 +146,7 @@ export function useCalendarRecords({ time, days, displayZone, backgroundFilter, 
         q: query?.q,
         window: calendarWindow?.window ?? NO_WINDOW,
         rangeFilter: calendarWindow?.rangeFilter ?? NO_FILTER,
+        populate,
         enabled: canSendBackground,
         quietStatuses: QUIET_FORBIDDEN,
     });

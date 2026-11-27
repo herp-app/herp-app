@@ -1,4 +1,4 @@
-import type { IBundle, IDisplay, IListResponse, IMenu, IView } from "herp-types";
+import type { IBundle, IDisplay, IForm, IListResponse, IMenu, IView } from "herp-types";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
@@ -6,11 +6,13 @@ import { ViewPreview } from "./ViewPreview";
 
 /**
  * @file Pins what the view designer preview does for every view type (table, kanban, cardList,
- * listDetail, planner) and for a view without a view type. The designer keeps picked actions and displays
- * as hids. The preview swaps them for the loaded menus and displays before the runtime view gets
- * the view. The planner also has field and entity hids: a field comes from the view entity or from a
- * limit entity, a limit entity is loaded by its hid (E23 D4). The tests read the view that the
- * runtime view receives.
+ * listDetail, planner, calendar) and for a view without a view type. The designer keeps picked actions
+ * and displays as hids. The preview swaps them for the loaded menus and displays before the runtime
+ * view gets the view. The planner also has field and entity hids: a field comes from the view entity
+ * or from a limit entity, a limit entity is loaded by its hid (E23 D4). The planner and the calendar
+ * show their record rail only with a loaded edit form, so the preview loads a picked edit form too.
+ * The tests read the view that the runtime view receives. The runtime view is read only, with its
+ * actions (decision 23).
  */
 
 const BUNDLE_HID = "Bundle.6179165c20b32aa362bfba11";
@@ -58,6 +60,7 @@ const MENU_DETAIL = menuOf(MENU_DETAIL_HID, "showInquiry");
 const MENUS: IMenu[] = [MENU_A, MENU_B, MENU_DETAIL];
 
 const DISPLAY = { _hid: DISPLAY_HID, type: "display", name: "inquiryCard", label: "Inquiry card", layouts: [] } as unknown as IDisplay;
+const FORM = { _hid: FORM_HID, type: "form", name: "inquiryEdit", label: "Inquiry edit", layouts: [] } as unknown as IForm;
 
 function fieldOf(hid: string, name: string, fieldType: string): Record<string, unknown> {
     return { _hid: hid, type: "field", name, label: name, fieldType };
@@ -81,7 +84,7 @@ const PLANNER_ENTITY = {
 
 const { CONFIG, SEEN } = vi.hoisted(() => ({
     CONFIG: {} as Record<string, unknown>,
-    SEEN: { paths: [] as string[], view: undefined as unknown, configuration: undefined as unknown },
+    SEEN: { paths: [] as string[], view: undefined as unknown, configuration: undefined as unknown, props: undefined as Record<string, unknown> | undefined },
 }));
 
 vi.mock("../../../../utils/useConfiguration", () => ({
@@ -106,8 +109,9 @@ vi.mock("../../../../components/views/ViewContext", () => ({
 }));
 
 vi.mock("../../../../components/views/View", () => ({
-    default: ({ view }: { view: unknown }) => {
-        SEEN.view = view;
+    default: (props: { view: unknown }) => {
+        SEEN.view = props.view;
+        SEEN.props = props;
         return <div data-testid="runtime-view" />;
     },
 }));
@@ -170,6 +174,7 @@ afterEach(() => {
     SEEN.paths.length = 0;
     SEEN.view = undefined;
     SEEN.configuration = undefined;
+    SEEN.props = undefined;
 });
 
 describe("ViewPreview without a view type", () => {
@@ -201,6 +206,13 @@ describe.each(VIEW_TYPES)("ViewPreview of a %s view", (key) => {
         expect(screen.getByTestId("runtime-view")).toBeTruthy();
         expect(screen.queryByText(PICK_MESSAGE)).toBeNull();
         expect(screen.queryByText(NO_ENTITY_MESSAGE)).toBeNull();
+    });
+
+    it("shows the runtime view read only, with its actions (decision 23)", () => {
+        previewOf(draftOf(PLAIN[key]));
+
+        expect(SEEN.props?.readOnly).toBe(true);
+        expect(SEEN.props?.disableActions).toBeUndefined();
     });
 
     it("asks for an entity when the view has none", () => {
@@ -463,11 +475,19 @@ describe("ViewPreview of a planner view: item actions", () => {
 });
 
 describe("ViewPreview of a planner view: card display, fields and limit entities", () => {
-    it("swaps the card display hid for the loaded display and leaves the edit form as a hid", () => {
+    it("swaps the card display hid and the edit form hid for the loaded display and form", () => {
+        CONFIG[`/forms/${FORM_HID}`] = FORM;
         const seen = previewOf(draftOf({ planner: { cardDisplay: DISPLAY_HID, editForm: FORM_HID } }));
 
-        expect(typePart(seen, "planner")).toEqual({ cardDisplay: DISPLAY, editForm: FORM_HID });
+        expect(typePart(seen, "planner")).toEqual({ cardDisplay: DISPLAY, editForm: FORM });
         expect(displayRequests()).toEqual([`/displays/${DISPLAY_HID}`]);
+        expect(requestsOf("/forms")).toEqual([`/forms/${FORM_HID}`]);
+    });
+
+    it("keeps the edit form hid while the form loads", () => {
+        const seen = previewOf(draftOf({ planner: { cardDisplay: DISPLAY, editForm: FORM_HID } }));
+
+        expect(typePart(seen, "planner")).toEqual({ cardDisplay: DISPLAY, editForm: FORM_HID });
     });
 
     it("swaps the field hids for the fields of the view entity without a request, also a field not saved yet", () => {
@@ -557,6 +577,34 @@ describe("ViewPreview of a planner view: card display, fields and limit entities
         const seen = previewOf(draft);
 
         expect(seen).toBe(draft);
+    });
+});
+
+describe("ViewPreview of a calendar view: the edit form", () => {
+    /** The part of the received view that belongs to the calendar. */
+    const calendarPart = (view: Record<string, unknown> | undefined): Record<string, unknown> | undefined =>
+        (view?.viewType as Record<string, Record<string, unknown>> | undefined)?.calendar;
+
+    it("swaps an edit form the calendar editor picked as a hid for the loaded form, so the rail shows", () => {
+        CONFIG[`/forms/${FORM_HID}`] = FORM;
+        const seen = previewOf(draftOf({ calendar: { display: DISPLAY, editForm: FORM_HID } }));
+
+        expect(calendarPart(seen)).toEqual({ display: DISPLAY, editForm: FORM });
+        expect(requestsOf("/forms")).toEqual([`/forms/${FORM_HID}`]);
+    });
+
+    it("keeps a loaded edit form and loads nothing for it", () => {
+        const draft = draftOf({ calendar: { display: DISPLAY, editForm: FORM } });
+        const seen = previewOf(draft);
+
+        expect(seen).toBe(draft);
+        expect(requestsOf("/forms")).toEqual([]);
+    });
+
+    it("loads no form for a calendar without an edit form", () => {
+        previewOf(draftOf({ calendar: { display: DISPLAY, editForm: "" } }));
+
+        expect(requestsOf("/forms")).toEqual([]);
     });
 });
 

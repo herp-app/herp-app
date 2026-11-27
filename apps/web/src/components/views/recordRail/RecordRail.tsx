@@ -42,6 +42,9 @@ import styles from "./RecordRail.module.css";
  * A view that wants a fresh rail for each form or source puts the form hid or the source key into
  * its own mount key, for example `<RecordRail key={getHid(form._hid)} … />`. Then a new form drops
  * a change that still waits for its save, as a new record does.
+ *
+ * In the preview of the view designer the rail is read only (`readOnly`, decision 23): it shows the
+ * record, but its controls are off, as on a page whose record may not be updated, and it saves nothing.
  */
 
 /** The answer of the api to a value the schema refuses. */
@@ -59,6 +62,8 @@ export type RecordRailProps = {
     target: HTMLElement | null;
     /** The actions of the record, as a ⋮ menu beside the title "Edit". No menu without actions. */
     itemActions?: IMenu[];
+    /** Shows the record with its controls off and never saves, e.g. in the preview of the view designer. */
+    readOnly?: boolean;
 };
 
 export default function RecordRail(props: RecordRailProps): ReactElement {
@@ -70,7 +75,7 @@ export default function RecordRail(props: RecordRailProps): ReactElement {
 }
 
 function RecordRailOfRecord(props: RecordRailProps): ReactElement {
-    const { form: configuration, contentId, entity, target, itemActions } = props;
+    const { form: configuration, contentId, entity, target, itemActions, readOnly } = props;
     const t = useT();
     const actionRef = useRef<FormActionRef>(null);
     const [saveStatus, setSaveStatus] = useState<"unsaved" | "saving" | "saved">("saved");
@@ -93,6 +98,8 @@ function RecordRailOfRecord(props: RecordRailProps): ReactElement {
     // section with the save status above it and the record's actions as a menu beside its title.
     const targets = useMemo<PageAreaTargets>(() => ({
         sidebarRail: target,
+        // a read-only rail turns off every control in the rail, like a record that may not be updated
+        disabled: readOnly,
         railPage: {
             storageKey: railKey,
             title: t("Edit"),
@@ -107,7 +114,7 @@ function RecordRailOfRecord(props: RecordRailProps): ReactElement {
                 ? <ViewKanbanItemActions actions={itemActions} item={loadedValues} size="small" />
                 : undefined,
         },
-    }), [target, railKey, t, saveStatus, loadedValues, itemActions]);
+    }), [target, railKey, t, saveStatus, loadedValues, itemActions, readOnly]);
 
     /** The rail with the section "Edit" alone, for the time there is no form to render it. */
     const railWith = (content: ReactNode) => <SidebarRailFrame
@@ -158,6 +165,7 @@ function RecordRailOfRecord(props: RecordRailProps): ReactElement {
                     actionRef={actionRef}
                     values={loadedValues}
                     onChange={() => {
+                        if (readOnly) return;
                         setSaveStatus("unsaved");
                         if (changeTimeout.current) clearTimeout(changeTimeout.current);
                         changeTimeout.current = setTimeout(() => {
@@ -165,6 +173,7 @@ function RecordRailOfRecord(props: RecordRailProps): ReactElement {
                         }, 1200);
                     }}
                     onSubmit={async (values, dispatch) => {
+                        if (readOnly) return;
                         const valuesToSend = changedValues(values, startValues.current);
                         if (Object.keys(valuesToSend).length === 0) {
                             setSaveStatus("saved");

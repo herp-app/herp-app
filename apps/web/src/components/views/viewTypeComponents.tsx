@@ -14,7 +14,7 @@ import ViewCalendar from "./calendar/ViewCalendar";
  * A new view type adds its component here and its entry in viewTypeBehaviors.ts.
  * The map is read inside a function and not when this file loads. The view components import
  * each other in a circle (a view shows a display, a display can show a view). At load time a
- * component may not be there yet.
+ * component may not be there yet. A view in the designer preview gets `readOnly`.
  */
 
 export type ViewComponentProps = {
@@ -23,6 +23,11 @@ export type ViewComponentProps = {
     columnComponents?: ViewColumnComponent[];
     /** Slot overrides of a card list view that come from code, e.g. a live status probe. */
     slotComponents?: CardSlotComponents;
+    /**
+     * Shows the records without changing them: no drag, no resize, no create. The item actions
+     * stay. The preview of the view designer sets it (decision 23), the calendar and the planner read it.
+     */
+    readOnly?: boolean;
 } & IViewProps;
 
 /** Returns the component that renders a view of the given view type. */
