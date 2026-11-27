@@ -1,5 +1,6 @@
-import type { IField, ISchema } from "herp-types";
+import type { ISchema } from "herp-types";
 import { PLANNER_MAX_WEEKS } from "herp-types";
+import { editorFieldBuilders, entityFieldFilter, VIEW_ENTITY_FILTER, WEEKDAY_ITEMS } from "./viewEditorSchema";
 
 /**
  * @file The hard coded form schema of the planner editor in the view designer. The form edits
@@ -9,11 +10,11 @@ import { PLANNER_MAX_WEEKS } from "herp-types";
  * the entity hid to its fields (E23 D2). The card display and the edit form are filtered by the
  * entity (D3). The limit filter is built against
  * the limit entity next to it, like a timeline source. The schema does not change with the entity,
- * so the form never seeds again when the entity loads.
+ * so the form never seeds again when the entity loads. The builders and filters it shares with the
+ * calendar editor are in viewEditorSchema.ts.
  */
 
-/** The bundle of the fields of this schema. These fields are never saved. */
-const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+const { field, fieldReference } = editorFieldBuilders("plannerSettings");
 
 /** The field types the planner can use for its day. */
 export const PLANNER_DATE_FIELD_TYPES = ["dateOnly", "date"];
@@ -22,59 +23,6 @@ export const PLANNER_GROUP_FIELD_TYPES = ["string", "enumeration", "reference"];
 
 /** The value of the sort direction of the backlog. */
 export type PlannerSortDirection = "asc" | "desc";
-
-/**
- * A field of this schema. The `_hid` is a fixed name and not a real hid. The form keeps the state of
- * a field under it, so it must never change.
- */
-function field(path: string, name: string, fieldType: string, label: string, extra: Record<string, unknown> = {}): IField {
-    return {
-        _hid: `plannerSettings.${path}`,
-        type: "field",
-        bundle: BUNDLE,
-        fieldType,
-        name,
-        label,
-        optional: true,
-        ...extra,
-    } as unknown as IField;
-}
-
-/**
- * The expression that gives the hids of the fields of an entity in the form values.
- * `entityPath` is the path to the entity hid, absolute like "/entity" or relative to the reference
- * field like "./../entity". While the entity is not known, the placeholder stops the option list.
- */
-export function entityFieldHidsExpression(entityPath: string): string {
-    const path = `${entityPath}/fields`;
-    return `{{context(formValues:${path};defaultValue:Could not resolve formValues:${path} ;hids)}}`;
-}
-
-/** The filter of a reference to the fields of an entity, by their field types. */
-export function entityFieldFilter(entityPath: string, fieldTypes: string[], extra: Record<string, unknown> = {}): string {
-    return JSON.stringify({
-        _hid: "",
-        fields: {
-            _hid: { $in: entityFieldHidsExpression(entityPath) },
-            fieldType: { $in: fieldTypes },
-            ...extra,
-        },
-    });
-}
-
-/** The filter of a reference to a display or a form of the view entity. */
-export const VIEW_ENTITY_FILTER = JSON.stringify({
-    _hid: "",
-    fields: { entity: { $eq: "{{context(formValues:/entity)}}" } },
-});
-
-/**
- * A reference to a field of an entity. `referenceType` names the list the options come from.
- * The picked hid keeps its own type, for example Field__date, because the mapping copies it as it is.
- */
-function fieldReference(path: string, name: string, label: string, referenceType: string, filter: string, extra: Record<string, unknown> = {}): IField {
-    return field(path, name, "reference", label, { reference: { type: referenceType, filter }, ...extra });
-}
 
 /** The fields of a limit that comes from records of another entity. */
 const fromEntityFields: ISchema = {
@@ -116,17 +64,6 @@ const limitField = field("capacities.limit", "limit", "block", "Limit", {
         }),
     },
 });
-
-/** The days of the week by their ISO number, 1 is Monday. */
-const WEEKDAYS: Record<string, string> = {
-    1: "Monday",
-    2: "Tuesday",
-    3: "Wednesday",
-    4: "Thursday",
-    5: "Friday",
-    6: "Saturday",
-    7: "Sunday",
-};
 
 const SORT_DIRECTIONS: Record<PlannerSortDirection, string> = {
     asc: "Ascending",
@@ -194,7 +131,7 @@ export const PLANNER_FORM_SCHEMA: ISchema = {
             hideWeekends: field("range.hideWeekends", "hideWeekends", "boolean", "Hide weekends"),
             firstDayOfWeek: field("range.firstDayOfWeek", "firstDayOfWeek", "enumeration", "First day of the week", {
                 description: "Monday when empty",
-                items: WEEKDAYS,
+                items: WEEKDAY_ITEMS,
             }),
         },
     }),

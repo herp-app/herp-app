@@ -1,7 +1,7 @@
 import type { IEntity, IValues } from "herp-types";
 import isEqual from "lodash/isEqual";
-import { getHid } from "../../../../../utils/helper";
 import type { PlannerSortDirection } from "./plannerFormSchema";
+import { asPlain, finiteNumberOf, hidOf, weekdayToForm, withoutEmpty, type Plain } from "./viewEditorValues";
 
 /**
  * @file The mapping between viewType.planner and the values of the planner editor form
@@ -10,27 +10,12 @@ import type { PlannerSortDirection } from "./plannerFormSchema";
  * round trip without a change gives no change. The backlog sort is a JSON sort in the
  * configuration and a field with a direction in the form. The api update keeps a key that is left
  * out and pairs capacities by their index. So an emptied key below the top level is written as
- * null, and a changed capacity list is written with every key of every capacity.
+ * null, and a changed capacity list is written with every key of every capacity. The small helpers
+ * it shares with the calendar editor are in viewEditorValues.ts.
  */
 
 /** The keys of the planner that hold one reference. */
 const REFERENCE_KEYS = ["dateField", "rankField", "pinField", "groupField", "cardDisplay", "editForm"] as const;
-
-type Plain = Record<string, unknown>;
-
-function asPlain(value: unknown): Plain | undefined {
-    return value && typeof value === "object" && !Array.isArray(value) ? value as Plain : undefined;
-}
-
-/** The hid of a reference, or undefined for an empty one. */
-function hidOf(value: unknown): string | undefined {
-    return getHid(value) || undefined;
-}
-
-/** A copy without the keys that have no value. */
-function withoutEmpty(record: Plain): Plain {
-    return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined));
-}
 
 /** The limit of a capacity with hids, or undefined when it has no kind. */
 function limitToForm(limit: unknown): Plain | undefined {
@@ -99,12 +84,11 @@ function capacityToSave(capacity: Plain): Plain {
 /** The days of the planner as the form shows them. The weekend switch is always on or off. */
 function rangeToForm(range: unknown): Plain {
     const record = asPlain(range) ?? {};
-    const weeks = typeof record.weeks === "number" && Number.isFinite(record.weeks) ? record.weeks : undefined;
-    const day = Number(record.firstDayOfWeek);
-    const firstDayOfWeek = record.firstDayOfWeek !== undefined && record.firstDayOfWeek !== null && Number.isInteger(day) && day >= 1 && day <= 7
-        ? String(day)
-        : undefined;
-    return withoutEmpty({ weeks, hideWeekends: record.hideWeekends === true, firstDayOfWeek });
+    return withoutEmpty({
+        weeks: finiteNumberOf(record.weeks),
+        hideWeekends: record.hideWeekends === true,
+        firstDayOfWeek: weekdayToForm(record.firstDayOfWeek),
+    });
 }
 
 /** The key of a field of the entity, found by the hid of the field. */

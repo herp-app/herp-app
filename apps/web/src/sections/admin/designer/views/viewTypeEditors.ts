@@ -7,12 +7,15 @@ import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
 import { CardListSidebar } from './viewSidebar/CardListSidebar';
 import { ListDetailSidebar } from './viewSidebar/ListDetailSidebar';
 import { PlannerSidebar } from './viewSidebar/PlannerSidebar';
+import { CalendarSidebar } from './viewSidebar/CalendarSidebar';
 import { seedKanban } from './viewTypes/kanbanSeed';
 
 /**
  * @file The editing part of the view type registry. Every view type has one entry here with
  * its start shape and its editors in the sidebar. The texts, the picture and the references of a
  * view type are in viewTypeDesigner.ts. That file must stay free of the editors, so they are here.
+ * The planner and the calendar have one form each (viewSidebar/PlannerSidebar.tsx and
+ * viewSidebar/CalendarSidebar.tsx).
  */
 
 /** What a view type gets to build its start shape. */
@@ -90,7 +93,6 @@ export const VIEW_TYPE_EDITORS: { [K in ViewTypeKey]: IViewTypeEditor<K> } = {
         // No fields of its own. The time, the display and the rest are picked in the sidebar.
         // The time block is still empty, the calendar shows a hint until it is set.
         seed: () => ({ viewType: { calendar: { settings: {} } as unknown as IViewCalendar } }),
-        // The calendar editor comes with stage F4.
-        sidebar: [],
+        sidebar: [{ label: 'Calendar', Editor: CalendarSidebar }],
     },
 };

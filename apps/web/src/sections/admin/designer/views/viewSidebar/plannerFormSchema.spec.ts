@@ -2,7 +2,8 @@ import type { IDataContextState, IField, ISchema, IValues } from "herp-types";
 import { PLANNER_MAX_WEEKS } from "herp-types";
 import { describe, expect, it } from "vitest";
 import { resolveContextDetailed } from "../../../../../app/dataContext/useDataContextResolver";
-import { PLANNER_FORM_SCHEMA, VIEW_ENTITY_FILTER } from "./plannerFormSchema";
+import { PLANNER_FORM_SCHEMA } from "./plannerFormSchema";
+import { VIEW_ENTITY_FILTER } from "./viewEditorSchema";
 
 /**
  * @file Tests of the hard coded schema of the planner editor. Every field picker filters the fields

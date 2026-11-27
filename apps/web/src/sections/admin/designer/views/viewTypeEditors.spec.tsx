@@ -7,7 +7,8 @@ import { VIEW_TYPE_EDITORS } from "./viewTypeEditors";
 /**
  * @file Tests of the editing part of the view type registry. Every view type of herp-types has an
  * entry with a start shape and with its sidebar editors. The start shape of the kanban needs
- * the save store, the test of the view designer covers it. The planner starts without fields.
+ * the save store, the test of the view designer covers it. The planner and the calendar start
+ * without fields, each has one editor in the sidebar.
  */
 
 // The editors are not rendered here. The stand-ins keep the test free of their imports.
@@ -17,6 +18,7 @@ vi.mock("./viewSidebar/KanbanBindingsEditor", () => ({ KanbanBindingsEditor: () 
 vi.mock("./viewSidebar/CardListSidebar", () => ({ CardListSidebar: () => null }));
 vi.mock("./viewSidebar/ListDetailSidebar", () => ({ ListDetailSidebar: () => null }));
 vi.mock("./viewSidebar/PlannerSidebar", () => ({ PlannerSidebar: () => null }));
+vi.mock("./viewSidebar/CalendarSidebar", () => ({ CalendarSidebar: () => null }));
 
 const ENTITY: IEntity = {
     _hid: "Entity.6130d1c90fe8d5d65f214e03",
@@ -52,8 +54,7 @@ describe("VIEW_TYPE_EDITORS", () => {
             ["cardList", ["Card & columns"]],
             ["listDetail", ["List & detail"]],
             ["planner", ["Planner"]],
-            // the calendar editor comes with stage F4
-            ["calendar", []],
+            ["calendar", ["Calendar"]],
         ]);
         for (const key of VIEW_TYPE_KEYS) {
             for (const section of VIEW_TYPE_EDITORS[key].sidebar) expect(typeof section.Editor).toBe("function");
