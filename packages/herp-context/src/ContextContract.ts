@@ -6,6 +6,13 @@
  * may I offer") and the runtime / backend resolver (the VALUE side — "what fills
  * the key"). Tying both into one declaration is what keeps the picker and the
  * runtime from drifting.
+ *
+ * A contract can also name **fallback keys** (`fallbackKeys`): a context alias. A data-context
+ * scope that does not publish the key itself serves the first fallback key it publishes under the
+ * key too. Example: `contentValues` falls back to `formValues`, so inside a form a pill of the
+ * record (`contentValues:/article/code`) shows the live form values, the same data a display shows.
+ * The alias works per scope and only when the data is read (see `withContextAliases`), so an inner
+ * scope still wins and the alias never reaches a synced document.
  */
 
 /** WHERE a contract is live. */
@@ -50,4 +57,7 @@ export interface ContextContract {
     synced: boolean;
     /** Human-readable description for tooling. */
     description?: string;
+    /** Context alias: keys whose entry a scope serves under this key when it does not publish
+     *  this key itself. The first published one wins. Read-only, never written into a scope. */
+    fallbackKeys?: string[];
 }
