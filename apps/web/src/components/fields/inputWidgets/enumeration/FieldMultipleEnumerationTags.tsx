@@ -13,6 +13,7 @@ import { enumerationItemColor } from '../../displayWidgets/enumeration/Enumerati
 import { getHid } from '../../../../utils/helper';
 import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Tags input widget of a multiple field of enumeration values, on herp-ui's Autocomplete: the
@@ -20,6 +21,7 @@ import styles from '../inputSpacing.module.css';
  * from the field's items, the widget holds none), the list offers each value as such a chip. Adding
  * and removing go through the form's multiple-value actions, one value at a time. Honours the label
  * placement like FieldStringDefault and leaves the field description out in a `strip` wrapper.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 type Option = {
@@ -45,6 +47,7 @@ const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
 function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<string>, IFieldMultiple, IFieldWidget<IFieldEnumerationTagsWidgetConfiguration>>) {
     const t = useT();
     const { value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, widget, overrides, formConfiguration } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : value, [value]);
     const path = props.path ? props.path : [];
     const formActions = useFormActions();
@@ -113,9 +116,9 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
             renderChipIcon={iconOf}
             renderOption={(option) => <Chip label={textOf(option)} color={colorOf(option)} icon={iconOf(option)} variant={colorOf(option) ? "filled" : "outlined"} />}
             getRemoveLabel={(text) => t("Remove $value", { "$value": text })}
-            startAdornment={field.options?.prefix}
+            startAdornment={prefix}
             endAdornment={<>
-                {field.options?.suffix}
+                {suffix}
                 <FieldFocusingUsers focusing={focusingUsers} />
             </>}
             onBlur={() => { onBlur([...fieldValue]); }}

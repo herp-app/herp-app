@@ -33,6 +33,10 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from '
  * widget gets the per-field scope `FieldDisplay` gives it at runtime. Outside a designer canvas
  * nothing is proposed, so the preview looks as before.
  *
+ * The input form publishes nothing into the data context (`publishContext={false}`): it is designer
+ * scaffolding, not a record. Published, its one-field schema would replace the record schema of
+ * the designer scope it sits in (e.g. the `formValues` the prefix/suffix pill picker offers).
+ *
  * Pair with `<PreviewSlot>` when the consumer expects to switch the chosen
  * widget on the same field — see `PreviewSlot` for the unmount/remount race
  * mitigation.
@@ -144,6 +148,8 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
             configuration={{ mode: FormValidationModes.create }}
             resetSignal={resetSignal}
             actionRef={actionRef}
+            // A preview is no record: it must not replace the designer's `formValues`.
+            publishContext={false}
         />
     );
 }

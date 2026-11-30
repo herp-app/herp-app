@@ -7,6 +7,12 @@ import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { applyBlockVariantInputWidgets } from './blockVariantOverrides';
+import useFieldAffixes from '../../useFieldAffixes';
+
+/**
+ * @file Default input widget of a block field: a select of the block variant and the fields of the
+ * chosen variant. The prefix and suffix may hold context pills: useFieldAffixes resolves them.
+ */
 
 interface IFieldBlockDefaultConfiguration extends IValues {
     /** Per-variant input-widget override. See `blockVariantOverrides.ts`. */
@@ -21,15 +27,16 @@ export default function FieldBlockDefault (props: Props) {
         () => applyBlockVariantInputWidgets(field.fields, widget?.configuration?.variants),
         [field.fields, widget?.configuration?.variants],
     );
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
     const overrideProps = getOverrides("TextField", overrides, path);
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const changeSelectedBlock = (event: SelectChangeEvent) => {

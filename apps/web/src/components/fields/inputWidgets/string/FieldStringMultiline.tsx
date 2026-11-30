@@ -10,6 +10,7 @@ import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Multiline input widget of a string field on herp-ui's TextField (`multiline`): the label
@@ -17,6 +18,7 @@ import styles from '../inputSpacing.module.css';
  * `minRows` visible lines (default 3). It grows with its text up to `maxRows` (no limit without
  * it), as it did on MUI. With `autoResize` switched off in the widget configuration it keeps its
  * height and grows only by dragging its corner.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 interface IFieldStringMultilineConfiguration extends IValues {
@@ -41,6 +43,7 @@ const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
 function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMultilineConfiguration>>) {
     const t = useT();
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, widget, overrides, formConfiguration } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
@@ -78,9 +81,9 @@ function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldStrin
             onValueChange={(next) => { onChange(next !== "" ? next : null, path); }}
             onBlur={(e: React.FocusEvent<HTMLInputElement>) => { onBlur(e.target.value); }}
             onFocus={onFocus}
-            startAdornment={field.options?.prefix}
+            startAdornment={prefix}
             endAdornment={<React.Fragment>
-                {field.options?.suffix}
+                {suffix}
                 <FieldFocusingUsers focusing={focusingUsers} />
             </React.Fragment>}
             {...textFieldOverrides.props}

@@ -1,6 +1,6 @@
 import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
 import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { getContract } from 'herp-context';
+import { getContract, withContextAliases } from 'herp-context';
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import isEqual from 'lodash/isEqual';
 import { userAtom } from '../../components/user/UserContext';
@@ -12,6 +12,9 @@ import { useSharedDocument } from '../../utils/useSharedDocument';
  * document over `/context/<name>`; every other provider stays local and opens no socket. Keys
  * whose contract is `synced: false` (e.g. `currentUser`, `currentTenant`) are client-owned: they
  * never reach the shared document and survive every document the server sends.
+ * Every reader of the chain sees a scope with its context aliases (`withContextAliases`, e.g.
+ * `contentValues` served from `formValues` in a form scope). The alias is only read, it is never
+ * written into a scope, so it never syncs.
  */
 
 // ===== Types =====
@@ -150,6 +153,28 @@ const setInstanceHidInternalAtom = atom(null, (get, set, p: { instanceId: string
     });
 });
 
+// ===== Reading the chain =====
+
+type InstanceData = IDataContextInstance['data'];
+
+/** The data of one scope as every reader sees it: with its context aliases (see
+ *  `ContextContract.fallbackKeys`). Only a read, the scope itself never holds the alias. */
+function readableData<D>(instance: { data: Record<string, D> } | undefined): Record<string, D> | undefined {
+    return instance ? withContextAliases(instance.data) : undefined;
+}
+
+/** Merges the data of the scopes of `chain` (innermost first) from the outermost to the
+ *  innermost, so an inner key wins over the same key of a parent. Each scope brings its context
+ *  aliases, so an inner scope also wins over an alias of a parent. */
+function mergeChainData(chain: string[], instances: Record<string, IDataContextInstance | undefined>): InstanceData {
+    let data: InstanceData = {};
+    for (let i = chain.length - 1; i >= 0; i--) {
+        const own = readableData(instances[chain[i]]);
+        if (own) data = { ...data, ...own };
+    }
+    return data;
+}
+
 // ===== Read hooks =====
 
 /** Returns the ID of the innermost DataContext instance in the chain. */
@@ -166,9 +191,9 @@ const useDataContextById = <T extends IValues>(id: string): T | undefined => {
     const valueAtom = useMemo(() => atom((get): T | undefined => {
         const instances = get(dataContextInstancesAtom);
         for (const instanceId of chain) {
-            const instance = instances[instanceId];
-            if (instance?.data[id]) {
-                return instance.data[id].values as T;
+            const data = readableData(instances[instanceId]);
+            if (data?.[id]) {
+                return data[id].values as T;
             }
         }
         return undefined;
@@ -184,8 +209,8 @@ const useOwnDataContextById = <T extends IValues>(id: string): T | undefined => 
     const instanceId = useActiveInstanceId();
     const valueAtom = useMemo(() => atom((get): T | undefined => {
         if (!instanceId) return undefined;
-        const instance = get(dataContextInstancesAtom)[instanceId];
-        return instance?.data[id]?.values as T | undefined;
+        const data = readableData(get(dataContextInstancesAtom)[instanceId]);
+        return data?.[id]?.values as T | undefined;
     }), [instanceId, id]);
     return useAtomValue(valueAtom);
 };
@@ -196,9 +221,9 @@ const useDataContextSchemaById = (id: string): ISchema | undefined => {
     const schemaAtom = useMemo(() => atom((get): ISchema | undefined => {
         const instances = get(dataContextInstancesAtom);
         for (const instanceId of chain) {
-            const instance = instances[instanceId];
-            if (instance?.data[id]?.schema) {
-                return instance.data[id].schema;
+            const data = readableData(instances[instanceId]);
+            if (data?.[id]?.schema) {
+                return data[id].schema;
             }
         }
         return undefined;
@@ -221,18 +246,18 @@ const useDataContext = (): IDataContextState => {
 /** Merge every instance's `data` along the chain (outermost → innermost, so an
  *  inner key wins over the same key in a parent). Lets consumers see keys from
  *  parent scopes — e.g. a global `currentUser` published at the root stays
- *  visible inside a nested form/display/designer scope. */
+ *  visible inside a nested form/display/designer scope. Each scope brings its
+ *  context aliases (see mergeChainData). */
 const useMergedDataContext = (): IDataContextState => {
     const chain = useContext(DataContextChainContext);
     const stateAtom = useMemo(() => atom((get): IDataContextState => {
         const instances = get(dataContextInstancesAtom);
-        let data: IDataContextInstance['data'] = {};
+        const data = mergeChainData(chain, instances);
         let _hid = ''; let owner = {} as IUser; let root = false;
-        // Walk outermost → innermost; later (inner) spreads override earlier.
+        // The innermost existing instance names the merged state.
         for (let i = chain.length - 1; i >= 0; i--) {
             const inst = instances[chain[i]];
             if (!inst) continue;
-            data = { ...data, ...inst.data };
             _hid = inst._hid; owner = inst.owner; root = inst.root;
         }
         return { _hid, owner, root, data };
@@ -491,6 +516,8 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
 }
 
 export {
+    mergeChainData,
+    readableData,
     useDataContext,
     useMergedDataContext,
     useDataContextHid,

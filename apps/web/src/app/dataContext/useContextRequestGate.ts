@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "jotai";
 import { useSystemLogMessage } from "../../components/systemLogMessages/SystemLogMessagesContext";
 import { clientMessage } from "../../components/systemLogMessages/utils";
-import { DataContextChainContext, dataContextInstancesAtom } from "./DataContext";
+import { DataContextChainContext, dataContextInstancesAtom, readableData } from "./DataContext";
 import { describeUnresolved, type IUnresolvedContextExpression } from "./unresolvedContext";
 
 /**
@@ -10,7 +10,7 @@ import { describeUnresolved, type IUnresolvedContextExpression } from "./unresol
  * expression has no value, "stalled" once the wait outlasts a short grace period. A stall whose
  * context key no data context in reach publishes (a placeholder pill's or an `error:` pill's) is a
  * configuration mistake and gets one client-side system log entry; a published key without a
- * value here is an expected state.
+ * value here is an expected state. A key served by a context alias counts as published.
  */
 
 /** How long a request waits for a context value before the wait counts as stalled. Publishers
@@ -48,7 +48,8 @@ function unpublishedOf(
     chain: string[],
     instances: Record<string, { data: Record<string, unknown> } | undefined>,
 ): string[] {
-    const published = (key: string) => chain.some((id) => !!instances[id] && key in instances[id].data);
+    // A key served by a context alias (contentValues in a form) counts as published.
+    const published = (key: string) => chain.some((id) => key in (readableData(instances[id]) ?? {}));
     return describeUnresolved((unresolved ?? []).filter((entry) => !published(entry.contextKey)));
 }
 

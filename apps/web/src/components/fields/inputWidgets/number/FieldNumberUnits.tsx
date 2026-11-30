@@ -11,9 +11,11 @@ import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { evaluateNumberExpression } from './numberExpression';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { getHid } from '../../../../utils/helper';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Input widget of a number field with a unit selector; arithmetic input is resolved on commit.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 export type Unit = {
@@ -149,10 +151,11 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
         }
     }
 
+    const { prefix } = useFieldAffixes(field);
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
     if (widget?.configuration?.default) {

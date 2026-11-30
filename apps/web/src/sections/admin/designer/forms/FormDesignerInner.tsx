@@ -40,7 +40,8 @@ import { HostContextPublisher } from '../../../../app/dataContext/HostContextPub
 import { FieldPresentationProvider, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
- * @file The form designer's inner shell: loads the form, seeds its placements (with their stable
+ * @file The form designer's inner shell (LayoutEntityProvider also gives the live entity fields,
+ * the record the pills of a prefix or suffix offer): loads the form, seeds its placements (with their stable
  * id and every per-placement override), wires the palette-drop handler (a new placement gets its
  * stable id there) and mounts the layout designer with the
  * form editor. Form-level metadata edits (incl. the presentation defaults) are held here and
@@ -455,7 +456,7 @@ export function FormDesignerInner({
         <DataContextProvider contextName="formDesignerScope">
         <FormDesignerScopePublisher entityFields={liveEntityFields} />
         <HostContextPublisher contextSchema={editedForm.contextSchema} />
-        <LayoutEntityProvider value={{ entityHid }}>
+        <LayoutEntityProvider value={{ entityHid, fields: liveEntityFields }}>
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}

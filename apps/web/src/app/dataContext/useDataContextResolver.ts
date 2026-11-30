@@ -2,7 +2,7 @@ import type { FieldPath, IDataContextState, IValues } from "herp-types";
 import { compact, isEqual } from "lodash";
 import { useContext, useEffect, useMemo, useRef } from "react";
 import { isOfType } from "../../utils/helper";
-import { DataContextChainContext, dataContextInstancesAtom, useDataContext } from "./DataContext";
+import { DataContextChainContext, dataContextInstancesAtom, mergeChainData, useDataContext } from "./DataContext";
 import Path from "path-browserify";
 import { parse, resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
@@ -22,6 +22,8 @@ import useReferenceLoader from "./useReferenceLoader";
  * A path that follows a hid reads the record from the reference cache, and the hook loads the
  * records it misses (useReferenceLoader), so such an expression waits and then resolves. The hook
  * also keeps watching the records it read, so a save or a refetch of one reaches the expression.
+ * The chain is merged with the context aliases of each scope (mergeChainData), so in a form
+ * `contentValues` resolves to the live form values.
  */
 
 export interface IResolveContextResult {
@@ -238,15 +240,9 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
                 // wins) so a single template can reference keys from different
                 // scopes — e.g. `currentUser` (root) alongside `contentId` /
                 // `contentValues` (an inner form/display scope).
-                let data: IDataContextState["data"] = {};
-                let hasInstance = false;
-                for (let i = chain.length - 1; i >= 0; i--) {
-                    const instance = instances[chain[i]];
-                    if (!instance) continue;
-                    hasInstance = true;
-                    data = { ...data, ...instance.data };
-                }
-                if (!hasInstance) return { resolved: undefined, error: undefined };
+                // Each scope brings its context aliases (e.g. `contentValues` in a form scope).
+                if (!chain.some((id) => instances[id])) return { resolved: undefined, error: undefined };
+                let data: IDataContextState["data"] = mergeChainData(chain, instances);
                 // The loaded records of the reference cache, for paths that follow a hid.
                 data = withReferenceCache(data, references);
                 const merged: IDataContextState = { _hid: "", owner: {} as IDataContextState["owner"], root: false, data };

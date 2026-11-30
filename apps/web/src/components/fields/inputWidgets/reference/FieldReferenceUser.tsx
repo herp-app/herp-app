@@ -18,6 +18,7 @@ import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
 import { showOnlyHumanUsersAtom } from '../../../../app/AppContext';
 import { isHumanUser, isUserOfTypes } from '../../../../utils/userTypes';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Input widget of a user reference (single or multiple): a user picker with avatars, on
@@ -25,6 +26,7 @@ import { isHumanUser, isUserOfTypes } from '../../../../utils/userTypes';
  * one chips with avatars; "Assign me" adds the current user, a small person icon button in the box so
  * the chosen name keeps the room in a narrow column (designer, 2026-11-20). Honours the label placement like
  * FieldStringDefault and leaves the field description out in a `strip` wrapper.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -59,6 +61,7 @@ type UserReferenceProps = (FieldSingle | FieldMultiple) & { userTypes?: Readonly
 function FieldReferenceUser(props: UserReferenceProps) {
     const t = useT();
     const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, userTypes } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     const isMultiple = props.field.fieldType === "multiple";
     const disabled = isFieldInputDisabled(field, formConfiguration);
     const [fieldValue, setFieldValue] = React.useState<Array<IUser>>([]);
@@ -185,7 +188,7 @@ function FieldReferenceUser(props: UserReferenceProps) {
             <span>{user.realName}</span>
         </Stack>,
         endAdornment: <>
-            {field.options?.suffix}
+            {suffix}
             <FieldFocusingUsers focusing={focusingUsers} />
             {canAssignMe && <Tooltip title={t("Assign Me")}>
                 <IconButton size="small" aria-label={t("Assign Me")} onClick={assignMe}>
@@ -207,7 +210,7 @@ function FieldReferenceUser(props: UserReferenceProps) {
                 multiple
                 value={fieldValue}
                 onChange={onChangeHandler}
-                startAdornment={field.options?.prefix}
+                startAdornment={prefix}
                 renderChipIcon={(user) => <UserChipAvatar user={user} />}
                 getRemoveLabel={(name) => t("Remove $value", { "$value": name })}
                 disableClearable
@@ -216,7 +219,7 @@ function FieldReferenceUser(props: UserReferenceProps) {
                 {...shared}
                 value={fieldValue[0] ?? null}
                 onChange={(user) => onChangeHandler(user ? [user] : [])}
-                startAdornment={fieldValue[0] ? <UserChipAvatar user={fieldValue[0]} /> : field.options?.prefix}
+                startAdornment={fieldValue[0] ? <UserChipAvatar user={fieldValue[0]} /> : prefix}
             />}
     </FieldEditedUsersDefaultWrapper>
 }

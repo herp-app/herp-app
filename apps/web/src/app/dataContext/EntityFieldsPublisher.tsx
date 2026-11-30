@@ -1,4 +1,5 @@
 import type { IEntity, ISchema } from "herp-types";
+import type { ContextContract } from "herp-context";
 import { referencedContent } from "herp-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -11,15 +12,17 @@ import { expandReferenceSchema, REFERENCE_EXPAND_DEPTH } from "../../utils/expan
  * The reference display widgets and the calendar title resolve such a template against the record
  * under that key. Reference fields are expanded a few levels deep, so the picker also offers chained
  * paths (`/customer/name`), like the widget config does. Used by the entity form (the default
- * reference label) and the calendar editor of the view designer (the title).
+ * reference label) and the calendar editor of the view designer (the title). A caller may publish
+ * the fields under another key (`contract`): the field settings publish the record of the designer
+ * as formValues or contentValues, for the pills of a prefix or suffix.
  */
 
-export function EntityFieldsPublisher({ fields }: { fields?: ISchema }) {
+export function EntityFieldsPublisher({ fields, contract = referencedContent }: { fields?: ISchema; contract?: ContextContract }) {
     // `setContext`, not `setSchema`: the latter only patches a key that already
     // exists in the instance, so a schema-only publish would silently do
     // nothing. There is no example document here — the picker offers the paths
     // from the schema alone.
-    const { setContext } = usePublishContext(referencedContent);
+    const { setContext } = usePublishContext(contract);
     const queryClient = useQueryClient();
 
     useEffect(() => {

@@ -9,6 +9,7 @@ import { getHid } from '../../../../utils/helper';
 import { useDatePickerLocale } from '../../../../utils/dateFormats';
 import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file The herp-ui DatePicker as the date and date-only fields use it, built like
@@ -18,6 +19,7 @@ import styles from '../inputSpacing.module.css';
  * picker reports only complete dates, so the widgets need no mask checks. The segment order follows
  * the translated `dateInputFormat` (useDatePickerLocale). With `time` it is the herp-ui
  * DateTimePicker instead, and the value is a local date time ("2024-03-07T14:30", no zone).
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 const marginClassName: Record<FieldInputMargin, string | undefined> = {
@@ -60,6 +62,7 @@ export default function DateFieldInput(props: Props) {
     const t = useT();
     const locale = useDatePickerLocale();
     const { field, value, onValueChange, onFocus, onBlur, error, errorShow, disabled, focusingUsers, overrides, path, time } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
     const { externalLabel, compact } = useFieldPresentation();
 
@@ -85,9 +88,9 @@ export default function DateFieldInput(props: Props) {
         onBlur,
         locale,
         chooseYearLabel: t("Choose year"),
-        startAdornment: field.options?.prefix,
+        startAdornment: prefix,
         endAdornment: <>
-            {field.options?.suffix}
+            {suffix}
             <FieldFocusingUsers focusing={focusingUsers} />
         </>,
     };

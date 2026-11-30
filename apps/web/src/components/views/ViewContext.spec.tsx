@@ -261,7 +261,8 @@ describe("ViewProvider context wait", () => {
         const hint = "Pick a product and an order first";
         const view = viewConfig("View.65f000000000000000000018", JSON.stringify({ _hid: "", fields: {
             product: { $eq: `{{context(formValues:/product;error:${hint})}}` },
-            order: { $eq: `{{context(contentValues:/order;error:${hint})}}` },
+            // Not contentValues: in a form that key is served by formValues (the contentValues alias).
+            order: { $eq: `{{context(documentValues:/order;error:${hint})}}` },
         } }));
         const { publish } = renderView(client, view, USER_HID, { _hid: "" });
 
@@ -277,7 +278,7 @@ describe("ViewProvider context wait", () => {
         expect(screen.getByText(hint)).toBeDefined();
         const log = JSON.parse(screen.getByTestId("log").textContent ?? "[]") as Array<{ message: string }>;
         expect(log).toHaveLength(1);
-        expect(log[0].message).toContain("contentValues:/order");
+        expect(log[0].message).toContain("documentValues:/order");
         expect(log[0].message).not.toContain("formValues");
     });
 
