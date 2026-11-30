@@ -1,6 +1,8 @@
 import Field, { type IField } from "./Field.js";
 import SchemaStarter from "../schemas/SchemaStarter.js";
 import { StorageTypes } from "../../adapters/MongoAdapter.js";
+import FieldString from "./fields/FieldString.js";
+import FieldNumber from "./fields/FieldNumber.js";
 
 /**
  * @file Unit tests of the abstract Field base: its shared attributes, refusal of an invalid
@@ -70,5 +72,43 @@ describe("Field Tests", () => {
         }
     });
 
+
+
+    describe("prefix and suffix with context pills", () => {
+        const PILL = "{{context(contentValues:/article/code;defaultValue:)}}";
+        const STORE_CONTEXT = { mode: "store", allowed: ["context"] };
+
+        /** The sub-field definitions of the `options` document of a definition. */
+        const optionFields = (definition: ReturnType<SchemaStarter["getDefinition"]>): Record<string, { expressions?: unknown }> =>
+            (definition.options as unknown as { fields: Record<string, { expressions?: unknown }> }).fields;
+
+        it("carries store-mode context expressions on the prefix and suffix definition", () => {
+            const fields = optionFields(schema.getDefinition());
+            expect(fields.prefix.expressions).toEqual(STORE_CONTEXT);
+            expect(fields.suffix.expressions).toEqual(STORE_CONTEXT);
+        });
+
+        it("keeps the expressions in field types that add their own options", () => {
+            for (const fieldClass of [FieldString, FieldNumber]) {
+                const fields = optionFields(fieldClass.schema.getDefinition());
+                expect(fields.prefix.expressions).toEqual(STORE_CONTEXT);
+                expect(fields.suffix.expressions).toEqual(STORE_CONTEXT);
+            }
+        });
+
+        it("keeps a stored pill when an update of the field config leaves the options out", () => {
+            const stored = { ...fieldConfiguration, _hid: "Field__string.5e464570b8bb5fe826741c97", options: { prefix: PILL, suffix: PILL } };
+            const built = schema.build({ label: "Renamed" } as unknown as Parameters<SchemaStarter["build"]>[0], stored as unknown as Parameters<SchemaStarter["build"]>[1]).values as unknown as IField;
+            expect(built.label).toBe("Renamed");
+            expect(built.options?.prefix).toBe(PILL);
+            expect(built.options?.suffix).toBe(PILL);
+        });
+
+        it("keeps a pill sent in the field config unchanged", () => {
+            const field = new FieldTest({ ...fieldConfiguration, options: { prefix: PILL, suffix: "pcs" } }, schema);
+            expect(field.options.prefix).toBe(PILL);
+            expect(field.options.suffix).toBe("pcs");
+        });
+    });
 
 });

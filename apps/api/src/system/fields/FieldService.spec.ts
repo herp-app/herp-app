@@ -8,6 +8,11 @@ import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import _ from 'lodash';
 
+/**
+ * @file Unit tests of FieldService: loading, creating and updating field configurations. An update
+ * keeps the context pills of a field's prefix and suffix as written.
+ */
+
 // @ts-ignore
 FieldService.getInstance = jest.fn().mockImplementation(() => { return new FieldService(); });
 
@@ -190,6 +195,25 @@ describe("Field App Tests", () => {
         expect(newField).toHaveProperty("_hid");
         expect(fieldService.getFields().data).toHaveLength(2);
         expect(fieldService.getFields().data[1].label).toEqual("BarBar");
+    });
+
+    it("keeps a context pill in prefix and suffix through an update of the field", async () => {
+        const pill = "{{context(contentValues:/article/code;defaultValue:)}}";
+        const fieldService = FieldService.getInstance();
+        await fieldService.init();
+
+        await fieldService.updateField("Field__string.5e464570b8bb5fe826741c97", {
+            ...fields[0],
+            options: { prefix: pill, suffix: "{{context(currentUser:/currentUser;defaultValue:)}}" },
+        });
+        const updated = await fieldService.updateField("Field__string.5e464570b8bb5fe826741c97", {
+            ...fields[0],
+            label: "Foo renamed",
+        });
+
+        expect(updated.label).toBe("Foo renamed");
+        expect(updated.options?.prefix).toBe(pill);
+        expect(updated.options?.suffix).toBe("{{context(currentUser:/currentUser;defaultValue:)}}");
     });
 
     it("should not update a not existing field", async () => {

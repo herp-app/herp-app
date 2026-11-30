@@ -15,7 +15,12 @@ import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemF
  * schema, and the field's path inside its schema. A field also says which validated value counts as
  * no value (`isEmptyValue`), so the required check of a build works for every field type. Its
  * definition keeps all of this, also `expressions`, because a document builds its fields from it.
+ * The `prefix` and `suffix` options are texts with context pills, stored as written.
  */
+
+/** Prefix and suffix of a field keep their context pills as written (`store`): the web resolves
+ *  them against the record where the field is shown. */
+const AFFIX_EXPRESSIONS: IFieldExpressions = { mode: "store", allowed: ["context"] };
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
     bundle: string | Hid<"Bundle">;
@@ -65,9 +70,11 @@ export default abstract class Field extends BaseCollection {
         return this._values;
     }
 
+    // Prefix and suffix are texts that may hold context pills, e.g. the code of a referenced
+    // record. They are stored as written, the web resolves them where the field is shown.
     static schemaOptions: Joi.ObjectSchema = Joi.object().keys({
-        prefix: Joi.string().optional().label("Prefix"),
-        suffix: Joi.string().optional().label("Suffix"),
+        prefix: Joi.string().optional().label("Prefix").meta({ expressions: AFFIX_EXPRESSIONS }),
+        suffix: Joi.string().optional().label("Suffix").meta({ expressions: AFFIX_EXPRESSIONS }),
         disabled: Joi.boolean().optional().label("Disabled"),
     }).optional().label("Options");
 
