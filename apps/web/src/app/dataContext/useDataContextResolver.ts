@@ -21,9 +21,11 @@ import useReferenceLoader from "./useReferenceLoader";
  * pills whose fallback fired, so a caller can tell a context key nobody publishes from an empty one.
  * A path that follows a hid reads the record from the reference cache, and the hook loads the
  * records it misses (useReferenceLoader), so such an expression waits and then resolves. The hook
- * also keeps watching the records it read, so a save or a refetch of one reaches the expression.
+ * also keeps watching the records it read, so a save or a refetch of one reaches the expression,
+ * and names the records it could not load (`failedReferences`).
  * The chain is merged with the context aliases of each scope (mergeChainData), so in a form
- * `contentValues` resolves to the live form values.
+ * `contentValues` resolves to the live form values. The result also names the context keys a pill
+ * reads that no scope publishes yet, so a caller can tell "not there yet" from "empty".
  */
 
 export interface IResolveContextResult {
@@ -43,6 +45,9 @@ export interface IResolveContextResult {
     /** The hids whose cached record a context path read (each once). Absent when there are none.
      *  useDataContextResolver keeps them fresh. */
     followedReferences?: string[];
+    /** The context keys a pill read that no scope publishes (each once), e.g. `formValues` before
+     *  the form published its values. Absent when there are none. */
+    unpublishedKeys?: string[];
 }
 
 /** What resolveContextDetailed throws when an `error:` pill found no value: the pill's message
@@ -53,13 +58,16 @@ export class ContextExpressionError extends Error {
     readonly missingReferences?: string[];
     /** The hids read so far (see IResolveContextResult.followedReferences). */
     readonly followedReferences?: string[];
+    /** The unpublished keys read so far (see IResolveContextResult.unpublishedKeys). */
+    readonly unpublishedKeys?: string[];
 
-    constructor(message: string, expressions: IUnresolvedContextExpression[], missingReferences?: string[], followedReferences?: string[]) {
+    constructor(message: string, expressions: IUnresolvedContextExpression[], missingReferences?: string[], followedReferences?: string[], unpublishedKeys?: string[]) {
         super(message);
         this.name = "ContextExpressionError";
         this.expressions = expressions;
         if (missingReferences && missingReferences.length > 0) this.missingReferences = missingReferences;
         if (followedReferences && followedReferences.length > 0) this.followedReferences = followedReferences;
+        if (unpublishedKeys && unpublishedKeys.length > 0) this.unpublishedKeys = unpublishedKeys;
     }
 }
 
@@ -87,6 +95,8 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
     const missingReferences = new Set<string>();
     // Hids whose cached record a path read.
     const followedReferences = new Set<string>();
+    // Context keys a pill read that no scope publishes.
+    const unpublishedKeys = new Set<string>();
 
     const lookupPath = (contextKey: string, path: string): unknown => {
         // Relative path → resolve against the current field position first.
@@ -115,6 +125,7 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         // untranslated store — same collection as the frontend `t()`/`<T>`.
         onMissingKey: reportMissingTranslationKey,
         resolvePath(contextKey: string, path: string): unknown {
+            if (!(contextKey in context.data)) unpublishedKeys.add(contextKey);
             const found = lookupPath(contextKey, path);
             if (found === undefined || found === null) missedLookups.add(`${contextKey}:${path}`);
             return found;
@@ -152,7 +163,7 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
             } catch (e: unknown) {
                 const fired = errorExpressionsOf(value, missedLookups, path);
                 if (fired.length === 0) throw e;
-                throw new ContextExpressionError(e instanceof Error ? e.message : String(e), fired, [...missingReferences], [...followedReferences]);
+                throw new ContextExpressionError(e instanceof Error ? e.message : String(e), fired, [...missingReferences], [...followedReferences], [...unpublishedKeys]);
             }
             if (result.usedFallback) {
                 usedFallback = true;
@@ -171,6 +182,7 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         resolved, usedFallback, fallbackPaths, unresolved,
         ...(missingReferences.size > 0 ? { missingReferences: [...missingReferences] } : {}),
         ...(followedReferences.size > 0 ? { followedReferences: [...followedReferences] } : {}),
+        ...(unpublishedKeys.size > 0 ? { unpublishedKeys: [...unpublishedKeys] } : {}),
     };
 }
 
@@ -191,6 +203,11 @@ interface IResolverResult<T extends IValues> {
     missingReferences?: string[],
     /** See IResolveContextResult.followedReferences — the hook keeps them fresh itself. */
     followedReferences?: string[],
+    /** See IResolveContextResult.unpublishedKeys — also set with `error`. */
+    unpublishedKeys?: string[],
+    /** The hids of `missingReferences` whose load failed (403, 404, …): they will not come. A
+     *  text stops waiting for them, a request keeps waiting. Absent when there are none. */
+    failedReferences?: string[],
 }
 
 interface IResolveOptions {
@@ -252,6 +269,7 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
                         resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback, fallbackPaths: out.fallbackPaths, unresolved: out.unresolved,
                         ...(out.missingReferences ? { missingReferences: out.missingReferences } : {}),
                         ...(out.followedReferences ? { followedReferences: out.followedReferences } : {}),
+                        ...(out.unpublishedKeys ? { unpublishedKeys: out.unpublishedKeys } : {}),
                     };
                 } catch (e: unknown) {
                     // An `error:` fallback without a message is an error all the same: callers
@@ -260,10 +278,12 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
                     const errorExpressions = e instanceof ContextExpressionError ? e.expressions : undefined;
                     const missingReferences = e instanceof ContextExpressionError ? e.missingReferences : undefined;
                     const followedReferences = e instanceof ContextExpressionError ? e.followedReferences : undefined;
+                    const unpublishedKeys = e instanceof ContextExpressionError ? e.unpublishedKeys : undefined;
                     return {
                         resolved: undefined, error: message || "A context value this expression needs is missing.", errorExpressions,
                         ...(missingReferences ? { missingReferences } : {}),
                         ...(followedReferences ? { followedReferences } : {}),
+                        ...(unpublishedKeys ? { unpublishedKeys } : {}),
                     };
                 }
             },
@@ -277,7 +297,11 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
         () => [...(output.missingReferences ?? []), ...(output.followedReferences ?? [])],
         [output.missingReferences, output.followedReferences],
     );
-    useReferenceLoader(references);
+    const failed = useReferenceLoader(references);
+    const failedReferences = useMemo(
+        () => (output.missingReferences ?? []).filter((hid) => failed.includes(hid)),
+        [output.missingReferences, failed],
+    );
 
     // Fire onChange when resolved actually changes.
     const onChangeRef = useRef(options?.onChange);
@@ -290,7 +314,10 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
         }
     }, [output.resolved]);
 
-    return output;
+    return useMemo(
+        () => (failedReferences.length > 0 ? { ...output, failedReferences } : output),
+        [output, failedReferences],
+    );
 }
 
 // Re-export for callers that still want full context access

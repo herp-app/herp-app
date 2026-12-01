@@ -231,3 +231,32 @@ describe('resolveContextDetailed follows a reference through the reference cache
         throw new Error('expected a ContextExpressionError');
     });
 });
+
+describe('resolveContextDetailed names the context keys no scope publishes', () => {
+    const run = (values: Record<string, unknown>) =>
+        resolveContextDetailed({ _hid: '', ...values } as unknown as IValues, ctx);
+
+    it('names a key that is not in the data context, each once', () => {
+        const out = run({
+            a: '{{context(formValues:/unit;defaultValue:-)}}',
+            b: '{{context(formValues:/name;defaultValue:-)}} {{context(contentValues:/name)}}',
+        });
+        expect(out.unpublishedKeys).toEqual(['formValues']);
+    });
+
+    it('names no key when the key is published but the value is missing', () => {
+        const out = run({ t: '{{context(contentValues:/missing;defaultValue:-)}}' });
+        expect(out.unpublishedKeys).toBeUndefined();
+    });
+
+    it('names the key also when an error pill of it stops the resolving', () => {
+        try {
+            run({ t: '{{context(formValues:/order;error:)}}' });
+        } catch (e: unknown) {
+            if (!(e instanceof ContextExpressionError)) throw e;
+            expect(e.unpublishedKeys).toEqual(['formValues']);
+            return;
+        }
+        throw new Error('expected a ContextExpressionError');
+    });
+});

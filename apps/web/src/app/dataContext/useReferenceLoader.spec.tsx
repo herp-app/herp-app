@@ -14,7 +14,8 @@ import useDataContextResolver from "./useDataContextResolver";
  * follows a hid the cache does not hold loads that record once (for every consumer together),
  * the expression then resolves, and a record that cannot be loaded keeps the expression waiting
  * without asking again. A designer save (invalidation) or a consumer that comes back refreshes a
- * record, and an invalidation also asks again for a failed one.
+ * record, and an invalidation also asks again for a failed one. The resolver names the records
+ * that failed, so a text can stop waiting for them.
  */
 
 const ENTITY = "Entity.6b0530446ace1f78f83d85f6";
@@ -44,6 +45,12 @@ function Probe({ id, template }: { id: string; template: string }) {
     return <span data-testid={id}>{error ? `error: ${error}` : waits ? "waiting" : JSON.stringify(resolved?.t)}</span>;
 }
 
+/** Shows the hids whose record could not be loaded. */
+function FailedProbe({ id, template }: { id: string; template: string }) {
+    const { failedReferences } = useDataContextResolver({ _hid: "", t: template } as unknown as IValues);
+    return <span data-testid={id}>{(failedReferences ?? []).join(",")}</span>;
+}
+
 const invalidateEntities = () => act(async () => {
     await queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey?.[0] ?? "").startsWith("/entities") });
 });
@@ -55,6 +62,8 @@ describe("useDataContextResolver loads the records a path follows", () => {
     let entityFields: Record<string, { _hid: string; fieldType: string }>;
     let goneExists: boolean;
     let entityLabel: string | undefined;
+    // How long the fake api takes to answer a missing record.
+    let missingDelay: number;
 
     beforeEach(() => {
         requests = [];
@@ -62,6 +71,7 @@ describe("useDataContextResolver loads the records a path follows", () => {
         entityFields = { due: { _hid: DUE, fieldType: "dateOnly" }, start: { _hid: START, fieldType: "date" } };
         goneExists = false;
         entityLabel = undefined;
+        missingDelay = 0;
         const adapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
             const url = String(config.url).replace(/^.*?(\/entities\/)/, "$1");
             requests.push(url);
@@ -74,6 +84,7 @@ describe("useDataContextResolver loads the records a path follows", () => {
                 const fields = { due: { _hid: DUE, fieldType: "dateOnly" } };
                 return { data: { _hid: GONE, name: "late", fields }, status: 200, statusText: "OK", headers: {}, config };
             }
+            if (missingDelay > 0) await new Promise((resolve) => setTimeout(resolve, missingDelay));
             throw new AxiosError("Not found", AxiosError.ERR_BAD_REQUEST, config, undefined, {
                 status: 404, statusText: "Not found", data: {}, headers: {}, config,
             });
@@ -137,6 +148,47 @@ describe("useDataContextResolver loads the records a path follows", () => {
         await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
         expect(screen.getByTestId("name").textContent).toBe("waiting");
         expect(requests).toEqual([`/entities/${GONE}`]);
+    });
+
+    it("names a record that cannot be loaded as failed, and no longer after it loads", async () => {
+        render(
+            <Provider store={createStore()}>
+                <DataContextProvider contextName="root">
+                    <PublishForm values={GONE_VALUES} />
+                    <FailedProbe id="failed" template={hidsOf("/entity/fields")} />
+                </DataContextProvider>
+            </Provider>,
+        );
+        await waitFor(() => expect(screen.getByTestId("failed").textContent).toBe(GONE));
+        goneExists = true;
+        await invalidateEntities();
+        await waitFor(() => expect(screen.getByTestId("failed").textContent).toBe(""));
+    });
+
+    it("keeps a failed record failed while an invalidation asks again", async () => {
+        render(
+            <Provider store={createStore()}>
+                <DataContextProvider contextName="root">
+                    <PublishForm values={GONE_VALUES} />
+                    <FailedProbe id="failed" template={hidsOf("/entity/fields")} />
+                </DataContextProvider>
+            </Provider>,
+        );
+        await waitFor(() => expect(screen.getByTestId("failed").textContent).toBe(GONE));
+        missingDelay = 30;
+        const seen: string[] = [];
+        const observer = new MutationObserver(() => seen.push(screen.getByTestId("failed").textContent ?? ""));
+        observer.observe(screen.getByTestId("failed"), { childList: true, characterData: true, subtree: true });
+        // Look while the second request still runs, not only after it.
+        let asking: Promise<void> = Promise.resolve();
+        act(() => { asking = queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey?.[0] ?? "").startsWith("/entities") }); });
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+        seen.push(screen.getByTestId("failed").textContent ?? "");
+        await act(async () => { await asking; await new Promise((resolve) => setTimeout(resolve, 20)); });
+        observer.disconnect();
+        expect(requests.filter((url) => url === `/entities/${GONE}`)).toHaveLength(2);
+        expect(seen).not.toContain("");
+        expect(screen.getByTestId("failed").textContent).toBe(GONE);
     });
 
     it("refreshes a loaded record when a designer save invalidates its endpoint", async () => {
