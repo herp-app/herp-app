@@ -18,7 +18,6 @@ export interface IFieldReferenceBackwards extends IField<IFieldReferenceBackward
         type: string;
         field: string;
         fieldKey: string;
-        labelField?: string;
         /**
          * Order of the looked-up records, like a list sort: field keys of the
          * referencing records to 1 (ascending) or -1 (descending), e.g.

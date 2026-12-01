@@ -3,6 +3,11 @@ import type { IBundle } from "./IBundle.js";
 import type { ISchema } from "./ISchema.js";
 import type { ISchemaSearchConfig } from "./ISearch.js";
 
+/**
+ * @file The entity configuration: its fields, its opt-outs, its default menu and display, the
+ * default reference label that names its records, and its search settings.
+ */
+
 export interface IEntity extends IValues {
     _hid: HerpId;
     type: "entity";
@@ -41,9 +46,9 @@ export interface IEntity extends IValues {
     /** How a document of this entity is labelled wherever it appears as a
      *  reference. A herp-expressions template over the referenced document, e.g.
      *  `{{context(referencedContent:./number)}} — {{context(referencedContent:./name)}}`.
-     *  Every reference to this entity falls back to it when the display widget
-     *  carries no `template` / `labelField` of its own; unset keeps the generic
-     *  title/label/name heuristic. */
+     *  The api resolves it into the `_label` of every record of this entity, which
+     *  every reference widget shows when it has no label override (`template`) of
+     *  its own; unset keeps the generic title/label/name heuristic. */
     defaultReferenceLabel?: string;
     /** Search indexing for this entity's content. `enabled` opts the whole type
      *  in; absent = not indexed. See {@link ISchemaSearchConfig}. */

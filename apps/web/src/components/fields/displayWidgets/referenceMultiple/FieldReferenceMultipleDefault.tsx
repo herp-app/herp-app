@@ -10,8 +10,7 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import { isNotFoundError } from '../../../../utils/useContentById';
 import { QUIET_FORBIDDEN, retryUnlessQuiet } from '../../../../utils/quietStatuses';
 import { derivePopulatePaths, withPopulate } from '../../../../utils/referenceTemplate';
-import { effectiveLabelTemplate, resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
-import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/useReferenceLabel';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
 import { useT } from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
@@ -20,17 +19,21 @@ import { referenceTypeOf } from '../../inputWidgets/referenceMultiple/referenceM
 import styles from './FieldReferenceMultipleDefault.module.css';
 
 /**
- * @file Default display widget of a reference-multiple field: the linked record's label, resolved
- * with the reference label of the record's OWN entity (a referenceMultiple links records of
- * different entities), behind a chip with that entity's label. A content record opens on click.
+ * @file Default display widget of a reference-multiple field: the linked record's label — the
+ * widget's label override (`template`), else the record's own label (`_label`, which the api
+ * resolves with the reference label of the record's OWN entity: a referenceMultiple links records
+ * of different entities) — behind a chip with that entity's label. A content record opens on click.
  * A `multiple` of it renders each item through this widget. A config record is read only when its
  * type has a REST path (getRestPath). Otherwise it is shown by its hid. Only a missing content
- * record says so in place.
+ * record says so in place. The override names the record only when it fits the record's type
+ * (useReferenceLabeller).
  */
 
 interface IFieldReferenceMultipleDefaultConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     variant?: FieldDisplayVariant;
+    /** Label override with pills of the linked record; empty shows the record's own label. */
+    template?: string;
 }
 
 function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReferenceMultiple, IFieldWidget<IFieldReferenceMultipleDefaultConfiguration>>) {
@@ -47,12 +50,14 @@ function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string |
     const contentRef = type ? parseContentType(type) : undefined;
     const typeLabel = useReferenceTypeLabel(type);
 
-    // The label template of the record's entity, resolved before the fetch: the reference chains
-    // it walks decide what has to be populated. Config records (Entity, View, …) carry their own
-    // label and have none.
-    const entityTemplate = useEntityReferenceLabel(contentRef ? type : undefined);
-    const template = effectiveLabelTemplate(undefined, entityTemplate);
+    // The widget's label override, known before the fetch: the reference chains it walks decide
+    // what has to be populated. Without it the record brings its own label (`_label`); config
+    // records (Entity, View, …) carry their own `label`.
+    const template = contentRef ? widgetLabelTemplate(widget) : undefined;
     const templatePopulate = derivePopulatePaths(template);
+    // One override for every type of the field: it names the record only when it fits its type.
+    const labelTypes = useMemo(() => (type ? [type] : []), [type]);
+    const labelOf = useReferenceLabeller(template, labelTypes);
 
     // A value populated by the list request (an object carrying its hid and every path the
     // template walks) is the record — no fetch of its own.
@@ -80,11 +85,7 @@ function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string |
     });
     const record = embedded ?? fetched;
 
-    const { data: contextData } = useMergedDataContext();
-    const label = useMemo(
-        () => resolveReferenceLabel({ content: record, entityTemplate, contextData }),
-        [record, entityTemplate, contextData],
-    );
+    const label = useMemo(() => labelOf(record), [record, labelOf]);
 
     if (hid && recordUrl && isLoading) {
         return <Skeleton variant="text" width={160} />;

@@ -18,7 +18,8 @@ import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceB
  * @file Unit tests of the referenced-entity reads of the reference display widgets: an empty field
  * reads no entity (nor a configured display of it), and a 403 on the entity or its display (a user
  * without any content right on it) is asked once, stays out of the system-log bar and leaves the
- * widget with what it has.
+ * widget with what it has. The default reference displays read no entity at all: the record brings
+ * its own label (`_label`), so a user without a right on the entity sees it too.
  */
 
 vi.mock("../../translation/Translation", () => ({
@@ -112,11 +113,11 @@ describe("reference display widgets: reads of the referenced entity", () => {
         expect(requested).toEqual([]);
     });
 
-    it("FieldReferenceDefault labels the record by itself when the entity read is refused", async () => {
+    it("FieldReferenceDefault labels the record by itself and reads no entity", async () => {
         renderWidget(<FieldReferenceDefault value={CUSTOMER_HID} field={field} display={display} />);
         await waitFor(() => expect(screen.getByText("ACME")).toBeDefined());
         await settle();
-        expect(entityReads()).toEqual([ENTITY_PATH]);
+        expect(entityReads()).toEqual([]);
         expect(screen.getByTestId("bar").textContent).toBe("0");
     });
 
@@ -126,11 +127,11 @@ describe("reference display widgets: reads of the referenced entity", () => {
         expect(requested).toEqual([]);
     });
 
-    it("FieldReferenceBackwardsDefault labels the record by itself when the entity read is refused", async () => {
+    it("FieldReferenceBackwardsDefault labels the record by itself and reads no entity", async () => {
         renderWidget(<FieldReferenceBackwardsDefault value={CUSTOMER_HID} field={field} display={display} />);
         await waitFor(() => expect(screen.getByText("ACME")).toBeDefined());
         await settle();
-        expect(entityReads()).toEqual([ENTITY_PATH]);
+        expect(entityReads()).toEqual([]);
         expect(screen.getByTestId("bar").textContent).toBe("0");
     });
 
@@ -171,12 +172,12 @@ describe("reference display widgets: reads of the referenced entity", () => {
         expect(screen.getByTestId("bar").textContent).toBe("0");
     });
 
-    // The populated value carries everything: no own content read, the entity read only for the label template.
+    // The populated value carries everything: no own content read and no entity read.
     it("FieldReferenceDefault takes a populated value as it is", async () => {
         const populated: IValues = { _hid: CUSTOMER_HID, title: "Populated" };
         renderWidget(<FieldReferenceDefault value={populated} field={field} display={display} />);
         await settle();
         expect(screen.getByText("Populated")).toBeDefined();
-        expect(requested).toEqual([ENTITY_PATH]);
+        expect(requested).toEqual([]);
     });
 });

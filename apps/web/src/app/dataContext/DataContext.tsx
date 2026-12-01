@@ -243,14 +243,20 @@ const useDataContext = (): IDataContextState => {
     return useAtomValue(stateAtom);
 };
 
+/** The merged state of a caller that does not listen (useMergedDataContext with `enabled` false). */
+const EMPTY_MERGED_STATE: IDataContextState = { _hid: '', owner: {} as IUser, root: false, data: {} };
+
 /** Merge every instance's `data` along the chain (outermost → innermost, so an
  *  inner key wins over the same key in a parent). Lets consumers see keys from
  *  parent scopes — e.g. a global `currentUser` published at the root stays
  *  visible inside a nested form/display/designer scope. Each scope brings its
- *  context aliases (see mergeChainData). */
-const useMergedDataContext = (): IDataContextState => {
+ *  context aliases (see mergeChainData). With `enabled` false it gives an empty
+ *  state and does not listen to the context at all, so a caller that needs it
+ *  only sometimes does not render again on every change (typing in a form). */
+const useMergedDataContext = (enabled: boolean = true): IDataContextState => {
     const chain = useContext(DataContextChainContext);
     const stateAtom = useMemo(() => atom((get): IDataContextState => {
+        if (!enabled) return EMPTY_MERGED_STATE;
         const instances = get(dataContextInstancesAtom);
         const data = mergeChainData(chain, instances);
         let _hid = ''; let owner = {} as IUser; let root = false;
@@ -261,7 +267,7 @@ const useMergedDataContext = (): IDataContextState => {
             _hid = inst._hid; owner = inst.owner; root = inst.root;
         }
         return { _hid, owner, root, data };
-    }), [chain]);
+    }), [chain, enabled]);
     return useAtomValue(stateAtom);
 };
 

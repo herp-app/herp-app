@@ -7,18 +7,19 @@ import useContentById, { isNotFoundError } from '../../../../utils/useContentByI
 import T from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
-import { resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
-import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/useReferenceLabel';
 
 /**
  * @file Default display widget of a backwards-reference field: the referencing document's label, from
- * the populated value or a fetch of the document.
+ * the populated value or a fetch of the document. The label is the widget's label override
+ * (`template`), else the record's own label (`_label`).
  */
 
 interface IFieldReferenceBackwardsDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
-    labelField?: string;
     variant?: FieldDisplayVariant;
+    /** Label override with pills of the referencing record; empty shows the record's own label. */
+    template?: string;
 }
 
 function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceBackwardsDefaultWidgetConfiguration>>) {
@@ -27,18 +28,17 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
-    // This widget has no template of its own, so the referenced entity's
-    // `defaultReferenceLabel` is the only one — its reference chains decide
-    // what has to be populated for the nested paths to resolve. An empty field
-    // labels nothing: no entity read for it.
-    const entityTemplate = useEntityReferenceLabel(value ? field.reference.type : undefined);
-    const populate = useMemo(() => derivePopulatePaths(entityTemplate), [entityTemplate]);
+    // The widget's label override: its reference chains decide what has to be
+    // populated for the nested paths to resolve. Without it the record brings
+    // its own label (`_label`).
+    const template = widgetLabelTemplate(widget);
+    const populate = useMemo(() => derivePopulatePaths(template), [template]);
+    const labelOf = useReferenceLabeller(template);
     const { data: content, error: contentError } = useContentById(
         value && typeof value === 'string' ? getHid(value) : undefined,
         populate.length > 0 ? { populate } : undefined,
         { staleTime: 1000 * 60 * 5 },
     );
-    const { data: contextData } = useMergedDataContext();
 
     useEffect(() => {
         if (typeof value !== 'string' && value !== reference) setReference(value);
@@ -48,15 +48,7 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
         if (content && content !== reference) setReference(content);
     }, [content, setReference, reference]);
 
-    const referenceLabel = useMemo(
-        () => resolveReferenceLabel({
-            content: reference,
-            labelField: widget?.configuration?.labelField,
-            entityTemplate,
-            contextData,
-        }),
-        [reference, widget?.configuration?.labelField, entityTemplate, contextData],
-    );
+    const referenceLabel = useMemo(() => labelOf(reference), [reference, labelOf]);
 
     const hasValue = !!value && !!referenceLabel;
 

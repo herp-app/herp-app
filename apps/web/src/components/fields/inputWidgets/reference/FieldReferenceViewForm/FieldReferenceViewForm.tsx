@@ -14,20 +14,25 @@ import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import DisplayLoader from '../../../../displays/DisplayLoader';
-import { getHid, getLabel } from '../../../../../utils/helper';
+import { getHid } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 import useContentById, { isNotFoundError } from '../../../../../utils/useContentById';
-import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 import { describeUnresolved } from '../../../../../app/dataContext/unresolvedContext';
 import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../../FieldUtils';
+import useFieldAffixes from '../../../useFieldAffixes';
+import { derivePopulatePaths } from '../../../../../utils/referenceTemplate';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/useReferenceLabel';
 
 /**
  * @file Reference input widget that selects the referenced record through a view and creates or edits
  * it through forms, each in a modal.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
+ * The picked record is named by the label override (`template`), else by its own label (`_label`);
+ * a configured display replaces the name.
  */
 
 export interface ReferenceOption {
@@ -40,7 +45,8 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
     selectView?: string;
     createForm?: string;
     editForm?: string;
-    labelField?: string;
+    /** Label override with pills of the referenced record; empty shows the record's own label. */
+    template?: string;
     hideLabel?: boolean;
     /** `target=source` pairs (line/comma separated): sibling fields filled
      *  from the selected item, e.g. `product=product` on a variant picker. */
@@ -87,27 +93,18 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         () => withoutFallbackConditions(resolvedReferenceFilter, fallbackPaths),
         [resolvedReferenceFilter, fallbackPaths],
     );
-    const [populate, setPopulate] = React.useState<string[]>([]);
-    const {data: loadedOption, refetch: reloadOption, isLoading, error: loadError} = useContentById(value ? value : undefined, {populate});
+    // The label override names the picked record; the reference chains its pills walk are populated.
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
+    const {data: loadedOption, refetch: reloadOption, isLoading, error: loadError} = useContentById(value ? value : undefined, populate.length > 0 ? {populate} : undefined);
     // The stored reference points to a record that no longer exists (404).
     const referenceMissing = isNotFoundError(loadError);
     const fieldValue: ReferenceOption | null = useMemo(() => loadedOption ? {
-        name: getLabel(loadedOption, widget.configuration.labelField), 
+        name: labelOf(loadedOption),
         value: getHid(loadedOption), 
         values: loadedOption
-    } : null, [loadedOption, widget.configuration.labelField]);
-
-    // try auto populate based on strings from labelField
-    if (widget?.configuration?.labelField){
-        for (const label of widget?.configuration?.labelField.split(",")) {
-            if (!has(loadedOption, label)) {
-                const populateToAdd = label.split(".").slice(0, -1).join(".").trim();
-                if (populateToAdd && !populate.includes(populateToAdd)) {
-                    setPopulate(populate => ([...populate, populateToAdd]));
-                }
-            }
-        }
-    }
+    } : null, [loadedOption, labelOf]);
 
     // When value changes reload
     useEffect(() => {
@@ -140,14 +137,15 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     });
 
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     if (!widget?.configuration) {

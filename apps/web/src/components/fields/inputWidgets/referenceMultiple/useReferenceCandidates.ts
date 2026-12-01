@@ -9,11 +9,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Config from '../../../../Config';
 import { useDataContextHid } from '../../../../app/dataContext/DataContext';
 import getRestPath from '../../../../utils/getRestPath';
-import { getHid, getLabel } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
 import { isNotFoundError } from '../../../../utils/useContentById';
 import { retryUnlessQuiet } from '../../../../utils/quietStatuses';
 import useDebouncedValue from '../../../../utils/useDebouncedValue';
-import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
+import { buildReferenceSearchFilter, deriveTypeSearchLabelFields, referenceSearchFields } from '../reference/referenceWidgetHelpers';
+import { contentListQueryKey } from '../../../../utils/useContent';
+import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
+import { labelTemplateFits, useReferenceEntities, useReferenceLabeller } from '../../../../utils/useReferenceLabel';
 import { buildAnyTypeSearchBody, groupCandidatesByType } from './referenceMultipleTargets';
 
 /**
@@ -21,7 +24,12 @@ import { buildAnyTypeSearchBody, groupCandidatesByType } from './referenceMultip
  * its `references` lists each type through its list endpoint (one request per type, any number of
  * types) with a server-side label search; a field listing none accepts any content entity and
  * searches records across every search-enabled entity (`POST /content/search`), each hit read for
- * its label.
+ * its label. The records are named by the widget's label override (`template`), else by their own
+ * label (`_label`), and the lists load with the references its pills walk. The search of a type
+ * looks at the direct fields of the override, else of the type's default reference label.
+ * The override is one for all types: a type it does not fit (it names none of the type's fields,
+ * see labelTemplateFits) searches and names its records as if there were no override. The search
+ * fields of a type are only fields its entity has.
  */
 
 interface SearchHit {
@@ -43,8 +51,8 @@ export interface ReferenceCandidatesArgs {
     anyType: boolean;
     /** The raw search term (debounced here). */
     term: string;
-    /** The widget's label field configuration (comma-separated paths). */
-    labelField?: string;
+    /** The widget's label override (`template`) with pills of the referenced record. */
+    labelTemplate?: string;
     /** False keeps every request off (e.g. a closed picker). */
     enabled: boolean;
 }
@@ -67,25 +75,41 @@ function useStableItems<T>(items: T[]): T[] {
 }
 
 export default function useReferenceCandidates(args: ReferenceCandidatesArgs): ReferenceCandidatesResult {
-    const { types, anyType, term, labelField, enabled } = args;
+    const { types, anyType, term, labelTemplate, enabled } = args;
     const contextId = useDataContextHid();
     const debouncedTerm = useDebouncedValue(term.trim(), 300);
     const headers = useMemo(() => ({ HerpContextId: contextId }), [contextId]);
 
     // ── Listed types: one list request per type ──────────────────────────
     // The term goes to the server as a `$regex` on the label field(s), resolved per type: the
-    // widget's labelField wins; without one the field(s) are derived from that type's loaded items
-    // (latched per type, see deriveTypeSearchLabelFields). The keys are those `useContent` uses,
-    // so the lists share its cache.
+    // direct fields of the widget's label override, else of the type's default reference label;
+    // without any the field(s) are derived from that type's loaded items (latched per type, see
+    // deriveTypeSearchLabelFields). The keys are those `useContent` uses, so the lists share its
+    // cache. The lists load with the references the pills of the override walk.
     const [autoLabelFields, setAutoLabelFields] = useState<Record<string, string>>({});
     const listTypes = useStableItems(enabled && !anyType ? [...types] : []);
+    const entities = useReferenceEntities(listTypes);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
+    const templateFields = useMemo(() => {
+        const out: Record<string, string | undefined> = {};
+        for (const type of listTypes) {
+            const { template: entityTemplate, fieldNames } = entities[type] ?? {};
+            const widgetTemplate = labelTemplateFits(labelTemplate, fieldNames) ? labelTemplate : undefined;
+            const fields = referenceSearchFields({ widgetTemplate, entityTemplate });
+            // Only the fields the type has: a field it lacks would find none of its records.
+            out[type] = fields && fieldNames
+                ? fields.split(',').filter((name) => fieldNames.includes(name)).join(',') || undefined
+                : fields;
+        }
+        return out;
+    }, [listTypes, labelTemplate, entities]);
     const listQueries = useQueries({
         queries: listTypes.map((type): UseQueryOptions<IListResponse<IValues>, ErrorResponse, IListResponse<IValues>, QueryKey> => {
-            const filter = buildReferenceSearchFilter({ term: debouncedTerm, labelField: labelField ?? autoLabelFields[type] });
+            const filter = buildReferenceSearchFilter({ term: debouncedTerm, searchFields: templateFields[type] ?? autoLabelFields[type] });
             // A type without a REST path has no list to ask for.
             const listPath = getRestPath(type);
             return {
-                queryKey: filter ? [listPath, `filter=${JSON.stringify(filter)}`] : [listPath],
+                queryKey: contentListQueryKey(listPath, { filter, populate: populate.length > 0 ? populate : undefined }),
                 enabled: listPath !== undefined,
                 cacheTime: 1000 * 60 * 60,
                 staleTime: 1000,
@@ -100,11 +124,12 @@ export default function useReferenceCandidates(args: ReferenceCandidatesArgs): R
     );
 
     // Derive each type's search field(s) from its unsearched page only, so a zero-hit search
-    // (an empty page) cannot un-derive a type and oscillate its requests.
+    // (an empty page) cannot un-derive a type and oscillate its requests. A type whose label
+    // template names fields keeps searching those.
     useEffect(() => {
-        if (labelField || debouncedTerm) return;
+        if (debouncedTerm) return;
         setAutoLabelFields((previous) => deriveTypeSearchLabelFields(previous, listResults));
-    }, [labelField, debouncedTerm, listResults]);
+    }, [debouncedTerm, listResults]);
 
     // ── Any content entity: one cross-entity search, then a read per hit ──
     const searchBody = useMemo<AnyTypeSearchBody | undefined>(
@@ -125,7 +150,7 @@ export default function useReferenceCandidates(args: ReferenceCandidatesArgs): R
             const ref = parseContentHid(hit._hid);
             return {
                 // The key `useContentById` uses: a picked hit finds its record in the cache.
-                queryKey: [`/content/${ref?.bundle}/${ref?.entity}/${hit._hid}`],
+                queryKey: [`/content/${ref?.bundle}/${ref?.entity}/${hit._hid}`, ...populate.map((path) => `populate=${path}`)],
                 enabled: !!ref,
                 cacheTime: 1000 * 60 * 60,
                 staleTime: 1000 * 60,
@@ -136,6 +161,7 @@ export default function useReferenceCandidates(args: ReferenceCandidatesArgs): R
         }),
     });
     const hitData = useStableItems(hitQueries.map((query) => query.data));
+    const labelOf = useReferenceLabeller(labelTemplate, listTypes);
 
     const candidates = useMemo<ReferenceCandidate[]>(() => {
         if (anyType) {
@@ -143,7 +169,7 @@ export default function useReferenceCandidates(args: ReferenceCandidatesArgs): R
             hits.forEach((hit, index) => {
                 const content = hitData[index];
                 if (!content) return;
-                found.push({ value: hit._hid, name: getLabel(content, labelField) || hit._hid, type: typeOfHidOrType(hit._hid) });
+                found.push({ value: hit._hid, name: labelOf(content) || hit._hid, type: typeOfHidOrType(hit._hid) });
             });
             return groupCandidatesByType(found);
         }
@@ -151,11 +177,11 @@ export default function useReferenceCandidates(args: ReferenceCandidatesArgs): R
         for (const result of listResults) {
             for (const item of result.data ?? []) {
                 const hid = getHid(item);
-                if (hid) listed.push({ value: hid, name: getLabel(item, labelField), type: result.type });
+                if (hid) listed.push({ value: hid, name: labelOf(item), type: result.type });
             }
         }
         return groupCandidatesByType(listed);
-    }, [anyType, hits, hitData, labelField, listResults]);
+    }, [anyType, hits, hitData, labelOf, listResults]);
 
     const pending = (query: { isLoading: boolean; fetchStatus: string }) => query.isLoading && query.fetchStatus !== 'idle';
     const loading = anyType

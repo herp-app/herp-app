@@ -13,14 +13,17 @@ import {
     parseFillFields,
     fillValuesFromItem,
     matchesReferenceFilter,
+    referenceSearchFields,
+    templateSearchFields,
     withReferencesAsHids,
     type ReferenceOption,
 } from "./referenceWidgetHelpers";
 
 /**
  * @file Tests of the pure helpers of the default reference widget: the stored value of an option,
- * the server search filter, the raw value option, the fill mappings and the filter check of a
- * loaded record (also with its references loaded as objects).
+ * the fields the server search looks at (the direct pills of the label template, else derived from
+ * the loaded records), the server search filter, the raw value option, the fill mappings and the
+ * filter check of a loaded record (also with its references loaded as objects).
  */
 
 // ── Fixtures ───────────────────────────────────────────────────────────────
@@ -82,7 +85,54 @@ describe("withRawValueOption", () => {
     });
 });
 
-// ── autoSearchLabelFields (derived search field without a labelField) ──────
+// ── templateSearchFields / referenceSearchFields (fields of the label template) ──
+
+const ADDRESS_TEMPLATE = "{{context(referencedContent:/name;defaultValue:-)}}, {{context(referencedContent:/city;defaultValue:-)}}";
+const POSITION_TEMPLATE = "{{context(referencedContent:/position;defaultValue:-)}} · {{context(referencedContent:/product.title;defaultValue:-)}}";
+
+describe("templateSearchFields", () => {
+    it("takes the direct paths of the referenced record, not the nested ones", () => {
+        expect(templateSearchFields(ADDRESS_TEMPLATE)).toEqual(["name", "city"]);
+        expect(templateSearchFields(POSITION_TEMPLATE)).toEqual(["position"]);
+    });
+
+    it("has no field for a template without pills of the referenced record", () => {
+        expect(templateSearchFields("{{context(referencedContent:/product.title)}}")).toEqual([]);
+        expect(templateSearchFields("{{context(currentUser:/name)}}")).toEqual([]);
+        expect(templateSearchFields("Select an Article")).toEqual([]);
+        expect(templateSearchFields(undefined)).toEqual([]);
+    });
+});
+
+describe("referenceSearchFields", () => {
+    const entityTemplate = "{{context(referencedContent:/code;defaultValue:-)}} - {{context(referencedContent:/title;defaultValue:-)}}";
+
+    it("searches the direct fields of the widget's label override first", () => {
+        expect(referenceSearchFields({ widgetTemplate: ADDRESS_TEMPLATE, entityTemplate, autoFields: "label" })).toBe("name,city");
+    });
+
+    it("searches the direct fields of the entity's reference label without an override", () => {
+        expect(referenceSearchFields({ entityTemplate, autoFields: "label" })).toBe("code,title");
+        // An override without pills names nothing, the entity's label decides.
+        expect(referenceSearchFields({ widgetTemplate: "Pick one", entityTemplate, autoFields: "label" })).toBe("code,title");
+    });
+
+    it("falls back to the fields derived from the loaded records", () => {
+        expect(referenceSearchFields({ widgetTemplate: "{{context(referencedContent:/product.title)}}", entityTemplate, autoFields: "label" })).toBe("label");
+        expect(referenceSearchFields({ autoFields: "title,name" })).toBe("title,name");
+        expect(referenceSearchFields({})).toBeUndefined();
+    });
+
+    it("feeds buildReferenceSearchFilter with the fields of the template", () => {
+        const searchFields = referenceSearchFields({ widgetTemplate: ADDRESS_TEMPLATE });
+        expect(buildReferenceSearchFilter({ term: "ber", searchFields })?.fields).toEqual({ $or: [
+            { name: { $regex: "ber", $options: "i" } },
+            { city: { $regex: "ber", $options: "i" } },
+        ] });
+    });
+});
+
+// ── autoSearchLabelFields (derived search fields without a label template) ─
 
 describe("autoSearchLabelFields", () => {
     it("returns undefined while nothing is loaded", () => {
@@ -108,7 +158,7 @@ describe("autoSearchLabelFields", () => {
         ];
         const derived = autoSearchLabelFields(items);
         expect(derived).toBe("title,name");
-        const filter = buildReferenceSearchFilter({ term: "a", labelField: derived });
+        const filter = buildReferenceSearchFilter({ term: "a", searchFields: derived });
         expect(filter?.fields).toEqual({ $or: [
             { title: { $regex: "a", $options: "i" } },
             { name: { $regex: "a", $options: "i" } },
@@ -175,9 +225,9 @@ describe("deriveTypeSearchLabelFields", () => {
             { type: "Entity.customers", data: customerItems },
         ]);
         const term = "acme";
-        expect(buildReferenceSearchFilter({ term, labelField: derived["Entity.orders"] })?.fields)
+        expect(buildReferenceSearchFilter({ term, searchFields: derived["Entity.orders"] })?.fields)
             .toEqual({ $or: [{ title: { $regex: "acme", $options: "i" } }] });
-        expect(buildReferenceSearchFilter({ term, labelField: derived["Entity.customers"] })?.fields)
+        expect(buildReferenceSearchFilter({ term, searchFields: derived["Entity.customers"] })?.fields)
             .toEqual({ $or: [{ name: { $regex: "acme", $options: "i" } }] });
     });
 });
@@ -194,11 +244,11 @@ describe("buildReferenceSearchFilter", () => {
     it("returns the base filter unchanged without searchable label fields", () => {
         expect(buildReferenceSearchFilter({ term: "ord" })).toBeUndefined();
         // nested/populated label paths cannot be matched server-side
-        expect(buildReferenceSearchFilter({ term: "ord", labelField: "bundle.name" })).toBeUndefined();
+        expect(buildReferenceSearchFilter({ term: "ord", searchFields: "bundle.name" })).toBeUndefined();
     });
 
     it("builds the PORTABLE { $regex, $options } form — no inline (?i) flag", () => {
-        const filter = buildReferenceSearchFilter({ term: "ord", labelField: "name" });
+        const filter = buildReferenceSearchFilter({ term: "ord", searchFields: "name" });
         expect(filter).toEqual({
             _hid: "",
             fields: { $or: [{ name: { $regex: "ord", $options: "i" } }] },
@@ -208,13 +258,13 @@ describe("buildReferenceSearchFilter", () => {
 
     it("escapes regex metacharacters so raw input matches literally", () => {
         expect(escapeRegexTerm("a.b(c)")).toBe("a\\.b\\(c\\)");
-        const filter = buildReferenceSearchFilter({ term: "a.b", labelField: "name" });
+        const filter = buildReferenceSearchFilter({ term: "a.b", searchFields: "name" });
         expect(filter?.fields).toEqual({ $or: [{ name: { $regex: "a\\.b", $options: "i" } }] });
     });
 
     it("splits comma-separated label fields into $or branches", () => {
         expect(searchableLabelFields("name, label , bundle.name, ")).toEqual(["name", "label"]);
-        const filter = buildReferenceSearchFilter({ term: "his", labelField: "name,label" });
+        const filter = buildReferenceSearchFilter({ term: "his", searchFields: "name,label" });
         expect(filter?.fields).toEqual({ $or: [
             { name: { $regex: "his", $options: "i" } },
             { label: { $regex: "his", $options: "i" } },
@@ -223,7 +273,7 @@ describe("buildReferenceSearchFilter", () => {
 
     it("merges an existing base filter via $and", () => {
         const base: IFilter = { _hid: "", fields: { deleted: { $ne: true } } };
-        const filter = buildReferenceSearchFilter({ base, term: "ord", labelField: "name" });
+        const filter = buildReferenceSearchFilter({ base, term: "ord", searchFields: "name" });
         expect(filter?.fields).toEqual({ $and: [
             { deleted: { $ne: true } },
             { $or: [{ name: { $regex: "ord", $options: "i" } }] },
@@ -231,7 +281,7 @@ describe("buildReferenceSearchFilter", () => {
     });
 
     it("matches case-insensitively on mingo (the engine behind the /bundles and /entities lists)", () => {
-        const filter = buildReferenceSearchFilter({ term: "ord", labelField: "name" });
+        const filter = buildReferenceSearchFilter({ term: "ord", searchFields: "name" });
         const docs = [{ name: "Orders" }, { name: "articles" }];
         expect(new Query(filter?.fields ?? {}).find(docs).count()).toBe(1);
 
@@ -246,7 +296,7 @@ describe("buildReferenceSearchFilter", () => {
         // base filter of the picker's list request, it must merge with the
         // label search untouched and keep its literal prefix semantics.
         const base: IFilter = { _hid: "", fields: { name: { $regex: "^a\\.b" } } };
-        const filter = buildReferenceSearchFilter({ base, term: "print", labelField: "label" });
+        const filter = buildReferenceSearchFilter({ base, term: "print", searchFields: "label" });
         expect(filter?.fields).toEqual({ $and: [
             { name: { $regex: "^a\\.b" } },
             { $or: [{ label: { $regex: "print", $options: "i" } }] },

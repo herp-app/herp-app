@@ -16,7 +16,9 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Modal } from '../../../../app/modal/Modal';
-import { getHid, getLabel } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
+import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/useReferenceLabel';
 import useContentById from '../../../../utils/useContentById';
 import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 import { useT } from '../../../translation/Translation';
@@ -31,10 +33,13 @@ import { referenceTypeOf, referenceTypes } from './referenceMultipleTargets';
  * type column (entity labels) next to the records of the chosen type; a field listing none accepts
  * any content entity and searches records across all search-enabled entities instead. The current
  * record is read quietly: one the editor may not read shows as "No access to this record.".
+ * The records are named by the label override (`template`), else by their own label (`_label`).
+ * The override names only the records of the types it fits (useReferenceLabeller).
  */
 
 interface IFieldReferenceMultipleModalConfiguration extends IValues {
-    labelField?: string;
+    /** Label override with pills of the referenced record; empty shows the record's own label. */
+    template?: string;
 }
 
 /**
@@ -59,7 +64,11 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
 
     const types = useMemo(() => referenceTypes(field), [field]);
     const anyType = types.length === 0;
-    const labelField = widget?.configuration?.labelField;
+    // The label override names the records of the types it fits; the reference chains its pills
+    // walk are populated.
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate, types);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
 
     const valueHid = value ? getHid(value) : undefined;
     const valueType = referenceTypeOf(valueHid);
@@ -67,7 +76,7 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
     // Resolve the current value's label so the trigger button shows
     // something meaningful before any list is fetched. The link may point at a
     // record the editor cannot read: an expected answer (quiet 403, not retried).
-    const { data: currentContent, error: currentError } = useContentById<IValues>(valueHid, undefined, { meta: QUIET_FORBIDDEN.meta });
+    const { data: currentContent, error: currentError } = useContentById<IValues>(valueHid, populate.length > 0 ? { populate } : undefined, { meta: QUIET_FORBIDDEN.meta });
     const currentForbidden = currentError?.response?.status === 403;
 
     const [open, setOpen] = useState(false);
@@ -90,7 +99,7 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
         types: listedTypes,
         anyType,
         term: search,
-        labelField,
+        labelTemplate,
         enabled: open,
     });
 
@@ -106,12 +115,12 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
 
     const triggerLabel = useMemo(() => {
         if (currentContent && valueHid && getHid(currentContent) === valueHid) {
-            return getLabel(currentContent, labelField) || valueHid;
+            return labelOf(currentContent) || valueHid;
         }
         if (valueHid && currentForbidden) return t('No access to this record.');
         if (valueHid) return valueHid;
         return t('Pick…');
-    }, [currentContent, currentForbidden, valueHid, labelField, t]);
+    }, [currentContent, currentForbidden, valueHid, labelOf, t]);
 
     const handleApply = () => {
         const next = stagedSelection ?? null;

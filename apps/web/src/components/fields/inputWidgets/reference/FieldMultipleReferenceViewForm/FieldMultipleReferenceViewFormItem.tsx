@@ -3,12 +3,19 @@ import { Button, CircularProgress, Text } from "herp-ui";
 import type { IFieldReference, IFieldWidget } from "herp-types";
 import { Box, styled, Tooltip } from "@mui/material";
 import { useMemo } from "react";
-import { getHid, getLabel } from "../../../../../utils/helper";
+import { getHid } from "../../../../../utils/helper";
 import useContentById, { isNotFoundError } from "../../../../../utils/useContentById";
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import { useT } from "../../../../translation/Translation";
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import { derivePopulatePaths } from "../../../../../utils/referenceTemplate";
+import { useReferenceLabeller, widgetLabelTemplate } from "../../../../../utils/useReferenceLabel";
+
+/**
+ * @file One picked record of the multiple view and form reference widget: its display or its name
+ * (the label override `template`, else the record's own label) with buttons to edit or remove it.
+ */
 
 
 const EditRow = styled(Box)(({theme}) => ({
@@ -32,15 +39,19 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
     const t = useT();
     const {hid, widget, field, isRemovable, onEdit, onRemove} = props;
 
-    const {data: loadedOption, isLoading, error: loadError} = useContentById(hid);
+    // The label override names the record; the reference chains its pills walk are populated.
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
+    const {data: loadedOption, isLoading, error: loadError} = useContentById(hid, populate.length > 0 ? {populate} : undefined);
     // The listed reference points to a record that no longer exists (404).
     const referenceMissing = isNotFoundError(loadError);
 
     const fieldValue: ReferenceOption | null = useMemo(() => loadedOption ? {
-        name: getLabel(loadedOption, widget.configuration.labelField), 
+        name: labelOf(loadedOption),
         value: getHid(loadedOption), 
         values: loadedOption
-    } : null, [loadedOption, widget.configuration.labelField]);
+    } : null, [loadedOption, labelOf]);
 
 
     return <EditRow>

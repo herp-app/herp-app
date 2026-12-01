@@ -3,7 +3,7 @@ import { Autocomplete, Button, Stack, Text } from 'herp-ui';
 import React, { useMemo } from 'react';
 import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
 import { describeUnresolved } from '../../../../app/dataContext/unresolvedContext';
-import { getHid, getLabel } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
 import useDebouncedValue from '../../../../utils/useDebouncedValue';
@@ -17,10 +17,12 @@ import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
 import getRestPath from '../../../../utils/getRestPath';
 import { Query } from "mingo";
-import { has } from 'lodash';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import type { ReferenceOption } from './referenceWidgetHelpers';
-import { autoSearchLabelFields, buildReferenceSearchFilter, matchesReferenceFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
+import { autoSearchLabelFields, buildReferenceSearchFilter, matchesReferenceFilter, referenceOptionValue, referenceSearchFields, withRawValueOption } from './referenceWidgetHelpers';
+import useFieldAffixes from '../../useFieldAffixes';
+import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
+import { useReferenceEntities, useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/useReferenceLabel';
 
 /**
  * @file Default input widget of a reference field: a search field over the referenceable documents,
@@ -30,6 +32,9 @@ import { autoSearchLabelFields, buildReferenceSearchFilter, matchesReferenceFilt
  * label placement and renders compact in a `strip` wrapper, without the field description.
  * The selected record is checked against the reference filter also with its references as hids.
  * A field of one field type (`Field__dateOnly`) loads by its id too, through the fields endpoint.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
+ * The options and the selected record are named by the widget's label override (`template`),
+ * else by their own label (`_label`); the records load with the references its pills walk.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -46,13 +51,15 @@ const labelledMarginClassName: Record<FieldInputMargin, string | undefined> = {
 };
 
 export interface IFieldReferenceDefaultConfiguration extends IValues {
-    labelField?: string;
+    /** Label override with pills of the referenced record; empty shows the record's own label. */
+    template?: string;
     localFilter?: string;
 }
 
 function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
     const t = useT();
     const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
     // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
     const { externalLabel, compact } = useFieldPresentation();
@@ -90,54 +97,48 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     // valueKey-stored values are plain BC values the by-id endpoints cannot
     // resolve — their display resolves from the options list / raw value.
     const selectedContentHid = !valueKey && (value || initialValue) ? getHid(value || initialValue) : undefined;
-    const {data: content, isFetching, error: contentError} = useContentById(selectedContentHid);
+    // The label override names the records. The reference chains its pills walk
+    // (`referencedContent:/company.name`) are populated for the selected record and the options.
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
+    const {data: content, isFetching, error: contentError} = useContentById(selectedContentHid, populate.length > 0 ? { populate } : undefined);
     const referenceMissing = isNotFoundError(contentError);
 
     // Where to load all options
     let contentUrl = field.reference?.type ? getRestPath(field.reference.type) : undefined;
-
-    // try auto populate based on strings from labelField
-    const populate: string[] = [];
-    if (widget?.configuration?.labelField){
-        for (const label of widget?.configuration?.labelField.split(",")) {
-            if (!has(content, label)) {
-                const populateToAdd = label.split(".").slice(0, -1).join(".").trim();
-                if (populateToAdd) {
-                    populate.push(populateToAdd);
-                }
-            }
-        }
-    }
-
-    // Merge the reference filter with a server-side label search so typing
-    // reaches items beyond the fetch cap (portable `$regex`/`$options` form —
-    // see buildReferenceSearchFilter). Only direct (non-nested) label fields
-    // are searchable server-side; nested/populated label paths stay on
-    // client-side filtering of the capped list.
-    //
-    // Without a configured labelField (the common case: plain reference
-    // fields never declare a fieldWidget) the search previously had NO field
-    // to `$regex` on, so the term was dropped from the filter, the query key
-    // never changed and the list was only ever fetched ONCE — typing could
-    // not reach items beyond the first page. Derive the field(s) from the
-    // loaded items instead: the same auto label keys getLabel displays.
-    // Latched only while NO term is active, so a zero-hit search (empty page
-    // → nothing derivable) cannot un-derive the field and oscillate between
-    // searched and unsearched fetches.
-    const configuredLabelField = widget?.configuration?.labelField;
-    const [autoLabelField, setAutoLabelField] = React.useState<string | undefined>(undefined);
-    const searchLabelField = configuredLabelField ?? autoLabelField;
-    const requestFilter = useMemo<IFilter | undefined>(() => buildReferenceSearchFilter({
-        base: resolvedFilter && !filterBlocked ? resolvedFilter as IFilter : undefined,
-        term: debouncedSearchTerm,
-        labelField: searchLabelField,
-    }), [resolvedFilter, filterBlocked, debouncedSearchTerm, searchLabelField]);
 
     // Load options list — only once the picker opens (or a search term is
     // active). The selected value displays through its own by-id fetch above,
     // so a form with many reference fields no longer fires one list request
     // per field the moment its schema arrives.
     const optionsWanted = open || !!debouncedSearchTerm;
+
+    // Merge the reference filter with a server-side label search so typing
+    // reaches items beyond the fetch cap (portable `$regex`/`$options` form —
+    // see buildReferenceSearchFilter). The search looks at the direct (not
+    // nested) fields the label template names: the widget's label override,
+    // else the entity's default reference label (read only once the picker is
+    // wanted). Nested paths stay on client-side filtering of the capped list.
+    //
+    // Without such fields the search had NO field to `$regex` on, so the term
+    // was dropped from the filter, the query key never changed and the list
+    // was only ever fetched ONCE — typing could not reach items beyond the
+    // first page. Derive the field(s) from the loaded items instead: the same
+    // auto label keys getLabel guesses. Latched only while NO term is active,
+    // so a zero-hit search (empty page → nothing derivable) cannot un-derive
+    // the field and oscillate between searched and unsearched fetches.
+    const referenceType = field.reference?.type;
+    const entityTypes = useMemo(() => (optionsWanted && referenceType ? [referenceType] : []), [optionsWanted, referenceType]);
+    const entityTemplate = useReferenceEntities(entityTypes)[referenceType ?? '']?.template;
+    const templateFields = referenceSearchFields({ widgetTemplate: labelTemplate, entityTemplate });
+    const [autoLabelField, setAutoLabelField] = React.useState<string | undefined>(undefined);
+    const searchFields = templateFields ?? autoLabelField;
+    const requestFilter = useMemo<IFilter | undefined>(() => buildReferenceSearchFilter({
+        base: resolvedFilter && !filterBlocked ? resolvedFilter as IFilter : undefined,
+        term: debouncedSearchTerm,
+        searchFields,
+    }), [resolvedFilter, filterBlocked, debouncedSearchTerm, searchFields]);
     const {data: optionsList, refetch: reloadReferenceList, isFetching: optionsFetching} = useContent(
         (!filterBlocked && contentUrl) ? contentUrl  : undefined,
         {
@@ -151,14 +152,14 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     // Derive/refresh the auto search field from the unsearched option page
     // (see the requestFilter comment above for why it is latched).
     React.useEffect(() => {
-        if (configuredLabelField || debouncedSearchTerm) {
+        if (templateFields || debouncedSearchTerm) {
             return;
         }
         const derived = autoSearchLabelFields(optionsList?.data);
         if (derived && derived !== autoLabelField) {
             setAutoLabelField(derived);
         }
-    }, [configuredLabelField, debouncedSearchTerm, optionsList, autoLabelField]);
+    }, [templateFields, debouncedSearchTerm, optionsList, autoLabelField]);
 
     // Transform optionList to options array
     const [fieldValue, options, hasInvisibleOptions] = useMemo(() => {
@@ -168,7 +169,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         let options: Array<ReferenceOption> = [];
         if (optionsList?.data) {
             options = optionsList.data.map((item) => {
-                let name: string = getLabel(item, widget?.configuration?.labelField);
+                const name: string = labelOf(item);
 
                 let visible = true;
                 if (widget?.configuration?.localFilter && !resolveLocalFilterError) {
@@ -197,7 +198,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             (!!content!.deleted || matchesReferenceFilter(referenceFilterFields, content!));
 
         if (selectedValueValid && !options.some(o => o.value === getHid(content!))) {
-            let name: string = getLabel(content!, widget?.configuration?.labelField);
+            let name: string = labelOf(content!);
             if (content!.deleted) {
                 name = t("deleted") + ": " + name;
             }
@@ -244,7 +245,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, referenceMissing, value, optionsList, widget?.configuration?.labelField, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, filterBlocked, debouncedSearchTerm, t, valueKey]);
+    }, [content, referenceMissing, value, optionsList, labelOf, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, filterBlocked, debouncedSearchTerm, t, valueKey]);
 
 
 
@@ -312,9 +313,9 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             options={showInvisible ? options : hasInvisibleOptions ? options.filter(o => o.visible) : options}
             loading={loading}
             loadingText={t("Loading…")}
-            startAdornment={field.options?.prefix}
+            startAdornment={prefix}
             endAdornment={<>
-                {field.options?.suffix}
+                {suffix}
                 <FieldFocusingUsers focusing={focusingUsers} />
             </>}
             onBlur={() => { onBlur(storedValue(fieldValue)); }}

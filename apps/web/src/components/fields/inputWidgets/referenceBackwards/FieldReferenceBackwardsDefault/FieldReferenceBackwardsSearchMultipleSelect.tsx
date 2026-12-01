@@ -9,12 +9,17 @@ import { useT } from '../../../../translation/Translation';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import { getOverrides } from '../../../FieldUtils';
-import { getLabel, isOfType, getHid } from '../../../../../utils/helper';
+import { isOfType, getHid } from '../../../../../utils/helper';
 import useContent from '../../../../../utils/useContent';
+import useFieldAffixes from '../../../useFieldAffixes';
+import { derivePopulatePaths } from '../../../../../utils/referenceTemplate';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/useReferenceLabel';
 
 /**
  * @file Backwards-reference input widget that offers the referencing records in a searchable
  * multiple select.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
+ * The options are named by the widget's label override (`template`), else by their own label.
  */
 
 type Option = {
@@ -24,7 +29,7 @@ type Option = {
 
 function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
     const t = useT();
-    const { value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, overrides } = props;
+    const { value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, overrides, widget } = props;
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : Array.isArray(value) ? value : [value], [value]);
     const path = props.path ? props.path : [];
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
@@ -34,16 +39,20 @@ function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetPr
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;
     
     const referenceRef = parseContentType(referenceField.reference.type);
-    const {data: optionsData} = useContent(`/content/${referenceRef?.bundle}/${referenceRef?.entity}` );
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
+    const {data: optionsData} = useContent(`/content/${referenceRef?.bundle}/${referenceRef?.entity}`, populate.length > 0 ? { populate } : undefined);
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const addElement = (value: string) => {
@@ -61,7 +70,7 @@ function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetPr
         });
     };
 
-    const options = optionsData?.data ? optionsData.data.map((item) => ({key: getHid(item._hid), label: getLabel(item, referenceField.reference.labelField)})) : [];
+    const options = optionsData?.data ? optionsData.data.map((item) => ({key: getHid(item._hid), label: labelOf(item)})) : [];
     const values: Array<Option> = fieldValue.map(key => {
         const found = options.find(o => o.key === key);
         if (!found) return {key, label: key};
