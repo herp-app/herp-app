@@ -116,6 +116,9 @@ export interface IWorkflow extends IValues {
      *  rejected, while the configuration and already-created jobs are kept.
      *  Absent = active. */
     disabled?: boolean;
+    /** The people a task of a run is assigned to may cancel that task, which cancels the whole
+     *  run. Read when a task is created, so a change applies to new tasks only. */
+    cancellable?: boolean;
     concurrency?: IWorkflowConcurrency;
     /** Job timeout in seconds of active execution time (suspended/waiting time
      *  is excluded). */
@@ -446,6 +449,9 @@ export interface IWorkflowTaskWire {
      *  task routes fill it (projected from the stored entries); absent on a
      *  task that takes no files. */
     files?: IWorkflowTaskFileWire[];
+    /** The assignees may cancel the task, which cancels its whole job (the workflow's
+     *  "Cancellable" setting when the task was created). Absent = not cancellable. */
+    cancellable?: boolean;
     values?: Record<string, unknown>;
     submittedBy?: string;
     /** Key of the button that completed the task. */
