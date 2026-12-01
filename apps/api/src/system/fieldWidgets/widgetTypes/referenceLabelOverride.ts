@@ -7,7 +7,7 @@ import type { IFieldString } from "../../fields/fields/FieldString.js";
  */
 
 /**
- * The `template` setting of a reference widget type, with its own stable `hid`. The text may hold
+ * The `labelTemplate` setting of a reference widget type, with its own stable `hid`. The text may hold
  * context pills, e.g. {{context(referencedContent:/name;defaultValue:-)}}. The pills are stored as
  * written, the web resolves them against the referenced record.
  */
@@ -17,7 +17,7 @@ export function referenceLabelOverride(hid: string): IFieldString {
         type: "field",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         fieldType: "string",
-        name: "template",
+        name: "labelTemplate",
         label: "Label override",
         description: "The label of the referenced record with pills. The label of the record when empty.",
         optional: true,

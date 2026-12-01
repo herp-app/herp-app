@@ -4,7 +4,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The view and form input widget type of a multiple of references. The label override
- * (`template`) names each picked record, a display replaces it.
+ * (`labelTemplate`) names each picked record, a display replaces it.
  */
 
 const InputReferenceMultipleViewForm: IFieldWidgetType = {
@@ -19,7 +19,7 @@ const InputReferenceMultipleViewForm: IFieldWidgetType = {
     multiple: true,
     configurationSchema: {
         hideLabel: widgetPreset.hideLabel,
-        template: referenceLabelOverride("Field__string.6b095f09efe780f42bd02a2f"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f09efe780f42bd02a2f"),
         display: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

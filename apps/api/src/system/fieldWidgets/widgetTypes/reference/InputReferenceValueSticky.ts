@@ -3,7 +3,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The sticky select box of a reference: the default select box that remembers the last picked
- * record. The label override (`template`) names the records.
+ * record. The label override (`labelTemplate`) names the records.
  */
 
 const InputReferenceValueSticky: IFieldWidgetType = {
@@ -25,7 +25,7 @@ const InputReferenceValueSticky: IFieldWidgetType = {
             description: "Shared key for sticky default. Fields with the same key share the same remembered value.",
             optional: true,
         },
-        template: referenceLabelOverride("Field__string.6b095f09f63d11baf7c83cad"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f09f63d11baf7c83cad"),
         localFilter: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

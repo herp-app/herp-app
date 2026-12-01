@@ -3,7 +3,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The default input widget type of a reference: a select box over the referenceable records. The
- * label override (`template`) names the offered and the picked records, and its pills decide the
+ * label override (`labelTemplate`) names the offered and the picked records, and its pills decide the
  * fields the search looks at.
  */
 
@@ -16,7 +16,7 @@ const InputReferenceDefault: IFieldWidgetType = {
     name: "referenceInputDefault",
     label: "Reference Select Box",
     configurationSchema: {
-        template: referenceLabelOverride("Field__string.6b095f09923a5044b9ee9f26"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f09923a5044b9ee9f26"),
         localFilter: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

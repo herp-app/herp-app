@@ -19,7 +19,7 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
  * refusal of a document reusing a code hid, pending types and reload — and that the built-in config
  * type reaches all of it: a hid of either half resolves through ConfigTypeRegistry, pending types
  * with it for as long as they are pending, and its runtime's reload rebuilds the configured half only.
- * Every reference widget type offers the label override (`template`, pills stored as written) and no
+ * Every reference widget type offers the label override (`labelTemplate`, pills stored as written) and no
  * label field: a left over `labelField` in a configuration is dropped when it is validated.
  */
 
@@ -392,30 +392,31 @@ describe("FieldWidgetType App Tests", () => {
             const type = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid);
             const schema = type.configurationSchema ?? {};
             expect(schema.labelField).toBeUndefined();
-            expect(schema.template).toMatchObject({
+            expect(schema.labelTemplate).toMatchObject({
                 fieldType: "string",
-                name: "template",
+                name: "labelTemplate",
                 label: "Label override",
                 optional: true,
                 expressions: { mode: "store", allowed: ["context"] },
             });
-            expect(String(schema.template?._hid ?? "")).toMatch(/^Field__string\.[0-9a-f]{24}$/);
+            expect(String(schema.labelTemplate?._hid ?? "")).toMatch(/^Field__string\.[0-9a-f]{24}$/);
         });
 
         it("gives every label override its own stable hid and keeps the one of the reference display", () => {
             const hids = Object.values(REFERENCE_LABEL_TYPES).map((hid) =>
-                String(FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid).configurationSchema?.template?._hid ?? ""));
+                String(FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid).configurationSchema?.labelTemplate?._hid ?? ""));
             expect(new Set(hids).size).toBe(hids.length);
             expect(hids).toContain("Field__string.6283793bf9d3d7a91279cbd6");
         });
 
-        it("keeps a label override as written and drops a left over label field", () => {
+        it("keeps a label override as written and drops a left over label field and template key", () => {
             const type = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(REFERENCE_LABEL_TYPES.referenceInputDefault);
             const schema = new Schema("FieldWidgetConfiguration", { generateHid: false }).setPath(["configuration"]).load(type.effectiveConfigurationSchema ?? {});
             const template = "{{context(referencedContent:/name;defaultValue:-)}}, {{context(referencedContent:/product.title;defaultValue:-)}}";
-            const configuration = schema.build({ _hid: "", labelField: "name, city", template }).values as Record<string, unknown>;
-            expect(configuration.template).toBe(template);
+            const configuration = schema.build({ _hid: "", labelField: "name, city", template: "old", labelTemplate: template }).values as Record<string, unknown>;
+            expect(configuration.labelTemplate).toBe(template);
             expect(configuration).not.toHaveProperty("labelField");
+            expect(configuration).not.toHaveProperty("template");
         });
     });
 

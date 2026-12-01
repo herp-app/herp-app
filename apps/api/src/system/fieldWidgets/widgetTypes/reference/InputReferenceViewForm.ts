@@ -4,7 +4,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The view and form input widget type of a reference: it picks a record through a view and
- * creates or edits it through forms. The label override (`template`) names the picked record, a
+ * creates or edits it through forms. The label override (`labelTemplate`) names the picked record, a
  * display replaces it.
  */
 
@@ -19,7 +19,7 @@ const InputReferenceViewForm: IFieldWidgetType = {
     description: "Select existing references through a custom view or create a new entry with a custom form",
     configurationSchema: {
         hideLabel: widgetPreset.hideLabel,
-        template: referenceLabelOverride("Field__string.6b095f099e7e8a4129374bfd"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f099e7e8a4129374bfd"),
         display: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

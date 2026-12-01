@@ -4,7 +4,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The default display widget type of a referenceMultiple: the label of the linked record,
- * which the label override (`template`) may replace.
+ * which the label override (`labelTemplate`) may replace.
  */
 
 const DisplayReferenceMultipleDefault: IFieldWidgetType = {
@@ -18,7 +18,7 @@ const DisplayReferenceMultipleDefault: IFieldWidgetType = {
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
-        template: referenceLabelOverride("Field__string.6b095f0a70d5cd508f7037dc"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f0a70d5cd508f7037dc"),
     },
 };
 

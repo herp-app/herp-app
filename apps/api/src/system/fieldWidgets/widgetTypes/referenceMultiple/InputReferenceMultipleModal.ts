@@ -2,7 +2,7 @@ import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
- * @file The modal picker widget type of a referenceMultiple. The label override (`template`) names
+ * @file The modal picker widget type of a referenceMultiple. The label override (`labelTemplate`) names
  * the offered and the picked records.
  */
 
@@ -23,7 +23,7 @@ const InputReferenceMultipleModal: IFieldWidgetType = {
     name: "referenceMultipleModal",
     label: "Reference Multiple Modal Picker",
     configurationSchema: {
-        template: referenceLabelOverride("Field__string.6b095f0adb170bf6f2b94e1b"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f0adb170bf6f2b94e1b"),
     },
 };
 

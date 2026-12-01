@@ -4,7 +4,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The default display widget type of a reference: the label of the referenced record. The
- * label override (`template`) may hold pills of the referenced record, else the record shows its
+ * label override (`labelTemplate`) may hold pills of the referenced record, else the record shows its
  * own label.
  */
 
@@ -20,7 +20,7 @@ const DisplayReferenceDefault: IFieldWidgetType = {
         displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
         // This setting had its hid before the other reference widget types got it, so it keeps it.
-        template: referenceLabelOverride("Field__string.6283793bf9d3d7a91279cbd6"),
+        labelTemplate: referenceLabelOverride("Field__string.6283793bf9d3d7a91279cbd6"),
     },
 };
 

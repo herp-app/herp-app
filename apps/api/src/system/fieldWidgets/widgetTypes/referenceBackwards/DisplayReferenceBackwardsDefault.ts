@@ -4,7 +4,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The default display widget type of a backwards reference: the label of the referencing
- * record, which the label override (`template`) may replace.
+ * record, which the label override (`labelTemplate`) may replace.
  */
 
 const DisplayReferenceBackwardsDefault: IFieldWidgetType = {
@@ -18,7 +18,7 @@ const DisplayReferenceBackwardsDefault: IFieldWidgetType = {
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
-        template: referenceLabelOverride("Field__string.6b095f0990ec68ba6988b7b2"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f0990ec68ba6988b7b2"),
     },
 };
 

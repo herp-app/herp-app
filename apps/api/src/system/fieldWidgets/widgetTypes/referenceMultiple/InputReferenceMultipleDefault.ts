@@ -3,7 +3,7 @@ import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The default input widget type of a referenceMultiple: a search field over the records of
- * the field's types. The label override (`template`) names the offered and the picked records.
+ * the field's types. The label override (`labelTemplate`) names the offered and the picked records.
  */
 
 const InputReferenceMultipleDefault: IFieldWidgetType = {
@@ -15,7 +15,7 @@ const InputReferenceMultipleDefault: IFieldWidgetType = {
     name: "referenceMultipleDefault",
     label: "Reference Multiple Types Default",
     configurationSchema: {
-        template: referenceLabelOverride("Field__string.6b095f0a53a9282aa4b1740d"),
+        labelTemplate: referenceLabelOverride("Field__string.6b095f0a53a9282aa4b1740d"),
     },
 };
 
