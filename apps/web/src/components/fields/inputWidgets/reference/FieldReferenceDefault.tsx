@@ -33,7 +33,7 @@ import { useReferenceEntities, useReferenceLabeller, widgetLabelTemplate } from 
  * The selected record is checked against the reference filter also with its references as hids.
  * A field of one field type (`Field__dateOnly`) loads by its id too, through the fields endpoint.
  * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
- * The options and the selected record are named by the widget's label override (`template`),
+ * The options and the selected record are named by the widget's label override (`labelTemplate`),
  * else by their own label (`_label`); the records load with the references its pills walk.
  */
 

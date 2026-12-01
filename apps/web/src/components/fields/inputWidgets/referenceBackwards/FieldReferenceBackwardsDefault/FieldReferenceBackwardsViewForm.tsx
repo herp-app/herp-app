@@ -32,7 +32,7 @@ import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/
 /**
  * @file Backwards-reference input widget that lists the referencing records and adds, removes, creates
  * or edits them through a view and forms in modals. Each record is named by the label override
- * (`template`), else by its own label (`_label`); the list loads with the references its pills walk.
+ * (`labelTemplate`), else by its own label (`_label`); the list loads with the references its pills walk.
  */
 
 

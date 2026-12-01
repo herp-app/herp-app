@@ -14,7 +14,7 @@ import { useReferenceLabeller, widgetLabelTemplate } from "../../../../../utils/
 
 /**
  * @file One picked record of the multiple view and form reference widget: its display or its name
- * (the label override `template`, else the record's own label) with buttons to edit or remove it.
+ * (the label override `labelTemplate`, else the record's own label) with buttons to edit or remove it.
  */
 
 

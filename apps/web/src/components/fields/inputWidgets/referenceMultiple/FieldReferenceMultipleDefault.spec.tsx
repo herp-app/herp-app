@@ -18,7 +18,7 @@ import { ANY_TYPE_SEARCH_LIMIT, ANY_TYPE_SEARCH_PER_TYPE } from "./referenceMult
  * searches records of any entity through the cross-entity search, and the modal picker drops its
  * type column for such a field. A stored link to a record the editor may not read is read quietly
  * (once, out of the system-log bar) and stays in place as "No access to this record.". A label
- * override (`template`) of the widget names the records, and the search of a listed type looks at
+ * override (`labelTemplate`) of the widget names the records, and the search of a listed type looks at
  * the direct fields its pills name. An override that names fields of one type only is used for
  * that type: the other types search and name their records by their own label. The entity of a
  * type the editor may not read is read quietly once.
@@ -275,7 +275,7 @@ describe("referenceMultiple pickers", () => {
     const TEMPLATE = "#{{context(referencedContent:/code;defaultValue:-)}} {{context(referencedContent:/title)}}";
     const withTemplate = (props: Props): Props => ({
         ...props,
-        widget: { _hid: "FieldWidget.65f000000000000000000020", configuration: { template: TEMPLATE } } as unknown as IFieldWidget<IValues>,
+        widget: { _hid: "FieldWidget.65f000000000000000000020", configuration: { labelTemplate: TEMPLATE } } as unknown as IFieldWidget<IValues>,
     });
 
     it("names the records by the label override and searches the fields its pills name", async () => {
@@ -335,7 +335,7 @@ describe("referenceMultiple pickers", () => {
         const field = fieldWith([{ type: typeOf(customer) }, { type: typeOf(order) }]);
         const props: Props = {
             ...propsFor(field),
-            widget: { _hid: "FieldWidget.65f000000000000000000021", configuration: { template: "{{context(referencedContent:/code;defaultValue:Could not resolve referencedContent:/code )}}" } } as unknown as IFieldWidget<IValues>,
+            widget: { _hid: "FieldWidget.65f000000000000000000021", configuration: { labelTemplate: "{{context(referencedContent:/code;defaultValue:Could not resolve referencedContent:/code )}}" } } as unknown as IFieldWidget<IValues>,
         };
         const { container } = renderInApp(<FieldReferenceMultipleDefault {...props} />);
         const input = container.querySelector("input") as HTMLInputElement;

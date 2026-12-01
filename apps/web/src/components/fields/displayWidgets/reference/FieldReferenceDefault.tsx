@@ -17,7 +17,7 @@ import { useT } from '../../../translation/Translation';
  * @file Default display widget of a reference field: the referenced document's label, from the
  * populated value or a fetch of the document. A reference to a record offers "Open in new tab" /
  * "Open in split" on a right-click on its label (kit ContextMenu, handover 10.12).
- * The label is the widget's label override (`template`), else the record's own label (`_label`).
+ * The label is the widget's label override (`labelTemplate`), else the record's own label (`_label`).
  */
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {

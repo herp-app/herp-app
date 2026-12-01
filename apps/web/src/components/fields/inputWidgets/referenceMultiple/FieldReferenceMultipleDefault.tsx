@@ -28,7 +28,7 @@ import useFieldAffixes from '../../useFieldAffixes';
  * of any content entity and searches across all search-enabled entities as the user types. The
  * lists load when the picker opens; the current value is read by its id — quietly, as the editor
  * may not read the linked record (it then stays in place as "No access to this record.").
- * The records are named by the label override (`template`), else by their own label (`_label`).
+ * The records are named by the label override (`labelTemplate`), else by their own label (`_label`).
  * The override names only the records of the types it fits (useReferenceLabeller).
  * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */

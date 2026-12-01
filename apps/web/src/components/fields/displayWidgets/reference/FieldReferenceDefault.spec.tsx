@@ -116,7 +116,7 @@ describe("FieldReferenceDefault display widget: label of a record", () => {
     });
 
     function renderWidget(template?: string) {
-        const widget = { configuration: template ? { template } : {} } as unknown as IFieldWidget<IValues>;
+        const widget = { configuration: template ? { labelTemplate: template } : {} } as unknown as IFieldWidget<IValues>;
         return render(
             <QueryClientProvider client={client}>
                 <Provider store={createStore()}>

@@ -127,7 +127,7 @@ describe("FieldReferenceMultipleDefault (display)", () => {
     });
 
     it("labels the record by the label override of the widget", async () => {
-        const widget = { configuration: { template: "No. {{context(referencedContent:/number)}}" } } as unknown as IFieldWidget<IValues>;
+        const widget = { configuration: { labelTemplate: "No. {{context(referencedContent:/number)}}" } } as unknown as IFieldWidget<IValues>;
         renderInApp(<FieldReferenceMultipleDefault value={ORDER_HID} field={linkField} display={display} widget={widget} />);
         await waitFor(() => expect(screen.getByText("No. 4711")).toBeDefined());
         expect(screen.queryByText("Order 4711")).toBeNull();

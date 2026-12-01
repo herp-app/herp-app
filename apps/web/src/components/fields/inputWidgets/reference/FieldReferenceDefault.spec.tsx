@@ -14,7 +14,7 @@ import { DataContextProvider } from "../../../../app/dataContext/DataContext";
  * loads by its id and shows its label, and the option list does not load before the picker opens.
  * This holds for a field of one field type (`Field__dateOnly.<hex>`), which loads through the
  * fields endpoint, and stays the same for a content record and a config record. A label override
- * (`template`) of the widget names the stored record and the options, the record is loaded with
+ * (`labelTemplate`) of the widget names the stored record and the options, the record is loaded with
  * the references its pills walk, and the search looks at the direct fields its pills name.
  */
 
@@ -167,7 +167,7 @@ describe("<FieldReferenceDefault> label override", () => {
                     name: "personSelect",
                     label: "Person select",
                     widgetType: INPUT_WIDGET_TYPE,
-                    configuration: { template },
+                    configuration: { labelTemplate: template },
                 },
             } as unknown as IField,
         };

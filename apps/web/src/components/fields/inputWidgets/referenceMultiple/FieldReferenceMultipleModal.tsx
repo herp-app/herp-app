@@ -33,7 +33,7 @@ import { referenceTypeOf, referenceTypes } from './referenceMultipleTargets';
  * type column (entity labels) next to the records of the chosen type; a field listing none accepts
  * any content entity and searches records across all search-enabled entities instead. The current
  * record is read quietly: one the editor may not read shows as "No access to this record.".
- * The records are named by the label override (`template`), else by their own label (`_label`).
+ * The records are named by the label override (`labelTemplate`), else by their own label (`_label`).
  * The override names only the records of the types it fits (useReferenceLabeller).
  */
 

@@ -19,7 +19,7 @@ import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/
  * @file Backwards-reference input widget that offers the referencing records in a searchable
  * multiple select.
  * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
- * The options are named by the widget's label override (`template`), else by their own label.
+ * The options are named by the widget's label override (`labelTemplate`), else by their own label.
  */
 
 type Option = {

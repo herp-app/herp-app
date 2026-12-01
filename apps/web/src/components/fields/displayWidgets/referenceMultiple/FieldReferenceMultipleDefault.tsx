@@ -20,7 +20,7 @@ import styles from './FieldReferenceMultipleDefault.module.css';
 
 /**
  * @file Default display widget of a reference-multiple field: the linked record's label — the
- * widget's label override (`template`), else the record's own label (`_label`, which the api
+ * widget's label override (`labelTemplate`), else the record's own label (`_label`, which the api
  * resolves with the reference label of the record's OWN entity: a referenceMultiple links records
  * of different entities) — behind a chip with that entity's label. A content record opens on click.
  * A `multiple` of it renders each item through this widget. A config record is read only when its

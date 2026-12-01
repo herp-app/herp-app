@@ -24,7 +24,7 @@ import { buildAnyTypeSearchBody, groupCandidatesByType } from './referenceMultip
  * its `references` lists each type through its list endpoint (one request per type, any number of
  * types) with a server-side label search; a field listing none accepts any content entity and
  * searches records across every search-enabled entity (`POST /content/search`), each hit read for
- * its label. The records are named by the widget's label override (`template`), else by their own
+ * its label. The records are named by the widget's label override (`labelTemplate`), else by their own
  * label (`_label`), and the lists load with the references its pills walk. The search of a type
  * looks at the direct fields of the override, else of the type's default reference label.
  * The override is one for all types: a type it does not fit (it names none of the type's fields,
@@ -51,7 +51,7 @@ export interface ReferenceCandidatesArgs {
     anyType: boolean;
     /** The raw search term (debounced here). */
     term: string;
-    /** The widget's label override (`template`) with pills of the referenced record. */
+    /** The widget's label override (`labelTemplate`) with pills of the referenced record. */
     labelTemplate?: string;
     /** False keeps every request off (e.g. a closed picker). */
     enabled: boolean;

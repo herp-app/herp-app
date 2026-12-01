@@ -11,7 +11,7 @@ import { QUIET_FORBIDDEN, holdsQuietAnswer } from './quietStatuses';
 
 /**
  * @file Labels of referenced records. Order, most specific first: the widget's label override
- * (`template`, with pills of the referenced record), then the label the api resolved for the
+ * (`labelTemplate`, with pills of the referenced record), then the label the api resolved for the
  * record (`_label`: the entity's default reference label, else its title, label or name), then a
  * guess from the record's values. The entity's default reference label is also read here, because
  * a picker searches the fields its pills name (useReferenceEntities).
@@ -115,9 +115,9 @@ export function effectiveLabelTemplate(widgetTemplate?: string, entityTemplate?:
     return undefined;
 }
 
-/** The label override (`template`) of a reference widget; undefined when it has none. */
+/** The label override (`labelTemplate`) of a reference widget; undefined when it has none. */
 export function widgetLabelTemplate(widget?: IFieldWidget | null): string | undefined {
-    const template: unknown = widget?.configuration?.template;
+    const template: unknown = widget?.configuration?.labelTemplate;
     return typeof template === 'string' && template.trim().length > 0 ? template : undefined;
 }
 

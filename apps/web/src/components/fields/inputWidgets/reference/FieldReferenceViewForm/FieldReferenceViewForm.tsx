@@ -31,7 +31,7 @@ import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/
  * @file Reference input widget that selects the referenced record through a view and creates or edits
  * it through forms, each in a modal.
  * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
- * The picked record is named by the label override (`template`), else by its own label (`_label`);
+ * The picked record is named by the label override (`labelTemplate`), else by its own label (`_label`);
  * a configured display replaces the name.
  */
 

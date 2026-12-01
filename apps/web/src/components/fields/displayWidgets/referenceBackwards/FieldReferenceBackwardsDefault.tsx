@@ -12,7 +12,7 @@ import { useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/use
 /**
  * @file Default display widget of a backwards-reference field: the referencing document's label, from
  * the populated value or a fetch of the document. The label is the widget's label override
- * (`template`), else the record's own label (`_label`).
+ * (`labelTemplate`), else the record's own label (`_label`).
  */
 
 interface IFieldReferenceBackwardsDefaultWidgetConfiguration extends IValues {

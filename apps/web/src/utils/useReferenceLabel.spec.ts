@@ -5,7 +5,7 @@ import { getLabel, getLabelKey } from "./helper";
 import { labelTemplateFits, resolveReferenceLabel, widgetLabelTemplate } from "./useReferenceLabel";
 
 /**
- * @file Specs of the label of a referenced record: the widget's label override (`template`) comes
+ * @file Specs of the label of a referenced record: the widget's label override (`labelTemplate`) comes
  * first, then the label the api resolved (`_label`), then the title/label/name guess. `getLabel`
  * takes no label field any more, only the length limit. One override of a referenceMultiple fits
  * only the types whose entity has a field it reads (labelTemplateFits).
@@ -56,9 +56,9 @@ describe("resolveReferenceLabel", () => {
 describe("widgetLabelTemplate", () => {
     it("reads the label override of a widget, empty text is none", () => {
         const widgetOf = (configuration: Record<string, unknown>) => ({ configuration }) as unknown as IFieldWidget;
-        expect(widgetLabelTemplate(widgetOf({ template: "{{context(referencedContent:/name)}}" }))).toBe("{{context(referencedContent:/name)}}");
-        expect(widgetLabelTemplate(widgetOf({ template: "  " }))).toBeUndefined();
-        expect(widgetLabelTemplate(widgetOf({ template: 3 }))).toBeUndefined();
+        expect(widgetLabelTemplate(widgetOf({ labelTemplate: "{{context(referencedContent:/name)}}" }))).toBe("{{context(referencedContent:/name)}}");
+        expect(widgetLabelTemplate(widgetOf({ labelTemplate: "  " }))).toBeUndefined();
+        expect(widgetLabelTemplate(widgetOf({ labelTemplate: 3 }))).toBeUndefined();
         expect(widgetLabelTemplate(undefined)).toBeUndefined();
     });
 });
