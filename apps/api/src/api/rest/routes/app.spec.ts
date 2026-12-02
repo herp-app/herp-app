@@ -12,7 +12,8 @@ import AppError from '../../../system/apps/AppError.js';
  * refusal (AppError: no review yet, a name another app holds, a broken package) with its reason
  * instead of a 500. The docs route only calls the resolver. The install takes an optional body with
  * the choice of optional sidecars, and a published port may name its sidecar. The choice can change
- * later over its own route, which only calls the resolver.
+ * later over its own route, which only calls the resolver. The marketplace route answers from the
+ * resolver, and an unreachable marketplace with 503.
  */
 
 const APP_ID = 'App.6ad000000000000000000001';
@@ -129,5 +130,26 @@ describe('app routes', () => {
 
         expect(response.statusCode).toBe(400);
         expect(response.json()).toMatchObject({ message: '"manifest.yml" declares readme as "INFO.md", but that file does not exist', readableOnUi: false });
+    });
+
+    it('answers the marketplace from the resolver, not as the app with the id "marketplace"', async () => {
+        const entries = { data: [{ id: 'email', title: { en: 'E-Mail' }, description: { en: 'Mail.' }, icon: 'https://herp.app/e.svg', image: 'herpapp/email:latest' }], length: 1, canInstall: true };
+        const marketplace = jest.spyOn(AppResolver.getInstance(), 'getMarketplace').mockResolvedValue(entries);
+
+        const response = await fastify.inject({ method: 'GET', url: '/api/apps/marketplace' });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(entries);
+        expect(marketplace).toHaveBeenCalledWith(expect.objectContaining({ _hid: 'Content__system__users.6ad000000000000000000009' }));
+    });
+
+    // herp.app not reachable and no copy of the catalog: the marketplace shows the reason.
+    it('answers an unreachable marketplace with 503 and the reason', async () => {
+        jest.spyOn(AppResolver.getInstance(), 'getMarketplace').mockRejectedValue(new AppError('noConnection', 'The marketplace is not reachable: offline'));
+
+        const response = await fastify.inject({ method: 'GET', url: '/api/apps/marketplace' });
+
+        expect(response.statusCode).toBe(503);
+        expect(response.json()).toMatchObject({ message: 'The marketplace is not reachable: offline' });
     });
 });

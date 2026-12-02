@@ -1,6 +1,7 @@
 import type { IApp } from '../system/apps/model/App.js';
 import type App from '../system/apps/model/App.js';
 import LabelService from "../system/labels/LabelService.js";
+import type { IMarketplaceList } from 'herp-types';
 import type { IAppCapabilities, IAppDocs, IAppLogLine, IAppOwnSettings, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
 import type { IAppLogsQuery } from '../system/apps/container/containerControl.js';
 import type { IAppSettingsViewData } from '../system/apps/settings/AppSettingsService.js';
@@ -13,6 +14,8 @@ import User from '../system/user/User.js';
 import _ from 'lodash';
 import AppSchema from '../system/apps/model/AppSchema.js';
 import AppService, { type IAppInstallOptions } from '../system/apps/AppService.js';
+import MarketplaceService, { canInstallApps, matchMarketplaceApps } from '../system/apps/marketplace/MarketplaceService.js';
+import { getContainerRuntimeConfig } from '../serverconfig/index.js';
 import FilterService from '../system/filters/FilterService.js';
 import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
@@ -340,6 +343,24 @@ class AppResolver {
         return await AppService.getInstance().installApp(id, options);
     }
 
+
+    /**
+     * The apps of the marketplace, each with the app record of the same name or image that the
+     * user can read, and whether this herp can install them (it needs a container runtime).
+     * Reading the catalog needs the read permission of apps; adding one of them needs the install
+     * permission, checked by the add.
+     *
+     * @throws AppError `noConnection` when herp.app does not answer and no copy of the catalog is there.
+     */
+    public async getMarketplace(user: User): Promise<IMarketplaceList> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const catalog = await MarketplaceService.getInstance().getCatalog();
+        const apps = await this.getApps({ user });
+        const data = matchMarketplaceApps(catalog, apps.data);
+        return { data, length: data.length, canInstall: canInstallApps(getContainerRuntimeConfig().provider) };
+    }
 
     /**
      * Add a core-managed app (pull image + run container). Provisioning is an install-tier

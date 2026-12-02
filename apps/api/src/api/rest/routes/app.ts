@@ -11,6 +11,7 @@ import { routeAppContainer } from './app/container.js';
 import { routeAppTasks } from './app/tasks.js';
 import { routeAppDocs } from './app/docs.js';
 import { routeAppManaged } from './app/managed.js';
+import { routeAppMarketplace } from './app/marketplace.js';
 
 /**
  * @file Entry of the REST routes of installable apps. The routes live in the folder `app/`:
@@ -26,6 +27,7 @@ import { routeAppManaged } from './app/managed.js';
  * - `tasks.ts`: GET and POST :id/task/:taskName
  * - `docs.ts`: GET :id/docs
  * - `managed.ts`: POST /api/apps/managed, GET managed/:provisioningId/status, DELETE managed/:provisioningId
+ * - `marketplace.ts`: GET /api/apps/marketplace
  * - `shared.ts`: the reply for an app's refusal (AppError) and schema parts used by several files
  */
 
@@ -45,4 +47,5 @@ export function routeApps(fastify: FastifyInstance) {
     routeAppTasks(fastify);
     routeAppDocs(fastify);
     routeAppManaged(fastify);
+    routeAppMarketplace(fastify);
 }
