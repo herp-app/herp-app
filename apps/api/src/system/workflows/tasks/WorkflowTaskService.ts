@@ -106,6 +106,8 @@ export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
     displayTarget?: IWorkflowTaskDisplayTarget;
     /** Which files the task takes (already normalized); absent = none. */
     fileIntake?: IWorkflowTaskFileIntake;
+    /** The assignees may cancel the task and with it the job (the workflow's "Cancellable" setting when the task was created). */
+    cancellable?: boolean;
     /** User hid recorded as createdBy/updatedBy (the job's execution identity). */
     author: string;
 }
@@ -243,6 +245,7 @@ class WorkflowTaskService {
             ...(input.presentation ? { presentation: input.presentation } : {}),
             ...(input.displayTarget ? { displayTarget: input.displayTarget } : {}),
             ...(input.fileIntake ? { fileIntake: input.fileIntake } : {}),
+            ...(input.cancellable ? { cancellable: true } : {}),
             assigneeRole: input.assigneeRole,
             status: "open",
             jobId: input.jobId,

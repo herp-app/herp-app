@@ -16,11 +16,13 @@ import DataError from "../system/systemLogMessages/DataError.js";
 import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 import User from "../system/user/User.js";
 import EventLogResolver from "./EventLogResolver.js";
+import { cancelJobRun } from "../system/workflows/engine/cancelJobRun.js";
 
 /**
  * @file Permission layer of workflow user tasks: the self-scoped inbox (tasks of the caller's
  * roles), single-task reads, the submit that validates by task kind, seals the task and wakes the
- * job, and the files an assignee uploads to a task that takes files (upload, remove, read).
+ * job, the cancel of a task of a cancellable workflow (which cancels the whole job), and the files
+ * an assignee uploads to a task that takes files (upload, remove, read).
  */
 
 /** Inbox view of a task: the record without its stored file entries (their blob keys never
@@ -195,6 +197,29 @@ class WorkflowTaskResolver {
             if (updated) { JobDocumentService.getInstance().publish(updated); }
         }
         return { resumed: true };
+    }
+
+    /**
+     * Cancel an open task of a cancellable workflow (assignees only), e.g. after starting a
+     * workflow by mistake. It cancels the whole job like an admin's job cancel: the job's open
+     * tasks leave the inboxes and nothing is undone. A task whose job already ended is only closed.
+     */
+    public async cancelTask(args: { user: User; id: string }): Promise<{ cancelled: true }> {
+        const service = WorkflowTaskService.getInstance();
+        const task = await this._ownTask(args.user, args.id);
+        if (task.status !== "open") {
+            throw new DataError({ message: `The task is no longer open (status: ${task.status})`, readableOnUi: true, variant: "warning" });
+        }
+        if (task.cancellable !== true) {
+            throw new PermissionError(PermissionService.getInstance().createPermission({
+                label: "cancelling this workflow task (its workflow does not allow it)", type: "allow", schema: "WorkflowTask", actions: ["update"],
+            }));
+        }
+        if (!(await cancelJobRun(task.jobId))) {
+            // The job ended without closing this task: close it, so it leaves the inbox.
+            await service.cancelForJob(task.jobId);
+        }
+        return { cancelled: true };
     }
 
     /**

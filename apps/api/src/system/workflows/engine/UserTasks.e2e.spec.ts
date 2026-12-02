@@ -10,6 +10,7 @@ import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import WorkflowConfigService from "../WorkflowConfigService.js";
+import WorkflowSchema from "../WorkflowSchema.js";
 import WorkflowTriggerService from "./WorkflowTriggerService.js";
 import NodeTypeService from "./NodeTypeService.js";
 import JobStore from "./JobStore.js";
@@ -26,7 +27,8 @@ import { WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY } from "../tasks/WorkflowTas
  * @file End-to-end tests of the Ask-user-input node through the inbox: suspend, task delivery
  * per "Open automatically" mode (open event / notification), assignee fallback to the
  * triggering user, buttons, prefill, collaboration room, per-kind submission (display tasks
- * take no values), user input never resolving expressions, cancellation and generic resume.
+ * take no values), user input never resolving expressions, cancellation (by an admin, and by an
+ * assignee when the node allows it) and generic resume.
  */
 
 // Content events go out via the events socket namespace — irrelevant here.
@@ -129,6 +131,8 @@ describe("User tasks e2e (ask user input via inbox)", () => {
             inputs?: Record<string, unknown>;
             extraNodes?: Array<Record<string, unknown>>;
             extraEdges?: Array<Record<string, unknown>>;
+            /** Workflow-level settings, e.g. `cancellable`. */
+            workflow?: Record<string, unknown>;
         } = {},
     ): Promise<string> {
         const workflow = await WorkflowConfigService.getInstance().createWorkflow({
@@ -137,6 +141,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
             bundle: bundle._hid.toString(),
             name: `completeorder${counter++}`,
             label: "Complete order",
+            ...(askExtras.workflow ?? {}),
             nodes: [
                 { id: "start", nodeType: "workflow/trigger/manual" },
                 {
@@ -622,6 +627,70 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
         expect(task.status).toBe("cancelled");
         expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
+    });
+
+    it("offers \"Cancellable\" as a workflow setting, not on the task nodes", () => {
+        const schema = new WorkflowSchema().getDefinition();
+        expect(schema.cancellable?.fieldType).toBe("boolean");
+        for (const id of ["workflow/data/askUser", "workflow/data/showInformation", "workflow/data/scanCode",
+            "workflow/data/capturePhoto", "workflow/data/scanDocument"]) {
+            const config = NodeTypeService.getInstance().getNodeType(id)?.describe().configurationSchema ?? {};
+            expect({ id, cancellable: config.cancellable }).toEqual({ id, cancellable: undefined });
+        }
+    });
+
+    it("an assignee cancels a task of a cancellable workflow: the job and the task end cancelled", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user, "blob", { workflow: { cancellable: true } });
+
+        const [task] = (await WorkflowTaskResolver.getInstance().getMyTasks({ user })).data;
+        expect(task.cancellable).toBe(true);
+
+        const result = await WorkflowTaskResolver.getInstance().cancelTask({ user, id: String(task._hid) });
+        expect(result).toEqual({ cancelled: true });
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("cancelled");
+        expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.status).toBe("cancelled");
+        expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
+    });
+
+    it("refuses to cancel a task of a workflow that is not cancellable", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+
+        const [task] = (await WorkflowTaskResolver.getInstance().getMyTasks({ user })).data;
+        expect(task.cancellable).toBeUndefined();
+
+        await expect(WorkflowTaskResolver.getInstance().cancelTask({ user, id: String(task._hid) }))
+            .rejects.toThrow(/cancelling this workflow task/);
+        expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.status).toBe("open");
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
+    });
+
+    it("refuses to cancel for users without the assignee role, as if the task did not exist", async () => {
+        const assignee = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(assignee);
+        const jobId = await suspendOnAskNode(assignee, "blob", { workflow: { cancellable: true } });
+        const stranger = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+        ]));
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        await expect(WorkflowTaskResolver.getInstance().cancelTask({ user: stranger, id: String(task._hid) }))
+            .rejects.toThrow(/not found/);
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
+    });
+
+    it("refuses to cancel a task that is no longer open", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user, "blob", { workflow: { cancellable: true } });
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        await WorkflowTaskResolver.getInstance().submitTask({ user, id: String(task._hid), values: { quantity: 5 } });
+
+        await expect(WorkflowTaskResolver.getInstance().cancelTask({ user, id: String(task._hid) }))
+            .rejects.toThrow(/no longer open/);
     });
 
     it("generic resume: wrong token refused, correct token wakes the job", async () => {

@@ -54,6 +54,11 @@ export default class Workflow extends BaseCollection {
         return this.values.disabled === true;
     }
 
+    /** The assignees of a task of a run may cancel it (and with it the run). Absent = no. */
+    public get cancellable(): boolean {
+        return this.values.cancellable === true;
+    }
+
     public get concurrency(): IWorkflowConcurrency | undefined {
         return this.values.concurrency;
     }

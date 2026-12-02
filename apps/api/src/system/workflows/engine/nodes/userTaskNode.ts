@@ -14,10 +14,10 @@ import { field } from "./nodeFields.js";
 
 /**
  * @file Shared steps of node types that park a job on a user task (Ask user input, Show
- * information, later the scan node): the shared "Open automatically" config field, resolve the
- * assignee (empty = the triggering user), create the task or reuse the one a lost claim already
- * created, deliver it by its `openOn`, suspend the job and publish the submission when the job
- * wakes.
+ * information, Scan code, Capture photo, Scan document): the shared "Open automatically" config
+ * field, resolve the assignee (empty = the triggering user), create the task or reuse the one a
+ * lost claim already created, deliver it by its `openOn`, suspend the job and publish the
+ * submission when the job wakes.
  */
 
 /** Designer labels of the delivery modes, in dropdown order. */

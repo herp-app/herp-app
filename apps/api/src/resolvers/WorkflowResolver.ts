@@ -19,6 +19,7 @@ import type { WorkflowJobDocument } from "../system/workflows/engine/JobDocument
 import type SharedDocumentUser from "../system/sharedDocument/SharedDocumentUser.js";
 import { projectJobDocument, sanitizeJobRecord } from "../system/workflows/engine/jobProjection.js";
 import RunnerHost from "../system/workflows/engine/RunnerHost.js";
+import { cancelJobRun } from "../system/workflows/engine/cancelJobRun.js";
 import WorkflowTaskService from "../system/workflows/tasks/WorkflowTaskService.js";
 import NodeTypeService from "../system/workflows/engine/NodeTypeService.js";
 import type { INodeTypeDescriptor } from "../system/workflows/engine/NodeType.js";
@@ -364,22 +365,8 @@ class WorkflowResolver {
 
     public async cancelJob(user: User, id: string): Promise<{ cancelled: boolean }> {
         await this._checkConfig(user, "update");
-        const cancelled = await JobStore.getInstance().requestCancel(id);
-        if (cancelled) {
-            // Cascade: a cancelled job never consumes a submission again, so
-            // its open user tasks leave the assignees' inboxes. Running jobs
-            // cancel between nodes — the engine cascades again there
-            // (idempotent, only still-open tasks are touched).
-            await WorkflowTaskService.getInstance().cancelForJob(id);
-            // Pending/suspended jobs transition terminally without a runner —
-            // mirror the new state into the live document. Guarded: without
-            // an observer even the re-read would be wasted work.
-            if (JobDocumentService.getInstance().isObserved(id)) {
-                const updated = await JobStore.getInstance().getById(id);
-                if (updated) { JobDocumentService.getInstance().publish(updated); }
-            }
-        }
-        return { cancelled };
+        // Its open user tasks leave the assignees' inboxes as well (see cancelJobRun).
+        return { cancelled: await cancelJobRun(id) };
     }
 
     /**

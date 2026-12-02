@@ -4,7 +4,7 @@ import SystemConfigurationService from "../../configurations/SystemConfiguration
  * @file System configuration of the `system__workflowTasks` entity and its fields: title, form
  * schema, assignee role, status, job/node correlation, buttons, dialog size, kind, open-on,
  * presentation hint, display target, prefill, the submission, the file intake, the parked files
- * and the revision of optimistic writes.
+ * the revision of optimistic writes and whether the assignees may cancel the task.
  */
 
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -344,6 +344,21 @@ export default function workflowTaskSystemConfiguration() {
         protectedFields: [],
     });
 
+    // Copied from the workflow's "Cancellable" setting: the assignees may cancel the task and with it the job.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__boolean.6afd5e5e60d951f5267394b7",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskCancellable",
+            fieldType: "boolean",
+            label: "Cancellable",
+            description: "The assignees may cancel the task, which cancels the whole workflow run.",
+            optional: true,
+        },
+        protectedFields: [],
+    });
+
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__string.6a000000000000000000006d",
@@ -448,6 +463,7 @@ export default function workflowTaskSystemConfiguration() {
                 fileIntake: sysConf.getHid("field", "system", "workflowTaskFileIntake"),
                 parkedFiles: sysConf.getHid("field", "system", "workflowTaskParkedFiles"),
                 revision: sysConf.getHid("field", "system", "workflowTaskRevision"),
+                cancellable: sysConf.getHid("field", "system", "workflowTaskCancellable"),
             },
         },
         protectedFields: [

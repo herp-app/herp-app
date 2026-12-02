@@ -203,7 +203,7 @@ export class ScanCodeNode extends WorkflowNodeType {
         }
     }
 
-    public async execute({ config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ workflow, config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         // The submission woke the job: publish the code (absent for a custom
         // button, which submits no values) next to who pressed which button.
         if (resuming) {
@@ -247,6 +247,7 @@ export class ScanCodeNode extends WorkflowNodeType {
                 assigneeRole: await resolveAssignee({ raw: inputs, key: "assigneeRole", context, nodeLabel: NODE_LABEL }),
                 due: optionalDate(NODE_LABEL, inputs, "due"),
                 buttons: scanButtons(config.buttons),
+                cancellable: workflow.cancellable,
                 dialogSize: "small",
                 author: user._hid.toString(),
             }),
