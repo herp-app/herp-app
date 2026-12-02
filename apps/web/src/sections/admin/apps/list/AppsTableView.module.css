@@ -1,0 +1,7 @@
+/** @file The apps list: the add button and the view toggle side by side in the section header. */
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+}

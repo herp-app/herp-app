@@ -5,7 +5,8 @@ Each file starts with an `@file` comment that says what it does. Spec files sit 
 
 | Folder | What is in it | Start reading at |
 | --- | --- | --- |
-| `list/` | The list of all apps as table or cards (`appCardLayout.ts`, `AppListCells.tsx`) and the dialog that adds an app herp runs itself. | `AppsTableView.tsx` |
+| `list/` | The list of all apps as table or cards (`appCardLayout.ts`, `AppListCells.tsx`), with the recommendations of the marketplace on top. | `AppsTableView.tsx` |
+| `marketplace/` | The marketplace page (Apps → Marketplace) and its recommendations above the list: the apps herp.app offers as cards. Install adds the app from its image and opens the install wizard right away. The dashed card at the end opens the manual add from an image path (`AppAddManagedDialog.tsx`). Both adds share `useManagedProvisioning.ts` and `ProvisioningProgress.tsx`. | `AppMarketplace.tsx` |
 | `manage/` | The page of one app: its layout, the general card, the tabs Info and Configuration, the tasks card (`AppManageTaskRunner.tsx`, one row is `AppManageTask.tsx`) and the wizard button in the header. | `AppManage.tsx`, then `appManageLayout.ts` |
 | `manage/docs/` | The Documentation tab: the list of pages and the open page. | `AppManageDocs.tsx` |
 | `manage/lifecycle/` | The lifecycle card. `AppManageLifecycle.tsx` puts its parts together: the container (`LifecycleContainer.tsx`), the public api row, the reapply button and the uninstall (`LifecycleUninstall.tsx` with `useUninstallRun.ts`). The dialogs for ports and sidecars share `useSaveOrRedeploy.ts` and `SaveOrRedeployButtons.tsx`. | `AppManageLifecycle.tsx` |

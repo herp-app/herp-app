@@ -40,6 +40,8 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/views/viewSelection",
     "apps/web/src/components/views/window",
     "apps/web/src/components/views/writes",
+    "apps/web/src/sections/admin/apps/marketplace",
+    "apps/web/src/sections/admin/apps/list/AppsTableView.tsx",
 ];
 
 /** Packages only herp-ui may import (the package itself and its subpaths). */

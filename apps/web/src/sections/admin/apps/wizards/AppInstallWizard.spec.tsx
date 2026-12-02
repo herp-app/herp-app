@@ -21,7 +21,8 @@ import AppInstallWizard from "./AppInstallWizard";
  * When the app asks for permissions for the default user role, the review step has a checkbox for
  * them, with the real <Form>, checked by default. The wizard saves later, so it is a checkbox like
  * the sidecars and no switch, and its hint does not speak of switching. Unchecked, the install POST
- * says so. Without such permissions there is no checkbox.
+ * says so. Without such permissions there is no checkbox. The marketplace can have it open at once,
+ * without its own button.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -105,6 +106,22 @@ describe("AppInstallWizard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Next" }));
         expect(await screen.findByText("Review loaded")).toBeTruthy();
         expect(reviewGets).toBe(1);
+    });
+
+    // The marketplace starts the installation with one click: the wizard is open at once, has no
+    // button of its own, and tells its host when it closes.
+    it("opens at once without its own button when the host asks for it", async () => {
+        const onOpenChange = vi.fn<(open: boolean) => void>();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <AppInstallWizard appId={APP_ID} app={APP} autoOpen onOpenChange={onOpenChange} />
+            </QueryClientProvider>,
+        );
+
+        expect(screen.getByRole("dialog", { name: "Install app" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+        expect(onOpenChange).toHaveBeenLastCalledWith(false);
     });
 
     it("tells its host when the dialog opens and closes", async () => {

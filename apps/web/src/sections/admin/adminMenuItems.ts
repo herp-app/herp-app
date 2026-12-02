@@ -1,6 +1,11 @@
 import type {IMenu } from "herp-types";
 import { SYSTEM_MENU_HID } from "herp-types";
 
+/**
+ * @file The menus of the admin area that the web brings itself (the api serves the rest), and
+ * `getAdminMenu`, which finds one by name. A menu's `link.name` picks its page in AdminRouting.
+ */
+
 export function getAdminMenu(name: string): IMenu {
     const found = adminMenuItems.find(menu => menu.name === name);
     if (found) {
@@ -660,6 +665,24 @@ const adminMenuItems: Array<IMenu> = [
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 type: "admin",
                 name: "appManage",
+            },
+        }
+    },
+    {
+        _hid: "Menu.6b102b137739ead32c59a01c",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Marketplace",
+        name: "appMarketplace",
+        icon: "storefront",
+        parent: "Menu.61361807e9326b85feae18e2",
+        action: {
+            _hid: "Field__block__fields.6b102c1be82603dc845225a7",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "appMarketplace",
             },
         }
     },

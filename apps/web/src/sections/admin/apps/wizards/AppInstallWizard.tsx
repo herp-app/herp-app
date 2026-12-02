@@ -43,16 +43,20 @@ const STEPS_WITH_SIDECARS: Array<WizardStep> = ["App", "Sidecars", "Review", "In
  *
  * The run step shows the live progress of the installation, so a failure names the operation
  * that stopped it.
+ *
+ * The marketplace opens it at once with `autoOpen`, without its own button.
  */
-export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange }: {
+export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange, autoOpen = false }: {
     appId: string;
     app: IApp;
     onInstalled?: () => void;
     /** Called with true when the dialog opens and with false when it closes. */
     onOpenChange?: (open: boolean) => void;
+    /** Open at once and show no button of its own; the host unmounts the wizard when it closes. */
+    autoOpen?: boolean;
 }) {
     const t = useT();
-    const [open, setOpenState] = useState(false);
+    const [open, setOpenState] = useState(autoOpen);
     const setOpen = (next: boolean) => {
         setOpenState(next);
         onOpenChange?.(next);
@@ -148,6 +152,7 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
     return (
         <WizardShell
             buttonLabel={t("Install")}
+            hideButton={autoOpen}
             buttonIcon={<InstallDesktopIcon />}
             title={t("Install app")}
             open={open}

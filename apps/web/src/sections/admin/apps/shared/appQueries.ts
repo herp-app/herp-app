@@ -35,6 +35,9 @@ export const appInstallReviewQueryKey = (appId: string): [string] => [`/apps/ins
 /** The pending updates of all apps, for the badges in the list and on the dashboard. */
 export const APP_UPDATES_QUERY_KEY: [string] = ["/apps/updates"];
 
+/** The apps of the marketplace, each marked when it was added or installed. */
+export const APP_MARKETPLACE_QUERY_KEY: [string] = ["/apps/marketplace"];
+
 /** How long a health answer counts as fresh. */
 export const APP_HEALTH_STALE_TIME = 30_000;
 
@@ -89,7 +92,7 @@ export function appShouldComeUp(app: Pick<IApp, "installed" | "managed" | "conta
 
 /**
  * Load again what changes when the state of an app changes: its record, health, container state,
- * ports and docs, and the list of pending updates. Settings, the update check and the reviews stay as
+ * ports and docs, the list of pending updates and the marketplace. Settings, the update check and the reviews stay as
  * they are. A review GET stores what the operator saw, and the settings form would lose what was typed.
  */
 export function refreshAppQueries(appId: string): Promise<void> {
@@ -104,6 +107,8 @@ export function refreshAppQueries(appId: string): Promise<void> {
         // An update or a redeploy runs another image, with its own docs.
         appDocsQueryKey(appId),
         APP_UPDATES_QUERY_KEY,
+        // The marketplace marks the apps that were added or installed.
+        APP_MARKETPLACE_QUERY_KEY,
     ];
     // Only these exact keys. Other queries of the app, like its settings, are not touched.
     return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey, exact: true }))).then(() => undefined);
