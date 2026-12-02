@@ -1,5 +1,6 @@
 import type { IWorkflowTaskScannerPresentation, IWorkflowTaskWire } from "herp-types";
 import type { IWorkflowTaskCameraPresentation, IWorkflowTaskDocumentScannerPresentation, IWorkflowTaskFileIntake } from "herp-types/mobile";
+import type { IIdRing } from "./idRing";
 import {
     WORKFLOW_TASK_CAMERA_RENDERER,
     WORKFLOW_TASK_DOCUMENT_SCANNER_RENDERER,
@@ -34,6 +35,9 @@ import {
  * - Both kinds open the same way: a `display` task (Show information) is revealed as the task
  *   page like a form task — the page renders the record read-only with its acknowledge buttons and
  *   reports `submitted` — so the run flow does not branch on the kind; only the hint does.
+ * - A task the user opens from Open tasks takes its job over to this phone ({@link takeOverJob}): the
+ *   job's next `triggerDevice` steps then open here too, as if this phone had fired the job. So the
+ *   user stays in a resumed job until it is done or they go back themselves.
  * - Open tasks rows show {@link openTaskIcon} per kind (a scanner task gets the scanner icon, a
  *   camera task the camera icon, a document scanner task the document scanner icon).
  */
@@ -108,6 +112,14 @@ export interface ITaskPresentationContext {
 }
 
 /** What to do with a task that appeared on its own (reported by the job watcher or the events). */
+/**
+ * The user opened this task from Open tasks: remember its job as one this phone runs, so the job's
+ * next steps open here (see `firedHere` of {@link taskPresentation}).
+ */
+export function takeOverJob(firedJobs: Pick<IIdRing, "add">, task: Pick<IWorkflowTaskWire, "jobId">): void {
+    if (task.jobId) firedJobs.add(task.jobId);
+}
+
 export function taskPresentation(task: PresentedTask, context: ITaskPresentationContext): TaskPresentation {
     // No openOn: a node without a mode — the phone opened every task of a run it fired before
     // the choice existed, and such nodes keep that behaviour.

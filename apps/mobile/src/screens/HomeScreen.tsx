@@ -51,7 +51,8 @@ import type { IWebScreenHandle } from "../web/WebScreen";
 import { WebStackView } from "../web/WebStackView";
 
 /**
- * @file Home screen of a paired session: trigger cards, open tasks, offline and error states, bottom
+ * @file Home screen of a paired session: trigger cards, open tasks (tap to open, swipe a cancellable one
+ * to cancel its run), offline and error states, bottom
  * bar with profile and tenant sheets, status strip, message banners and the WebView stack on top.
  * On iOS 26+ the bottom bar is three Liquid Glass bubbles floating over the scrolling content (with the
  * status strip above it; the content is padded by the measured height of both), elsewhere the solid bar
@@ -161,6 +162,10 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
     const openTask = useCallback((task: IWorkflowTaskWire) => {
         if (!isSwitching()) runOpenTask(task);
     }, [isSwitching, runOpenTask]);
+    const runCancelTask = run.cancelTask;
+    const cancelTask = useCallback((task: IWorkflowTaskWire) => {
+        if (!isSwitching()) runCancelTask(task);
+    }, [isSwitching, runCancelTask]);
     // Task events: an announced ("On all devices") task, or a triggering-device task of a job
     // fired here, opens on its own while nothing else is on screen; over the user's own pages
     // only when its job was fired here (a page's `jobFired` whose run stopped watching).
@@ -268,7 +273,7 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
 
                 {data.state === "ready" && (
                     <>
-                        <OpenTasksSection tasks={data.tasks} blocked={run.busy || switchingTenant} onOpen={openTask} />
+                        <OpenTasksSection tasks={data.tasks} blocked={run.busy || switchingTenant} onOpen={openTask} onCancel={cancelTask} />
                         {groups.map((group) => (
                             <View key={group.group ?? ""} style={styles.group}>
                                 {group.group !== undefined && <Text style={styles.groupHeader} accessibilityRole="header">{group.group}</Text>}
