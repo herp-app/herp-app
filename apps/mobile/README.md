@@ -1,6 +1,6 @@
 # herp-mobile
 
-The native herp phone app: an Expo (SDK 57) shell around the web app's `/mobile.html` entry.
+The native herp phone app: an Expo (SDK 58) shell around the web app's `/mobile.html` entry.
 
 ## A pnpm island
 

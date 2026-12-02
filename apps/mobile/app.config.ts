@@ -90,6 +90,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     ["expo-secure-store", { faceIDPermission: false, configureAndroidBackup: false }],
+    // Since SDK 58 both packages bring a config plugin and `expo install` asks for them.
+    "expo-font",
+    "expo-status-bar",
     ["./plugins/withNetworkSecurity.js", { cleartextTrafficPermitted: IS_DEV_VARIANT }],
   ],
   extra: {

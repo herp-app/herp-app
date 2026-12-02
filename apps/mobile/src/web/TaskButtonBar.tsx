@@ -1,6 +1,6 @@
 import type { MobileTaskButton } from "herp-types/mobile";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { Keyboard, LayoutAnimation, Platform, StyleSheet, View, type KeyboardEvent, type LayoutChangeEvent } from "react-native";
+import { Keyboard, LayoutAnimation, Platform, StyleSheet, View, type KeyboardEvent, type LayoutChangeEvent, type ViewInstance } from "react-native";
 import { useLiquidGlass } from "../components/GlassSurface";
 import { TaskButtonRows } from "../components/TaskButtons";
 import { keyboardOverlap, taskBarBottomPadding } from "../components/taskButtonLayout";
@@ -32,7 +32,7 @@ export interface ITaskButtonBarProps {
 
 export function TaskButtonBar({ buttons, busy, pressed, onPress, safeAreaBottom, onCoverage }: ITaskButtonBarProps) {
     const glass = useLiquidGlass();
-    const frameRef = useRef<View>(null);
+    const frameRef = useRef<ViewInstance>(null);
     const overlap = useKeyboardOverlap(frameRef);
     const paddingBottom = taskBarBottomPadding(overlap, safeAreaBottom, spacing.sm);
     const [height, setHeight] = useState(0);
@@ -61,7 +61,7 @@ export function TaskButtonBar({ buttons, busy, pressed, onPress, safeAreaBottom,
  * animates the bar along with the keyboard). Measured against the view's window frame, so a window
  * that already shrank above the keyboard gives 0.
  */
-function useKeyboardOverlap(frameRef: RefObject<View | null>): number {
+function useKeyboardOverlap(frameRef: RefObject<ViewInstance | null>): number {
     const [overlap, setOverlap] = useState(0);
     const overlapRef = useRef(0);
 

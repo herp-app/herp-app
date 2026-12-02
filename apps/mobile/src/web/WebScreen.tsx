@@ -41,6 +41,11 @@ import { TaskButtonBar } from "./TaskButtonBar";
  */
 
 /** `init` and `token` get a token with at least this much left. */
+// react-native-webview 14.0.1 declares `WebView<P = undefined>` with props `WebViewProps & P`, and
+// `WebViewProps & undefined` is `never`. So the WebView always gets an explicit empty extra props type.
+type WebViewExtraProps = Record<never, never>;
+type HerpWebView = WebView<WebViewExtraProps>;
+
 const MIN_TOKEN_VALIDITY_MS = 30_000;
 
 const PLATFORM: ShellPlatform = Platform.OS === "ios" ? "ios" : "android";
@@ -101,7 +106,7 @@ interface IScreenError {
 export function WebScreen(props: IWebScreenProps) {
     const { entryKey, screen, visible, continuing, endpoints, tenant, client, safeAreaBottom, ref } = props;
     const propsRef = useLatest(props);
-    const webRef = useRef<WebView>(null);
+    const webRef = useRef<HerpWebView>(null);
     const mounted = useRef(true);
     const timers = useRef<Partial<Record<ShellTimer, ReturnType<typeof setTimeout>>>>({});
     const bridgeRef = useRef<IShellBridge | null>(null);
@@ -332,7 +337,7 @@ export function WebScreen(props: IWebScreenProps) {
             importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
             accessibilityElementsHidden={!visible}
         >
-            <WebView
+            <WebView<WebViewExtraProps>
                 key={webKey}
                 ref={webRef}
                 source={{ uri: endpoints.pageUrl }}
