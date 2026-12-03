@@ -1,35 +1,26 @@
-import type { IFieldMultiple, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget } from "herp-types";
+import type { IFieldsDisplayWidgetProps, IFieldWidget } from "herp-types";
 import { resolveLabelPlacement } from "herp-types/utils";
-import fieldDisplayWidgets, { getDisplayWidgetById } from "./displayWidgets";
-import type { DisplayWidgetComponent as DisplayWidgetComponentType } from "./displayWidgets/resolveDefaultDisplayWidget";
-import { getAppDisplayWidget } from "./appWidgets/AppWidgetDisplay";
-import { getHid, isOfType } from "../../utils/helper";
-import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
-import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
+import { displayWidgetFor } from "./displayWidgets/displayWidgetFor";
+import { getHid } from "../../utils/helper";
 import useConfiguration from "../../utils/useConfiguration";
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../sections/admin/designer/_shared/field/useResolved";
 import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "./fieldPresentation";
 
 /**
- * @file Renders one field's value with its display widget: resolves the widget (placement override,
- * field default, field-type default, multiple/user special cases, app widget types) and its label
- * placement (instance setting → widget type default → container proposal → system default), and
- * provides it to the widget through a `FieldPresentationScope`. The container's label proposal
- * reaches only the sub-fields of a widget
+ * @file Renders one field's value with its display widget: `displayWidgetFor` picks the widget
+ * (placement override, field default, field-type default, multiple/user special cases, app widget
+ * types). Its label placement (instance setting → widget type default → container proposal →
+ * system default) is resolved here and provided to the widget through a `FieldPresentationScope`.
+ * The container's label proposal reaches only the sub-fields of a widget
  * that renders a document or block (`rendersDocument`), so a document's name, phone or country follow
  * the page's left labels while the document itself keeps its own label on top (designer, 2026-11-17);
  * other widgets reset the proposal for their subtree.
  * Inside a designer it shows unsaved field and widget edits live.
  */
 
-function capitalizeFirstLetter(string: string): string {
-    return string.charAt(0).toUpperCase() + string.slice(1);
-}
-
-
 type Props = {
 
-} & IFieldsDisplayWidgetProps<any>;
+} & IFieldsDisplayWidgetProps<unknown>;
 
 export default function FieldDisplay (props: Props) {
     const { field: fieldProp, widget: configurationProp } = props;
@@ -82,61 +73,15 @@ export default function FieldDisplay (props: Props) {
     // down an incomplete field descriptor — `FieldMultipleDefault` passes
     // `field.items` straight through, which during a shallow populate or a
     // mid-fetch tick can be `undefined` or a bare hid string. Accessing
-    // `field.fieldType` then crashes `capitalizeFirstLetter` below, the
+    // `field.fieldType` then crashes the widget lookup below, the
     // subtree errors, React retries → cascade of identical errors.
     if (!field || typeof field !== 'object' || !field.fieldType) {
         return null;
     }
 
-    let DisplayWidgetComponent: DisplayWidgetComponentType = fieldDisplayWidgets.FieldDefaultDefault;
-    const widgetPrefix = "Field";
-    const fieldType = capitalizeFirstLetter(field.fieldType);
-
-    // load the default widget of the field type
-    if (fieldDisplayWidgets.hasOwnProperty(widgetPrefix + fieldType + "Default")) {
-        DisplayWidgetComponent = fieldDisplayWidgets[widgetPrefix + fieldType + "Default"];
-    }
-
-    // Special Case: Reference Field references to user => switch default widget
-    if (isOfType<IFieldReference>(field, "fieldType", "reference")) {
-        if (field.reference.type === "Content__system__users") {
-            DisplayWidgetComponent = FieldReferenceUser;
-        }
-    }
-
-    if (configuration?._hid) {
-        const displayWidget = configuration as IFieldWidget;
-        // A hid the static registry does not know is an app-provided widget type (or a stale
-        // hid): the app wrapper loads the bundle, or falls back to the default widget.
-        const widgetTypeHid = getHid(displayWidget.widgetType);
-        DisplayWidgetComponent = getDisplayWidgetById(widgetTypeHid) ?? getAppDisplayWidget(widgetTypeHid);
-    }
-
-    // If field is a multiple field try to find a multiple field display widget based on the items fieldType
-    if (isOfType<IFieldMultiple>(field, "items") && field.fieldType === "multiple") {
-        if (typeof field.items !== "string") {
-            const itemFieldType = capitalizeFirstLetter(field.items.fieldType);
-    
-            if (fieldDisplayWidgets.hasOwnProperty(widgetPrefix + fieldType + itemFieldType + "Default")) {
-                DisplayWidgetComponent = fieldDisplayWidgets[widgetPrefix + fieldType + itemFieldType + "Default"];
-            }
-
-            // Special Case: Reference Field references to user => switch default widget
-            if (isOfType<IFieldReference>(field.items, "fieldType", "reference")) {
-                if (field.items.reference.type === "Content__system__users") {
-                    DisplayWidgetComponent = FieldReferenceUsers;
-                }
-            }
-        }
-
-        // Check if a custom displayWidget is set for multiple. If yes try to load this one and replace the default
-        // if (field.items.viewWidget && field.items.viewWidget.name) {
-        //     const itemsDisplayWidget = capitalizeFirstLetter(field.items.viewWidget.name);
-        //     if (fieldDisplayWidgets.hasOwnProperty(widgetPrefix + fieldType + itemFieldType + itemsDisplayWidget)) {
-        //         DisplayWidgetComponent = fieldDisplayWidgets[widgetPrefix + fieldType + itemFieldType + itemsDisplayWidget];
-        //     }
-        // }
-    }
+    // The widget type the configuration names wins over the field type's default, on a list too.
+    const widgetTypeHid = configuration?._hid ? getHid((configuration as IFieldWidget).widgetType) : undefined;
+    const DisplayWidgetComponent = displayWidgetFor(field, widgetTypeHid);
 
     // Label placement of this field: instance setting > widget type default (static on the component,
     // absent = inherit) > container proposal > DEFAULT_LABEL_PLACEMENT.

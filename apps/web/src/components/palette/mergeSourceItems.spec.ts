@@ -2,17 +2,17 @@ import type { PaletteItem, PaletteSource } from "./types";
 import { flattenBySource, mergeSourceItems, type ItemsBySource } from "./mergeSourceItems";
 
 /**
- * Locks the per-source merge the command palette uses so instant sources
+ * @file Locks the per-source merge the command palette uses so instant sources
  * (calculator, navigation) can publish before the debounced record search
  * answers: one slot per source, replaced on every answer, flattened by
- * source priority.
+ * weight (higher first): an item's own weight, else its source's.
  */
 
 // One shared callback: `toEqual` compares functions by reference.
 const noop = (): void => undefined;
 const item = (id: string, group = "Records"): PaletteItem => ({ id, label: id, group, execute: noop });
 
-const source = (id: string, priority: number): PaletteSource => ({ id, priority, search: () => [] });
+const source = (id: string, weight: number): PaletteSource => ({ id, weight, search: () => [] });
 
 describe("mergeSourceItems", () => {
     it("adds a source's items to an empty map", () => {
@@ -47,9 +47,10 @@ describe("mergeSourceItems", () => {
 });
 
 describe("flattenBySource", () => {
-    const sources = [source("calculator", 5), source("navigate", 10), source("records", 20)];
+    // As the registry hands them out: the highest weight first.
+    const sources = [source("calculator", 900), source("apps", 500), source("navigate", 400), source("records", 300)];
 
-    it("orders items by source priority regardless of arrival order", () => {
+    it("orders items by source weight regardless of arrival order", () => {
         let map: ItemsBySource = {};
         map = mergeSourceItems(map, "records", [item("Order.1")]);
         map = mergeSourceItems(map, "calculator", [item("calc:result", "Calculator")]);
@@ -60,6 +61,16 @@ describe("flattenBySource", () => {
     it("keeps a source's own item order and skips sources without items", () => {
         const map: ItemsBySource = { records: [item("Order.2"), item("Order.1")] };
         expect(flattenBySource(map, sources).map((i) => i.id)).toEqual(["Order.2", "Order.1"]);
+    });
+
+    it("places an item by its own weight among the items of the other sources, keeping ties in source order", () => {
+        let map: ItemsBySource = {};
+        map = mergeSourceItems(map, "records", [item("Order.1")]);
+        map = mergeSourceItems(map, "navigate", [item("Menu.1", "Navigation")]);
+        map = mergeSourceItems(map, "apps", [{ ...item("app:low", "Apps"), weight: 250 }, item("app:default", "Apps"), { ...item("app:top", "Apps"), weight: 800 }]);
+        map = mergeSourceItems(map, "calculator", [item("calc:result", "Calculator")]);
+
+        expect(flattenBySource(map, sources).map((i) => i.id)).toEqual(["calc:result", "app:top", "app:default", "Menu.1", "Order.1", "app:low"]);
     });
 
     it("appends items of sources that are no longer registered", () => {

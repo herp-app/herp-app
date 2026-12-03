@@ -7,13 +7,19 @@ import { useAppWidgetType } from "./useAppWidgetType";
 
 /**
  * @file Specs of AppWidgetDisplay: the loaded app display with the host's label, and the default
- * display with a notice when the type is unknown or its app unavailable.
+ * display with a notice when the type is unknown or its app unavailable. For a list the default
+ * is the list default of its items' type, as the list shows without a configured widget.
  */
 
 vi.mock("./useAppWidgetType", () => ({ useAppWidgetType: vi.fn() }));
-vi.mock("../displayWidgets/resolveDefaultDisplayWidget", () => ({
-    resolveDefaultDisplayWidget: () => (props: { value: unknown }) => <span data-testid="default-display">{String(props.value ?? "")}</span>,
-}));
+vi.mock("../displayWidgets/resolveDefaultDisplayWidget", () => {
+    const ListDefault = (props: { value: unknown }) => <span data-testid="list-default-display">{String(props.value ?? "")}</span>;
+    return {
+        resolveDefaultDisplayWidget: () => (props: { value: unknown }) => <span data-testid="default-display">{String(props.value ?? "")}</span>,
+        // Stands for the items default of a list: every list gets it, any other field keeps its widget.
+        refineListDisplayWidget: (component: unknown, field: IField) => (field.fieldType === "multiple" ? ListDefault : component),
+    };
+});
 
 type Props = IFieldsDisplayWidgetProps<unknown>;
 type Loader = <P>(url: string, exportName?: string) => Promise<LoadedAppWidget<P>>;
@@ -77,6 +83,18 @@ describe("<AppWidgetDisplay>", () => {
         render(<AppWidgetDisplay hid={HID} loader={loaderOf(LoadedDisplay)} {...props} />);
         expect(screen.getByTestId("app-widget-notice-unknown")).toBeTruthy();
         expect(screen.getByTestId("default-display").textContent).toBe("42");
+    });
+
+    it.each([
+        ["the registry does not know the type", () => useAppWidgetTypeMock.mockReturnValue({ loading: false, record: undefined })],
+        ["the app is unavailable", () => typeRecord(false)],
+        ["the type has no source", () => typeRecord(undefined)],
+    ])("shows a list with the list default of its items when %s", (_case, arrange) => {
+        arrange();
+        const list = { ...field, _hid: "Field__multiple.aa0000000000000000000002", fieldType: "multiple", items: field } as unknown as IField;
+        render(<AppWidgetDisplay hid={HID} loader={loaderOf(LoadedDisplay)} {...props} field={list} value="a,b" />);
+        expect(screen.getByTestId("list-default-display").textContent).toBe("a,b");
+        expect(screen.queryByTestId("default-display")).toBeNull();
     });
 
     it("renders the default display silently for a type without a source", () => {

@@ -23,7 +23,7 @@ interface SearchResponse {
 }
 
 /**
- * Records source: runs `POST /content/search` (text only; filters/sort stay on
+ * @file Records source (weight 300, below navigation and app entries): runs `POST /content/search` (text only; filters/sort stay on
  * Mongo), then hydrates each hit through the masked content endpoint for a label
  * and optional per-type result display.
  *
@@ -35,7 +35,7 @@ interface SearchResponse {
  */
 export const recordsSource: PaletteSource = {
     id: "records",
-    priority: 20,
+    weight: 300,
     async search(query, ctx): Promise<PaletteSearchResult> {
         if (!query.trim()) {
             return { items: [] };

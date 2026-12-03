@@ -1,10 +1,127 @@
 /**
- * @file Styles of the search palette: a record hit's type as a small word at the row's end,
- * aligned with the hit's first line.
+ * @file Styles of the search palette: the window near the top of the page (80px from the top edge),
+ * the search bar with its icon, bare input and clear button, the row of type chips, the scrolling
+ * result list (group headers as a tinted band; the rows are the kit's result rows with dividers),
+ * a record hit's display filling its row, its type as a small word at the row's end aligned with the
+ * hit's first line, the title and the scrolling area of a panel shown in place of the results, and
+ * the key hints at the bottom.
  */
+
+/* The kit centres a dialog; the palette sits 80px from the top (the viewport's 32px plus 48px). */
+.dialog {
+    align-self: flex-start;
+    margin-top: calc(var(--herp-space-4) + var(--herp-space-2));
+    max-height: calc(100% - var(--herp-space-4) - var(--herp-space-2));
+}
+
+.searchBar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1-5) var(--herp-space-2);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.searchIcon {
+    color: var(--herp-color-text-muted);
+}
+
+.searchInput {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background-color: transparent;
+    color: var(--herp-color-text);
+    font-family: var(--herp-font-sans);
+    font-size: var(--herp-text-input-size);
+    line-height: var(--herp-text-body-line-height);
+    text-overflow: ellipsis;
+}
+
+.searchInput::placeholder {
+    color: var(--herp-color-text-disabled);
+    opacity: 1;
+}
+
+.chips {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1) var(--herp-space-2);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.results {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 540px;
+    overflow-y: auto;
+}
+
+.empty {
+    padding: var(--herp-space-3);
+}
+
+.groupHeader {
+    padding: var(--herp-space-1) var(--herp-space-2);
+    background-color: var(--herp-color-surface-band);
+}
+
+.display {
+    flex-grow: 1;
+    min-width: 0;
+}
+
 .typeLabel {
     flex-shrink: 0;
     align-self: flex-start;
     padding-top: var(--herp-space-0-5);
     white-space: nowrap;
+}
+
+.panelTitle {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* An app's panel in place of the results: it scrolls inside the palette like the result list. */
+.panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 540px;
+    overflow-y: auto;
+    padding: var(--herp-space-2);
+    outline: none;
+}
+
+.hints {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--herp-space-2);
+    padding: var(--herp-space-1) var(--herp-space-2);
+    border-top: 1px solid var(--herp-color-divider);
+}
+
+.hint {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    color: var(--herp-color-text-muted);
+}
+
+.kbd {
+    padding: 0 var(--herp-space-0-5);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    font-family: inherit;
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
 }

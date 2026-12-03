@@ -1,9 +1,10 @@
 import type { PaletteSource } from "./types";
 
 /**
- * Global registry of command-palette sources. A feature plugs into the palette
+ * @file Global registry of command-palette sources. A feature plugs into the palette
  * by calling {@link registerPaletteSource} from its module (built-in sources do
- * this on import via `./sources`). The palette reads {@link getPaletteSources}.
+ * this on import via `./sources`). The palette reads {@link getPaletteSources},
+ * ordered by weight, the highest first.
  */
 const sources: PaletteSource[] = [];
 
@@ -17,7 +18,7 @@ export function registerPaletteSource(source: PaletteSource): void {
     }
 }
 
-/** All registered sources, ordered by priority (then registration order). */
+/** All registered sources, by weight, the highest first (then registration order). */
 export function getPaletteSources(): PaletteSource[] {
-    return [...sources].sort((a, b) => (a.priority ?? 100) - (b.priority ?? 100));
+    return [...sources].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0));
 }
