@@ -1,4 +1,5 @@
 import type { IApp, IAppManifest, IAppNodeConfiguration, IAppTask } from "herp-types";
+import type { IDocumentTypeEntry } from "herp-blocks";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./runtime/HerpAppConfiguration.js";
@@ -22,7 +23,7 @@ import type { IAppConfiguration, IHerpAppOptions } from "./HerpAppOptions.js";
  * @file The HerpApp class, the object an app author works with.
  * The constructor reads the manifest, loads the configuration, builds the connector to the
  * core and creates the running app (runtime/HerpAppInstance.ts). The methods register routes,
- * tasks, workflow nodes, files, addons and static folders, and give access to the settings,
+ * tasks, workflow nodes, document types, files, addons and static folders, and give access to the settings,
  * a user connector, the address of a sidecar and the time in the zone of a tenant.
  * The package exports are in index.ts.
  */
@@ -325,6 +326,19 @@ export default class HerpApp<AppConfiguration = {}> {
         TConfig = Record<string, unknown>,
     >(nodeConfiguration: IAppNodeConfiguration): HerpAppNode<TInputs, TOutputs, TConfig> {
         return this._app.node<TInputs, TOutputs, TConfig>(nodeConfiguration);
+    }
+
+    /**
+     * Declare a document type this app renders with herp-blocks: the blocks its renderer draws
+     * and what the renderer can do. Define it with `defineDocumentType` from herp-blocks and name
+     * it `<app name>/<name>`, with the app's name from the manifest. Call this before the app
+     * starts: the document types travel with the registration, like the workflow nodes. An app
+     * with several renderers declares one document type for each.
+     *
+     * @throws Error for what the core would refuse (see HerpAppInstance.documentType)
+     */
+    public documentType<D extends IDocumentTypeEntry>(documentType: D): D {
+        return this._app.documentType(documentType);
     }
 
     /**

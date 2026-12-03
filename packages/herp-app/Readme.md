@@ -461,6 +461,72 @@ Parked files live on disk for 15 minutes by default (`ttlMs` to change it) and a
 core-facing listener only, gated by a per-file token. They are dropped by expiry, never on read —
 the engine may re-execute a node after a runner reclaim, and that re-run has to find the same file.
 
+## Telling the core which documents you render
+
+An app that renders block documents (the package `herp-blocks`: a PDF template, a mail template)
+declares one **document type** per renderer. A document type says which blocks the renderer draws
+and what it can do. The core gets it with the registration, like the workflow nodes, and offers the
+document types of the installed apps under `GET /api/blocks/documentTypes`.
+
+```ts
+import { blockTypes, defineDocumentType } from "herp-blocks";
+
+const { text, image, table } = blockTypes;
+
+export const offer = defineDocumentType()({
+    _hid: "BlockDocumentType.<hid>",      // the hid from `herp-cli hid`
+    name: "print.example.com/offer",      // <app name>/<name>, the app name as in manifest.yml
+    label: "Offer",
+    capabilities: ["stylesheet"],         // what the renderer can do, see CAPABILITIES in herp-blocks
+    blocks: { text, image, table },       // the blocks the renderer draws
+});
+
+app.documentType(offer);                  // before app.app.start()
+```
+
+- **The name starts with the name of your app**, not with its bundle. Several apps can share a
+  bundle, the name of an app is unique in a herp system.
+- **One document type per renderer.** An app that renders a PDF and a label declares two.
+- **Your renderer is checked against it.** Declare the renderer map as
+  `satisfies BlockRenderers<typeof offer, [Scope], string>` and a block you list without drawing
+  it fails the build. `renderBlock(offer, renderers, block, scope)` hands a block to its renderer,
+  `validateBlocks(blocks, { documentType: offer })` checks a stored document.
+- **`app.documentType` fails at start** for what the core would refuse: a name that is not of this
+  app, a name or a hid used twice, one block name for two different blocks.
+
+A block of your own is an interface, a descriptor and an entry in the document type. Its type
+carries the name of the app, so it can never meet a block of `herp-blocks`:
+
+```ts
+import type { Bound, IBlock, IBlockBase, IBlockTypeDef } from "herp-blocks";
+import { blockBase, blockTypes, defineDocumentType } from "herp-blocks";
+
+interface IStampBlock extends IBlockBase {
+    type: "print.example.com/stamp";
+    text: Bound;
+}
+
+const stamp = {
+    _hid: "BlockDesignerType.<hid>",
+    label: "Stamp",
+    icon: "approval",
+    props: { ...blockBase, text: { kind: "bound", label: "Text", required: true } },
+} as const satisfies IBlockTypeDef<IStampBlock>;
+
+// The union of the block interfaces is given, because the document type holds own blocks.
+export const offer = defineDocumentType<IBlock | IStampBlock>()({
+    _hid: "BlockDocumentType.<hid>",
+    name: "print.example.com/offer",
+    label: "Offer",
+    capabilities: ["stylesheet"],
+    blocks: { text: blockTypes.text, "print.example.com/stamp": stamp },
+});
+```
+
+Reading the registry needs the right `BlockDocumentType` with the action `read`. No role has it by
+itself. An app that wants to read it asks for it in the `permissions` of its manifest. Your own
+document types you know from your code, so most apps do not need it.
+
 ## The Dockerfile contract
 
 `WORKDIR` is where the core looks: it reads `manifest.yml` and the shipped folders out of the

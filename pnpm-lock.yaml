@@ -1523,6 +1523,9 @@ importers:
       fastify:
         specifier: ^5.5.0
         version: 5.7.1
+      herp-blocks:
+        specifier: workspace:*
+        version: link:../herp-blocks
       herp-connect:
         specifier: workspace:*
         version: link:../herp-connect
