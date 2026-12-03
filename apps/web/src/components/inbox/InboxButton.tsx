@@ -15,7 +15,7 @@ import InboxNotificationRow from "./InboxNotificationRow";
 import styles from "./InboxButton.module.css";
 
 /**
- * @file The merged inbox in the app bar (hERP Screens – Improved): one bell for workflow tasks and
+ * @file The merged inbox in the app bar: one bell for workflow tasks and
  * notifications. The red number counts open tasks, the blue dot shows unread notifications. The
  * panel lists "To do" (tasks, each with Open) above "Updates" (notifications), filtered by the chips
  * All · Tasks · Notifications. Mounts the task and notification syncs and the task dialog. The title

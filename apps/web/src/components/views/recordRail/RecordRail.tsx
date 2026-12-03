@@ -43,7 +43,7 @@ import styles from "./RecordRail.module.css";
  * its own mount key, for example `<RecordRail key={getHid(form._hid)} … />`. Then a new form drops
  * a change that still waits for its save, as a new record does.
  *
- * In the preview of the view designer the rail is read only (`readOnly`, decision 23): it shows the
+ * In the preview of the view designer the rail is read only (`readOnly`): it shows the
  * record, but its controls are off, as on a page whose record may not be updated, and it saves nothing.
  */
 

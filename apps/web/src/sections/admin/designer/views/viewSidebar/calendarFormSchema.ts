@@ -19,10 +19,10 @@ import { editorFieldBuilders, entityFieldFilter, VIEW_ENTITY_FILTER, WEEKDAY_ITE
  * The time and the colour are blocks with one kind each, like in the api. Every field picker offers
  * only the fields of the view entity with the right types, the display and the edit form only the
  * ones of the view entity. The background filter is built against the view entity. The grid and
- * snap steps offer the allowed minutes (decision 3a). A yml may set other minutes, the mapping keeps
+ * snap steps offer the allowed minutes. A yml may set other minutes, the mapping keeps
  * them (calendarFormValues.ts). The title is a text with pills of the record, the editor adds the
  * pill picker (CalendarSidebar.tsx). The menu list can not be filtered by "opens a form", so the
- * create action says it in its description (decision 9c).
+ * create action says it in its description.
  */
 
 const { field, fieldReference } = editorFieldBuilders("calendarSettings");
@@ -82,7 +82,7 @@ const timeField = field("time", "time", "block", "Time", {
                     description: `Minutes of an entry without an end. ${CALENDAR_DEFAULT_DURATION_MINUTES} when empty`,
                     options: { min: 1 },
                 }),
-                // decision 5b: the day of an all-day date field is the day in the zone of the viewer
+                // The day of an all-day date field is the day in the zone of the viewer.
                 allDay: fieldReference("time.fields.allDay", "allDay", "All-day field", "Field__boolean",
                     entityFieldFilter("/entity", ["boolean"]), {
                         description: "True shows an entry of a date field as all day, on its day in the time zone of the viewer. For the same day everywhere use a dateOnly field or a date range field",
@@ -138,7 +138,7 @@ export const CALENDAR_FORM_SCHEMA: ISchema = {
     editable: field("editable", "editable", "boolean", "Editable", {
         description: "Off shows the entries read only: no drag, no resize, no create",
     }),
-    // decision 9c: only a menu that opens a form can create. The menu list has no filter for that.
+    // Only a menu that opens a form can create. The menu list has no filter for that.
     createAction: field("createAction", "createAction", "reference", "Create action", {
         description: "A menu that opens a form of this entity. A click on a free slot opens the form in the sidebar with start and end filled in",
         reference: { type: "Menu" },

@@ -208,7 +208,7 @@ describe.each(VIEW_TYPES)("ViewPreview of a %s view", (key) => {
         expect(screen.queryByText(NO_ENTITY_MESSAGE)).toBeNull();
     });
 
-    it("shows the runtime view read only, with its actions (decision 23)", () => {
+    it("shows the runtime view read only, with its actions", () => {
         previewOf(draftOf(PLAIN[key]));
 
         expect(SEEN.props?.readOnly).toBe(true);

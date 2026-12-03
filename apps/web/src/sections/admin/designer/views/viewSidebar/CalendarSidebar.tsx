@@ -14,7 +14,7 @@ import { CALENDAR_FORM_SCHEMA } from "./calendarFormSchema";
 import { calendarFromFormValues, calendarToFormValues } from "./calendarFormValues";
 
 /**
- * @file The calendar editor of the view designer (stage F4): a form with a hard coded schema over
+ * @file The calendar editor of the view designer: a form with a hard coded schema over
  * viewType.calendar (calendarFormSchema.ts), like the planner editor. The form publishes its values
  * as formValues in its own data context, so the pickers can filter by the view entity and nothing
  * of it reaches the preview. A change goes up as the new calendar (calendarFormValues.ts). The item

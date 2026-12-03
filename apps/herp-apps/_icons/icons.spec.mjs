@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { APPS, CATEGORIES, STYLE, buildIconSvg, glyphPathsOf } from "./icons.mjs";
 
 /**
- * @file Tests for the app icon generator: the tile of style A (category colour, outline glyph in
+ * @file Tests for the app icon generator: the tile (category colour, outline glyph in
  * white), the glyph read from a Material Symbols svg, and the app list that maps every app in
  * apps/herp-apps to a glyph and a category. Run with `node --test apps/herp-apps/_icons/icons.spec.mjs`.
  */

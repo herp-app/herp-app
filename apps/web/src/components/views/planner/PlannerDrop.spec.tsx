@@ -21,7 +21,7 @@ import { BUNDLE_LIST, ORDERMANAGEMENT_HID, contentEvent, deferred, emitEvents, s
  * writes its cards one after another and stops at the first failure. While own writes run, the
  * live loads only mark that a load is wanted, and one load follows the last write. A view without
  * actions has no drag handle, and neither has a planner whose save path is not known yet or the
- * read-only preview of the view designer (decision 23), which also writes no rank numbers. The place
+ * read-only preview of the view designer, which also writes no rank numbers. The place
  * comes from the pointer of the collision check, because the delta of dnd-kit also holds the scroll
  * of the days. A backlog with its own sort shows no insertion line. A moving insertion line does not
  * render the cards again.

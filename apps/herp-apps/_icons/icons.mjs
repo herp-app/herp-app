@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
- * @file Generates the icon.svg of every app in apps/herp-apps in one style (style A): a rounded
+ * @file Generates the icon.svg of every app in apps/herp-apps in one style: a rounded
  * tile in the colour of the app's category with a white outline glyph from Material Symbols
  * Rounded. The glyphs are kept as svg files in glyphs/ and fetched once when one is missing.
  * Also writes out/preview.html with all icons on the light and the dark herp surface.

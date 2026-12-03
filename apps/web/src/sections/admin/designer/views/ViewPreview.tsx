@@ -28,7 +28,7 @@ import {
  * An edit form hid is swapped for the loaded form, because the planner and the calendar show their
  * record rail only with a loaded form.
  * The records load from `content/<bundle name>/<entity>`, so the preview waits for the bundle list.
- * The runtime view is read only (decision 23): it shows its actions, but a calendar or a planner
+ * The runtime view is read only: it shows its actions, but a calendar or a planner
  * does not drag, resize or create, so the preview never changes real records.
  */
 
@@ -286,7 +286,7 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
                         contained to the designer's own context.
                         `readOnly` stops the drag, resize and create of the
                         calendar and the planner, so the preview never
-                        changes real records (decision 23). */}
+                        changes real records. */}
                     <View view={populatedView} readOnly />
                 </ViewProvider>
             </ScopedSectionActions>

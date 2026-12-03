@@ -12,7 +12,7 @@ import { asPlain, finiteNumberOf, hidOf, weekdayToForm, withoutEmpty, type Plain
  * written as null, and an emptied reference as an empty text, like the planner does. The time and
  * the colour are blocks: the api builds a block from the one kind it gets, so a switched block is
  * written with its new kind only and the old kind is gone after the save. The grid and snap
- * minutes in the form are the allowed steps (decision 3a). Other minutes from a yml do not show and
+ * minutes in the form are the allowed steps. Other minutes from a yml do not show and
  * stay until the person picks a value.
  */
 

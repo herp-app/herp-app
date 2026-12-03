@@ -130,7 +130,7 @@ type CalendarViewProps = {
     calendar: IViewCalendar;
     setup: ICalendarSetup;
     disableActions?: boolean;
-    /** The preview of the view designer: no drag, no resize, no create (decision 23). */
+    /** The preview of the view designer: no drag, no resize, no create, so it changes no records. */
     readOnly?: boolean;
 };
 

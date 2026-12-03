@@ -68,7 +68,7 @@ import styles from "./ViewPlanner.module.css";
  * the writes, useViewWrites sends them one after another and shownRecordsOf lays them over the
  * loaded records at once, so the card shows on its new place until a load shows it. A drop that
  * is taken back shows an inline hint. The live load waits while own writes run. The preview of the
- * view designer is read only (`readOnly`, decision 23): nothing can be dragged there, and the rail
+ * view designer is read only (`readOnly`): nothing can be dragged there, and the rail
  * shows a card locked.
  */
 
@@ -132,7 +132,7 @@ type PlannerViewProps = {
     setup: IPlannerSetup;
     cardDisplay: IDisplay;
     disableActions?: boolean;
-    /** The preview of the view designer: no drag, so no writes and no rank numbers (decision 23). */
+    /** The preview of the view designer: no drag, so no writes and no rank numbers. */
     readOnly?: boolean;
 };
 

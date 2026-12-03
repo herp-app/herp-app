@@ -742,7 +742,7 @@ describe("ViewCalendar", () => {
             fireEvent.click(entryOf("Standup"));
             await settle();
             expect(screen.getByTestId("rail").dataset.contentId).toBe(hid(1));
-            // the rail shows the record locked, the preview changes no data (decision 23)
+            // the rail shows the record locked, the preview changes no data
             expect(screen.getByTestId("rail").dataset.readOnly).toBe("true");
         });
 

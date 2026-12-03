@@ -3,7 +3,7 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 
 /**
  * @file Gallery section of the herp-ui Badge: on an IconButton in each colour, the cap at `max`, the
- * dot, the pulsing dot (waves every 2 seconds), and the merged inbox of the app bar proposal (red count = open tasks, dot = unread updates).
+ * dot, the pulsing dot (waves every 2 seconds), and the merged inbox of the app bar (red count = open tasks, dot = unread updates).
  */
 
 export function BadgeSection() {

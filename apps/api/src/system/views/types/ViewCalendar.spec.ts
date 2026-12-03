@@ -10,7 +10,7 @@ import { calendarSchema } from "./ViewCalendar.js";
  * references keep their typed hid (Field__dateRange.<hex>), a field of another type is refused and
  * never rewritten. The modes, the grid steps and the visible hours are checked. An update (the
  * designer save) keeps a key it does not get, clears a key it gets as null (a reference also as an
- * empty text), and a block it gets with another kind keeps only that kind (calendar editor, F4).
+ * empty text), and a block it gets with another kind keeps only that kind (calendar editor).
  */
 
 const RANGE = "Field__dateRange.6b069d1ad1c7c78ca9461b5d";

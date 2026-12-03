@@ -25,7 +25,7 @@ export type ViewComponentProps = {
     slotComponents?: CardSlotComponents;
     /**
      * Shows the records without changing them: no drag, no resize, no create. The item actions
-     * stay. The preview of the view designer sets it (decision 23), the calendar and the planner read it.
+     * stay. The preview of the view designer sets it, the calendar and the planner read it.
      */
     readOnly?: boolean;
 } & IViewProps;
