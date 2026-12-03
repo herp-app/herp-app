@@ -20,11 +20,14 @@ import type { Fields } from "./fields/index.js";
  * offers, which part a column sorts by (dateRange its start, measure its base amount) and which
  * composite the bulk form treats as one closed value (dateRange). Also checks that every composite has empty entries in
  * the filter and bulk tables, and at compile time that the dateRange types fit the Fields union
- * and have exactly the stage E keys.
+ * and have exactly the keys of a value without recurrence.
  */
 
-/** The keys of a dateRange value in stage E. Stage G adds rrule, exdate, rdate and overrides. */
-type StageEDateRangeKey = "startLocal" | "endLocal" | "allDay" | "timeZone" | "start" | "end" | "seriesEnd";
+/**
+ * The keys of a dateRange value. There is no recurrence yet, so rrule, exdate, rdate and overrides
+ * are not among them.
+ */
+type DateRangeKey = "startLocal" | "endLocal" | "allDay" | "timeZone" | "start" | "end" | "seriesEnd";
 
 /** true only when the two key sets are the same, in both directions. */
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -109,7 +112,7 @@ describe("dateRange types (compile time)", () => {
         assert.equal(asUnion.fieldType, "dateRange");
     });
 
-    it("a value has the stage E keys, the derived parts as ISO text", () => {
+    it("a value has the keys without recurrence, the derived parts as ISO text", () => {
         const timed: IDateRangeValue = {
             startLocal: "2026-11-24T09:00",
             endLocal: "2026-11-24T10:30:15",
@@ -119,15 +122,15 @@ describe("dateRange types (compile time)", () => {
             seriesEnd: "2026-11-24T09:30:15.000Z",
         };
         const allDay: IDateRangeValue = { startLocal: "2026-11-24", endLocal: "2026-11-25", allDay: true };
-        // @ts-expect-error stage G keys are not part of the value yet
+        // @ts-expect-error recurrence keys are not part of the value yet
         const withRule: IDateRangeValue = { startLocal: "2026-11-24", endLocal: "2026-11-25", rrule: "FREQ=DAILY" };
         assert.equal(timed.timeZone, "Europe/Berlin");
         assert.equal(allDay.allDay, true);
         assert.ok(withRule);
     });
 
-    it("a value has exactly the stage E keys, no more and no less", () => {
-        const exact: SameKeys<keyof IDateRangeValue, StageEDateRangeKey> = true;
+    it("a value has exactly these keys, no more and no less", () => {
+        const exact: SameKeys<keyof IDateRangeValue, DateRangeKey> = true;
         assert.equal(exact, true);
     });
 });

@@ -3,11 +3,11 @@ import { deriveDateRange, validateDateRange, type DateRangeValue } from "./dateR
 import { assertTimeZone } from "./zone.js";
 
 /**
- * @file The occurrences of a dateRange value in a window (plan §5.3). A calendar asks for the
+ * @file The occurrences of a dateRange value in a window. A calendar asks for the
  * occurrences of each record and places them in the display zone. A timed value keeps its moments
  * from its own zone, its local texts move to the display zone. An all-day value stays on its days
- * in every display zone, its moments are the day starts in the display zone. Stage F has no
- * recurrence, so there is at most one occurrence. Stage G adds the rule and then fills recurrenceId.
+ * in every display zone, its moments are the day starts in the display zone. A value has no
+ * recurrence yet, so there is at most one occurrence and recurrenceId stays empty.
  */
 
 /** A window of moments. end is exclusive. */
@@ -27,7 +27,7 @@ export interface DateRangeOccurrence {
     /** Timed: the end as local time in the display zone. All-day: the stored exclusive day after. */
     endLocal: string;
     allDay: boolean;
-    /** The original start of an occurrence in a series (stage G). Missing without a rule. */
+    /** The original start of an occurrence in a series. Missing without a rule. */
     recurrenceId?: string;
 }
 

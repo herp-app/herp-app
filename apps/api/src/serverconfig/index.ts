@@ -271,7 +271,7 @@ export interface ICloudSettings {
 }
 
 /**
- * The secret store (notes/SECRETS_PLAN.md). Every key is optional for the same reason as `cloud`.
+ * The secret store. Every key is optional for the same reason as `cloud`.
  */
 export interface ISecretsConfiguration {
     /**

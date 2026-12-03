@@ -17,7 +17,10 @@ export interface ISecretKey {
     key: Buffer;
 }
 
-/** The keyring, decoded. Older keys stay for the rows they encrypted, until a rotation (phase 6). */
+/**
+ * The keyring, decoded. Older keys stay for the rows they encrypted, until a key rotation. There is
+ * no key rotation yet.
+ */
 export interface ISecretKeyringFile {
     active: ISecretKey;
     keys: Map<string, ISecretKey>;

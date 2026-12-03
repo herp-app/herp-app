@@ -9,7 +9,7 @@ import InputDateRangeDefault from "./InputDateRangeDefault.js";
 /**
  * @file Specs of the default input widget type of a dateRange field. It is registered in the widget
  * list for Field__dateRange. Its options are the minute step (1 to 60) and withSeconds for time
- * tracking to the second, both optional. The registry check needs the field type dateRange (step E5).
+ * tracking to the second, both optional. The registry check needs the field type dateRange.
  */
 
 /**

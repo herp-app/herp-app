@@ -3,7 +3,7 @@ import { calendarDateOf, pad, type Day } from "./day.js";
 import { assertTimeZone, isTimeZone } from "./zone.js";
 
 /**
- * @file The rules of a dateRange value (plan §3.2, §3.3, §3.6). validateDateRange lists the
+ * @file The rules of a dateRange value. validateDateRange lists the
  * problems of a value with a code each, so the api and the widget check the same way.
  * deriveDateRange gives the moments start, end and seriesEnd that the server stores for index,
  * sort and window queries. The local times are the truth, the moments are derived.
@@ -13,7 +13,7 @@ import { assertTimeZone, isTimeZone } from "./zone.js";
  * math for the widget (move the start and keep the duration).
  */
 
-/** The parts of a dateRange that herp-times reads. Stage E has no rrule, exdate, rdate or overrides yet. */
+/** The parts of a dateRange that herp-times reads. A value has no recurrence yet, so no rrule, exdate, rdate or overrides. */
 export interface DateRangeValue {
     /** Timed "YYYY-MM-DDTHH:mm" or "YYYY-MM-DDTHH:mm:ss", all-day "YYYY-MM-DD". */
     startLocal?: string | null;
@@ -164,8 +164,8 @@ export function validateDateRange(value: unknown, zone?: string | null): DateRan
  * The moments of a dateRange value. A timed value uses its own zone, else the given zone, and the
  * rules of RFC 5545 at a time change. The end is never before the start, a range in the daylight
  * saving gap ends at its start. An all-day value gives UTC midnight of its days and ignores every
- * zone. seriesEnd is the end (no rules in stage E). Throws a RangeError with the codes when the
- * value has problems.
+ * zone. seriesEnd is the end, because a value has no recurrence rule yet. Throws a RangeError
+ * with the codes when the value has problems.
  */
 export function deriveDateRange(value: DateRangeValue, zone?: string | null): DerivedDateRange {
     const problems = validateDateRange(value, zone);

@@ -144,7 +144,7 @@ function fieldTypeAt(fields: unknown, path: string): unknown {
 }
 
 /**
- * Once a secret, always a secret (decision I): a new schema must not turn a secret setting of the
+ * Once a secret, always a secret: a new schema must not turn a secret setting of the
  * schema in force into another type. Else the admin would type the value into the yml, which is
  * in git, and the stored secret could not be reached any more. A schema that drops the setting is
  * fine, the app no longer asks for it.

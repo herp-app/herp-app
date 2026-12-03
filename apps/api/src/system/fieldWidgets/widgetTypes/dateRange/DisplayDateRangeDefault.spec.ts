@@ -9,8 +9,8 @@ import DisplayDateRangeDefault from "./DisplayDateRangeDefault.js";
 /**
  * @file Specs of the default display widget type of a dateRange field. It is registered in the
  * widget list for Field__dateRange. Its options are the label, the variant and an optional format.
- * Stage E has no recurrence, so there is no showRecurrence option yet. The registry check needs the
- * field type dateRange (step E5).
+ * A dateRange value has no recurrence yet, so there is no showRecurrence option. The registry check
+ * needs the field type dateRange.
  */
 
 /**
