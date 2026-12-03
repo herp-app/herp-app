@@ -1,12 +1,11 @@
-# Plain text on purpose: the app sends it to the provider, so it has to be able to read it back — a
-# password field keeps only a hash, and a sensitive field is handed out to nobody, the app included.
-# The provider keeps no version history (disableVersion), so a changed key leaves no copy behind.
-# Becomes a secret field once herp has one; the app is not released before.
-_hid: Field__string.6ae1ccbb858a8b1435b58f94
+# A secret field: the core keeps the key encrypted in its secret store and never in the record. A
+# read only shows whether one is set. The app reads the value with revealSecret when it asks the
+# provider; only the app that owns this entity may.
+_hid: Field__secret.6b109cfb29fb9e2dac0e33d2
 type: field
-fieldType: string
+fieldType: secret
 bundle: Bundle.6ae1ccbaa552fc128ece65c6
 name: providerApiKey
 label: API key
-description: The provider's access key; empty for a local server without one. It is stored as plain text until herp has a secret field.
+description: The provider's access key; empty for a local server without one. It is kept encrypted and is not shown again.
 optional: true

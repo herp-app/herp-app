@@ -1,0 +1,17 @@
+{
+  // The palette panel: browser code built by Vite (herp-widget/vite, vite.widgets.config.ts),
+  // type-checked separately from the server because it targets the DOM and React's JSX runtime.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src/widgets/**/*"],
+  "exclude": ["src/**/*.spec.ts"]
+}
