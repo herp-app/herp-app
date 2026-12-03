@@ -1,0 +1,10 @@
+/** @file Layout of the task dialog's action row: the cancel button and the confirm question sit on the left, the task's buttons on the right. */
+
+.leading {
+    margin-right: auto;
+}
+
+.confirmText {
+    margin-right: auto;
+    padding-left: var(--herp-space-1);
+}

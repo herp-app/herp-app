@@ -9,6 +9,10 @@ import { showOnlyHumanUsersAtom } from '../../../../../app/AppContext';
 import { useWorkflowDesignerActions, useWorkflowMeta, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 
 /**
+ * @file Workflow-level settings form (label, name, debug, disabled, cancellable, concurrency, …).
+ */
+
+/**
  * Workflow-level settings form. Uses the backend's own config schema
  * (`GET /workflows/schema`) filtered down to the meta fields — nodes/edges
  * are edited on the canvas, `type`/`_hid` are system-managed. `name` and
@@ -22,6 +26,7 @@ const META_FIELDS: ReadonlyArray<keyof IWorkflow & string> = [
     'icon',
     'debug',
     'disabled',
+    'cancellable',
     'concurrency',
     'timeout',
     'runAs',

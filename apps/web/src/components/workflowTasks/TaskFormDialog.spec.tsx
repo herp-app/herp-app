@@ -14,6 +14,8 @@ import { Provider, createStore } from "jotai";
  * description and the button labels of a task show in the user's language when they have a
  * translation, and are never reported as untranslated. The due time shows in the display zone,
  * never in the zone of the process (run it also under TZ=Europe/Berlin or TZ=Pacific/Auckland).
+ * A task its workflow marks cancellable offers "Cancel workflow", which asks first and then
+ * cancels the run.
  */
 
 // The form's first field arrives with the form — the autofocus waits for it.
@@ -31,11 +33,13 @@ vi.mock("./TaskDisplayBody", () => ({
 const submitWorkflowTask = vi.fn<(taskHid: string, values: Record<string, unknown>, button?: string) => Promise<void>>();
 const uploadWorkflowTaskFile = vi.fn<(taskHid: string, file: File) => Promise<IWorkflowTaskFileWire>>();
 const fetchMyWorkflowTasks = vi.fn<() => Promise<IWorkflowTaskWire[]>>();
+const cancelWorkflowTask = vi.fn<(taskHid: string) => Promise<void>>();
 vi.mock("./workflowTasksApi", () => ({
     submitWorkflowTask: (taskHid: string, values: Record<string, unknown>, button?: string) => submitWorkflowTask(taskHid, values, button),
     uploadWorkflowTaskFile: (taskHid: string, file: File) => uploadWorkflowTaskFile(taskHid, file),
     removeWorkflowTaskFile: async () => undefined,
     fetchMyWorkflowTasks: () => fetchMyWorkflowTasks(),
+    cancelWorkflowTask: (taskHid: string) => cancelWorkflowTask(taskHid),
     workflowTaskFileUrl: (taskHid: string, fileId: string) => `/files/${taskHid}/${fileId}`,
 }));
 
@@ -85,6 +89,8 @@ beforeEach(() => {
     uploadWorkflowTaskFile.mockReset();
     fetchMyWorkflowTasks.mockReset();
     fetchMyWorkflowTasks.mockResolvedValue([]);
+    cancelWorkflowTask.mockReset();
+    cancelWorkflowTask.mockResolvedValue(undefined);
 });
 
 describe("TaskFormDialog — display task", () => {
@@ -295,5 +301,35 @@ describe("TaskFormDialog — due time", () => {
         act(() => { store.set(displayTimeZoneAtom, "Europe/Berlin"); });
         expect(dueText()).toMatch(/\b29\b/);
         expect(dueText()).toMatch(/\b(12|00?):30:00\b/);
+    });
+});
+
+describe("TaskFormDialog — cancellable task", () => {
+    it("offers cancelling only when the workflow allows it", () => {
+        renderDialog(SCAN_TASK);
+        expect(screen.queryByRole("button", { name: "Cancel workflow" })).toBeNull();
+    });
+
+    it("asks first, then cancels the run and closes", async () => {
+        const store = renderDialog({ ...SCAN_TASK, cancellable: true });
+
+        fireEvent.click(screen.getByRole("button", { name: "Cancel workflow" }));
+        expect(cancelWorkflowTask).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Yes, cancel" }));
+
+        await waitFor(() => expect(store.get(activeWorkflowTaskAtom)).toBeUndefined());
+        expect(cancelWorkflowTask).toHaveBeenCalledWith(TASK_HID);
+        expect(submitWorkflowTask).not.toHaveBeenCalled();
+    });
+
+    it("keeps the task when the user changes their mind", () => {
+        const store = renderDialog({ ...SCAN_TASK, cancellable: true });
+
+        fireEvent.click(screen.getByRole("button", { name: "Cancel workflow" }));
+        fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+
+        expect(cancelWorkflowTask).not.toHaveBeenCalled();
+        expect(store.get(activeWorkflowTaskAtom)).toBeDefined();
+        expect(screen.getByRole("button", { name: "Cancel workflow" })).toBeTruthy();
     });
 });

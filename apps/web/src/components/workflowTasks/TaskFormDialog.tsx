@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Text, type DialogProps } from "herp-ui";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Text, type DialogProps } from "herp-ui";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import type { IWorkflowTaskButton, IWorkflowTaskFileWire, WorkflowTaskDialogSize } from "herp-types";
 import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
@@ -7,16 +7,17 @@ import Form from "../forms/Form";
 import T, { t as translateText, translateKnown } from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
-import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
+import useWorkflowTaskSubmit, { workflowTaskErrorMessage } from "./useWorkflowTaskSubmit";
 import WorkflowTaskButton from "./WorkflowTaskButton";
 import TaskDisplayBody from "./TaskDisplayBody";
 import TaskCaptureFiles from "./TaskCaptureFiles";
 import useAutofocusFirstField from "./useAutofocusFirstField";
-import { fetchMyWorkflowTasks } from "./workflowTasksApi";
+import { cancelWorkflowTask, fetchMyWorkflowTasks } from "./workflowTasksApi";
 import { useDisplayTimeZone } from "../../utils/displayTimeZone";
 import { localeTimestamp } from "../../utils/relativeTime";
 import outer from "../../ui/spacing/outerSpacing.module.css";
 import u from "../../ui/layout/utils.module.css";
+import styles from "./TaskFormDialog.module.css";
 
 /**
  * @file Desktop dialog of an open workflow user task: renders the task's form (`form` task) or
@@ -25,7 +26,8 @@ import u from "../../ui/layout/utils.module.css";
  * useWorkflowTaskSubmit. A form task opens with the caret in its first field (keyboard-wedge
  * scanners type straight into it, e.g. a Scan code task's code). The title and the description of
  * a task show in the user's language when they have a translation. The due time shows in the
- * display zone.
+ * display zone. A task its workflow marks cancellable offers "Cancel workflow", which asks first
+ * and then cancels the whole run.
  */
 
 // Stable component (module scope, see Form's memo note): presence chips of
@@ -104,10 +106,33 @@ export default function TaskFormDialog() {
         Boolean(intake) && button.submit !== false && (uploading || files.length < (intake?.minFiles ?? 0))
     ), [intake, uploading, files.length]);
 
+    // Cancelling asks first: it ends the whole workflow run, not only this task.
+    const [confirmingCancel, setConfirmingCancel] = React.useState(false);
+    const [cancelling, setCancelling] = React.useState(false);
+    const [cancelError, setCancelError] = React.useState<string>();
+
     const close = React.useCallback(() => {
         setTask(undefined);
+        setConfirmingCancel(false);
+        setCancelError(undefined);
         reset();
     }, [setTask, reset]);
+
+    const cancelWorkflow = React.useCallback(() => {
+        if (!taskHid) return;
+        setCancelling(true);
+        setCancelError(undefined);
+        cancelWorkflowTask(taskHid)
+            .then(() => {
+                close();
+                refreshFiles();
+            })
+            .catch((reason: unknown) => {
+                setCancelError(workflowTaskErrorMessage(reason));
+                setConfirmingCancel(false);
+            })
+            .finally(() => setCancelling(false));
+    }, [taskHid, close, refreshFiles]);
 
     // Another role member may complete the task while the dialog is open —
     // the event-driven refetch removes it from the open list.
@@ -138,6 +163,7 @@ export default function TaskFormDialog() {
                     </Alert>
                 )}
                 {error && <Alert severity="error" className={outer.my1}>{error}</Alert>}
+                {cancelError && <Alert severity="error" className={outer.my1}>{cancelError}</Alert>}
                 {stillOpen && !isDisplay && !config && !intake && (
                     <Alert severity="error" className={outer.my1}>
                         <T>The task form cannot be rendered</T>
@@ -178,8 +204,22 @@ export default function TaskFormDialog() {
                     />
                 )}
             </DialogContent>
-            {stillOpen && (config || displayTarget || intake) && (
+            {stillOpen && confirmingCancel && (
                 <DialogActions>
+                    <Text color="muted" className={styles.confirmText}>
+                        <T>Cancel the whole workflow? Records it already created stay.</T>
+                    </Text>
+                    <Button onClick={() => setConfirmingCancel(false)} disabled={cancelling}><T>Keep</T></Button>
+                    <Button color="error" variant="contained" onClick={cancelWorkflow} disabled={cancelling}><T>Yes, cancel</T></Button>
+                </DialogActions>
+            )}
+            {stillOpen && !confirmingCancel && (config || displayTarget || intake) && (
+                <DialogActions>
+                    {task.cancellable === true && (
+                        <Button color="error" onClick={() => setConfirmingCancel(true)} disabled={busy} className={styles.leading}>
+                            <T>Cancel workflow</T>
+                        </Button>
+                    )}
                     {buttons.map((button) => (
                         <WorkflowTaskButton key={button.key} button={button} onPress={press} disabled={busy || waitsForFiles(button)} />
                     ))}
