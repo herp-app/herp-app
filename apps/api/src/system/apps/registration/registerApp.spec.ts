@@ -126,6 +126,44 @@ describe('registering an app', () => {
         expect(descriptor.outputSchemaFrom).toEqual({ result: 'outputSchema' });
     });
 
+    // The registration owns the endpoints: the new list replaces the stored one whole, so nothing
+    // of an earlier start survives in it.
+    it('replaces the endpoints, so a field the new code leaves out is gone', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+        await appService.registerApp({ ...app1, endpoints: [
+            { paletteEntry: { name: 'ask', label: 'Ask', icon: 'help', description: 'Answers', entry: 'widgets/palette.js', export: 'Panel' } },
+        ] });
+
+        const refreshed = await appService.registerApp({ ...app1, endpoints: [
+            { paletteEntry: { name: 'ask', label: 'Ask', entry: 'widgets/palette.js' } },
+        ] });
+
+        expect(refreshed.values.endpoints).toEqual([{ paletteEntry: { name: 'ask', label: 'Ask', entry: 'widgets/palette.js' } }]);
+    });
+
+    it('never gives an endpoint the fields of the one that stood at its place before', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+        await appService.registerApp({ ...app1, endpoints: [
+            { paletteEntry: { name: 'first', label: 'First', entry: 'first.js', export: 'X', icon: 'star' } },
+            { paletteEntry: { name: 'second', label: 'Second', entry: 'second.js' } },
+            { node: { path: '/nodes/calculate', label: 'Calculate', timeout: 5000 } },
+        ] });
+
+        const refreshed = await appService.registerApp({ ...app1, endpoints: [
+            { paletteEntry: { name: 'second', label: 'Second', entry: 'second.js' } },
+            { node: { path: '/nodes/other' } },
+        ] });
+
+        const [entry, node] = refreshed.values.endpoints ?? [];
+        expect(refreshed.values.endpoints).toHaveLength(2);
+        expect(entry).toEqual({ paletteEntry: { name: 'second', label: 'Second', entry: 'second.js' } });
+        expect(node.node?.path).toBe('/nodes/other');
+        expect(node.node?.label).toBeUndefined();
+        expect(node.node?.timeout).toBeUndefined();
+    });
+
     // An app registers on every start. Answering that with "already exists" — as this did until
     // the update path was built — meant a restarted or updated container could never write its new
     // version, endpoints or address anywhere.

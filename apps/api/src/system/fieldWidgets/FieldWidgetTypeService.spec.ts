@@ -19,6 +19,7 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
  * refusal of a document reusing a code hid, pending types and reload — and that the built-in config
  * type reaches all of it: a hid of either half resolves through ConfigTypeRegistry, pending types
  * with it for as long as they are pending, and its runtime's reload rebuilds the configured half only.
+ * Also the options of the field selector types and of the workflow trigger selector.
  */
 
 /**
@@ -136,6 +137,48 @@ describe("FieldWidgetType App Tests", () => {
         expect(result.data[0]).toBeInstanceOf(FieldWidgetType);
     });
 
+
+    describe("the field selectors", () => {
+        it("offers typed paths as an optional boolean option of the multiple selector only", async () => {
+            const fieldWidgetService = FieldWidgetTypeService.getInstance();
+            await fieldWidgetService.init();
+
+            const multiple = fieldWidgetService.getFieldWidgetTypeById("FieldWidgetType.6af43532ca6cf70b30b86064");
+            expect(multiple.name).toBe("stringMultipleFieldSelector");
+            expect(multiple.multiple).toBe(true);
+            expect(multiple.configurationSchema?.paths).toMatchObject({ type: "field", fieldType: "boolean", optional: true, name: "paths" });
+            expect(multiple.configurationSchema?.entityField).toMatchObject({ fieldType: "string", optional: true });
+
+            const single = fieldWidgetService.getFieldWidgetTypeById("FieldWidgetType.6a27e00200000000000000d1");
+            expect(single.name).toBe("stringFieldSelector");
+            expect(single.configurationSchema?.paths).toBeUndefined();
+        });
+
+        it("offers a list of field types as an optional option of both selectors", async () => {
+            const fieldWidgetService = FieldWidgetTypeService.getInstance();
+            await fieldWidgetService.init();
+
+            for (const hid of ["FieldWidgetType.6a27e00200000000000000d1", "FieldWidgetType.6af43532ca6cf70b30b86064"]) {
+                const fieldTypes = fieldWidgetService.getFieldWidgetTypeById(hid).configurationSchema?.fieldTypes;
+                expect(fieldTypes).toMatchObject({ type: "field", fieldType: "multiple", optional: true, name: "fieldTypes", items: { fieldType: "string" } });
+            }
+        });
+    });
+
+    describe("the workflow trigger selector", () => {
+        it("is an input type for a string with the workflow field and the trigger source as options", async () => {
+            const fieldWidgetService = FieldWidgetTypeService.getInstance();
+            await fieldWidgetService.init();
+
+            const selector = fieldWidgetService.getFieldWidgetTypeById("FieldWidgetType.6b0854b8f25980e1e2bb0c0a");
+            expect(selector).toMatchObject({ name: "stringWorkflowTriggerSelector", widgetType: "input", forFieldsOf: "Field__string" });
+            expect(selector.configurationSchema?.workflowField).toMatchObject({ type: "field", fieldType: "string", optional: true, name: "workflowField" });
+            expect(selector.configurationSchema?.source).toMatchObject({
+                type: "field", fieldType: "enumeration", optional: true, name: "source", defaultValue: "manual",
+                items: { manual: "Manual", menu: "Menu", mobile: "Mobile" },
+            });
+        });
+    });
 
     describe("shared instance options of app-provided types", () => {
         it("merges hideLabel, frame and labelPlacement into an input type's schema and displayLabel and labelPlacement into a display type's, keeping the type's own options", () => {
@@ -264,7 +307,11 @@ describe("FieldWidgetType App Tests", () => {
 
         it("refuses an entry that could escape the app's UI root", () => {
             const schema = new FieldWidgetTypeSchema();
-            for (const entry of ["../widgets/price.js", "/widgets/price.js", "https://evil.example/x.js", "widgets\\price.js"]) {
+            for (const entry of [
+                "../widgets/price.js", "/widgets/price.js", "https://evil.example/x.js", "widgets\\price.js",
+                // A browser decodes %2e%2e to "..", and "?" or "#" would break the version in the url.
+                "%2e%2e/%2e%2e/other/ui/x.js", "widgets/price.js?x=1", "widgets/price.js#top", "./price.js", "widgets//price.js",
+            ]) {
                 expect(() => schema.build(appWidgetType({ source: { app: APP_HID, entry } }))).toThrow(ValidationError);
             }
             expect(schema.build(appWidgetType({ source: { app: APP_HID, entry: "widgets/nested/price.js" } })).source.entry).toBe("widgets/nested/price.js");

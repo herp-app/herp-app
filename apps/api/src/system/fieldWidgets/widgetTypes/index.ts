@@ -87,6 +87,7 @@ import DisplayStringColor from "./string/DisplayStringColor.js";
 import InputStringMachineName from "./string/InputStringMachineName.js";
 import InputStringFieldSelector from "./string/InputStringFieldSelector.js";
 import InputStringMultipleFieldSelector from "./string/InputStringMultipleFieldSelector.js";
+import InputStringWorkflowTriggerSelector from "./string/InputStringWorkflowTriggerSelector.js";
 import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
 import InputKeyValueBindings from "./keyValue/InputKeyValueBindings.js";
@@ -114,6 +115,7 @@ const widgetList: Array<IFieldWidgetType> = [
     InputStringMachineName,
     InputStringFieldSelector,
     InputStringMultipleFieldSelector,
+    InputStringWorkflowTriggerSelector,
 
     // serial
     DisplaySerialDefault,
