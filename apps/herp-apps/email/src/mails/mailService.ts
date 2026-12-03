@@ -9,6 +9,7 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import { validateBlocks } from "herp-blocks";
 import { getHid, isHid, parseContentHid } from "herp-types";
 import { BUNDLE } from "./herpSource.js";
+import { mailTemplate } from "../template/documentType.js";
 import { renderMail } from "../template/render.js";
 import { frameKeyOf } from "../template/types.js";
 import { mailImageLoader } from "./imageLoader.js";
@@ -146,7 +147,7 @@ function isAppUser(user: Record<string, unknown>): boolean {
 
 /** What the block registry finds wrong with one list of blocks, each issue under the list's own name. */
 function blockIssues(blocks: unknown, name: string, styles: IMailTemplate["styles"]): string[] {
-    return validateBlocks(blocks, { target: "mail", styles: styles ?? {} })
+    return validateBlocks(blocks, { documentType: mailTemplate, styles: styles ?? {} })
         .map((issue) => `${issue.path.replace(/^blocks/, name)} ${issue.message}`);
 }
 

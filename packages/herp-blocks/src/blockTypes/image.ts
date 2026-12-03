@@ -11,7 +11,6 @@ export const image = {
     _hid: "BlockDesignerType.6ad77cb064481c97b4350093",
     label: "Image",
     icon: "image",
-    targets: ["pdf", "mail"],
     props: {
         ...blockBase,
         asset: { kind: "asset", label: "Image", required: true },
@@ -19,6 +18,6 @@ export const image = {
         width: { kind: "number", unit: "mm", min: 0, label: "Width" },
         height: { kind: "number", unit: "mm", min: 0, label: "Height" },
         preview: { kind: "boolean", label: "Use the preview image" },
-        round: { kind: "boolean", label: "Round", description: "Drawn as a circle, like an avatar.", targets: ["mail"] },
+        round: { kind: "boolean", label: "Round", description: "Drawn as a circle, like an avatar.", requires: "roundImage" },
     },
 } as const satisfies IBlockTypeDef<IImageBlock>;

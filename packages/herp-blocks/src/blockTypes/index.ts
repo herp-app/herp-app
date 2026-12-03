@@ -12,9 +12,10 @@ import { text } from "./text.js";
 import { totals } from "./totals.js";
 
 /**
- * @file The block registry: one descriptor per member of `IBlock`, keyed by
- * the block's `type`. A block type without a descriptor (or a descriptor
- * without a block type) fails to compile here.
+ * @file The block registry of the package's own blocks: one descriptor per
+ * member of `IBlock`, keyed by the block's `type`. A block type without a
+ * descriptor (or a descriptor without a block type) fails to compile here.
+ * An app's own blocks are not in here, its document type lists them.
  */
 
 type BlockTypeDefs = { [N in IBlock["type"]]: IBlockTypeDef<Extract<IBlock, { type: N }>> };

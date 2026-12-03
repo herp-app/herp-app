@@ -5,8 +5,8 @@ import type {
     BlockRenderers,
     Bound,
     Fallback,
+    IAnyBlock,
     IBindScope,
-    IBlock,
     ICellPart,
     IFormatting,
     ISlotOverrides,
@@ -17,6 +17,7 @@ import type { IMailAsset, IMailAttachment, IMailImage } from "./images.js";
 import { Fragment } from "react";
 import { Body, Button, Column, Container, Head, Html, Img, Preview, Row, render, toPlainText } from "react-email";
 import { bind, bindInline, boundOrOverride, fallbacksOf, renderBlock, rowPrefix, rowsOf } from "herp-blocks";
+import { mailTemplate } from "./documentType.js";
 import { MailImages } from "./images.js";
 import { safeHref } from "./links.js";
 import { AUTO_LINK_FORMAT, markdownToHtml } from "./markdown.js";
@@ -38,10 +39,10 @@ export { safeHref };
  * moves images and tables too; an inline text-align would cancel that in
  * browser-based clients.
  *
- * The block renderers form one map typed by the registry's "mail" target: a
- * block that gains the target fails this file's compile until it is drawn
- * here, and what an e-mail cannot read (className, rowClass) is not there to
- * read.
+ * The block renderers form one map typed by the app's document type
+ * (documentType.ts): a block listed there fails this file's compile until it
+ * is drawn here, and what an e-mail cannot read (className, rowClass) is not
+ * there to read.
  *
  * A markdown block (the answer typed in the reply form) is drawn by
  * markdown.ts as html of its own, inside the block's frame like a text block.
@@ -298,7 +299,7 @@ function Frame(props: IFrameProps): ReactElement {
     );
 }
 
-type MailBlock<N extends BlockNameOf<"mail">> = BlockFor<"mail", N>;
+type MailBlock<N extends BlockNameOf<typeof mailTemplate>> = BlockFor<typeof mailTemplate, N>;
 
 /** What marks a slot in the preview, so the editing widget can find it; nothing in a sent mail. */
 interface ISlotProps {
@@ -334,7 +335,7 @@ class MailRenderer {
         columns: (block, scope) => this._columns(block, scope),
         button: (block, scope) => this._button(block, scope),
         markdown: (block, scope) => this._markdown(block, scope),
-    } satisfies BlockRenderers<"mail", [IBindScope], ReactNode | Promise<ReactNode>>;
+    } satisfies BlockRenderers<typeof mailTemplate, [IBindScope], ReactNode | Promise<ReactNode>>;
 
     constructor(private readonly _template: IMailTemplate, private readonly _options: IMailRenderOptions) {
         this._styles = _template.styles ?? {};
@@ -419,7 +420,7 @@ class MailRenderer {
 
 
     /** The blocks of one part of the mail, drawn with that part's style tokens. */
-    private async _part(blocks: IBlock[] | undefined, styles: Record<string, IStyleToken> | undefined, scope: IBindScope): Promise<ReactNode[]> {
+    private async _part(blocks: IAnyBlock[] | undefined, styles: Record<string, IStyleToken> | undefined, scope: IBindScope): Promise<ReactNode[]> {
         this._styles = styles ?? {};
         const drawn: ReactNode[] = [];
         for (const block of blocks ?? []) drawn.push(await this._block(block, scope));
@@ -436,8 +437,8 @@ class MailRenderer {
 
 
     /** One block through its renderer; a block type an e-mail does not draw throws (see renderBlock). */
-    private async _block(block: IBlock, scope: IBindScope): Promise<ReactNode> {
-        return renderBlock("mail", this._renderers, block, scope);
+    private async _block(block: IAnyBlock, scope: IBindScope): Promise<ReactNode> {
+        return renderBlock(mailTemplate, this._renderers, block, scope);
     }
 
 

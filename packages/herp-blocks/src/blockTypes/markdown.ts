@@ -14,7 +14,6 @@ export const markdown = {
     label: "Markdown",
     description: "Generic content block with a Markdown body.",
     icon: "article",
-    targets: ["mail", "web"],
     props: {
         ...blockBase,
         body: { kind: "markdown", label: "Body", required: true },

@@ -11,7 +11,6 @@ export const address = {
     _hid: "BlockDesignerType.6ad77cafd4c9a0fc9952492f",
     label: "Address",
     icon: "contact_mail",
-    targets: ["pdf", "mail"],
     props: {
         ...blockBase,
         lines: { kind: "list", label: "Lines", itemLabel: "Line", required: true, of: { kind: "inline", label: "Line" } },

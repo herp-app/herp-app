@@ -304,8 +304,8 @@ text mail, or one the server no longer has — the text shows.
 }
 ```
 
-- Blocks for mail: text, address, table, totals, image, spacer, columns and button
-  (`blockTypes` in herp-blocks lists them with their targets).
+- Blocks for mail: text, address, table, totals, image, spacer, columns, button and markdown.
+  The app's document type `email.herp.app/template` lists them (`src/template/documentType.ts`).
 - The html is Outlook-safe: layout tables and inline styles, sizes in px (mm and pt converted), the
   font on every text cell.
 - Images travel as CID attachments (png, jpeg, gif; other pictures such as herp's WebP previews are

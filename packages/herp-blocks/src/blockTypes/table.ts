@@ -11,7 +11,6 @@ export const table = {
     _hid: "BlockDesignerType.6ad77caf701d129b70d60e82",
     label: "Table",
     icon: "table_rows",
-    targets: ["pdf", "mail"],
     props: {
         ...blockBase,
         repeat: { kind: "bound", repeat: true, label: "Rows", required: true, description: "Expression resolving to the list of rows." },
@@ -59,6 +58,6 @@ export const table = {
             },
         },
         headerRepeat: { kind: "boolean", label: "Header row", default: true },
-        rowClass: { kind: "bound", label: "Row class", scope: "item", targets: ["pdf", "web"], description: "A css class per row from the row's data (row-<value>)." },
+        rowClass: { kind: "bound", label: "Row class", scope: "item", requires: "stylesheet", description: "A css class per row from the row's data (row-<value>)." },
     },
 } as const satisfies IBlockTypeDef<ITableBlock>;
