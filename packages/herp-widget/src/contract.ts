@@ -6,7 +6,8 @@ import type { AppQueryOptions } from "./runtime/useAppQuery.js";
 
 /**
  * @file The runtime contract between the herp web app and the widgets apps ship: every hook and
- * component the host provides under `herp-widget`, and the types they take.
+ * component the host provides under `herp-widget`, the types they take, and the props the host
+ * gives a panel an app opens in the search palette (`PalettePanelProps`).
  */
 
 /** Everything a widget may do to the form it lives in. Each method is a no-op outside a form. */
@@ -74,6 +75,55 @@ export interface ConfigurationQueryOptions {
 }
 
 /**
+ * How a palette panel was opened: from a normal search ("<label>: <text>", the start of something
+ * new), by its command (`/<command>` with or without text, carrying on), or by the row
+ * "Continue: …" (going back to what the panel left, with no text).
+ */
+export type PalettePanelVia = "search" | "command" | "resume";
+
+/**
+ * The props of a palette panel: the component an app's palette entry (`app.paletteEntry(...)` in
+ * herp-app) opens inside the search palette (Cmd+K). The host mounts the panel when the entry is
+ * chosen and keeps it mounted, hidden, while the palette is closed (by the user or by `hide()`), so
+ * work it started (a streamed answer) goes on. Cmd+K shows the same panel again. Going back to the
+ * search, or `close()`, unmounts it.
+ */
+export interface PalettePanelProps {
+    /**
+     * The text typed in the palette when the entry was chosen; empty when the entry was chosen
+     * without text (`/<command>` alone, or the row "Continue: …"). It changes only with `openedAt`.
+     */
+    question: string;
+    /** How the entry was chosen this time; it changes with `openedAt`. */
+    via: PalettePanelVia;
+    /**
+     * When the entry was chosen (milliseconds). A new value while the panel is mounted means it was
+     * chosen again: take the new `question` and `via` as a new request.
+     */
+    openedAt: number;
+    /** A `fetch` against the entry's own app api (`/apps/<app>/api` + `path`), as `appFetch` of the runtime. */
+    appFetch(path: string, init?: RequestInit): Promise<Response>;
+    /** Tells the host there is something new. While the palette is closed, its trigger shows a dot until it opens again. */
+    notify(): void;
+    /** Asks the host to close the panel and go back to an empty search. The panel is unmounted. */
+    close(): void;
+    /**
+     * Closes the palette and keeps the panel mounted, as when the user closes it: for example after
+     * a record link in the panel opened the record. Cmd+K shows the panel again.
+     */
+    hide(): void;
+    /**
+     * Offers the way back to this panel: while the palette's search is empty, the palette lists a
+     * row "Continue: <label>" at the top, which opens this entry's panel with an empty question. The
+     * host keeps the label for the browser tab (also after the panel was unmounted or the page was
+     * reloaded). `null` removes the row. Keep the label short, e.g. the last question.
+     */
+    setResume(label: string | null): void;
+    /** Whether the panel can be seen now: false while the palette is closed and the panel waits hidden. */
+    visible: boolean;
+}
+
+/**
  * The runtime the host web app provides under the bare specifier `herp-widget`.
  *
  * A widget bundle imports these like any module; in the browser the import map resolves them to
@@ -137,4 +187,11 @@ export interface HerpWidgetRuntime {
     /** `createAppApi` memoised per app name. */
     useAppApi(appName: string): AxiosInstance;
     useAppQuery<TData = unknown>(options: AppQueryOptions<TData>): UseQueryResult<TData, unknown>;
+    /**
+     * A `fetch` against `/apps/<app>/api`, authenticated as the current user, for answers that
+     * arrive in pieces (a server-sent event stream). It returns the Response untouched. Since
+     * 1.6.0: a widget that also runs on an older host imports the `herp-widget` namespace and
+     * checks `typeof appFetch === "function"` first.
+     */
+    appFetch(appName: string, path: string, init?: RequestInit): Promise<Response>;
 }

@@ -19,6 +19,8 @@ export type {
     HerpWidgetRuntime,
     OpenRecordOptions,
     OutlinedFieldsetProps,
+    PalettePanelProps,
+    PalettePanelVia,
     SystemLogMessageActions,
     TranslationReplacements,
     ViewedFile,
@@ -50,3 +52,4 @@ export declare const useOpenFile: HerpWidgetRuntime["useOpenFile"];
 export declare const createAppApi: HerpWidgetRuntime["createAppApi"];
 export declare const useAppApi: HerpWidgetRuntime["useAppApi"];
 export declare const useAppQuery: HerpWidgetRuntime["useAppQuery"];
+export declare const appFetch: HerpWidgetRuntime["appFetch"];
