@@ -3,7 +3,7 @@ import { compareOccurrences, daySpanOf } from "./calendarMonth";
 import type { ICalendarOccurrence } from "./calendarTypes";
 
 /**
- * @file The agenda of the calendar (plan 5.4 "Agenda"): a list of the shown days that have entries.
+ * @file The agenda of the calendar: a list of the shown days that have entries.
  * An entry is listed on every shown day it touches, with marks when it began on an earlier day or
  * goes on after the day. Background entries are not listed. The days may skip hidden weekends, those
  * days are never listed. Only the local texts in the display zone are read, never with the zone of

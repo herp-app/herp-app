@@ -14,7 +14,7 @@ import styles from '../inputSpacing.module.css';
 
 /**
  * @file Input widget of a vocabulary field (a shared value list) on herp-ui's Autocomplete: the
- * label above the box like every kit field (no floating MUI label, designer 2026-11-19), and "add"
+ * label above the box like every kit field (no floating MUI label), and "add"
  * folded into the same control as a last option "Add „typed“" while the list may be extended.
  */
 

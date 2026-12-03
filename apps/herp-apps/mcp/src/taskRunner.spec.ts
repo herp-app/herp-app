@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
 import type HerpConnect from "herp-connect";
 import type { IValues } from "herp-types";
-import type { IAiTask, IAiTaskList } from "./taskRegistry.js";
+import type { IAiContentTask, IAiTaskCreate, IAiTaskList } from "./taskRegistry.js";
 import { MAX_POPULATE_PATHS } from "herp-types";
-import { runGetTask, runListTask, runSearchTask } from "./taskRunner.js";
+import { runCreateTask, runGetTask, runListTask, runSearchTask } from "./taskRunner.js";
 
 /**
  * @file Specs of what a task's tool does with its kind's settings: search hydrates and projects,
@@ -13,11 +13,16 @@ import { runGetTask, runListTask, runSearchTask } from "./taskRunner.js";
  * the target entity's field types (a keyValue's key is left out by its position, also one that
  * looks like a number), and a task needing more populate paths than one read takes
  * (MAX_POPULATE_PATHS from herp-types, as the core reads it) is refused before anything is read.
+ * A create sets only its input fields, needs at least one, leaves null out and answers the
+ * projected create answer without a second read. A search or list that shows fewer rows than it
+ * matched carries a note for the model: the note of the task with shown, total and limit filled in,
+ * or a default text per kind. The abort signal of a call reaches every core call of each kind.
  */
 
 const PREFIX = "Content__crm__customers.";
+const SEARCH_NOTE_1_OF_7 = "Showing the 1 best of 7 matches. Do not load the rest. Use a more specific search term if you need another record.";
 
-function task(overrides: Partial<IAiTask> = {}): IAiTask {
+function task(overrides: Partial<IAiContentTask> = {}): IAiContentTask {
     return { _hid: "Content__mcp__aiTask.a", name: "find", kind: { search: {} }, targetBundle: "crm", targetEntity: "customers", ...overrides };
 }
 
@@ -52,7 +57,7 @@ describe("runSearchTask", () => {
         const { connector, posts, gets } = setup();
 
         await expect(runSearchTask(connector, task({ outputFields: ["name"], populate: ["owner"] }), { resultLimit: 5 }, "acme"))
-            .resolves.toEqual({ total: 7, results: [{ _hid: `${PREFIX}1`, name: "Acme" }] });
+            .resolves.toEqual({ total: 7, results: [{ _hid: `${PREFIX}1`, name: "Acme" }], note: SEARCH_NOTE_1_OF_7 });
 
         expect(posts).toEqual([{ path: "/content/search", body: { q: "acme", types: ["crm/customers"], limit: 5 } }]);
         expect(gets).toEqual([{ id: `${PREFIX}1`, query: { populate: ["owner"] } }]);
@@ -62,9 +67,61 @@ describe("runSearchTask", () => {
         const { connector, posts } = setup();
 
         await expect(runSearchTask(connector, task(), {}, "acme"))
-            .resolves.toEqual({ total: 7, results: [{ _hid: `${PREFIX}1`, name: "Acme", city: "Ulm" }] });
+            .resolves.toEqual({ total: 7, results: [{ _hid: `${PREFIX}1`, name: "Acme", city: "Ulm" }], note: SEARCH_NOTE_1_OF_7 });
 
         expect(posts[0].body).toMatchObject({ limit: 3 });
+    });
+});
+
+describe("the note on a cut result", () => {
+    const LIST: IAiTaskList = { filterFields: ["name"] };
+
+    it("tells the model by default that a search showed only its best hits", async () => {
+        const { connector } = setup();
+
+        const answer = await runSearchTask(connector, task(), {}, "acme");
+
+        expect(answer.note).toBe(SEARCH_NOTE_1_OF_7);
+    });
+
+    it("tells the model by default that a list showed only part of the matches", async () => {
+        const { connector } = setup(undefined, undefined, 12);
+
+        const answer = await runListTask(connector, task({ kind: { list: LIST } }), LIST, { name: "Acme" });
+
+        expect(answer.note).toBe("Showing 1 of 12 matches. Do not load the rest. Use more exact filters if you need another record.");
+    });
+
+    it("takes the note of the task and fills in shown, total and limit", async () => {
+        const { connector } = setup();
+
+        const answer = await runSearchTask(connector, task(), { resultLimit: 3, resultNote: "Nur {{shown}} von {{total}} (Limit {{ limit }}). Nicht nachladen." }, "acme");
+
+        expect(answer.note).toBe("Nur 1 von 7 (Limit 3). Nicht nachladen.");
+    });
+
+    it("leaves an unknown placeholder as it is", async () => {
+        const { connector } = setup();
+
+        const answer = await runSearchTask(connector, task(), { resultNote: "{{shown}} of {{all}}" }, "acme");
+
+        expect(answer.note).toBe("1 of {{all}}");
+    });
+
+    it("adds no note when every match is shown", async () => {
+        const { connector } = setup(undefined, undefined, 1);
+
+        const answer = await runListTask(connector, task({ kind: { list: LIST } }), { ...LIST, resultNote: "cut" }, { name: "Acme" });
+
+        expect(answer).not.toHaveProperty("note");
+    });
+
+    it("falls back to the default note when the note of the task is blank", async () => {
+        const { connector } = setup();
+
+        const answer = await runSearchTask(connector, task(), { resultNote: "   " }, "acme");
+
+        expect(answer.note).toBe(SEARCH_NOTE_1_OF_7);
     });
 });
 
@@ -193,7 +250,7 @@ describe("the populate paths of a task", () => {
     });
 
     /** A get task whose output paths cross `count` reference fields. */
-    const crossing = (count: number): IAiTask => {
+    const crossing = (count: number): IAiContentTask => {
         const names = Array.from({ length: count }, (_unused, index) => `r${index + 1}`);
         return task({ kind: { get: "hid" }, outputFields: names.map((name) => `${name}.title`), targetFields: Object.fromEntries(names.map((name) => [name, "reference"])) });
     };
@@ -242,7 +299,7 @@ describe("runGetTask", () => {
     it.each([
         ["a foreign entity", "Content__crm__orders.1"],
         ["a path in the suffix", `${PREFIX}x/schema/f`],
-        ["a query in the suffix", `${PREFIX}x?populateByLevel=5`],
+        ["a query in the suffix", `${PREFIX}x?populateLevel=5`],
         ["a fragment in the suffix", `${PREFIX}x#y`],
         ["a dot in the suffix", `${PREFIX}x.y`],
         ["an empty suffix", PREFIX],
@@ -292,5 +349,150 @@ describe("projection", () => {
 
         await expect(runGetTask(connector, task({ outputFields: ["positions.product", "positions.qty", "positions.1.qty", "empty.qty"] }), `${PREFIX}1`))
             .resolves.toEqual({ _hid: `${PREFIX}1`, "positions.product": ["Sign", null], "positions.qty": [2, 5], "positions.1.qty": 5, "empty.qty": [] });
+    });
+});
+
+describe("runCreateTask", () => {
+    const INVOICE = "Content__crm__invoices.9";
+    const settings: IAiTaskCreate = { inputFields: ["title", "amount", "paid"] };
+    const invoiceTask = (overrides: Partial<IAiContentTask> = {}) => task({ kind: { create: settings }, targetEntity: "invoices", ...overrides });
+
+    function createSetup(answer: IValues = { _hid: INVOICE, title: "Rent", amount: 12, createdBy: { _hid: "Content__system__users.1", realName: "Ada" } }) {
+        const creates: Array<{ bundle: string; entity: string; values: unknown }> = [];
+        const reads: string[] = [];
+        const connector = {
+            content: {
+                createRaw: async (bundle: string, entity: string, values: unknown) => {
+                    creates.push({ bundle, entity, values });
+                    return answer;
+                },
+                getRaw: async (id: string) => {
+                    reads.push(id);
+                    return answer;
+                },
+            },
+        } as unknown as HerpConnect;
+        return { connector, creates, reads };
+    }
+
+    it("creates a record of the task's entity with the input fields that were set", async () => {
+        const { connector, creates } = createSetup();
+
+        await runCreateTask(connector, invoiceTask(), settings, { title: "Rent", amount: 12 });
+
+        expect(creates).toEqual([{ bundle: "crm", entity: "invoices", values: { title: "Rent", amount: 12 } }]);
+    });
+
+    it("leaves out what is null or undefined, and keeps false, 0 and an empty text", async () => {
+        const { connector, creates } = createSetup();
+
+        await runCreateTask(connector, invoiceTask(), settings, { title: "", amount: 0, paid: false });
+        await runCreateTask(connector, invoiceTask(), settings, { title: "Rent", amount: null, paid: undefined });
+
+        expect(creates.map((create) => create.values)).toEqual([{ title: "", amount: 0, paid: false }, { title: "Rent" }]);
+    });
+
+    it("refuses a field that is no input field and creates nothing", async () => {
+        const { connector, creates } = createSetup();
+
+        await expect(runCreateTask(connector, invoiceTask(), settings, { title: "Rent", deleted: true, createdBy: "x" }))
+            .rejects.toThrow("Fields that cannot be set here: deleted, createdBy. Input fields: title, amount, paid.");
+        expect(creates).toEqual([]);
+    });
+
+    it.each(["__proto__", "constructor", "toString"])("refuses the reserved name %s, also as an input field", async (name) => {
+        const { connector, creates } = createSetup();
+        const input: Record<string, unknown> = JSON.parse(`{"title":"Rent","${name}":"x"}`);
+
+        await expect(runCreateTask(connector, invoiceTask(), { inputFields: ["title", name] }, input)).rejects.toThrow(`Fields that cannot be set here: ${name}.`);
+        expect(creates).toEqual([]);
+    });
+
+    it.each([
+        ["nothing", {}],
+        ["only null", { title: null, amount: null }],
+    ])("refuses a call that sets %s", async (_case, input) => {
+        const { connector, creates } = createSetup();
+
+        await expect(runCreateTask(connector, invoiceTask(), settings, input)).rejects.toThrow("Set at least one field: title, amount, paid");
+        expect(creates).toEqual([]);
+    });
+
+    it("answers the _hid and the output fields of the create answer, without a second read", async () => {
+        const { connector, reads } = createSetup();
+
+        await expect(runCreateTask(connector, invoiceTask({ outputFields: ["title", "createdBy"], populate: ["createdBy"] }), settings, { title: "Rent" }))
+            .resolves.toEqual({ _hid: INVOICE, title: "Rent", createdBy: "Ada" });
+        expect(reads).toEqual([]);
+    });
+
+    it("answers the whole create answer without output fields", async () => {
+        const { connector } = createSetup({ _hid: INVOICE, title: "Rent" });
+
+        await expect(runCreateTask(connector, invoiceTask(), settings, { title: "Rent" })).resolves.toEqual({ _hid: INVOICE, title: "Rent" });
+    });
+});
+
+describe("the abort signal of a call", () => {
+    const signal = new AbortController().signal;
+
+    function signalSetup() {
+        const seen: Array<{ call: string; signal: unknown }> = [];
+        const document = { _hid: `${PREFIX}1`, name: "Acme" };
+        const connector = {
+            rest: {
+                post: async (_path: string, _body: unknown, options?: { signal?: AbortSignal }) => {
+                    seen.push({ call: "post", signal: options?.signal });
+                    return { data: { hits: [{ _hid: `${PREFIX}1` }], total: 1 } };
+                },
+            },
+            content: {
+                getRaw: async (_id: string, _query: unknown, options?: { signal?: AbortSignal }) => {
+                    seen.push({ call: "getRaw", signal: options?.signal });
+                    return document;
+                },
+                listRaw: async (_bundle: string, _entity: string, _params: unknown, options?: { signal?: AbortSignal }) => {
+                    seen.push({ call: "listRaw", signal: options?.signal });
+                    return { data: [document], length: 1 };
+                },
+                createRaw: async (_bundle: string, _entity: string, _values: unknown, options?: { signal?: AbortSignal }) => {
+                    seen.push({ call: "createRaw", signal: options?.signal });
+                    return document;
+                },
+            },
+        } as unknown as HerpConnect;
+        return { connector, seen };
+    }
+
+    it("reaches every core call of a search", async () => {
+        const { connector, seen } = signalSetup();
+
+        await runSearchTask(connector, task(), {}, "acme", signal);
+
+        expect(seen).toEqual([{ call: "post", signal }, { call: "getRaw", signal }]);
+    });
+
+    it("reaches the read of a list", async () => {
+        const { connector, seen } = signalSetup();
+
+        await runListTask(connector, task(), { filterFields: ["name"] }, { name: "Acme" }, signal);
+
+        expect(seen).toEqual([{ call: "listRaw", signal }]);
+    });
+
+    it("reaches the read of a get", async () => {
+        const { connector, seen } = signalSetup();
+
+        await runGetTask(connector, task(), `${PREFIX}1`, signal);
+
+        expect(seen).toEqual([{ call: "getRaw", signal }]);
+    });
+
+    it("reaches the create", async () => {
+        const { connector, seen } = signalSetup();
+
+        await runCreateTask(connector, task(), { inputFields: ["name"] }, { name: "Acme" }, signal);
+
+        expect(seen).toEqual([{ call: "createRaw", signal }]);
     });
 });

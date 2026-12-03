@@ -10,7 +10,7 @@ import { isFromControl } from "../entryClick";
  * part hands the entry element to dnd-kit as the dragged node and hands its start of a drag to the
  * entry through a ref (useCalendarDragStart). A press on a control inside the entry (the ⋮ menu, a
  * link) does not start a drag, and a click without a move of 5 px stays a click (the sensors of
- * CalendarDndContext). A finger drags after a long press (decision 14) through dnd-kit's touch
+ * CalendarDndContext). A finger drags after a long press through dnd-kit's touch
  * sensor, so the part hands on the touch start too.
  */
 

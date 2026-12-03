@@ -82,7 +82,7 @@ export function slotPresentationProposal(
  *  `slotModuleBox` (the designer canvas draws them too); the grid by columns gets its columns as
  *  `--slot-columns`, an aligned stack is a flex column, and a plain stack is a bare div. A plain
  *  stack and a grid by columns are herp-ui FieldRowLists, which draw the lines between their field
- *  rows (handover 10.1). Every branch carries `data-slot`, so a container (a `strip` wrapper) can
+ *  rows. Every branch carries `data-slot`, so a container (a `strip` wrapper) can
  *  address the slot's items. */
 function LayoutSlotContainer({ data, emptied, children }: { data: ILayoutSlotData; emptied?: boolean; children: ReactNode }): ReactElement {
     const align = data.align;

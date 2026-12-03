@@ -129,7 +129,7 @@ export default function AppLayout(props: AppLayoutProps) {
                         }
                     }}
                 >
-                    {/* Logo, the hERP wordmark and the tenant as a small line under it (board AppBar). */}
+                    {/* Logo, the hERP wordmark and the tenant as a small line under it. */}
                     <div className={layoutStyles.brand}>
                         <Link
                             href="/"
@@ -159,7 +159,7 @@ export default function AppLayout(props: AppLayoutProps) {
                     {barRight}
 
                 </Toolbar>
-                {/* A line in the active persona's colour under the bar (designer, 2026-11-06). */}
+                {/* A line in the active persona's colour under the bar. */}
                 <span
                     className={layoutStyles.personaLine}
                     style={{ '--persona-color': personaColorValue(persona?.color) } as React.CSSProperties}

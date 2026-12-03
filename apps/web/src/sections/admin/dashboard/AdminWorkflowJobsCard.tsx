@@ -4,6 +4,10 @@ import { StatusChip, Text } from "herp-ui";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
 
+/**
+ * @file The workflow jobs card of the Admin Overview dashboard.
+ */
+
 interface IJob { _id: string; workflowName?: string; status: string }
 interface IJobList { data: IJob[]; length: number }
 
@@ -12,8 +16,8 @@ const Q = { staleTime: 30_000, retry: false as const, refetchOnWindowFocus: fals
 
 /**
  * Workflow jobs — a quick-info tile: how many jobs are running vs. failed (tinted status chips),
- * plus a short list of the failed ones, each marked by a red dot rather than red text (designer,
- * 2026-11-19). No filter or pagination, like the home dashboard's short lists.
+ * plus a short list of the failed ones, each marked by a red dot rather than red text.
+ * No filter or pagination, like the home dashboard's short lists.
  */
 export default function AdminWorkflowJobsCard() {
     const t = useT();

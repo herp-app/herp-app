@@ -11,7 +11,7 @@ import { Provider, createStore, useAtomValue } from "jotai";
 import { BUNDLE_LIST, ORDERMANAGEMENT_HID, refused, servePaths } from "../../../../test/util/contentPathServer";
 
 /**
- * @file Tests the calendar view (stage F1: week, work week and day, read only) inside the real view
+ * @file Tests the calendar view inside the real view
  * provider, with a fake server that answers by path. Guards: a calendar without its time shows a
  * hint, and nothing draws before the display zone is known. Layout: one column per day of the week
  * from the first day of the week, today marked, an entry at its local time in the display zone (a
@@ -22,7 +22,7 @@ import { BUNDLE_LIST, ORDERMANAGEMENT_HID, refused, servePaths } from "../../../
  * switch and the navigation change the days and are remembered. A click opens the record rail. A
  * 403 shows a quiet hint. The month shows six rows with bars and lines and "+N" for a full day,
  * the agenda lists the days with entries, and a narrow calendar opens in the agenda. A read-only
- * calendar (the preview of the view designer, decision 23) has no drag, no resize and no create, its
+ * calendar (the preview of the view designer) has no drag, no resize and no create, its
  * entries still open in the rail. "Today" is fixed with a fake clock (also run under LA and Auckland).
  */
 

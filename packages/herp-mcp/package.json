@@ -1,0 +1,41 @@
+{
+  "name": "herp-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared plumbing of herp apps that serve MCP: stateless Streamable HTTP, the key header route and tool results.",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "require": "./lib/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+    "type-check": "tsc --noEmit && tsc -p tsconfig.jest.json --noEmit"
+  },
+  "keywords": [],
+  "author": "Johannes Hoffmann",
+  "license": "",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "herp-connect": "workspace:*"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "fastify": "^5.5.0"
+  },
+  "devDependencies": {
+    "@jest/globals": "^30.4.1",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.1.0",
+    "fastify": "^5.5.0",
+    "jest": "^30.2.0",
+    "ts-jest": "^29.4.0",
+    "typescript": "~5.9.2"
+  }
+}

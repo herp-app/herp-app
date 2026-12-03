@@ -13,7 +13,8 @@ import AppError from '../../../system/apps/AppError.js';
  * instead of a 500. The docs route only calls the resolver. The install takes an optional body with
  * the choice of optional sidecars, and a published port may name its sidecar. The choice can change
  * later over its own route, which only calls the resolver. The marketplace route answers from the
- * resolver, and an unreachable marketplace with 503.
+ * resolver, and an unreachable marketplace with 503. The palette entries of the user come from the
+ * resolver as a list, on a path the `:id` route does not take.
  */
 
 const APP_ID = 'App.6ad000000000000000000001';
@@ -120,6 +121,20 @@ describe('app routes', () => {
         expect(response.statusCode).toBe(200);
         expect(response.json()).toEqual({ readme: { name: 'README.md', body: '# Hi' }, images: [] });
         expect(docs).toHaveBeenCalledWith(APP_ID, expect.objectContaining({ _hid: 'Content__system__users.6ad000000000000000000009' }));
+    });
+
+    // A fixed path next to `/api/apps/:id`: it must not be read as the id of an app.
+    it('answers the palette entries of the user from the resolver, as a list', async () => {
+        const entry = { id: `${APP_ID}/ask`, app: APP_ID, appName: 'helper', name: 'ask', label: 'Ask', url: '/apps/helper/ui/palette.js?v=1.0.0' };
+        const entries = jest.spyOn(AppResolver.getInstance(), 'getPaletteEntries').mockResolvedValue({ data: [entry], length: 1 });
+        const byId = jest.spyOn(AppResolver.getInstance(), 'getAppById');
+
+        const response = await fastify.inject({ method: 'GET', url: '/api/apps/palette-entries' });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ data: [entry], length: 1 });
+        expect(entries).toHaveBeenCalledWith(expect.objectContaining({ _hid: 'Content__system__users.6ad000000000000000000009' }));
+        expect(byId).not.toHaveBeenCalled();
     });
 
     // A declared readme or docs folder that is missing: the page shows the reason in place.

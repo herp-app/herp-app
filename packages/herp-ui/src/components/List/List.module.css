@@ -2,7 +2,10 @@
  * @file Styles of the herp-ui List family: an unstyled list with vertical padding; rows of 40px
  * (32px when `data-dense`) in the body text style; the clickable row inset 8px, round (corner rule A),
  * hover in the neutral hover colour, `data-selected` in the readable blue on its tint with weight 500;
- * a 20px muted icon column; one or two text lines; the subheader in the label style.
+ * a 20px muted icon column; one or two text lines; the subheader in the label style. The `result`
+ * row (`data-variant="result"`) runs full width and square with 16px gutters, stretches its parts
+ * to the row's height (text centred) and its chosen row is only tinted: text, weight and icon keep
+ * their look. A ListItem with `data-divider` draws a line below its row, except the list's last.
  */
 @layer herp.components {
     .list {
@@ -42,6 +45,14 @@
 
     .item:has(> .button) {
         padding: 0;
+    }
+
+    .item[data-divider] {
+        border-bottom: 1px solid var(--herp-color-divider);
+    }
+
+    .item[data-divider]:last-child {
+        border-bottom: 0;
     }
 
     .secondaryAction {
@@ -99,6 +110,19 @@
         cursor: default;
     }
 
+    .button[data-variant="result"] {
+        align-items: stretch;
+        gap: var(--herp-space-1);
+        margin: 0;
+        padding: var(--herp-space-0-5) var(--herp-space-2);
+        border-radius: 0;
+    }
+
+    .button[data-variant="result"][data-selected] {
+        color: inherit;
+        font-weight: inherit;
+    }
+
     .icon {
         display: inline-flex;
         flex-shrink: 0;
@@ -112,11 +136,19 @@
         color: inherit;
     }
 
+    .button[data-variant="result"][data-selected] .icon {
+        color: var(--herp-color-text-muted);
+    }
+
     .text {
         display: flex;
         flex: 1;
         flex-direction: column;
         min-width: 0;
+    }
+
+    .button[data-variant="result"] > .text {
+        align-self: center;
     }
 
     .primary,

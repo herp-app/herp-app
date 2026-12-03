@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import Fastify from 'fastify';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Agent, type Dispatcher } from 'undici';
 import type { AppUpstream } from './appProxy.js';
 import type User from '../../../system/user/User.js';
 
@@ -12,13 +13,22 @@ import type User from '../../../system/user/User.js';
  * user token minted for exactly the routed record — on the api kind only, capped by the token a
  * delegated request came with — and the ui kind refusing writes and the app's core routes (the
  * SDK's `/install/docs` too, while an app's own `/docs` passes). A
- * request herp Cloud routed by an app's public prefix tells the app that prefix as its own.
+ * request herp Cloud routed by an app's public prefix tells the app that prefix as its own. An
+ * answer an app writes in pieces (a server-sent event stream) passes piece by piece. A caller
+ * that goes away ends the proxy's request to the app, without a failure in the log, and one that
+ * left before the proxy started never reaches the app, while an app that cannot be reached is
+ * still logged. Through `fastify.inject` (the herp Cloud tunnel) a request that finished normally
+ * leaves the caller's signal alone, while an answer the tunnel gives up still ends the request to
+ * the app.
  */
 
+/** What the proxy wrote to the system log. */
+const logged: Array<{ message: string; variant?: string }> = [];
+
 // The proxy's error path logs through the system log service, which needs the whole
-// system up; these specs never hit it, the import alone must not boot anything.
+// system up; the fake keeps the entries, and the import alone must not boot anything.
 jest.unstable_mockModule('../../../system/systemLogMessages/SystemLogMessageService.js', () => ({
-    default: { getInstance: () => ({ log: () => undefined }) },
+    default: { getInstance: () => ({ log: (entry: { message: string; variant?: string }) => { logged.push(entry); } }) },
 }));
 jest.unstable_mockModule('../../../system/apps/AppService.js', () => ({
     default: { getInstance: () => ({ getApps: () => ({ data: [], length: 0 }) }) },
@@ -325,4 +335,315 @@ describe('app proxy', () => {
             accept: 'application/json',
         })).toEqual({ accept: 'application/json' });
     });
+});
+
+describe('app proxy: an answer written in pieces', () => {
+    const STREAM_HID = 'App.ffffffffffffffffffffffff';
+    const fastify = Fastify();
+    /** Lets the fake app write its second piece. */
+    let release: () => void = () => undefined;
+    let upstream: http.Server;
+    let proxyPort = 0;
+
+    beforeAll(async () => {
+        // A fake app that writes one event, then waits until the spec lets it write the second.
+        upstream = http.createServer((_req, res) => {
+            res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
+            res.write('data: one\n\n');
+            release = () => res.end('data: two\n\n');
+        });
+        await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+        const { port } = upstream.address() as AddressInfo;
+        pluginServiceProxy(
+            fastify,
+            (safeName) => (safeName === 'stream-herp-app' ? { hid: STREAM_HID, name: 'stream.herp.app', host: '127.0.0.1', port } : undefined),
+            () => undefined,
+        );
+        // A real socket: inject hands out an answer only when it is complete.
+        await fastify.listen({ port: 0, host: '127.0.0.1' });
+        proxyPort = (fastify.server.address() as AddressInfo).port;
+    });
+
+    afterAll(async () => {
+        release();
+        await fastify.close();
+        await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    });
+
+    it('delivers the first piece before the app writes the second, with the stream headers kept', async () => {
+        const pieces: string[] = [];
+        let second = false;
+
+        await new Promise<void>((resolve, reject) => {
+            const request = http.get({ host: '127.0.0.1', port: proxyPort, path: '/apps/stream-herp-app/api/turns/1/stream' }, (response) => {
+                expect(response.statusCode).toBe(200);
+                expect(response.headers['content-type']).toBe('text/event-stream');
+                expect(response.headers['cache-control']).toBe('no-cache, no-transform');
+                expect(response.headers['x-accel-buffering']).toBe('no');
+                response.setEncoding('utf8');
+                response.on('data', (piece: string) => {
+                    pieces.push(piece);
+                    // The app holds its second piece until now: a proxy that waited for the whole
+                    // answer would never get here.
+                    if (!second) {
+                        second = true;
+                        release();
+                    }
+                });
+                response.on('end', resolve);
+                response.on('error', reject);
+            });
+            request.on('error', reject);
+        });
+
+        expect(pieces).toEqual(['data: one\n\n', 'data: two\n\n']);
+    }, 10_000);
+});
+
+describe('app proxy: a caller that goes away', () => {
+    const HOLD_HID = 'App.999999999999999999999999';
+    const GONE_HID = 'App.888888888888888888888888';
+    const fastify = Fastify();
+    let upstream: http.Server;
+    let proxyPort = 0;
+    /** Each waits for the next request the fake app holds and gets the promise of its close. */
+    const heldWaiters: Array<(held: { closed: Promise<void> }) => void> = [];
+    /** The path of every request that reached the fake app. */
+    const reached: string[] = [];
+
+    /** A port nothing listens on: an app there cannot be reached. */
+    async function freePort(): Promise<number> {
+        const probe = http.createServer();
+        await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+        const { port } = probe.address() as AddressInfo;
+        await new Promise<void>((resolve) => probe.close(() => resolve()));
+        return port;
+    }
+
+    /** Whether a promise settles within `ms`. */
+    function within(promise: Promise<void>, ms: number): Promise<'closed' | 'still open'> {
+        let timer: NodeJS.Timeout | undefined;
+        const timeout = new Promise<'still open'>((resolve) => { timer = setTimeout(() => resolve('still open'), ms); });
+        return Promise.race([promise.then(() => 'closed' as const), timeout]).finally(() => clearTimeout(timer));
+    }
+
+    /** Posts through the proxy on a socket of its own, waits until the app holds the request, then goes away. */
+    async function leaveWhileHeld(): Promise<{ closed: Promise<void> }> {
+        const held = new Promise<{ closed: Promise<void> }>((resolve) => heldWaiters.push(resolve));
+        const request = http.request({
+            host: '127.0.0.1',
+            port: proxyPort,
+            method: 'POST',
+            path: '/apps/hold-herp-app/api/hold',
+            headers: { 'content-type': 'application/json' },
+            agent: false,
+        });
+        // Going away ends the caller's own request with an error; that is the point here.
+        request.on('error', () => undefined);
+        request.end(JSON.stringify({ tool: 'long' }));
+        const app = await held;
+        request.destroy();
+        return app;
+    }
+
+    /** Posts through the proxy on a socket of its own and reads the whole answer. */
+    function post(path: string, body: string): Promise<{ status: number; body: string }> {
+        return new Promise((resolve, reject) => {
+            const request = http.request(
+                { host: '127.0.0.1', port: proxyPort, method: 'POST', path, headers: { 'content-type': 'application/json' }, agent: false },
+                (response) => {
+                    let text = '';
+                    response.setEncoding('utf8');
+                    response.on('data', (piece: string) => { text += piece; });
+                    response.on('end', () => resolve({ status: response.statusCode ?? 0, body: text }));
+                    response.on('error', reject);
+                },
+            );
+            request.on('error', reject);
+            request.end(body);
+        });
+    }
+
+    beforeAll(async () => {
+        // A fake app. Under /api/hold it never answers (like a long tool call) and tells when the
+        // proxy closes the request. Anything else answers at once with the names of the headers
+        // it received and the body.
+        upstream = http.createServer((req, res) => {
+            reached.push(req.url ?? '');
+            if (req.url === '/api/hold') {
+                const closed = new Promise<void>((resolve) => res.on('close', () => resolve()));
+                heldWaiters.shift()?.({ closed });
+                return;
+            }
+            let body = '';
+            req.setEncoding('utf8');
+            req.on('data', (piece: string) => { body += piece; });
+            req.on('end', () => {
+                res.setHeader('content-type', 'application/json');
+                res.end(JSON.stringify({ headers: Object.keys(req.headers).sort(), body }));
+            });
+        });
+        await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+        const { port } = upstream.address() as AddressInfo;
+        const deadPort = await freePort();
+        // Stands in for the core's own work before the proxy (authentication): it takes as long
+        // as x-test-busy says.
+        fastify.addHook('onRequest', async (request) => {
+            const busy = Number(request.headers['x-test-busy'] ?? 0);
+            if (busy > 0) { await new Promise((resolve) => setTimeout(resolve, busy)); }
+        });
+        pluginServiceProxy(
+            fastify,
+            (safeName) => {
+                if (safeName === 'hold-herp-app') { return { hid: HOLD_HID, name: 'hold.herp.app', host: '127.0.0.1', port }; }
+                if (safeName === 'gone-herp-app') { return { hid: GONE_HID, name: 'gone.herp.app', host: '127.0.0.1', port: deadPort }; }
+                return undefined;
+            },
+            () => undefined,
+        );
+        // A real socket: a caller of inject cannot go away.
+        await fastify.listen({ port: 0, host: '127.0.0.1' });
+        proxyPort = (fastify.server.address() as AddressInfo).port;
+    });
+
+    beforeEach(() => {
+        logged.length = 0;
+        reached.length = 0;
+    });
+
+    afterAll(async () => {
+        upstream.closeAllConnections();
+        await fastify.close();
+        await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    });
+
+    it('ends its request to the app as soon as the caller goes away', async () => {
+        const { closed } = await leaveWhileHeld();
+        expect(await within(closed, 2_000)).toBe('closed');
+    }, 10_000);
+
+    it('logs no app failure for a caller that went away', async () => {
+        const { closed } = await leaveWhileHeld();
+        expect(await within(closed, 2_000)).toBe('closed');
+        // The proxy's error path runs while the request to the app ends; give it a moment.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(logged).toEqual([]);
+    }, 10_000);
+
+    it('never calls the app for a caller that left while the core was still busy with its request', async () => {
+        const request = http.get({ host: '127.0.0.1', port: proxyPort, path: '/apps/hold-herp-app/api/busy', headers: { 'x-test-busy': '150' }, agent: false });
+        request.on('error', () => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        request.destroy();
+        // Long enough for the core to finish its work and pass the request on, if it still did.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(reached).toEqual([]);
+        expect(logged).toEqual([]);
+    }, 10_000);
+
+    it('gives a caller that stays the whole answer, and the app only the headers it always got', async () => {
+        const response = await post('/apps/hold-herp-app/api/echo', '{"probe":true}');
+        expect(response.status).toBe(200);
+        // The exact list: no internal header of the proxy reaches the app.
+        expect(JSON.parse(response.body)).toEqual({
+            headers: ['connection', 'content-length', 'content-type', 'host', 'x-forwarded-host', 'x-forwarded-prefix', 'x-forwarded-proto'],
+            body: '{"probe":true}',
+        });
+        expect(logged).toEqual([]);
+    });
+
+    it('still answers and logs an app it cannot reach', async () => {
+        const response = await fastify.inject({ method: 'GET', url: '/apps/gone-herp-app/api/anything' });
+        expect(response.statusCode).toBeGreaterThanOrEqual(500);
+        expect(response.json().message).toContain('App "gone.herp.app" is not reachable');
+        expect(logged).toHaveLength(1);
+        expect(logged[0].variant).toBe('error');
+        expect(logged[0].message).toContain('App proxy to "gone.herp.app"');
+    });
+});
+
+describe('app proxy: a caller through inject (the herp Cloud tunnel)', () => {
+    const TUNNEL_HID = 'App.777777777777777777777777';
+    const fastify = Fastify();
+    let upstream: http.Server;
+    /** Each waits for the next request the fake app holds and gets the promise of its close. */
+    const heldWaiters: Array<(held: { closed: Promise<void> }) => void> = [];
+    /** The raw response of each request the tunnel injects, so a spec can give it up as the tunnel does. */
+    const injectedResponses: http.ServerResponse[] = [];
+    /** The signal the proxy handed undici for each request to the app. */
+    let dispatched: Array<AbortSignal | undefined> = [];
+
+    beforeAll(async () => {
+        // A fake app. Under /api/hold it never answers and tells when the proxy closes the request;
+        // anything else answers at once.
+        upstream = http.createServer((req, res) => {
+            if (req.url === '/api/hold') {
+                const closed = new Promise<void>((resolve) => res.on('close', () => resolve()));
+                heldWaiters.shift()?.({ closed });
+                return;
+            }
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ path: req.url }));
+        });
+        await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+        const { port } = upstream.address() as AddressInfo;
+        fastify.addHook('onRequest', (_request, reply, done) => {
+            injectedResponses.push(reply.raw);
+            done();
+        });
+        pluginServiceProxy(
+            fastify,
+            (safeName) => (safeName === 'tunnel-herp-app' ? { hid: TUNNEL_HID, name: 'tunnel.herp.app', host: '127.0.0.1', port } : undefined),
+            () => undefined,
+        );
+        await fastify.ready();
+    });
+
+    beforeEach(() => {
+        logged.length = 0;
+        injectedResponses.length = 0;
+        dispatched = [];
+        // The proxy's agent hands undici the caller's signal; the spec reads it on the way.
+        const undiciRequest = Agent.prototype.request as unknown as (this: Agent, ...args: unknown[]) => unknown;
+        jest.spyOn(Agent.prototype, 'request').mockImplementation(function (this: Agent, ...args: unknown[]) {
+            const signal = (args[0] as Dispatcher.RequestOptions).signal;
+            dispatched.push(signal instanceof AbortSignal ? signal : undefined);
+            return undiciRequest.apply(this, args);
+        } as unknown as Agent['request']);
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    afterAll(async () => {
+        upstream.closeAllConnections();
+        await fastify.close();
+        await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    });
+
+    it('does not fire the caller signal for a request that finished normally', async () => {
+        const response = await fastify.inject({ method: 'GET', url: '/apps/tunnel-herp-app/api/orders' });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ path: '/api/orders' });
+        // The injected answer closes right after it ended.
+        await new Promise((resolve) => setImmediate(resolve));
+
+        expect(dispatched).toHaveLength(1);
+        expect(dispatched[0]?.aborted).toBe(false);
+        expect(logged).toEqual([]);
+    });
+
+    it('still ends its request to the app when the tunnel gives the answer up', async () => {
+        const held = new Promise<{ closed: Promise<void> }>((resolve) => heldWaiters.push(resolve));
+        const injecting = fastify.inject({ method: 'POST', url: '/apps/tunnel-herp-app/api/hold', payload: { tool: 'long' } })
+            .then(() => undefined, () => undefined);
+        const { closed } = await held;
+        // As abandonInjectedResponse does it.
+        injectedResponses[0].destroy();
+
+        await closed;
+        await injecting;
+        expect(dispatched[0]?.aborted).toBe(true);
+    }, 10_000);
 });

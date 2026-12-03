@@ -11,8 +11,8 @@ import { listPathOf, listQueryOptions, quietListOf, sameItems, useListError, use
 import { WINDOW_CHUNK_LIMIT, mergeChunkRecords } from "./windowChunks";
 
 /**
- * @file A plain list that loads page by page, with "load more". It is the backlog of the planner
- * (plan 2.2 and 4.4): the records without a date, in the order of the backlog sort, 500 per page
+ * @file A plain list that loads page by page, with "load more". It is the backlog of the planner:
+ * the records without a date, in the order of the backlog sort, 500 per page
  * with skip. A page has at most 500 rows, the cap of the api. A new path, filter, q, sort, populate
  * or page size starts with one page again. Then records is empty and isLoading true until the first
  * page answers, the hook does not keep the old rows. A caller that should not blink keeps its last

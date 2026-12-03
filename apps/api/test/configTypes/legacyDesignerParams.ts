@@ -229,7 +229,7 @@ export function legacyLayoutParams(values: ILayout, bundleName: string) {
         bundleHid: values.bundle.toString(),
         label: values.label,
         root: values.root,
-        // Added with the sidebar rail (2026-11-17): the layout's rail travels like its root.
+        // Added with the sidebar rail: the layout's rail travels like its root.
         sidebarRail: values.sidebarRail,
     };
 }

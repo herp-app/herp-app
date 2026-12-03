@@ -9,10 +9,10 @@ import { ViewPreview } from "./ViewPreview";
  * listDetail, planner, calendar) and for a view without a view type. The designer keeps picked actions
  * and displays as hids. The preview swaps them for the loaded menus and displays before the runtime
  * view gets the view. The planner also has field and entity hids: a field comes from the view entity
- * or from a limit entity, a limit entity is loaded by its hid (E23 D4). The planner and the calendar
+ * or from a limit entity, a limit entity is loaded by its hid. The planner and the calendar
  * show their record rail only with a loaded edit form, so the preview loads a picked edit form too.
  * The tests read the view that the runtime view receives. The runtime view is read only, with its
- * actions (decision 23).
+ * actions.
  */
 
 const BUNDLE_HID = "Bundle.6179165c20b32aa362bfba11";

@@ -3,7 +3,7 @@ import { ACCENT_COLORS, Avatar, Chip, Icon, StatusChip } from "../../src";
 import { Tile, TileGrid, TileGroup } from "../Tile";
 
 /**
- * @file Gallery section of the herp-ui Chip and StatusChip: the order statuses of the boards, the
+ * @file Gallery section of the herp-ui Chip and StatusChip: the order statuses, the
  * accent palette and picked colours, filled and outlined, sizes, icon and avatar, removable tags, and
  * filter chips with the selected look.
  */
@@ -48,7 +48,7 @@ export function ChipSection() {
         <>
             <TileGroup title="StatusChip (order status, lifecycle)">
                 <TileGrid>
-                    <Tile name="Statuses of the boards">
+                    <Tile name="Order statuses">
                         {STATUSES.map(({ label, color }) => <StatusChip key={label} label={label} color={color} />)}
                     </Tile>
                     <Tile name="Semantic: success, warning, error, info">

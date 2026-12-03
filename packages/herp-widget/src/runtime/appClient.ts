@@ -1,7 +1,23 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from "axios";
 import { appSafeName } from "herp-types/utils";
 
+/**
+ * @file The clients for an app's own api, reached through the core at `/apps/<safeName>/api`:
+ * `createAppApi` (axios, for plain requests) and `appFetch` (fetch, for answers that arrive in
+ * pieces, such as a server-sent event stream). Both authenticate with the embedded token.
+ */
+
 type MintResponse = { token: string };
+
+/** Asks the core for an embedded token of the app, as the user of the session. */
+async function mintEmbeddedToken(safeName: string): Promise<string> {
+    const res = await axios.post<MintResponse>(
+        `/api/apps/${safeName}/embedded-token`,
+        {},
+        { withCredentials: true },
+    );
+    return res.data.token;
+}
 
 /**
  * An axios instance for an app's own API, reached through the core at `/apps/<safeName>/api`.
@@ -22,19 +38,14 @@ export function createAppApi(appName: string): AxiosInstance {
     let embeddedToken: string | null = null;
     let refreshInFlight: Promise<string> | null = null;
 
-    async function mintEmbeddedToken(): Promise<string> {
-        const res = await axios.post<MintResponse>(
-            `/api/apps/${safeName}/embedded-token`,
-            {},
-            { withCredentials: true },
-        );
-        embeddedToken = res.data.token;
+    async function refreshEmbeddedToken(): Promise<string> {
+        embeddedToken = await mintEmbeddedToken(safeName);
         return embeddedToken;
     }
 
     api.interceptors.request.use(async (config) => {
         if (!embeddedToken) {
-            embeddedToken = await mintEmbeddedToken();
+            embeddedToken = await refreshEmbeddedToken();
         }
         config.headers.Authorization = `Bearer ${embeddedToken}`;
         return config;
@@ -51,7 +62,7 @@ export function createAppApi(appName: string): AxiosInstance {
 
                 refreshInFlight =
                     refreshInFlight ??
-                    mintEmbeddedToken().finally(() => {
+                    refreshEmbeddedToken().finally(() => {
                         refreshInFlight = null;
                     });
 
@@ -67,4 +78,32 @@ export function createAppApi(appName: string): AxiosInstance {
     );
 
     return api;
+}
+
+/**
+ * A `fetch` against an app's own API, for answers that arrive in pieces (a server-sent event
+ * stream): axios in the browser hands out an answer only when it is complete.
+ *
+ * `path` is relative to `/apps/<safeName>/api`. Every call mints its own embedded token and sends
+ * it as a Bearer header; on a 401 it mints once more and sends the request again, so a body must
+ * be a value that can be sent twice (a string, not a stream). The Response comes back untouched:
+ * the caller checks the status and reads the body. `init.signal` ends the request and the stream.
+ */
+export async function appFetch(appName: string, path: string, init: RequestInit = {}): Promise<Response> {
+    const safeName = appSafeName(appName);
+    const url = `/apps/${safeName}/api${path.startsWith("/") ? path : `/${path}`}`;
+
+    const send = async (): Promise<Response> => {
+        const headers = new Headers(init.headers);
+        headers.set("Authorization", `Bearer ${await mintEmbeddedToken(safeName)}`);
+        return fetch(url, { ...init, headers });
+    };
+
+    const response = await send();
+    if (response.status !== 401) {
+        return response;
+    }
+    // The refused answer is dropped unread, so its connection is free again.
+    await response.body?.cancel().catch(() => undefined);
+    return send();
 }

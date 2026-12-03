@@ -15,7 +15,7 @@ import { isSecretFieldPath } from "../system/secrets/contentSecrets.js";
 
 /**
  * @file Permission layer over the secret store. The value of a secret goes only to the app that
- * owns the entity of its record (decision F, notes/SECRETS_PLAN.md): no role permission reaches it,
+ * owns the entity of its record: no role permission reaches it,
  * an administrator's neither. The keyring's state is for those who may read the system state, its
  * recovery kit for administrators only.
  */

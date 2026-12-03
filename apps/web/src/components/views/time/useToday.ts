@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { millisUntilDayEnd } from "./viewDays";
 
 /**
- * @file "Today" of a time view: the day in the zone it gets (the planner: the tenant zone, plan 4.4,
+ * @file "Today" of a time view: the day in the zone it gets (the planner: the tenant zone,
  * the calendar: the display zone). A view that stays open over midnight moves its today with a timer
  * until the next day starts in that zone. Without a zone there is no today yet, the view waits.
  */

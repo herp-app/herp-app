@@ -8,13 +8,13 @@ import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors } from "@
 import { targetAt } from "./calendarPointer";
 
 /**
- * @file The drag and drop of the calendar on dnd-kit (decision 32): moving an entry and resizing it
+ * @file The drag and drop of the calendar on dnd-kit: moving an entry and resizing it
  * from its edge. There are no drop zones: the target is read from the pointer and the rectangles of
  * the day columns, the all-day band, the visible part of the grid and the month cells
  * (calendarPointer). The pointer is read from the page while the drag runs, not from dnd-kit's
  * delta, which adds the scroll of the grid a second time when it scrolls during a drag. A mouse or a
  * pen drags after a move of 5 px (a click stays a click), a finger after a long press with dnd-kit's
- * touch sensor, which keeps the page from scrolling once the drag runs (decision 14). Esc cancels a
+ * touch sensor, which keeps the page from scrolling once the drag runs. Esc cancels a
  * drag (dnd-kit). While a drag runs the calendar shows where the entry would land (onPreview), the
  * drop hands the target to onDrop. A move also hands the target where the entry was grabbed, so the
  * entry moves by the way of the pointer (shiftTarget). The data of the drag is kept from its start:

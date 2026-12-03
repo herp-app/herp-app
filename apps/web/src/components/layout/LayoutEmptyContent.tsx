@@ -5,7 +5,7 @@ import styles from './LayoutEmptyContent.module.css';
 
 /**
  * @file Lets a non-field placement of a layout (an embedded view) count as empty where the layout
- * hides its empty fields (designer, 2026-11-19): content that only knows after loading whether it
+ * hides its empty fields: content that only knows after loading whether it
  * has anything to show reports it through `useLayoutEmptyContent().setEmpty`. While it reports
  * empty and the layout hides empty fields, the dispatcher treats the placement like a hidden empty
  * field — its slot loses its box, a fieldset holding nothing else shows only its header — and this

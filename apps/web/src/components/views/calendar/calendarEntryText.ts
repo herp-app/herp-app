@@ -11,7 +11,7 @@ import { dayLabelOf } from "../time/dayFormat";
  * (`{{context(referencedContent:/title)}}`), or the label of the record. The colour is the fixed
  * colour of the view or the colour of the enumeration item of the record (cssColorOf, so a colour
  * looks the same as in a chip). The time text of the tooltip is in the display zone, plus the local
- * time of the entry's own zone when it lies in another zone (decision 20). No React here.
+ * time of the entry's own zone when it lies in another zone. No React here.
  */
 
 /** The items of an enumeration field: a label alone or an item with label and colour. */

@@ -1,0 +1,10 @@
+# Offers the fields of the task's target entity instead of a free text input. The target entity sits
+# at the top of the form, the sort field deeper in the kind block, so it is named from the root.
+_hid: FieldWidget.6afc1fe29a6d121804c9c3dc
+type: fieldWidget
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskFieldSelector
+label: Field of the target entity
+widgetType: FieldWidgetType.6a27e00200000000000000d1
+configuration:
+  entityField: /targetEntity

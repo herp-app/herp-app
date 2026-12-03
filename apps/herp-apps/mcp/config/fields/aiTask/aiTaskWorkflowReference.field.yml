@@ -1,0 +1,10 @@
+_hid: Field__reference.6afc22576b7c836e6c00884b
+type: field
+fieldType: reference
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskWorkflowReference
+label: Workflow
+optional: false
+reference:
+  type: Workflow
+description: The workflow the tool starts; it needs a manual trigger, and the caller its execute right

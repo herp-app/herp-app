@@ -6,14 +6,16 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { CallToolResult, JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { IMcpApi, IMcpToolset } from "./mcpClient.js";
-import { connectMcpTools, MCP_APP_NAME, RestMcpTransport, SELECTED_TASKS_META } from "./mcpClient.js";
+import { connectMcpTools, MCP_APP_NAME, McpAppMissing, RestMcpTransport, SELECTED_TASKS_META } from "./mcpClient.js";
 
 /**
  * @file Specs of the MCP client against a real McpServer behind a real stateless transport: the fake
  * `api.post` answers as axios would, and like the mcp app's route it builds a server per message that
  * holds only the tasks the message names. Covers the messages on the wire, the mapped tools, the
  * refusal messages, that no token survives a refusal, closing, the tool call limit, tool names and an
- * app that does not answer.
+ * app that does not answer. Also the tool titles a chat shows and the typed error of a missing app,
+ * and that an abort, a cancel or a close ends the POST in flight. A request that ended leaves no
+ * listener on the caller's signal, while the signal still ends a request in flight.
  */
 
 const TOKEN = "made-up-user-token";
@@ -177,6 +179,14 @@ describe("connectMcpTools", () => {
         expect(tools.bare.description).toBe("bare");
     });
 
+    it("names each tool's title, else its name, for a client that shows tool lines", async () => {
+        const { api } = setup([FIND_TASK, { hid: OTHER, name: "titled", title: "A title" }]);
+
+        const { titles } = await connectMcpTools(api, [FIND, OTHER]);
+
+        expect([...titles]).toEqual([["findCustomer", "findCustomer"], ["titled", "A title"]]);
+    });
+
     it("sends tools/call with the arguments and the node's tasks, and returns the text", async () => {
         const { api, sent } = setup([FIND_TASK]);
         const toolset = await connectMcpTools(api, [FIND, OTHER]);
@@ -222,20 +232,26 @@ describe("connectMcpTools", () => {
         expect(sent("tools/call")).toHaveLength(0);
     });
 
-    it("ends a running tool call with the abort signal, and sends no cancel the stateless route cannot match", async () => {
+    it("ends a running tool call with the abort signal, aborts its POST, and sends no cancel the stateless route cannot match", async () => {
         const { api, methods } = setup([FIND_TASK]);
+        const callSignals: Array<AbortSignal | undefined> = [];
         const hanging: IMcpApi = {
-            post: <T>(path: string, content: unknown) => ((content as IWireMessage).method === "tools/call"
-                ? new Promise<{ data: T }>(() => undefined)
-                : api.post<T>(path, content)),
+            post: <T>(path: string, content: unknown, options?: { signal?: AbortSignal }) => {
+                if ((content as IWireMessage).method !== "tools/call") return api.post<T>(path, content);
+                callSignals.push(options?.signal);
+                return new Promise<{ data: T }>(() => undefined);
+            },
         };
         const toolset = await connectMcpTools(hanging, [FIND]);
         const budget = new AbortController();
 
         const running = execute(toolset, "findCustomer", {}, budget.signal);
+        await until(() => callSignals.length === 1);
+        expect(callSignals[0]?.aborted).toBe(false);
         budget.abort(new Error("budget"));
 
         await expect(running).rejects.toThrow("budget");
+        expect(callSignals[0]?.aborted).toBe(true);
         expect(methods()).not.toContain("notifications/cancelled");
     });
 
@@ -303,6 +319,24 @@ describe("refused calls", () => {
         expect(methods()).toEqual(["initialize"]);
     });
 
+    it("a 404 fails with the typed error of a missing app, and holds nothing of the axios error", async () => {
+        const { api } = setup([FIND_TASK], failOn("initialize", axiosError(404)));
+
+        const error = await connectMcpTools(api, [FIND]).catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(McpAppMissing);
+        expect(JSON.stringify(error, Object.getOwnPropertyNames(error as Error))).not.toContain(TOKEN);
+    });
+
+    it("another refusal is no missing app", async () => {
+        const { api } = setup([FIND_TASK], failOn("initialize", axiosError(500)));
+
+        const error = await connectMcpTools(api, [FIND]).catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(McpAppMissing);
+    });
+
     it("a refused tool list fails with the route's reason", async () => {
         const { api } = setup([FIND_TASK], failOn("tools/list", axiosError(401, { jsonrpc: "2.0", error: { code: -32000, message: "herp refused the user token: delegated-expired." }, id: null })));
 
@@ -368,6 +402,107 @@ describe("closing", () => {
         await expect(connectMcpTools(api, [FIND])).rejects.toThrow("not installed");
 
         expect(close).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("the caller's signal after its requests", () => {
+
+    /** A caller's signal that counts the abort listeners still on it. */
+    function countedSignal(): { controller: AbortController; listeners: () => number } {
+        const controller = new AbortController();
+        const signal = controller.signal;
+        const live = new Set<unknown>();
+        const add = signal.addEventListener.bind(signal);
+        const remove = signal.removeEventListener.bind(signal);
+        Object.assign(signal, {
+            addEventListener: (...args: Parameters<AbortSignal["addEventListener"]>) => {
+                if (args[0] === "abort") live.add(args[1]);
+                add(...args);
+            },
+            removeEventListener: (...args: Parameters<AbortSignal["removeEventListener"]>) => {
+                if (args[0] === "abort") live.delete(args[1]);
+                remove(...args);
+            },
+        });
+        return { controller, listeners: () => live.size };
+    }
+
+    it("keeps no listener of a request that ended: initialize, the tool list and a tool call", async () => {
+        const { api } = setup([FIND_TASK]);
+        const caller = countedSignal();
+
+        const toolset = await connectMcpTools(api, [FIND], { signal: caller.controller.signal });
+        expect(caller.listeners()).toBe(0);
+        expect(await execute(toolset, "findCustomer", { customerNumber: "7" }, caller.controller.signal)).toBe("found 7");
+        expect(caller.listeners()).toBe(0);
+
+        await toolset.close();
+    });
+
+    it("still ends a tool call in flight when the caller's signal fires, and keeps no listener after it", async () => {
+        const { api } = setup([FIND_TASK]);
+        const callSignals: Array<AbortSignal | undefined> = [];
+        const hanging: IMcpApi = {
+            post: <T>(path: string, content: unknown, options?: { signal?: AbortSignal }) => {
+                if ((content as IWireMessage).method !== "tools/call") return api.post<T>(path, content);
+                callSignals.push(options?.signal);
+                return new Promise<{ data: T }>(() => undefined);
+            },
+        };
+        const caller = countedSignal();
+        const toolset = await connectMcpTools(hanging, [FIND], { signal: caller.controller.signal });
+
+        const running = execute(toolset, "findCustomer", {}, caller.controller.signal);
+        await until(() => callSignals.length === 1);
+        caller.controller.abort(new Error("budget"));
+
+        await expect(running).rejects.toThrow("budget");
+        expect(callSignals[0]?.aborted).toBe(true);
+        expect(caller.listeners()).toBe(0);
+        await toolset.close();
+    });
+
+    it("fails a connect the caller's signal ends with the signal's reason, and keeps no listener", async () => {
+        const { api } = setup([FIND_TASK]);
+        let reached: () => void = () => undefined;
+        const hangs = new Promise<void>((resolve) => { reached = resolve; });
+        const hanging: IMcpApi = {
+            post: <T>(path: string, content: unknown) => {
+                if ((content as IWireMessage).method !== "tools/list") return api.post<T>(path, content);
+                reached();
+                return new Promise<{ data: T }>(() => undefined);
+            },
+        };
+        const caller = countedSignal();
+        const reason = new Error("stopped");
+
+        const connecting = connectMcpTools(hanging, [FIND], { signal: caller.controller.signal }).then(() => undefined, (error: unknown) => error);
+        await hangs;
+        caller.controller.abort(reason);
+
+        expect(await connecting).toBe(reason);
+        expect(caller.listeners()).toBe(0);
+    });
+
+    it("takes the link of a tool call still in flight off when the toolset closes", async () => {
+        const { api } = setup([FIND_TASK]);
+        const callSignals: Array<AbortSignal | undefined> = [];
+        const hanging: IMcpApi = {
+            post: <T>(path: string, content: unknown, options?: { signal?: AbortSignal }) => {
+                if ((content as IWireMessage).method !== "tools/call") return api.post<T>(path, content);
+                callSignals.push(options?.signal);
+                return new Promise<{ data: T }>(() => undefined);
+            },
+        };
+        const caller = countedSignal();
+        const toolset = await connectMcpTools(hanging, [FIND], { signal: caller.controller.signal });
+        const running = execute(toolset, "findCustomer", {}, caller.controller.signal).then(() => undefined, (error: unknown) => error);
+        await until(() => callSignals.length === 1);
+
+        await toolset.close();
+
+        expect(await running).toBeInstanceOf(Error);
+        expect(caller.listeners()).toBe(0);
     });
 });
 
@@ -482,6 +617,89 @@ describe("an app that does not answer", () => {
     });
 });
 
+describe("an app that does not answer, while the caller gives up", () => {
+
+    it.each(["initialize", "tools/list"])("ends a hung %s with the caller's abort signal, and closes the client", async (method) => {
+        const close = jest.spyOn(RestMcpTransport.prototype, "close");
+        const { api } = setup([FIND_TASK]);
+        let reached: () => void = () => undefined;
+        const hangs = new Promise<void>((resolve) => { reached = resolve; });
+        const hanging: IMcpApi = {
+            post: <T>(path: string, content: unknown) => {
+                if ((content as IWireMessage).method !== method) return api.post<T>(path, content);
+                reached();
+                return new Promise<{ data: T }>(() => undefined);
+            },
+        };
+        const stop = new AbortController();
+
+        const connecting = connectMcpTools(hanging, [FIND], { signal: stop.signal }).then(() => undefined, (reason: unknown) => reason);
+        await hangs;
+        stop.abort(new Error("stopped"));
+
+        expect(await connecting).toEqual(new Error("stopped"));
+        expect(close).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("RestMcpTransport and a POST in flight", () => {
+    const CALL: JSONRPCMessage = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "x" } };
+    const OTHER_CALL: JSONRPCMessage = { jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "y" } };
+
+    /** A transport whose POSTs never answer and end when their signal fires. */
+    function hangingTransport() {
+        const posts: Array<{ message: JSONRPCMessage; signal?: AbortSignal }> = [];
+        const transport = new RestMcpTransport({
+            post: <T>(_path: string, content: unknown, options?: { signal?: AbortSignal }) => {
+                posts.push({ message: content as JSONRPCMessage, signal: options?.signal });
+                return new Promise<{ data: T }>((_resolve, reject) => {
+                    options?.signal?.addEventListener("abort", () => reject(new Error("canceled")));
+                });
+            },
+        });
+        return { transport, posts };
+    }
+
+    it("a cancel aborts the POST of the request it names, and is not sent", async () => {
+        const { transport, posts } = hangingTransport();
+        const sending = transport.send(CALL);
+        void transport.send(OTHER_CALL).catch(() => undefined);
+
+        await transport.send({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 7, reason: "budget" } });
+
+        await expect(sending).resolves.toBeUndefined();
+        expect(posts.map(({ message }) => ("method" in message ? message.method : undefined))).toEqual(["tools/call", "tools/call"]);
+        expect(posts[0].signal?.aborted).toBe(true);
+        expect(posts[1].signal?.aborted).toBe(false);
+    });
+
+    it("close aborts every POST in flight", async () => {
+        const { transport, posts } = hangingTransport();
+        const sending = transport.send(CALL);
+
+        await transport.close();
+
+        await expect(sending).resolves.toBeUndefined();
+        expect(posts[0].signal?.aborted).toBe(true);
+    });
+
+    it("a POST that ended takes no cancel any more", async () => {
+        const signals: Array<AbortSignal | undefined> = [];
+        const transport = new RestMcpTransport({
+            post: async <T>(_path: string, _content: unknown, options?: { signal?: AbortSignal }) => {
+                signals.push(options?.signal);
+                return { data: { jsonrpc: "2.0", id: 7, result: {} } as T };
+            },
+        });
+
+        await transport.send(CALL);
+        await transport.send({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 7 } });
+        await transport.close();
+
+        expect(signals[0]?.aborted).toBe(false);
+    });
+});
+
 describe("RestMcpTransport", () => {
     const PING: JSONRPCMessage = { jsonrpc: "2.0", id: 1, method: "ping" };
 
@@ -538,3 +756,11 @@ describe("RestMcpTransport", () => {
         expect(error).toEqual(new Error("The MCP Server app is not installed, or older than 1.2.0."));
     });
 });
+
+async function until(condition: () => boolean): Promise<void> {
+    for (let tries = 0; tries < 200; tries++) {
+        if (condition()) return;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    throw new Error("condition never met");
+}

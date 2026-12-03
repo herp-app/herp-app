@@ -5,7 +5,7 @@ import { startViewSelectionAtom, closeViewSelectionAtom } from "../ViewContext";
 import { useViewSelection } from "./useViewSelection";
 
 /**
- * @file The filter-bar toggle on herp-ui (text Button with icon, as on the board): "Select multiple" /
+ * @file The filter-bar toggle on herp-ui (text Button with icon): "Select multiple" /
  * "Close selection".
  */
 

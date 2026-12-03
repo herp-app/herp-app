@@ -1,7 +1,7 @@
 import type { ILayoutElement, ILayoutRegion, PageAreaKind } from "../ILayout.js";
 
 /**
- * @file The single rule for layout page areas (S1): a `pageArea` element may only sit directly in
+ * @file The single rule for layout page areas: a `pageArea` element may only sit directly in
  * the layout root, and each area kind at most once. Used by the api's layout validation and by
  * the designer's drop guard; also the generic child-region walker of a layout element.
  */

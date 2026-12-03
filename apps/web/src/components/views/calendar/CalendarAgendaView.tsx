@@ -13,11 +13,11 @@ import CalendarEntry from "./CalendarEntry";
 import styles from "./ViewCalendar.module.css";
 
 /**
- * @file The agenda of the calendar (plan 5.4): a list grouped by day, only days with entries. A day
+ * @file The agenda of the calendar: a list grouped by day, only days with entries. A day
  * shows its all-day entries first, then the timed ones by start. An entry over several days shows on
  * each of its days. The time column says "All day", the time in the display zone, or that the entry
- * goes on from or to another day. The entry itself shows the display of the view, else its title
- * (decision 19). Without entries the agenda says so.
+ * goes on from or to another day. The entry itself shows the display of the view, else its title.
+ * Without entries the agenda says so.
  */
 
 type Props = {

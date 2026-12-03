@@ -27,4 +27,4 @@ export { default as OutlinedFieldset } from "../components/forms/fieldsLayer/Out
 export { useOpenRecord } from "../components/records/openRecord";
 export { useOpenFile } from "../components/assets/openFile";
 
-export { createAppApi, useAppApi, useAppQuery } from "herp-widget/runtime";
+export { appFetch, createAppApi, useAppApi, useAppQuery } from "herp-widget/runtime";

@@ -80,8 +80,8 @@ export interface IAiPromptServices {
     loadProvider(hid: string): Promise<IProviderProfile>;
     languageModel(profile: IProviderProfile, modelId?: string): LanguageModel;
     generate(request: IGenerateRequest): Promise<IGenerateResult>;
-    /** The tools of these tasks the token's user may use, on a connection the caller closes. */
-    connectTools(userToken: string, taskHids: string[]): Promise<IMcpToolset>;
+    /** The tools of these tasks the token's user may use, on a connection the caller closes; `signal` ends the connect. */
+    connectTools(userToken: string, taskHids: string[], signal?: AbortSignal): Promise<IMcpToolset>;
     /** Fires shortly before the engine gives up on the node. */
     budgetSignal(): AbortSignal;
 }
@@ -140,7 +140,7 @@ async function generateWithTools(
         throw new Error(`Node "${NODE_NAME}": its tools run as the job's user, but herp sent no user token. `
             + "Update the AI app so it may act as the user, and run the job as a person.");
     }
-    const toolset = await services.connectTools(userToken, taskHids);
+    const toolset = await services.connectTools(userToken, taskHids, request.abortSignal);
     try {
         // A model told to look something up, with no tool to do it, may invent the answer.
         if (Object.keys(toolset.tools).length === 0) {
@@ -159,8 +159,10 @@ async function generateWithTools(
  * SYNCHRONOUS, with a five-minute budget (local models are slow, and a tool loop is several of their
  * turns): the async protocol cannot report a failed execution, and a model that does not answer, or
  * answers outside the schema, must fail the node with the reason. The handler ends itself before the
- * engine's timeout, which would not stop it from running tools as the user. Nothing is kept between
- * runs — every run reads its provider and builds its model afresh.
+ * engine's timeout, which would not stop it from running tools as the user. The end of the budget
+ * also aborts the tool connection and a tool call in flight, down to its HTTP call; the last allowed
+ * step offers no tool. Nothing is kept between runs — every run reads its provider and builds its
+ * model afresh.
  */
 export function registerAiPromptNode(host: IAiPromptHost, services: IAiPromptServices): HerpAppNode<IAiPromptInputs, IAiPromptOutputs, IAiPromptConfig> {
     const node = host.node<IAiPromptInputs, IAiPromptOutputs, IAiPromptConfig>({

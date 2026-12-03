@@ -1,4 +1,4 @@
-import type { IApp, IAppDocsDelivery, IAppInstallationData, IAppInstallationResponse, IAppNodeConfiguration, IAppNodeRequest, IAppSettingsChanged, IAppTask } from "herp-types";
+import type { IApp, IAppDocsDelivery, IAppInstallationData, IAppInstallationResponse, IAppNodeConfiguration, IAppNodeRequest, IAppPaletteEntryConfiguration, IAppPaletteEntryEndpoint, IAppSettingsChanged, IAppTask } from "herp-types";
 import type { IAppBlocks, IDocumentTypeEntry } from "herp-blocks";
 import { appBlocksIssues, appBlocksOf } from "herp-blocks";
 import HerpConnect from "herp-connect";
@@ -8,15 +8,16 @@ import HerpAppNode from "./HerpAppNode.js";
 import HerpAppFiles from "./HerpAppFiles.js";
 import { readOwnSettings } from "../core/appSettings.js";
 import { registerInstallRoutes } from "./installRoutes.js";
+import { isValidPaletteCommand, isValidPaletteWeight, isValidWidgetEntry } from "herp-types/utils";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyTypeProviderDefault } from "fastify";
 import type { IncomingMessage, Server, ServerResponse } from "http";
 
 /**
  * @file The running app.
- * It holds the core-facing server with `/health`, files, tasks and nodes, and the optional
- * public server for everything that is not herp. It registers the app at the core, with its
- * endpoints and the document types it renders, reads the app's own settings (see
- * core/appSettings.ts) and runs the settings-changed handlers.
+ * It holds the core-facing server with `/health`, files, tasks and nodes, the entries of the
+ * search palette, and the optional public server for everything that is not herp. It registers the
+ * app at the core, with its endpoints and the document types it renders, reads the app's own
+ * settings (see core/appSettings.ts) and runs the settings-changed handlers.
  * The install routes are in installRoutes.ts.
  */
 
@@ -86,6 +87,7 @@ export default class HerpAppInstance {
 
     /** The document types the app renders (herp-blocks), in the order they were declared. */
     private _documentTypes: IDocumentTypeEntry[] = [];
+    private _paletteEntries: IAppPaletteEntryEndpoint[] = [];
 
     private _files: HerpAppFiles;
 
@@ -172,6 +174,7 @@ export default class HerpAppInstance {
         const nodeEndpoints = this._nodes.map((n) => ({
                     node: n.endpoint,
                 }));
+        const paletteEntryEndpoints = this._paletteEntries.map((paletteEntry) => ({ paletteEntry }));
         const registration: IApp = {
             ...this._config,
             _hid: this._config._hid,
@@ -180,6 +183,7 @@ export default class HerpAppInstance {
                 ...this._config.endpoints ?? [],
                 ...taskEndpoints,
                 ...nodeEndpoints,
+                ...paletteEntryEndpoints,
             ],
             // Always sent, also when it is empty: only then the core takes back what an earlier
             // version of the app registered.
@@ -280,6 +284,49 @@ export default class HerpAppInstance {
         }
         this._documentTypes = declared;
         return documentType;
+    }
+
+    /**
+     * Declare an entry of the search palette (Cmd+K) that opens a panel of this app inside the
+     * palette. The panel is a widget bundle the app serves with `static()`, at `entry` under its UI
+     * root. The entry travels with the registration, so declare it before `start()`.
+     *
+     * An optional `command` (`note`) lists the entry in the palette after a `/` (`/note`). An optional
+     * `weight` (0 to 800, default 500; higher lists higher) places it among the other hits.
+     *
+     * @throws Error when the name, the label or the entry is empty, the entry leaves the UI root, the
+     * command is no short lowercase word, the weight is no whole number from 0 to 800, or the name
+     * or the command is used twice
+     */
+    public paletteEntry(configuration: IAppPaletteEntryConfiguration): void {
+        if (!configuration.name) {
+            throw new Error("A palette entry needs a name.");
+        }
+        if (!configuration.label) {
+            throw new Error(`The palette entry "${configuration.name}" needs a label.`);
+        }
+        if (!configuration.entry) {
+            throw new Error(`The palette entry "${configuration.name}" needs an entry, the path of its bundle.`);
+        }
+        if (!isValidWidgetEntry(configuration.entry)) {
+            throw new Error(`The palette entry "${configuration.name}": "${configuration.entry}" must be a path inside the app's UI root, `
+                + `made of letters, digits, ".", "_", "-" and single slashes, with no "." or ".." segment.`);
+        }
+        if (this._paletteEntries.some((entry) => entry.name === configuration.name)) {
+            throw new Error(`The palette entry "${configuration.name}" is declared twice.`);
+        }
+        const { command } = configuration;
+        if (command !== undefined && !isValidPaletteCommand(command)) {
+            throw new Error(`The palette entry "${configuration.name}": the command "${command}" must be a short lowercase word `
+                + `(a letter, then letters, digits and "-", at most 24).`);
+        }
+        if (configuration.weight !== undefined && !isValidPaletteWeight(configuration.weight)) {
+            throw new Error(`The palette entry "${configuration.name}": the weight ${configuration.weight} must be a whole number from 0 to 800.`);
+        }
+        if (command !== undefined && this._paletteEntries.some((entry) => entry.command === command)) {
+            throw new Error(`The palette entry "${configuration.name}": the command "${command}" is used by another entry.`);
+        }
+        this._paletteEntries.push({ ...configuration });
     }
 
     /**

@@ -1,6 +1,6 @@
 /**
- * @file Styles of the table view's head: the actions column's title, kept for screen readers only
- * (the designer's table board shows no text there).
+ * @file Styles of the table view's head: the actions column's title, kept for screen readers only,
+ * so the head shows no text above the actions.
  */
 .visuallyHidden {
     position: absolute;

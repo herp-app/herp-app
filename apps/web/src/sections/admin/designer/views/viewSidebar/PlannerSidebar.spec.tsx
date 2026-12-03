@@ -12,7 +12,7 @@ import { PlannerSidebar } from "./PlannerSidebar";
 
 /**
  * @file Tests of the planner editor of the view designer with the real form and the normal
- * reference widget (E23 D2, D3). The answers of the api are faked with an axios adapter, the field
+ * reference widget. The answers of the api are faked with an axios adapter, the field
  * lists are filtered with mingo like the api does. It checks that the pickers offer only the right
  * fields of the right entity (the rank no unique field), that a saved display and a saved day field show and stay, that a
  * change goes up as the new planner, that a new view entity starts a new form, and that the form

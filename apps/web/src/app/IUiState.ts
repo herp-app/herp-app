@@ -35,7 +35,7 @@ export default interface IUiState {
             [layoutHid: string]: string | null;
         }
         /** Reading order of the timelines; renamed from `timelineOrder` when the default became
-         *  newest-first (designer, 2026-11-17), so a value saved without being chosen does not keep
+         *  newest-first, so a value saved without being chosen does not keep
          *  the old default. */
         timelineReadingOrder: TimelineOrder;
         /** Show the fields a display hides because they are empty (one switch for every display). */

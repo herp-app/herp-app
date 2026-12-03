@@ -5,7 +5,7 @@ import type { IWindowRange } from "../window/windowChunks";
 import type { CalendarDateFieldType, ICalendarFieldsTime, ICalendarTime } from "./calendarTypes";
 
 /**
- * @file The query of a calendar view (plan 5.3). The window is the shown days in the display zone.
+ * @file The query of a calendar view. The window is the shown days in the display zone.
  * Every load range of a chunk becomes one condition under `$and`, so it never widens an `$or` of the
  * view. A dateRange field filters by its start and its series end (at or after the range start, so an
  * entry without length on a chunk border is not lost). Single fields filter by start and end. An
@@ -90,7 +90,8 @@ function fieldsConditionOf(time: ICalendarFieldsTime, range: IWindowRange): IFil
 
 /** The condition of a dateRange field for one load range. */
 function rangeConditionOf(key: string, range: IWindowRange): IFilterFields {
-    // Stage F always derives seriesEnd. A missing seriesEnd needs its own $or branch only with recurrence (stage G).
+    // The server derives seriesEnd on every write, so it is always there. A missing seriesEnd would need
+    // its own $or branch only once records can recur.
     return {
         [`${key}.start`]: { $lt: range.end.toISOString() },
         // at or after, so an entry without length on the border of two chunks is not lost

@@ -8,10 +8,15 @@ import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useT } from "../../../components/translation/Translation";
 
 /**
+ * @file The card shell of the Admin Overview dashboard's code widgets and the small parts they share:
+ * the "manage" link, a count tile, a status dot, a loading list and an empty line.
+ */
+
+/**
  * Shared card shell for the Admin Overview dashboard's code widgets: the herp-ui SectionCard (card
  * variant), the same card the configured fieldsets use, so config and code tiles read as one grid.
  * The header action (a "manage" link) sits as the card's meta; a card is as tall as its content,
- * never stretched to its row (designer, 2026-11-19). The overview rule: a tile shows a compact count
+ * never stretched to its row. The overview rule: a tile shows a compact count
  * / status plus a cross-link, never an embedded management list.
  */
 export function AdminCard({ title, icon, headerAction, collapsible, defaultOpen = true, children }: {

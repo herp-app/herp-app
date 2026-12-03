@@ -17,7 +17,7 @@ import styles from "./PersonaSwitcher.module.css";
 /**
  * @file Persona (workspace) switcher of the app bar on herp-ui: the active persona as a pill in a
  * tint of its colour with its avatar and name (weight 500, the menu's selected rule), the others as
- * 24px avatars named by a tooltip (designer, 2026-11-06). Activating one navigates to its primary
+ * 24px avatars named by a tooltip. Activating one navigates to its primary
  * menu; the active persona follows the tab's current menu. A right-click on a persona (or a long
  * press, or the context-menu key / Shift+F10) opens the kit ContextMenu with "Open in new tab" /
  * "Open in split".

@@ -267,7 +267,7 @@ export type IViewCalendarColor = IViewCalendarColorToken | IViewCalendarColorFie
 /**
  * A calendar of the records of the view's entity: month, week, work week, day and agenda, with
  * entries that can be moved, resized and created. Several entities in one calendar come later with
- * a data group as the view's entity (plan E25).
+ * a data group as the view's entity.
  */
 export interface IViewCalendar {
     /** Where the time of an entry is: the calendar loads, draws and writes these fields. */

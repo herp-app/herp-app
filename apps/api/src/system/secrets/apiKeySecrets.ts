@@ -5,9 +5,9 @@ import SecretService from './SecretService.js';
 import { joinSecretPath } from './ISecretStore.js';
 
 /**
- * @file The secrets of api keys in the secret store (notes/SECRETS_PLAN.md, decision G). The
- * signature check needs the raw secret, so it cannot be hashed; in the store it is encrypted, and a
- * database dump alone no longer opens every key. While the store has no usable keyring (no
+ * @file The secrets of api keys in the secret store. The signature check needs the raw secret, so
+ * it cannot be hashed; in the store it is encrypted, and a database dump alone no longer opens
+ * every key. While the store has no usable keyring (no
  * `secrets.keyPath`), a secret stays in its record as before. The check reads the store first, then
  * the record, and the boot moves every secret still in a record into the store. A secret that is
  * already in the store is never overwritten from a record. When the store cannot read it, the

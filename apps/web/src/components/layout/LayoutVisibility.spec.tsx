@@ -20,7 +20,10 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * edit mode (`create` under a create form, cleared again on unmount), for placement conditions and
  * visibility groups alike; with no host publishing a mode (none, or a search form), `$ne read` passes
  * and `$eq read` fails. Specs of the `ctx_device` pseudo field (`desktop` by default, `mobile` from
- * the device atom) and of `withContext`, which adds `ctx_pageArea` to a derived scope only.
+ * the device atom) and of `withContext`, which adds `ctx_pageArea` to a derived scope only. One
+ * more spec pins a top-level `$nor` inside `fields`, for a block whose value is its bare key or an
+ * object keyed by the chosen alternative (the shape a form publishes, also with only an empty list
+ * below the alternative).
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -218,5 +221,46 @@ describe('LayoutVisibility: ctx_device and withContext', () => {
         store.set(deviceAtom, 'mobile');
         renderWith(store);
         expect(gates()).toBe('10000111');
+    });
+});
+
+describe('LayoutVisibility: a top-level $nor on a value with two shapes', () => {
+    // A form does not publish the chosen key of a block on its own (the block's own state is
+    // excluded). It publishes an object keyed by the alternative once a value below it is
+    // published, and right after the choice that can be just an empty list. A bare key only comes
+    // from values handed over as such. The condition hides a placement for `workflow` in all three.
+    const notWorkflow = '{"_hid":"","fields":{"$nor":[{"kind":{"$eq":"workflow"}},{"kind.workflow":{"$exists":true}}]}}';
+
+    function NorProbe() {
+        const visibility = useLayoutVisibility(config);
+        return <span data-testid="gates">{visibility.isConditionVisible({ filter: notWorkflow }) ? '1' : '0'}</span>;
+    }
+
+    function gateFor(record: Record<string, unknown>): string | null {
+        const values = { _hid: '', ...record } as IValues;
+        const view = renderScoped(
+            <DataContextProvider contextName="form" initialData={{ formValues: { values, schema: {} } }}>
+                <NorProbe />
+            </DataContextProvider>,
+        );
+        const gate = gates();
+        view.unmount();
+        return gate;
+    }
+
+    it('shows the placement for no value and for another alternative in both shapes', () => {
+        expect(gateFor({})).toBe('1');
+        expect(gateFor({ kind: 'list' })).toBe('1');
+        expect(gateFor({ kind: { list: {} } })).toBe('1');
+    });
+
+    it('hides the placement for the alternative as a key and as an object', () => {
+        expect(gateFor({ kind: 'workflow' })).toBe('0');
+        expect(gateFor({ kind: { _hid: 'x', workflow: {} } })).toBe('0');
+    });
+
+    it('hides the placement when only an empty list below the alternative is published', () => {
+        expect(gateFor({ kind: { workflow: { inputFields: [] } } })).toBe('0');
+        expect(gateFor({ kind: { list: { filterFields: [] } } })).toBe('1');
     });
 });

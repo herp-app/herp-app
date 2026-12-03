@@ -9,7 +9,8 @@ import type { IConfigChange } from "./IConfigChange.js";
 /**
  * @file The app contracts shared by the core and the app SDK. It holds the app record and what
  * travels with an app: its registration, endpoints (tasks and workflow nodes with their
- * request/response wire shape), published ports, icon, installation data, the review the core
+ * request/response wire shape, and entries of the search palette with the shape the web gets them
+ * in), published ports, icon, installation data, the review the core
  * answers with, health, what the viewer may do with one app (`_can`), and one line of the
  * container log of an app (`IAppLogLine`). It also holds the sidecars: the consented spec on the
  * record, and the containers and choices of this installation. The block registration of an app
@@ -52,6 +53,66 @@ export interface IAppNodeConfiguration extends Omit<IAppNodeEndpoint, '_hid' | '
     name: string;
     /** Explicit route path override (must start with "/"). */
     path?: string;
+}
+
+/**
+ * The `paletteEntry` declaration of an app endpoint: an entry the app adds to the search palette
+ * (Cmd+K). Choosing it opens a panel of the app inside the palette. The panel is a widget bundle the
+ * app serves under its UI root, loaded like the bundle of an app field widget. The SDK collects it
+ * from `app.paletteEntry(...)` into the registration payload.
+ */
+export interface IAppPaletteEntryEndpoint {
+    /** Unique among the palette entries of the app. */
+    name: string;
+    /** What the palette lists before the typed text, e.g. "Write a note". In English, the web translates it. */
+    label: string;
+    description?: string;
+    /** Material icon name; the palette falls back to "apps". */
+    icon?: string;
+    /** Bundle path relative to the app's UI root, e.g. `widgets/palette.js`: no leading slash, no `..` segment. */
+    entry: string;
+    /** The module export that holds the panel component; `default` when empty. */
+    export?: string;
+    /**
+     * A short word the palette lists after a `/`, e.g. `note` for `/note`: a letter, then letters,
+     * digits and dashes, at most 24 (`isValidPaletteCommand` in `herp-types/utils`). Unique among the
+     * entries of the app; two apps may share one, and the palette then lists both.
+     */
+    command?: string;
+    /**
+     * Where the palette lists the entry, higher lists higher: a whole number from 0 to 800
+     * (`isValidPaletteWeight` in `herp-types/utils`). Without one it is 500, above navigation (400)
+     * and records (300); the calculator (900) stays above every entry.
+     */
+    weight?: number;
+}
+
+/** Authoring shape of `app.paletteEntry(...)` (herp-app SDK): the same fields as the endpoint. */
+export type IAppPaletteEntryConfiguration = IAppPaletteEntryEndpoint;
+
+/**
+ * One palette entry as `GET /api/apps/palette-entries` serves it to the web: only entries of
+ * installed apps the user may read (the right List apps), with the url of the panel bundle.
+ */
+export interface IAppPaletteEntry {
+    /** `<app hid>/<name>`, unique across all apps. */
+    id: string;
+    /** The hid of the app. */
+    app: string;
+    /** The name of the app, which `appFetch` takes. */
+    appName: string;
+    name: string;
+    label: string;
+    description?: string;
+    icon?: string;
+    /** Where the web loads the panel bundle from: `/apps/<safeName>/ui/<entry>?v=<installed version>`. */
+    url: string;
+    /** The module export that holds the panel component; `default` when empty. */
+    export?: string;
+    /** The word the palette lists after a `/`, when the entry has one. */
+    command?: string;
+    /** Where the palette lists the entry, when the app set it; the web uses 500 otherwise. */
+    weight?: number;
 }
 
 /** The request body an app node endpoint receives from the workflow
@@ -259,6 +320,7 @@ export interface IApp extends IValues {
     endpoints?: {
         task?: IAppTask;
         node?: IAppNodeEndpoint;
+        paletteEntry?: IAppPaletteEntryEndpoint;
     }[];
     /**
      * The document types the app renders and the block types they are made of (herp-blocks). Like

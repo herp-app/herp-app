@@ -4,7 +4,7 @@ import { placeBars } from "./calendarLanes";
 import type { ICalendarOccurrence, ICalendarPlacedBar } from "./calendarTypes";
 
 /**
- * @file The layout of the month view (plan 5.4 "Monat"). The shown days of the grid are split into
+ * @file The layout of the month view. The shown days of the grid are split into
  * rows at each week start. In a row, all-day entries and timed entries over more than one day (or of
  * 24 hours and more) are bars packed into lanes; the other timed entries are items, the short lines
  * of their day. All-day background entries only tint their days, timed background entries are left

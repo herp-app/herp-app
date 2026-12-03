@@ -13,7 +13,7 @@ import { plannerDateWindowOf } from "./plannerQuery";
 import { limitsFromRecords } from "./plannerLayout";
 
 /**
- * @file Loads the limits of one planner capacity from the records of another entity (plan 4.4).
+ * @file Loads the limits of one planner capacity from the records of another entity.
  * Hooks can not run in a loop, so the planner mounts one loader per capacity with such a limit,
  * keyed by the capacity key. It loads the same window as the planner, on the date field of the limit
  * entity, with the filter of the limit (it may hold expressions, e.g. the pot). Several records on

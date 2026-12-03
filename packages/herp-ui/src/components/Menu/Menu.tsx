@@ -17,10 +17,10 @@ import styles from "./Menu.module.css";
  * ListItemIcon / ListItemText inside for icon rows, as in MUI. Items are actions, so their corners
  * are the 4px of buttons; `selected` uses the kit's selected look. MenuSwitchItem is an on / off
  * setting inside a menu (Base UI CheckboxItem, role menuitemcheckbox): the whole row toggles, a switch
- * track at its end shows the state, and the menu stays open (a departure from MUI, see PROTOCOL.md).
+ * track at its end shows the state, and the menu stays open (a departure from MUI).
  * MenuSegmentedItem is a choice of a few options in one row (Base UI RadioGroup / RadioItem, role
  * menuitemradio): an optional icon and a label, then the options as icon segments; the menu stays
- * open (see PROTOCOL.md); its strip shares the look of ToggleGroup (Segmented.module.css). MenuGroup puts items under a small heading (Base UI Group / GroupLabel), the
+ * open; its strip shares the look of ToggleGroup (Segmented.module.css). MenuGroup puts items under a small heading (Base UI Group / GroupLabel), the
  * counterpart of a ListSubheader in an MUI menu; the heading names the group.
  */
 

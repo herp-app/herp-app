@@ -1,5 +1,10 @@
 import type { PaletteItem, PaletteSearchResult, PaletteSource, PaletteSourceAnswer } from "./types";
 
+/**
+ * @file The palette's results per source and the list it renders from them: one slot per source,
+ * replaced on every answer, flattened by weight (an item's own, else its source's).
+ */
+
 /** Bring a source's answer into the object form (a bare items array carries no extras). */
 export function normalizeSourceAnswer(answer: PaletteSourceAnswer): PaletteSearchResult {
     return Array.isArray(answer) ? { items: answer } : answer;
@@ -25,20 +30,22 @@ export function mergeSourceItems(prev: ItemsBySource, sourceId: string, items: P
 }
 
 /**
- * Flatten the per-source map into the list the palette renders, in source
- * priority order (`sources` is already sorted by the registry). Items of a
- * source that is no longer registered are appended in insertion order.
+ * Flatten the per-source map into the list the palette renders, by weight, the highest first: an
+ * item's own weight, else its source's (`sources` is already sorted by the registry). Ties keep the
+ * source order and each source's own item order. Items of a source that is no longer registered
+ * come last, in insertion order.
  */
 export function flattenBySource(bySource: ItemsBySource, sources: readonly PaletteSource[]): PaletteItem[] {
     const known = new Set<string>();
-    const result: PaletteItem[] = [];
+    const weighted: Array<{ item: PaletteItem; weight: number }> = [];
     for (const source of sources) {
         known.add(source.id);
-        const items = bySource[source.id];
-        if (items) {
-            result.push(...items);
+        for (const item of bySource[source.id] ?? []) {
+            weighted.push({ item, weight: item.weight ?? source.weight ?? 0 });
         }
     }
+    // A stable sort: ties stay in source and item order.
+    const result = weighted.sort((a, b) => b.weight - a.weight).map(({ item }) => item);
     for (const [id, items] of Object.entries(bySource)) {
         if (!known.has(id)) {
             result.push(...items);

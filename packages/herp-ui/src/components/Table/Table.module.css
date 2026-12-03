@@ -1,5 +1,5 @@
 /**
- * @file Styles of the herp-ui Table (the designer's table board): the container scrolls, `outlined`
+ * @file Styles of the herp-ui Table: the container scrolls, `outlined`
  * adds a 1px divider frame with 4px corners; the table fills it in body text, its cells padded 12px
  * (small: 4px above and below) with a divider below; head cells on the paper ground in bodyStrong
  * with the table head rule below, sticky with `data-sticky-header`; right-aligned cells in tabular

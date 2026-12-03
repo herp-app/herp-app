@@ -4,13 +4,12 @@ import { Icon } from "../Icon/Icon";
 import styles from "./FactStrip.module.css";
 
 /**
- * @file herp-ui FactStrip and FactCell: the key-facts strip under a detail page header (Improvement
- * 13), with the props the handover proposes (`FactCell`: `label`, `value`, `locked`). The
- * strip is a description list on the paper surface that fits as many cells per row as there is room
- * for (each at least 120px), with hairlines between them. A cell shows its label above the value in
- * bodyStrong, a lock after the label when `locked` (the unsaved-change marker was dropped, Johannes,
- * 2026-11-12). In edit mode the
- * value is the input itself.
+ * @file herp-ui FactStrip and FactCell: the key-facts strip under a detail page header, with the
+ * props of `FactCell`: `label`, `value`, `locked`. The strip is a description list on the paper
+ * surface that fits as many cells per row as there is room for (each at least 120px), with
+ * hairlines between them. A cell shows its label above the value in bodyStrong, a lock after the
+ * label when `locked` (there is no unsaved-change marker). In edit mode the value is the input
+ * itself.
  */
 
 export interface FactStripProps extends React.HTMLAttributes<HTMLDListElement> {

@@ -2,7 +2,7 @@ import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IValues } from "herp-
 import { resolveLabelPlacement } from "herp-types/utils";
 import React, { Suspense, useMemo, useState } from "react";
 import { Skeleton } from "@mui/material";
-import { resolveDefaultDisplayWidget, type DisplayWidgetComponent } from "../displayWidgets/resolveDefaultDisplayWidget";
+import { refineListDisplayWidget, resolveDefaultDisplayWidget, type DisplayWidgetComponent } from "../displayWidgets/resolveDefaultDisplayWidget";
 import { FieldDisplayLabel, resolveDisplayLabel } from "../displayWidgets/FieldDisplayLabel";
 import { AppWidgetBoundary } from "./AppWidgetBoundary";
 import AppWidgetNotice from "./AppWidgetNotice";
@@ -18,6 +18,8 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "
  * the record loads (re-provided as the field's resolved placement through `FieldPresentationScope`).
  * A fallback that takes over after a failed load renders inside the host's label, so it draws none
  * of its own (no doubled label).
+ * For a list the fallback is the list default of its items' type, the widget the list shows when none
+ * is configured.
  */
 
 type Props = IFieldsDisplayWidgetProps<unknown>;
@@ -45,7 +47,8 @@ function hasValue(value: unknown): boolean {
 export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }) {
     const { hid, loader = loadAppWidgetModule, ...widgetProps } = props;
     const { record, loading } = useAppWidgetType(hid);
-    const Fallback = useMemo(() => resolveDefaultDisplayWidget(widgetProps.field), [widgetProps.field]);
+    // The same widget the field shows with no widget configured: a list gets its items' list default.
+    const Fallback = useMemo(() => refineListDisplayWidget(resolveDefaultDisplayWidget(widgetProps.field), widgetProps.field), [widgetProps.field]);
     // The fallback inside the host's FieldDisplayLabel (after a failed load): its own label off.
     const FallbackInLabel = useMemo(() => {
         const Unlabelled = (inner: Props) => {

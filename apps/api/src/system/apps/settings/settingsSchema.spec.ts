@@ -92,7 +92,7 @@ describe('settingsSchema', () => {
     });
 
     describe('secret settings', () => {
-        /** An app the core runs: only such an app can have secret settings (decision H). */
+        /** An app the core runs: only such an app can have secret settings. */
         const managed = () => new AppSchema().build({ ...ConfigurationGenerator.apps.app(), managed: true });
         const refusal = (fields: Record<string, unknown>, owner: App) => {
             try {
@@ -155,7 +155,7 @@ describe('settingsSchema', () => {
                 .toBe('settings: auth.smb.password: a secret cannot be part of a block');
         });
 
-        // Decision I: once a secret, always a secret. Else the admin would type the value into the yml in git.
+        // Once a secret, always a secret. Else the admin would type the value into the yml in git.
         it('refuses a schema that turns a secret setting of the schema in force into another type, and takes the rest', () => {
             const before = managed();
             const inForce = new AppSchema().build({

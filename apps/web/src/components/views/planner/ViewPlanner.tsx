@@ -45,7 +45,7 @@ import targetStyles from "../../../ui/section/PageAreaTargets.module.css";
 import styles from "./ViewPlanner.module.css";
 
 /**
- * @file The planner view (plan 4). Records are placed on days over some weeks, in a rank order per
+ * @file The planner view. Records are placed on days over some weeks, in a rank order per
  * day, with a sum per day against a limit for every capacity. A record without a day sits in the
  * backlog. A record on a hidden day (a hidden weekend) shows only as a count on the shown day next
  * to it, its sum counts on no day. The planner loads its records itself (ownLoading): the window of days and the backlog
@@ -233,7 +233,7 @@ function PlannerView({ view, planner, setup, cardDisplay, disableActions, readOn
     // A limit that could not be loaded shows only the sum on its bars, so the planner says so once.
     const failedLabels = capacities.filter((capacity) => reports[capacity.key]?.failed).map((capacity) => capacity.label);
 
-    // The bars count only the shown cards. A live filter or a search text marks them (D5).
+    // The bars count only the shown cards. A live filter or a search text marks them.
     const liveQuery = useAtomValue(viewQueryAtom);
     const filtered = !!liveQuery.q || Object.keys(liveQuery.filter?.fields ?? {}).length > 0;
 

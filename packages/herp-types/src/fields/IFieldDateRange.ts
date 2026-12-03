@@ -4,7 +4,7 @@ import type { IField, IFieldOptions } from "../IFields.js";
  * @file The `dateRange` field type: a time span stored as local time plus zone, close to iCal.
  * The local times and the zone are the truth. The server derives `start`, `end` and `seriesEnd`
  * from them for index, sort and window queries, and it never trusts derived values it gets.
- * Stage E has no recurrence yet (`rrule`, `exdate`, `rdate` and `overrides` come in stage G).
+ * A value has no recurrence yet, so `rrule`, `exdate`, `rdate` and `overrides` are not part of it.
  */
 
 /**

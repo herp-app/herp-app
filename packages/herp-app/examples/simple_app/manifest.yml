@@ -1,7 +1,7 @@
 # What this app is. Read by herp-app at startup, and by the core out of the image.
 name: example_simple_app
 label: Simple App Example
-description: A minimal app that ships one entity and offers one task.
+description: A minimal app that ships one entity and offers one task and one entry of the search palette.
 
 # The app's identity and the bundle it owns. Never change the hid — it is the unique key
 # the core files this app under. (Mint your own for a new app; two apps can never

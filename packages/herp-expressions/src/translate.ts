@@ -1,5 +1,5 @@
 /**
- * Pure translation templating, shared by the frontend `t()` and the
+ * @file Pure translation templating, shared by the frontend `t()` and the
  * expression resolver's `translate` handling.
  *
  * Supports (all client/server identical, no I/O):
@@ -97,7 +97,9 @@ export function translateText(
   });
 
   for (const matcher in replacements) {
-    output = output.replace(matcher, String(replacements[matcher]));
+    // A function replacer: a value holding `$&`, `$'` or `$$` goes in as it is, not as a pattern.
+    const value = String(replacements[matcher]);
+    output = output.replace(matcher, () => value);
   }
   return output;
 }

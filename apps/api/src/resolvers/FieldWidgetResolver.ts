@@ -13,7 +13,6 @@ import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeServic
 import FilterService from "../system/filters/FilterService.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import AppService from "../system/apps/AppService.js";
-import { appSafeName } from "herp-types/utils";
 import type { IFieldWidgetTypeRecord, IFieldWidgetTypeResolvedSource } from "herp-types";
 import type FieldWidgetType from "../system/fieldWidgets/FieldWidgetType.js";
 import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
@@ -49,7 +48,7 @@ async function serveWidgetType(widgetType: FieldWidgetType): Promise<Partial<IFi
             ...widgetType.source,
             // The installed version in the url: a new app version is a new url, so a browser
             // never keeps serving the previous bundle from its cache after an app update.
-            url: app ? `/apps/${appSafeName(app.name)}/ui/${widgetType.source.entry}?v=${encodeURIComponent(AppService.getInstance().installedVersionOf(app))}` : "",
+            url: app ? AppService.getInstance().uiUrlOf(app, widgetType.source.entry) : "",
             available: app?.installed === true,
         };
         served.source = resolved;

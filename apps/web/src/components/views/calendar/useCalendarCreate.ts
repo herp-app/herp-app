@@ -5,7 +5,7 @@ import { targetAt } from "./calendarPointer";
 import { geometryOf } from "./CalendarDndContext";
 
 /**
- * @file The create gesture of the calendar (plan 5.6, decisions 9, 14, 15): a press on an empty part
+ * @file The create gesture of the calendar: a press on an empty part
  * of a day column, of the all-day band or of a month cell starts a new entry there. With a mouse the
  * person can pull it open over more time (or more days in the month) and a draft shows the range
  * while pulling. A click without a move starts an entry of the default length. A finger only taps
@@ -29,7 +29,7 @@ export interface ICalendarCreateInput {
     /** False: no create (read only, no create action, no zone yet, a view without actions). */
     enabled: boolean;
     snapMinutes: number;
-    /** True while the record rail shows a record. Then a press only closes it (decision 15). */
+    /** True while the record rail shows a record. Then a press only closes it. */
     railOpen: boolean;
     closeRail: () => void;
     /** The range while the mouse pulls it open. */
@@ -54,7 +54,7 @@ export function useCalendarCreate(input: ICalendarCreateInput): void {
             if (event.button !== 0 || !event.isPrimary) return;
             const element = event.target instanceof Element ? event.target : undefined;
             if (!element || element.closest(NOT_EMPTY) || !element.closest(CREATE_AREA)) return;
-            // a rail that shows a record closes on a click into an empty place (decision 15), also
+            // a rail that shows a record closes on a click into an empty place, also
             // when the calendar can not create; a swipe that scrolls does not close it
             const closesRail = current.railOpen;
             if (!closesRail && !current.enabled) return;

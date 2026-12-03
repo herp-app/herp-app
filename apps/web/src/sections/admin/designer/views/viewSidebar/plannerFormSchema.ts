@@ -7,8 +7,8 @@ import { editorFieldBuilders, entityFieldFilter, VIEW_ENTITY_FILTER, WEEKDAY_ITE
  * viewType.planner. Its values hold the hid of the view entity under `entity`, and the reference
  * fields filter their options with that hid. A field picker offers only the fields of that entity
  * with the right types, and the rank picker leaves out unique fields. The context resolver follows
- * the entity hid to its fields (E23 D2). The card display and the edit form are filtered by the
- * entity (D3). The limit filter is built against
+ * the entity hid to its fields. The card display and the edit form are filtered by the
+ * entity. The limit filter is built against
  * the limit entity next to it, like a timeline source. The schema does not change with the entity,
  * so the form never seeds again when the entity loads. The builders and filters it shares with the
  * calendar editor are in viewEditorSchema.ts.

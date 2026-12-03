@@ -1,0 +1,66 @@
+# The German texts of the AI app: its provider entity, fields, form, view and menus, and the texts of
+# the assistant's entry in the search palette and its panel. herp merges them with the tenant's other
+# translations on install.
+_hid: Translation.6afc3dca12c3f8480be7714b
+type: translation
+language: de
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+strings:
+  # Menus and the bundle
+  AI: KI
+  Edit: Bearbeiten
+  Delete: Löschen
+  Add: Hinzufügen
+  The LLM providers workflows ask: Die LLM-Anbieter, die Workflows fragen
+  The LLM providers workflows ask, with their access keys and default models: Die LLM-Anbieter, die Workflows fragen, mit ihren Zugangsschlüsseln und Standardmodellen
+
+  # The entry in the search palette
+  Ask the assistant: Assistenten fragen
+  Answers with the data you may read: Antwortet mit den Daten, die du lesen darfst
+
+  # The palette panel
+  Message the assistant: Nachricht an den Assistenten
+  Ask a follow-up: Nachfrage stellen
+  New question: Neue Frage
+  Open the record: Datensatz öffnen
+  The oldest messages were left out because the conversation is too long.: Die ältesten Nachrichten wurden weggelassen, weil das Gespräch zu lang ist.
+  The assistant is not set up yet. An administrator switches it on for an AI provider.: Der Assistent ist noch nicht eingerichtet. Ein Administrator schaltet ihn bei einem KI-Anbieter ein.
+  Three answers are already running. Wait until one is done, then try again.: Es laufen schon drei Antworten. Warte, bis eine fertig ist, und versuche es dann erneut.
+  The conversation is too long for the assistant. Start with a new question.: Das Gespräch ist zu lang für den Assistenten. Beginne mit einer neuen Frage.
+  The connection to the assistant was lost.: Die Verbindung zum Assistenten ist abgebrochen.
+  The question is too long for the assistant. Shorten it and send it again.: Die Frage ist zu lang für den Assistenten. Kürze sie und sende sie erneut.
+  "Will be sent when the current answer is done: $question": "Wird gesendet, sobald die laufende Antwort fertig ist: $question"
+  Send: Senden
+  Stop: Stoppen
+  Thinking: Denkt nach
+  Running: Läuft
+  Done: Fertig
+  Stopped: Gestoppt
+  Failed: Fehlgeschlagen
+  Try again: Erneut versuchen
+  Ask the assistant a question.: Stelle dem Assistenten eine Frage.
+  The assistant could not answer.: Der Assistent konnte nicht antworten.
+
+  # Providers
+  AI provider: KI-Anbieter
+  AI providers: KI-Anbieter
+  A connection to an LLM provider (LM Studio, Ollama, OpenRouter, Claude, GPT, …) with its access key and default model: Eine Verbindung zu einem LLM-Anbieter (LM Studio, Ollama, OpenRouter, Claude, GPT, …) mit Zugangsschlüssel und Standardmodell
+  The connection to an LLM provider and the model it answers with by default: Die Verbindung zu einem LLM-Anbieter und das Modell, mit dem er standardmäßig antwortet
+  Name: Name
+  How the provider is listed when a workflow picks one (e.g. "LM Studio local"): Wie der Anbieter aufgelistet wird, wenn ein Workflow einen auswählt (z. B. „LM Studio lokal“)
+  Protocol: Protokoll
+  How the app talks to the provider: Wie die App mit dem Anbieter spricht
+  OpenAI compatible (LM Studio, Ollama, OpenRouter, Groq, DeepSeek, vLLM, …): OpenAI-kompatibel (LM Studio, Ollama, OpenRouter, Groq, DeepSeek, vLLM, …)
+  Anthropic (Claude): Anthropic (Claude)
+  OpenAI (GPT): OpenAI (GPT)
+  Base URL: Basis-URL
+  'The API address, e.g. http://host.docker.internal:1234/v1 for LM Studio on the host. Required for "OpenAI compatible"; empty uses the official address of Anthropic and OpenAI.': 'Die API-Adresse, z. B. http://host.docker.internal:1234/v1 für LM Studio auf dem Host. Pflicht bei „OpenAI-kompatibel“; leer nutzt die offizielle Adresse von Anthropic und OpenAI.'
+  API key: API-Schlüssel
+  The provider's access key; empty for a local server without one. It is kept encrypted and is not shown again.: Der Zugangsschlüssel des Anbieters; leer für einen lokalen Server ohne Schlüssel. Er wird verschlüsselt gespeichert und nicht wieder angezeigt.
+  Default model: Standardmodell
+  The model a node uses when it names none (e.g. "qwen3-8b", "claude-sonnet-5-5"): Das Modell, das ein Knoten nutzt, wenn er keines nennt (z. B. „qwen3-8b“, „claude-sonnet-5-5“)
+  Active: Aktiv
+  An inactive provider answers no node: Ein inaktiver Anbieter antwortet keinem Knoten
+  Use for the assistant: Für den Assistenten verwenden
+  The assistant answers with the oldest active provider that has this switch: Der Assistent antwortet mit dem ältesten aktiven Anbieter, bei dem dieser Schalter an ist
+  Prompt text: Prompt-Text

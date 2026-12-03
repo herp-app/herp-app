@@ -12,6 +12,7 @@ import AppRunLock from './AppRunLock.js';
 import MigrationService from '../migrations/MigrationService.js';
 import { consoleWarn } from '../utils/helper.js';
 import { errorMessage } from '../utils/errorMessage.js';
+import { appSafeName } from 'herp-types/utils';
 import { readFromEndpoint, readFromImage } from './package/installationSource.js';
 import { getIngress, setPublishedPorts } from './ingress/publishedPorts.js';
 import { setPublicApiPrefix } from './ingress/publicApiPrefix.js';
@@ -509,6 +510,15 @@ class AppService {
      */
     public installedVersionOf(app: App): string {
         return String(app.values.installedVersion ?? app.values.version ?? '');
+    }
+
+    /**
+     * The url the web loads a bundle of an app from: `entry` under the app's UI root, behind the
+     * app proxy. The installed version is in the url, so after an update a browser never keeps the
+     * previous bundle from its cache. Used for app widget types and for palette panels.
+     */
+    public uiUrlOf(app: App, entry: string): string {
+        return `/apps/${appSafeName(app.name)}/ui/${entry}?v=${encodeURIComponent(this.installedVersionOf(app))}`;
     }
 
     /**

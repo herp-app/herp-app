@@ -13,6 +13,7 @@ import FieldBoolean from '../fields/fields/FieldBoolean.js';
 import FieldDocument from '../fields/fields/FieldDocument.js';
 import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
 import { fieldTypeOf } from 'herp-types';
+import { isValidWidgetEntry } from 'herp-types/utils';
 
 /**
  * @file The schema of a field widget type config (code and app-provided). It builds and checks a
@@ -24,17 +25,8 @@ import { fieldTypeOf } from 'herp-types';
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
-/**
- * A bundle path inside the app's UI root: relative, forward slashes, no `..` segment. It becomes
- * the tail of `/apps/<safeName>/ui/<entry>`, so anything that could escape or restart the path is
- * refused at authoring time rather than resolved to a surprise at load time.
- */
-export function isValidWidgetEntry(entry: string): boolean {
-    if (!entry || entry.startsWith("/") || entry.includes("\\") || /^[a-z]+:/i.test(entry)) {
-        return false;
-    }
-    return entry.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
+/** The check of an app widget's bundle path; it lives in herp-types/utils, the palette entries of an app and the app SDK use it too. */
+export { isValidWidgetEntry };
 
 /**
  * A Schema that handles App

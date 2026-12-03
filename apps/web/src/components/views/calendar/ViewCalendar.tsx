@@ -51,22 +51,20 @@ import targetStyles from "../../../ui/section/PageAreaTargets.module.css";
 import styles from "./ViewCalendar.module.css";
 
 /**
- * @file The calendar view (plan 5, stages F1 and F2). It shows the records of the view's entity in a
- * month, a week, a work week, a day or an agenda, at their time in the display zone (drag, resize
- * and create in F3). An entry is dragged to move it and pulled at its edge to resize it
+ * @file The calendar view. It shows the records of the view's entity in a
+ * month, a week, a work week, a day or an agenda, at their time in the display zone. An entry is dragged to move it and pulled at its edge to resize it
  * (CalendarDndContext, calendarDrop): the drop shows at once and writes one PUT (useViewWrites), a
  * refused write goes back with a hint. A press on an empty slot (or a pull over more time) starts
  * a new entry: a draft shows it, and the create form of the view's create action opens in the rail
  * with its time; after the save the rail shows the new record (useCalendarCreate,
  * RecordRailCreate). A narrow calendar (below NARROW_WIDTH) opens in the agenda unless the
- * person chose a mode, and its mode switch is a select (decisions 21, 22). The calendar loads its records itself (ownLoading) with the query
+ * person chose a mode, and its mode switch is a select. The calendar loads its records itself (ownLoading) with the query
  * the view provider resolved (useCalendarRecords). It also loads the references the title template
- * reads through a chain (`customer.name`), like the text displays of references (decision 19).
+ * reads through a chain (`customer.name`), like the text displays of references.
  * Nothing draws or loads before the display zone is
- * known, so no entry jumps (decision 18). The mode and the shown day are remembered per view. A
+ * known, so no entry jumps. The mode and the shown day are remembered per view. A
  * click opens the entry in the record rail with the edit form and the item actions, like the kanban
- * and the planner. A read-only calendar (`editable: false`, or the designer preview with `readOnly`,
- * decision 23) does not drag, resize or create. In the preview the rail shows the entry locked. The shown records go into viewDataAtom, so "select all on this page" selects them.
+ * and the planner. A read-only calendar (`editable: false`, or the designer preview with `readOnly`) does not drag, resize or create. In the preview the rail shows the entry locked. The shown records go into viewDataAtom, so "select all on this page" selects them.
  * A thin bar shows while entries load, a hint says when a day has more entries than one request
  * returns.
  */
@@ -151,7 +149,7 @@ function CalendarView({ view, calendar, setup, disableActions, readOnly }: Calen
     // 0 is "not measured yet", then the calendar is not taken as narrow. The live width picks the
     // select or the toggle group of the mode switch.
     const narrow = width > 0 && width < NARROW_WIDTH;
-    // The calendar OPENS in the agenda when it is narrow at its first measure (decision 22). A later
+    // The calendar OPENS in the agenda when it is narrow at its first measure. A later
     // resize (the record rail opens, a scrollbar comes) does not switch the mode.
     const [openedNarrow, setOpenedNarrow] = useState<boolean>();
     useEffect(() => {
@@ -256,7 +254,7 @@ function CalendarView({ view, calendar, setup, disableActions, readOnly }: Calen
         if (patch && !(record && isNoChange(setup.time, record, patch))) writeDrop([{ hid: drag.hid, patch }]);
     }, [patchOf, writeDrop, written, setup.time]);
 
-    // --- create in the rail (decision 9) ---
+    // --- create in the rail ---
     const createAction = calendar.createAction;
     // The menus of the user are the ones the api gave, so a create action that is not among them is
     // one the user may not use. While no menus are loaded the check waits for the api to refuse.

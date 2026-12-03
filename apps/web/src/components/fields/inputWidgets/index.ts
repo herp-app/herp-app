@@ -32,6 +32,7 @@ import FieldStringColor from "./string/FieldStringColor";
 import FieldStringMachineName from "./string/FieldStringMachineName";
 import FieldStringFieldSelector from "./string/FieldStringFieldSelector";
 import FieldMultipleFieldSelector from "./string/FieldMultipleFieldSelector";
+import FieldStringWorkflowTriggerSelector from "./string/FieldStringWorkflowTriggerSelector";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 import FieldKeyValueBindings from "./keyValue/FieldKeyValueBindings";
 import FieldFilterChips from "./filter/FieldFilterChips";
@@ -100,6 +101,7 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005": FieldStringMachineName,
     "FieldWidgetType.6a27e00200000000000000d1": FieldStringFieldSelector,
     "FieldWidgetType.6af43532ca6cf70b30b86064": FieldMultipleFieldSelector,
+    "FieldWidgetType.6b0854b8f25980e1e2bb0c0a": FieldStringWorkflowTriggerSelector,
 
     // Field__boolean
     "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,

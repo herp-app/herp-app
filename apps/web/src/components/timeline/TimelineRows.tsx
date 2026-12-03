@@ -16,12 +16,11 @@ import styles from "./TimelineRows.module.css";
 import TimelineEntryActions from "./TimelineEntryActions";
 
 /**
- * @file The rows of a timeline as herp-ui ActivityItems (designer, 2026-11-12: the board's look): an
- * icon of the kind and one line "who did what · when" in the body size, the time muted (designer,
- * 2026-11-12: one line, one font size). A row shows a version change (who did
- * what, then field-wise change lines), a comment (its markdown) or a plug-in entry, drawn with the
- * display of its source (with that display's host defaults); the actions of that display run on the
- * record of the entry. The deep-link target scrolls into view and flashes.
+ * @file The rows of a timeline as herp-ui ActivityItems: an icon of the kind and one line "who did
+ * what · when" in the body size, the time muted (one line, one font size). A row shows a version
+ * change (who did what, then field-wise change lines), a comment (its markdown) or a plug-in entry,
+ * drawn with the display of its source (with that display's host defaults); the actions of that
+ * display run on the record of the entry. The deep-link target scrolls into view and flashes.
  */
 
 /**

@@ -5,11 +5,10 @@ import { useT } from "../translation/Translation";
 import { setShowEmptyFieldsAtom, showEmptyFieldsAtom } from "../../app/AppContext";
 
 /**
- * @file Header toggle of a display page that hides empty fields (S7): shows or hides those fields
- * again. Bound to the one per-person `showEmptyFields` switch, so the choice holds for every display.
- * A text toggle button with its icon, like every action (designer, 2026-11-19; board "Show empty
- * fields"): one fixed name, the state in `aria-pressed` and in the icon (eye open while the empty
- * fields are hidden, crossed out while they show).
+ * @file Header toggle of a display page that hides empty fields: shows or hides those fields again.
+ * Bound to the one per-person `showEmptyFields` switch, so the choice holds for every display. A
+ * text toggle button with its icon, like every action: one fixed name, the state in `aria-pressed`
+ * and in the icon (eye open while the empty fields are hidden, crossed out while they show).
  */
 
 export default function ShowEmptyFieldsToggle() {

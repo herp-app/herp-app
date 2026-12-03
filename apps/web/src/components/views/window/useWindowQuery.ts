@@ -74,8 +74,8 @@ export interface IWindowQueryInput {
      */
     enabled?: boolean;
     /**
-     * Statuses that are an expected answer, like 403 for a calendar source without read right
-     * (plan 5.2). Every chunk names them in its meta, so the system log bar leaves them out and they
+     * Statuses that are an expected answer, like 403 for a calendar source without read right.
+     * Every chunk names them in its meta, so the system log bar leaves them out and they
      * are not retried. After such an answer for a chunk of the window the neighbours do not load.
      */
     quietStatuses?: ReadonlyArray<number>;

@@ -32,7 +32,7 @@ function windowOf(firstDay: Day, count: number, today: Day, hideWeekends: boolea
     return { firstDay, endDay: addDays(firstDay, count), days: windowDaysOf(firstDay, count, today, hideWeekends) };
 }
 
-/** The month grid always has six rows, so its height does not jump between months (Johannes, 2026-11-25). */
+/** The month grid always has six rows, so its height does not jump between months. */
 const MONTH_ROWS = 6;
 
 /** Six whole weeks from the week of the first day of the month of the anchor. */

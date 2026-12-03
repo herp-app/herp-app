@@ -1,5 +1,5 @@
 
-import type { IApp as IAppBase, IAppNodeEndpoint as IAppNodeEndpointBase, IAppTask, Hid } from "herp-types";
+import type { IApp as IAppBase, IAppNodeEndpoint as IAppNodeEndpointBase, IAppPaletteEntryEndpoint, IAppTask, Hid } from "herp-types";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import BaseCollection from "../../fields/BaseCollection.js";
@@ -22,7 +22,7 @@ export interface IAppNodeEndpoint extends Omit<IAppNodeEndpointBase, "configurat
 
 export interface IApp extends OverrideKeys<IAppBase, {
     bundle: string | Hid<"Bundle">;
-    endpoints: Array<{ task?: IAppTask; node?: IAppNodeEndpoint }> | undefined;
+    endpoints: Array<{ task?: IAppTask; node?: IAppNodeEndpoint; paletteEntry?: IAppPaletteEntryEndpoint }> | undefined;
 }> {}
 
 

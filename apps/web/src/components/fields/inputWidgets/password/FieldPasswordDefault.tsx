@@ -14,7 +14,7 @@ import styles from '../inputSpacing.module.css';
 
 /**
  * @file Default input widget of a password field on herp-ui's TextField: the label above the box
- * (no MUI outline, designer 2026-11-20) and an eye button that shows or hides the typed text. While
+ * (no MUI outline) and an eye button that shows or hides the typed text. While
  * editing a record the stored password is never sent, so the box stays read-only with dots and a
  * "Change" button in it until the person wants to set a new one.
  */

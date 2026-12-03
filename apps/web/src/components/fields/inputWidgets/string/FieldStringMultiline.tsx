@@ -14,7 +14,7 @@ import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Multiline input widget of a string field on herp-ui's TextField (`multiline`): the label
- * above the box like every kit field instead of MUI's outline with a legend (designer, 2026-11-20),
+ * above the box like every kit field instead of MUI's outline with a legend,
  * `minRows` visible lines (default 3). It grows with its text up to `maxRows` (no limit without
  * it), as it did on MUI. With `autoResize` switched off in the widget configuration it keeps its
  * height and grows only by dragging its corner.
