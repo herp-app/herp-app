@@ -1,3 +1,4 @@
+import type { IAppBlocks } from "herp-blocks";
 import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 import type { IAppMigration } from "./IMigration.js";
 import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
@@ -11,7 +12,8 @@ import type { IConfigChange } from "./IConfigChange.js";
  * request/response wire shape), published ports, icon, installation data, the review the core
  * answers with, health, what the viewer may do with one app (`_can`), and one line of the
  * container log of an app (`IAppLogLine`). It also holds the sidecars: the consented spec on the
- * record, and the containers and choices of this installation.
+ * record, and the containers and choices of this installation. The block registration of an app
+ * (`blocks`) is typed by herp-blocks, which owns that vocabulary.
  */
 
 /** The `node` declaration of an app endpoint (AppSchema):
@@ -258,6 +260,12 @@ export interface IApp extends IValues {
         task?: IAppTask;
         node?: IAppNodeEndpoint;
     }[];
+    /**
+     * The document types the app renders and the block types they are made of (herp-blocks). Like
+     * the endpoints it comes with the registration of the running process and is replaced as a
+     * whole. The core offers the document types of installed apps under /api/blocks/documentTypes.
+     */
+    blocks?: IAppBlocks;
 }
 
 /**

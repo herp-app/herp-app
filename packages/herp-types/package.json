@@ -6,6 +6,7 @@
     "lib"
   ],
   "dependencies": {
+    "herp-blocks": "workspace:*",
     "herp-expressions": "workspace:*",
     "js-yaml": "^4.1.0"
   },
