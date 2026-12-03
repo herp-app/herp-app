@@ -60,6 +60,8 @@ export default class App extends BaseCollection {
     public readonly containerId?: string;
     public readonly containerStatus?: string;
     public readonly endpoints: IApp["endpoints"];
+    /** The document types the app renders, as its registration packed them. */
+    public readonly blocks: IApp["blocks"];
 
 
     constructor(values: IApp, schema: AppSchema) {
@@ -80,6 +82,7 @@ export default class App extends BaseCollection {
         this.containerId = this.values.containerId;
         this.containerStatus = this.values.containerStatus;
         this.endpoints = this.values.endpoints;
+        this.blocks = this.values.blocks;
     }
 
 

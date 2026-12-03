@@ -76,6 +76,7 @@ import CoreUpdateService from "./system/coreUpdate/CoreUpdateService.js";
 import CoreUpdateResolver from "./resolvers/CoreUpdateResolver.js";
 import SearchIndexResolver from "./resolvers/SearchIndexResolver.js";
 import AppResolver from "./resolvers/AppResolver.js";
+import BlockDocumentTypeResolver from "./resolvers/BlockDocumentTypeResolver.js";
 import BundleResolver from "./resolvers/BundleResolver.js";
 import ConfigurationResolver from "./resolvers/ConfigurationResolver.js";
 import ContextResolver from "./resolvers/ContextResolver.js";
@@ -287,6 +288,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     // the catalogue (GET /permissions) is complete from the start and not only after each
     // resolver's first request.
     AppResolver.getInstance();
+    BlockDocumentTypeResolver.getInstance();
     BundleResolver.getInstance();
     ConfigurationResolver.getInstance();
     ContextResolver.getInstance();

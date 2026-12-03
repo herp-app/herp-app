@@ -17,8 +17,8 @@ import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations
  * @file The schema of an app record: identity and version, where this installation runs it
  * (host, port, container), the operator's decisions (installation, published ports, the grant to
  * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts),
- * the settings schema it declares, and its sidecars (the consented spec, the choice and the
- * containers of this installation).
+ * the settings schema it declares, its block registration (the document types it renders), and its
+ * sidecars (the consented spec, the choice and the containers of this installation).
  */
 
 /** The bundle of the system configuration. Every field of the app record belongs to it. */
@@ -424,7 +424,7 @@ export default class AppSchema extends Schema {
         );
     }
 
-    /** The settings schema the app declares, and the endpoints it offers: its tasks and its workflow nodes with their field contracts. */
+    /** The settings schema the app declares, the endpoints it offers (its tasks and its workflow nodes with their field contracts) and its block registration. */
     private _addSettingsAndEndpointFields(): void {
         // The settings an app declares, as settings/settingsSchema.ts took them from its package —
         // opaque on purpose: a `schema` field would merge an update into the stored value, so a
@@ -631,6 +631,22 @@ export default class AppSchema extends Schema {
                         },
                     }
                 }
+            }),
+        );
+
+        // The document types the app renders and their block types (herp-blocks). Opaque like the
+        // settings schema: a registration replaces it as a whole, so a block type the app dropped
+        // goes with it. Its shape is checked where it comes in (registerApp), not here.
+        this.setField(
+            'blocks',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: BUNDLE,
+                name: 'blocks',
+                label: 'Blocks',
+                description: 'The document types this app renders and the block types they are made of',
+                optional: true,
             }),
         );
     }

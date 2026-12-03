@@ -126,6 +126,9 @@ importers:
       generate-password:
         specifier: ^1.7.1
         version: 1.7.1
+      herp-blocks:
+        specifier: workspace:*
+        version: link:../../packages/herp-blocks
       herp-context:
         specifier: workspace:*
         version: link:../../packages/herp-context

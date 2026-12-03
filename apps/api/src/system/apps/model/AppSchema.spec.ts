@@ -170,7 +170,7 @@ describe("AppSchema Tests", () => {
             "installationChecksum", "installed", "actAsUser", "publicApiPrefix", "version", "updateChecksum", "installedVersion",
             "managed", "alias", "image", "pullSource", "configurationPath", "icon", "publishedPorts", "containerId", "containerStatus",
             "sidecars", "volumes", "sidecarsEnabled", "sidecarContainers",
-            "settingsSchema", "endpoints",
+            "settingsSchema", "endpoints", "blocks",
         ]);
     });
 

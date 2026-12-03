@@ -5,6 +5,7 @@ import nconf from 'nconf';
 import Axios from 'axios';
 import * as yaml from 'js-yaml';
 import type { IAppFile } from 'herp-types/app';
+import { appBlocksOf, blockTypes, defineDocumentType } from 'herp-blocks';
 import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import {
     APP_HID, IMAGE, WORKDIR, addApp, deployedRecord, installedApp, isolateAppService, packageImage,
@@ -36,7 +37,9 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
  * the name of another app, whatever bundle it names, never a settings schema and never the grant
  * to act as the user, never sidecars or their containers — that an installed app registers again
  * only signed with its own key, that a first registration can still be installed, and that an
- * installed external app gets a missing icon back when it registers.
+ * installed external app gets a missing icon back when it registers. And the block registration:
+ * the document types an app renders are taken as a whole, and refused when they are not its own
+ * or not in shape.
  */
 
 /**
@@ -510,6 +513,116 @@ describe('registering an app', () => {
      * its user (`<name>@herp.app`). A fresh registration under a taken name — another bundle, or
      * the same name in other letters — would replace the known app's files.
      */
+    // The document types an app renders come with its registration, like its endpoints: only the
+    // running process knows what its renderer draws.
+    describe('block registration', () => {
+        const { text, image } = blockTypes;
+        const label = defineDocumentType()({
+            _hid: 'BlockDocumentType.6ad000000000000000000101',
+            name: 'shipping-svc/label',
+            label: 'Shipping label',
+            capabilities: ['stylesheet'],
+            blocks: { text, image },
+        });
+        const slip = defineDocumentType()({
+            _hid: 'BlockDocumentType.6ad000000000000000000102',
+            name: 'shipping-svc/slip',
+            label: 'Packing slip',
+            capabilities: [],
+            blocks: { text },
+        });
+
+        it('takes the document types an app registers and writes them with its record', async () => {
+            const appService = AppService.getInstance();
+
+            const registered = await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([label]) });
+
+            expect(registered.values.blocks?.documentTypes).toEqual([
+                { _hid: 'BlockDocumentType.6ad000000000000000000101', name: 'shipping-svc/label', label: 'Shipping label', capabilities: ['stylesheet'], blocks: ['text', 'image'] },
+            ]);
+            expect(Object.keys(registered.values.blocks?.types ?? {})).toEqual(['text', 'image']);
+            const written = (test.mocks.ConfigurationDAO.set.mock.calls as Array<[IValues]>).map(([document]) => document).find((document) => document.type === 'app');
+            expect((written as IApp | undefined)?.blocks?.documentTypes[0]?.name).toBe('shipping-svc/label');
+        });
+
+        it('replaces them as a whole with the next registration', async () => {
+            const appService = AppService.getInstance();
+            await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([label]) });
+
+            const refreshed = await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([slip]) });
+
+            expect(refreshed.values.blocks?.documentTypes.map((documentType) => documentType.name)).toEqual(['shipping-svc/slip']);
+            // The image block went with the document type that drew it: nothing is merged.
+            expect(Object.keys(refreshed.values.blocks?.types ?? {})).toEqual(['text']);
+        });
+
+        // The SDK always says which document types an app renders, also when there are none.
+        it('lets an app take all its document types back, and keeps nothing for it then', async () => {
+            const appService = AppService.getInstance();
+            await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([label]) });
+            test.mocks.ConfigurationDAO.set.mockClear();
+
+            const refreshed = await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([]) });
+
+            expect(refreshed.values.blocks).toBeUndefined();
+            const written = (test.mocks.ConfigurationDAO.set.mock.calls as Array<[IValues]>).map(([document]) => document).find((document) => document.type === 'app');
+            expect(written).toBeDefined();
+            expect(Object.keys(written ?? {})).not.toContain('blocks');
+        });
+
+        it('keeps nothing for a first registration that renders no documents', async () => {
+            const appService = AppService.getInstance();
+
+            const registered = await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([]) });
+
+            expect(registered.values.blocks).toBeUndefined();
+            const written = (test.mocks.ConfigurationDAO.set.mock.calls as Array<[IValues]>).map(([document]) => document).find((document) => document.type === 'app');
+            expect(Object.keys(written ?? {})).not.toContain('blocks');
+        });
+
+        // An app built with an SDK that knows no blocks says nothing about them.
+        it('keeps what is stored when a registration says nothing about blocks', async () => {
+            const appService = AppService.getInstance();
+            await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([label]) });
+
+            const refreshed = await appService.registerApp(registration('127.0.0.1:6100'));
+
+            expect(refreshed.values.blocks?.documentTypes.map((documentType) => documentType.name)).toEqual(['shipping-svc/label']);
+        });
+
+        it('refuses document types that belong to another app, and writes nothing', async () => {
+            const appService = AppService.getInstance();
+            const foreign = appBlocksOf([{ ...label, name: 'other-svc/label' }]);
+            const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
+
+            const refused = appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: foreign });
+
+            await expect(refused).rejects.toThrow(AppError);
+            await expect(refused).rejects.toThrow(/documentTypes\[0\]\.name "other-svc\/label" does not belong to shipping-svc/);
+            expect(test.mocks.ConfigurationDAO.set.mock.calls.length).toBe(writes);
+            expect(appService.allApps.some((entry) => entry.name === 'shipping-svc')).toBe(false);
+        });
+
+        it('refuses block types that are not in shape', async () => {
+            const appService = AppService.getInstance();
+            const broken = { types: { text: { _hid: text._hid, label: 'Text', props: 'none' } }, documentTypes: [] } as unknown as IApp['blocks'];
+
+            await expect(appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: broken }))
+                .rejects.toThrow(/types\.text\.props is not a map of properties/);
+        });
+
+        it('refuses a changed block registration of a known app and keeps the stored one', async () => {
+            const appService = AppService.getInstance();
+            await appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: appBlocksOf([label]) });
+
+            await expect(appService.registerApp({ ...registration('127.0.0.1:6100'), blocks: 'everything' as unknown as IApp['blocks'] }))
+                .rejects.toThrow(/is no block registration/);
+
+            const stored = appService.allApps.find((entry) => entry.name === 'shipping-svc');
+            expect(stored?.values.blocks?.documentTypes.map((documentType) => documentType.name)).toEqual(['shipping-svc/label']);
+        });
+    });
+
     describe('identity', () => {
         const OTHER_BUNDLE = 'Bundle.6ad000000000000000000077';
 
