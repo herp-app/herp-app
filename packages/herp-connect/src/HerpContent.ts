@@ -10,6 +10,7 @@ import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
  * records, gives their labels for messages, and reveals the secrets of the app's own records. Each
  * call goes to a tenant as HerpRestApi decides it: the one named in `options`, else the tenant of
  * the work in progress (the job of a workflow node), else the default tenant of the installation.
+ * A call with `options` (the raw calls, the label and the secret) also takes an abort `signal` there.
  * An update may ask for no version (`skipVersion`). The core grants this only to callers with the
  * special permission `Special__content__skipVersion`.
  */
@@ -34,10 +35,10 @@ export default class HerpContent {
      * The label of a content document as the web shows it for a reference: the label the API
      * resolved from the entity's `defaultReferenceLabel` template (`_label`), else
      * title/label/name…, else the hid itself. For messages and logs that name records — a hid is
-     * nothing a user should read.
+     * nothing a user should read. `options` go to the read: its tenant and its abort signal.
      */
-    public async getLabel(hid: string): Promise<string> {
-        const record = await this.getRaw<IValues>(hid);
+    public async getLabel(hid: string, options?: RestReadOptions): Promise<string> {
+        const record = await this.getRaw<IValues>(hid, undefined, options);
         return referenceLabel(record);
     }
 
@@ -58,10 +59,10 @@ export default class HerpContent {
     /**
      * The value of a secret field of one of the app's own records, or undefined when none is
      * stored. Only the app that owns the record's entity gets it; keep it in memory only, never in
-     * a config file or a log.
+     * a config file or a log. `options` go to the call, such as its abort signal.
      */
-    public async revealSecret(hid: string, path: Array<string>): Promise<string | undefined> {
-        const result = await this._connector.rest.post<{ value: string | null }>("/secrets/reveal", { owner: hid, path });
+    public async revealSecret(hid: string, path: Array<string>, options?: RestReadOptions): Promise<string | undefined> {
+        const result = await this._connector.rest.post<{ value: string | null }>("/secrets/reveal", { owner: hid, path }, options);
         return result.data.value ?? undefined;
     }
 
