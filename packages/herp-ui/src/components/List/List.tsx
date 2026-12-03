@@ -8,8 +8,11 @@ import styles from "./List.module.css";
  * ListItemText and ListSubheader with the same structure and prop names. ListItemButton is the
  * interactive row: a Base UI Button, or a native `<a>` with `href`; `selected` uses the kit's one
  * "selected" look (tint of the accent, accent text, weight 500) and is round per corner rule A
- * (navigation is something you choose), inset from the list's edges. ListItemIcon and ListItemText
- * also go inside a MenuItem, as in MUI.
+ * (navigation is something you choose), inset from the list's edges. `variant="result"` is the row of
+ * a result list (search hits): full width, square, compact, and its chosen row is only tinted.
+ * `element="div"` renders the row as a `<div>` with button behaviour (Base UI `nativeButton={false}`),
+ * for rows that hold links or buttons of their own. A ListItem with `divider` draws a line below its
+ * row. ListItemIcon and ListItemText also go inside a MenuItem, as in MUI.
  */
 
 export interface ListProps extends React.HTMLAttributes<HTMLUListElement> {
@@ -43,14 +46,16 @@ List.displayName = "List";
 export interface ListItemProps extends React.LiHTMLAttributes<HTMLLIElement> {
     /** Content after the main content, e.g. an IconButton. */
     secondaryAction?: React.ReactNode;
+    /** A line below the row (none below the list's last row). */
+    divider?: boolean;
     className?: string;
 }
 
 /** A non-interactive row; for a clickable row put a ListItemButton inside (or use it alone). */
 export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function ListItem(props, ref) {
-    const { secondaryAction, className, children, ...itemProps } = props;
+    const { secondaryAction, divider = false, className, children, ...itemProps } = props;
     return (
-        <li {...itemProps} ref={ref} className={cx(styles.item, className)}>
+        <li {...itemProps} ref={ref} className={cx(styles.item, className)} data-divider={divider ? "" : undefined}>
             {children}
             {secondaryAction !== undefined && <span className={styles.secondaryAction}>{secondaryAction}</span>}
         </li>
@@ -59,8 +64,19 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
 ListItem.displayName = "ListItem";
 
 export interface ListItemButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "color"> {
-    /** The current entry: tint, accent text, weight 500; sets `aria-current` on links. */
+    /** The current entry: tint, accent text, weight 500 (`result`: the tint only); sets `aria-current` on links. */
     selected?: boolean;
+    /**
+     * `default`: the inset, round row of a menu or navigation. `result`: the full-width, square, compact
+     * row of a result list; its parts stretch to the full row height, the text is centred, and its
+     * chosen row is only tinted.
+     */
+    variant?: "default" | "result";
+    /**
+     * The element of a button row. `div` keeps the button behaviour (focus, click, Enter, Space) on a
+     * `<div>`, so the row may hold links or buttons of its own. Ignored with `href`.
+     */
+    element?: "button" | "div";
     /** Renders a native link instead of a button. */
     href?: string;
     /** Link target; `_blank` adds `rel="noopener noreferrer"`. */
@@ -68,12 +84,24 @@ export interface ListItemButtonProps extends Omit<React.ButtonHTMLAttributes<HTM
     className?: string;
 }
 
-/** The clickable row of a List: a button, or a link with `href`. */
+/** The clickable row of a List: a button (or a `<div>` acting as one), or a link with `href`. */
 export const ListItemButton = React.forwardRef<HTMLElement, ListItemButtonProps>(function ListItemButton(props, ref) {
-    const { selected = false, href, target, disabled = false, type = "button", className, children, ...buttonProps } = props;
+    const {
+        selected = false,
+        variant = "default",
+        element = "button",
+        href,
+        target,
+        disabled = false,
+        type = "button",
+        className,
+        children,
+        ...buttonProps
+    } = props;
     const look = {
         className: cx(styles.button, className),
         "data-selected": selected ? "" : undefined,
+        "data-variant": variant === "default" ? undefined : variant,
     };
 
     if (href !== undefined) {
@@ -91,6 +119,21 @@ export const ListItemButton = React.forwardRef<HTMLElement, ListItemButtonProps>
             >
                 {children}
             </a>
+        );
+    }
+
+    if (element === "div") {
+        return (
+            <BaseButton
+                {...buttonProps}
+                {...look}
+                ref={ref}
+                render={<div />}
+                nativeButton={false}
+                disabled={disabled}
+            >
+                {children}
+            </BaseButton>
         );
     }
 

@@ -14,7 +14,10 @@ import styles from "./Dialog.module.css";
  * `dividers`, `DialogContentText`, `DialogActions`). With `onClose` the title carries a close button
  * (×) on the right (designer, 2026-11-17; MUI has none); `closeButton={false}` drops it.
  * `role="alertdialog"` builds it on Base UI AlertDialog: a question that needs an answer, so neither
- * a press outside nor a close button closes it — only its own buttons. The dialog
+ * a press outside nor a close button closes it — only its own buttons. `initialFocus` names the
+ * element that gets the focus on open, `onOpenChangeComplete` reports the end of opening and
+ * closing (MUI's `onEntered` / `onExited`). `keepMounted` (as in MUI) keeps the closed content
+ * mounted and hidden, so what runs inside goes on and keeps its state. The dialog
  * is controlled: it closes only when the consumer sets `open` to false. The content scrolls inside
  * the dialog, title and actions stay in view.
  */
@@ -47,6 +50,15 @@ export interface DialogProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
     closeText?: string;
     /** Escape does not close it. */
     disableEscapeKeyDown?: boolean;
+    /** The element that gets the focus when the dialog opens; default the first tabbable element
+     *  inside (the dialog itself when opened by touch). Like MUI's `autoFocus` on a field. */
+    initialFocus?: React.RefObject<HTMLElement | null>;
+    /** Called once opening (`true`) or closing (`false`) has finished, after the animation;
+     *  MUI's `TransitionProps.onEntered` / `onExited`. */
+    onOpenChangeComplete?: (open: boolean) => void;
+    /** Keeps the content mounted, hidden, while the dialog is closed: its state stays and what runs
+     *  inside goes on. Without it (default) closing unmounts the content. */
+    keepMounted?: boolean;
     /** `dialog` (default) or `alertdialog`: a question that must be answered; a press outside does not close it. */
     role?: "dialog" | "alertdialog";
     /** The parts: DialogTitle, DialogContent, DialogActions. */
@@ -63,6 +75,9 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(function Dia
         fullWidth = false,
         fullScreen = false,
         disableEscapeKeyDown = false,
+        initialFocus,
+        onOpenChangeComplete,
+        keepMounted = false,
         closeButton = true,
         closeText = "Close",
         role = "dialog",
@@ -91,12 +106,13 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(function Dia
 
     // The parts below are shared: AlertDialog reuses Dialog's portal, backdrop, viewport and popup.
     const content = (
-        <BaseDialog.Portal>
+        <BaseDialog.Portal keepMounted={keepMounted}>
             <BaseDialog.Backdrop className={styles.backdrop} />
             <BaseDialog.Viewport className={styles.viewport} data-full-screen={fullScreen ? "" : undefined}>
                 <BaseDialog.Popup
                     {...popupProps}
                     ref={ref}
+                    initialFocus={initialFocus}
                     className={cx(styles.popup, className)}
                     data-max-width={maxWidth === false ? "none" : maxWidth}
                     data-full-width={fullWidth ? "" : undefined}
@@ -109,8 +125,8 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(function Dia
     );
 
     return role === "alertdialog"
-        ? <AlertDialog.Root open={open} onOpenChange={handleOpenChange}>{content}</AlertDialog.Root>
-        : <BaseDialog.Root open={open} onOpenChange={handleOpenChange}>{content}</BaseDialog.Root>;
+        ? <AlertDialog.Root open={open} onOpenChange={handleOpenChange} onOpenChangeComplete={onOpenChangeComplete}>{content}</AlertDialog.Root>
+        : <BaseDialog.Root open={open} onOpenChange={handleOpenChange} onOpenChangeComplete={onOpenChangeComplete}>{content}</BaseDialog.Root>;
 });
 
 Dialog.displayName = "Dialog";

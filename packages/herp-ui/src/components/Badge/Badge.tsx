@@ -6,7 +6,8 @@ import styles from "./Badge.module.css";
  * @file herp-ui Badge: a count or a dot on the top-right corner of its child, the counterpart of
  * MUI's Badge with the same props (`badgeContent`, `color`, `variant`, `max`, `invisible`,
  * `showZero`, `anchorOrigin`). Counts above `max` read "max+". Two Badges nest on one child, e.g. the
- * merged inbox: a red count top-right and a dot bottom-right. The badge is decorative (`aria-hidden`): the child's
+ * merged inbox: a red count top-right and a dot bottom-right. `pulse` lets a dot send out waves (three
+ * rings every 2 seconds, pure CSS, still under reduced motion). The badge is decorative (`aria-hidden`): the child's
  * own label has to carry the number, e.g. "Inbox: 2 tasks".
  */
 
@@ -23,6 +24,8 @@ export interface BadgeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 
     invisible?: boolean;
     /** Shows a 0 count. */
     showZero?: boolean;
+    /** Lets a dot pulse: every 2 seconds three rings in its colour spread out and fade. Dot variant only. */
+    pulse?: boolean;
     /** The corner it sits on; default top-right. */
     anchorOrigin?: { vertical: "top" | "bottom"; horizontal: "left" | "right" };
     /** The element the badge sits on, e.g. an IconButton. */
@@ -39,6 +42,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(function Badg
         max = 99,
         invisible = false,
         showZero = false,
+        pulse = false,
         anchorOrigin,
         className,
         children,
@@ -49,6 +53,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(function Badg
     const isZero = badgeContent === 0 || badgeContent === "0";
     const empty = badgeContent === undefined || badgeContent === null || badgeContent === "" || (isZero && !showZero);
     const hidden = invisible || (variant === "standard" && empty);
+    const pulsing = pulse && variant === "dot";
 
     return (
         <span {...spanProps} ref={ref} className={cx(styles.root, className)}>
@@ -60,9 +65,17 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(function Badg
                     data-variant={variant}
                     data-vertical={anchorOrigin?.vertical ?? "top"}
                     data-horizontal={anchorOrigin?.horizontal ?? "right"}
+                    data-pulse={pulsing ? "" : undefined}
                     aria-hidden="true"
                 >
                     {variant === "standard" ? content : null}
+                    {pulsing && (
+                        <>
+                            <span className={styles.wave} />
+                            <span className={styles.wave} />
+                            <span className={styles.wave} />
+                        </>
+                    )}
                 </span>
             )}
         </span>

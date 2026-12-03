@@ -371,17 +371,17 @@ the sweep starts once all of them are covered.
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
 | Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link; MenuSwitchItem (on / off setting); MenuSegmentedItem (a few choices as icon segments in one row); MenuGroup (heading over items); `trailingAction` (an icon action at an item's row end) | |
 | ContextMenu | Base UI ContextMenu | **done**: the Menu's items on right-click / long press at the pointer, from the keyboard (context-menu key, Shift+F10) below the element; `disabled`, `onOpenChange` | |
-| Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
+| Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`, `initialFocus`, `onOpenChangeComplete`, `keepMounted`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
 | Drawer | Base UI Drawer | open | |
 | Tabs | Base UI Tabs | **done**: Tabs + Tab (bar alone), TabContext + TabList + TabPanel (linked panels), icons start/top or alone, `scrollable` / `fullWidth`, vertical | |
 | Accordion / Collapse | Base UI Accordion, Collapsible | Collapse **done** (`in`); Accordion open | |
 | Toast | Base UI Toast | open | |
 | Progress / Spinner | Base UI Progress (spinner: CSS) | **done**: LinearProgress, CircularProgress (determinate / indeterminate, five colours, `size`); the Button keeps its own internal spinner | |
 | Skeleton | none | **done**: text, rectangular, rounded, circular | |
-| Badge | none | **done**: count, dot, `max`, three colours | |
+| Badge | none | **done**: count, dot, `max`, three colours, `pulse` (a dot sends out three rings every 2 s; still under reduced motion) | |
 | Alert | none (`role="alert"` / `status`) | **done**: four severities, `standard` / `outlined`, AlertTitle, `icon`, `action`, `onClose` | |
 | Card / Surface | none | open | |
-| List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem, ListItemButton (button or link), ListItemIcon, ListItemText, ListSubheader | |
+| List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem (`divider`), ListItemButton (button, link with `href`, or `element="div"`: a `<div>` with button behaviour for rows that hold links or buttons; `variant="result"`: the full-width compact row of a result list, the chosen row only tinted), ListItemIcon, ListItemText, ListSubheader | |
 | Divider | Base UI Separator | **done** | |
 | Avatar | Base UI Avatar | **done**: Avatar (accent colours, three sizes), AvatarGroup | |
 | Breadcrumbs | none (`<nav>` + `<ol>`) | **done** | |
