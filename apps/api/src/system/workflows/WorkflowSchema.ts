@@ -15,7 +15,7 @@ import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
  * @file The schema of workflow configuration documents: workflow settings (trigger policy,
- * runAs, debug, timeout, …), the node list and the control-flow edges.
+ * runAs, debug, cancellable, timeout, …), the node list and the control-flow edges.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -73,6 +73,18 @@ export default class WorkflowSchema extends Schema {
             name: "disabled",
             label: "Disabled",
             description: "Suspend new runs (triggers and manual starts); configuration and existing jobs are kept",
+            optional: true,
+        }));
+
+        // The assignees of a task may cancel it, which cancels the whole run (read at task creation).
+        this.setField("cancellable", new FieldBoolean({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "boolean",
+            name: "cancellable",
+            label: "Cancellable",
+            description: "The people a task of a run is assigned to may cancel it, e.g. after starting the workflow by mistake. "
+                + "Cancelling ends the whole run; records it already created stay. Applies to tasks created after the change",
             optional: true,
         }));
 
