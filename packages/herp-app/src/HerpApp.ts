@@ -1,4 +1,4 @@
-import type { IApp, IAppManifest, IAppNodeConfiguration, IAppTask } from "herp-types";
+import type { IApp, IAppManifest, IAppNodeConfiguration, IAppPaletteEntryConfiguration, IAppTask } from "herp-types";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./runtime/HerpAppConfiguration.js";
@@ -22,7 +22,7 @@ import type { IAppConfiguration, IHerpAppOptions } from "./HerpAppOptions.js";
  * @file The HerpApp class, the object an app author works with.
  * The constructor reads the manifest, loads the configuration, builds the connector to the
  * core and creates the running app (runtime/HerpAppInstance.ts). The methods register routes,
- * tasks, workflow nodes, files, addons and static folders, and give access to the settings,
+ * tasks, workflow nodes, entries of the search palette, files, addons and static folders, and give access to the settings,
  * a user connector, the address of a sidecar and the time in the zone of a tenant.
  * The package exports are in index.ts.
  */
@@ -325,6 +325,24 @@ export default class HerpApp<AppConfiguration = {}> {
         TConfig = Record<string, unknown>,
     >(nodeConfiguration: IAppNodeConfiguration): HerpAppNode<TInputs, TOutputs, TConfig> {
         return this._app.node<TInputs, TOutputs, TConfig>(nodeConfiguration);
+    }
+
+    /**
+     * Declare an entry of the search palette (Cmd+K). Users with the read right on this app see it
+     * while they type, as "<label>: <typed text>". Choosing it opens the panel of the entry inside
+     * the palette: the component `export` (default `default`) of the bundle at `entry`, served with
+     * {@link static}. The panel gets the typed text and a fetch against this app's api, see
+     * `PalettePanelProps` in herp-widget. Declare it before `app.start()`.
+     *
+     * An optional `command` (`note`) lists the entry in the palette after a `/` (`/note`). An optional
+     * `weight` (0 to 800, default 500; higher lists higher) places it among the other hits.
+     *
+     * @throws Error when the name, the label or the entry is empty, the entry leaves the UI root, the
+     * command is no short lowercase word, the weight is no whole number from 0 to 800, or the name
+     * or the command is used twice
+     */
+    public paletteEntry(configuration: IAppPaletteEntryConfiguration): void {
+        this._app.paletteEntry(configuration);
     }
 
     /**

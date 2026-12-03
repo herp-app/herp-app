@@ -262,6 +262,10 @@ app.task({ name: "resync", title: "Resync everything", path: "/tasks/resync" });
 // A workflow node users can wire into their flows.
 app.node({ name: "calculate", label: "Calculate", inputs: { /* field defs */ } });
 
+// An entry of the search palette (Cmd+K) that opens a panel of the app.
+app.paletteEntry({ name: "note", label: "Write a note", icon: "edit_note", entry: "widgets/palette.js", command: "note" });
+await app.static({ root: "build/widgets" });
+
 await app.app.start();
 ```
 
@@ -269,6 +273,60 @@ await app.app.start();
 underlying fastify instance for your own routes, `app.configuration` the config manager backed
 by the mounted `configuration/config.json` — which is also where the core writes your credentials
 at install. Never commit that file with real values.
+
+## An entry in the search palette
+
+`app.paletteEntry({ name, label, icon?, description?, entry, export?, command?, weight? })` adds an entry to the
+search palette (Cmd+K). It travels with the registration, like tasks and nodes, so declare it
+before `app.app.start()`. While a user types, the palette lists it as "<label>: <typed text>".
+Only users with the read right on the app (List apps, which a role may filter to single apps) see
+it, and only while the app is installed. `entry` is made of letters, digits, `.`, `_`, `-` and
+single slashes, with no `.` or `..` segment; the SDK and the core refuse anything else. The `label` is English; the web translates it with the
+app's translations.
+
+`command` (optional) is a short lowercase word, e.g. `note`: a letter, then letters, digits and `-`,
+at most 24 (`isValidPaletteCommand` in `herp-types/utils`). One app cannot use it twice; two apps
+may share one, and the palette then lists both. While the search starts with `/`, the palette lists
+only commands: `/` or a part of a command lists them as "/note" with the label, `/note` alone opens the
+panel with an empty question, and `/note some text` puts the entry at the top with the question
+"some text", so Enter runs it. The typed word is read in lowercase and may be the start of a
+command (`/no some text` lists every command it begins, the full one first).
+
+`weight` (optional) places the entry among the other hits, higher lists higher: a whole number from 0
+to 800 (`isValidPaletteWeight`), 500 when empty. The web's built-in sources have fixed weights:
+the calculator 900 (it only answers an expression), navigation 400, records 300. So an entry without
+a weight is the first row of a normal search, and Enter runs it. The chip "Apps" lists only the app
+entries; it and the type chips of the records exclude each other.
+
+Choosing the entry opens its panel inside the palette, in place of the results: the component
+`export` (default `default`) of the ES module at `entry` under the app's UI root. Serve it with
+`app.static()` and build it like a field widget bundle (`herp-widget/vite`); `react` and
+`herp-ui` come from the host. The panel gets `PalettePanelProps` from herp-widget:
+
+- `question`: the text typed when the entry was chosen; empty for `/note` alone or the row "Continue".
+- `via`: how the entry was chosen: `"search"` from a normal search ("<label>: <text>", the start of
+  something new), `"command"` by its command (`/note`, with or without text, carrying on), or
+  `"resume"` by the row "Continue" (going back, no text).
+- `openedAt`: when the entry was chosen. A new value while the panel is mounted means it was chosen
+  again: take the new `question` and `via` as a new request.
+- `appFetch(path, init?)`: a `fetch` against the app's own api (`/apps/<app>/api` + `path`), as the user.
+- `notify()`: there is something new. While the palette is closed, its search field shows a dot.
+- `close()`: close the panel and go back to an empty search (so a reflex Enter does not ask again).
+- `hide()`: close the palette and keep the panel, for example after a record link in it opened the record.
+- `setResume(label | null)`: while the search is empty, the palette lists a row "Continue: <label>" at
+  the top that opens this panel with an empty question. The host keeps the label for the browser
+  tab (sessionStorage, by entry), also after the panel was unmounted; `null` removes the row. No row
+  shows once the app or the entry is gone for the user.
+- `visible`: false while the palette is closed.
+
+The panel stays mounted, hidden, while the palette is closed (by the user or by `hide()`), so a running answer goes on, and
+Cmd+K shows the same panel again within 5 minutes of the last close. After that the palette opens on an
+empty search with your "Continue" row, and the panel is unmounted as with the back button (not through
+`close()`). Going back to the search or `close()` unmounts it, so keep what
+must survive that (a conversation) in the panel's own storage, for example sessionStorage. Whether
+the app is ready to answer is the panel's business: it shows its own message. The example in
+[examples/simple_app](./examples/simple_app) has an entry with a small panel written as a plain
+ES module.
 
 ## Reading your settings
 
