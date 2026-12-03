@@ -31,7 +31,7 @@ async function setup() {
 }
 
 /**
- * The rules the plan asks for, each as a text both guidance texts must hold. A pattern is the rule's
+ * The key rules, each as a text both guidance texts must hold. A pattern is the rule's
  * own wording, so it cannot match another rule or a tool name: a deleted rule turns its case red.
  */
 const KEY_RULES: Array<[string, RegExp]> = [

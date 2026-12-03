@@ -4,8 +4,7 @@ Connects LLM providers to herp. Workflows ask a model through the node **AI Prom
 back as a **validated object** that downstream nodes read like any other node output. The app also
 runs the **assistant's turns**: a question, answered by a model that can look things up with the AI
 Tasks of the MCP Server app. Users ask it in the search palette (Cmd+K), see "The assistant in Cmd+K"
-below. Concept and plan: `notes/roadmap/2026-finish/ai/AI_APPS_PLAN.md`,
-`notes/done/ai/HERP_AI_IMPLEMENTATION_PLAN.md`, `notes/roadmap/2026-finish/ai/AI_CMDK_ASK_PLAN.md`.
+below.
 
 **The API key is a secret field.** herp keeps it encrypted in its secret store, never in the
 record: a read, a workflow or a job context shows only whether a key is set, and the form does not
