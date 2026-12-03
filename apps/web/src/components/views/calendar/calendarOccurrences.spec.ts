@@ -7,8 +7,8 @@ import type { ICalendarFieldsTime, ICalendarOccurrence, ICalendarRangeTime } fro
 /**
  * @file Unit tests of the occurrences of a calendar. A dateRange record keeps the moments of its
  * own zone and gets local texts in the display zone. A record with single date fields gets its end
- * from the end field or from the default duration. All day uses the local day in the display zone
- * (decision 5b), a dateOnly end is the last day (decision 5a). An all-day end at the start of a day
+ * from the end field or from the default duration. All day uses the local day in the display zone,
+ * a dateOnly end is the last day. An all-day end at the start of a day
  * is found by the moment, also in a zone that skips midnight (Santiago). The display zone is always a
  * parameter, so the results are the same in every zone of the process (TZ=America/Los_Angeles,
  * TZ=Pacific/Auckland).
@@ -186,7 +186,7 @@ describe("occurrencesOf with a date start marked all day", () => {
         }]);
     });
 
-    it("puts the same entry on the next day in the Auckland display zone (decision 5b)", () => {
+    it("puts the same entry on the next day in the Auckland display zone", () => {
         const rec = record("Task.1", { start: "2026-11-24T12:00:00.000Z", allDay: true });
         expect(occurrencesOf([rec], time, WIDE, AUCKLAND).map(view)).toEqual([{
             id: "Task.1",
@@ -240,7 +240,7 @@ describe("occurrencesOf with a date start marked all day", () => {
 describe("occurrencesOf with a dateOnly start", () => {
     const time = fields({ startType: "dateOnly", endType: "dateOnly" });
 
-    it("takes a dateOnly end as the last day, inclusive (decision 5a)", () => {
+    it("takes a dateOnly end as the last day, inclusive", () => {
         const rec = record("Task.1", { start: "2026-11-24", end: "2026-11-26" });
         expect(occurrencesOf([rec], time, WEEK, BERLIN).map(view)).toEqual([{
             id: "Task.1",

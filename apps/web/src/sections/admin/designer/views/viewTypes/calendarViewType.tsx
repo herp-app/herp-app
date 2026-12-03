@@ -4,7 +4,7 @@ import { getHid } from "../../../../../utils/helper";
 /**
  * @file The calendar view type in the view designer. It has the texts of the calendar, the picture
  * of its tile, its action list, its references and the shared switches it hides. The calendar
- * editor in the sidebar comes with stage F4. Keep this file free of editors and of the save store,
+ * has no editor in the sidebar yet. Keep this file free of editors and of the save store,
  * see viewTypeDesigner.ts.
  */
 

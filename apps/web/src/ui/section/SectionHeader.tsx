@@ -12,7 +12,7 @@ import styles from "./SectionHeader.module.css";
  * portal space for section header actions. Embedded in another page it leaves the breadcrumb out and
  * uses the small header (heading style, `h2`). The frame (padding, page background; no line below)
  * is the app's. No subtitle under the page title: a page explains itself by its
- * content (designer, 2026-11-20).
+ * content.
  */
 
 type Props = {

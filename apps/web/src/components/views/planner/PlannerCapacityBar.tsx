@@ -8,7 +8,7 @@ import styles from "./ViewPlanner.module.css";
  * @file The bar of one capacity in a day header: the label, the bar and "sum / limit". Over 100 %
  * the bar turns red, a drop stays allowed. Without a limit the day shows only the sum and no bar
  * fill. While a live filter or a search text is active the sum counts only the shown cards, so the
- * bar carries a filter mark (decision D5). While the limits of the capacity load, the value is a
+ * bar carries a filter mark. While the limits of the capacity load, the value is a
  * skeleton.
  */
 

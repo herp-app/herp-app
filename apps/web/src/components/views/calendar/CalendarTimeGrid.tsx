@@ -17,7 +17,7 @@ import { useElementSize } from "./useElementSize";
 import styles from "./ViewCalendar.module.css";
 
 /**
- * @file The time grid of the week, the work week and the day (plan 5.4). On top a row with the day
+ * @file The time grid of the week, the work week and the day. On top a row with the day
  * headers and the all-day band: all-day entries and entries of 24 hours and more as bars in lanes
  * (calendarLanes). Below a scroller with the hours on the left and one column per day. The hours
  * from dayStartHour to dayEndHour fill the height of the scroller when it opens (an hour has a
@@ -192,7 +192,7 @@ export default function CalendarTimeGrid({ days, split, setup, entrySetup, color
                                     showDisplay={segment.endMinute - segment.startMinute >= DISPLAY_MIN_MINUTES}
                                     continuesBefore={segment.continuesBefore}
                                     continuesAfter={segment.continuesAfter}
-                                    // the end can only move inside its day (decision 13), so only the last part resizes
+                                    // the end can only move inside its day, so only the last part resizes
                                     resizable={resizable && !segment.continuesAfter && !segment.continuesBefore}
                                     style={{
                                         top: `${box.top}px`,

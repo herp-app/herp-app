@@ -2,9 +2,9 @@ import { minutesOfDay, toLocal, type Day } from "herp-times";
 import { CALENDAR_MIN_SEGMENT_MINUTES } from "./calendarOverlap";
 
 /**
- * @file The pixel and minute math of the week and day grid (plan 5.4). The grid is 24 wall clock
- * hours high (decision 12, also on days of a time change). The height of an hour is chosen so that
- * dayStartHour to dayEndHour fill the view (decision 2), with a minimum so short entries stay
+ * @file The pixel and minute math of the week and day grid. The grid is 24 wall clock
+ * hours high, also on days of a time change. The height of an hour is chosen so that
+ * dayStartHour to dayEndHour fill the view, with a minimum so short entries stay
  * readable. Minutes are wall minutes since local midnight, 0 to 1440. The current time comes from
  * the display zone that the caller passes in, never from the zone of the browser. No React here.
  */

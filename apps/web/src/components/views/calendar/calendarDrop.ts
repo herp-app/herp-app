@@ -16,15 +16,15 @@ import { sameFieldValue } from "../writes/pendingWrites";
 import type { ICalendarFieldsTime, ICalendarOccurrence, ICalendarRangeTime, ICalendarTime } from "./calendarTypes";
 
 /**
- * @file The writes of the calendar (stage F3): what a move, a resize or a create sets on a record.
+ * @file The writes of the calendar: what a move, a resize or a create sets on a record.
  * A target is a slot in the time grid, the all-day band or a day of the month. A dateRange always
  * gets its whole value (local times plus zone, or days with allDay), the server derives the
- * moments. A moved dateRange keeps its own zone (decision 11), a resize stays inside the start day
- * (decision 13). The length of a timed dateRange is wall clock time in its own zone, also on a day
+ * moments. A moved dateRange keeps its own zone, a resize stays inside the start day.
+ * The length of a timed dateRange is wall clock time in its own zone, also on a day
  * the clock changes. Every zone in a dateRange is written in its canonical spelling, the one the
  * server stores, so the loaded value shows the write. Date fields get ISO moments, dateOnly fields
- * get days, a dateOnly end is the last day (decision 5a), and an all-day date field lies on its day
- * in the display zone (decision 5b). An empty optional end stays empty on a move. isNoChange finds a
+ * get days, a dateOnly end is the last day, and an all-day date field lies on its day
+ * in the display zone. An empty optional end stays empty on a move. isNoChange finds a
  * drop or a resize that changes nothing. Every zone is a parameter. No React here.
  */
 
@@ -211,7 +211,7 @@ function planRangeMove(input: IMoveInput, time: ICalendarRangeTime): CalendarPat
         const startLocal = addLocalSeconds(value.startLocal, shift);
         return timedRange(time, startLocal, addLocalSeconds(startLocal, seconds), zone);
     }
-    // the dropped moment, as local time in the own zone of the entry (decision 11)
+    // the dropped moment, as local time in the own zone of the entry
     const startLocal = toLocal(slotMoment(target, displayZone), zone);
     return timedRange(time, startLocal, addLocalSeconds(startLocal, seconds), zone);
 }
@@ -307,7 +307,7 @@ function resizedEnd(input: IResizeInput, target: ISlotTarget): Date {
 }
 
 /**
- * Resizes an entry: slot = new end of a timed entry on its own start day (decision 13: only inside the day;
+ * Resizes an entry: slot = new end of a timed entry on its own start day (only inside the day;
  * the end is at least one `snapMinutes` after the start; an end at 1440 is the next midnight); allDay or
  * monthDay = new LAST day of an all-day entry (inclusive; at least its first day). A dateRange writes the
  * end in its own zone. Undefined when !canResize, or a slot on another day, or the kinds do not fit.

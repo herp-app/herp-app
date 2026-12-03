@@ -532,7 +532,7 @@ function TypeChip({ type, count, active, onClick }: { type: string; count: numbe
     return <Chip size="small" variant="outlined" label={`${label} (${count})`} selected={active} onClick={onClick} />;
 }
 
-/** The record's type as a small muted word at the row's end (designer, 2026-11-19: no rotated strip). */
+/** The record's type as a small muted word at the row's end, not a rotated strip. */
 function TypeLabel({ type }: { type: string }) {
     const label = useTypeLabel(type);
     return <Text variant="caption" color="muted" component="span" className={styles.typeLabel}>{label}</Text>;

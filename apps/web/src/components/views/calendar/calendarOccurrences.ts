@@ -8,9 +8,9 @@ import type { ICalendarFieldsTime, ICalendarOccurrence, ICalendarRangeTime, ICal
  * @file The occurrences of a calendar: one entry per record that overlaps the shown window. A
  * dateRange record goes through occurrencesInWindow of herp-times and keeps its own zone. A record
  * with single date fields gets its end from the end field or from the default duration. A date
- * start marked all day lies on its local day in the display zone (decision 5b). Its end at the start
+ * start marked all day lies on its local day in the display zone. Its end at the start
  * of a day (found by the moment, also when a zone skips midnight) is the exclusive end day. A
- * dateOnly start is always all day, and a dateOnly end is the last day (decision 5a). A record with
+ * dateOnly start is always all day, and a dateOnly end is the last day. A record with
  * an empty or unreadable start is left out without an error. The display zone is always a
  * parameter. No React here.
  */

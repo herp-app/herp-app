@@ -13,7 +13,7 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from "
  * system default) is resolved here and provided to the widget through a `FieldPresentationScope`.
  * The container's label proposal reaches only the sub-fields of a widget
  * that renders a document or block (`rendersDocument`), so a document's name, phone or country follow
- * the page's left labels while the document itself keeps its own label on top (designer, 2026-11-17);
+ * the page's left labels while the document itself keeps its own label on top;
  * other widgets reset the proposal for their subtree.
  * Inside a designer it shows unsaved field and widget edits live.
  */

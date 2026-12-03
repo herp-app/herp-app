@@ -4,7 +4,7 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./PresenceProposalSection.module.css";
 
 /**
- * @file Gallery proposal (designer, 2026-11-09, idea A, not agreed with Johannes yet): where a form
+ * @file Gallery proposal, not adopted yet: where a form
  * shows who else is working on a field. The avatars leave the input and sit at the end of the label
  * line (24px); while someone is in the field, the field gets a ring in that person's colour; "changed
  * by" is a dot on the person's avatar with a tooltip. Built only from kit parts (TextField with a
@@ -118,7 +118,7 @@ function LeftRowTile() {
 
 export function PresenceProposalSection() {
     return (
-        <TileGroup title="Proposal (idea A): who is working on a field — avatars on the label line, a ring in the person's colour">
+        <TileGroup title="Proposal: who is working on a field — avatars on the label line, a ring in the person's colour">
             <TileGrid>
                 <TodayTile />
                 <Tile name="Nobody else">

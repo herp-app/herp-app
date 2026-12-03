@@ -12,7 +12,7 @@ import styles from "./Dialog.module.css";
  * counterpart of MUI's Dialog with the same props (`open`, `onClose(event, reason)`, `maxWidth`,
  * `fullWidth`, `fullScreen`, `disableEscapeKeyDown`) and parts (`DialogTitle`, `DialogContent` with
  * `dividers`, `DialogContentText`, `DialogActions`). With `onClose` the title carries a close button
- * (×) on the right (designer, 2026-11-17; MUI has none); `closeButton={false}` drops it.
+ * (×) on the right (MUI has none); `closeButton={false}` drops it.
  * `role="alertdialog"` builds it on Base UI AlertDialog: a question that needs an answer, so neither
  * a press outside nor a close button closes it — only its own buttons. `initialFocus` names the
  * element that gets the focus on open, `onOpenChangeComplete` reports the end of opening and

@@ -27,16 +27,15 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./DetailPageSection.module.css";
 
 /**
- * @file Gallery section of the detail page parts (SectionCard, FieldRow in a FieldRowList, FactStrip / FactCell,
- * SidebarRail) put together as the variant page of the board "PROPOSED · Variant detail": header,
- * key-facts strip, three columns of section cards with label | value rows, and the SidebarRail with
- * two sections (Activity, a sample Documents with an action in its header; only one open at a time), its collapsed strip and the
- * created / updated footer. A switch flips the page into edit mode with the same layout
- * (Improvement 15): the values become inputs, locked facts keep their lock, a changed input shows its
- * warning border. Values are the real record. A second group shows the SectionCard on its own: the
- * three yml variants, folding, the yml's toggle options (custom icons, a title that folds), disabled
- * folding and a
- * full-width card whose label column stops at its cap.
+ * @file Gallery section of the detail page parts (SectionCard, FieldRow in a FieldRowList,
+ * FactStrip / FactCell, SidebarRail) put together as a variant detail page: header, key-facts
+ * strip, three columns of section cards with label | value rows, and the SidebarRail with two
+ * sections (Activity, a sample Documents with an action in its header; only one open at a time),
+ * its collapsed strip and the created / updated footer. A switch flips the page into edit mode with
+ * the same layout: the values become inputs, locked facts keep their lock, a changed input shows
+ * its warning border. Values are the real record. A second group shows the SectionCard on its own:
+ * the three yml variants, folding, the yml's toggle options (custom icons, a title that folds),
+ * disabled folding and a full-width card whose label column stops at its cap.
  */
 
 interface Fact {

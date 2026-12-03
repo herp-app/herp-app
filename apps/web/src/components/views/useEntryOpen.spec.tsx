@@ -8,7 +8,7 @@ import { Provider, createStore } from "jotai";
  * form can open the first item action as a page on a click (the planner does that). The kanban
  * keeps doing nothing then. In selection mode the click still toggles the card. A view can let a
  * Cmd/Ctrl or middle click without a fitting item action open the record itself in a new tab (the
- * calendar does that, decision 16b).
+ * calendar does that).
  */
 
 const navigate = vi.hoisted(() => ({ go: vi.fn(), openInNewTab: vi.fn(), goToContent: vi.fn() }));

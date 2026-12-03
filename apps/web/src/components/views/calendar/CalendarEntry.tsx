@@ -14,11 +14,11 @@ import styles from "./ViewCalendar.module.css";
 
 /**
  * @file One entry of the calendar: a block in the time grid, a bar in the all-day band or the month,
- * or a line with a colour dot and its time in the month and the agenda (decision 19). A block shows
+ * or a line with a colour dot and its time in the month and the agenda. A block shows
  * the display of the view when there is room (a block of 45 minutes and more), else its title. Its
- * tooltip is the time text (decision 20), its colour comes as the CSS variable --entry-color. A
+ * tooltip is the time text, its colour comes as the CSS variable --entry-color. A
  * click chooses it for the record rail, a Cmd/Ctrl or middle click opens the first item action in a
- * new tab (or the record itself without one, decision 16b), a right click shows the item actions
+ * new tab (or the record itself without one), a right click shows the item actions
  * (useEntryOpen, as in kanban and planner). The entry is memoized, the grid hands it plain props.
  * In an editable calendar the whole entry drags (CalendarDndContext), and a block resizes at its
  * bottom edge, a bar at its right end. The dragged entry is dimmed, the calendar draws where it

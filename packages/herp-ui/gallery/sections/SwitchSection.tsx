@@ -4,7 +4,7 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 
 /**
  * @file Gallery section of the herp-ui Switch: off and on, small, disabled, and the boolean field's
- * look (decided 2026-11-06): the switch with its value word next to it, controlled.
+ * look: the switch with its value word next to it, controlled.
  */
 
 function BooleanFieldTile() {

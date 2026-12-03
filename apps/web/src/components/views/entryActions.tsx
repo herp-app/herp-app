@@ -12,7 +12,7 @@ import { keepsBrowserMenu } from "./entryClick";
 
 /**
  * @file The actions of an entry (table row, kanban card, card list card, list + detail entry), shared
- * by its ⋮ menu (`ViewKanbanItemActions`) and its right-click (`EntryContextMenu`, handover 10.12):
+ * by its ⋮ menu (`ViewKanbanItemActions`) and its right-click (`EntryContextMenu`):
  * one Menu item per action with its icon and label (a workflow item keeps the menu open, so its run
  * status stays in view), and the delete confirmation of this entry, shown beside the menu once its
  * delete action ran (the delete context is shared by the whole view). An action that opens a page (a

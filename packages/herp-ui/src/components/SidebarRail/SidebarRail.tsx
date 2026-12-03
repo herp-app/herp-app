@@ -8,19 +8,18 @@ import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./SidebarRail.module.css";
 
 /**
- * @file herp-ui SidebarRail: the configurable right rail of a page (Johannes and the designer,
- * 2026-11-12/17), the successor of the ActivityRail. Open, it is a paper column with a slim top bar
- * holding the collapse button, its sections as an accordion on Base UI Accordion — only one section
- * open at a time, each with a header (icon, title, count, chevron — the chevrons of all sections in
- * one column; a section's own buttons, e.g. the reading order, belong in its content; one small
- * `action`, e.g. a ⋮ menu for the record the section shows, may sit in the header before the
- * chevron, beside the header's button and not inside it) and a body as
- * tall as its content, at most the rail's room, then scrolling, with the closed sections right below
- * — and a fixed footer (e.g. created / updated). Collapsed, it is a 48px
- * strip: the expand button and one button per section, its icon carrying the count as a badge; a
- * click opens the rail on that section. A closed section's content is unmounted unless the section
- * is kept mounted (`keepMounted`): then it stays in the tree, hidden, also while the rail is
- * collapsed, and does not mount again when the rail opens. The width comes from the app's
+ * @file herp-ui SidebarRail: the configurable right rail of a page, the successor of the
+ * ActivityRail. Open, it is a paper column with a slim top bar holding the collapse button, its
+ * sections as an accordion on Base UI Accordion — only one section open at a time, each with a
+ * header (icon, title, count, chevron — the chevrons of all sections in one column; a section's own
+ * buttons, e.g. the reading order, belong in its content; one small `action`, e.g. a ⋮ menu for the
+ * record the section shows, may sit in the header before the chevron, beside the header's button
+ * and not inside it) and a body as tall as its content, at most the rail's room, then scrolling,
+ * with the closed sections right below — and a fixed footer (e.g. created / updated). Collapsed, it
+ * is a 48px strip: the expand button and one button per section, its icon carrying the count as a
+ * badge; a click opens the rail on that section. A closed section's content is unmounted unless the
+ * section is kept mounted (`keepMounted`): then it stays in the tree, hidden, also while the rail
+ * is collapsed, and does not mount again when the rail opens. The width comes from the app's
  * resizable sidebar.
  */
 
@@ -114,7 +113,7 @@ export const SidebarRail = React.forwardRef<HTMLElement, SidebarRailProps>(funct
                 return (
                     <Tooltip key={section.id} title={countText !== undefined ? <>{section.title} · {countText}</> : section.title} placement="left">
                         {/* The count sits on its icon as a badge, so it reads as that section's number
-                            even with several sections on the strip (designer, 2026-11-17). */}
+                            even with several sections on the strip. */}
                         <button
                             type="button"
                             className={styles.stripItem}
@@ -158,7 +157,7 @@ export const SidebarRail = React.forwardRef<HTMLElement, SidebarRailProps>(funct
                                     <Accordion.Trigger className={styles.trigger}>
                                         <Icon name={section.icon ?? "view_sidebar"} size="sm" className={styles.icon} />
                                         <span className={styles.title}>{section.title}</span>
-                                        {/* Only the number shows; the title says what is counted (designer, 2026-11-17).
+                                        {/* Only the number shows; the title says what is counted.
                                             The count label names it for screen readers. */}
                                         {section.count !== undefined && <span className={styles.count} aria-label={countText}>{section.count}</span>}
                                         {/* The room of the section's action: the action itself lies over it (below),

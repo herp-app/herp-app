@@ -139,7 +139,7 @@
      * FieldRowList draws above a following row, when lists are nested) shows under the header, while
      * everything inside the content (a notice's border, an input) stays whole. Sides and bottom stay
      * open by a spacing step, so focus rings are not cut. The lines between rows come from the
-     * FieldRowList (handover 10.1), never above its first row.
+     * FieldRowList, never above its first row.
      */
     .content {
         display: flex;

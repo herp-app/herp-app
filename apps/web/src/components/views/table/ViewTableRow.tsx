@@ -21,7 +21,7 @@ import styles from "./ViewTableRow.module.css";
 /**
  * @file Row of the table view on herp-ui's TableRow (hover tint, the selected tint in selection mode):
  * one cell per column, rendered through the column's display widget. A click opens the first row
- * action in the tab (designer, 2026-11-17; a Cmd/Ctrl-click or a middle click in a new tab), but not
+ * action in the tab (a Cmd/Ctrl-click or a middle click in a new tab), but not
  * a click on a control in a cell or one that ends a text selection; the row actions sit in the ⋮
  * menu at the row's end (`ViewKanbanItemActions`); a right-click on the row opens the same actions
  * (`EntryContextMenu`).
@@ -137,7 +137,7 @@ function ViewTableRow(props: Props) {
         if (e.detail === 1 && openInNewTabOnClick(e)) {
             return;
         }
-        // A click on the row opens it with the first row action (designer, 2026-11-17).
+        // A click on the row opens it with the first row action.
         if (e.detail === 1 && firstAction && !isNewTabClick(e)) {
             go(firstAction, row as { _hid: string });
         }

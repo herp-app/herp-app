@@ -152,7 +152,7 @@ describe("calendarWindowOf with a dateRange field", () => {
         expect(foundInHalves(rangeTime, "Europe/Berlin", stored)).toBe(true);
     });
 
-    it("has no $or, a series end is always there in stage F", () => {
+    it("has no $or, because the server always sets the series end", () => {
         expect(conditionOf(rangeFilter(oddRange))).not.toHaveProperty("$or");
     });
 });

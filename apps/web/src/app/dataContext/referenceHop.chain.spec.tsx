@@ -11,7 +11,7 @@ import Form from "../../components/forms/Form";
 import { DataContextProvider } from "./DataContext";
 
 /**
- * @file Spec of the whole reference hop chain (stage C, E23 D2/D3): a form publishes its values as
+ * @file Spec of the whole reference hop chain: a form publishes its values as
  * formValues, a reference field to the date fields filters with
  * `_hid $in {{context(formValues:/entity/fields;…;hids)}}`, the resolver follows the entity hid,
  * the loader fetches that entity once, and the picker then offers only the date fields of the
@@ -40,7 +40,7 @@ const ENTITIES: Record<string, IValues> = {
     [OTHER_ENTITY]: { _hid: OTHER_ENTITY, type: "entity", name: "notes", label: "Notes", fields: { otherDue: OTHER_DUE } } as unknown as IValues,
 };
 
-/** The filter a planner editor gives its date field reference (D3). */
+/** The filter a planner editor gives its date field reference. */
 const DATE_FIELD_FILTER = JSON.stringify({
     _hid: "",
     fields: {

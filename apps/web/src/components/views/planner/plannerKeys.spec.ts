@@ -4,7 +4,7 @@ import { plannerFieldOf, plannerSetupOf } from "./plannerKeys";
 
 /**
  * @file Unit tests of how a planner finds the keys of its fields. The view config holds a field as a
- * loaded object or, per decision D2, as a typed hid like "Field__dateOnly.<hex>". Both are found in
+ * loaded object or as a typed hid like "Field__dateOnly.<hex>". Both are found in
  * the entity by hid first, so two fields with the same name stay apart. A planner without a date or
  * rank field, or with a date field of another type, has no setup and loads nothing.
  */

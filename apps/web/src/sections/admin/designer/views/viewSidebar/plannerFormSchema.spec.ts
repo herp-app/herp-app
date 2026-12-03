@@ -6,8 +6,8 @@ import { PLANNER_FORM_SCHEMA, VIEW_ENTITY_FILTER } from "./plannerFormSchema";
 
 /**
  * @file Tests of the hard coded schema of the planner editor. Every field picker filters the fields
- * of the right entity by their types (E23 D2), the day field takes only optional fields, the card
- * display and the edit form are filtered by the view entity (D3), and the limit is a block with a
+ * of the right entity by their types, the day field takes only optional fields, the card
+ * display and the edit form are filtered by the view entity, and the limit is a block with a
  * fixed value or records of another entity with a filter on that entity. The filters are resolved
  * with the real resolver against form values and a cached entity.
  */

@@ -8,8 +8,7 @@ import styles from './FieldStringDefault.module.css';
 /**
  * @file Default display widget of a string field: the value with the field's prefix and suffix, in
  * the herp-ui text style of the configured variant; past `maxLength` the last characters fade out.
- * In a table cell a long text is held to two lines, its full wording as the hover title (designer,
- * 2026-11-20).
+ * In a table cell a long text is held to two lines, its full wording as the hover title.
  */
 
 interface IFieldStringDefaultDisplayWidgetConfiguration extends IValues {

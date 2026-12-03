@@ -7,7 +7,7 @@ import type { ICalendarOccurrence, ICalendarSegment } from "./calendarTypes";
 /**
  * @file Unit tests of the split of calendar occurrences. All-day entries and timed entries of 24
  * hours and more become bars. Shorter timed entries and all timed background entries are cut into
- * one segment per shown day, in wall minutes of the local texts. So a day of a time change still has 1440 minutes (decision 12a).
+ * one segment per shown day, in wall minutes of the local texts. So a day of a time change still has 1440 minutes.
  * Hidden weekend days get no segment. The split reads only the local texts, so the zone of the
  * process never changes a result (TZ=America/Los_Angeles, TZ=Pacific/Auckland).
  */
@@ -168,7 +168,7 @@ describe("splitOccurrences for timed entries", () => {
     });
 });
 
-describe("splitOccurrences on the days of a time change (decision 12a)", () => {
+describe("splitOccurrences on the days of a time change", () => {
     const window = { start: new Date("2026-03-01T00:00:00.000Z"), end: new Date("2026-11-01T00:00:00.000Z") };
     const time = { kind: "fields", startKey: "start", startType: "date", endKey: "end", endType: "date", defaultDuration: 60 } as const;
 

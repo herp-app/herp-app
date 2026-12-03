@@ -16,7 +16,7 @@ import styles from "./ViewTable.module.css";
 /**
  * @file The table view: selection bar, filter bar, the herp-ui Table (sticky head, the container
  * taking the room left and scrolling) and the paging row below. An empty list shows one muted line
- * instead of the head, an empty row and the paging (designer, 2026-11-19); the filter bar stays, so a
+ * instead of the head, an empty row and the paging; the filter bar stays, so a
  * search without hits can be cleared.
  */
 

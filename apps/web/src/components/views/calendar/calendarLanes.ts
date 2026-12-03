@@ -2,7 +2,7 @@ import { addDays, type Day } from "herp-times";
 import type { ICalendarBar, ICalendarOccurrence, ICalendarPlacedBar } from "./calendarTypes";
 
 /**
- * @file The bars of the all-day band (week, work week, day) and of a month row (plan 5.4). A bar
+ * @file The bars of the all-day band (week, work week, day) and of a month row. A bar
  * is an all-day entry or a timed entry of 24 hours and more; the caller decides which entries are
  * bars. A bar covers the shown days between its first local day and its end day (exclusive). The
  * shown days may skip hidden weekends. Bars are packed into lanes: the longest first, then the

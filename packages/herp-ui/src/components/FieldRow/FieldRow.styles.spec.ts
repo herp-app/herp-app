@@ -7,7 +7,7 @@ import { herpTokens } from "../../tokens/tokens";
 /**
  * @file Specs of the FieldRow column rule: a left label takes 2/5 of the row but never more than the
  * `labelColumnMax` token, so on a wide card (ultra-wide screens) the value stays close to its label
- * (designer, 2026-11-19). Read from the stylesheet, since jsdom does not lay out grids.
+ * Read from the stylesheet, since jsdom does not lay out grids.
  */
 
 const css = readFileSync(Path.join(Path.dirname(fileURLToPath(import.meta.url)), "FieldRow.module.css"), "utf8");

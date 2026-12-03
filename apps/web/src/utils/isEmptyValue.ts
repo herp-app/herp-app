@@ -2,7 +2,7 @@ import type { IField } from "herp-types";
 import { isPlainObject } from "lodash";
 
 /**
- * @file The one platform rule for "this field has no value" (S8), used where a display hides its
+ * @file The one platform rule for "this field has no value", used where a display hides its
  * empty fields and a fieldset counts them. Generic: `undefined`, `null`, `''`, `[]` and an object
  * without any non-empty own value (`_`-prefixed keys such as `_hid` ignored) are empty; `false` and
  * `0` are values, and strings are not trimmed (a blank is a value). Per field type: a measure without

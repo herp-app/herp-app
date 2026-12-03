@@ -17,8 +17,8 @@ import { useT } from "../../translation/Translation";
 import styles from "./ViewFilter.module.css";
 
 /**
- * @file The filter bar of a view on herp-ui (board Main): the full text search first, growing into the
- * free room (the focus, designer 2026-11-17), then the active filter as a chip that clears it, the
+ * @file The filter bar of a view on herp-ui: the full text search first, growing into the
+ * free room (the focus), then the active filter as a chip that clears it, the
  * one "Filter" button opening a menu (set the conditions, saved and predefined filters), and
  * the host's controls (sort, view, selection, pagination). In a narrow column the bar wraps. The
  * scoped filter schema of a pinned source record is a sibling endpoint of the view's request path,

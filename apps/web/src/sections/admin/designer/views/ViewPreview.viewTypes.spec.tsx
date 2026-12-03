@@ -9,7 +9,7 @@ import { ViewPreview } from "./ViewPreview";
  * listDetail, planner) and for a view without a view type. The designer keeps picked actions and displays
  * as hids. The preview swaps them for the loaded menus and displays before the runtime view gets
  * the view. The planner also has field and entity hids: a field comes from the view entity or from a
- * limit entity, a limit entity is loaded by its hid (E23 D4). The tests read the view that the
+ * limit entity, a limit entity is loaded by its hid. The tests read the view that the
  * runtime view receives.
  */
 

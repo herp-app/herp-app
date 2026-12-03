@@ -37,7 +37,9 @@ During the transition both live side by side.
 ## Commands
 
 You need Node 22 or newer (the Docker images pin Node 24) and pnpm 10.14 (`corepack enable`).
-Run `pnpm install --frozen-lockfile` once at the repo root (why frozen: HANDOVER.md §5).
+Run `pnpm install --frozen-lockfile` once at the repo root. Always install with `--frozen-lockfile`:
+the lockfile also lists in-house apps (`apps/his-apps`) that not every checkout has, and a plain
+`pnpm install` without them drops their entries.
 
 | Command | What it does |
 |---|---|
@@ -322,10 +324,10 @@ Use `TextField` as the pattern (`src/components/TextField/`).
 12. **Update the status table** below.
 13. **Departs from MUI?** Components follow MUI's structure (component split, prop names,
     composition) unless there is a reason not to. Every departure gets an entry in
-    [PROTOCOL.md](./PROTOCOL.md); a big structural one is agreed with Johannes first.
+    [PROTOCOL.md](./PROTOCOL.md); a big structural one is agreed with the maintainer first.
 
 Further rules: TypeScript `any` is forbidden (specs included); code, comments and gallery texts are in
-English; 4-space indentation and double quotes. New dependencies only after agreeing with Johannes,
+English; 4-space indentation and double quotes. New dependencies only after agreeing with the maintainer,
 because they change the lockfile.
 
 ## Guardrails
@@ -344,7 +346,7 @@ because they change the lockfile.
 
 ## Component status
 
-The first-cut set from the plan. **Sweep entry** marks the most-used MUI components in `apps/web`:
+The first-cut set. **Sweep entry** marks the most-used MUI components in `apps/web`:
 the sweep starts once all of them are covered.
 
 | Component | Behaviour from | Status | Sweep entry |
@@ -389,7 +391,7 @@ the sweep starts once all of them are covered.
 | SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible, custom toggle icons, title as toggle, `collapseDisabled` (no toggle, content stays mounted); hides the divider under its header | |
 | FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own | |
 | FieldRowList | none | **done**: stacks field rows and draws the lines between read-mode rows (none above the first, none in edit mode) | |
-| FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |
+| FactStrip / FactCell | none | **done**: auto-fitting strip, locked (no changed marker) | |
 | SidebarRail | Base UI Accordion | **done (kit)**: sections as an accordion (one open), each with icon, title, count, actions; fixed footer; collapsed 48px strip with one icon + count badge per section | |
 | ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
 | DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); range open | |

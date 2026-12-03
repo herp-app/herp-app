@@ -4,7 +4,7 @@ import { fieldKeyOf } from "../viewQueryHelpers";
 
 /**
  * @file Finds the keys of the planner fields in the records. The view config holds a field as a
- * loaded object or, per decision D2, only as a typed hid ("Field__dateOnly.<hex>"). Both are looked
+ * loaded object or only as a typed hid ("Field__dateOnly.<hex>"). Both are looked
  * up in the entity by hid, so two fields with the same name stay apart. The setup is undefined when
  * the planner can not work (no date or rank field, or a date field of another type), so the view
  * shows a hint and loads nothing. No React here.

@@ -5,8 +5,8 @@ import type { ICalendarOccurrence, ICalendarSegment } from "./calendarTypes";
  * @file Splits the occurrences of a calendar into bars and day segments. All-day entries and timed
  * entries of 24 hours and more (wall clock) become bars over the days, when they touch a shown day.
  * The other timed entries are cut into one segment per shown day. A segment uses the wall minutes of
- * the local texts in the display zone, so a day of a time change still has 1440 minutes (decision
- * 12a). The next midnight is minute 1440, never the local time "T24:00". A timed background entry
+ * the local texts in the display zone, so a day of a time change still has 1440 minutes.
+ * The next midnight is minute 1440, never the local time "T24:00". A timed background entry
  * is never a bar: it is always cut into day segments, also with 24 hours and more (like a 36 hour
  * shift), because the component draws it as a band behind the blocks with its minutes. An all-day
  * background entry stays a bar, the grid tints those days. A hidden day (like a hidden weekend) gets

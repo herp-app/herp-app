@@ -23,7 +23,7 @@ import { isHumanUser, isUserOfTypes } from '../../../../utils/userTypes';
  * @file Input widget of a user reference (single or multiple): a user picker with avatars, on
  * herp-ui's Autocomplete. A single reference shows the chosen user's avatar in the box, a multiple
  * one chips with avatars; "Assign me" adds the current user, a small person icon button in the box so
- * the chosen name keeps the room in a narrow column (designer, 2026-11-20). Honours the label placement like
+ * the chosen name keeps the room in a narrow column. Honours the label placement like
  * FieldStringDefault and leaves the field description out in a `strip` wrapper.
  */
 

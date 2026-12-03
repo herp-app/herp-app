@@ -2,7 +2,7 @@ import type { CalendarMode, IValues } from "herp-types";
 import type { Day } from "herp-times";
 
 /**
- * @file The shared types of the calendar view (plan 5, stage F). The setup is the view config read
+ * @file The shared types of the calendar view. The setup is the view config read
  * against the entity: field keys instead of field objects, and every default filled in. An
  * occurrence is one entry in the shown window, with its moments and its local times in the display
  * zone. The layout modules work only on these types and on the display zone they get as a

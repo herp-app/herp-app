@@ -1,7 +1,7 @@
 import type { ICalendarPlacedSegment, ICalendarSegment } from "./calendarTypes";
 
 /**
- * @file The overlap layout of the timed entries of one day in the week and day grid (plan 5.4).
+ * @file The overlap layout of the timed entries of one day in the week and day grid.
  * Segments that overlap directly or through others form a cluster. Each segment takes the first
  * free column of its cluster, and it grows to the right over columns that no overlapping segment
  * uses. Short entries count with their visual height (at least minMinutes), so two boxes never lie

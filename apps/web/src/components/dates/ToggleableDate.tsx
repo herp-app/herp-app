@@ -23,7 +23,7 @@ type Props = {
 /**
  * @file A date that shows either its exact timestamp or its relative distance ("5 minutes ago"),
  * with the other form in the tooltip (herp-ui Text and Tooltip). It never wraps, so "19.10.2026
- * 12:54" stays on one line in a table cell (designer, 2026-11-19). A click swaps the two and goes no further — inside a
+ * 12:54" stays on one line in a table cell. A click swaps the two and goes no further — inside a
  * table row the date wins over the row's own click. The choice is remembered per
  * `storageKey`. The relative phrasing goes through the translation layer (`$count` variable).
  * The timestamp shows in the display zone, and a bad format falls back to the default format there.

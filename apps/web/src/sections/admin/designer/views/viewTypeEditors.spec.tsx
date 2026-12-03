@@ -52,7 +52,7 @@ describe("VIEW_TYPE_EDITORS", () => {
             ["cardList", ["Card & columns"]],
             ["listDetail", ["List & detail"]],
             ["planner", ["Planner"]],
-            // the calendar editor comes with stage F4
+            // the calendar has no editor yet
             ["calendar", []],
         ]);
         for (const key of VIEW_TYPE_KEYS) {

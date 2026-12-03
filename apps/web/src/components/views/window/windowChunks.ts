@@ -133,7 +133,7 @@ function isMonthStart(date: Date): boolean {
  * the view. A cut inside a month gets no extra day, because the chunk on the other side of the cut
  * loads that day anyway. So a day inside a month counts only its own records against the limit. The
  * first and the last day of a month keep the extra day when they are cut down to one day, so they
- * count two days against the limit (decided in plan 2.2).
+ * count two days against the limit.
  */
 export function loadRangeOf(chunk: IWindowRange): IWindowRange {
     return {

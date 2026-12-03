@@ -17,7 +17,7 @@ import { useElementSize } from "./useElementSize";
 import styles from "./ViewCalendar.module.css";
 
 /**
- * @file The month of the calendar (plan 5.4): always six rows of weeks (hidden weekends leave out
+ * @file The month of the calendar: always six rows of weeks (hidden weekends leave out
  * their columns). All-day entries and entries over several days are bars over the days of a row,
  * packed in lanes (calendarMonth). A timed entry of one day is a line "09:00 Title" with the colour
  * dot. A day that has more entries than its cell can show gets "+N more", which opens a popover with

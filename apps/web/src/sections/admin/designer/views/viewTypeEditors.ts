@@ -90,7 +90,7 @@ export const VIEW_TYPE_EDITORS: { [K in ViewTypeKey]: IViewTypeEditor<K> } = {
         // No fields of its own. The time, the display and the rest are picked in the sidebar.
         // The time block is still empty, the calendar shows a hint until it is set.
         seed: () => ({ viewType: { calendar: { settings: {} } as unknown as IViewCalendar } }),
-        // The calendar editor comes with stage F4.
+        // The calendar has no editor in the sidebar yet.
         sidebar: [],
     },
 };

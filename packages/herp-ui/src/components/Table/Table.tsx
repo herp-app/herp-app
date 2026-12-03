@@ -5,8 +5,8 @@ import styles from "./Table.module.css";
 
 /**
  * @file herp-ui Table: the parts of a data table after MUI's (`TableContainer`, `Table`, `TableHead`,
- * `TableBody`, `TableRow`, `TableCell`, `TableSortLabel`) on native table elements, in the look of
- * the designer's table board: the container a scroll box (`outlined`: 1px divider, 4px corners), the
+ * `TableBody`, `TableRow`, `TableCell`, `TableSortLabel`) on native table elements, in this look:
+ * the container a scroll box (`outlined`: 1px divider, 4px corners), the
  * head on the paper ground with a stronger rule below and its text in bodyStrong, cells with 12px
  * padding (`small`: 4px above and below) and a divider below, numbers right-aligned in tabular
  * figures, rows tinted on hover (`hover`) and when `selected`. `stickyHeader` keeps the head in view

@@ -16,7 +16,7 @@ import styles from "./ViewTableHead.module.css";
  * herp-ui's TableHead (paper ground, head rule, bodyStrong, one line). A sorted column shows its
  * current direction and announces it (`aria-sort`); a click sorts ascending, or flips an ascending
  * sort. A column of a composite field with a sort part sorts by that part (a date range by its
- * start, a measure by its base amount). The actions column's title is for screen readers only (designer's table board).
+ * start, a measure by its base amount). The actions column's title is for screen readers only.
  */
 
 type Props = {

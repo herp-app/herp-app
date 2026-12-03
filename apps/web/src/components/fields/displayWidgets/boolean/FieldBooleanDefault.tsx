@@ -9,7 +9,7 @@ import styles from './FieldBooleanDefault.module.css';
 
 /**
  * @file Default display widget of a boolean field: the configured text and / or icon per state in the
- * configured colour; without either, the word "Yes" / "No" as the board shows it in read mode (the
+ * configured colour; without either, the word "Yes" / "No" in read mode (the
  * input is a switch with the same word).
  */
 
