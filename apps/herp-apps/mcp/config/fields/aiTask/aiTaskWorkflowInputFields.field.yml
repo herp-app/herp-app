@@ -1,0 +1,19 @@
+---
+_hid: Field__multiple.6afc2347998caa49de621cc3
+type: field
+fieldType: multiple
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskWorkflowInputFields
+label: Input Keys
+optional: true
+items: Field__string.6afc2348f023c1854d1e991f
+description: The keys of the trigger data the LLM may set. Each becomes an optional tool parameter that takes text, a number or yes/no; any other key is refused. A key is letters, digits, "_" and "-" and starts with a letter or "_". Empty means the tool takes no parameters and starts the workflow with empty data.
+
+---
+_hid: Field__string.6afc2348f023c1854d1e991f
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskWorkflowInputField
+label: Key
+options: {}

@@ -1,13 +1,14 @@
 # The entity the task works on, stored as its hid. The filter offers only the entities of the
 # bundle chosen in the same form (its live value under formValues); until one is chosen the list
 # waits and shows the error text. The MCP Server app reads the entity's name when it loads the task.
+# Optional and hidden in the form for a workflow task, which has no target.
 _hid: Field__reference.6ae9b9106b6f870fd5836acc
 type: field
 fieldType: reference
 bundle: Bundle.f49adb913c5b5c7696d529eb
 name: aiTaskTargetEntityReference
 label: Target Entity
-optional: false
+optional: true
 reference:
   type: Entity
   filter: '{"fields": {"bundle": {"$eq": "{{context(formValues:/targetBundle;error:Select a target bundle first)}}"}}}'

@@ -11,11 +11,11 @@ layouts:
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.bd71986834dbeafb43f94589
+            fieldReference: Field__string.0586521a9d9032e8cf7ec14a
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.0586521a9d9032e8cf7ec14a
+            fieldReference: Field__string.bd71986834dbeafb43f94589
       - slotId: left
         element:
           field:
@@ -24,10 +24,24 @@ layouts:
         element:
           field:
             fieldReference: Field__reference.6ae9b9104dd2ddbe4947ef67
+        # Hidden for a workflow task, which has no target and returns no record. The form publishes
+        # the kind as an object keyed by the chosen alternative, as soon as a value below it is
+        # published. Right after Kind = Workflow that value is the empty list Input Keys
+        # (kind.workflow.inputFields), so this rule depends on that list. The chosen key alone is
+        # not published by the form; a stored or handed over key is still matched by the first test.
+        condition:
+          filter: '{"_hid":"","fields":{"$nor":[{"kind":{"$eq":"workflow"}},{"kind.workflow":{"$exists":true}}]}}'
       - slotId: left
         element:
           field:
             fieldReference: Field__reference.6ae9b9106b6f870fd5836acc
+        # Hidden for a workflow task, which has no target and returns no record. The form publishes
+        # the kind as an object keyed by the chosen alternative, as soon as a value below it is
+        # published. Right after Kind = Workflow that value is the empty list Input Keys
+        # (kind.workflow.inputFields), so this rule depends on that list. The chosen key alone is
+        # not published by the form; a stored or handed over key is still matched by the first test.
+        condition:
+          filter: '{"_hid":"","fields":{"$nor":[{"kind":{"$eq":"workflow"}},{"kind.workflow":{"$exists":true}}]}}'
       - slotId: left
         element:
           field:
@@ -36,10 +50,24 @@ layouts:
         element:
           field:
             fieldReference: Field__multiple.9829e16f03ede4d17b82d23e
+        # Hidden for a workflow task, which has no target and returns no record. The form publishes
+        # the kind as an object keyed by the chosen alternative, as soon as a value below it is
+        # published. Right after Kind = Workflow that value is the empty list Input Keys
+        # (kind.workflow.inputFields), so this rule depends on that list. The chosen key alone is
+        # not published by the form; a stored or handed over key is still matched by the first test.
+        condition:
+          filter: '{"_hid":"","fields":{"$nor":[{"kind":{"$eq":"workflow"}},{"kind.workflow":{"$exists":true}}]}}'
       - slotId: left
         element:
           field:
             fieldReference: Field__multiple.11d981888bbec6c8ffd21c5e
+        # Hidden for a workflow task, which has no target and returns no record. The form publishes
+        # the kind as an object keyed by the chosen alternative, as soon as a value below it is
+        # published. Right after Kind = Workflow that value is the empty list Input Keys
+        # (kind.workflow.inputFields), so this rule depends on that list. The chosen key alone is
+        # not published by the form; a stored or handed over key is still matched by the first test.
+        condition:
+          filter: '{"_hid":"","fields":{"$nor":[{"kind":{"$eq":"workflow"}},{"kind.workflow":{"$exists":true}}]}}'
       - slotId: left
         element:
           field:

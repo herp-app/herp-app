@@ -1,0 +1,12 @@
+# Offers the keyed manual triggers of the workflow chosen next to it, instead of a typed key. The
+# stored value stays the key. With no keyed trigger the widget shows nothing: the tool then starts
+# the workflow's one manual trigger.
+_hid: FieldWidget.6b0854b94d49dc40934f31c5
+type: fieldWidget
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskWorkflowTriggerSelector
+label: Manual trigger of the workflow
+widgetType: FieldWidgetType.6b0854b8f25980e1e2bb0c0a
+configuration:
+  workflowField: workflow
+  source: manual

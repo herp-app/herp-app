@@ -6,6 +6,7 @@ bundle: Bundle.f49adb913c5b5c7696d529eb
 name: aiTaskFilterFields
 label: Filter Fields
 optional: true
+defaultInputWidget: FieldWidget.6afc1fe24381541a3d9db03e
 items: Field__string.b9786100c6256aaa617d9040
 description: Field paths the LLM may filter on exactly (e.g. machineName, inUse, customer.existingCustomer). Each becomes an optional tool parameter; a call sets at least one.
 

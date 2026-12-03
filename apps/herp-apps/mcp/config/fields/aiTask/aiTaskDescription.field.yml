@@ -6,4 +6,5 @@ name: aiTaskDescription
 label: Description
 optional: false
 options: {}
+defaultInputWidget: FieldWidget.6b0854b7794917aee9914008
 description: Tells the LLM what the tool does and when to use it — written for the model, not for humans
