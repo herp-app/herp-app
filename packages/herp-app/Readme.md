@@ -140,8 +140,14 @@ reconcile and reapply refuse the changed package.
 Put the bundle's configuration files in `config/` exactly as they look in a herp configurations
 tree (entities, fields, views, forms, …). The core derives idempotent ensure-operations from them
 at install: it merges into what exists, shows the operator per object what would change, and a
-re-install that changes nothing writes nothing. Ship the *current* state — after a rename, the
-files carry the new name; the move itself is a migration's job.
+re-install that changes nothing writes nothing. Ship the *current* state.
+
+**One hid, one document.** A delivered document keeps its type, name and bundle for its hid. To
+rename an entity or a field, ship the new name in `config/` under the same hid **and** a
+`renameEntity` or `renameField` migration in the version that ships it: the update runs the
+migration first, and the configuration then finds the document under its new name. Every other
+rename or move is refused before the first write: a renamed form, menu or other type, a rename
+without its migration, and a document moved to another bundle.
 
 **What an update keeps.** The installation and other apps add to what you deliver: a field in one
 of your entities, a placement in your form, a column in your view, an item in your enumeration, a
@@ -185,6 +191,80 @@ holds and never creates or changes the object itself. The install is refused wit
 the other app is not installed. A menu, a workflow or a widget type has no list to add to: deliver
 those in your own bundle (a menu names its `parent` itself, so it can hang below a menu of another app).
 
+**What your app builds on (`requires`).** A dock, and every hid in your ymls that names an object of
+another app (a field in a form, the `parent` of a menu, a widget), needs the unit of that object in
+`requires`: the core of its bundle, or the feature it belongs to. The core of your bundle declares
+it in your bundle yml:
+
+```yaml
+# config/myapp.bundle.yml
+_hid: Bundle.<your bundle>
+type: bundle
+name: myapp
+label: My App
+requires:
+  - bundle: Bundle.<the masterdata bundle>   # the core of masterdata
+    label: Masterdata                         # only for messages
+```
+
+A feature yml (a part of your bundle the operator switches on) takes `requires` the same way, for
+what only that feature needs:
+
+```yaml
+# config/features/billing/billing.feature.yml
+_hid: Feature.<billing>
+type: feature
+bundle: Bundle.<your bundle>
+name: billing
+requires:
+  - bundle: Bundle.<your bundle>
+    feature: Feature.<tracking>    # a feature of your own bundle: switched on with billing
+    label: Tracking
+  - bundle: Bundle.<the depot bundle>
+    feature: Feature.<ledger>      # a feature of another installed app: switched on there too
+    label: Depot › Ledger
+```
+
+- An entry is `bundle` alone (the core of that bundle) or `bundle` and `feature` (one feature of
+  it, which brings the core of its bundle too). `label` is optional and only used in messages.
+  There is no version and no other key: the check is against what the instance holds.
+- Requiring a bundle gives you its core, never its features. A feature always has the core of its
+  own bundle; you never write that.
+- It is transitive: what your requirements require, you may point at too.
+- System objects need no entry: the system bundle, its fields, layouts and widget types.
+- The check covers the whole package, also the features nobody switches on. A reference or a dock
+  into a unit you do not require refuses the install, the update and the activation. The message
+  names the entry to add: `add {bundle: Bundle.<hid>} to its requires`. The targets of your
+  migrations follow the same rule.
+- The core never builds on a feature of its own bundle: not in `requires`, not by a reference, not
+  by a dock. Move what the core needs into the core.
+- Units may not need each other in a circle.
+- A second bundle your package ships is a unit of its own too. Before its objects point into your
+  first bundle, its bundle yml lists that bundle in `requires`.
+
+The review shows what a requirement means on this instance, before anything is written:
+
+- a feature of your app that a chosen one needs is switched on too ("activates also");
+- a feature of another installed app that you need is switched on in that app as well, listed per
+  app;
+- `install <label> first` when the instance does not have the bundle you require. On a fresh
+  instance, install the apps in the order of their `requires`;
+- `update <app> first` when the other app's package changed since its install, or when its
+  installed version does not deliver the feature you need.
+
+A feature of your app that is on by itself (on by default at an install without a choice, or
+already there because its objects lie on the instance) stays off when a requirement of it cannot be
+met: the run goes on without it and logs why. A busy app is the exception. While another run of the
+app you need is in flight, the install, update or activation is refused with `"<app>" is busy:
+another run of it is in flight — try again when it is done`, also for a feature on by itself. Try
+again when that run is done.
+
+A reapply switches nothing on. A feature of your app that an installed feature needs and that is
+not installed refuses it: activate that feature first. A reconcile switches such features of your
+own app on. Neither ever switches on a feature of another app: such a need refuses the run. A
+reference or a dock without its `requires` entry refuses an install, an update and an activation.
+A reapply and a reconcile of a package that was already consented go on, and write it as a warning.
+
 ### migrations/ — versioned history for updates
 
 A fresh installation gets the state and runs **no** migrations. An update runs every migration
@@ -208,6 +288,9 @@ Rules, all enforced at your startup or at the operator's review — never silent
   is the id of a placement, the hid an entry places (a field, a menu, an entity) or the key of an
   enumeration item. For a field use `configType: field` and `list: items`.
 - Every target (entity, `setDefault` field) must exist — or arrive in the same delivery.
+- `renameEntity` and `renameField` go together with the new name in `config/`, under the same hid.
+  The update checks your `config/` against the instance as the renames of its range leave it, so
+  the rename must lie between the installed and the new version.
 
 ### releases/ — one note per version
 
@@ -520,12 +603,14 @@ review, no update: a redeploy changes nothing about what is installed.
 ### Ship a change — either way
 
 1. Change the `config/` files to the new state.
-2. If something existing moves — rename, backfill — copy the migration in and version it.
+2. If something existing changes — a renamed entity or field, a backfill, a data move — copy the
+   migration in and version it. A renamed entity or field keeps its hid in `config/`.
 3. Add `releases/<version>.md`.
 4. Raise `version:` in the manifest. One commit, all four.
 
 The operator sees the update, reads exactly your note, reviews per object what changes, and
-applies: migrations first (they act on the old shape), then the state, then a candidate container
+applies: migrations first (renames, removes, type changes and data moves act on the old shape),
+then the state, then a candidate container
 proves the new version boots before the old one is replaced.
 
 **Drift repair:** the manage page's "Reapply configuration" puts the delivered state back — under
