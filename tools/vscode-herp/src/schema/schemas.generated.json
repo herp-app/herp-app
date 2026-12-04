@@ -39,6 +39,45 @@
         "optional": true,
         "fieldType": "string",
         "label": "Icon"
+      },
+      {
+        "key": "requires",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Requires",
+        "description": "What the core of the bundle needs: cores and features of other bundles",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Requirement",
+            "nested": [
+              {
+                "key": "bundle",
+                "optional": false,
+                "fieldType": "string",
+                "label": "Bundle",
+                "description": "The hid of the bundle"
+              },
+              {
+                "key": "feature",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Feature",
+                "description": "The hid of a feature of that bundle. Without it the core of the bundle is meant"
+              },
+              {
+                "key": "label",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Label",
+                "description": "The name a message shows when the unit is missing"
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -66,6 +105,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -306,6 +355,16 @@
         ]
       },
       {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
+        ]
+      },
+      {
         "key": "name",
         "optional": false,
         "fieldType": "string",
@@ -401,6 +460,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -561,6 +630,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -1164,6 +1243,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -2225,6 +2314,16 @@
         ]
       },
       {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
+        ]
+      },
+      {
         "key": "name",
         "optional": false,
         "fieldType": "string",
@@ -2819,6 +2918,16 @@
         ]
       },
       {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
+        ]
+      },
+      {
         "key": "name",
         "optional": false,
         "fieldType": "string",
@@ -3013,6 +3122,16 @@
         ]
       },
       {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
+        ]
+      },
+      {
         "key": "name",
         "optional": false,
         "fieldType": "string",
@@ -3110,6 +3229,16 @@
         ]
       },
       {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
+        ]
+      },
+      {
         "key": "name",
         "optional": false,
         "fieldType": "string",
@@ -3203,6 +3332,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -3491,6 +3630,13 @@
         "description": "The named volumes of the app the operator agreed to at install or update"
       },
       {
+        "key": "hasFeatures",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Has features",
+        "description": "Whether the package the operator agreed to at install or update ships at least one feature"
+      },
+      {
         "key": "sidecarsEnabled",
         "optional": true,
         "fieldType": "unknown",
@@ -3685,6 +3831,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -3905,6 +4061,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -4148,6 +4314,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
@@ -4678,6 +4854,16 @@
         "label": "Bundle",
         "references": [
           "Bundle"
+        ]
+      },
+      {
+        "key": "feature",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Feature",
+        "description": "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+        "references": [
+          "Feature"
         ]
       },
       {
