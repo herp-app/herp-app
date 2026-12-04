@@ -1,5 +1,5 @@
 import type { ILayoutRegion, ILayoutSidebarRail, ISchema, PageAreaKind } from 'herp-types';
-import { Alert, Button, IconButton } from "herp-ui";
+import { Alert, Button, Chip } from "herp-ui";
 import { useCallback, useRef, useState } from 'react';
 import {
     DndContext,
@@ -13,8 +13,6 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { Box, Chip, Tooltip, styled } from '@mui/material';
-import TuneIcon from '@mui/icons-material/Tune';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
 import SectionContent from '../../../../ui/section/SectionContent';
@@ -36,6 +34,8 @@ import {
 } from './LayoutDesignerContext';
 import { HistoryProvider } from '../_shared/history/HistoryProvider';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
+import { DesignerSaveButton, DesignerToolButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
+import frame from '../_shared/frame/DesignerFrame.module.css';
 import { isPageAreaDrag, isRootLayoutDroppable, useDesignerHistoryShortcuts } from '../_shared/layout/useDesignerDnd';
 import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
 import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
@@ -152,11 +152,6 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
 }
 
 // ── Main UI ──────────────────────────────────────────────────────────
-
-const WrapperBox = styled(Box)(({theme}) => ({
-    margin: theme.spacing(-2),
-    height: `calc(100% + ${theme.spacing(4)})`,
-}));
 
 function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
     contentId?: string;
@@ -348,22 +343,12 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
             <SectionHeader
                 title={label || 'Layout Designer'}
                 actions={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <DesignerToolbar>
                         <PageAreaPreviewToggle />
-                        <Tooltip title="Advanced mode">
-                            <IconButton
-                                size="small"
-                                onClick={() => dispatch({ type: 'TOGGLE_ADVANCED' })}
-                                color={advancedMode ? 'primary' : 'default'}
-                            >
-                                <TuneIcon fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
+                        <DesignerToolButton icon="tune" label={t('Advanced mode')} active={advancedMode} onClick={() => dispatch({ type: 'TOGGLE_ADVANCED' })} />
                         <DesignerHistoryButtons />
-                        <Button onClick={save} variant="contained" className={outer.ml1}>
-                            <T>Save</T>
-                        </Button>
-                    </Box>
+                        <DesignerSaveButton onClick={save} />
+                    </DesignerToolbar>
                 }
             />
             <SectionContent>
@@ -380,39 +365,30 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                         id="layoutDesignerSettings"
                         open={true}
                         sidebar={
-                            <Box onMouseDown={e => e.stopPropagation()}>
+                            <div onMouseDown={e => e.stopPropagation()}>
                                 <LayoutDesignerSidebar />
-                            </Box>
+                            </div>
                         }
                     >
-                        <WrapperBox>
-                            <Box sx={{ display: 'flex', height: '100%' }}>
+                        <div className={frame.fill}>
+                            <div className={frame.row}>
                                 {/* Left sidebar: palette */}
                                 <DesignerPalettePanel id="layout" defaultWidth={260}>
                                     <LayoutPaletteItems />
                                 </DesignerPalettePanel>
                                 {/* Center: canvas + bottom bar */}
-                                <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
-                                    <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                                <div ref={canvasRef} className={frame.canvasColumn}>
+                                    <div className={frame.canvasScroll}>
                                         <LayoutDesignerCanvas />
-                                    </Box>
+                                    </div>
                                     <LayoutDesignerBottomBar />
-                                </Box>
-                            </Box>
-                        </WrapperBox>
+                                </div>
+                            </div>
+                        </div>
                     </SidebarRight>
                     <DragOverlay>
                         {activeDragData && (
-                            <Box sx={{
-                                px: 2,
-                                py: 0.5,
-                                bgcolor: 'background.paper',
-                                boxShadow: 3,
-                                borderRadius: 1,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 1,
-                            }}>
+                            <div className={frame.dragOverlay}>
                                 <Chip
                                     label={
                                         activeDragData.type === 'palette'
@@ -424,7 +400,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                                     size="small"
                                     color="primary"
                                 />
-                            </Box>
+                            </div>
                         )}
                     </DragOverlay>
                 
@@ -440,7 +416,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                 showClose={saveState.status === 'success' || saveState.status === 'error'}
                 canClose={() => saveState.status === 'success' || saveState.status === 'error'}
             >
-                <Box sx={{ p: 2, minWidth: 400 }}>
+                <div className={frame.saveBody}>
                     {saveState.message}
                     {saveState.errors.length > 0 && (
                         <Alert severity="error" className={outer.mt2}>
@@ -448,13 +424,13 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                         </Alert>
                     )}
                     {(saveState.status === 'success' || saveState.status === 'error') && (
-                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
+                        <div className={frame.saveActions}>
                             <Button onClick={resetSave}>
                                 <T>Continue Editing</T>
                             </Button>
-                        </Box>
+                        </div>
                     )}
-                </Box>
+                </div>
             </Modal>
         </Section>
     );

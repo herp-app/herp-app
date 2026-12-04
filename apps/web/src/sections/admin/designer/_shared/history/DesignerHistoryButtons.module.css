@@ -1,0 +1,9 @@
+/**
+ * @file Styles of the designer undo / redo pair: the two buttons side by side with a small gap.
+ */
+
+.pair {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}

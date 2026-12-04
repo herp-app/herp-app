@@ -1,5 +1,5 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
-import { Button, Text } from "herp-ui";
+import { Text } from "herp-ui";
 import type { ITimeline, ITimelineEntry, IEntity, ISchema, IValues, LayoutField } from "herp-types";
 import { Box, MenuItem, Paper, Select } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,6 +30,7 @@ import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { useSystemLogMessage } from "../../../../components/systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../../../components/systemLogMessages/utils";
+import { DesignerSaveButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
 
 /**
  * @file Admin designer for timeline configurations. Imports FormProvider from the formContext
@@ -192,7 +193,7 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
     return <Section>
         <SectionHeader
             title={timeline.label || t("Timeline Designer")}
-            actions={<Button onClick={() => formRef.current?.saved()}><T>Save</T></Button>}
+            actions={<DesignerToolbar><DesignerSaveButton onClick={() => formRef.current?.saved()} /></DesignerToolbar>}
         />
         <SectionContent>
             <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
