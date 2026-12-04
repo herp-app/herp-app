@@ -6,6 +6,7 @@ import SystemConfigurationService from "./system/configurations/SystemConfigurat
 import ConfigurationService from "./system/configurations/ConfigurationService.js";
 import ConfigTypeRegistry from "./system/configTypes/ConfigTypeRegistry.js";
 import BundleService from "./system/bundles/BundleService.js";
+import FeatureService from "./system/features/FeatureService.js";
 import EntityService from "./system/entities/EntityService.js";
 import ContentService from "./system/content/ContentService.js";
 import MongoAdapter from "./adapters/MongoAdapter.js";
@@ -183,6 +184,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     await FieldWidgetTypeService.getInstance().init();
     await FieldWidgetService.getInstance().init();
     await BundleService.getInstance().init();
+    await FeatureService.getInstance().init();
     await EntityService.getInstance().init();
     await MenuService.getInstance().init();
     await PersonaService.getInstance().init();

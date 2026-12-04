@@ -18,6 +18,7 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 import { pageAreaViolations, sidebarRailViolations } from "herp-types/utils";
 import ValidationError, { ValidationErrorType } from "../schemas/ValidationError.js";
 import { labelPlacementItems, wrapperLabelPlacementItems } from "./presentationItems.js";
+import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file Schema of the reusable layout tree (Region → Element → Region): the atomic region and slot
@@ -28,6 +29,10 @@ import { labelPlacementItems, wrapperLabelPlacementItems } from "./presentationI
  * the validation options on (e.g. a build without defaults for a configuration's save-back). An
  * update takes the sent elements and tabs as they are, so a deleted or moved slot never leaves its
  * settings on its neighbour. A tab can carry an icon name, picked with the icon widget.
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the layout belongs to, and a document of the core holds no such key. A load keeps the key, and
+ * an update never changes a stored value.
  */
 
 const B = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -525,6 +530,7 @@ export default class LayoutSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "layout" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));

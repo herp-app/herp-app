@@ -14,12 +14,17 @@ import FieldNumber from "../fields/fields/FieldNumber.js";
 import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { viewTypeSchemas } from "./viewTypes.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file The schema of a view configuration: identity, the view type block (one for every view type
  * of the registry in viewTypes.ts), entity, header actions, the default filter, sort and limit, the default field
  * design and the predefined filters. Its build passes the validation options on (e.g. a build
  * without defaults for a configuration's save-back).
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the view belongs to, and a document of the core holds no such key. A load keeps the key, and an
+ * update never changes a stored value.
  */
 
 /**
@@ -37,6 +42,7 @@ export default class ViewSchema extends Schema {
         // FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle"))
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "view" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));

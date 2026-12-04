@@ -2,7 +2,7 @@ import type { IValues } from "../BaseCollection.js";
 import type { IField } from "../Field.js";
 import type { FieldPosition, IFieldPreparation, IFieldWithPreparation, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldDynamicDocumentSchema as IFieldDynamicDocumentSchemaBase, ISchema as ISchemaBase } from "herp-types";
-import { composeEffectiveSchema, fieldTypeOf } from "herp-types";
+import { composeEffectiveSchema, FEATURE_KEY, fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -22,8 +22,9 @@ import { loadPreparationRecord } from "../../schemas/preparationRecords.js";
  * @file The dynamicDocumentSchema field type, the definition half of the dynamic-document field
  * pair. Its value is a schema written on a record, such as the attribute list of a product. It
  * checks that the schema is flat and well formed, each entry against its field type's definition
- * schema. The schema it inherits is read from the record the sibling reference stores (its declared
- * type), with system context, so a stored schema never contradicts what it inherits.
+ * schema. An entry does not take the key `feature` of a field configuration. The schema it inherits
+ * is read from the record the sibling reference stores (its declared type), with system context,
+ * so a stored schema never contradicts what it inherits.
  */
 
 export interface IFieldDynamicDocumentSchema extends OverrideKeys<IFieldDynamicDocumentSchemaBase, {
@@ -37,6 +38,9 @@ const FORBIDDEN_ENTRY_TYPES = new Set(["block", "document", "dynamicDocumentSche
 
 /** Types that may not sit inside a repeatable group (keeps groups flat). */
 const FORBIDDEN_GROUP_MEMBER_TYPES = new Set(["block", "document", "multiple", "dynamicDocumentSchema", "dynamicDocumentValues"]);
+
+// An entry never takes the key FEATURE_KEY. In the tree it names the feature of its bundle a field
+// belongs to. An entry has no yml and belongs to no feature.
 
 /**
  * The DEFINITION half of the dynamic-document field pair: its VALUE is a schema
@@ -343,6 +347,12 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                     });
                 }
 
+                // `feature` is a field-config key: it names the feature a field of the tree
+                // belongs to. An entry is written on a record and belongs to no feature. So the
+                // key is detached too, and refused below like a key the type does not know.
+                const namesFeature = Object.hasOwn(entryWithoutOrder, FEATURE_KEY);
+                delete entryWithoutOrder[FEATURE_KEY];
+
                 // Embedded widget instances (record-authored entries have no
                 // FieldWidget configs) would fail the hid-string pattern of
                 // the type's schemaRaw — extract them first, validate their
@@ -368,6 +378,17 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                     throw new ValidationError({
                         path: [...this._path, fieldName, ...errorDetails.path.map(item => item.toString())],
                         message: typeof contextMessage === "string" ? contextMessage : errorDetails.message,
+                        type: ValidationErrorType.required,
+                        schemaName: this.name,
+                    });
+                }
+                // After the check of the type, so a wrong setting of the entry is still named first.
+                // Another key the type does not know is named first too, also when it stands
+                // after `feature` in the entry. The entry is refused either way.
+                if (namesFeature) {
+                    throw new ValidationError({
+                        path: [...this._path, fieldName, FEATURE_KEY],
+                        message: `"${FEATURE_KEY}" is not allowed`,
                         type: ValidationErrorType.required,
                         schemaName: this.name,
                     });

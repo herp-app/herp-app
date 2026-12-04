@@ -2,6 +2,7 @@ import { jest } from "@jest/globals";
 import type { IField } from "../fields/Field.js";
 import type { IFieldDateRange } from "../fields/fields/FieldDateRange.js";
 import type { IFields } from "../fields/fields/index.js";
+import type { ISchema } from "../schemas/ISchema.js";
 import type SchemaType from "../schemas/Schema.js";
 import type { IFilter } from "./Filter.js";
 
@@ -14,14 +15,15 @@ jest.unstable_mockModule("../configurations/ConfigurationService.js", () => ({
 const { default: ConfigurationGenerator } = await import("../../../test/ConfigurationGenerator.js");
 const { default: ListService } = await import("../lists/ListService.js");
 const { default: Schema } = await import("../schemas/Schema.js");
-const { default: FilterFormSchema } = await import("./FilterFormSchema.js");
+const { default: FilterFormSchema, withoutFiltersOn } = await import("./FilterFormSchema.js");
 
 /**
  * @file Tests of the filter FORM schema served to the filter widget: one condition block per
  * field with its per-type operators, incl. `$exists` on a backwards-reference list, and the parts
  * of a composite. A dateRange offers only start, end and all-day, never the field itself, also in
  * a document and in lists at any depth. A measure offers its parts, and a list of measures keeps
- * its own condition. Nothing below a keyValue is offered.
+ * its own condition. Nothing below a keyValue is offered. `withoutFiltersOn` takes the filters on
+ * one field out of a served definition, with every path below it.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -210,5 +212,43 @@ describe("Testing FilterFormSchema", () => {
         expect(paths.filter((path) => path.startsWith("kv"))).toEqual([]);
         expect(paths.filter((path) => path.startsWith("listOfKv/"))).toEqual([]);
         expect(paths).toContain("title");
+    });
+});
+
+// A resolver serves the definition of a filter form. It takes out a field whose filter no client
+// can fill, such as a reference no client can list the targets of.
+describe("withoutFiltersOn", () => {
+
+    /** A schema with a title, a range and a second field whose name starts like the range. */
+    const schema = () => new Schema("Test").load({
+        title: { ...ConfigurationGenerator.fields.fieldString(), name: "title" },
+        range: dateRangeField("range"),
+        rangeNote: { ...ConfigurationGenerator.fields.fieldString(), name: "rangeNote" },
+    });
+
+    /** The paths a definition offers. */
+    const offered = (definition: ISchema): Array<string> => Object.keys(definition.filters.items["fields"] as Record<string, unknown>);
+
+    it("takes out the filter on the field, and leaves every other one", () => {
+        const definition = new FilterFormSchema(schema()).getDefinition();
+        expect(offered(definition)).toEqual(["title", "range/start", "range/end", "range/allDay", "rangeNote"]);
+
+        expect(offered(withoutFiltersOn(definition, "title"))).toEqual(["range/start", "range/end", "range/allDay", "rangeNote"]);
+    });
+
+    it("takes out every path below the field, and no field whose name only starts the same", () => {
+        const definition = new FilterFormSchema(schema()).getDefinition();
+
+        expect(offered(withoutFiltersOn(definition, "range"))).toEqual(["title", "rangeNote"]);
+    });
+
+    it("leaves a definition without the field as it is", () => {
+        const definition = new FilterFormSchema(schema()).getDefinition();
+
+        // The definition is changed in place and handed back.
+        expect(withoutFiltersOn(definition, "feature")).toBe(definition);
+        expect(offered(definition)).toEqual(["title", "range/start", "range/end", "range/allDay", "rangeNote"]);
+        // A definition may be empty: a schema that offers no filter form.
+        expect(withoutFiltersOn({}, "feature")).toEqual({});
     });
 });

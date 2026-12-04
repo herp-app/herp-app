@@ -1,11 +1,14 @@
 import TestSetup from "../../../test/TestSetup.js";
+import { expectFeatureKeyField, minimalDocumentOf } from "../../../test/configTypes/featureKeyField.js";
 import Persona, { type IPersona } from "./Persona.js";
 import PersonaSchema from "./PersonaSchema.js";
 
 
 /**
- * @file Tests of the persona schema: valid and invalid personas, and the persona colour, which is
- * checked as a colour (`isColorValue`), with an older MUI colour name turned into its herp-ui colour.
+ * @file Tests of the persona schema: valid and invalid personas, the persona colour, which is
+ * checked as a colour (`isColorValue`), with an older MUI colour name turned into its herp-ui
+ * colour, and the key `feature`, which the schema knows as the protected system field right after
+ * `bundle`.
  */
 
 const validPersona = (): IPersona => ({
@@ -80,6 +83,10 @@ describe("PersonaSchema Tests", () => {
         expect(() => {
             schema.build(values);
         }).toThrow();
+    });
+
+    it("holds the key feature as the protected system field right after bundle", () => {
+        expectFeatureKeyField(new PersonaSchema(), minimalDocumentOf("persona"));
     });
 
 });

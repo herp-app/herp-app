@@ -261,6 +261,100 @@ fields:
 x-operator-note: a key no schema knows
 ~~~
 
+## ensureEntity create: an entity of a feature — filed below the folder of the feature, the key right after the bundle
+ensureEntity {"_hid":"Entity.6ae0c024052152df0f269552","name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Parcel"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/entities/parcel.entity.yml
+~~~
+_hid: Entity.6ae0c024052152df0f269552
+type: entity
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: parcel
+label: Parcel
+fields: {}
+~~~
+
+## ensureEntity update: a feature sent to an entity of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: A parcel on its way
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## ensureEntity update as owner without a feature — the entity goes back to the core: the key is deleted, the file stays where it lies
+ensureEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: A parcel on its way
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
+## ensureEntity update without a delivery and without a feature — the key is kept
+ensureEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel of the feature
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: A parcel on its way
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

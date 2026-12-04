@@ -1,4 +1,5 @@
 import type { ConfigTypeName } from 'herp-types';
+import { FEATURE_TYPE } from 'herp-types';
 
 /**
  * @file LIFECYCLE_SLOTS — the one ordered table of every participant of the boot and of a
@@ -42,6 +43,9 @@ export const LIFECYCLE_SLOTS = [
     { slot: 'fieldWidgetType', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'widget types' },
     { slot: 'fieldWidget', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'field widgets' },
     { slot: 'bundle', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'bundles' },
+    // Right after the bundles they belong to: which features are installed is known before the
+    // entities and everything after them load.
+    { slot: FEATURE_TYPE, phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'features' },
     { slot: 'entity', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'entities' },
     { slot: 'menu', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'menus' },
     { slot: 'persona', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'personas' },

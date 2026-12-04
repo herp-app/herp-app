@@ -1,3 +1,4 @@
+import type { IRequirement } from 'herp-types';
 import type { default as FileAdapter, FileData } from '../../../adapters/FileAdapter.js';
 
 /**
@@ -45,4 +46,6 @@ export interface BundleConfig {
     description?: string;
     icon?: string;
     color?: string;
+    /** What the core of the bundle needs from other bundles. */
+    requires?: Array<IRequirement>;
 }

@@ -12,7 +12,8 @@ import { getFiltersForField } from "./FilterUtils.js";
  * @file The schema of a filter form. Its build passes the validation options on (e.g. a build
  * without defaults for a configuration's save-back). A composite field (measure, dateRange) is
  * never offered itself, only the parts the herp-types composite table names, also inside lists at
- * any depth. Nothing below a keyValue is offered.
+ * any depth. Nothing below a keyValue is offered. `withoutFiltersOn` takes the filters on one field
+ * out of a definition, for a resolver that serves it.
  */
 
 /** The field a list holds at its deepest level (the items of a list of lists). Any other field is returned as it is. */
@@ -32,6 +33,25 @@ function innermostItems(field: IField): IField {
 function compositeTypeOf(field: IField): string | undefined {
     const fieldType = innermostItems(field).fieldType;
     return isCompositeFieldType(fieldType) ? fieldType : undefined;
+}
+
+/**
+ * Takes the filters on one field out of the definition of a filter form: the filter on the field
+ * itself and on every path below it. The form offers one entry per path, a nested path with `/`.
+ * A resolver calls it for a field whose filter no client can fill, before it serves the
+ * definition. The definition is changed in place and returned.
+ *
+ * @param definition what `FilterFormSchema.getDefinition()` gave
+ * @param fieldName  the name of the field in the schema the filter form was made from
+ */
+export function withoutFiltersOn(definition: ISchema, fieldName: string): ISchema {
+    const offered = (definition as Record<string, { items?: { fields?: ISchema } }>).filters?.items?.fields ?? {};
+    for (const path of Object.keys(offered)) {
+        if (path.split("/")[0] === fieldName) {
+            delete offered[path];
+        }
+    }
+    return definition;
 }
 
 

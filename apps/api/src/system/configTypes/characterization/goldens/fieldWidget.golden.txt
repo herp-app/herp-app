@@ -372,6 +372,75 @@ description: Weight in kg
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureFieldWidget {"_hid":"FieldWidget.6ae0c03a199e4a6496ff2db7","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/fieldWidgets/probe.fieldWidget.yml
+~~~
+_hid: FieldWidget.6ae0c03a199e4a6496ff2db7
+type: fieldWidget
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureFieldWidget {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/fieldWidgets/probe.fieldWidget.yml
+~~~
+type: fieldWidget
+_hid: FieldWidget.6ae0c03a199e4a6496ff2db7
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+configuration:
+  unit: kg
+forField: Field__string.6ae0c025e7eab9cd4cea84ca
+widgetType: input
+description: Weight in kg
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureFieldWidget {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/fieldWidgets/probe.fieldWidget.yml
+~~~
+type: fieldWidget
+_hid: FieldWidget.6ae0c03a199e4a6496ff2db7
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+configuration:
+  unit: kg
+forField: Field__string.6ae0c025e7eab9cd4cea84ca
+widgetType: input
+description: Weight in kg
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureFieldWidget {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/fieldWidgets/probe.fieldWidget.yml
+~~~
+type: fieldWidget
+_hid: FieldWidget.6ae0c03a199e4a6496ff2db7
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+configuration:
+  unit: kg
+forField: Field__string.6ae0c025e7eab9cd4cea84ca
+widgetType: input
+description: Weight in kg
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

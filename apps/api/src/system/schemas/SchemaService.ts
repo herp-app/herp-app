@@ -8,6 +8,7 @@ import type TimelineSchema from "../timelines/TimelineSchema.js";
 import type ListSchema from "../lists/ListSchema.js";
 import type TranslationSchema from "../translations/TranslationSchema.js";
 import type EntitySchema from "../entities/EntitySchema.js";
+import type FeatureSchema from "../features/FeatureSchema.js";
 import EventLogSchema from "../eventLogs/EventLogSchema.js";
 import type FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema.js";
 import type FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
@@ -53,6 +54,7 @@ type SchemaRegistry = {
     timeline?: TimelineSchema;
     list?: ListSchema;
     translation?: TranslationSchema;
+    feature?: FeatureSchema;
 };
 
 /** The system types without a config type descriptor, whose schemas this service builds itself. */

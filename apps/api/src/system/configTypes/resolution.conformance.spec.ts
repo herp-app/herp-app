@@ -24,7 +24,7 @@ import { defineConfigType, type IConfigTypeDescriptor, type IConfigTypeRuntime }
  * `resolve` only when linkable true; a type that is not linkable never asks its runtime. A newly
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
  * built-in Timeline ("server"), AppInstance ("server"), AppSettings ("server";
- * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
+ * both with a hid derived from their app's), Feature ("server"), View, Menu, LayoutEmbedded, Dashboard, Persona,
  * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle, Entity and Field (all linkable true, handed out by `resolve`) resolve their fixtures;
  * the built-in Counter, Translation and List (linkable false) need none. A prefix family conforms
  * through its members, the built-in Field and a probe alike: its fixture hid carries a member's prefix,
@@ -119,6 +119,10 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     // A prefix family: the hid carries a member's prefix.
     field: {
         _hid: fixtureHid('Field__string', 'field'), type: 'field', bundle: FIXTURE_BUNDLE_HID, name: 'note', fieldType: 'string', label: 'Note', optional: true,
+    },
+    feature: {
+        _hid: fixtureHid('Feature', 'feature'), type: 'feature', bundle: FIXTURE_BUNDLE_HID, name: 'supplierData', label: 'Supplier data',
+        enabledByDefault: true, requires: [{ bundle: fixtureHid('Bundle', 'secondBundle'), label: 'Parcels' }],
     },
 };
 
@@ -258,7 +262,7 @@ describe('config type conformance — resolution of every registered type', () =
 
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
-        // Timeline, AppInstance and AppSettings are "server" and uncached. View, Menu, LayoutEmbedded,
+        // Timeline, AppInstance, AppSettings and Feature are "server" and uncached. View, Menu, LayoutEmbedded,
         // Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow,
         // App, Bundle, Entity and Field are linkable and cached. Each is checked against its fixture document.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
@@ -267,6 +271,7 @@ describe('config type conformance — resolution of every registered type', () =
                 ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true], ['fieldWidget', true, true],
                 ['display', true, true], ['form', true, true], ['layout', true, true], ['assetType', true, true], ['fieldWidgetType', true, true], ['workflow', true, true],
                 ['app', true, true], ['bundle', true, true], ['entity', true, true], ['field', true, true],
+                ['feature', 'server', false],
             ]);
         expect(registry.list().filter((descriptor) => descriptor.linkable === false).map((descriptor) => descriptor.type)).toEqual(['counter', 'translation', 'list']);
         for (const descriptor of registry.list()) {

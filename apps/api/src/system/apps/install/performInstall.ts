@@ -4,7 +4,7 @@ import type { IAppInstallOptions } from '../AppService.js';
 import type { IAppInstallation } from '../package/consent.js';
 import type { IAppIcon, IAppManifest, IAppSettingsSchema } from 'herp-types';
 import AppError from '../AppError.js';
-import AppInstallDocumentService from '../live/AppInstallDocument.js';
+import AppInstallDocumentService, { INSTALL_STEPS, stepsOfRun } from '../live/AppInstallDocument.js';
 import { failRun, runStep } from '../live/runStep.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import { appUserEmail } from '../model/appUser.js';
@@ -12,6 +12,12 @@ import Axios from 'axios';
 import { applyAppConfigurations } from '../configuration/applyAppConfigurations.js';
 import { applyAppMigrations, validateAppMigrations } from '../configuration/applyAppMigrations.js';
 import { validateAppConfigurations } from '../configuration/validateAppConfigurations.js';
+import { planDelivery, refuseProblemsOf, warnOfStrictLines } from '../configuration/deliveryPlan.js';
+import {
+    coDeliveredOf, deliveryContextOf, dependenciesStep, logWithheld, releaseUnchosen, validateCoActivations, type IRunDeliveryContext,
+} from '../configuration/coActivation.js';
+import type { IDeliveryPlan } from '../configuration/deliveryContext.js';
+import type { IDeliverySelection } from '../../features/deliverySelection.js';
 import { removeRecordedIcon } from '../package/appIcon.js';
 import { internalApiAddress, writeAppCredentials } from '../container/appCredentials.js';
 import { appAlias } from '../container/runContainer.js';
@@ -29,8 +35,9 @@ import { takeBackInstallMark, undoFailedFirstInstall } from './installUndo.js';
 import { matchesInstallationChecksum } from '../package/consent.js';
 
 /**
- * @file Installs an app. `performInstall` at the top of this file is the whole flow, one line per
- * step. The functions below it are the steps, in the order they run.
+ * @file Installs an app. `performInstall` at the top of this file holds the locks of the run, and
+ * `install` right below it is the whole flow, one line per step. The functions below them are the
+ * steps, in the order they run.
  *
  * The order of the steps must not change. The configuration is applied and the credentials are
  * written before any code of the app runs. So the container of a managed app starts into a system
@@ -45,6 +52,24 @@ import { matchesInstallationChecksum } from '../package/consent.js';
  * A reconcile runs the same flow for a record that already says installed, on a host that has
  * nothing of the app yet (a deployed configuration). It keeps the access and the sidecar choice
  * the host had.
+ *
+ * The features: the run is planned once, right after the checks (deliveryPlan). The plan selects
+ * the units of the package this run delivers: the core, the features installed or already there,
+ * and the features of the operator's choice (`options.features`), else the ones on by default. A
+ * reconcile takes no choice and no default. Only the validation, the configuration and the
+ * migrations see the selection. The checksum, the user, the permissions, the sidecars and the
+ * record take the whole package: the record says whether the package ships features at all
+ * (`hasFeatures`). The plan reads the instance and the other apps through the delivery context of
+ * the run (coActivation.ts). A reconcile goes on with the lines of the strict reference check and
+ * writes them as warnings. The live document names the features on by default or already there that
+ * stay off because what they need cannot be met.
+ *
+ * The features of other apps: a feature of another installed app that a delivered unit needs is
+ * switched on in that app by this run. The run holds the lock of each such app from the plan on and
+ * lets go of every lock it still holds when it ends, on every path. The validation step checks the
+ * parts of those apps first, then the package with them. The step 'dependencies' applies them,
+ * before the user step, and only a run that switches on something of another app shows it. A
+ * reconcile never switches on a feature of another app.
  *
  * A finished install is announced with `app:state` as its last step. A failed one is not, because
  * the record says not installed again. The one exception is a failure while the final record is
@@ -77,25 +102,42 @@ interface IAppCredentials {
  */
 export async function performInstall(service: AppService, id: string, reconcile?: boolean, options?: IAppInstallOptions) {
     const app = service.requireAppById(id);
+    // The locks of the other apps the run reads. A reconcile reads none, so it locks none.
+    const context = deliveryContextOf(service, app, reconcile === true ? 'review' : 'run');
+    try {
+        return await install(service, id, app, context, reconcile === true, options);
+    } finally {
+        context.releaseAll();
+    }
+}
+
+/** The install itself, one line per step, under the locks of `context`. */
+async function install(service: AppService, id: string, app: App, context: IRunDeliveryContext, reconcile: boolean, options: IAppInstallOptions | undefined) {
     const { data: installation, icon, manifest } = await service.readInstallation(app);
-    const targetVersion = assertInstallAllowed(service, app, installation, reconcile === true);
+    const targetVersion = assertInstallAllowed(service, app, installation, reconcile);
+    // What this run delivers. It only reads, and a problem it finds is refused in the validation step.
+    const plan = await planDelivery(installation, app.bundle, reconcile ? 'reconcileInstall' : 'install', options?.features, context);
+    releaseUnchosen(context, plan);
 
     // From here on the install writes. Everything above only refuses, and a refused request is
     // answered directly. So the live document starts here.
     const appHid = app._hid.toString();
     const installRun = AppInstallDocumentService.getInstance();
-    installRun.start(appHid, app.name);
+    installRun.start(appHid, app.name, stepsOfRun(INSTALL_STEPS, plan.coActivations.length > 0));
+    logWithheld(plan, (line) => installRun.log(appHid, line));
     const email = appUserEmail(app.name);
 
     const delivery = await runStep(appHid, 'validation', () =>
-        validateDelivery(service, app, installation, manifest, reconcile === true, options));
+        validateDelivery(service, app, installation, plan, manifest, reconcile, options));
+
+    await dependenciesStep(service, context, plan, app, 'install');
 
     const appUser = await runStep(appHid, 'user', async () => {
         const user = await prepareAppUser(app, email, installation, icon, (message) => installRun.log(appHid, message));
         return { ...user, ...await issueApiKey(app, user.userId) };
     });
 
-    await applyDelivery(app, installation, targetVersion);
+    await applyDelivery(app, installation, plan, targetVersion);
 
     // What every user gets on the content of the app. Only a first install grants: the record of
     // a reconcile already says installed, and from then on the default user role is the operator's.
@@ -132,6 +174,7 @@ export async function performInstall(service: AppService, id: string, reconcile?
         installation, targetVersion, delivery, deployment, email,
         iconAssetHid: appUser.iconAssetHid,
         packageHasIcon: Boolean(icon),
+        hasFeatures: plan.features.length > 0,
     });
 
     // The node types of the app are available right away. The registration skips apps that are
@@ -176,12 +219,17 @@ function assertInstallAllowed(service: AppService, app: App, installation: IAppI
 /**
  * The validation step: checks everything the package delivers before the first write, so an app
  * that could only be set up halfway never starts. The delivered configuration is held to the same
- * rules as one made in the designer.
+ * rules as one made in the designer. A plan with problems is refused first. Then the parts of other
+ * apps the run switches on are validated, and the documents the run delivers with the whole package
+ * they are a selection of and with those parts. The migrations are checked in the unit scope of the
+ * plan. A reconcile goes on with the lines of the strict reference check, of the documents and of
+ * the migrations, and writes them as warnings once every check has passed.
  */
 async function validateDelivery(
     service: AppService,
     app: App,
     installation: IAppInstallation,
+    plan: IDeliveryPlan,
     manifest: IAppManifest | undefined,
     reconcile: boolean,
     options: IAppInstallOptions | undefined,
@@ -198,7 +246,12 @@ async function validateDelivery(
     }
 
     const declaredSettings = declaredSettingsSchema(manifest?.settings, app);
-    await validateAppConfigurations(installation.configurations, app.bundle);
+    const log = (line: string): void => AppInstallDocumentService.getInstance().log(appHid, line);
+    refuseProblemsOf(plan);
+    // The lines of the strict check that do not refuse this run, written once every check passed.
+    const strict = [...plan.strict];
+    await validateCoActivations(plan);
+    await validateAppConfigurations(plan.configurations, app.bundle, { package: installation.configurations, coDelivered: coDeliveredOf(plan.coActivations) });
     // An app may open only its own content to the users (install/userRolePermissions).
     if (installation.userRolePermissions?.length) {
         const knownBundles = await ConfigurationService.getInstance().getConfigurationsByType('bundle');
@@ -212,13 +265,14 @@ async function validateDelivery(
     }
     // A fresh install runs no migration, but the files are checked anyway. So an app author
     // learns about a broken migration at the first install, not at the update of a customer.
-    await validateAppMigrations(installation.migrations, installation.configurations);
+    await validateAppMigrations(installation.migrations, installation.configurations, plan.scope, (lines) => strict.push(...lines));
     if (installation.publicApi !== undefined) {
         assertPublicApiPrefixFree(service.allApps, appHid, installation.publicApi.prefix);
     }
     // Starting a container never pulls. The image of a required sidecar that cannot be pulled
     // fails here, before anything is written. An optional one is tried again by the deploy.
     await ensureSidecarImages(service, sidecarBlock, sidecarChoices);
+    warnOfStrictLines({ strict }, String(app.values.label ?? app.name), log);
 
     return { declaredSettings, sidecarBlock, sidecarChoices };
 }
@@ -241,19 +295,20 @@ function sidecarChoicesOf(
 }
 
 /**
- * The configuration and migrations steps: applies the configuration of the package, grouped by
- * bundle, and then its migrations up to the target version. A fresh install selects no migration,
- * because the delivered configuration already is the target state.
+ * The configuration and migrations steps: applies the configuration the plan selected, grouped by
+ * bundle and role, and then the migrations of the package up to the target version. A fresh install
+ * selects no migration, because the delivered configuration already is the target state.
  */
-async function applyDelivery(app: App, installation: IAppInstallation, targetVersion: string): Promise<void> {
+async function applyDelivery(app: App, installation: IAppInstallation, plan: IDeliverySelection, targetVersion: string): Promise<void> {
     const appHid = app._hid.toString();
     const installRun = AppInstallDocumentService.getInstance();
     try {
         installRun.setStep(appHid, 'configuration', 'running');
         await applyAppConfigurations(
             app,
-            installation.configurations,
+            plan.configurations,
             (event) => installRun.operation(appHid, event),
+            { package: installation.configurations },
         );
         installRun.setStep(appHid, 'configuration', 'done');
 
@@ -263,6 +318,7 @@ async function applyDelivery(app: App, installation: IAppInstallation, targetVer
             installation.migrations,
             { to: targetVersion },
             (event) => installRun.operation(appHid, event),
+            { runFeatures: plan.runFeatures },
         );
         installRun.setStep(appHid, 'migrations', 'done');
     } catch (error) {
@@ -358,6 +414,8 @@ interface IInstalledRecordInput {
     iconAssetHid: string | undefined;
     /** Whether the package ships an icon at all. */
     packageHasIcon: boolean;
+    /** Whether the package ships at least one feature: the plan lists every feature of the package. */
+    hasFeatures: boolean;
 }
 
 /**
@@ -387,6 +445,8 @@ async function writeInstalledRecord(service: AppService, id: string, input: IIns
     record.publicApiPrefix = installation.publicApi?.prefix;
     record.sidecars = delivery.sidecarBlock.sidecars;
     record.volumes = delivery.sidecarBlock.volumes;
+    // Whether the package offers features, chosen or not. A package without any leaves the key out.
+    record.hasFeatures = input.hasFeatures ? true : undefined;
     record.sidecarsEnabled = delivery.sidecarChoices;
     record.settingsSchema = delivery.declaredSettings;
     if (input.iconAssetHid) {

@@ -18,7 +18,8 @@ import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations
  * (host, port, container), the operator's decisions (installation, published ports, the grant to
  * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts),
  * the settings schema it declares, and its sidecars (the consented spec, the choice and the
- * containers of this installation).
+ * containers of this installation). Next to the consented sidecars it says whether the consented
+ * package ships features.
  */
 
 /** The bundle of the system configuration. Every field of the app record belongs to it. */
@@ -367,7 +368,7 @@ export default class AppSchema extends Schema {
         );
     }
 
-    /** The sidecars: the consented block, the choice of this installation and the containers that run. */
+    /** The sidecars: the consented block, whether the consented package ships features, the choice of this installation and the containers that run. */
     private _addSidecarFields(): void {
         // The sidecars and volumes the operator agreed to, from the consented package. Opaque like
         // the settings schema below: install and update replace them as a whole. A registration
@@ -393,6 +394,20 @@ export default class AppSchema extends Schema {
                 name: 'volumes',
                 label: 'Volumes',
                 description: 'The named volumes of the app the operator agreed to at install or update',
+                optional: true,
+            }),
+        );
+        // Written only by the core, from the consented package at install and update, like the
+        // sidecars. Absent counts as false. A registration can never claim it (registerApp forbids it).
+        this.setField(
+            'hasFeatures',
+            new FieldBoolean({
+                type: 'field',
+                fieldType: 'boolean',
+                bundle: BUNDLE,
+                name: 'hasFeatures',
+                label: 'Has features',
+                description: 'Whether the package the operator agreed to at install or update ships at least one feature',
                 optional: true,
             }),
         );

@@ -448,6 +448,93 @@ description: Everything that happened to a parcel
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureTimeline {"_hid":"Timeline.6ae0c03022deadc225d9a689","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/timelines/probe.timeline.yml
+~~~
+_hid: Timeline.6ae0c03022deadc225d9a689
+type: timeline
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureTimeline {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/timelines/probe.timeline.yml
+~~~
+type: timeline
+_hid: Timeline.6ae0c03022deadc225d9a689
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+collapseVisibleAfter: 1
+collapseVisibleBefore: 1
+collapseThreshold: 4
+pageSize: 50
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+sources:
+  versions: true
+  comments: true
+target: Entity.6ae0c024052152df0f269552
+description: Everything that happened to a parcel
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureTimeline {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/timelines/probe.timeline.yml
+~~~
+type: timeline
+_hid: Timeline.6ae0c03022deadc225d9a689
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+collapseVisibleAfter: 1
+collapseVisibleBefore: 1
+collapseThreshold: 4
+pageSize: 50
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+sources:
+  versions: true
+  comments: true
+target: Entity.6ae0c024052152df0f269552
+description: Everything that happened to a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureTimeline {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/timelines/probe.timeline.yml
+~~~
+type: timeline
+_hid: Timeline.6ae0c03022deadc225d9a689
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+collapseVisibleAfter: 1
+collapseVisibleBefore: 1
+collapseThreshold: 4
+pageSize: 50
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+sources:
+  versions: true
+  comments: true
+target: Entity.6ae0c024052152df0f269552
+description: Everything that happened to a parcel
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

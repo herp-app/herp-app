@@ -1,4 +1,6 @@
 import type { IMigrationOperationParams } from 'herp-types';
+import { FEATURE_HID_PREFIX, hidPattern } from 'herp-types';
+import { shown } from './configNameRule.js';
 import { isConfigurationListShaped, mergeConfigurationList, type DeliveryMode, type ConfigurationListKind } from './configurationListMerge.js';
 
 /**
@@ -8,6 +10,12 @@ import { isConfigurationListShaped, mergeConfigurationList, type DeliveryMode, t
  * save builds the key's param (a hid reference, or a list of them, as strings), and whether the key
  * holds a configuration list a delivery merges additively instead of writing it. Pure: the generic operations and
  * the registry evaluate it.
+ *
+ * The key `feature` has no rule. It names the feature a document belongs to, and every writer
+ * handles it alike, like `bundle`. What an update does with it is answered here once
+ * (featureKeyUpdateOf), and whether that would change a stored document (featureKeyChanges). A
+ * writer applies the answer to a stored document with applyFeatureKey and asks featureOfNew for the
+ * feature of a document it creates.
  */
 
 /**
@@ -33,8 +41,8 @@ export const EMPTINESS: Readonly<Record<Emptiness, (value: unknown) => boolean>>
 };
 
 /**
- * One persisted key of a configuration type, besides `_hid`, `type`, `bundle`, `name` and `label`
- * (which every writer handles alike).
+ * One persisted key of a configuration type, besides `_hid`, `type`, `bundle`, `feature`, `name` and
+ * `label` (which every writer handles alike).
  */
 export interface IConfigKeyRule {
     key: string;
@@ -89,8 +97,8 @@ export function missingDockTarget(noun: string, name: string, bundle: string): s
 /**
  * The params a delivery amounts to over the stored document, for the writers and the change
  * detection alike: each list key holds the stored list with the delivered entries merged in. A
- * dock sends nothing else — its label and every other key are dropped, so none of the document's
- * own keys is written or compared.
+ * dock sends nothing else — its label, its `feature` and every other key are dropped, so none of the
+ * document's own keys is written or compared.
  */
 export function deliveredParams(
     rules: ReadonlyArray<IConfigKeyRule>,
@@ -101,6 +109,8 @@ export function deliveredParams(
     const effective: IMigrationOperationParams = { ...params };
     if (delivery === 'dock') {
         delete effective.label;
+        // The feature a document belongs to is its owner's to say.
+        delete effective.feature;
     }
     for (const rule of rules) {
         const value = params[rule.key];
@@ -129,6 +139,86 @@ export function keyUpdateOf(rule: IConfigKeyRule, params: IMigrationOperationPar
         return 'delete';
     }
     return 'write';
+}
+
+/**
+ * The shape of the value of `feature`: the whole hid of a feature. CounterSchema checks its inline
+ * key against the same pattern.
+ */
+export const FEATURE_HID = hidPattern(FEATURE_HID_PREFIX);
+
+/**
+ * What an update does with the key `feature`, for every writer alike. `delivery` is the mode the
+ * writer works in, it is not read from the params.
+ * - A dock skips the key. It does not look at the param.
+ * - A Feature hid is written: the document belongs to that feature.
+ * - Null or "" deletes the key: the document belongs to the core of its bundle.
+ * - A missing param leaves the key alone. Only an owner delivery deletes it then: the owner says
+ *   on every delivery what its document belongs to, and saying nothing means the core.
+ * - Any other value throws. It names no feature and clears nothing.
+ * A create reads the same answer: only `'write'` gives the new document the key.
+ */
+export function featureKeyUpdateOf(params: IMigrationOperationParams, delivery?: DeliveryMode): KeyUpdate {
+    if (delivery === 'dock') {
+        return 'skip';
+    }
+    // Read as any yml value: a migration file is not type-checked.
+    const value: unknown = params.feature;
+    if (value === undefined) {
+        return delivery === 'owner' ? 'delete' : 'skip';
+    }
+    if (value === null || value === '') {
+        return 'delete';
+    }
+    if (typeof value === 'string' && FEATURE_HID.test(value)) {
+        return 'write';
+    }
+    throw new Error(`feature ${shown(value)} is not the hid of a feature: it holds "Feature." and 24 lower-case hex digits, or null for a document of the core of its bundle`);
+}
+
+/**
+ * Whether the update of {@link featureKeyUpdateOf} would change the stored document, for the change
+ * detection of every writer. A value the update refuses counts as a change: then the ensure runs
+ * and its error says what is wrong. Never throws.
+ */
+export function featureKeyChanges(stored: Readonly<Record<string, unknown>>, params: IMigrationOperationParams, delivery?: DeliveryMode): boolean {
+    let update: KeyUpdate;
+    try {
+        update = featureKeyUpdateOf(params, delivery);
+    } catch {
+        return true;
+    }
+    if (update === 'skip') {
+        return false;
+    }
+    if (update === 'delete') {
+        // An empty `feature:` key typed by hand is a key too: the delete takes it out.
+        return stored.feature !== undefined;
+    }
+    return stored.feature !== params.feature;
+}
+
+/**
+ * The update of {@link featureKeyUpdateOf} applied to a stored document, in place: the key is
+ * written, deleted or left alone. A value the update refuses throws before the document changes.
+ */
+export function applyFeatureKey(data: Record<string, unknown>, params: IMigrationOperationParams, delivery?: DeliveryMode): void {
+    const update = featureKeyUpdateOf(params, delivery);
+    if (update === 'write') {
+        data.feature = params.feature;
+    } else if (update === 'delete') {
+        delete data.feature;
+    }
+}
+
+/**
+ * The feature a new document belongs to, by the answer of {@link featureKeyUpdateOf}: the sent hid,
+ * or undefined for a document of the core. A value the update refuses throws, so a create can ask
+ * before it writes anything.
+ */
+export function featureOfNew(params: IMigrationOperationParams, delivery?: DeliveryMode): string | undefined {
+    const { feature } = params;
+    return featureKeyUpdateOf(params, delivery) === 'write' && typeof feature === 'string' ? feature : undefined;
 }
 
 /** Whether a create writes the key (rules with a `createDefault` are written before, unconditionally). */

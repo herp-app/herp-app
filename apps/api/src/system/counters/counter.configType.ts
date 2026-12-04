@@ -4,7 +4,9 @@ import type { IConfigKeyRule } from "../configTypes/keyRules.js";
 /**
  * @file Counter as a registered configuration type: `ensureCounter` /
  * `removeCounter` write `<bundle>/counters/<name>.counter.yml`, a capture ships a bundle's counters
- * right after its workflows and an app may deliver one. Linkable, capture position and folder come
+ * right after its workflows and an app may deliver one. A counter of a feature is filed below the
+ * folder of that feature (`<bundle>/features/<feature name>/counters/`) when it is created. An
+ * update leaves a file where it lies. Linkable, capture position and folder come
  * from its herp-types CONFIG_TYPES row. Not resolvable (linkable false): a counter is addressed by
  * its name (`{{index(name)}}`, the counter admin api), never by its hid, and nothing reads one by
  * hid — a resolvable counter needs a lookup by hid and a consumer first. Never reloaded: CounterService

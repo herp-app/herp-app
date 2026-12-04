@@ -11,13 +11,17 @@ import ValidationError, { ValidationErrorType } from '../schemas/ValidationError
 import FieldWidgetTypeService from './FieldWidgetTypeService.js';
 import FieldMultiple from '../fields/fields/FieldMultiple.js';
 import FieldReferenceMultiple from '../fields/fields/FieldReferenceMultiple.js';
-import { typeOfHidOrType } from 'herp-types';
+import { FEATURE_KEY, typeOfHidOrType } from "herp-types";
 
 /**
  * @file The schema of a field widget config. It builds and checks a widget, its configuration and
  * that the widget type fits the field type of the field it is made for (for a multiple field its
  * items, also of a field the same delivery brings along). Its build passes the
  * validation options on, for example a build without defaults when a configuration is saved back.
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the widget belongs to, and a document of the core holds no such key. A load keeps the key, and
+ * an update never changes a stored value.
  */
 
 /**
@@ -33,6 +37,7 @@ export default class FieldWidgetSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));

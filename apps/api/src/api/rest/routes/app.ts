@@ -11,6 +11,7 @@ import { routeAppContainer } from './app/container.js';
 import { routeAppTasks } from './app/tasks.js';
 import { routeAppDocs } from './app/docs.js';
 import { routeAppManaged } from './app/managed.js';
+import { routeAppFeatures } from './app/features.js';
 
 /**
  * @file Entry of the REST routes of installable apps. The routes live in the folder `app/`:
@@ -18,6 +19,8 @@ import { routeAppManaged } from './app/managed.js';
  * - `settings.ts`: GET /api/apps/self/settings, GET and PUT /api/apps/:id/settings
  * - `registration.ts`: POST /api/apps/register
  * - `install.ts`: GET and POST /api/apps/install/:id, POST :id/uninstall, POST :id/reapply-configuration
+ * - `features.ts`: GET :id/features/review and POST :id/features (the later activation of features),
+ *   and the schema of a choice of features the install and update routes share
  * - `embeddedToken.ts`: POST /api/apps/:appName/embedded-token
  * - `update.ts`: GET /api/apps/updates, GET and POST :id/update, GET :id/update/review, POST :id/update/check
  * - `ingress.ts`: GET and PUT :id/ports, PUT :id/public-api
@@ -45,4 +48,5 @@ export function routeApps(fastify: FastifyInstance) {
     routeAppTasks(fastify);
     routeAppDocs(fastify);
     routeAppManaged(fastify);
+    routeAppFeatures(fastify);
 }

@@ -12,10 +12,15 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldBlock from "../fields/fields/FieldBlock.js";
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file The schema of a menu configuration. Its build passes the validation options on (e.g. a build
  * without defaults for a configuration's save-back).
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the menu belongs to, and a document of the core holds no such key. A load keeps the key, and an
+ * update never changes a stored value.
  */
 
 /**
@@ -32,6 +37,7 @@ export default class MenuSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
 

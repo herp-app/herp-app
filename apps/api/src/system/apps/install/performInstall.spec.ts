@@ -1425,8 +1425,16 @@ describe('installing an app', () => {
             await appService.init();
             await appService.getInstallInfo(app1._hid.toString());
 
-            await expect(appService.installApp(app1._hid.toString()))
-                .rejects.toThrow(/delivered twice/);
+            // The whole message, line for line: a package without features names no unit.
+            const invalidLabel = 'field "dup": "Label" is required for field [] in schema Field__string -- Wrong value: [object Object]';
+            await expect(appService.installApp(app1._hid.toString())).rejects.toMatchObject({
+                message: [
+                    'The app delivers 3 invalid configuration(s):',
+                    '- field "dup" is delivered twice (Field__string.dddddddddddddddddddddddd) — one of its files is a stray copy',
+                    `- ${invalidLabel}`,
+                    `- ${invalidLabel}`,
+                ].join('\n'),
+            });
         });
 
         // A name becomes part of the path its document is filed under, a bundle's its folder: a

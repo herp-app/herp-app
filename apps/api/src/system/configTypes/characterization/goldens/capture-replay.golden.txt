@@ -3,6 +3,7 @@
 # every writer). Results first, then every file written, verbatim between ~~~ fences.
 
 ensureBundle safety: ok
+ensureFeature tracking: ok
 ensureEntity parcel: ok
 ensureField width: ok
 ensureField note: ok
@@ -56,11 +57,12 @@ entity: Entity.6ae0c024052152df0f269552
 layouts:
   - Layout.6ae0c038786c29234a21aa59
 ~~~
-+ safety/entities/parcel.entity.yml
++ safety/features/tracking/entities/parcel.entity.yml
 ~~~
 _hid: Entity.6ae0c024052152df0f269552
 type: entity
 bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
 name: parcel
 label: Parcel
 fields:
@@ -68,6 +70,43 @@ fields:
   note: Field__string.6ae0c04b6e550a1eddb970cf
 description: A parcel
 disableVersion: false
+~~~
++ safety/features/tracking/fields/note.field.yml
+~~~
+_hid: Field__string.6ae0c04b6e550a1eddb970cf
+type: field
+fieldType: string
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: note
+label: Note
+optional: true
+~~~
++ safety/features/tracking/timelines/feed.timeline.yml
+~~~
+_hid: Timeline.6ae0c03022deadc225d9a689
+type: timeline
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: feed
+label: Feed
+pageSize: 20
+target: Entity.6ae0c024052152df0f269552
+sources:
+  versions: true
+~~~
++ safety/features/tracking/tracking.feature.yml
+~~~
+_hid: Feature.6b0c9dc4af1ef5ae44d841aa
+type: feature
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: tracking
+label: Tracking
+description: Tracks a parcel
+enabledByDefault: true
+requires:
+  - bundle: Bundle.6ae0c048262051115613f1cc
+    label: Parcels
 ~~~
 + safety/fieldWidgetTypes/priceInput.fieldWidgetType.yml
 ~~~
@@ -88,16 +127,6 @@ name: weight
 label: Weight
 widgetType: input
 forField: Field__number.6ae0c04b7a4eed4133b9a0d2
-~~~
-+ safety/fields/note.field.yml
-~~~
-_hid: Field__string.6ae0c04b6e550a1eddb970cf
-type: field
-fieldType: string
-bundle: Bundle.6ae0c02263af6111bc32e306
-name: note
-label: Note
-optional: true
 ~~~
 + safety/fields/width.field.yml
 ~~~
@@ -188,18 +217,9 @@ name: safety
 label: Safety net
 icon: shield
 color: '#3366ff'
-~~~
-+ safety/timelines/feed.timeline.yml
-~~~
-_hid: Timeline.6ae0c03022deadc225d9a689
-type: timeline
-bundle: Bundle.6ae0c02263af6111bc32e306
-name: feed
-label: Feed
-pageSize: 20
-target: Entity.6ae0c024052152df0f269552
-sources:
-  versions: true
+requires:
+  - bundle: Bundle.6ae0c048262051115613f1cc
+    label: Parcels
 ~~~
 + safety/translation.safety.de.yml
 ~~~

@@ -5,7 +5,7 @@
 # <Prefix>.<generated>.
 
 ## create: every key, delivered hid
-ensureBundle {"_hid":"Bundle.6ae0c048262051115613f1cc","name":"parcels","label":"Parcels","description":"Parcels and carriers","icon":"inventory_2","color":"#3366ff"}
+ensureBundle {"_hid":"Bundle.6ae0c048262051115613f1cc","name":"parcels","label":"Parcels","description":"Parcels and carriers","icon":"inventory_2","color":"#3366ff","requires":[{"bundle":"Bundle.6ae0c02263af6111bc32e306","label":"Safety net"},{"bundle":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}]}
 changeKind before: create · result: ok · changeKind after: unchanged
 + parcels/parcels.bundle.yml
 ~~~
@@ -16,6 +16,11 @@ label: Parcels
 description: Parcels and carriers
 icon: inventory_2
 color: '#3366ff'
+requires:
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    label: Safety net
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    feature: Feature.6b0c9dc4af1ef5ae44d841aa
 ~~~
 
 ## create: minimal — no hid, no label
@@ -39,12 +44,17 @@ _hid: Bundle.6ae0c048262051115613f1cc
 name: parcels
 color: null
 icon: inventory_2
+requires:
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    label: Safety net
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    feature: Feature.6b0c9dc4af1ef5ae44d841aa
 label: Shipments
 x-operator-note: a key no schema knows
 ~~~
 
 ## update: every key as on disk ("unchanged") — the file is rewritten all the same
-ensureBundle {"_hid":"Bundle.6ae0c048262051115613f1cc","name":"parcels","label":"Parcels","description":"Parcels and carriers","icon":"inventory_2","color":"#3366ff"}
+ensureBundle {"_hid":"Bundle.6ae0c048262051115613f1cc","name":"parcels","label":"Parcels","description":"Parcels and carriers","icon":"inventory_2","color":"#3366ff","requires":[{"bundle":"Bundle.6ae0c02263af6111bc32e306","label":"Safety net"},{"bundle":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}]}
 changeKind before: unchanged · result: ok · changeKind after: unchanged
 ~ parcels/parcels.bundle.yml
 ~~~
@@ -54,6 +64,11 @@ name: parcels
 color: '#3366ff'
 icon: inventory_2
 description: Parcels and carriers
+requires:
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    label: Safety net
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    feature: Feature.6b0c9dc4af1ef5ae44d841aa
 label: Parcels
 x-operator-note: a key no schema knows
 ~~~
@@ -98,6 +113,11 @@ description: >-
   before it folds the value
 
   and a third.
+requires:
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    label: Safety net
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    feature: Feature.6b0c9dc4af1ef5ae44d841aa
 label: Parcels
 x-operator-note: a key no schema knows
 ~~~
@@ -113,6 +133,11 @@ name: parcels
 color: '#3366ff'
 icon: inventory_2
 description: Parcels and carriers
+requires:
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    label: Safety net
+  - bundle: Bundle.6ae0c02263af6111bc32e306
+    feature: Feature.6b0c9dc4af1ef5ae44d841aa
 label: Parcels
 x-operator-note: a key no schema knows
 ~~~
@@ -129,6 +154,7 @@ label        ="parcels"  ="parcels"  ="parcels"  ="parcels"  W   W   W
 description  -           -           -           -           W   W   W
 icon         -           -           -           -           W   W   W
 color        -           -           -           -           W   W   W
+requires     -           -           -           -           -   -   -
 
 ### update: a stored document holding "old" under this key
 key          null  ""  0  false  []  {}  "v"
@@ -136,6 +162,7 @@ label        W     W   W  W      W   W   W
 description  -     -   W  W      W   W   W
 icon         W     W   W  W      W   W   W
 color        W     W   W  W      W   W   W
+requires     -     -   -  -      -   -   -
 
 ### changeKind: stored document without the key
 key          null  ""  0  false  []  {}  "v"
@@ -143,6 +170,7 @@ label        =     =   u  u      =   =   u
 description  =     =   u  u      =   =   u
 icon         =     =   u  u      =   =   u
 color        =     =   u  u      =   =   u
+requires     =     =   =  =      =   =   =
 
 ### changeKind: stored document holding "old" under the key
 key          null  ""  0  false  []  {}  "v"
@@ -150,3 +178,4 @@ label        u     u   u  u      u   u   u
 description  u     u   u  u      u   u   u
 icon         u     u   u  u      u   u   u
 color        u     u   u  u      u   u   u
+requires     u     u   u  u      u   u   u

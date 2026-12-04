@@ -9,13 +9,18 @@ import FieldReference from "../fields/fields/FieldReference.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import FieldString from "../fields/fields/FieldString.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import { FEATURE_KEY } from "herp-types";
 
 /**
- * @file The schema of an entity configuration (type, bundle, name, label, its fields, default menu
- * and display, reference label, search settings). Its build passes the validation options on: a
- * build without defaults for a configuration's save-back, and a configuration loaded from the files
- * stages the records it embeds (an inline field definition) in the Resolver cache (`primeResolver`,
- * see setConfiguration).
+ * @file The schema of an entity configuration (type, bundle, feature, name, label, its fields,
+ * default menu and display, reference label, search settings). Its build passes the validation
+ * options on: a build without defaults for a configuration's save-back, and a configuration loaded
+ * from the files stages the records it embeds (an inline field definition) in the Resolver cache
+ * (`primeResolver`, see setConfiguration).
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the entity belongs to, and a document of the core holds no such key. A load keeps the key, and
+ * an update never changes a stored value.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -34,6 +39,7 @@ export default class EntitySchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));

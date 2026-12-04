@@ -21,6 +21,7 @@ import { appConfigType } from '../apps/model/app.configType.js';
 import { bundleConfigType } from '../bundles/bundle.configType.js';
 import { entityConfigType } from '../entities/entity.configType.js';
 import { fieldConfigType } from '../fields/field.configType.js';
+import { featureConfigType } from '../features/feature.configType.js';
 
 /**
  * @file The configuration types registered at startup, one descriptor each, for every row of
@@ -29,7 +30,8 @@ import { fieldConfigType } from '../fields/field.configType.js';
  * LayoutService with the layouts), Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType,
  * FieldWidgetType, Workflow, Translation (written through hooks), List (hand-edited, no writer), App
  * (persisted by persistApp through the DAO, cached by the Resolver), Bundle and Entity (both written
- * through hooks), and Field (written through hooks, a prefix family without a schema of its own).
+ * through hooks), Field (written through hooks, a prefix family without a schema of its own), and
+ * Feature (an optional part of a bundle, written by the generic operations).
  * SchemaService, the Resolver, bundleToEnsureOperations (whose own steps emit bundle, entity and field), the
  * config events and the configuration reload (whose one step of its own rebuilds the content schemas,
  * a slot of no config type) answer config types from the registry alone, and so does
@@ -42,5 +44,5 @@ export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [
     timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType,
     layoutEmbeddedConfigType, dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType,
     layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType, workflowConfigType, translationConfigType, listConfigType,
-    appConfigType, bundleConfigType, entityConfigType, fieldConfigType,
+    appConfigType, bundleConfigType, entityConfigType, fieldConfigType, featureConfigType,
 ];
