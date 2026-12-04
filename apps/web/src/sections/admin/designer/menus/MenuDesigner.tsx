@@ -1,5 +1,4 @@
 import type { IMenu, IPersona, ISchema } from 'herp-types';
-import { Button } from "herp-ui";
 import { Box } from '@mui/material';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -41,6 +40,7 @@ import useMenuDesignerSave from './useMenuDesignerSave';
 import MenuDesignerSaveModal from './MenuDesignerSaveModal';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import { DesignerSaveButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
 
 /**
  * @file Menu designer: personas and their menu trees with drag-and-drop, edit sidebars and save.
@@ -295,9 +295,9 @@ function MenuDesignerUi({
             <SectionHeader
                 title="Menu Designer"
                 actions={
-                    <Button onClick={save} disabled={Object.keys(menuErrors).length > 0}>
-                        <T>Save</T>
-                    </Button>
+                    <DesignerToolbar>
+                        <DesignerSaveButton onClick={save} disabled={Object.keys(menuErrors).length > 0} />
+                    </DesignerToolbar>
                 }
             />
             <SectionContent>

@@ -1,10 +1,5 @@
 import type { IField, ILayout, IValues } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
-import { Box, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
-import T from '../../../../components/translation/Translation';
-import SaveIcon from '@mui/icons-material/Save';
-import TuneIcon from '@mui/icons-material/Tune';
-import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
+import { useT } from '../../../../components/translation/Translation';
 import { useCallback, useState } from 'react';
 import { queryClient } from '../../../../Initializer';
 import Section from '../../../../ui/section/Section';
@@ -14,6 +9,9 @@ import SidebarRight from '../../../../ui/SidebarRight';
 import { useChanges } from '../_shared/save/DesignerSave';
 import { useSelection } from '../_shared/SelectionContext';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
+import { DesignerSaveButton, DesignerToolButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
+import { DesignerPaletteTabs } from '../_shared/frame/DesignerPaletteTabs';
+import frame from '../_shared/frame/DesignerFrame.module.css';
 import DesignerSaveModal, { type SaveAction } from '../_shared/save/DesignerSaveModal';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { SaveResult } from '../_shared/save/references';
@@ -28,9 +26,7 @@ import {
     LayoutDesignerSettings,
     useLayoutDesignerEditable,
 } from '../_shared/layout/LayoutDesigner';
-import { DeleteDropZone } from '../layouts/LayoutDesignerBottomBar';
 import { useLayoutDesignerDispatch, useLayoutDesignerState } from '../layouts/LayoutDesignerContext';
-import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
 import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import FieldEdit from '../_shared/field/FieldEdit';
 import { FieldsPalette } from '../_shared/field/FieldsPalette';
@@ -39,8 +35,6 @@ import { PlacementSettings } from '../_shared/layout/PlacementSettings';
 import FormSettingsSidebar, { type FormMetadata } from './FormSettingsSidebar';
 import { FieldPresentationBoundary } from '../../../../components/fields/fieldPresentation';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
-import outer from "../../../../ui/spacing/outerSpacing.module.css";
-import DesignerPalettePanel from "../_shared/palette/DesignerPalettePanel";
 
 /**
  * @file Form Designer editor UI. Section header with title + actions (layout
@@ -91,11 +85,11 @@ export function FormDesignerEditor({
     onActionsChange: (next: string[]) => void;
     onActionLayoutChange: (next: string[]) => void;
 }) {
+    const t = useT();
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
     const layoutEditable = useLayoutDesignerEditable();
     const layoutDispatch = useLayoutDesignerDispatch();
-    const [tab, setTab] = useState<'fields' | 'layout'>('fields');
     const [layoutChooserOpen, setLayoutChooserOpen] = useState(false);
     const [saveModalOpen, setSaveModalOpen] = useState(false);
     const pendingChanges = useChanges();
@@ -191,40 +185,13 @@ export function FormDesignerEditor({
             <SectionHeader
                 title={formLabel || 'Form Designer'}
                 actions={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Tooltip title="Choose layout">
-                            <IconButton size="small" onClick={() => setLayoutChooserOpen(true)}>
-                                <ViewQuiltIcon fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
+                    <DesignerToolbar>
+                        <DesignerToolButton icon="view_quilt" label={t('Choose layout')} onClick={() => setLayoutChooserOpen(true)} />
                         <PageAreaPreviewToggle />
-                        <Tooltip title="Advanced mode">
-                            <IconButton
-                                size="small"
-                                onClick={() => layoutDispatch({ type: 'TOGGLE_ADVANCED' })}
-                                color={advancedMode ? 'primary' : 'default'}
-                            >
-                                <TuneIcon fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
+                        <DesignerToolButton icon="tune" label={t('Advanced mode')} active={advancedMode} onClick={() => layoutDispatch({ type: 'TOGGLE_ADVANCED' })} />
                         <DesignerHistoryButtons />
-                        {!hideSave && (
-                            <Button
-                                size="small"
-                                variant="contained"
-                                startIcon={<SaveIcon />}
-                                disabled={!hasChanges}
-                                onClick={() => setSaveModalOpen(true)} className={outer.ml1}
-                            >
-                                Save
-                                {hasChanges && (
-                                    <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
-                                        ({pendingChanges.length})
-                                    </Typography>
-                                )}
-                            </Button>
-                        )}
-                    </Box>
+                        {!hideSave && <DesignerSaveButton disabled={!hasChanges} count={pendingChanges.length} onClick={() => setSaveModalOpen(true)} />}
+                    </DesignerToolbar>
                 }
             />
             <SectionContent>
@@ -248,48 +215,23 @@ export function FormDesignerEditor({
                     />
                 )}
 
-                <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
-                    <DesignerPalettePanel id="form" defaultWidth={280}>
-                        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
-                            <Tab value="fields" label="Fields" />
-                            <Tab value="layout" label="Layout" />
-                        </Tabs>
-                        <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                            {tab === 'fields' && (
-                                <FieldsPalette fields={entityFields} bundle={bundle} embeddedItems={embeddedItems} />
-                            )}
-                            {tab === 'layout' && layoutEditable && (
-                                <Box sx={{ flexGrow: 1, overflow: 'auto' }}><LayoutPaletteItems /></Box>
-                            )}
-                            {tab === 'layout' && !layoutEditable && (
-                                <Box sx={{ p: 2, overflow: 'auto' }}>
-                                    <Typography variant="body2" color="text.secondary">
-                                        <T>Layout structure is locked while a template is selected.</T>
-                                        {' '}
-                                        <Link
-                                            component="button"
-                                            type="button"
-                                            underline="hover"
-                                            onClick={() => setLayoutChooserOpen(true)}
-                                            sx={{ verticalAlign: 'baseline', cursor: 'pointer' }}
-                                        >
-                                            <T>Click here to change layout</T>
-                                        </Link>
-                                    </Typography>
-                                </Box>
-                            )}
-                        </Box>
-                        <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
-                            <DeleteDropZone />
-                        </Box>
-                    </DesignerPalettePanel>
+                <div className={frame.body}>
+                    <DesignerPaletteTabs
+                        id="form"
+                        defaultWidth={280}
+                        firstTab={{ value: 'fields', label: 'Fields' }}
+                        layoutEditable={layoutEditable}
+                        onChooseLayout={() => setLayoutChooserOpen(true)}
+                    >
+                        <FieldsPalette fields={entityFields} bundle={bundle} embeddedItems={embeddedItems} />
+                    </DesignerPaletteTabs>
 
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <div className={frame.main}>
                         <SidebarRight
                             id="formDesignerSidebar"
                             open={true}
                             sidebar={
-                                <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
+                                <div className={frame.sidebarContent} onMouseDown={(e) => e.stopPropagation()}>
                                     {/*
                                       * Sidebar dispatch order:
                                       *   1. `field` / `embeddedLayout` placement selected → FieldEdit.
@@ -319,10 +261,10 @@ export function FormDesignerEditor({
                                                     onActionsChange={onActionsChange}
                                                     onActionLayoutChange={onActionLayoutChange}
                                                 />}
-                                </Box>
+                                </div>
                             }
                         >
-                            <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%' }}>
+                            <div className={frame.canvas}>
                                 {/* Host boundary with the form's own defaults, like Form at
                                     runtime; slots and placements re-provide on top. */}
                                 <FieldPresentationBoundary
@@ -330,10 +272,10 @@ export function FormDesignerEditor({
                                 >
                                     <LayoutDesignerCanvas />
                                 </FieldPresentationBoundary>
-                            </Box>
+                            </div>
                         </SidebarRight>
-                    </Box>
-                </Box>
+                    </div>
+                </div>
             </SectionContent>
         </Section>
     );
