@@ -7,7 +7,7 @@ import { Tab, Tabs } from "@mui/material";
 import { Box } from "@mui/system";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../../../translation/Translation";
-import { Modal } from "../../../../../app/modal/Modal";
+import { RecordWindow } from "../../../../../app/modal/RecordWindow";
 import { DataContextProvider } from "../../../../../app/dataContext/DataContext";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceBackwardsSelectionView from "./ReferenceBackwardsSelectionView";
@@ -16,7 +16,8 @@ import { styled } from '@mui/material/styles';
 /**
  * @file The modal of the backwards-reference list: tabs to select an existing record (applied with
  * the modal's Apply), create a new one or edit the chosen one, each offered only when its view or
- * form is configured; it opens on the tab the caller asks for.
+ * form is configured; it opens on the tab the caller asks for. On a page in a tab it docks as a column
+ * beside the page (`RecordWindow`, designer 2026-12-04); elsewhere it is centred.
  */
 
 type Props = {
@@ -96,7 +97,7 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
         submitRef.current?.saved();
     };
 
-    return <Modal
+    return <RecordWindow
         open={open ? open : false}
         label={title}
         size="xl"
@@ -154,5 +155,5 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
         </DataContextProvider>
     </TabContext>
   </Box>
-  </Modal>
+  </RecordWindow>
 }

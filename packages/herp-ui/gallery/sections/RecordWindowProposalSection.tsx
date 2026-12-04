@@ -567,7 +567,7 @@ const VERSIONS: ReadonlyArray<Version> = [
         ],
     },
     {
-        title: "E · docked column, order and record both editable (designer, 2026-12-04)",
+        title: "E · docked column, order and record both editable (chosen 2026-12-04; C on the phone, built)",
         createStyle: "dock",
         viewStyle: "dock",
         pros: [

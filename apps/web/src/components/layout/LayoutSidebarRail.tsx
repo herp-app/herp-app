@@ -22,6 +22,8 @@ import {
     sidebarRightWidthAtom,
 } from '../../app/AppContext';
 import ResizeHandle from '../../ui/resizeHandle/ResizeHandle';
+import { useElementWidth } from '../../utils/useElementWidth';
+import { useRecordDockOpen } from '../../app/modal/RecordWindow';
 import styles from './LayoutSidebarRail.module.css';
 
 /**
@@ -31,7 +33,8 @@ import styles from './LayoutSidebarRail.module.css';
  * display state and data context reach it — and only where a page host offers the place: the page
  * of a tab and the detail pane of a list + detail view (both sit in the tab panel; in a narrow pane
  * the rail is the strip and opens over it). Layouts nested in a page (embedded, referenced, a record
- * modal) have no rail.
+ * modal) have no rail. While a record column is open beside the page (`RecordWindow`) the rail is its
+ * strip and does not open.
  *
  * Body: the rail's sections as an accordion, one open at a time. A section is a slot; it shows the
  * placements the host mapped to its id (timeline, embedded app widget, fields, …) and is left out
@@ -73,26 +76,6 @@ export function maxSidebarRailWidth(tabWidth: number): number {
 export function clampSidebarRailWidth(width: number, tabWidth: number | undefined): number {
     const max = tabWidth ? maxSidebarRailWidth(tabWidth) : Number.POSITIVE_INFINITY;
     return Math.round(Math.max(MIN_WIDTH, Math.min(width, max)));
-}
-
-/** Tracks the width of `element` (the tab's page row). */
-function useElementWidth(element: HTMLElement | null): number | undefined {
-    const [width, setWidth] = useState<number | undefined>(undefined);
-    useEffect(() => {
-        if (!element) {
-            setWidth(undefined);
-            return undefined;
-        }
-        setWidth(element.getBoundingClientRect().width || undefined);
-        if (typeof ResizeObserver === 'undefined') return undefined;
-        const observer = new ResizeObserver((entries) => {
-            const next = entries[0]?.contentRect.width;
-            if (next) setWidth(next);
-        });
-        observer.observe(element);
-        return () => observer.disconnect();
-    }, [element]);
-    return width;
 }
 
 /** The timeline hids placed in the slot `slotId`, and whether the slot holds nothing else. */
@@ -151,7 +134,11 @@ export function SidebarRailFrame({ storageKey, target, sections, footer, stripOn
     const narrow = tabWidth !== undefined && tabWidth < NARROW_TAB_WIDTH;
     // In a narrow tab the rail is the strip until it is opened there (not remembered).
     const [narrowOpen, setNarrowOpen] = useState(false);
-    const collapsed = stripOnly || (narrow ? !narrowOpen : storedCollapsed);
+    // While a record column is open beside the page, the rail is its strip and does not open (the
+    // column needs the room); it comes back as the person left it once the column closes.
+    const dockOpen = useRecordDockOpen();
+    const stripOnlyNow = stripOnly || dockOpen;
+    const collapsed = stripOnlyNow || (narrow ? !narrowOpen : storedCollapsed);
     const width = clampSidebarRailWidth(storedWidth, tabWidth);
     const onCollapse = useCallback((next: boolean) => {
         if (narrow) setNarrowOpen(!next);
@@ -192,7 +179,7 @@ export function SidebarRailFrame({ storageKey, target, sections, footer, stripOn
                 openSection={openSection}
                 onOpenSectionChange={onOpenSectionChange}
                 collapsed={collapsed}
-                onCollapse={stripOnly ? undefined : onCollapse}
+                onCollapse={stripOnlyNow ? undefined : onCollapse}
                 collapseLabel={t('Collapse sidebar')}
                 expandLabel={t('Expand sidebar')}
                 footer={footer}

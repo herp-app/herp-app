@@ -7,6 +7,7 @@ import { resetUiStateAtom } from '../../app/AppContext';
 import Layout, { type ILayoutHostElement } from './Layout';
 import { clampSidebarRailWidth, maxSidebarRailWidth } from './LayoutSidebarRail';
 import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
+import { RecordDockProvider, RecordWindow } from '../../app/modal/RecordWindow';
 
 /**
  * @file Render specs of a layout's sidebar rail: it renders only when the layout's rail is enabled
@@ -189,6 +190,22 @@ describe('LayoutSidebarRail', () => {
         renderLayout(layoutOf(RAIL));
         expect(place.querySelector('aside')).toHaveAttribute('data-collapsed');
         act(() => { fireEvent.click(screen.getByLabelText('Expand sidebar')); });
+        expect(place.querySelector('aside')).not.toHaveAttribute('data-collapsed');
+    });
+
+    it('folds to its strip while a record column is open beside the page, and comes back after', () => {
+        const page = (open: boolean) => (
+            <RecordDockProvider>
+                <PageAreaTargetProvider value={{ sidebarRail: place }}>
+                    <Layout configuration={layoutOf(RAIL)} elements={ELEMENTS} host="form" />
+                </PageAreaTargetProvider>
+                <RecordWindow open={open} label="Customer" onClose={() => undefined}>form</RecordWindow>
+            </RecordDockProvider>
+        );
+        const { rerender } = render(page(true));
+        expect(place.querySelector('aside')).toHaveAttribute('data-collapsed');
+        expect(screen.queryByLabelText('Expand sidebar')).toBeNull();
+        rerender(page(false));
         expect(place.querySelector('aside')).not.toHaveAttribute('data-collapsed');
     });
 

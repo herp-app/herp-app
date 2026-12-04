@@ -17,14 +17,17 @@ import useDataContextResolver from '../../../../../app/dataContext/useDataContex
 import { describeUnresolved } from '../../../../../app/dataContext/unresolvedContext';
 import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../../FieldUtils';
+import { useRecordDock } from '../../../../../app/modal/RecordWindow';
+import { useInCentredModal } from '../../../../../app/modal/centredModalContext';
 
 /**
  * @file Reference input widget with a list window: the search field every reference uses
  * (FieldReferenceDefault — type to search, pick a suggestion), with icon buttons at its end that open
  * the window on the full list, on editing the chosen record or on creating a new one (designer,
  * 2026-11-25, proposal C; before, a box with up to three outlined buttons below). A configured display
- * of the chosen record shows below the field. A pick, from the suggestions or the window, fills the
- * configured sibling fields (`fillFields`).
+ * of the chosen record shows below the field. On a page in a tab the window docks as a column beside
+ * the page (designer 2026-12-04), and the field says so below itself while it is open. A pick, from
+ * the suggestions or the window, fills the configured sibling fields (`fillFields`).
  */
 
 export interface ReferenceOption {
@@ -53,6 +56,10 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     // Which configured action the modal opens on; undefined keeps it closed.
     // Set directly by the per-action buttons so the modal's chooser step is skipped.
     const [openAction, setOpenAction] = React.useState<"selectView" | "createForm" | "editForm" | undefined>(undefined);
+    // The window docks as a column beside the page (RecordWindow): the field then says so while it is open.
+    const recordDock = useRecordDock();
+    const inCentredModal = useInCentredModal();
+    const docked = recordDock !== null && !inCentredModal;
 
     // The action buttons name the referenced entity ("Select a Product from the
     // list"), not this field's label — resolve it from `reference.type`. Only
@@ -167,9 +174,19 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                     <IconButton size="small" onClick={() => openWindow("createForm")}><Icon name="add" size="md" /></IconButton>
                 </Tooltip>}
             </span>}
-            below={!referenceMissing && previewDisplay && fieldValue?.values
-                ? <div className={styles.preview}><DisplayLoader displayId={previewDisplay} values={fieldValue.values} /></div>
-                : undefined}
+            below={<>
+                {docked && openAction !== undefined && <div className={styles.docked}>
+                    <Icon name="vertical_split" size="sm" />
+                    {openAction === "createForm"
+                        ? t("Being created in the column on the right; saving fills this field.")
+                        : openAction === "editForm"
+                            ? t("Being edited in the column on the right.")
+                            : t("Choose in the column on the right.")}
+                </div>}
+                {!referenceMissing && previewDisplay && fieldValue?.values
+                    ? <div className={styles.preview}><DisplayLoader displayId={previewDisplay} values={fieldValue.values} /></div>
+                    : null}
+            </>}
         />
         <ReferenceSelectionModal
             open={openAction !== undefined}

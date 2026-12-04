@@ -1,6 +1,7 @@
 /**
  * @file Layout of the reference field with a list window: its window actions side by side at the
- * field's end, and the preview of the chosen record below the field in muted text, 4px under it.
+ * field's end, the note while its window is open in the page's record column, and the preview of the
+ * chosen record below the field in muted text, 4px under it.
  */
 .actions {
     display: inline-flex;
@@ -10,4 +11,16 @@
 .preview {
     margin-top: var(--herp-space-0-5);
     color: var(--herp-color-text-muted);
+}
+
+/* While the window is open in the record column: a caption line with the column icon, in the primary text colour. */
+.docked {
+    display: flex;
+    gap: var(--herp-space-0-5);
+    align-items: center;
+    margin-top: var(--herp-space-0-5);
+    color: var(--herp-color-primary-text);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
 }

@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
 import { Box } from "@mui/material";
 import Form from "../../components/forms/Form";
+import RecordDockColumn from "../../app/modal/RecordDockColumn";
+import { RecordDockProvider } from "../../app/modal/RecordWindow";
 import T from "../../components/translation/Translation";
 import { workflowTaskFormConfig } from "../../components/workflowTasks/workflowTaskForm";
 import useWorkflowTaskSubmit from "../../components/workflowTasks/useWorkflowTaskSubmit";
@@ -243,12 +245,18 @@ type ScreenFrameProps = {
     bottomInset?: number;
 };
 
-/** Full-height column inside the safe area; the bottom padding clears the shell's task bar. */
+/**
+ * Full-height column inside the safe area; the bottom padding clears the shell's task bar. A record
+ * window opened from the task's form (choose or create a referenced record) covers the screen as a
+ * page of its own with a back arrow (designer 2026-12-04: version C on the phone), not a centred window.
+ */
 function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFrameProps) {
     return (
+        <RecordDockProvider>
         <Box
             ref={containerRef}
             sx={{
+                position: "relative",
                 minHeight: "100dvh",
                 display: "flex",
                 flexDirection: "column",
@@ -260,6 +268,8 @@ function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFramePro
             }}
         >
             {children}
+            <RecordDockColumn overlay="screen" />
         </Box>
+        </RecordDockProvider>
     );
 }

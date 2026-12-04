@@ -11,14 +11,15 @@ import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceSelectionView from "./ReferenceSelectionView";
 import { styled } from '@mui/material/styles';
 import { DataContextProvider } from "../../../../../app/dataContext/DataContext";
-import { Modal } from "../../../../../app/modal/Modal";
+import { RecordWindow } from "../../../../../app/modal/RecordWindow";
 import EditIcon from '@mui/icons-material/Edit';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 
 /**
- * @file Modal of the view/form reference widget: set the reference by selecting from a view or by
- * creating or editing the referenced record in a form.
+ * @file Window of the view/form reference widget: set the reference by selecting from a view or by
+ * creating or editing the referenced record in a form. On a page in a tab it docks as a column beside
+ * the page (`RecordWindow`, designer 2026-12-04), so the page stays editable; elsewhere it is centred.
  */
 
 type Props = {
@@ -157,7 +158,7 @@ export default function ReferenceSelectionModal (props: Props) {
         close();
     }
 
-    return <Modal
+    return <RecordWindow
         open={open ? open : false}
         label={title}
         size="xl"
@@ -303,5 +304,5 @@ export default function ReferenceSelectionModal (props: Props) {
         </DataContextProvider>
     </TabContext>
   </Box>
-  </Modal>
+  </RecordWindow>
 }
