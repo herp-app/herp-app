@@ -3,7 +3,7 @@ import { contextHash } from "./contextHash.js";
 import { resolvePrice, type ResolutionContext } from "./resolve.js";
 import { applicableRules, applyRules, ruleConflicts } from "./rules.js";
 import { lookupTaxRate, taxDocument } from "./tax.js";
-import { chooseTable, effectiveTiers, selectTier } from "./tiers.js";
+import { chooseTable, deviationPercent, effectiveTiers, selectTier, tierOfDraft } from "./tiers.js";
 import { eur, type PriceRule, type PriceTier, type TableLevel, type TaxRate } from "./types.js";
 
 const tiers: Array<PriceTier> = [
@@ -63,9 +63,10 @@ describe("tiers", () => {
 
     it("an article shows its set tiers, else its calculated ones; the position's resolution keeps them apart", () => {
         const calculated = { tiers: [{ qty: 1, price: eur(9.5) }], provider: "calc", basis: { level: "variant" as const, ref: "calc-v", label: "K-1" } };
-        expect(effectiveTiers({ calculated })).toEqual(calculated.tiers);
-        expect(effectiveTiers({ tiers, calculated })).toBe(tiers);
-        expect(effectiveTiers({ tiers: [], calculated: { tiers: [] } })).toBeUndefined();
+        // The calculated price is a field of its own next to the price table.
+        expect(effectiveTiers({}, calculated)).toEqual(calculated.tiers);
+        expect(effectiveTiers({ tiers }, calculated)).toBe(tiers);
+        expect(effectiveTiers({ tiers: [] }, { tiers: [] })).toBeUndefined();
         expect(effectiveTiers(undefined)).toBeUndefined();
 
         // A table level counts with its set tiers only: the calculated part is a level of its own
@@ -318,5 +319,36 @@ describe("calculated source", () => {
         const result = resolvePrice(context({ levels }), { source: "variantTable", sourceRef: "v1" });
         expect(result.price?.source).toBe("variantTable");
         expect(result.price?.manual).toBe(true);
+    });
+});
+
+describe("deviation of the set tiers", () => {
+    it("measures the signed deviation of the set tiers from the calculated ones, the worst tier counting", () => {
+        const set = [{ qty: 10, price: eur(2.2) }, { qty: 50, price: eur(1.5) }, { qty: 500, price: eur(1) }];
+        const calculated = [{ qty: 10, price: eur(2) }, { qty: 50, price: eur(2) }];
+        // 10 → +10 %, 50 → -25 %: a loss beats a margin.
+        expect(deviationPercent(set, calculated)).toBe(-25);
+        // Only margins: the largest one.
+        expect(deviationPercent([{ qty: 10, price: eur(2.2) }, { qty: 50, price: eur(2.1) }], calculated)).toBe(10);
+        expect(deviationPercent([{ qty: 10, price: eur(2) }], calculated)).toBe(0);
+        expect(deviationPercent(set, [])).toBeUndefined();
+        expect(deviationPercent(set, [{ qty: 7, price: eur(1) }])).toBeUndefined();
+    });
+});
+
+describe("draft row of the tier editor", () => {
+    it("is a tier once quantity and price are valid, with a comma or a point as decimal sign", () => {
+        expect(tierOfDraft({ qty: "1", price: "9" })).toEqual({ qty: 1, price: eur(9) });
+        expect(tierOfDraft({ qty: "10", price: "4,50" })).toEqual({ qty: 10, price: eur(4.5) });
+        expect(tierOfDraft({ qty: " 5 ", price: "0.75" })).toEqual({ qty: 5, price: eur(0.75) });
+    });
+
+    it("is no tier while a value is missing or not a number", () => {
+        expect(tierOfDraft({ qty: "", price: "9" })).toBeUndefined();
+        expect(tierOfDraft({ qty: "1", price: "" })).toBeUndefined();
+        expect(tierOfDraft({ qty: "0", price: "9" })).toBeUndefined();
+        expect(tierOfDraft({ qty: "-2", price: "9" })).toBeUndefined();
+        expect(tierOfDraft({ qty: "1", price: "abc" })).toBeUndefined();
+        expect(tierOfDraft({ qty: "1", price: "-1" })).toBeUndefined();
     });
 });

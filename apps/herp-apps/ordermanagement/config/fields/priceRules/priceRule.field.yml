@@ -1,0 +1,135 @@
+_hid: Field__string.6aa547f17160a31f35409818
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleLabel
+label: Label
+description: Readable name, e.g. "Daimler +10 % administration".
+
+---
+_hid: Field__string.6aa547f19bf6b1d3c7824f13
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleDescription
+label: Description
+optional: true
+
+---
+_hid: Field__vocabulary.6aa547f195f03620427f7e8f
+type: field
+fieldType: vocabulary
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleCategory
+label: Category
+description: Customer rule, region, promotion, surcharge, discount, express …
+vocabulary: priceRuleCategories
+options:
+  allowExtend: true
+
+---
+_hid: Field__boolean.6aa547f227a4c0068381438c
+type: field
+fieldType: boolean
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleActive
+label: Active
+defaultValue: true
+optional: true
+
+---
+_hid: Field__number.6aa547f2538025fef8b07c4a
+type: field
+fieldType: number
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRulePriority
+label: Priority
+description: Order of stacking, lower runs first. Unique per category.
+defaultValue: 100
+
+---
+_hid: Field__boolean.6aa547f20008cf402fa9d36e
+type: field
+fieldType: boolean
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleStop
+label: Stop after this rule
+description: Ends the chain, e.g. an exclusive customer rule.
+optional: true
+
+---
+# Evaluated against the fully populated position: order.customer.*, variant.product.productType.*,
+# qty … Deep paths can be written by hand where the designer only offers first-level fields.
+_hid: Field__filter.6aa547f3048a09a2f5369978
+type: field
+fieldType: filter
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleFilter
+label: Applies when
+description: Filter over the order position (with order, customer, variant and product populated).
+filterSchema: Content__ordermanagement__orderPosition
+optional: true
+
+---
+_hid: Field__enumeration.6aa547f28491962cdcedca21
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleOperation
+label: Operation
+description: percent and amount adjust the current unit price, fixedPrice replaces it.
+defaultValue: percent
+items:
+  percent: Percent
+  amount: Amount
+  fixedPrice: Fixed price
+
+---
+_hid: Field__number.6aa547f2d31970d3d06d9129
+type: field
+fieldType: number
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleValue
+label: Value
+description: Percent (e.g. -10 for a 10 % discount) or an amount in EUR per unit.
+
+---
+_hid: Field__enumeration.6aa547f227fd025e076ead0e
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleMode
+label: Mode
+description: Automatic rules apply on their own, optional rules are offered in the price widget.
+defaultValue: automatic
+items:
+  automatic: Automatic
+  optional: Optional
+
+---
+_hid: Field__boolean.6aa547f3b105f384f38d0f56
+type: field
+fieldType: boolean
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleAllowPromotions
+label: Allow promotions
+description: "For customer rules: may promotion rules apply on top."
+optional: true
+
+---
+_hid: Field__dateOnly.6aa547f3cf354745c694b861
+type: field
+fieldType: dateOnly
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleValidFrom
+label: Valid from
+optional: true
+
+---
+_hid: Field__dateOnly.6aa547f35957f6bbd67ab4c5
+type: field
+fieldType: dateOnly
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleValidTo
+label: Valid to
+optional: true

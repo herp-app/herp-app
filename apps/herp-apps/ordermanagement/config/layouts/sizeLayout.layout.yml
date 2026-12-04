@@ -1,0 +1,44 @@
+_hid: Layout.69c4c1e7aae36f8d7d44ac54
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+name: sizeLayout
+label: Size Layout
+root:
+  id: root
+  layout: stack
+  gap: sm
+  elements:
+    - slot:
+        id: general
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6
+    - collapse:
+        id: collapse-1
+        props:
+          title: Bleeding
+          defaultOpen: false
+          region:
+            id: region-1
+            layout: stack
+            gap: sm
+            elements:
+              - slot:
+                  id: bleeding
+    - collapse:
+        id: collapse-2
+        props:
+          title: Advanced
+          defaultOpen: false
+          region:
+            id: region-2
+            layout: stack
+            gap: sm
+            elements:
+              - slot:
+                  id: advanced
+                  layout: grid
+                  columns:
+                    - span: 6
+                    - span: 6

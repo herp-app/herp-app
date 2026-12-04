@@ -1,0 +1,61 @@
+_hid: Form.6a9fed61e6ad42143fd3f01a
+type: form
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRateForm
+label: Tax Rate
+headerTitle: '{{context(formValues:/taxKey)}}'
+defaultLabelPlacement: left
+entity: Entity.6a9fed5fb2050feef8b8b03d
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98be
+        element:
+          field:
+            fieldReference: Field__reference.6a9fed60c9c7da7627734b67
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98bf
+        element:
+          field:
+            fieldReference: Field__enumeration.6a9fed6034a0da47a8f8093d
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98c0
+        element:
+          field:
+            fieldReference: Field__dateOnly.6a9fed606d0cf56fbc492e98
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98c1
+        element:
+          field:
+            fieldReference: Field__percentage.6a9fed609b0ea661f1353530
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98c2
+        element:
+          field:
+            fieldReference: Field__string.6a9fed60ba12661551d24f6b
+      - slotId: timeline
+        _hid: Item.6affe7273d2b0ae15e7479a7
+        element:
+          timeline:
+            timelineReference: Timeline.6affe72730a24c818a12b31e
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98c3
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98c4
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98c5
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98c6
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

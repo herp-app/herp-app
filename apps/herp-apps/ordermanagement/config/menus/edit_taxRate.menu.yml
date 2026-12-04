@@ -1,0 +1,13 @@
+_hid: Menu.6a9fed63452e995f4e04d41c
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: edit_taxRate
+label: Edit
+icon: edit
+parent: Menu.6a9fed61fd3ac44e15a620b4
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6a9fed63087af0bf067350a4
+  edit: Form.6a9fed61e6ad42143fd3f01a
+tabLabel: '{{context(formValues:/taxKey;defaultValue:Tax Rate)}}'
+weight: 3

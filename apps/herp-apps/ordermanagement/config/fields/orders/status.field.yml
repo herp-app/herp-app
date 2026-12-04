@@ -1,0 +1,30 @@
+_hid: Field__enumeration.617a99f0144cdae27909fd30
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderStatus
+type: field
+label: Status
+# Colours from the accent palette (designer, 2026-11-17): open work stands out, done steps back.
+items:
+  created:
+    label: Order created
+    color: primary
+  production:
+    label: In production
+    color: amber
+  inDelivery:
+    label: In Delivery
+    color: teal
+  delivered:
+    label: Delivered
+    color: green
+  invoice:
+    label: Invoice
+    color: secondary
+  done:
+    label: Done
+    color: grey
+  onHold:
+    label: On Hold
+    color: red
+defaultValue: created

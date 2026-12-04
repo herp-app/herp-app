@@ -1,0 +1,99 @@
+# The totals of an order: net, the tax per rate, gross. Written by the ordermanagement node
+# documentTotals through the totals workflow (on every position write) — never typed, and a
+# document template only prints them.
+---
+_hid: Field__measure.6aad0fd149bc8835f3aa7f1b
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: netTotal
+label: Net total
+description: Sum of the primary and optional positions.
+optional: true
+options:
+  # Computed, never typed: forms show it read-only.
+  disabled: true
+  dimension: currency
+  units:
+    - EUR
+
+---
+_hid: Field__measure.6aad0fd1e758e60e4502fbfe
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: grossTotal
+label: Gross total
+optional: true
+options:
+  # Computed, never typed: forms show it read-only.
+  disabled: true
+  dimension: currency
+  units:
+    - EUR
+
+---
+# The tax per rate, computed on that rate's net sum — how an invoice states it.
+_hid: Field__multiple.6aad0fd14c58f9b39de9e8bb
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxTotals
+label: Tax per rate
+optional: true
+options:
+  # Computed, never typed: forms show it read-only.
+  disabled: true
+items: Field__document.6aad0fd1f654649c3b1023a9
+defaultValue: []
+
+---
+_hid: Field__document.6aad0fd1f654649c3b1023a9
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxTotal
+label: Tax
+optional: false
+fields:
+  rate: Field__percentage.6aad0fd232d9e377fc24d868
+  net: Field__measure.6aad0fd21ae8d6c29c458e6a
+  tax: Field__measure.6aad0fd2e9e013c758dced65
+
+---
+_hid: Field__percentage.6aad0fd232d9e377fc24d868
+type: field
+fieldType: percentage
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxTotalRate
+label: Rate
+optional: false
+options:
+  min: 0
+  precision: 6
+
+---
+_hid: Field__measure.6aad0fd21ae8d6c29c458e6a
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxTotalNet
+label: Net
+optional: false
+options:
+  dimension: currency
+  units:
+    - EUR
+
+---
+_hid: Field__measure.6aad0fd2e9e013c758dced65
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxTotalTax
+label: Tax
+optional: false
+options:
+  dimension: currency
+  units:
+    - EUR

@@ -1,0 +1,52 @@
+_hid: Layout.69c12ac7fac5d8a0cfede2b9
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+name: bleedingLayout
+label: Bleeding Layout
+root:
+  id: root
+  layout: stack
+  gap: sm
+  elements:
+    - region:
+        id: region-4
+        layout: grid
+        columns:
+          - span: 3
+          - span: 6
+          - span: 3
+        gap: sm
+        elements:
+          - slot:
+              id: topLeft
+          - slot:
+              id: topCenter
+          - slot:
+              id: topRight
+    - region:
+        id: region-5
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6
+        gap: sm
+        elements:
+          - slot:
+              id: middleLeft
+          - slot:
+              id: middleRight
+    - region:
+        id: region-6
+        layout: grid
+        columns:
+          - span: 3
+          - span: 6
+          - span: 3
+        gap: sm
+        elements:
+          - slot:
+              id: bottomLeft
+          - slot:
+              id: bottomCenter
+          - slot:
+              id: bottomRight

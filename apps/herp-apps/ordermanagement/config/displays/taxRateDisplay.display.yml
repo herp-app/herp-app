@@ -1,0 +1,52 @@
+_hid: Display.6a9fed617ea58667a3bc31e4
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRateDisplay
+label: Tax Rate
+description: One row of the tax matrix
+headerTitle: >-
+  {{translate(eyJ0ZXh0IjoiVGF4IFJhdGUiLCJyZXBsYWNlciI6e319)}}:
+  {{context(contentValues:/taxKey;defaultValue:-)}}
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.6a9fed5fb2050feef8b8b03d
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bbe
+        element:
+          field:
+            fieldReference: Field__reference.6a9fed60c9c7da7627734b67
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bbf
+        element:
+          field:
+            fieldReference: Field__enumeration.6a9fed6034a0da47a8f8093d
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bc0
+        element:
+          field:
+            fieldReference: Field__dateOnly.6a9fed606d0cf56fbc492e98
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bc1
+        element:
+          field:
+            fieldReference: Field__percentage.6a9fed609b0ea661f1353530
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bc2
+        element:
+          field:
+            fieldReference: Field__string.6a9fed60ba12661551d24f6b
+      - slotId: timeline
+        _hid: Item.6affe727e8d1f49e94997e7b
+        element:
+          timeline:
+            timelineReference: Timeline.6affe72730a24c818a12b31e
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+actions:
+  - Menu.6a9fed63452e995f4e04d41c

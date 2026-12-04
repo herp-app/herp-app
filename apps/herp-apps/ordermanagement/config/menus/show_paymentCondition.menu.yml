@@ -1,0 +1,12 @@
+_hid: Menu.6a9fdd9f457a0c418f5d7986
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: show_paymentCondition
+label: Show
+icon: remove_red_eye
+parent: Menu.6579c14518db3c94179ab4d9
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/title;defaultValue:Payment Condition)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6a9fdda3a7ff39de73ba4b52
+  display: Display.6a9fdd9a01730332e5e6cfc2

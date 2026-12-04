@@ -1,0 +1,23 @@
+---
+_hid: Field__number.6a8c1de68a6bb1148c0f868b
+type: field
+fieldType: number
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionUnitPrice
+label: Unit price
+description: Price per unit. Written by the calculator once it runs a position's calculation; until then it can be set by hand.
+optional: true
+options:
+  suffix: €
+
+---
+_hid: Field__number.6a8c1de693db28f28eecdeab
+type: field
+fieldType: number
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionTotalPrice
+label: Total price
+description: Price for the whole position (unit price times quantity, plus position-level adjustments).
+optional: true
+options:
+  suffix: €

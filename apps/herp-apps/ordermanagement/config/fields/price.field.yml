@@ -1,0 +1,12 @@
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: price
+label: Price
+options:
+  dimension: currency
+  units:
+    - EUR
+  # per-piece prices of cheap articles need more than cents (0.0229 € per label, AvERP keeps 4 decimals)
+  precision: 4
+_hid: Field__measure.6124a7058788c5b5028d3b39

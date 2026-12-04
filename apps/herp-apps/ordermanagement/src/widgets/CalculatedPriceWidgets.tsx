@@ -1,20 +1,22 @@
-import { Button, Stack } from "@mui/material";
+import { Button, Stack } from "herp-ui";
 import { T, type DisplayWidgetProps, type InputWidgetProps } from "herp-widget";
 import type { CalculatedPrice } from "../pricing/types.js";
 import CalculatedPriceView from "./CalculatedPriceView.js";
+import styles from "./price.module.css";
 
 /**
- * The computed price of a position as it sits in the form: read-only (the price widget's
- * "Calculate" fills it, a workflow may too), with a way to drop it so the tables apply again.
- * The host frames it (label, description, card).
+ * @file The `calculatedPriceInput` and `calculatedPriceDisplay` widgets: the default widgets of
+ * the calculated price field. They show what another app computed. The input can only remove it,
+ * so the price tables apply again. An app that computes prices brings its own widgets for the field.
  */
+
 export function CalculatedPriceInput(props: InputWidgetProps<CalculatedPrice | null>) {
     const { value, onChange, path } = props;
     return (
-        <Stack spacing={1} sx={{ mt: 1 }}>
+        <Stack spacing={1} className={styles.root}>
             <CalculatedPriceView calculated={value} />
             {value?.tiers?.length ? (
-                <Button size="small" onClick={() => onChange(null, path)} sx={{ alignSelf: "flex-start" }}><T>Remove calculated price</T></Button>
+                <Button size="small" variant="text" className={styles.start} onClick={() => onChange(null, path)}><T>Remove calculated price</T></Button>
             ) : null}
         </Stack>
     );

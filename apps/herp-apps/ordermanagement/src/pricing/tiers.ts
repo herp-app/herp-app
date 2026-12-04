@@ -1,4 +1,10 @@
-import type { PriceCandidate, PriceTable, PriceTier, TableLevel } from "./types.js";
+import type { CalculatedPrice, Measure, PriceCandidate, PriceTable, PriceTier, TableLevel } from "./types.js";
+import { eur, round2 } from "./types.js";
+
+/**
+ * @file Tier helpers of the pricing model: which tier a quantity selects, which tiers an article
+ * shows, which price level wins and how far set tiers deviate from calculated ones.
+ */
 
 /**
  * The tier a quantity falls into: the largest tier quantity not above the requested quantity.
@@ -26,24 +32,20 @@ export function setTiers(table: PriceTable | undefined): Array<PriceTier> | unde
     return Array.isArray(table?.tiers) && table.tiers.length > 0 ? table.tiers : undefined;
 }
 
-/** The tiers a provider calculated for the article; undefined when there are none. */
-export function calculatedTiers(table: PriceTable | undefined): Array<PriceTier> | undefined {
-    const calculated = table?.calculated?.tiers;
-    return Array.isArray(calculated) && calculated.length > 0 ? calculated : undefined;
+/** The tiers of a calculated price; undefined when there are none. */
+export function calculatedTiers(calculated: CalculatedPrice | null | undefined): Array<PriceTier> | undefined {
+    const tiers = calculated?.tiers;
+    return Array.isArray(tiers) && tiers.length > 0 ? tiers : undefined;
 }
 
 /**
- * The tiers an article shows as its price: the set tiers; without any, the tiers a provider
- * calculated for it. An article whose set tiers are empty is priced by its calculation — the set
+ * The tiers an article shows as its price: the set tiers; without any, the tiers of its
+ * calculated price (the field next to the price table). An article whose set tiers are empty is priced by its calculation — the set
  * tiers are the place to deviate from it, not a precondition. (The position's resolution keeps
  * the two apart as separate sources, see `loadContext`.)
  */
-export function effectiveTiers(table: PriceTable | undefined): Array<PriceTier> | undefined {
-    return setTiers(table) ?? calculatedTiers(table);
-}
-
-export function hasTiers(table: PriceTable | undefined): boolean {
-    return effectiveTiers(table) !== undefined;
+export function effectiveTiers(table: PriceTable | undefined, calculated?: CalculatedPrice | null): Array<PriceTier> | undefined {
+    return setTiers(table) ?? calculatedTiers(calculated);
 }
 
 /**
@@ -77,4 +79,49 @@ export function chooseTable(levels: ReadonlyArray<TableLevel>, qty: number): { c
         candidates.push(candidate);
     }
     return { chosen, candidates };
+}
+
+/**
+ * The tier a typed row of the tier editor stands for: quantity above zero and a price of zero or
+ * more, with a comma or a point as decimal sign. Undefined while one of them is missing or no number.
+ */
+export function tierOfDraft(draft: { qty: string; price: string }): PriceTier | undefined {
+    const qtyText = draft.qty.trim();
+    const priceText = draft.price.trim().replace(",", ".");
+    if (!qtyText || !priceText) return undefined;
+    const qty = Number(qtyText);
+    const price = Number(priceText);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) return undefined;
+    return { qty, price: eur(price) };
+}
+
+function amountOf(price: Measure | number | undefined): number | undefined {
+    if (typeof price === "number") return price;
+    return typeof price?.amount === "number" ? price.amount : undefined;
+}
+
+/**
+ * How far the set tiers deviate from the calculated ones, signed and in percent: negative means
+ * the article is sold below its calculation (a loss), positive above it. Over the shared
+ * quantities the worst case counts: the most negative deviation when there is one, else the
+ * largest positive. Undefined when they share no quantity or one side is empty.
+ */
+export function deviationPercent(set: ReadonlyArray<PriceTier> | undefined, calculated: ReadonlyArray<PriceTier> | undefined): number | undefined {
+    if (!set?.length || !calculated?.length) return undefined;
+    let worst: number | undefined;
+    for (const tier of set) {
+        const match = calculated.find((entry) => entry.qty === tier.qty);
+        const setPrice = amountOf(tier.price);
+        const calcPrice = amountOf(match?.price);
+        if (setPrice === undefined || calcPrice === undefined || calcPrice === 0) continue;
+        const deviation = (setPrice - calcPrice) / calcPrice * 100;
+        worst = worst === undefined ? deviation : worseDeviation(worst, deviation);
+    }
+    return worst === undefined ? undefined : round2(worst);
+}
+
+/** The deviation that matters more: a loss beats a margin, a larger loss a smaller one, a larger margin a smaller one. */
+function worseDeviation(a: number, b: number): number {
+    if (a < 0 || b < 0) return Math.min(a, b);
+    return Math.max(a, b);
 }

@@ -1,0 +1,15 @@
+_hid: Timeline.6a324b3b5fe08a435dc56c6e
+type: timeline
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: timelineCustomer
+sources:
+  plugins:
+    - entity: Entity.617a9a5e05d465e2d7df2a38
+      parentReferenceField: customer
+      datetimeField: createdAt
+      display: Display.6a324e415fe08a435dc8188d
+      label: Order
+      icon: shopping_cart
+      filter: '{"_hid":"","fields":{"deliveryDate":{"$gt":"{{date(now-5y)}}"}}}'
+      collapsible: true
+      collapseVisibleBefore: 4

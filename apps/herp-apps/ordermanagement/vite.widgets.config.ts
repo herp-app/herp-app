@@ -1,8 +1,10 @@
 import { defineWidgetConfig } from "herp-widget/vite";
 
-// One bundle, two exports: `priceInput` and `priceDisplay` (see config/fieldWidgetTypes/).
-// Served by the app under /widgets (src/index.ts), reached by the web app through the core's
-// app proxy as /apps/ordermanagement-herp-app/ui/widgets/widgets.js.
+/**
+ * @file Widget bundle build of the ordermanagement app: one bundle with the price widgets (see
+ * config/fieldWidgetTypes/), served by the app under /widgets (src/index.ts) and reached by the
+ * web app through the core's app proxy as /apps/ordermanagement-herp-app/ui/widgets/widgets.js.
+ */
 export default defineWidgetConfig({
     entry: { widgets: "src/widgets/widgets.tsx" },
     outDir: "build/ui/widgets",

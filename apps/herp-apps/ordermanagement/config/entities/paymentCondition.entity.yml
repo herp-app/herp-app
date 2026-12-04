@@ -1,0 +1,17 @@
+_hid: Entity.6579bf92e8605fc8d4f6d151
+type: entity
+bundle: Bundle.6179165c20b32aa362bfba11
+name: paymentConditions
+label: Payment Condition
+description: Payment conditions that can be set on orders.
+defaultMenu: Menu.6a9fdd9f457a0c418f5d7986
+defaultDisplay: Display.6a9fdd9a01730332e5e6cfc2
+defaultReferenceLabel: '{{context(referencedContent:/title;defaultValue:-)}}'
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  title: Field__string.6579c01be8605fc8d4f6e303
+  description: Field__string.6579c023e8605fc8d4f6e8fa

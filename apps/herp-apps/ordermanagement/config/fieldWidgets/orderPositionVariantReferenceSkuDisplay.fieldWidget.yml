@@ -1,0 +1,12 @@
+_hid: FieldWidget.6a9fdda58017368346bd8951
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionVariantReferenceSkuDisplay
+label: Variant with SKUs
+forField: Field__reference.61794c0201d384b838f98f6b
+widgetType: FieldWidgetType.6283793bf9d3d7a91279cbd5
+configuration:
+  displayLabel: above
+  labelTemplate: >-
+    {{context(referencedContent:/sku;defaultValue:-)}} ·
+    {{context(referencedContent:/title;defaultValue:-)}}

@@ -1,0 +1,36 @@
+_hid: Display.6a300c4883f9e43ea8f6d287
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderSearchResult
+label: Order Search Result
+description: Compact search result row for orders
+entity: Entity.617a9a5e05d465e2d7df2a38
+layouts:
+  - layout: Layout.6a3014754d3a960faf1c9cf3
+    slots:
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9d95
+        element:
+          field:
+            fieldReference: Field__serial.617a9948526724e24a5fb998
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9d97
+        element:
+          field:
+            fieldReference: Field__string.65800b90a7496e627674b7fb
+        widget: FieldWidget.6aff1eea63129ee251777040
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9d98
+        element:
+          field:
+            fieldReference: Field__reference.6179183ebe691aa4d77f2a82
+      - slotId: right
+        _hid: Item.6aff1259b92193ca379c9d99
+        element:
+          field:
+            fieldReference: Field__enumeration.617a99f0144cdae27909fd30
+      - slotId: right
+        _hid: Item.6aff1259b92193ca379c9d9a
+        element:
+          field:
+            fieldReference: Field__dateOnly.617916fb9dd3f7a3cb4bc6a0

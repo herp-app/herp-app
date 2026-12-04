@@ -1,0 +1,101 @@
+_hid: Form.6aa547f33caf2659a5d80c57
+type: form
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleForm
+label: Price Rule
+headerTitle: '{{context(formValues:/label)}}'
+defaultLabelPlacement: left
+entity: Entity.6aa547f10b18ef5bb85ac74e
+layouts:
+  - layout: Layout.6affe72878e66bd1b97b9561
+    slots:
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c998d
+        element:
+          field:
+            fieldReference: Field__boolean.6aa547f227a4c0068381438c
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c998c
+        element:
+          field:
+            fieldReference: Field__vocabulary.6aa547f195f03620427f7e8f
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c998e
+        element:
+          field:
+            fieldReference: Field__number.6aa547f2538025fef8b07c4a
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9995
+        element:
+          field:
+            fieldReference: Field__dateOnly.6aa547f3cf354745c694b861
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9996
+        element:
+          field:
+            fieldReference: Field__dateOnly.6aa547f35957f6bbd67ab4c5
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c998a
+        element:
+          field:
+            fieldReference: Field__string.6aa547f17160a31f35409818
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c998b
+        element:
+          field:
+            fieldReference: Field__string.6aa547f19bf6b1d3c7824f13
+      - slotId: filter
+        _hid: Item.6aff1259b92193ca379c9990
+        element:
+          field:
+            fieldReference: Field__filter.6aa547f3048a09a2f5369978
+      - slotId: effect
+        _hid: Item.6aff1259b92193ca379c9991
+        element:
+          field:
+            fieldReference: Field__enumeration.6aa547f28491962cdcedca21
+      - slotId: effect
+        _hid: Item.6aff1259b92193ca379c9992
+        element:
+          field:
+            fieldReference: Field__number.6aa547f2d31970d3d06d9129
+      - slotId: effect
+        _hid: Item.6aff1259b92193ca379c9993
+        element:
+          field:
+            fieldReference: Field__enumeration.6aa547f227fd025e076ead0e
+      - slotId: behaviour
+        _hid: Item.6aff1259b92193ca379c998f
+        element:
+          field:
+            fieldReference: Field__boolean.6aa547f20008cf402fa9d36e
+      - slotId: behaviour
+        _hid: Item.6aff1259b92193ca379c9994
+        element:
+          field:
+            fieldReference: Field__boolean.6aa547f3b105f384f38d0f56
+      - slotId: timeline
+        _hid: Item.6affe72833fc3c55f0df9989
+        element:
+          timeline:
+            timelineReference: Timeline.6affe7289cce2f687b1fe019
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c9997
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c9998
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c9999
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c999a
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

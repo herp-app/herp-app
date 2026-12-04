@@ -1,0 +1,66 @@
+
+---
+_hid: View.6579b14d6f57841b0f7a3f65
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+name: deliveryConditionsListing
+label: Delivery Conditions
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6579b1e8d50b6a38c4586e4c
+      - sortable: true
+        field: Field__reference.6075957b7867c07d94d7c841
+      - sortable: true
+        field: Field__date.6075958f7f15687dd627c75e
+      - sortable: true
+        field: Field__reference.607599f7fab2fd835017bd59
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+    rowActions:
+      - Menu.6a9fdd9fa6f1ddf9151438c3
+      - Menu.6579b179261e60e43b4b3a52
+      - Menu.6579b18384ea532991e41156
+entity: Entity.65799b8acb81719d84e37d3d
+actions:
+  - Menu.6579b17298a9b27ef478c7d7
+
+---
+_hid: Menu.6579b17298a9b27ef478c7d7
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: add_delivery_condition
+label: Add
+icon: add
+parent: Menu.6579b12568f29c2dd6f32c3c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c107017019a454cd527ef1
+  link: Form.65799baccb81719d84e384d2
+
+---
+_hid: Menu.6579b179261e60e43b4b3a52
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: edit_delivery_condition
+label: Edit
+icon: edit
+parent: Menu.6579b12568f29c2dd6f32c3c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.69c107017019a454cd527f22
+  edit: Form.65799baccb81719d84e384d2
+
+---
+_hid: Menu.6579b18384ea532991e41156
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: delete_delivery_condition
+label: Delete
+icon: delete
+parent: Menu.6579b12568f29c2dd6f32c3c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.69c107017019a454cd527f53
+  delete: Entity.65799b8acb81719d84e37d3d

@@ -1,0 +1,12 @@
+_hid: Menu.6a9fed62c616fc97a61d44fa
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: add_taxRate
+label: Add
+icon: add
+parent: Menu.6a9fed61fd3ac44e15a620b4
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6a9fed6264b72e5ba1e4c25d
+  link: Form.6a9fed61e6ad42143fd3f01a
+weight: 1

@@ -1,7 +1,7 @@
 /**
- * The pricing model's data shapes as they are stored in herp (see the his configuration:
- * masterdata/fields/priceTable.field.yml, ordermanagement/fields/orderPositions/price.field.yml,
- * ordermanagement/entities/priceRule.entity.yml). Shared by the server and the widgets.
+ * @file The pricing model's data shapes as they are stored in herp (see the app configuration:
+ * config/fields/priceTable.field.yml, config/fields/orderPositions/price.field.yml,
+ * config/entities/priceRule.entity.yml). Shared by the server and the widgets.
  */
 
 export interface Measure {
@@ -27,27 +27,19 @@ export type PriceTableOrigin = "manual" | "product" | "calculated" | "imported";
  * article's unit, so the price is simply tier price × quantity.
  */
 export interface PriceTable {
-    /** The set tiers. Empty: the article is priced by `calculated` (see `effectiveTiers`). */
+    /** The set tiers. Empty: the article is priced by its calculated price (see `effectiveTiers`). */
     tiers?: Array<PriceTier>;
     /** `calculated` also means "linked": the set tiers follow the calculated ones on every run. */
     origin?: PriceTableOrigin;
     note?: string;
-    /**
-     * The provider source (`ref` of one of its available bases) the article is computed with —
-     * chosen in the editor; empty lets the provider pick. The article's counterpart of the pin a
-     * position's frozen price holds. Providers keep it on their own runs.
-     */
-    sourceRef?: string;
-    /** What a provider computed for this article, next to the set tiers. */
-    calculated?: CalculatedPrice;
-    /** Largest relative deviation between set and calculated tiers, in percent. */
+    /** Largest relative deviation between the set tiers and the article's calculated price, in percent. */
     deviationPercent?: number;
 }
 
 /**
- * Tiers a price provider computed for one article or position — the generic slot any provider
- * (the calculator app, for one) fills: at `priceTable.calculated` of an article and as
- * `calculatedPrice` of a position, where it is the most specific price source.
+ * Tiers another app computed for one article or position. It is the field `calculatedPrice` next
+ * to the price table of an article and at a position, where it is the most specific price source.
+ * This app only reads it: who fills it and how is the business of the app that does.
  */
 export interface CalculatedPrice {
     /** Per unit of the article, like the set tiers. */
@@ -61,6 +53,11 @@ export interface CalculatedPrice {
     inputHash?: string;
     /** What the provider computed from: the level it found its source on, the source record, a label. */
     basis?: CalculatedBasis;
+    /**
+     * At an article: the source the provider shall compute the article with, chosen by the user.
+     * Empty lets the provider pick. Providers keep it on their own runs.
+     */
+    sourceRef?: string;
 }
 
 /** What a provider computed from: the level it found its source on, the source record, a label. */
@@ -190,7 +187,7 @@ export interface InlinePosition {
     variant?: string;
     product?: string;
     qty?: number | Measure;
-    /** The provider's tiers as the form holds them (written by "Calculate" before the save). */
+    /** The calculated tiers as the form holds them (they may be newer than the saved record). */
     calculatedPrice?: CalculatedPrice | null;
 }
 

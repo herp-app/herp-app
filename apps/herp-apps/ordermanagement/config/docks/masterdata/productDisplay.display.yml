@@ -1,0 +1,12 @@
+_hid: Display.6a9fdd9649218ea6833df5f5
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: productDisplay
+layouts:
+  - layout: Layout.69bd3f331bfb9efbd13d903b
+    slots:
+      - slotId: slot-4
+        _hid: Item.6aff1259b92193ca379c9b4e
+        element:
+          field:
+            fieldReference: Field__document.6aa547f0f5da60ff48269719

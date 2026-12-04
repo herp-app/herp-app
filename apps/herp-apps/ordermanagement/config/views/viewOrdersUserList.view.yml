@@ -1,0 +1,31 @@
+_hid: View.6a32b2b1e4b62b81f6cb3dd1
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+name: viewOrdersUserList
+label: Users list of orders
+description: ' A list of latest orders a user touched or should have an eye on'
+entity: Entity.617a9a5e05d465e2d7df2a38
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__reference.6179183ebe691aa4d77f2a82
+      - sortable: true
+        field: Field__dateOnly.65800aefba6c865f42130ca6
+        widget: FieldWidget.6a3588eaa7e49800a40a42e2
+    rowActions:
+      - Menu.6a9fdd9ec5c9c0b2c73e3dee
+      - Menu.617a9b8b7bc5e0e3e6b7c6f6
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+      hideHeader: true
+      disableBulkOperations: true
+defaultFilter: >-
+  {"_hid":"","fields":{"createdBy":{"$eq":"{{context(currentUser:/currentUser;defaultValue:Could
+  not resolve currentUser:/currentUser )}}"}}}
+defaultSort: '{"shippingDate":-1}'
+defaultLimit: 5
+actions:
+  - Menu.69b037d1ab955946bc883c7d

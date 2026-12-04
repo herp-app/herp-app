@@ -1,0 +1,27 @@
+
+---
+_hid: Menu.6579b40a2f550734132fcd99
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderConditions
+label: Order Conditions
+tooltip: Delivery and Payment conditions for orders
+icon: alt_route
+parent: Menu.617927fb173a3eabb6550fb8
+action:
+  _hid: Field__block__fields.6579b435a372bfaebfe32ca3
+  link: View.6579b14d6f57841b0f7a3f65
+weight: 1
+
+---
+_hid: Menu.6579b12568f29c2dd6f32c3c
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: deliveryConditions
+label: Delivery Conditions
+tooltip: List all delivery conditions
+icon: local_shipping
+parent: Menu.6579b40a2f550734132fcd99
+action:
+  _hid: Field__block__fields.6579b27d5dfb84816ad48484
+  link: View.6579b14d6f57841b0f7a3f65

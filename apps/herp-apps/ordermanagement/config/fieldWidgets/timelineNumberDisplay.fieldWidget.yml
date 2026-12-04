@@ -1,0 +1,11 @@
+_hid: FieldWidget.6af5dd745da71eb150a57e26
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: timelineNumberDisplay
+label: Timeline Number
+# The record number at the start of a timeline entry, emphasised, without a label.
+widgetType: FieldWidgetType.62790ecc1c7322aba64fa72c
+configuration:
+  _hid: .6af5dd7491f6334e186d0747
+  displayLabel: disable
+  variant: subtitle2

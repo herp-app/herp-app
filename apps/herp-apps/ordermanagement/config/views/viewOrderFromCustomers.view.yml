@@ -1,0 +1,30 @@
+_hid: View.6a326f07228cd3e3ecd0a02b
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+name: viewOrderFromCustomers
+label: Order From Customers
+description: Shows all orders of a customer
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__multiple.65785b2e66c8edd964616347
+        widget: FieldWidget.6a35461538951293d4932f8f
+      - sortable: true
+        field: Field__enumeration.617a99f0144cdae27909fd30
+        widget: FieldWidget.6af5dd74e9436ab4c760a5f3
+      - sortable: true
+        field: Field__dateOnly.65800aefba6c865f42130ca6
+        widget: FieldWidget.6a3588eaa7e49800a40a42e2
+    rowActions:
+      - Menu.6a9fdd9ec5c9c0b2c73e3dee
+      - Menu.617a9b8b7bc5e0e3e6b7c6f6
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+      hideHeader: true
+      disableBulkOperations: true
+entity: Entity.617a9a5e05d465e2d7df2a38
+defaultSort: '{"shippingDate":-1}'
+defaultLimit: 10

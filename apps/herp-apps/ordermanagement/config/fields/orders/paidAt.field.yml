@@ -1,0 +1,8 @@
+_hid: Field__date.6aff8c7a382bdade52b48a6e
+type: field
+fieldType: date
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPaidAt
+label: Paid at
+description: When the order was paid. Empty while it is not paid. A shop or a payment service sets it, apps react to it.
+optional: true

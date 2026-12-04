@@ -1,0 +1,11 @@
+_hid: FieldWidget.6a4657fbe31ca6ab73eed279
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionsBackwardsReferenceContentDisplay
+label: Display Content
+forField: Field__referenceBackwards.65785b559b3d42cb58eb683e
+widgetType: FieldWidgetType.6a0000000000000000000083
+configuration:
+  _hid: .6a4657fbe31ca6ab73eed27b
+  displayLabel: disable
+  display: Display.6a9fdda5ce5bc7fb60109b2c

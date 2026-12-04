@@ -1,0 +1,96 @@
+_hid: Workflow.6ab135bce76e9390c59db986
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+name: workflowCustomerTaxScheme
+label: Derive customer tax scheme
+description: >-
+  Sets a customer's tax scheme whenever the customer is saved. The rule lives in
+  the ordermanagement node deriveTaxScheme (billing address country, customer
+  type, VAT id). Written only when the scheme differs, so the write this
+  workflow performs cannot start it again. Positions of a customer whose scheme
+  changed are re-resolved in bulk later.
+icon: public
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentHid;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/contentEvent
+    label: Customer saved
+    position:
+      x: -300
+      'y': 0
+    config:
+      bundle: masterdata
+      entity: customers
+      actions:
+        - create
+        - update
+  - id: load
+    nodeType: workflow/data/fetch
+    label: Load customer with billing address
+    position:
+      x: 0
+      'y': 0
+    config:
+      bundle: masterdata
+      entity: customers
+      populateLevel: 1
+    inputs:
+      id: '{{context(trigger:/contentHid;)}}'
+  - id: derive
+    nodeType: workflow/app/ordermanagement.herp.app/nodes/deriveTaxScheme
+    label: Derive scheme
+    position:
+      x: 300
+      'y': 0
+    inputs:
+      country: '{{context(nodes:/load/content/defaultBillingAddress/country;)}}'
+      type: '{{context(nodes:/load/content/type;)}}'
+      vatId: '{{context(nodes:/load/content/vatId;)}}'
+      current: '{{context(nodes:/load/content/taxScheme;)}}'
+  - id: changed
+    nodeType: workflow/logic/if
+    label: Scheme differs?
+    position:
+      x: 600
+      'y': 0
+    config:
+      conditions:
+        nodes.derive.changed:
+          $eq: true
+  - id: write
+    nodeType: workflow/data/update
+    label: Set tax scheme
+    position:
+      x: 900
+      'y': 0
+    config:
+      bundle: masterdata
+      entity: customers
+      skipVersion: true
+    inputs:
+      id: '{{context(trigger:/contentHid;)}}'
+      content:
+        taxScheme: '{{context(nodes:/derive/taxScheme;)}}'
+  - id: unchanged
+    nodeType: workflow/utility/end
+    label: Scheme unchanged
+    position:
+      x: 900
+      'y': 200
+    config:
+      status: success
+edges:
+  - from: trigger
+    to: load
+  - from: load
+    to: derive
+  - from: derive
+    to: changed
+  - from: changed
+    fromBranch: 'true'
+    to: write
+  - from: changed
+    fromBranch: 'false'
+    to: unchanged

@@ -2,25 +2,40 @@
 
 # Ordermanagement
 
-Resolves the price of an order position — price tables, price rules, tax matrix — and provides the
-price widgets. The most specific price table that has prices wins, not the cheapest one.
+Orders and their positions for herp, with price tables, price rules and the tax matrix.
+The app builds on the masterdata app: it uses its customers, products, variants and tax classes and
+adds its own fields to them. The most specific price table that has prices wins, not the cheapest one.
 
 ## What it does
 
+- **Configuration** (`config/`): the entities order, order position, price rule, payment and
+  delivery conditions and tax rate, with their fields, forms, displays, views, menus and timelines.
+  `config/docks/masterdata/` holds what the app adds to masterdata: the fields `priceTable` and
+  `calculatedPrice` at product and variant, `taxScheme` at the customer, and placements in their
+  forms and displays. Inquiries, complaints and customer article infos are not part of the app for
+  now.
 - **Workflow node `resolvePrice`** (`workflow/app/ordermanagement.herp.app/nodes/resolvePrice`):
-  loads the position with its four price table levels (product, variant, customer × product,
-  customer × variant), the active price rules and the tax rows of the article's class, and
-  answers the frozen `price` and `tax` documents plus the legacy unit/total numbers. It never
-  writes; the shipped workflows do.
-- **Workflows** (shipped in `config/workflows/`): *Resolve position price* runs on every
-  create/update of an order position and writes only when the context hash changed (variant,
-  quantity, customer, document date, rule state, manual choice) — which is also what stops the
-  write from triggering a second resolution. *Recalculate position price* is a menu action that
-  drops a manual choice.
-- **Widgets** (`src/widgets/`, built to `build/ui/widgets/widgets.js`): the input widget shows the
-  frozen price and, on request, the candidates, optional rules and a manual price; applying writes
-  into the form. The display widget shows the frozen price. Declared in `config/fieldWidgetTypes/`.
-- **Route** `POST /api/price/resolve` — the widget's dry run, same resolution as the node.
+  loads the position with its price levels (variant, product — and customer × variant, customer ×
+  product on an instance that has the entity `customerArticleInfo`), the active price rules and the tax rows of the article's class, and answers the frozen
+  `price` and `tax` documents plus the plain unit and total numbers. It never writes, the shipped
+  workflows do.
+- **Workflows** (`config/workflows/`): *Resolve position price* runs on every create and update of
+  a position and writes only when the context hash changed (variant, quantity, customer, document
+  date, rule state, manual choice). That also stops the write from starting a second resolution.
+  *Recalculate position price* is a menu action that drops a manual choice. The totals workflow
+  sums up an order, the tax scheme workflows derive the tax scheme of a customer.
+- **Widgets** (`src/widgets/`, built to `build/ui/widgets/widgets.js`, on herp-ui): the price input
+  shows the frozen price and, on request, the candidates, optional rules and a manual price. The
+  price table input edits the tiers of an article. Declared in `config/fieldWidgetTypes/`.
+- **Route** `POST /api/price/resolve`: the dry run of the price widget, same resolution as the node.
+
+## Calculated prices
+
+The app never computes a price from costs. The field `calculatedPrice` (at product, variant
+and at a position) is the place where another app stores tiers it computed.
+Ordermanagement reads it as one more price source: at a position it is the most specific one, at an
+article it ranks behind the set tiers of the same article. The default widgets of the field only
+show it. An app that computes prices brings its own widgets for the field and places them itself.
 
 ## Develop
 
@@ -31,16 +46,15 @@ pnpm --filter herp-app-ordermanagement dev             # runs against a local co
 pnpm --filter herp-app-ordermanagement test
 ```
 
-Then install the app under Apps in herp: its widget types, workflows and the recalculate menu are
-applied with the installation. The his configuration (fields `priceTable`, `price`, `tax`, the
-`priceRule` entity) must be in place first, and migration 0023 moves `fixedPrices` into
-`priceTable`.
+Then install the masterdata app and this app under Apps in herp. The configuration is applied
+with the installation.
 
 ## Layout
 
 ```
 manifest.yml       identity, version, permissions
-config/            widget types, workflows, the recalculate menu
+config/            the configuration of the ordermanagement bundle
+config/docks/      what the app adds to the bundles of other apps (masterdata)
 src/pricing/       the pure pricing logic (tiers, rules, tax, hash, resolve) + the context loader
 src/routes/        the dry-run route
 src/widgets/       the React widgets (herp-widget)

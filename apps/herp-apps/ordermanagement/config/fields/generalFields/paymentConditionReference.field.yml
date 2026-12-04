@@ -1,0 +1,11 @@
+
+---
+_hid: Field__reference.65800d99750cd11d107d0c94
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: paymentConditionReference
+label: Payment Condition
+reference:
+  type: Content__ordermanagement__paymentConditions
+

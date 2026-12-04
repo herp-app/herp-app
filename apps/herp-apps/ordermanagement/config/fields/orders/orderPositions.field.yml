@@ -1,0 +1,43 @@
+
+---
+_hid: Field__multiple.65785b2e66c8edd964616347
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionsBackwardsReferences
+label: Order Positions
+items: Field__referenceBackwards.65785b559b3d42cb58eb683e
+defaultInputWidget: FieldWidget.65785ba43d9bd35c0a05659b
+optional: true
+defaultDisplayWidget: FieldWidget.6a324ee75fe08a435dc82af8
+
+---
+_hid: Field__referenceBackwards.65785b559b3d42cb58eb683e
+type: field
+fieldType: referenceBackwards
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionsBackwardsReference
+label: Order Position
+reference:
+  type: Content__ordermanagement__orderPosition
+  field: Field__reference.65785866c06018c6e9511d40
+  fieldKey: order
+defaultDisplayWidget: FieldWidget.6a4657fbe31ca6ab73eed279
+
+---
+_hid: FieldWidget.65785ba43d9bd35c0a05659b
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionsBackwardsReferencesBackWidget
+label: Order Position
+forField: Field__multiple.65785b2e66c8edd964616347
+widgetType: FieldWidgetType.62bab7138aa7ae27d6c61e85
+configuration:
+  display: Display.6a9fdda5ce5bc7fb60109b2c
+  createForm: Form.65785f288b5bd9280e4464d5
+  # Each listed position opens the same form on the modal's edit tab.
+  editForm: Form.65785f288b5bd9280e4464d5
+  createDefaults: {}
+  # No label above the list; every position is a card of its own.
+  hideLabel: true
+  itemDesign: card

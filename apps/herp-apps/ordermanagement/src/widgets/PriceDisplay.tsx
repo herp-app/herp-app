@@ -1,8 +1,11 @@
 import type { DisplayWidgetProps } from "herp-widget";
 import type { PriceDocument } from "../pricing/types.js";
-import { PriceSummary } from "./PriceInput.js";
+import PriceSummary from "./PriceSummary.js";
 
-/** The frozen price of a position in a Display, a table cell or a timeline. */
+/**
+ * @file The `priceDisplay` widget: the frozen price of a position in a display, a table cell or
+ * a timeline.
+ */
 export default function PriceDisplay(props: DisplayWidgetProps<PriceDocument | null>) {
     return <PriceSummary price={props.value} />;
 }

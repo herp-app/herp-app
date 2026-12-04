@@ -1,0 +1,11 @@
+
+---
+_hid: Field__reference.65800d5c323afa2990b531c3
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: deliveryConditionReference
+label: Delivery Condition
+reference:
+  type: Content__ordermanagement__deliveryConditions
+

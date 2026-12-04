@@ -1,0 +1,17 @@
+_hid: Entity.65799b8acb81719d84e37d3d
+type: entity
+bundle: Bundle.6179165c20b32aa362bfba11
+name: deliveryConditions
+label: Delivery Conditions
+defaultMenu: Menu.6a9fdd9fa6f1ddf9151438c3
+defaultDisplay: Display.6a9fdd993c4783dfd9675ae6
+defaultReferenceLabel: '{{context(referencedContent:/title;defaultValue:-)}}'
+description: Different conditions for delivery to set to an order
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  description: Field__string.65799cc5cb81719d84e39699
+  title: Field__string.6579b1e8d50b6a38c4586e4c

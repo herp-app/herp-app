@@ -1,0 +1,8 @@
+_hid: Field__reference.65785866c06018c6e9511d40
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionOrderReference
+label: Order
+reference:
+  type: Content__ordermanagement__order
