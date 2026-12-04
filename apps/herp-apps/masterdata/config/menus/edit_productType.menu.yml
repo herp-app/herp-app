@@ -1,0 +1,13 @@
+_hid: Menu.6a86e7a30f1fc839ed6265da
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: edit_productType
+label: Edit
+icon: edit
+parent: Menu.6a86e7a31f6c1e57bc4c6334
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6a86e7a4355ba6b04c452227
+  edit: Form.6a86e7a3393112ce58911c72
+tabLabel: >-
+  {{context(formValues:/title;defaultValue:Product Type)}}

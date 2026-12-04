@@ -1,0 +1,13 @@
+_hid: Menu.6a324cb35fe08a435dc6c9c0
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: show_customer
+label: Show
+weight: 0
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6a324cb35fe08a435dc6c9c2
+  display: Display.636b74691606ffa469894d25
+icon: remove_red_eye
+parent: Menu.613b57f9778d792b9046b27e
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/name;defaultValue:Customer)}}'

@@ -1,0 +1,8 @@
+type: field
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: skuCustomer
+label: Customer SKU
+description: Stock-keeping-unit from the customer
+optional: true
+_hid: Field__string.6124a6668788c5b5028d39b3

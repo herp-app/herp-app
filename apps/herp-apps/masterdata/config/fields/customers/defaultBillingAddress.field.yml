@@ -1,0 +1,36 @@
+
+---
+_hid: Field__reference.627e4ce44dc1bc0d573e8d81
+fieldType: reference
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: defaultBillingAddress
+type: field
+label: Default Billing Address
+defaultInputWidget: FieldWidget.628356a0df46a07583ddd630
+defaultDisplayWidget: FieldWidget.628377ae7c5bcb26c52b37d4
+options:
+  prefix: 🧾
+reference:
+  type: Content__masterdata__addresses
+  filter: >-
+    {"fields": {"_hid": {"$in": "{{context(formValues:/addresses;error:Please
+    add an address first)}}"}}}
+
+---
+_hid: FieldWidget.628356a0df46a07583ddd630
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: addressReferenceSelect
+label: Address Reference Select
+widgetType: FieldWidgetType.627cb10a2f2a48156ea2b8ef
+configuration: {}
+
+---
+_hid: FieldWidget.628377ae7c5bcb26c52b37d4
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: addressReferenceDisplay
+label: Address Reference Display
+widgetType: FieldWidgetType.6283793bf9d3d7a91279cbd5
+configuration:
+  displayLabel: above

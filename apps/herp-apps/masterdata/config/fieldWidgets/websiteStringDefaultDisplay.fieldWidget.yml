@@ -1,0 +1,9 @@
+_hid: FieldWidget.6a324a205fe08a435dc54b8b
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: websiteStringDefaultDisplay
+label: String Default Display
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  _hid: .6a324a205fe08a435dc54b8d
+  displayLabel: aboveHide

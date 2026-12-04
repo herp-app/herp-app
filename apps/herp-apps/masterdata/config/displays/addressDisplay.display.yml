@@ -1,0 +1,67 @@
+_hid: Display.6a9fdd964f7fae0942299d1b
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: addressDisplay
+label: Address
+description: Address details and the customers using it
+headerTitle: >-
+  {{translate(eyJ0ZXh0IjoiQWRkcmVzcyIsInJlcGxhY2VyIjp7fX0\=)}}:
+  {{context(contentValues:/name;defaultValue:-)}}
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.627e48f602ec68672425f282
+layouts:
+  - layout: Layout.69bd3852ac3948c159bf72dd
+    slots:
+      - slotId: name
+        _hid: Item.6aff1259b92193ca379c9abb
+        element:
+          field:
+            fieldReference: Field__string.613b557054287329f4f40084
+      - slotId: name
+        _hid: Item.6aff1259b92193ca379c9abc
+        element:
+          field:
+            fieldReference: Field__string.6ab20b5919aece5e432a17b9
+      - slotId: address
+        _hid: Item.6aff1259b92193ca379c9abd
+        element:
+          field:
+            fieldReference: Field__string.613b557254287329f4f401cd
+      - slotId: address
+        _hid: Item.6aff1259b92193ca379c9abe
+        element:
+          field:
+            fieldReference: Field__string.613b552e9d8b7829a1395849
+      - slotId: address
+        _hid: Item.6aff1259b92193ca379c9abf
+        element:
+          field:
+            fieldReference: Field__string.613b55a9708e752a1e7aa06d
+      - slotId: address
+        _hid: Item.6aff1259b92193ca379c9ac0
+        element:
+          field:
+            fieldReference: Field__string.613b554ed0b77929cf4b4e20
+      - slotId: address
+        _hid: Item.6aff1259b92193ca379c9ac1
+        element:
+          field:
+            fieldReference: Field__enumeration.6a8d70b988ae3a513fa03f69
+      - slotId: timeline
+        _hid: Item.6affe72524002cf3c46189df
+        element:
+          timeline:
+            timelineReference: Timeline.6affe725d5299fb8cc208d08
+      - slotId: customers
+        _hid: Item.6aff1259b92193ca379c9ac2
+        element:
+          field:
+            fieldReference: Field__multiple.657c2e3fdb2e7ccdaef22781
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+actions:
+  - Menu.6a9fdd9f6abbfbf5e7ce3ad9

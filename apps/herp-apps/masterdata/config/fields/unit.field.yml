@@ -1,0 +1,9 @@
+type: field
+fieldType: enumeration
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articleUnit
+label: Unit
+optional: true
+options:
+  itemsSource: units
+_hid: Field__enumeration.6a8ff6ebd1d6d06bbe9f29ad

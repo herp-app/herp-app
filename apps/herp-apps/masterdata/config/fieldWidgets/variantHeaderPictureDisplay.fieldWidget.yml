@@ -1,0 +1,11 @@
+_hid: FieldWidget.6ae886543f93c59dcdc3134d
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: variantHeaderPictureDisplay
+label: Variant Header Picture
+# The picture beside the title of the variant page, without a label (like the chips and the lineage under the title).
+widgetType: FieldWidgetType.6b0000000000000000000202
+configuration:
+  _hid: .6ae8869c7cd1d3c11d3864ff
+  displayLabel: disable
+  size: s

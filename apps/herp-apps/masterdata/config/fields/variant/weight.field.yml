@@ -1,0 +1,13 @@
+type: field
+fieldType: measure
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: weight
+label: Article Weight
+optional: true
+options:
+  dimension: mass
+  units:
+    - g
+    - kg
+  normalizeTo: g
+_hid: Field__measure.6a8ff6ea72d60025a4c5a555

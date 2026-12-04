@@ -1,0 +1,41 @@
+_hid: Layout.6a3014754d3a960faf1c9cf3
+type: layout
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: searchResultLayout
+label: Search Result Layout
+root:
+  id: root
+  layout: stack
+  gap: none
+  elements:
+    - region:
+        id: region-top
+        layout: grid
+        columns:
+          - span: 12
+        elements:
+          - slot:
+              id: top
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 4
+          - span: 4
+          - span: 4
+        gap: sm
+        elements:
+          - slot:
+              id: left
+          - slot:
+              id: middle
+          - slot:
+              id: right
+    - region:
+        id: region-bottom
+        layout: grid
+        columns:
+          - span: 12
+        elements:
+          - slot:
+              id: bottom

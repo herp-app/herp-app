@@ -1,0 +1,19 @@
+_hid: View.6374c419a0073c9623ab2e90
+type: view
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: taxes
+label: Tax Classes
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6374c147090fd03351d26383
+      - sortable: false
+        field: Field__string.6a9fed5fa13173b35e6692ea
+    rowActions:
+      - Menu.6a9fdd9eac04148f61cd8890
+      - Menu.6374c479ede3e5b36cec23d3
+      - Menu.6374c56bd934d81c4ba6da36
+entity: Entity.6374c13aa6f7431dcf9bfd9e
+actions:
+  - Menu.6374c463673664b607856c00

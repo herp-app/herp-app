@@ -1,0 +1,30 @@
+_hid: View.6a9fdda48d95138379e0f6c5
+type: view
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: viewVariantsOfProduct
+label: Variants of Product
+description: Compact list of the variants of a product, filtered by contentId
+entity: Entity.6124a5058788c5b5028d3391
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__serial.6124a54b8788c5b5028d34a1
+      - sortable: true
+        field: Field__string.6124a6248788c5b5028d3931
+      - sortable: true
+        field: Field__enumeration.6a8ff6e9e363c5351be7906b
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+        widget: FieldWidget.6aff1eeb3944263ec5c64175
+    rowActions:
+      - Menu.6a9fdd9cf841b133b9285274
+      - Menu.613a1f33df9e98f5311ee5c2
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+      hideHeader: true
+      disableBulkOperations: true
+defaultSort: '{"updatedAt":-1}'
+defaultLimit: 10

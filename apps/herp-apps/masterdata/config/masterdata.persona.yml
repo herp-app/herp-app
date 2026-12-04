@@ -1,0 +1,10 @@
+
+---
+_hid: Persona.63963e1aac0fd723814e96a6
+type: persona
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: masterdata-management
+label: Manage Masterdata
+icon: storage
+color: grey
+primaryMenu: Menu.63963dd77ce643b374b27f6f

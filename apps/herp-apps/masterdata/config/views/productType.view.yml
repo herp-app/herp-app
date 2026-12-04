@@ -1,0 +1,21 @@
+_hid: View.6a86e7a3f61d43d471d7ee27
+type: view
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: productTypes
+label: Product Types
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6a86e6ea7f7c2e90c82921d8
+      - sortable: true
+        field: Field__string.6a8ffa655322d4846bbb3c20
+      - sortable: true
+        field: Field__string.6a86e6eac3ea49c4fa8ad8be
+    rowActions:
+      - Menu.6a9fdd9c5f2e2891f4d280e2
+      - Menu.6a86e7a30f1fc839ed6265da
+      - Menu.6a86e7a4de70011285a85b1d
+entity: Entity.6a86e6eaf16e0b520b0471a8
+actions:
+  - Menu.6a86e7a37c0aef657d417ea4

@@ -1,0 +1,20 @@
+_hid: Field__multiple.657c2e3fdb2e7ccdaef22781
+type: field
+fieldType: multiple
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: addressCustomerBackwardsReferences
+label: Customers
+items: Field__referenceBackwards.657ae104c395b5ba722ac695
+optional: true
+---
+_hid: Field__referenceBackwards.657ae104c395b5ba722ac695
+type: field
+fieldType: referenceBackwards
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: addressCustomerBackwardsReference
+label: Customer
+reference:
+  type: Content__masterdata__customers
+  field: Field__reference.613b2407a7c3fb2008e1c21c
+  fieldKey: addresses
+  multiple: true
