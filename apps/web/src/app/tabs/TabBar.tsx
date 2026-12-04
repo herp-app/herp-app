@@ -1,7 +1,7 @@
 import type { ITab } from "./ITab";
 import { getTabMenuHid } from "./ITab";
 import { useSetAtom } from "jotai";
-import { tabAtom, useTabsForPanel, useActiveTabForPanel } from "./TabContext";
+import { runWillNavigateHooks, tabAtom, useTabsForPanel, useActiveTabForPanel } from "./TabContext";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { Icon, IconButton } from "herp-ui";
@@ -15,7 +15,8 @@ import styles from "./TabBar.module.css";
  * draggable document tabs): 36px high, one tab per open page with its menu icon and label, the
  * active one on the paper surface with a bottom line in the primary colour while its panel has
  * focus, a close button (shown on hover and on the active tab), drag and drop by @dnd-kit with drop
- * markers, and a double click that maximises the panel.
+ * markers, and a double click that maximises the panel. Closing a tab first runs its will-navigate
+ * hooks, so unsaved work in it is asked for ("Save changes?", `UnsavedChangesProvider`).
  */
 
 type Props = {
@@ -116,7 +117,8 @@ export default function TabBar({ panelId, panelHasFocus }: Props) {
 
     const onTabClose = (e: React.MouseEvent, tabId: string) => {
         e.stopPropagation();
-        dispatch({ type: "TAB_CLOSE", tabId });
+        // Unsaved work in the tab (its page, its record column) is asked for first ("Save changes?").
+        runWillNavigateHooks(tabId, () => dispatch({ type: "TAB_CLOSE", tabId }));
     };
 
     const onTabActivate = (tabId: string) => {

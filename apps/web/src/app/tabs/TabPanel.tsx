@@ -13,6 +13,7 @@ import { getLabel } from "../../utils/helper";
 import type { ITab } from "./ITab";
 import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
 import { TabPanelRailProvider } from "../../ui/section/PageAreaTargetContext";
+import { UnsavedChangesProvider } from "../unsaved/UnsavedChanges";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
@@ -25,7 +26,8 @@ import { tabLabelText } from "./tabLabel";
  * not the record that a list and detail view shows beside its list. Inactive tabs
  * stay mounted but hidden, so their form state survives. The panel is also the
  * portal target of its sections. Each tab marks its content as tab-panel content,
- * so its page hosts give their rail page area a right sidebar.
+ * so its page hosts give their rail page area a right sidebar, and has its own
+ * "Save changes?" question for the unsaved forms in it (UnsavedChangesProvider).
  */
 
 type Props = {
@@ -219,6 +221,7 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
             <SectionPortalProvider container={isActive ? portalContainer : null}>
                 <TabPanelRailProvider>
                     <TabIdProvider tabId={tab.id}>
+                        <UnsavedChangesProvider>
                         <DataContextProvider
                             contextName={`tab-${tab.id}`}
                             parent
@@ -228,6 +231,7 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
                             <TabLabelResolver tab={tab} />
                             <Routing />
                         </DataContextProvider>
+                        </UnsavedChangesProvider>
                     </TabIdProvider>
                 </TabPanelRailProvider>
             </SectionPortalProvider>

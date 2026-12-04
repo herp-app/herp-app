@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { createPortal } from 'react-dom';
 import { Modal, type ModalProps } from './Modal';
 import { useInCentredModal } from './centredModalContext';
+import { DockEntryContext, type DockEntryInfo } from './dockEntryContext';
 
 /**
  * @file Record windows that dock beside their page (designer 2026-12-04, version E of the record
@@ -106,6 +107,9 @@ function DockedRecord({
         if (open) update({ id, label, applyLabel, showApply, showClose, actions });
     }, [open, id, label, applyLabel, showApply, showClose, actions, update]);
 
+    const depth = dock.entries.findIndex((e) => e.id === id);
+    const entryInfo = useMemo<DockEntryInfo>(() => ({ id, label, depth }), [id, label, depth]);
+
     if (!open || !container) return null;
-    return createPortal(children, container);
+    return createPortal(<DockEntryContext.Provider value={entryInfo}>{children}</DockEntryContext.Provider>, container);
 }

@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Icon, IconButton, Text, Tooltip } from 'herp-ui';
 import { useT } from '../../components/translation/Translation';
 import { useRecordDock, type RecordDock } from './RecordWindow';
+import { useUnsavedChanges } from '../unsaved/UnsavedChanges';
 import styles from './RecordDockColumn.module.css';
 
 /**
@@ -11,8 +12,9 @@ import styles from './RecordDockColumn.module.css';
  * the open records (a deeper record, e.g. a new address of a new customer, stacks on top), a back
  * arrow to the record below, the top record's primary action ("Create", "Update", "Apply") and a close
  * button for the whole column; below it one slot per record, only the top one shown, the others kept
- * mounted so they keep their state. Closing runs every record's guard top-down; a veto keeps the
- * column. In a narrow tab (`overlay`, the phone) the column covers the page and its back arrow leads
+ * mounted so they keep their state. Closing levels first asks the tab's "Save changes?" question for
+ * the unsaved forms in them (`UnsavedChangesProvider`), then runs every record's guard top-down; a
+ * Cancel or a veto keeps the column. In a narrow tab (`overlay`, the phone) the column covers the page and its back arrow leads
  * back to the page, as a tab of its own would (version C).
  */
 
@@ -25,24 +27,32 @@ type Props = {
 export default function RecordDockColumn({ overlay }: Props): ReactElement | null {
     const t = useT();
     const dock = useRecordDock();
+    const unsaved = useUnsavedChanges();
     const [busy, setBusy] = useState(false);
     const entriesRef = useRef(dock?.entries ?? []);
     entriesRef.current = dock?.entries ?? [];
 
-    /** Close every record above `targetIndex` (exclusive), asking each one's guard top-down first. */
+    /** Close every record above `targetIndex` (exclusive): ask for their unsaved forms, then each guard top-down. */
     const closeDownTo = useCallback(async (targetIndex: number) => {
         if (busy) return;
         setBusy(true);
         try {
-            const current = entriesRef.current;
-            for (let i = current.length - 1; i > targetIndex; i--) {
+            const staying = entriesRef.current.slice(0, targetIndex + 1).map((entry) => entry.id);
+            const closing = entriesRef.current.slice(targetIndex + 1).map((entry) => entry.id);
+            const outcome = unsaved
+                ? await unsaved.ask((record) => record.dockEntryId !== undefined && closing.includes(record.dockEntryId))
+                : 'none';
+            if (outcome === 'cancel') return;
+            // A saved record may have closed its window meanwhile: close what is still above.
+            const current = entriesRef.current.filter((entry) => !staying.includes(entry.id));
+            for (let i = current.length - 1; i >= 0; i--) {
                 if (await current[i]!.canClose() === false) return;
             }
-            for (let i = current.length - 1; i > targetIndex; i--) current[i]!.onClose();
+            for (let i = current.length - 1; i >= 0; i--) current[i]!.onClose();
         } finally {
             setBusy(false);
         }
-    }, [busy]);
+    }, [busy, unsaved]);
 
     if (!dock || dock.entries.length === 0) return null;
     const { entries } = dock;

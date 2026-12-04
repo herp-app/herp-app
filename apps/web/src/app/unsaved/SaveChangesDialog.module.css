@@ -1,0 +1,30 @@
+/**
+ * @file Styles of the "Save changes?" question: the list of unsaved records (tick, icon, title and
+ * detail on one line each; a deeper level of the record column indented under the one it was opened on).
+ */
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    margin: var(--herp-space-1-5) 0;
+    padding: 0;
+    list-style: none;
+}
+
+.item {
+    display: flex;
+    gap: var(--herp-space-1);
+    align-items: center;
+}
+
+.item[data-nested] {
+    padding-left: var(--herp-space-3);
+}
+
+.icon {
+    color: var(--herp-color-text-muted);
+}
+
+.detail {
+    margin-left: var(--herp-space-1);
+}

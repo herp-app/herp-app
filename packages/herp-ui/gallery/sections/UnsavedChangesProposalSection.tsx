@@ -144,7 +144,7 @@ export function UnsavedChangesProposalSection() {
                     </Tile>
                 </TileGrid>
             </TileGroup>
-            <TileGroup title="Proposal · one question, names what is unsaved, can save">
+            <TileGroup title="Proposal · one question, names what is unsaved, can save (chosen 2026-12-04, built)">
                 <TileGrid>
                     <Case name="Order changed, tab closed" trigger="Close tab “Order 4711”" items={[ORDER]} />
                     <Case name="New customer in the column, tab closed" trigger="Close tab “Order 4711”" items={[NEW_CUSTOMER]} />

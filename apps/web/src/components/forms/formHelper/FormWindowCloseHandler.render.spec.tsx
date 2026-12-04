@@ -7,6 +7,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider, createStore } from 'jotai';
 import { FormValidationModes } from 'herp-types';
 import FormWindowCloseHandler from './FormWindowCloseHandler';
+import { TabIdProvider, runWillNavigateHooks } from '../../../app/tabs/TabContext';
+import { UnsavedChangesProvider } from '../../../app/unsaved/UnsavedChanges';
 import { FormInstanceContext, fieldKey, fieldPathsAtom, fieldStateAtomFamily, formMetaAtom, presenceAtom } from '../formContext/atoms';
 
 /**
@@ -14,11 +16,14 @@ import { FormInstanceContext, fieldKey, fieldPathsAtom, fieldStateAtomFamily, fo
  * closing when the user is alone — also without any collaboration session (empty presence), the
  * case it used to miss — and when the user's own second connection is present; another person in
  * the session, no changes, or a guard that is not armed close at once. "Yes" closes the dialog and
- * then closes, "No" stays.
+ * then closes, "No" stays. Inside a tab the guard asks through the tab's "Save changes?" question
+ * instead: for leaving the tab and for its own close, which "Don't save" lets through.
  */
 
 vi.mock('../../translation/Translation', () => ({
     default: ({ children }: { children: string }) => <>{children}</>,
+    t: (input: string) => input,
+    useT: () => (input: string) => input,
 }));
 
 const FORM_ID = 'close-form';
@@ -46,7 +51,7 @@ function fieldState(dirty: boolean): IFormFieldState {
     };
 }
 
-function renderGuard({ armed = true, dirty = true, presence = [] as IFormState['presence'] } = {}) {
+function renderGuard({ armed = true, dirty = true, presence = [] as IFormState['presence'], inTab = false } = {}) {
     const store = createStore();
     const meta = {
         _hid: 'Form.6a1f00000000000000000011',
@@ -66,7 +71,9 @@ function renderGuard({ armed = true, dirty = true, presence = [] as IFormState['
     render(
         <Provider store={store}>
             <FormInstanceContext.Provider value={FORM_ID}>
-                <FormWindowCloseHandler ref={ref} armed={armed} />
+                {inTab
+                    ? <TabIdProvider tabId="tab-1"><UnsavedChangesProvider><FormWindowCloseHandler ref={ref} armed={armed} /></UnsavedChangesProvider></TabIdProvider>
+                    : <FormWindowCloseHandler ref={ref} armed={armed} />}
             </FormInstanceContext.Provider>
         </Provider>,
     );
@@ -132,5 +139,27 @@ describe('FormWindowCloseHandler', () => {
         fireEvent.click(screen.getByText('No'));
         await waitFor(() => expect(dialogShown()).toBe(false));
         expect(close).not.toHaveBeenCalled();
+    });
+});
+
+describe('FormWindowCloseHandler in a tab', () => {
+    it('asks through the tab\'s question, and "Don\'t save" closes', async () => {
+        const { close } = renderGuard({ inTab: true });
+        await waitFor(() => expect(screen.getByText('Save changes?')).toBeTruthy());
+        expect(dialogShown()).toBe(false);
+        expect(close).not.toHaveBeenCalled();
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: "Don't save" })); });
+        await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    });
+
+    it('lets the tab\'s question ask when the tab is left, Cancel stays', async () => {
+        renderGuard({ inTab: true });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); });
+        const next = vi.fn();
+        await act(async () => { runWillNavigateHooks('tab-1', next); });
+        expect(screen.getByText('Save changes?')).toBeTruthy();
+        expect(dialogShown()).toBe(false);
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); });
+        expect(next).not.toHaveBeenCalled();
     });
 });
