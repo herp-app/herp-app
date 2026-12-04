@@ -452,7 +452,7 @@ export interface IAppCoActivation {
 /**
  * The state of a feature of a package on this instance.
  * - `installed`: its feature yml lies in the configuration tree and is not marked deleted.
- * - `alreadyThere`: it is not installed, but an object it owns already lies on the instance (D18).
+ * - `alreadyThere`: it is not installed, but an object it owns already lies on the instance.
  *   The delivery adopts it.
  * - `off`: it is not installed. The operator can switch it on.
  * - `markedDeleted`: its feature yml lies in the tree marked deleted. It is never delivered.
@@ -494,7 +494,7 @@ export interface IAppInstallOptions {
     /**
      * The hids of the features to switch on. Left out, the features that are on by default are
      * switched on. An empty list chooses none. Either way the run still switches on the features
-     * whose objects are already there (D18), and what the chosen, installed or already-there units
+     * whose objects are already there, and what the chosen, installed or already-there units
      * require.
      */
     features?: Array<string>;
@@ -504,7 +504,7 @@ export interface IAppInstallOptions {
 export interface IAppUpdateOptions {
     /**
      * The hids of the features to switch on. Left out or empty, no feature is chosen. The update
-     * still switches on the features whose objects are already there (D18), and what the chosen,
+     * still switches on the features whose objects are already there, and what the chosen,
      * installed or already-there units require, including the needs the new version adds.
      */
     features?: Array<string>;
