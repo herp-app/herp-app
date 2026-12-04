@@ -6,9 +6,11 @@ import SharedDocumentInstance from "../../sharedDocument/SharedDocumentInstance.
 import { consoleError } from "../../utils/helper.js";
 
 /**
- * @file The live document of a run (install, update, uninstall, core update): the list of steps
- * with their state, the applied operations and a log. An open browser joins it over the socket
- * and watches the run. The flows write to it through `AppInstallDocumentService`.
+ * @file The live document of a run (install, update, uninstall, core update, later activation of
+ * features): the list of steps with their state, the applied operations and a log. An open browser
+ * joins it over the socket and watches the run. The flows write to it through
+ * `AppInstallDocumentService`. An install, update or activation that switches on features of other
+ * apps shows one step more for their part (`stepsOfRun`).
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -52,6 +54,35 @@ export const UPDATE_STEPS: ReadonlyArray<{ key: string; label: string }> = [
     { key: "swap", label: "Replacing the container" },
     { key: "nodeTypes", label: "Workflow node types" },
 ];
+
+/**
+ * The steps the later activation of features walks (configuration/activateFeatures.ts). It applies
+ * the configuration of the selection and nothing else: no migration, no user, no container and no
+ * node types. The labels are those of the install.
+ */
+export const ACTIVATION_STEPS: ReadonlyArray<{ key: string; label: string }> = [
+    { key: "validation", label: "Checking the delivered configuration" },
+    { key: "configuration", label: "Bundle configuration" },
+];
+
+/**
+ * The step of an install, update or activation that switches on features of other installed apps
+ * its units need (coActivation.ts). It comes right after the validation, so the other apps are
+ * done before the run writes anything of its own.
+ */
+const DEPENDENCIES_STEP: { key: string; label: string } = { key: "dependencies", label: "Features of other apps" };
+
+/**
+ * The steps of a run, with the dependencies step right after the validation when the run switches
+ * on features of other apps. A run that does not shows the steps as they are.
+ */
+export function stepsOfRun(steps: ReadonlyArray<{ key: string; label: string }>, switchesOnOtherApps: boolean): ReadonlyArray<{ key: string; label: string }> {
+    if (!switchesOnOtherApps) {
+        return steps;
+    }
+    const after = steps.findIndex((step) => step.key === "validation") + 1;
+    return [...steps.slice(0, after), DEPENDENCIES_STEP, ...steps.slice(after)];
+}
 
 /**
  * The steps the core's own update walks.

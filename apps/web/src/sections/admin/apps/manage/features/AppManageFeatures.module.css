@@ -1,0 +1,21 @@
+/**
+ * @file Styles of the Features tab on the page of an app. A row is the label of a feature with its
+ * state chip at the right, centred on the line of the label. The description and the lines below
+ * are indented under the label.
+ */
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    min-width: 0;
+}
+
+.chip {
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.lines {
+    padding-left: var(--herp-space-1-5);
+}

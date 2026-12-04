@@ -1,31 +1,37 @@
-import type { IApp, IAppInstallationResponse, IAppReviewData } from "herp-types";
-import { Alert, Button, CircularProgress, Text } from "herp-ui";
+import type { IApp, IAppInstallationResponse } from "herp-types";
+import { Alert, Button, Collapse, Icon, Stack, Text } from "herp-ui";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Box, Collapse, Stack } from "@mui/material";
-import InstallDesktopIcon from "@mui/icons-material/InstallDesktop";
 import Config from "../../../../Config";
-import useConfiguration from "../../../../utils/useConfiguration";
 import { queryClient } from "../../../../utils/queryClient";
 import { useT } from "../../../../components/translation/Translation";
 import AppInstallReview from "./AppInstallReview";
 import AppInstallProgress from "./AppInstallProgress";
 import CodeView from "../shared/AppCodeView";
+import AppRefusal from "../shared/AppRefusal";
+import { installBodyOf } from "../shared/appFeatures";
 import { appInstallReviewQueryKey } from "../shared/appQueries";
 import AppSidecarChoiceForm from "../shared/AppSidecarChoiceForm";
 import AppUserRoleGrantForm from "../shared/AppUserRoleGrantForm";
 import { optionalSidecars } from "../shared/appSidecars";
 import { messageOf } from "../shared/appErrors";
+import useAppReview from "../shared/useAppReview";
+import ReviewFeatures from "./review/ReviewFeatures";
 import WizardRunFailed from "./WizardRunFailed";
 import WizardShell from "./WizardShell";
 import { workflowNodesOf } from "./appWorkflowNodes";
+import ReviewChecking from "./review/ReviewChecking";
 
 /**
  * @file The install wizard of an app: intro, the choice of optional sidecars, review of what the app
- * delivers (with a checkbox for the permissions it asks for the default user role), and the run
- * itself. It tells its host when its dialog opens and closes, so the host can keep it mounted while
- * the dialog shows the result.
+ * delivers (with the choice of its features above it, and a checkbox for the permissions it asks for
+ * the default user role), and the run itself. It tells its host when its dialog opens and closes, so
+ * the host can keep it mounted while the dialog shows the result. Each change of the features asks
+ * the server for the review of that choice. The switches, the sidecar step and the checkbox come
+ * from the last good answer, so they stay while an answer loads or is refused, and Run waits for the
+ * answer of the current choice. While it waits, a line says what is being checked (ReviewChecking). A review the server refuses shows the server's reason, and Next
+ * asks it again, so an app that answers again or was fixed can be reviewed without a new dialog.
  */
 
 type WizardStep = "App" | "Sidecars" | "Review" | "Install";
@@ -70,14 +76,29 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
     const [showCredentials, setShowCredentials] = useState(false);
     /** The choice of optional sidecars, set when the operator leaves the sidecar step. */
     const [sidecarChoice, setSidecarChoice] = useState<Record<string, boolean>>();
+    /**
+     * The operator's choice of features: the hids of the switchable features that are on. Undefined
+     * until the first change, so the install POST then sends no features.
+     */
+    const [chosen, setChosen] = useState<Array<string>>();
+    /**
+     * Whether the operator left the intro in this dialog. From then on the review is read until the
+     * dialog closes, so Back to the intro keeps the switches, the choice and the last answer. The read
+     * keeps its key, so a refused review is asked again only when Next asks for it (`askAgain`).
+     */
+    const [reached, setReached] = useState(false);
+    if (step >= 1 && !reached) {
+        setReached(true);
+    }
     const sidecarFormRef = useRef<FormActionRef>(null);
     const userRoleGrantFormRef = useRef<FormActionRef>(null);
 
-    // The review is read once the operator reaches the review step. The server stores what this
-    // GET answered, and the install POST is checked against it.
-    const { data: installData, isFetching, isError } = useConfiguration<IAppReviewData>(
-        open && step >= 1 ? appInstallReviewQueryKey(appId)[0] : undefined,
-    );
+    // The review is read once the operator leaves the intro, once per choice of features. The server
+    // stores what this GET answered, and the install POST is checked against it. A refused choice
+    // comes back the same when asked again, so it is asked once, and the review step shows its reason.
+    const review = useAppReview(appInstallReviewQueryKey(appId)[0], chosen, { enabled: open && reached, quietStatuses: [400] });
+    /** The last good answer. It stays while the answer of a new choice loads or is refused. */
+    const shown = review.shown;
 
     // The review is cached by its path and never goes stale on its own. An uninstall clears the
     // stored review on the server. A cached review would skip the GET that stores it again, and
@@ -93,21 +114,35 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         }
     }, [open, forgetReview]);
 
-    // Only for an app herp runs: for any other app nothing would start the sidecars.
+    // Only for an app herp runs: for any other app nothing would start the sidecars. The list comes
+    // from the last good answer, so a refused choice of features never takes the sidecar step away.
     const choosable = useMemo(
-        () => (app.managed ? optionalSidecars(installData?.sidecars) : []),
-        [app.managed, installData?.sidecars],
+        () => (app.managed ? optionalSidecars(shown?.sidecars) : []),
+        [app.managed, shown?.sidecars],
     );
-    /** Whether the app asks for permissions for the default user role, so the review has the checkbox for them. */
-    const asksForUserRole = (installData?.userRolePermissions?.length ?? 0) > 0;
+    /**
+     * Whether the app asks for permissions for the default user role, so the review has the checkbox
+     * for them. From the last good answer, so the checkbox keeps its answer while a choice loads.
+     */
+    const asksForUserRole = (shown?.userRolePermissions?.length ?? 0) > 0;
     const steps = choosable.length ? STEPS_WITH_SIDECARS : STEPS;
     const current: WizardStep = steps[step] ?? "App";
     const goTo = (name: WizardStep) => setStep(Math.max(0, steps.indexOf(name)));
 
+    // Next towards the review: a review that failed is asked again, because the app may answer now.
+    // A read that is already on its way is not asked twice.
+    const { error: reviewError, loading: reviewLoading, askAgain } = review;
+    const askAgainIfFailed = useCallback(() => {
+        if (reviewError && !reviewLoading) {
+            askAgain();
+        }
+    }, [reviewError, reviewLoading, askAgain]);
+
     const chooseSidecars = useCallback((choice: Record<string, boolean>) => {
         setSidecarChoice(choice);
+        askAgainIfFailed();
         setStep(STEPS_WITH_SIDECARS.indexOf("Review"));
-    }, []);
+    }, [askAgainIfFailed]);
 
     const close = () => {
         const wasInstalled = installed !== undefined;
@@ -118,6 +153,8 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         setError(undefined);
         setShowCredentials(false);
         setSidecarChoice(undefined);
+        setChosen(undefined);
+        setReached(false);
         // The global app:state refresh already loads the app again during the install. The host
         // keeps this wizard mounted while it is open (onOpenChange), so the result stays visible.
         // onInstalled here is only the local refetch of the host when the dialog closes.
@@ -134,16 +171,14 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         setError(undefined);
         try {
             // A body only when there is a choice that differs from the default. An app without
-            // optional sidecars sends none of them, and the grant for the default user role is on
-            // unless the operator switched it off.
-            const sidecars = choosable.length && sidecarChoice ? { sidecars: sidecarChoice } : undefined;
-            const body = sidecars || !grantUserRole
-                ? { ...sidecars, ...(grantUserRole ? {} : { userRolePermissions: false }) }
-                : undefined;
+            // optional sidecars sends none of them, the grant for the default user role is on
+            // unless the operator switched it off, and the features are sent once the operator
+            // chose. Run is enabled only while the answer on screen belongs to that choice.
+            const body = installBodyOf({ sidecars: choosable.length ? sidecarChoice : undefined, grantUserRole, features: chosen });
             const response = await Axios.post<IAppInstallationResponse>(`${Config.backend_uri}/apps/install/${appId}`, body);
             setInstalled(response.data);
         } catch (e) {
-            setError(messageOf(e, "Installation failed"));
+            setError(messageOf(e, t("Installation failed")));
         } finally {
             setInstalling(false);
         }
@@ -153,7 +188,7 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
         <WizardShell
             buttonLabel={t("Install")}
             hideButton={autoOpen}
-            buttonIcon={<InstallDesktopIcon />}
+            buttonIcon={<Icon name="install_desktop" size="md" />}
             title={t("Install app")}
             open={open}
             onOpen={() => setOpen(true)}
@@ -166,9 +201,9 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                 <Stack spacing={2}>
                     <Text variant="h6">{app.label}</Text>
                     {app.description && <Text variant="body2" color="muted">{app.description}</Text>}
-                    <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-                        <Button variant="contained" onClick={() => setStep(1)}>{t("Next")}</Button>
-                    </Box>
+                    <Stack direction="row" justifyContent="flex-end">
+                        <Button variant="contained" onClick={() => { askAgainIfFailed(); setStep(1); }}>{t("Next")}</Button>
+                    </Stack>
                 </Stack>
             )}
 
@@ -192,31 +227,39 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
 
             {current === "Review" && (
                 <Stack spacing={2}>
-                    {isFetching && <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}><CircularProgress /></Box>}
-                    {!isFetching && isError && <Alert severity="warning">{t("Installation not possible due to server is not reachable.")}</Alert>}
-                    {!isFetching && installData && (
+                    {/* The switches come from the last good answer, so they stay while the answer of a
+                        new choice loads or is refused. */}
+                    <ReviewFeatures review={shown} chosen={chosen} onChoice={setChosen} />
+                    {review.loading && <ReviewChecking />}
+                    {/* The reason of the server: a refused choice or package, or an app that cannot be reached. */}
+                    {!review.loading && review.error && (
+                        <AppRefusal severity="warning" lead={t("Installation not possible.")} message={messageOf(review.error, "")} />
+                    )}
+                    {/* The review only when it belongs to the current choice. */}
+                    {review.current && shown && (
                         <AppInstallReview
-                            data={installData}
+                            data={shown}
                             nodes={workflowNodesOf(app)}
                             sidecarChoice={choosable.length ? sidecarChoice : undefined}
                             managed={Boolean(app.managed)}
                         />
                     )}
                     {/* The one choice of the review: whether every user gets what the app asks for the
-                        default user role. Its answer starts the installation. */}
-                    {!isFetching && asksForUserRole && (
+                        default user role. Its answer starts the installation. It stays mounted while
+                        answers load, so it keeps the operator's answer. */}
+                    {asksForUserRole && (
                         <AppUserRoleGrantForm grant actionRef={userRoleGrantFormRef} onChoice={execute} />
                     )}
-                    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
+                    <Stack direction="row" spacing={1} justifyContent="space-between">
                         <Button onClick={() => setStep(step - 1)}>{t("Back")}</Button>
                         <Button
                             variant="contained"
-                            disabled={!installData || isFetching}
+                            disabled={!review.current}
                             onClick={() => (asksForUserRole ? userRoleGrantFormRef.current?.saved() : execute())}
                         >
                             {t("Run installation")}
                         </Button>
-                    </Box>
+                    </Stack>
                 </Stack>
             )}
 
@@ -231,7 +274,7 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                     {!installing && installed && (
                         <>
                             <Alert severity="success">{t("App installed successfully.")}</Alert>
-                            <Box>
+                            <div>
                                 <Button size="small" onClick={() => setShowCredentials((value) => !value)}>
                                     {t("Show connection credentials")}
                                 </Button>
@@ -241,10 +284,10 @@ export default function AppInstallWizard({ appId, app, onInstalled, onOpenChange
                                     </Text>
                                     <CodeView>{JSON.stringify(installed, undefined, 4)}</CodeView>
                                 </Collapse>
-                            </Box>
-                            <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                            </div>
+                            <Stack direction="row" justifyContent="flex-end">
                                 <Button variant="contained" onClick={close}>{t("Done")}</Button>
-                            </Box>
+                            </Stack>
                         </>
                     )}
                 </Stack>

@@ -25,6 +25,7 @@ import FieldService from '../../fields/FieldService.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import FieldWidgetService from '../../fieldWidgets/FieldWidgetService.js';
 import BundleService from '../../bundles/BundleService.js';
+import FeatureService from '../../features/FeatureService.js';
 import EntityService from '../../entities/EntityService.js';
 import MenuService from '../../menu/MenuService.js';
 import PersonaService from '../../personas/PersonaService.js';
@@ -75,6 +76,11 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * runtime at its own place, and the capture's first step still emits it. So does the built-in
  * Entity, and the capture's own steps still emit it, its `fields` map as docks. So does the built-in
  * Field, first of them all, and the capture's own steps still emit its documents and their docks.
+ * The built-in Feature reloads through its runtime right after the bundles, and a capture ships a
+ * bundle's features right after the bundle, ahead of its entities and fields. The bundle and the
+ * feature of the fixture each hold a `requires` list. The capture ships it and the replay writes it
+ * into their yml. The entity, one field and one document of the fixture belong to the feature. The
+ * capture ships their `feature` key, and the replay files them below the folder of the feature.
  */
 
 const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
@@ -87,6 +93,7 @@ const RELOAD_ORDER: Array<[string, string, () => Reloadable]> = [
     ['widget types', 'FieldWidgetTypeService', () => FieldWidgetTypeService.getInstance()],
     ['field widgets', 'FieldWidgetService', () => FieldWidgetService.getInstance()],
     ['bundles', 'BundleService', () => BundleService.getInstance()],
+    ['features', 'FeatureService', () => FeatureService.getInstance()],
     ['entities', 'EntityService', () => EntityService.getInstance()],
     ['menus', 'MenuService', () => MenuService.getInstance()],
     ['personas', 'PersonaService', () => PersonaService.getInstance()],
@@ -112,7 +119,7 @@ const RELOAD_ORDER: Array<[string, string, () => Reloadable]> = [
 const BOOTSTRAP_ORDER: Array<string> = [
     'SystemConfigurationService.init', 'MigrationService.init', 'ConfigurationService.loadConfigurations',
     'ListService.init', 'FieldService.init', 'FieldWidgetTypeService.init', 'FieldWidgetService.init', 'BundleService.init',
-    'EntityService.init', 'MenuService.init', 'PersonaService.init', 'ContentService.init', 'TimelineConfigService.init',
+    'FeatureService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init', 'ContentService.init', 'TimelineConfigService.init',
     'WorkflowConfigService.init', 'AppService.init', 'TranslationService.init', 'FormService.init', 'DisplayService.init',
     'DashboardService.init', 'AssetTypeService.init', 'LayoutService.init', 'ViewService.init',
 ];
@@ -128,7 +135,7 @@ const BOOTSTRAP_ORDER: Array<string> = [
 const BOOT_SEQUENCE: Array<string> = [
     'MongoAdapter.init', 'CounterService.init', 'SecretService.init', 'SystemConfigurationService.init', 'MigrationService.init', 'CoreIdentityService.init',
     'ConfigurationService.loadConfigurations', 'ListService.init', 'FieldService.init', 'FieldWidgetTypeService.init',
-    'FieldWidgetService.init', 'BundleService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init',
+    'FieldWidgetService.init', 'BundleService.init', 'FeatureService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init',
     'ContentService.init', 'VersionSnapshotService.init', 'VersionService.init', 'CronService.init', 'NotificationService.init',
     'TimelineConfigService.init', 'WorkflowConfigService.init', 'NodeTypeService.init', 'JobStore.init', 'TriggerStateStore.init',
     'WorkflowTriggerService.init', 'WorkflowRetentionService.init', 'WorkflowTaskService.init', 'AppService.init',
@@ -153,15 +160,19 @@ const LAYOUT = fixtureHid('Layout', 'layoutDoc');
 const VIEW = fixtureHid('View', 'viewDoc');
 const MENU = fixtureHid('Menu', 'menuDoc');
 const PREFILL = [{ field: 'customer', source: '{{contentId}}' }];
+const FEATURE = fixtureHid('Feature', 'feature');
+const SECOND_BUNDLE = fixtureHid('Bundle', 'secondBundle');
 
 function bundleConfigs(): Array<IValues> {
     return [
-        { _hid: B, type: 'bundle', name: FIXTURE_BUNDLE, label: 'Safety net', icon: 'shield', color: '#3366ff' },
-        { _hid: ENTITY, type: 'entity', bundle: B, name: 'parcel', label: 'Parcel', description: 'A parcel', disableVersion: false, fields: { width: WIDTH, note: NOTE } },
+        // The core of the bundle needs another bundle: the capture ships the list with the bundle.
+        { _hid: B, type: 'bundle', name: FIXTURE_BUNDLE, label: 'Safety net', icon: 'shield', color: '#3366ff', requires: [{ bundle: SECOND_BUNDLE, label: 'Parcels' }] },
+        // The entity, the note field and the timeline belong to the feature of the bundle.
+        { _hid: ENTITY, type: 'entity', bundle: B, feature: FEATURE, name: 'parcel', label: 'Parcel', description: 'A parcel', disableVersion: false, fields: { width: WIDTH, note: NOTE } },
         { _hid: WIDTH, type: 'field', bundle: B, name: 'width', fieldType: 'number', label: 'Width', defaultValue: 0, options: { min: 0 } },
-        { _hid: NOTE, type: 'field', bundle: B, name: 'note', fieldType: 'string', label: 'Note', optional: true },
+        { _hid: NOTE, type: 'field', bundle: B, feature: FEATURE, name: 'note', fieldType: 'string', label: 'Note', optional: true },
         { _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: B, name: 'notify', label: 'Notify', nodes: [{ id: 'start', type: 'contentEvent' }], edges: [] },
-        { _hid: fixtureHid('Timeline', 'timeline'), type: 'timeline', bundle: B, name: 'feed', label: 'Feed', target: ENTITY, sources: { versions: true }, pageSize: 20 },
+        { _hid: fixtureHid('Timeline', 'timeline'), type: 'timeline', bundle: B, feature: FEATURE, name: 'feed', label: 'Feed', target: ENTITY, sources: { versions: true }, pageSize: 20 },
         { _hid: fixtureHid('AssetType', 'assetType'), type: 'assetType', bundle: B, name: 'notes', label: 'Notes', allowed: { extensions: ['pdf'] } },
         { _hid: fixtureHid('FieldWidget', 'fieldWidget'), type: 'fieldWidget', bundle: B, name: 'weight', label: 'Weight', widgetType: 'input', forField: WIDTH },
         { _hid: fixtureHid('Persona', 'persona'), type: 'persona', bundle: B, name: 'shipper', label: 'Shipper', primaryMenu: MENU, description: 'Ships' },
@@ -176,12 +187,17 @@ function bundleConfigs(): Array<IValues> {
         { _hid: LAYOUT, type: 'layout', bundle: B, name: 'parcelLayout', label: 'Parcel layout', root: { direction: 'row', elements: [] }, template: true },
         { _hid: fixtureHid('FieldWidgetType', 'fieldWidgetType'), type: 'fieldWidgetType', bundle: B, name: 'priceInput', label: 'Price', widgetType: 'input', forFieldsOf: 'Field__document' },
         { _hid: fixtureHid('Translation', 'translationDe'), type: 'translation', bundle: B, language: 'de', strings: { Parcel: 'Paket' } },
+        // An optional part of the bundle. It is last here and still emitted right after the bundle.
+        {
+            _hid: FEATURE, type: 'feature', bundle: B, name: 'tracking', label: 'Tracking', description: 'Tracks a parcel', enabledByDefault: true,
+            requires: [{ bundle: SECOND_BUNDLE, label: 'Parcels' }],
+        },
     ];
 }
 
-/** The order bundleToEnsureOperations emits: bundle, entities, fields, docks, then the document types by position. */
+/** The order bundleToEnsureOperations emits: bundle, features, entities, fields, docks, then the other document types by position. */
 const CAPTURED_ACTIONS: Array<MigrationAction> = [
-    'ensureBundle', 'ensureEntity', 'ensureField', 'ensureField', 'ensureFieldInEntity', 'ensureFieldInEntity',
+    'ensureBundle', 'ensureFeature', 'ensureEntity', 'ensureField', 'ensureField', 'ensureFieldInEntity', 'ensureFieldInEntity',
     'ensureFieldWidgetType', 'ensureLayout', 'ensureLayoutEmbedded', 'ensureView', 'ensureForm', 'ensureDisplay', 'ensureDashboard',
     'ensureMenu', 'ensureMenu', 'ensurePersona', 'ensureFieldWidget', 'ensureAssetType', 'ensureTimeline', 'ensureWorkflow', 'ensureTranslation',
 ];
@@ -197,6 +213,7 @@ const updateOf = (type: string, name: string, hid?: string): IConfigEvent => ({
  */
 const CAPTURED_EVENTS: Array<IConfigEvent> = [
     { source: ['bundle', FIXTURE_BUNDLE, B], action: 'update', hid: B },
+    updateOf('feature', 'tracking', FEATURE),
     updateOf('entity', 'parcel', ENTITY),
     updateOf('field', 'width', WIDTH),
     updateOf('field', 'note', NOTE),
@@ -386,10 +403,11 @@ describe('reload and capture coverage per config type', () => {
     // The built-in Bundle reloads through its runtime at its own place too, and the capture's first step still emits it.
     // The built-in Entity reloads through its runtime at its own place too, and the capture's own steps still emit it.
     // The built-in Field reloads through its runtime at its own place, the first one, and the capture's own steps still emit it.
+    // The built-in Feature reloads through its runtime right after the bundles, and is shipped right after the bundle, ahead of the entities and fields.
     it('the built-in types: the same reloads in the same order, the fields, the widget types, the field widgets, the bundles, the entities, the menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the dashboards, the asset types, the layouts and the views through their runtimes, and the same capture', async () => {
         const registry = ConfigTypeRegistry.getInstance();
         expect(registry.list().map((descriptor) => descriptor.type)).toEqual([
-            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout', 'assetType', 'fieldWidgetType', 'workflow', 'translation', 'list', 'app', 'bundle', 'entity', 'field',
+            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout', 'assetType', 'fieldWidgetType', 'workflow', 'translation', 'list', 'app', 'bundle', 'entity', 'field', 'feature',
         ]);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
@@ -398,7 +416,7 @@ describe('reload and capture coverage per config type', () => {
         await ConfigurationReloadService.getInstance().reload();
 
         expect(calls).toEqual(expectedReloads());
-        expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['field', 'fieldWidgetType', 'fieldWidget', 'bundle', 'entity', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
+        expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['field', 'fieldWidgetType', 'fieldWidget', 'bundle', 'feature', 'entity', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
         expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B), null, 2));
     });
 

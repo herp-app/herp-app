@@ -1,7 +1,7 @@
 import type { IApp, IAppManifestSidecar, IAppReviewData } from "herp-types";
 import type { ReactNode } from "react";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
-import Axios, { AxiosHeaders } from "axios";
+import Axios, { AxiosError, AxiosHeaders } from "axios";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "../../../../../test/util/test-utils";
@@ -21,8 +21,9 @@ import AppInstallWizard from "./AppInstallWizard";
  * When the app asks for permissions for the default user role, the review step has a checkbox for
  * them, with the real <Form>, checked by default. The wizard saves later, so it is a checkbox like
  * the sidecars and no switch, and its hint does not speak of switching. Unchecked, the install POST
- * says so. Without such permissions there is no checkbox. The marketplace can have it open at once,
- * without its own button.
+ * says so. Without such permissions there is no checkbox. A refused review shows the reason the
+ * server gives, and Back and Next ask it again. The marketplace can have it open at once, without
+ * its own button.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -64,15 +65,23 @@ const respond = (data: unknown): AxiosResponse<unknown> => ({ data, status: 200,
 
 let reviewGets = 0;
 let review: IAppReviewData;
+/** The message of a review the server refuses, as long as it refuses it. */
+let reviewRefusal: string | undefined;
 const posts: Array<{ url: string; body: unknown }> = [];
 
 beforeEach(() => {
     reviewGets = 0;
     review = REVIEW;
+    reviewRefusal = undefined;
     posts.length = 0;
     vi.spyOn(Axios, "get").mockImplementation((async (url: string) => {
         if (url.endsWith(`/apps/install/${APP_ID}`)) {
             reviewGets += 1;
+            if (reviewRefusal !== undefined) {
+                throw new AxiosError("Request failed with status code 400", "ERR_BAD_REQUEST", config, undefined, {
+                    ...respond({ message: reviewRefusal, readableOnUi: false }), status: 400, statusText: "Bad Request",
+                });
+            }
             return respond(review);
         }
         return respond({});
@@ -122,6 +131,47 @@ describe("AppInstallWizard", () => {
         expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
         expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    });
+
+    // A refused review (a choice or a package the app cannot deliver) is no unreachable server.
+    it("shows the reason of a refused review, and the install cannot run", async () => {
+        const refusal = { message: "The app cannot be delivered as asked: menu \"orders\" names no feature of this package", readableOnUi: false };
+        vi.spyOn(Axios, "get").mockRejectedValue(new AxiosError("Request failed with status code 400", "ERR_BAD_REQUEST", config, undefined, {
+            ...respond(refusal), status: 400, statusText: "Bad Request",
+        }));
+        // The review GET is asked once: a refusal does not go away by asking again.
+        queryClient.setQueryDefaults(appInstallReviewQueryKey(APP_ID), { retry: false });
+        try {
+            renderWizard();
+
+            fireEvent.click(screen.getByRole("button", { name: "Install" }));
+            fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+            expect(await screen.findByText(`Installation not possible. ${refusal.message}`)).toBeTruthy();
+            expect(screen.queryByText(/not reachable/)).toBeNull();
+            expect((screen.getByRole("button", { name: "Run installation" }) as HTMLButtonElement).disabled).toBe(true);
+        } finally {
+            queryClient.setQueryDefaults(appInstallReviewQueryKey(APP_ID), {});
+        }
+    });
+
+    it("asks a refused review again when the operator goes Back and Next, so an app fixed meanwhile can be installed", async () => {
+        reviewRefusal = "The package has no manifest.";
+        renderWizard();
+        fireEvent.click(screen.getByRole("button", { name: "Install" }));
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+        expect(await screen.findByText("Installation not possible. The package has no manifest.")).toBeTruthy();
+        expect(reviewGets).toBe(1);
+
+        // The app was fixed while the dialog stayed open.
+        reviewRefusal = undefined;
+        fireEvent.click(screen.getByRole("button", { name: "Back" }));
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+        expect(await screen.findByText("Review loaded")).toBeTruthy();
+        expect(reviewGets).toBe(2);
+        expect(screen.queryByText(/Installation not possible/)).toBeNull();
+        expect((screen.getByRole("button", { name: "Run installation" }) as HTMLButtonElement).disabled).toBe(false);
     });
 
     it("tells its host when the dialog opens and closes", async () => {

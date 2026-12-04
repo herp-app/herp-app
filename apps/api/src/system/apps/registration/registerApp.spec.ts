@@ -35,11 +35,11 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 /**
  * @file Spec of the registration: what an app may say about itself without credentials — never
  * the name of another app, whatever bundle it names, never a settings schema and never the grant
- * to act as the user, never sidecars or their containers — that an installed app registers again
- * only signed with its own key, that a first registration can still be installed, and that an
- * installed external app gets a missing icon back when it registers. And the block registration:
- * the document types an app renders are taken as a whole, and refused when they are not its own
- * or not in shape.
+ * to act as the user, never sidecars or their containers, never whether the package ships features —
+ * that an installed app registers again only signed with its own key, that a first registration can
+ * still be installed, and that an installed external app gets a missing icon back when it registers.
+ * And the block registration: the document types an app renders are taken as a whole, and refused
+ * when they are not its own or not in shape.
  */
 
 /**
@@ -339,6 +339,36 @@ describe('registering an app', () => {
         for (const key of Object.keys(claims)) {
             expect(refreshed.values[key]).toBeUndefined();
         }
+    });
+
+    // Whether the package ships features comes from the package the operator agreed to. The web
+    // offers the features of an app by it, so an app must not claim it.
+    it('never takes whether the package ships features from a registration, and a refresh keeps the stored value', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const first = await appService.registerApp({
+            _hid: 'App.6b10b5d6e804db21afd8a04d',
+            label: 'Claiming',
+            name: 'claims-features',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9010',
+            port: 9010,
+            version: '1.0.0',
+            endpoints: [],
+            hasFeatures: true,
+        });
+        expect(first.values.hasFeatures).toBeUndefined();
+
+        const stored = appService.getApps().data.find((entry) => entry.name === app1.name)!;
+        stored.values.installed = true;
+        stored.values.hasFeatures = true;
+        const kept = await appService.registerApp({ ...app1, version: '1.1.0', hasFeatures: false }, `${app1.name}@herp.app`);
+        expect(kept.values.hasFeatures).toBe(true);
+
+        const without = await appService.registerApp({ ...app2, hasFeatures: true }, `${app2.name}@herp.app`);
+        expect(without.values.hasFeatures).toBeUndefined();
     });
 
     // The name becomes a file name under configurations/system/apps, and the endpoint is

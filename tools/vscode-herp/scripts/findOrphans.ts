@@ -1,20 +1,20 @@
-/**
- * Stand-alone orphan finder — replicates the plugin's findOrphans algorithm
- * against the live configurations tree, so you can sanity-check the result
- * without launching VSCode.
- *
- * Usage: npx tsx tools/vscode-herp/scripts/findOrphans.ts
- */
 import * as fs from "fs";
 import * as path from "path";
 import * as yaml from "js-yaml";
 import { findHids, hidPrefixForType } from "../src/index/HidParser";
+import { DEFAULT_ENTRY_POINT_TYPES } from "../src/index/findOrphans";
+
+/**
+ * @file Stand-alone orphan finder — replicates the plugin's findOrphans algorithm
+ * against the live configurations tree, so you can sanity-check the result
+ * without launching VSCode. Its roots are the plugin's DEFAULT_ENTRY_POINT_TYPES
+ * (src/index/findOrphans.ts), imported from there.
+ *
+ * Usage: npx tsx tools/vscode-herp/scripts/findOrphans.ts
+ */
 
 const ROOT = path.resolve(__dirname, "../../../apps/api/configurations");
-const ENTRY_POINT_TYPES = new Set([
-    "bundle", "persona", "microservice", "menu", "entity",
-    "translation", "untranslated", "migration",
-]);
+const ENTRY_POINT_TYPES = new Set<string>(DEFAULT_ENTRY_POINT_TYPES);
 
 interface Entry { hid: string; type: string; typePrefix: string; name?: string; bundleHid?: string; filePath: string; }
 interface DocRange { hid: string | undefined; startLine: number; endLine: number; }

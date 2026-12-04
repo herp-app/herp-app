@@ -1,5 +1,5 @@
 import type { IFieldMigrationDecision } from "herp-types";
-import { isHidOfType } from "herp-types";
+import { FEATURE_KEY, isHidOfType } from "herp-types";
 import LabelService from "../system/labels/LabelService.js";
 import type { IEntity, IEntityPopulated } from "../system/entities/Entity.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -14,6 +14,7 @@ import { populateByLevel, populateByPath, populateSchemaWidgets } from "../syste
 import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import Resolver from "../system/resolver/Resolver.js";
 import FilterService from "../system/filters/FilterService.js";
+import { withoutFiltersOn } from "../system/filters/FilterFormSchema.js";
 import BundleService from "../system/bundles/BundleService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
@@ -28,7 +29,8 @@ import { normalizePopulateLevel } from "../system/utils/query/QueryUtils.js";
  * What a user reads, its `_label` included, goes through the user's read mask. The entity list
  * populates one reference level unless the caller names a populateLevel. The default menu
  * keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS). An update hands a
- * description the designer cleared on to EntityService as null, so the yml loses it.
+ * description the designer cleared on to EntityService as null, so the yml loses it. The served
+ * filter schema offers no filter on `feature`.
  */
 
 /**
@@ -260,7 +262,9 @@ class EntityResolver {
         // populated objects. populateSchemaWidgets walks the ISchema in
         // place and only resolves the actual widget references — which
         // is the only thing this endpoint ever needed.
-        const filterFormSchema = FilterService.getInstance().getFilterFormSchema(schema).getDefinition();
+        // The filter form gets no filter on `feature`: no client can list the features, so the
+        // picker of that filter would stay empty.
+        const filterFormSchema = withoutFiltersOn(FilterService.getInstance().getFilterFormSchema(schema).getDefinition(), FEATURE_KEY);
 
         return {
             schema: await populateSchemaWidgets(schema.getDefinition()),

@@ -6,8 +6,9 @@ import { APP_INSTANCE_FIELDS, splitAppRecord } from "./appInstance.js";
 
 /**
  * @file Specs for AppSchema — what an app record builds to, the installation-local fields optional,
- * the container ledger, the icon asset, the operator's optional grant to act as the user, and the
- * palette entries with their checked bundle path and unique names — and
+ * the container ledger, the icon asset, the operator's optional grant to act as the user, the
+ * palette entries with their checked bundle path and unique names, and whether the consented package
+ * ships features — and
  * for AppInstanceSchema: the instance document's fields are the record's installation fields as
  * AppSchema defines them, under the record's identifiers, its app and its derived hid, which the
  * schema never generates. No field of the record that travels points at content of one instance.
@@ -162,6 +163,28 @@ describe("AppSchema Tests", () => {
         expect(schema.build(values).cloneValues().publicApiPrefix).toBe("shop");
     });
 
+    // Whether the consented package ships features. A record without it, every record written before
+    // it existed included, still builds, and counts as a package without features.
+    it("keeps whether the consented package ships features as an optional field", () => {
+        const values: IApp = {
+            _hid: "App.6b10b5ae814251b424e30682",
+            label: "Featured",
+            name: "featured",
+            type: "app",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+            installed: true,
+            hasFeatures: true,
+        };
+
+        expect(schema.fields.hasFeatures?.optional).toBe(true);
+        expect(schema.build(values).cloneValues().hasFeatures).toBe(true);
+        const { hasFeatures: _hasFeatures, ...withoutFlag } = values;
+        expect(schema.build(withoutFlag).cloneValues().hasFeatures).toBeUndefined();
+    });
+
     // The order of the fields is the order of the keys in the written record. A refactor of the
     // schema must not change it.
     it("keeps its fields in a fixed order", () => {
@@ -170,7 +193,7 @@ describe("AppSchema Tests", () => {
             "host", "port", "frontendURI",
             "installationChecksum", "installed", "actAsUser", "publicApiPrefix", "version", "updateChecksum", "installedVersion",
             "managed", "alias", "image", "pullSource", "configurationPath", "icon", "publishedPorts", "containerId", "containerStatus",
-            "sidecars", "volumes", "sidecarsEnabled", "sidecarContainers",
+            "sidecars", "volumes", "hasFeatures", "sidecarsEnabled", "sidecarContainers",
             "settingsSchema", "endpoints", "blocks",
         ]);
     });

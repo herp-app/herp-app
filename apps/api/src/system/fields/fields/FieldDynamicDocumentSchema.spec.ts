@@ -20,12 +20,14 @@ jest.unstable_mockModule('../../content/ContentService.js', () => ({
 
 const { default: FieldDynamicDocumentSchema } = await import("./FieldDynamicDocumentSchema.js");
 const { ValidationMode } = await import("../../schemas/ISchema.js");
+const { default: ValidationError, ValidationErrorType } = await import("../../schemas/ValidationError.js");
 
 /**
  * @file Unit tests of FieldDynamicDocumentSchema: which entries a record-authored schema accepts,
  * inheritance (the inherited schema read from the record the sibling reference stores, at its
  * declared type and with system context, so the add-only rule holds for every writer), updates,
- * embedded widgets, and errors that name what an entry lacks.
+ * embedded widgets, and errors that name what an entry lacks. An entry does not take the key
+ * `feature` of a field configuration.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -372,6 +374,60 @@ describe("FieldDynamicDocumentSchema", () => {
 
         expect(() => field.validate(CREATE, { printFile: entry("asset") })).toThrow(/"Asset type" is required/);
         expect(() => field.validate(CREATE, { printFile: entry("asset", { assetType: "AssetType.6b0000000000000000000121" }) })).not.toThrow();
+    });
+
+
+    // `feature` is a key of a field configuration in the tree: it names the feature of its bundle
+    // the field belongs to. An entry is written on a record and belongs to no feature. So an entry
+    // does not take the key, with any value, as before the field configuration knew it.
+    describe("the key feature of a field configuration", () => {
+        const refused = '"feature" is not allowed for field [width.feature] in schema attributes';
+        const UPDATE = { validationMode: ValidationMode.update };
+
+        it.each<[string, string | null]>([
+            ["a Feature hid", "Feature.6b0c9dc4af1ef5ae44d841aa"],
+            ["a name", "tracking"],
+            ["null", null],
+            ["an empty text", ""],
+        ])("is refused in an entry that holds %s, on a create and on an update", (_title, feature) => {
+            const field = makeField();
+            const value = { width: entry("number", { feature }) };
+
+            expect(() => field.validate(CREATE, value)).toThrow(refused);
+            expect(() => field.validate(UPDATE, value, { width: entry("number") })).toThrow(refused);
+        });
+
+        it("is refused like any key an entry does not know: a required-type error at the path of the key", () => {
+            const field = makeField();
+            let error: unknown;
+            try {
+                field.validate(CREATE, { width: entry("number", { feature: "Feature.6b0c9dc4af1ef5ae44d841aa", order: 2 }) });
+            } catch (e) {
+                error = e;
+            }
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect(error).toMatchObject({ path: ["width", "feature"], type: ValidationErrorType.required, schemaName: "attributes" });
+        });
+
+        it("comes after a wrong setting of the entry, which is named first", () => {
+            const field = makeField();
+
+            expect(() => field.validate(CREATE, { width: entry("number", { label: 5, feature: "Feature.6b0c9dc4af1ef5ae44d841aa" }) }))
+                .toThrow('"Label" must be a string for field [width.label] in schema attributes');
+        });
+
+        it("leaves an entry without the key as it is", () => {
+            const field = makeField();
+
+            // With its hid, so the build has nothing to add.
+            const width = entry("number", { _hid: "Field__number.6b0cf60a442e1a6c541793fd", order: 1 });
+
+            const output = field.validate(CREATE, { width }) as Record<string, Record<string, unknown>>;
+
+            expect(output.width).toEqual(width);
+            expect("feature" in output.width).toBe(false);
+        });
     });
 
 

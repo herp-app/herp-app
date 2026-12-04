@@ -1,16 +1,3 @@
-/**
- * Constructs every known config-level Schema, calls `getDefinition()` to obtain
- * the runtime ISchema, and writes a JSON dump that the vscode-herp extension
- * consumes for autocomplete + diagnostics.
- *
- * Why runtime instead of static AST: the schemas in `apps/api/src/system/*Schema.ts`
- * use a few different construction patterns (`setField`, `this._fields = this.load(...).fields`,
- * imported sub-schemas, FieldBlocks composing other Field types). `getDefinition()`
- * normalises all of them into one ISchema/IField shape, so the dump captures
- * the truth without us reverse-engineering each pattern.
- *
- * Run: pnpm --filter api dump-schemas
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as url from "node:url";
@@ -58,6 +45,24 @@ import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IField } from "../system/fields/Field.js";
 import type { IFields } from "../system/fields/fields/index.js";
 import fieldClasses from "../system/fields/fields/index.js";
+import { FEATURE_KEY } from "herp-types";
+
+/**
+ * @file Constructs every known config-level Schema, calls `getDefinition()` to obtain
+ * the runtime ISchema, and writes a JSON dump that the vscode-herp extension
+ * consumes for autocomplete + diagnostics.
+ *
+ * Why runtime instead of static AST: the schemas in `apps/api/src/system/*Schema.ts`
+ * use a few different construction patterns (`setField`, `this._fields = this.load(...).fields`,
+ * imported sub-schemas, FieldBlocks composing other Field types). `getDefinition()`
+ * normalises all of them into one ISchema/IField shape, so the dump captures
+ * the truth without us reverse-engineering each pattern.
+ *
+ * A field config has no schema class, so its common keys are written by hand here
+ * (`dumpFieldVariants`), the keys `bundle` and `feature` included.
+ *
+ * Run: pnpm --filter api dump-schemas
+ */
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../../../");
@@ -218,6 +223,12 @@ function dumpFieldVariants(): SchemaDef {
         type: { type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "type", label: "Type" },
         fieldType: { type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "fieldType", label: "Field type" },
         bundle: { type: "field", fieldType: "reference", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "bundle", label: "Bundle", reference: { type: "Bundle" } },
+        // Label and description of the system field `feature`, which the schema classes attach.
+        feature: {
+            type: "field", fieldType: "reference", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: FEATURE_KEY, label: "Feature",
+            description: "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+            optional: true, reference: { type: "Feature" },
+        },
         name: { type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "name", label: "Name" },
         label: { type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "label", label: "Label" },
         description: { type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "description", label: "Description", optional: true },

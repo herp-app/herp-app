@@ -34,7 +34,7 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints', 'blocks'] as const;
  *
  * Settings are never a registration's: the core takes an app's settings schema from its package
  * when the app is installed, updated or redeployed. Sidecars and their containers are never a
- * registration's either.
+ * registration's either, nor whether the package ships features.
  *
  * An installed app has an api key, so from then on it has to sign its registration with it.
  *
@@ -107,6 +107,8 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
     // could claim them would run images nobody agreed to.
     schema.forbidField("sidecars");
     schema.forbidField("volumes");
+    // Whether the consented package ships features: the core reads it from the package too.
+    schema.forbidField("hasFeatures");
     schema.forbidField("sidecarsEnabled");
     schema.forbidField("sidecarContainers");
 

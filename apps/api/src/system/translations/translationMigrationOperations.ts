@@ -10,6 +10,11 @@ import { findBundleHid } from '../migrations/configOperations/helpers.js';
 /**
  * @file The translation migration operations on the translation ymls: ensureTranslation,
  * removeTranslation and their change detector. A translation file is found by bundle and language.
+ * It is one document per bundle and language, for the core of the bundle and all its features. So
+ * these writers neither write nor compare the key `feature`, whatever an operation sends: a
+ * `feature` param is not read, and a key set by hand in the yml stays as it is, because an update
+ * writes the stored document back. If a writer set the key, the core and each feature would flip
+ * it on every delivery (featureKey.writers.spec.ts pins this).
  */
 
 

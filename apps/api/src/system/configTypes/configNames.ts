@@ -1,11 +1,14 @@
 import type { MigrationAction } from 'herp-types';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
+import { isConfigName } from './configNameRule.js';
 
 /**
  * @file The rule a config name keeps: a value that becomes part of the path of a config file — the
  * name of a document or of a bundle, a translation's language, the key a field docks under — holds
  * letters, digits, `_` and `-` only, so no separator, `..` or leading dot can steer a write into
- * another bundle's file or out of the configuration tree. Which params of a migration operation hold
+ * another bundle's file or out of the configuration tree. The check of one value is in
+ * configNameRule.ts, a file without imports, so a helper below the registry can ask it too. Which
+ * params of a migration operation hold
  * such a value is answered here once (configNameParamsOf), for ConfigMigrationAdapter, which checks
  * every config operation before it writes, and MigrationService, which checks every operation of a
  * migration and its bundle before it writes the migration file. What an app delivers is checked
@@ -13,8 +16,6 @@ import ConfigTypeRegistry from './ConfigTypeRegistry.js';
  * migrations (validateAppMigrations), so an install is refused before its first write.
  * App names are no config names: they keep their dots under registerApp's own guard.
  */
-
-const CONFIG_NAME = /^[a-zA-Z0-9_-]+$/;
 
 /**
  * The params of the entity and field instructions that name a config file: the bundle of each, the
@@ -47,10 +48,10 @@ export function configNameProblems(params: Readonly<Record<string, unknown>>, ke
         if (value === undefined || value === null) {
             continue;
         }
-        const readable = typeof value === 'string' || typeof value === 'number';
-        if (readable && CONFIG_NAME.test(String(value))) {
+        if (isConfigName(value)) {
             continue;
         }
+        const readable = typeof value === 'string' || typeof value === 'number';
         const shown = readable ? JSON.stringify(value) : `of type ${typeof value}`;
         problems.push(`${key} ${shown} is no config name: it becomes part of a file path, so it may hold letters, digits, "_" and "-" only`);
     }

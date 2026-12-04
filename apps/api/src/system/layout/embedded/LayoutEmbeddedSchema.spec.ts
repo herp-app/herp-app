@@ -1,6 +1,13 @@
 import TestSetup from "../../../../test/TestSetup.js";
+import { expectFeatureKeyField, minimalDocumentOf } from "../../../../test/configTypes/featureKeyField.js";
 import LayoutEmbedded, { type ILayoutEmbedded } from "./LayoutEmbedded.js";
 import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";
+
+/**
+ * @file Tests of the embedded layout schema: valid and invalid embedded layouts, and the key
+ * `feature`, which the schema knows as the protected system field right after `bundle`.
+ */
+
 describe("LayoutEmbeddedSchema Tests", () => {
 
     const test = new TestSetup();
@@ -42,6 +49,10 @@ describe("LayoutEmbeddedSchema Tests", () => {
         expect(() => {
             schema.build(values);
         }).toThrow();
+    });
+
+    it("holds the key feature as the protected system field right after bundle", () => {
+        expectFeatureKeyField(new LayoutEmbeddedSchema(), minimalDocumentOf("layoutEmbedded"));
     });
 
 });

@@ -1,8 +1,8 @@
 import type { IAppDocs } from "herp-types";
 import { useCallback, useMemo, useState } from "react";
-import { Avatar } from "@mui/material";
-import ExtensionIcon from "@mui/icons-material/Extension";
+import { Avatar, Icon } from "herp-ui";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
+import { useT } from "../../../../components/translation/Translation";
 import Section from "../../../../ui/section/Section";
 import SectionContent from "../../../../ui/section/SectionContent";
 import SectionHeader from "../../../../ui/section/SectionHeader";
@@ -17,13 +17,16 @@ import AppManageGeneral from "./AppManageGeneral";
 import AppManageInfo from "./AppManageInfo";
 import AppManageDocs from "./docs/AppManageDocs";
 import AppManageLogs from "./containerLog/AppManageLogs";
+import AppManageFeatures from "./features/AppManageFeatures";
 import useAppHealthPoll from "../shared/useAppHealthPoll";
+import useAppReview from "../shared/useAppReview";
 import { type AppManageApp, type AppManageTabId, appManageDefaultTabOf, appManageTabsOf, buildAppManageLayout } from "./appManageLayout";
-import { APP_DOCS_STALE_TIME } from "../shared/appQueries";
+import { APP_DOCS_STALE_TIME, FEATURE_REVIEW_QUIET_STATUSES, appFeatureReviewPath } from "../shared/appQueries";
 
 /**
  * @file The page of one app. The layout and the rules for its tabs are in appManageLayout.ts, this
- * file fills the slots. The header holds the install or update wizard.
+ * file fills the slots and decides whether the Features tab is there. The header holds the install
+ * or update wizard.
  * The queries of the app are loaded again by the global `app:state` refresh (useLiveQueryRefresh).
  */
 
@@ -53,8 +56,17 @@ const AppManage = () => {
  *
  * The settings are mounted anew whenever the record brings another settings schema, so they are
  * read again with it.
+ *
+ * The Features tab is there only for an installed app whose package has features (`hasFeatures`
+ * of the record). Only then the page reads the review of its features without a choice. It reads
+ * it here and not in the tab, so it knows whether the tab is there before it is opened. A viewer
+ * who may not install apps gets a 403 and no tab. Any other refusal keeps the tab, which says why.
+ * The tab is keyed by its id and an activation leaves `installed` and `hasFeatures` alone, so the
+ * open tab, and the dialog it opened, stay while the app and its features are read again after a
+ * run.
  */
 function AppManagePage({ appId }: { appId?: string }) {
+    const t = useT();
     const {data: app, refetch} = useConfiguration<AppManageApp>(appId ? `/apps/${appId}` : undefined);
     const {data: docs, error: docsFailure} = useConfiguration<IAppDocs>(appId ? `/apps/${appId}/docs` : undefined, DOCS_QUERY_OPTIONS);
     const docsError = docsFailure ? (docsFailure.response?.data?.message ?? docsFailure.message) : undefined;
@@ -65,7 +77,14 @@ function AppManagePage({ appId }: { appId?: string }) {
     const [installTab, setInstallTab] = useState<AppManageTabId>();
 
     const installed = app?.installed === true;
-    const tabs = useMemo(() => (app ? appManageTabsOf(app, docs) : []), [app, docs]);
+    const readsFeatures = installed && app?.hasFeatures === true;
+    const featureReview = useAppReview(appFeatureReviewPath(appId ?? ""), undefined, {
+        enabled: readsFeatures,
+        quietStatuses: FEATURE_REVIEW_QUIET_STATUSES,
+    });
+    const features = readsFeatures && featureReview.error?.response?.status !== 403;
+
+    const tabs = useMemo(() => (app ? appManageTabsOf(app, docs, { features }) : []), [app, docs, features]);
     const defaultTab = installTab ?? appManageDefaultTabOf(tabs, false);
 
     const onChanged = useCallback(() => { refetch(); }, [refetch]);
@@ -79,7 +98,7 @@ function AppManagePage({ appId }: { appId?: string }) {
 
     if (!app) {
         return <>
-            Loading app data
+            {t("Loading app data")}
         </>
     }
 
@@ -88,6 +107,7 @@ function AppManagePage({ appId }: { appId?: string }) {
         lifecycle: <AppManageLifecycle app={app} onChanged={onChanged} />,
         tasks: installed ? <AppManageTaskRunner app={app} /> : null,
         readme: <AppManageInfo app={app} docs={docs} docsError={docsError} />,
+        features: tabs.includes("features") && appId ? <AppManageFeatures appId={appId} review={featureReview} /> : null,
         documentation: tabs.includes("docs") && docs?.documentation
             ? <AppManageDocs pages={docs.documentation.pages} images={docs.images} />
             : null,
@@ -99,10 +119,10 @@ function AppManagePage({ appId }: { appId?: string }) {
 
     return <Section>
         <SectionHeader
-            title={`Manage App ${app.label}`}
+            title={`${t("Manage App")} ${app.label}`}
             avatar={app.icon
-                ? <Avatar src={assetPreviewUrl(String(app.icon))} alt={String(app.label ?? app.name ?? "")} variant="rounded" sx={{ width: 48, height: 48 }}>
-                    <ExtensionIcon />
+                ? <Avatar src={assetPreviewUrl(String(app.icon))} alt={String(app.label ?? app.name ?? "")} variant="rounded" size="large">
+                    <Icon name="extension" />
                 </Avatar>
                 : undefined}
             actions={<AppManageWizard app={app} onChanged={onChanged} onInstalled={onInstalled} />}

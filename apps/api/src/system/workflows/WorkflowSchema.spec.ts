@@ -1,13 +1,16 @@
 import type { IWorkflowNode, IWorkflowEdge, WorkflowConcurrencyPolicy } from "herp-types";
 import { isHidOfType } from "herp-types";
 import TestSetup from "../../../test/TestSetup.js";
+import { expectFeatureKeyField, minimalDocumentOf } from "../../../test/configTypes/featureKeyField.js";
 import type { IWorkflow } from "./Workflow.js";
 import Workflow from "./Workflow.js";
 import WorkflowSchema from "./WorkflowSchema.js";
 
 /**
  * @file Tests of WorkflowSchema. They build full and minimal workflow configs, refuse broken nodes,
- * edges and policies, and keep edge branches right when edges are reordered.
+ * edges and policies, and keep edge branches right when edges are reordered. A workflow of a bundle
+ * names the feature it belongs to in the key `feature`: the one check of the key
+ * (test/configTypes/featureKeyField.ts) holds the schema to all it owes the key.
  */
 
 
@@ -136,5 +139,9 @@ describe("WorkflowSchema Tests", () => {
         ]);
         expect(updated.nodes![0].config).toBeUndefined();
         expect(updated.nodes![1].inputs).toBeUndefined();
+    });
+
+    it("holds the key feature as the protected system field right after bundle", () => {
+        expectFeatureKeyField(schema, minimalDocumentOf("workflow"));
     });
 });

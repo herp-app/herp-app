@@ -3,6 +3,8 @@ import BaseCollection from "../fields/BaseCollection.js";
 import Schema from "../schemas/Schema.js";
 import _ from 'lodash';
 import ConfigurationDAO from "./ConfigurationDAO.js";
+import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
+import { errorMessage } from "../utils/errorMessage.js";
 import { consoleLog } from "../utils/helper.js";
 
 /**
@@ -14,6 +16,8 @@ import { consoleLog } from "../utils/helper.js";
  * (`primeResolver`; every config schema hands the build options on). The entity schema needs this:
  * its content schema resolves a field defined inline in the entity through that stage. A file is a
  * write, so the preparation pass of its schema runs before the first build (no counter is drawn).
+ * A configuration that does not build is left out of the registry. The system log gets one entry
+ * that names it, also when only the write back of its file failed.
  */
 
 /**
@@ -64,6 +68,8 @@ function withProtectedValues<T extends IValues>(configuration: T, existing: Base
 
 export async function setConfiguration<T extends IValues, S extends Schema,  O extends BaseCollection>(configuration: T, schema: S, list: Array<O>, matcher: (item: O) => boolean): Promise<O> {
     let outputConfiguration = configuration;
+    // Whether the registry took the configuration. A failure after that is a failed write back.
+    let held = false;
 
     // validate data with the configuration's schema; the records a configuration embeds may be staged
     // (see primeResolver): an entity's inline field is resolved through it when its content schema is built
@@ -93,12 +99,14 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
             // seed's protected fields (type, bundle, name, …) survive.
             const existing = list[existingArrayIndex];
             list[existingArrayIndex] = existing.schema.build(withProtectedValues(outputConfiguration, existing), undefined, { primeResolver: true }) as O;
+            held = true;
             if (saveBack) {
                 await ConfigurationDAO.getInstance().set(existing.schema.build(withProtectedValues(persistable, existing), undefined, { applyDefaults: false }).values);
             }
             return list[existingArrayIndex];
         } else {
             list.push(output);
+            held = true;
             if (saveBack) {
                 await ConfigurationDAO.getInstance().set(persistable);
             }
@@ -106,5 +114,30 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
         }
     } catch (e) {
         consoleLog(`The configuration ${outputConfiguration.name} is not valid`, e);
+        reportLoadFailure(configuration, schema, e, held);
     }
+}
+
+/**
+ * Tells the admin that the load of a configuration failed, the way FieldService reports a field it
+ * refuses. The console line prints nothing when console logging is off. The entry names the
+ * document as its file holds it: type, name, bundle and the error. A configuration that does not
+ * build is left out of its registry. One the registry took already is loaded, and only its file
+ * was not written back. A reload runs the load again, so it writes the entry again while the
+ * failure stays.
+ *
+ * @param held whether the registry took the configuration before the failure
+ */
+function reportLoadFailure(configuration: IValues, schema: Schema, error: unknown, held: boolean): void {
+    const type = String(configuration.type ?? schema.name);
+    const name = String(configuration.name ?? configuration._hid ?? "");
+    const hasBundle = configuration.bundle !== undefined && configuration.bundle !== null;
+    const document = `The ${type} "${name}"${hasBundle ? ` of the bundle ${String(configuration.bundle)}` : ""}`;
+    SystemLogMessageService.getInstance().log({
+        message: `${document} ${held ? "is loaded, but its file was not written back" : "is not loaded"}: ${errorMessage(error)}`,
+        variant: "error",
+        source: "server",
+        category: "administration",
+        readableOnUi: false,
+    });
 }

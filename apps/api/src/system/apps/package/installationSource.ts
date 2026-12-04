@@ -51,6 +51,12 @@ export interface IInstallationRead {
 
 
 /**
+ * How long a running app may take to answer with its package, where a reader cannot wait as long as
+ * it takes: the run lock of the app is held meanwhile, or the run of another app waits for it.
+ */
+export const PACKAGE_READ_TIMEOUT_MS = 5000;
+
+/**
  * Ask a running app what it would install.
  *
  * The only way to ask an app the core does not run, and the reason `/install` stays: an app

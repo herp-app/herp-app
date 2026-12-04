@@ -6,7 +6,9 @@ import { queryClient } from "../../../../utils/queryClient";
  * loads them again when the server sends `app:state` (an install, update, uninstall, redeploy,
  * start or stop changed the app). It is called from one place only, the global event hook
  * `useLiveQueryRefresh`. Also the rules for the short health poll after such a change: how often it
- * asks, and for which app it runs at all.
+ * asks, and for which app it runs at all. And the path and key of the review of the features of an
+ * installed app, the refusals its readers expect, and `forgetFeatureReviewChoices`, which drops its
+ * reviews of a choice.
  */
 
 /** The record of one app, as the app page reads it. */
@@ -94,6 +96,7 @@ export function appShouldComeUp(app: Pick<IApp, "installed" | "managed" | "conta
  * Load again what changes when the state of an app changes: its record, health, container state,
  * ports and docs, the list of pending updates and the marketplace. Settings, the update check and the reviews stay as
  * they are. A review GET stores what the operator saw, and the settings form would lose what was typed.
+ * The one review loaded again is the review of the features without a choice: it stores nothing.
  */
 export function refreshAppQueries(appId: string): Promise<void> {
     if (!appId) {
@@ -104,6 +107,9 @@ export function refreshAppQueries(appId: string): Promise<void> {
         appHealthQueryKey(appId),
         appContainerQueryKey(appId),
         portsQueryKey(appId),
+        // The features of an installed app, as the app page shows them. This GET writes nothing and
+        // arms no consent, so it is safe to load again, unlike the install and update reviews.
+        appFeatureReviewQueryKey(appId),
         // An update or a redeploy runs another image, with its own docs.
         appDocsQueryKey(appId),
         APP_UPDATES_QUERY_KEY,
@@ -112,4 +118,30 @@ export function refreshAppQueries(appId: string): Promise<void> {
     ];
     // Only these exact keys. Other queries of the app, like its settings, are not touched.
     return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey, exact: true }))).then(() => undefined);
+}
+
+/**
+ * The review of the features of an installed app: what switching on a choice of them would apply.
+ * The GET writes nothing and arms no consent.
+ */
+export const appFeatureReviewPath = (appId: string): string => `/apps/${appId}/features/review`;
+
+/** The key of that review without a choice, as the app page reads it. */
+export const appFeatureReviewQueryKey = (appId: string): [string] => [appFeatureReviewPath(appId)];
+
+/**
+ * The refusals of that review without a choice that its readers expect: 400 (an update waits, the
+ * package changed, a consent of an old format), 403 (the viewer may not install apps) and 503 (the
+ * app cannot be reached). They are asked once and stay out of the system-log bar. The app page and
+ * the activation wizard read this one key, and react-query keeps the options of the read that
+ * fetched last, so both declare the same list.
+ */
+export const FEATURE_REVIEW_QUIET_STATUSES: ReadonlyArray<number> = [400, 403, 503];
+
+/**
+ * Drops the reviews of a choice of features of an app, after an activation ran. The review without
+ * a choice stays: it is loaded again by `refreshAppQueries`.
+ */
+export function forgetFeatureReviewChoices(appId: string): void {
+    queryClient.removeQueries({ queryKey: appFeatureReviewQueryKey(appId), predicate: (query) => query.queryKey.length > 1 });
 }

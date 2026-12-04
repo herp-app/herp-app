@@ -11,7 +11,9 @@ import type { IListBody } from "../configTypes/configurationListMerge.js";
  * below only state what they persist (its ENTITY_KEYS without the label), the description's also that
  * a cleared one goes, which EntityResolver hands on past its build (`ConfigTypeRegistry.clearedValues`).
  * `fields` is deliberately no key: `ensureField` and `ensureFieldInEntity` rebuild that map
- * additively, nothing writes it whole. The search fields (`search.fields`) are a configuration list
+ * additively, nothing writes it whole. `feature` is no key rule either: the writers set or delete
+ * it by the one rule every writer follows (keyRules), and a new entity of a feature is filed as
+ * `<bundle>/features/<feature name>/entities/<name>.entity.yml`. The search fields (`search.fields`) are a configuration list
  * a delivery merges additively (configurationListMerge); the entity describes that list here and
  * its writer reads the description from the key rules.
  * Linkable, capture and folder come from its herp-types CONFIG_TYPES row: linkable true; `"special"` —

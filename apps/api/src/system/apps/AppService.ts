@@ -1,6 +1,6 @@
 import type { IApp } from './model/App.js';
 import type { IListResponse } from '../utils/query/IQuery.js';
-import type { IAppDocs, IAppLogLine, IAppTaskResponse, IAppHealthStatus, IAppIngressPort, IAppPublishedPort, IAppOwnSettings, IAppSettingsUpdate } from 'herp-types';
+import type { IAppDocs, IAppLogLine, IAppTaskResponse, IAppHealthStatus, IAppIngressPort, IAppPublishedPort, IAppOwnSettings, IAppSettingsUpdate, IAppInstallOptions, IAppReviewData, IAppUpdateOptions, IAppFeatureActivation } from 'herp-types';
 import type App from './model/App.js';
 import type { AppInstance } from './model/AppInstanceSchema.js';
 import type { IInstallationRead } from './package/installationSource.js';
@@ -36,6 +36,7 @@ import { getAppDocs } from './package/appDocs.js';
 import { ensureAllIconsPresent, ensureIconPresent } from './package/ensureAppIcon.js';
 import AppSettingsService, { type IAppSettingsViewData } from './settings/AppSettingsService.js';
 import { reapplyConfiguration } from './configuration/reapplyConfiguration.js';
+import { activateFeatures, getFeatureInfo } from './configuration/activateFeatures.js';
 import { getTaskStatus, startTask } from './process/appTasks.js';
 import { checkHealth } from './process/appHealth.js';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
@@ -48,7 +49,8 @@ import { getContainerRuntimeConfig } from '../../serverconfig/index.js';
  *
  * What the service owns:
  * - the list of app records (`AppRegistry.ts`)
- * - the run lock, so one install, update or container action runs per app (`AppRunLock.ts`)
+ * - the run lock, so one install, update or container action runs per app (`AppRunLock.ts`). A run
+ *   that switches on features of other apps holds their locks too while it reads and applies them
  * - small state that lives as long as the list: when an app last registered, the cache of pending
  *   updates, the cache of app docs and the adds of managed apps that are in flight
  *
@@ -56,22 +58,17 @@ import { getContainerRuntimeConfig } from '../../serverconfig/index.js';
  * `@internal`: these methods are for the flows inside `system/apps`, which need the list, the
  * runtime and the lock. Nothing outside this folder should call them.
  *
+ * The choice of features passes through here: the install and update reviews and runs take
+ * it, and the later activation of features has its own review and run.
+ *
  * Read `README.md` in this folder for the map of the subfolders.
  */
 
 export type { AppRecordPatch } from './AppRegistry.js';
 export type { IAppInstallation } from './package/consent.js';
 
-/** What the operator decides at an install, next to the consent. */
-export interface IAppInstallOptions {
-    /** The choice for the optional sidecars, by name. A sidecar without an entry follows its default. */
-    sidecars?: Record<string, boolean>;
-    /**
-     * `false`: the default user role does not get the permissions the app asks for it
-     * (`userRolePermissions`). Left out or true, a first install grants them.
-     */
-    userRolePermissions?: boolean;
-}
+/** What the operator decides at an install, next to the consent. It lives in herp-types. */
+export type { IAppInstallOptions } from 'herp-types';
 
 /** How often the core looks for new versions of managed apps, when the configuration names no time. */
 const DEFAULT_UPDATE_CHECK_INTERVAL_MS = 3_600_000;
@@ -209,7 +206,7 @@ class AppService {
             return app;
         }
         // An installed external app is reachable now, so a missing icon can come back from it.
-        // A run that holds the app writes the icon itself, then this is skipped.
+        // While any run holds the app this is skipped, and the next registration or boot repairs it.
         const id = app._hid.toString();
         await this.exclusively(id, () => ensureIconPresent(this, id)).catch(() => undefined);
         return this.requireAppById(id);
@@ -264,9 +261,12 @@ class AppService {
     // Install and uninstall (install/, configuration/)
     // ---------------------------------------------------------------------------------------------
 
-    /** What an install of this app would apply. Reading it stores the consent (see `install/installInfo.ts`). */
-    public getInstallInfo(id: string) {
-        return getInstallInfo(this, id);
+    /**
+     * What an install of this app would apply, with the features `chosen` (a list of Feature hids;
+     * left out, the features on by default). Reading it stores the consent (see `install/installInfo.ts`).
+     */
+    public getInstallInfo(id: string, chosen?: Array<string>): Promise<IAppReviewData> {
+        return getInstallInfo(this, id, chosen);
     }
 
     /** Installs a registered app (see `install/performInstall.ts`). */
@@ -290,6 +290,23 @@ class AppService {
     /** Applies the delivered configuration again, under the consent on the record (see `configuration/reapplyConfiguration.ts`). */
     public reapplyConfiguration(id: string): Promise<{ reapplied: boolean }> {
         return this.exclusively(id, () => reapplyConfiguration(this, id));
+    }
+
+    /**
+     * What switching on the features `chosen` of an installed app would apply. It writes nothing and
+     * re-arms no consent, so it takes no run lock, like the install and update reviews (see
+     * `configuration/activateFeatures.ts`). The activation checks everything again under the lock.
+     */
+    public getFeatureInfo(id: string, chosen?: Array<string>): Promise<IAppReviewData> {
+        return getFeatureInfo(this, id, chosen);
+    }
+
+    /**
+     * Switches on features of an installed app, under the consent on the record, without a new
+     * version and without migrations (see `configuration/activateFeatures.ts`).
+     */
+    public activateFeatures(id: string, features: Array<string>): Promise<IAppFeatureActivation> {
+        return this.exclusively(id, () => activateFeatures(this, id, features));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -316,14 +333,17 @@ class AppService {
         return checkForUpdate(this, appHid, image);
     }
 
-    /** What the pending update of this app would apply. Reading it stores the consent (see `update/updateInfo.ts`). */
-    public getUpdateInfo(id: string) {
-        return getUpdateInfo(this, id);
+    /**
+     * What the pending update of this app would apply, with the features `chosen` switched on as
+     * well. Reading it stores the consent (see `update/updateInfo.ts`).
+     */
+    public getUpdateInfo(id: string, chosen?: Array<string>): Promise<IAppReviewData> {
+        return getUpdateInfo(this, id, chosen);
     }
 
-    /** Applies the pending update of this app (see `update/performUpdate.ts`). */
-    public async updateApp(id: string) {
-        return this.exclusively(id, () => performUpdate(this, id));
+    /** Applies the pending update of this app; `options.features` switches features on with it (see `update/performUpdate.ts`). */
+    public async updateApp(id: string, options?: IAppUpdateOptions) {
+        return this.exclusively(id, () => performUpdate(this, id, undefined, options));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -465,6 +485,15 @@ class AppService {
         return this._runLock.exclusively(this.requireAppById(id)._hid.toString(), run);
     }
 
+    /**
+     * @internal Takes the run lock of another app for a run of the app labelled `holder` that
+     * switches on features of it (`AppRunLock.hold`), without waiting. Answers the release, or
+     * undefined when the lock is held.
+     */
+    public holdAlso(appHid: string, holder: string): (() => void) | undefined {
+        return this._runLock.hold(appHid, holder);
+    }
+
     /** @internal Whether an install, update or other run of this app is in flight. */
     public isRunning(appHid: string): boolean {
         return this._runLock.isRunning(appHid);
@@ -486,14 +515,15 @@ class AppService {
      * executes. An external app can only be asked over http.
      *
      * `image` replaces the image of the record. An update review needs that: the question is what
-     * the new image would install, and the record still names the old one.
+     * the new image would install, and the record still names the old one. `options.timeout` bounds
+     * the ask of an app over its endpoint; without it the read waits as long as it takes.
      */
-    public async readInstallation(app: App, image?: string): Promise<IInstallationRead> {
+    public async readInstallation(app: App, image?: string, options?: { timeout?: number }): Promise<IInstallationRead> {
         const reference = image ?? (app.values.managed ? String(app.values.image ?? '') : '');
 
         return reference
             ? readFromImage(this.containerRuntime, reference)
-            : readFromEndpoint(String(app.host), Number(app.port));
+            : readFromEndpoint(String(app.host), Number(app.port), options);
     }
 
     /** @internal The version the image on this host says it has, or nothing when it cannot be read. */

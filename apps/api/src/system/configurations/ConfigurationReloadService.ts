@@ -99,7 +99,7 @@ class ConfigurationReloadService {
                 await registry.reload();
             } catch (e) {
                 // Each registry restores its previous contents on failure, so the cost of one
-                // failing is that it stays outdated — which is no reason for the other sixteen to.
+                // failing is that it stays outdated — which is no reason for the other seventeen to.
                 failed.push(registry.name);
                 consoleError(`Reloading the ${registry.name} failed, they stay as they were`, e);
             }

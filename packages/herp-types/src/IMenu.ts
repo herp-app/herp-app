@@ -1,5 +1,11 @@
 import type { IValues } from "./general.js";
 
+/**
+ * @file Shared contracts of a menu: its configuration document, the action it runs (a link, an edit
+ * or display page, a delete, a custom action or a workflow) and the pre-fill of a create form. A
+ * menu of a feature names it in `feature`.
+ */
+
 export interface IMenuLink extends IValues {
     type: string;
     bundle: string;
@@ -52,6 +58,8 @@ export interface IMenu {
     _hid: string;
     type: "menu";
     bundle: string;
+    /** The hid of the feature the menu belongs to. Without it the menu is part of the core of its bundle. */
+    feature?: string;
     name: string;
     label: string;
     tabLabel?: string;

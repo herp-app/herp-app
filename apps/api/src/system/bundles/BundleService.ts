@@ -11,6 +11,9 @@ import { buildQueryParameters, matchesFreeText } from "../utils/query/QueryUtils
 import SchemaService from "../schemas/SchemaService.js";
 import type { Hid } from "herp-types";
 import Filter from "../filters/Filter.js";
+import _ from "lodash";
+import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
+import { requirementProblems } from "../features/requirements.js";
 
 /**
  * @file The bundle registry (`<name>/<name>.bundle.yml`): boots and reloads the bundles, answers them
@@ -18,7 +21,31 @@ import Filter from "../filters/Filter.js";
  * `removeBundle` migration through its own params builder (a system bundle is never deleted). An
  * update sends the description as null when the build dropped one the bundle held, so a description
  * cleared in the designer leaves the yml.
+ *
+ * `requires` (what the core of a bundle needs) is maintained by hand in the yml. A save leaves it
+ * alone: a create and an update build without the key, so a new bundle has no list and an update
+ * keeps the stored one, in the registry and in the yml.
+ *
+ * A bundle with a broken `requires` list in its yml still loads, without the list: a typo in a hid
+ * copied by hand must not take the contents of a whole bundle away. The load writes one entry to the
+ * system log that names the bundle and every problem of the list. It writes no file back for such a
+ * bundle, so the yml keeps the list as the admin wrote it. A write that is due for another reason (a
+ * generated hid, a key the schema drops) waits until the list is repaired, and the entry says so.
+ * The list is back with the next boot or reload after the repair.
+ *
+ * A bundle whose document does not build for another reason, like a missing label, is logged and
+ * left out of the registry, and its yml stays as it is.
  */
+
+/**
+ * A copy of the configuration without `requires`. A save builds from it, because only the yml sets
+ * the list. The load of a bundle with a broken list builds from it too.
+ */
+export function withoutRequires<T extends Partial<IBundle>>(bundleConfiguration: T): T {
+    const configuration = { ...bundleConfiguration };
+    delete configuration.requires;
+    return configuration;
+}
 
 /**
  * Service singleton to work with bundles
@@ -69,14 +96,55 @@ class BundleService {
         // Load bundles from configurations
         const configurationService = ConfigurationService.getInstance();
         const configBundles = await configurationService.getConfigurationsByType("bundle");
-        for (const configuration of configBundles) {
-            await setConfiguration<IBundle, BundleSchema, Bundle>(
-                configuration as IBundle,
-                SchemaService.getInstance().getSchema("bundle") as BundleSchema,
+        for (const document of configBundles) {
+            const configuration = document as IBundle;
+            const schema = SchemaService.getInstance().getSchema("bundle") as BundleSchema;
+            // The check the schema runs on the list. A bundle without a hid yet cannot name itself.
+            const problems = requirementProblems(configuration.requires, configuration._hid ? { bundle: String(configuration._hid) } : undefined);
+            const withoutList = problems.length ? await this.builtWithoutRequires(configuration, schema) : undefined;
+            const loaded = await setConfiguration<IBundle, BundleSchema, Bundle>(
+                withoutList?.document ?? configuration,
+                schema,
                 this.bundles,
-                bundle => bundle.name === (configuration as IBundle).name,
+                bundle => bundle.name === configuration.name,
             );
+            // A document that does not build for another reason is not loaded. setConfiguration logged that.
+            if (withoutList && loaded) {
+                this.reportBrokenRequires(loaded, problems, withoutList.writeWaits);
+            }
         }
+    }
+
+    /**
+     * The document a bundle with a broken `requires` list loads from: without the list, and built
+     * the way a load builds what it writes back. setConfiguration writes a file back when the build
+     * changes the document, and that write would store the bundle without its list. A document
+     * that is built already has nothing left to change, so no file is written.
+     *
+     * @returns the document, and whether a write of the yml waits for the repair of the list
+     */
+    private async builtWithoutRequires(configuration: IBundle, schema: BundleSchema): Promise<{ document: IBundle; writeWaits: boolean }> {
+        const document = withoutRequires(configuration);
+        try {
+            const built = (await schema.buildPrepared(document, undefined, { applyDefaults: false })).values as IBundle;
+            return { document: built, writeWaits: !_.isEqual(document, built) };
+        } catch {
+            // It does not build for another reason. setConfiguration gets it as it is and logs that.
+            return { document, writeWaits: false };
+        }
+    }
+
+    /** Tells the admin that a bundle was loaded without its `requires` list, and what is wrong with the list. */
+    private reportBrokenRequires(bundle: Bundle, problems: Array<string>, writeWaits: boolean): void {
+        SystemLogMessageService.getInstance().log({
+            message: `Bundle "${bundle.name}" is loaded without its requires list, because the list in its yml is broken: ${problems.join("; ")}. `
+                + `Repair the list in the yml, the next boot or reload takes it.`
+                + (writeWaits ? ` The yml is not written back until then: a missing _hid is not added and a key the schema drops is not removed. `
+                    + `A bundle without a stored _hid can get another hid with the next load.` : ""),
+            variant: "error",
+            source: "server",
+            category: "administration",
+        });
     }
 
     /**
@@ -88,7 +156,7 @@ class BundleService {
      */
     public async createBundle(bundleConfiguration: IBundle): Promise<Bundle> {
         const schema = SchemaService.getInstance().getSchema("bundle");
-        const newBundle = schema.build(bundleConfiguration);
+        const newBundle = schema.build(withoutRequires(bundleConfiguration));
 
         const existingBundleArrayIndex = this.bundles.findIndex(bundle => bundle.name === bundleConfiguration.name);
 
@@ -131,7 +199,8 @@ class BundleService {
         }
 
         const previous = this.bundles[existingBundleArrayIndex].values;
-        this.bundles[existingBundleArrayIndex] = this.bundles[existingBundleArrayIndex].schema.build(bundleConfiguration, previous);
+        // Built without `requires`, so the update build keeps the stored list.
+        this.bundles[existingBundleArrayIndex] = this.bundles[existingBundleArrayIndex].schema.build(withoutRequires(bundleConfiguration), previous);
         const updatedBundle = this.bundles[existingBundleArrayIndex];
 
         await MigrationService.getInstance().createAndApplyMigration(

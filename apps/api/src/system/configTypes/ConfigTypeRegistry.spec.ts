@@ -32,6 +32,9 @@ import { appConfigType } from '../apps/model/app.configType.js';
 import { bundleConfigType } from '../bundles/bundle.configType.js';
 import { entityConfigType } from '../entities/entity.configType.js';
 import { fieldConfigType } from '../fields/field.configType.js';
+import { featureConfigType } from '../features/feature.configType.js';
+import FeatureSchema from '../features/FeatureSchema.js';
+import FeatureService from '../features/FeatureService.js';
 import { ENTITY_KEYS } from '../entities/entityMigrationOperations.js';
 import AppService from '../apps/AppService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
@@ -63,8 +66,8 @@ import { reloadSlots } from './lifecycle.js';
 /**
  * @file The config type registry. It holds the built-in types (Timeline, Counter, AppInstance,
  * AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout,
- * AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity and Field, so every
- * row of CONFIG_TYPES) and knows nothing of an unregistered type. With probe descriptors registered,
+ * AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity, Field and Feature, so
+ * every row of CONFIG_TYPES) and knows nothing of an unregistered type. With probe descriptors registered,
  * this spec covers the lookup by type and by hid prefix (prefix families through their members only,
  * plain prefixes for the Resolver in any letter case) and the migration actions the registry claims.
  * It covers the designer params: a count cleared since the values before travels as null, the clears
@@ -141,11 +144,13 @@ describe('ConfigTypeRegistry', () => {
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
             workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType, entityConfigType, fieldConfigType,
+            featureConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
             workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType, entityConfigType, fieldConfigType,
+            featureConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
@@ -154,9 +159,10 @@ describe('ConfigTypeRegistry', () => {
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
             'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
             'ensureAssetType', 'removeAssetType', 'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureWorkflow', 'removeWorkflow',
-            'ensureTranslation', 'removeTranslation', 'ensureBundle', 'removeBundle', 'ensureEntity', 'removeEntity', 'ensureField', 'removeField',
+            'ensureTranslation', 'removeTranslation', 'ensureBundle', 'removeBundle', 'ensureEntity', 'removeEntity', 'ensureField', 'removeField', 'ensureFeature', 'removeFeature',
         ]);
         expect(registry.captureEntries()).toEqual([
+            { type: 'feature', action: 'ensureFeature', order: 5 },
             { type: 'fieldWidgetType', action: 'ensureFieldWidgetType', order: 10 },
             { type: 'layout', action: 'ensureLayout', order: 20 }, { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
             { type: 'view', action: 'ensureView', order: 40 }, { type: 'form', action: 'ensureForm', order: 50 },
@@ -859,7 +865,7 @@ describe('ConfigTypeRegistry', () => {
             lifecycle: { slot: 'bundle' },
             persistence: {
                 kind: 'migration', identity: ['name'], writeIdentifiers: ['_hid', 'type'],
-                keys: [{ key: 'description' }, { key: 'icon' }, { key: 'color' }], remove: 'unlink', changeKind: 'keys',
+                keys: [{ key: 'description' }, { key: 'icon' }, { key: 'color' }, { key: 'requires', param: false }], remove: 'unlink', changeKind: 'keys',
             },
         });
         expect(await bundleConfigType.schema()).toBe(BundleSchema);
@@ -886,6 +892,55 @@ describe('ConfigTypeRegistry', () => {
             await plan.find((step) => step.name === 'bundles')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
             expect(handedBundles).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Feature, written by the generic operations into a folder of its own, resolvable by server code only and never cached, the first document type of a capture, reloaded in its own slot', async () => {
+        const MISSING = `Feature.${HEX.replace('6', '7')}`;
+        expect(registry.get('feature')).toBe(featureConfigType);
+        expect(registry.byPrefix(`Feature.${HEX}`)).toBe(featureConfigType);
+        expect(registry.operationFor('ensureFeature')).toEqual({ descriptor: featureConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeFeature')).toEqual({ descriptor: featureConfigType, verb: 'remove' });
+        expect(featureConfigType).toMatchObject({
+            type: 'feature', prefix: 'Feature', linkable: 'server', cache: false, capture: { order: 5 }, resolverNoun: 'feature',
+            lifecycle: { slot: 'feature' },
+            persistence: {
+                // Written back by its bundle too: a feature name is unique only within its bundle.
+                kind: 'migration', identity: ['name'], writeIdentifiers: ['bundle', 'name', 'type'],
+                keys: [{ key: 'description' }, { key: 'enabledByDefault' }, { key: 'requires' }], remove: 'unlink', changeKind: 'clearAware',
+            },
+        });
+        // No hooks: the generic operations write it.
+        expect(featureConfigType.persistence.kind === 'migration' && featureConfigType.persistence.hooks).toBeUndefined();
+        expect(await featureConfigType.schema?.()).toBe(FeatureSchema);
+        expect(registry.nameParamOf('feature')).toBe('name');
+        expect(registry.isNamedGlobally('feature')).toBe(false);
+        // A new feature lies in a folder of its own, where the documents that belong to it are filed too.
+        expect(createdFilePath(featureConfigType, { name: 'supplierData', bundle: 'parcels' })).toBe('parcels/features/supplierData/supplierData.feature.yml');
+        // What belongs to a feature names it, so a capture emits the feature before every other document type.
+        expect(registry.captureEntries()[0]).toEqual({ type: 'feature', action: 'ensureFeature', order: 5 });
+        expect(registry.notCapturedTypes().has('feature')).toBe(false);
+        // Resolvable by server code only and never cached. Its owner answers.
+        const feature = { _hid: `Feature.${HEX}` } as unknown as ReturnType<FeatureService['getFeatureById']>;
+        const lookup = jest.spyOn(FeatureService.getInstance(), 'getFeatureById').mockImplementation((hid) => (hid === `Feature.${HEX}` ? feature : undefined));
+        const reload = jest.spyOn(FeatureService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Feature.${HEX}`)).toBe(feature);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Feature.${HEX}`, MISSING]);
+            // Its slot reloads through the service, right after the bundles and before the entities.
+            const slots = reloadSlots().map((slot) => slot.slot);
+            expect(slots.slice(slots.indexOf('bundle'), slots.indexOf('bundle') + 3)).toEqual(['bundle', 'feature', 'entity']);
+            const handedFeatures = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'features' ? handedFeatures : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'features')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(handedFeatures).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();

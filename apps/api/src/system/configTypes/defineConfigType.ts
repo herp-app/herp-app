@@ -1,5 +1,5 @@
 import _ from 'lodash';
-import { CONFIG_TYPES } from 'herp-types';
+import { CONFIG_TYPES, FEATURE_KEY } from 'herp-types';
 import type {
     ConfigCapture, ConfigChangeKind, ConfigLinkable, ConfigTypeName, IConfigTypeInfo, IMigrationOperationParams,
 } from 'herp-types';
@@ -14,9 +14,12 @@ import { isLifecycleSlot, type LifecycleSlot } from './lifecycle.js';
  * it is defined. A descriptor states everything the core does with a configuration type in one
  * place — how its documents are written (key rules, identity, remove), where it boots and reloads,
  * how a capture ships it, whether and how the Resolver links it — on top of its herp-types
- * `CONFIG_TYPES` row, which it never repeats. Pure: type imports only besides herp-types and the
- * lifecycle table. Schema classes and services are reached through lazy loaders. This avoids the
- * import cycle between Schema and the field barrel.
+ * `CONFIG_TYPES` row, which it never repeats. A type written through migrations carries the key
+ * `feature` unless it opts out (`featureKey: false`), see `carriesFeatureKey`. A type that opts out
+ * with `'marker'` takes the key in a delivered package as the marker of its unit only, see
+ * `marksFeatureUnit`. Pure: type imports
+ * only besides herp-types and the lifecycle table. Schema classes and services are reached through
+ * lazy loaders. This avoids the import cycle between Schema and the field barrel.
  */
 
 /**
@@ -69,17 +72,33 @@ export interface IMigrationPersistence {
      * of its own bundle (the runtime's `namesInUse`; validateAppConfigurations).
      */
     readonly nameScope?: 'bundle' | 'global';
-    /** File name of a created document without `.yml`; default `<name>.<type>`. */
+    /**
+     * File name of a created document without `.yml`; default `<name>.<type>`. It may lead into one
+     * folder below the row folder (feature: `<name>/<name>.feature`), which the create makes. Without
+     * a file name of its own a type is created in its row folder only.
+     */
     readonly fileName?: (params: IMigrationOperationParams) => string;
-    /** The persisted keys besides _hid/type/bundle/name/label, in the order an update sets them. */
+    /**
+     * Default: a document of the type names the feature it belongs to in `feature`, and every writer
+     * handles that key alike (keyRules.featureKeyUpdateOf). `false`: a document of the type never
+     * carries the key, and no writer writes or compares it. That is the bundle, which is the core
+     * itself, and the feature. `'marker'`: no writer writes or compares the key either, but in a
+     * delivered package it marks the unit that delivers the document. That is the translation,
+     * which is one document per bundle and language for the core and all features: the selection
+     * merges the translations of the selected units into it.
+     */
+    readonly featureKey?: false | 'marker';
+    /** The persisted keys besides _hid/type/bundle/feature/name/label, in the order an update sets them. */
     readonly keys: ReadonlyArray<IConfigKeyRule>;
     /** The order a create writes them in, when it differs from `keys` (assetType). */
     readonly createOrder?: ReadonlyArray<string>;
     /** `'soft'`: `deleted: true` written into the document; `'unlink'`: the whole file is removed. */
     readonly remove: 'soft' | 'unlink';
     /**
-     * `'keys'`: the shared `configChangeKind` over `changeKindKeys`. `'clearAware'`: a cleared param
-     * (the key rule's Emptiness) equals an absent key, a present key makes it an update (workflow).
+     * `'keys'`: the shared comparison of `configChangeKind` (helpers.storedChangeKind) over
+     * `changeKindKeys`. `'clearAware'`: a cleared param (the key rule's Emptiness) equals an absent
+     * key, a present key makes it an update (workflow). A change of the key `feature` is an update
+     * for both, unless the type opts out.
      */
     readonly changeKind: 'keys' | 'clearAware';
     /** The keys the change detection compares; default `label` and every key. */
@@ -147,6 +166,24 @@ export interface IConfigTypeDescriptor<B extends BaseCollection = BaseCollection
 }
 
 
+/**
+ * Whether a document of the type carries the key `feature`: every type written through migrations,
+ * unless its persistence opts out with `featureKey: false` or `'marker'`. A type no migration writes
+ * (app, appInstance, appSettings, list) never carries it.
+ */
+export function carriesFeatureKey(descriptor: Pick<IConfigTypeDefinition, 'persistence'>): boolean {
+    return descriptor.persistence.kind === 'migration' && descriptor.persistence.featureKey === undefined;
+}
+
+/**
+ * Whether a delivered document of the type may name the unit it belongs to in `feature`: a type
+ * that carries the key, and a type whose persistence says `featureKey: 'marker'` (the translation).
+ * Validation holds the value to the same rule on both. Only the first is ever written.
+ */
+export function marksFeatureUnit(descriptor: Pick<IConfigTypeDefinition, 'persistence'>): boolean {
+    return carriesFeatureKey(descriptor) || (descriptor.persistence.kind === 'migration' && descriptor.persistence.featureKey === 'marker');
+}
+
 /** The herp-types row of a known configuration type. */
 export function configTypeInfo(type: ConfigTypeName): IConfigTypeInfo {
     const info = CONFIG_TYPES.find((row) => row.type === type);
@@ -176,10 +213,15 @@ function checkMigrationPersistence(type: string, info: IConfigTypeInfo, persiste
     if (info.capture === 'special' && !allHooks) {
         fail('capture "special" needs all three hooks — the generic operations do not fit a type a capture emits by a step of its own');
     }
+    // A write changes the key `feature`. A document written back by it would not be found again in
+    // a file with several documents, and a second one would be appended.
+    if (persistence.writeIdentifiers.includes(FEATURE_KEY)) {
+        fail('"feature" is no write identifier: a writer changes the key, so no document is written back by it');
+    }
     const keys = persistence.keys.map((rule) => rule.key);
     const seen = new Set<string>();
     for (const rule of persistence.keys) {
-        if (['_hid', 'type', 'bundle', 'name', 'label'].includes(rule.key)) {
+        if (['_hid', 'type', 'bundle', FEATURE_KEY, 'name', 'label'].includes(rule.key)) {
             fail(`"${rule.key}" is written by every writer alike and is no key rule`);
         }
         if (seen.has(rule.key)) {

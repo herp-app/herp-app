@@ -2,9 +2,9 @@ import * as Fs from 'fs';
 import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { consoleLog } from '../utils/helper.js';
 import type { ConfigOperationContext, EntityConfig } from '../migrations/configOperations/types.js';
-import { ensureBundleExists, findBundleHid, configChangeKind, storedChangeKind } from '../migrations/configOperations/helpers.js';
+import { ensureBundleExists, findBundleHid, skipsMissingTarget, storedChangeKind } from '../migrations/configOperations/helpers.js';
 import { findEntity, createEntityFile, writeEntityBack } from './entityFiles.js';
-import { deliveredParams, deliveryModeOf, missingDockTarget } from '../configTypes/keyRules.js';
+import { applyFeatureKey, deliveredParams, deliveryModeOf, featureKeyChanges, featureOfNew, missingDockTarget } from '../configTypes/keyRules.js';
 import type { DeliveryMode } from '../configTypes/configurationListMerge.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 
@@ -15,6 +15,15 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
  * lists of the entity instead of writing them, and as a dock writes nothing but those and never
  * creates the entity. Which keys are lists is said by the entity in its key rules
  * (entity.configType), read here through the registry.
+ *
+ * The key `feature` names the feature an entity belongs to. It is no entry of ENTITY_KEYS: every
+ * writer handles it by the one rule of keyRules (applyFeatureKey). ensureEntity sets or deletes it
+ * in place, and ensureEntity and createEntity file a new entity of a feature under the folder of
+ * that feature. Such an entity never creates its bundle: its feature belongs to a bundle that is
+ * there.
+ *
+ * renameEntity throws when neither the old nor the new name is there, unless the run skips missing
+ * targets (helpers.skipsMissingTarget: a migration of a feature whose objects did not all arrive).
  */
 
 
@@ -45,19 +54,20 @@ function deliveredEntityParams(stored: Readonly<Record<string, unknown>>, params
 
 export async function entityChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
     const delivery = deliveryModeOf(params);
-    if (!delivery) {
-        return configChangeKind(ctx, 'entity', params, ENTITY_KEYS);
-    }
     let bundleHid: string;
     try {
         bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
     } catch {
-        return 'create';
+        return 'create'; // Bundle not found → nothing of this exists yet
     }
     const existing = await findEntity(ctx, params.name, bundleHid);
     // A missing dock target counts as work, so the ensure runs and its error says what is missing.
     if (!existing) { return 'create'; }
-    return storedChangeKind(existing.data, deliveredEntityParams(existing.data, params, delivery), ENTITY_KEYS);
+    // The feature the entity belongs to is no entry of ENTITY_KEYS. A dock never changes it.
+    if (featureKeyChanges(existing.data, params, delivery)) { return 'update'; }
+    // A delivery is compared by what it would write (deliveredEntityParams).
+    const sent = delivery ? deliveredEntityParams(existing.data, params, delivery) : params;
+    return storedChangeKind(existing.data, sent, ENTITY_KEYS);
 }
 
 
@@ -133,8 +143,12 @@ function isCleared(key: string, value: unknown): boolean {
 export async function ensureEntity(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label, description } = params;
     const delivery = deliveryModeOf(params);
-    // A dock never creates anything, the bundle of another party included.
-    const bundleHid = delivery === 'dock' ? await findBundleHid(ctx, bundle) : await ensureBundleExists(ctx, bundle);
+    // The feature a new entity would belong to. Read first: a value that names no feature is
+    // refused before anything is written.
+    const feature = featureOfNew(params, delivery);
+    // A dock never creates anything, the bundle of another party included. Nor does an entity of a
+    // feature create its bundle: the feature belongs to a bundle that is there.
+    const bundleHid = delivery === 'dock' || feature ? await findBundleHid(ctx, bundle) : await ensureBundleExists(ctx, bundle);
 
     const existing = await findEntity(ctx, name, bundleHid);
     if (existing) {
@@ -149,6 +163,8 @@ export async function ensureEntity(ctx: ConfigOperationContext, params: IMigrati
             if (key === 'label' || sent[key] === undefined) { continue; }
             if (isCleared(key, sent[key])) { delete data[key]; } else { data[key] = sent[key]; }
         }
+        // In place: the file stays where it lies, whatever feature the entity belongs to now.
+        applyFeatureKey(data, sent, delivery);
         await writeEntityBack(ctx, existing);
         consoleLog(`Updated entity "${name}" in bundle "${bundle}"`);
         return;
@@ -157,20 +173,27 @@ export async function ensureEntity(ctx: ConfigOperationContext, params: IMigrati
         throw new Error(missingDockTarget('Entity', String(name), String(bundle)));
     }
 
-    await createEntityFile(ctx, name, bundle, bundleHid, label || name, description, params._hid as string, entityValues(params));
+    await createEntityFile(ctx, {
+        name, bundleName: bundle, bundleHid, label: label || name, description, hid: params._hid as string, feature, values: entityValues(params),
+    });
 }
 
 
 export async function createEntity(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label, description } = params;
-    const bundleHid = await ensureBundleExists(ctx, bundle);
+    // As in ensureEntity: a value that names no feature is refused first, and an entity of a
+    // feature does not create its bundle.
+    const feature = featureOfNew(params);
+    const bundleHid = feature ? await findBundleHid(ctx, bundle) : await ensureBundleExists(ctx, bundle);
 
     const existing = await findEntity(ctx, name, bundleHid);
     if (existing) {
         throw new Error(`Entity "${name}" already exists in bundle "${bundle}"`);
     }
 
-    await createEntityFile(ctx, name, bundle, bundleHid, label || name, description, params._hid as string, entityValues(params));
+    await createEntityFile(ctx, {
+        name, bundleName: bundle, bundleHid, label: label || name, description, hid: params._hid as string, feature, values: entityValues(params),
+    });
 }
 
 
@@ -202,7 +225,9 @@ export async function renameEntity(ctx: ConfigOperationContext, params: IMigrati
             consoleLog(`Entity "${entityName}" already renamed to "${to}" in bundle "${bundle}", skipping`);
             return;
         }
-        throw new Error(`Entity "${entityName}" not found in bundle "${bundle}"`);
+        const problem = `Entity "${entityName}" not found in bundle "${bundle}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const entity = entityFile.data as EntityConfig;

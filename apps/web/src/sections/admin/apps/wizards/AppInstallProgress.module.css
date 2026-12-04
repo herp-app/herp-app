@@ -1,0 +1,79 @@
+/**
+ * @file Styles of the live view of a run of an app. The steps and the log sit side by side from
+ * 900px on, below each other on a narrow screen. A step is its status icon (done in the success
+ * colour, failed in the error colour, still to come greyed out) with its label and, below it, its
+ * time or its error. The log is a tinted box of monospace lines with its own scroll.
+ */
+
+.columns {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    align-items: stretch;
+}
+
+.steps {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+@media (width >= 900px) {
+    .columns {
+        flex-direction: row;
+    }
+
+    .steps {
+        min-width: 260px;
+    }
+}
+
+.step {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1-5);
+    padding: var(--herp-space-0-5) 0;
+}
+
+.stepStatus {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--herp-size-icon-md);
+}
+
+.stepIcon[data-status="done"] {
+    color: var(--herp-color-success);
+}
+
+.stepIcon[data-status="failed"] {
+    color: var(--herp-color-error);
+}
+
+.stepIcon[data-status="pending"] {
+    color: var(--herp-color-text-disabled);
+}
+
+.stepText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.log {
+    flex: 1;
+    min-width: 0;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: var(--herp-space-1);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-hover);
+}
+
+.logLine {
+    font-family: monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

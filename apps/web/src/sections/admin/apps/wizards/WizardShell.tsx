@@ -5,9 +5,9 @@ import { Modal } from "../../../../app/modal/Modal";
 import { useT } from "../../../../components/translation/Translation";
 
 /**
- * @file The frame the install wizard and the two update wizards share: the button that opens the
- * wizard (left out when the host opens it itself), its dialog and the stepper at the top. Each
- * wizard puts its own steps inside.
+ * @file The frame the install wizard, the two update wizards and the wizard that switches on
+ * features share: the button that opens the wizard (left out when the host opens it itself), its
+ * dialog and the stepper at the top. Each wizard puts its own steps inside.
  */
 
 export default function WizardShell({

@@ -4,13 +4,17 @@ import type { MigrationOperationHandler } from './MigrationAdapter.js';
 import MigrationTracker from './MigrationTracker.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { consoleLog, consoleError } from '../utils/helper.js';
+import { forgetFeatureYmlsOfRun, withFeatureYmlsOfRun } from './configOperations/helpers.js';
+import { FEATURE_TYPE } from 'herp-types';
 
 /**
  * @file Runs migrations, and loose operations, through the registered adapters in registration
  * order (config first, then the data stores), marks migrations applied or failed, reports each
  * operation's progress and says what operations would change. An action of a config type
  * registered in ConfigTypeRegistry goes to an adapter's `run` when it has one, every other action
- * to the method named like it.
+ * to the method named like it. Each run of operations (a migration, or one applyOperations call)
+ * lets the feature lookup of the writers read the tree once (helpers.withFeatureYmlsOfRun), and an
+ * `ensureFeature` or `removeFeature` makes it forget that read.
  */
 
 /** Reports each operation of a running migration. Optional — nothing depends on being observed. */
@@ -188,7 +192,20 @@ class MigrationExecutor {
     }
 
 
+    /**
+     * One run of operations. Within it the feature lookup of a create reads the tree once
+     * (helpers.withFeatureYmlsOfRun).
+     */
     private async _runOperations(
+        operations: IMigration['operations'],
+        sourcePath: string | undefined,
+        onOperation?: MigrationProgress,
+    ): Promise<void> {
+        await withFeatureYmlsOfRun(() => this._runEach(operations, sourcePath, onOperation));
+    }
+
+
+    private async _runEach(
         operations: IMigration['operations'],
         sourcePath: string | undefined,
         onOperation?: MigrationProgress,
@@ -202,8 +219,9 @@ class MigrationExecutor {
             const params = { ...operation.params, _sourcePath: sourcePath };
             const progress = { index: position + 1, total, action, target: describeTarget(operation) };
 
+            const typeOperation = ConfigTypeRegistry.getInstance().operationFor(action);
             try {
-                const registered = ConfigTypeRegistry.getInstance().operationFor(action) !== undefined;
+                const registered = typeOperation !== undefined;
                 for (const adapter of this._adapters) {
                     if (!adapter.supports(action)) { continue; }
 
@@ -232,6 +250,12 @@ class MigrationExecutor {
                     error: error instanceof Error ? error.message : String(error),
                 });
                 throw error;
+            } finally {
+                // ensureFeature and removeFeature change the feature ymls the run has read. Also
+                // after a failure, as the yml may be half written.
+                if (typeOperation?.descriptor.type === FEATURE_TYPE) {
+                    forgetFeatureYmlsOfRun();
+                }
             }
 
             onOperation?.({ ...progress, status: 'done' });

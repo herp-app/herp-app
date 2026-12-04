@@ -2,7 +2,7 @@ import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { Button } from "herp-ui";
 import type IDataContextAdmin from "../../IDataContextAdmin";
 import type { ISchema, IValues } from "herp-types";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
@@ -17,6 +17,7 @@ import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { getHid } from "../../../../utils/helper";
+import schemaWithoutFeature from "../../../../utils/schemaWithoutFeature";
 
 /**
  * @file Create form for a Timeline; opens the timeline designer after save.
@@ -27,8 +28,10 @@ import { getHid } from "../../../../utils/helper";
  * schema, captures only the identity fields (name/label/description) — the
  * sources, plug-ins and actions are configured afterwards in the designer.
  * `target`/`bundle` are taken from the admin DataContext entity (the card lives
- * on an entity), so they are hidden here. POSTs to `/timelines` and navigates to
- * `timelineDesigner` for the new timeline.
+ * on an entity), so they are hidden here. `feature` is hidden too: a delivery or
+ * the yml sets it, so the form shows no input for it, and a designer save never
+ * sets or changes it. POSTs to `/timelines` and navigates to `timelineDesigner`
+ * for the new timeline.
  */
 export default function TimelineCreateForm() {
     const t = useT();
@@ -36,20 +39,25 @@ export default function TimelineCreateForm() {
     const formRef = useRef<FormActionRef>(null);
     const { go } = useTabNavigate();
     const adminContext = useDataContextById<IDataContextAdmin>("admin");
+    const onEntity = !!adminContext?.entity;
+    // A copy, built once per loaded schema: schemaWithoutFeature says why the Form needs one object.
+    const schema = useMemo(() => {
+        if (!schemaLoaded) return undefined;
+        const copy = schemaWithoutFeature(schemaLoaded.schema);
+        delete copy._hid;
+        delete copy.type;
+        // Configured in the designer, not at creation time.
+        delete copy.sources;
+        delete copy.actions;
+        if (onEntity) {
+            delete copy.target;
+            delete copy.bundle;
+        }
+        return copy;
+    }, [schemaLoaded, onEntity]);
 
-    if (!schemaLoaded) {
+    if (!schema) {
         return <LoadingConfiguration />;
-    }
-
-    const schema = schemaLoaded.schema;
-    delete schema._hid;
-    delete schema.type;
-    // Configured in the designer, not at creation time.
-    delete schema.sources;
-    delete schema.actions;
-    if (adminContext?.entity) {
-        delete schema.target;
-        delete schema.bundle;
     }
 
     return <Section>

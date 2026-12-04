@@ -43,6 +43,23 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/views/writes",
     "apps/web/src/sections/admin/apps/marketplace",
     "apps/web/src/sections/admin/apps/list/AppsTableView.tsx",
+    "apps/web/src/sections/admin/apps/manage/AppManage.tsx",
+    "apps/web/src/sections/admin/apps/manage/features",
+    "apps/web/src/sections/admin/apps/shared/AppRefusal.tsx",
+    "apps/web/src/sections/admin/apps/shared/AppUserRoleGrantForm.tsx",
+    "apps/web/src/sections/admin/apps/wizards/AppInstallProgress.tsx",
+    "apps/web/src/sections/admin/apps/wizards/AppInstallReview.tsx",
+    "apps/web/src/sections/admin/apps/wizards/AppInstallWizard.tsx",
+    "apps/web/src/sections/admin/apps/wizards/AppUpdateWizard.tsx",
+    "apps/web/src/sections/admin/apps/wizards/FeatureActivationWizard.tsx",
+    "apps/web/src/sections/admin/apps/wizards/UpdateReviewStep.tsx",
+    "apps/web/src/sections/admin/apps/wizards/WizardRunFailed.tsx",
+    "apps/web/src/sections/admin/apps/wizards/review/ReviewAlsoActivates.tsx",
+    "apps/web/src/sections/admin/apps/wizards/review/ReviewConfigurationTree.tsx",
+    "apps/web/src/sections/admin/apps/wizards/review/ReviewFeatures.tsx",
+    "apps/web/src/sections/admin/apps/wizards/review/ReviewMigrations.tsx",
+    "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirementLine.tsx",
+    "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirements.tsx",
 ];
 
 /** Packages only herp-ui may import (the package itself and its subpaths). */

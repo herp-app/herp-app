@@ -1,7 +1,7 @@
 import type { FieldPath, FieldPosition, IValidationOptions } from "../schemas/ISchema.js";
 import type { IField as IFieldBase, IFieldExpressions, IFieldOptions, Hid } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
-import { hidPattern } from "herp-types";
+import { FEATURE_HID_PREFIX, FEATURE_KEY, hidPattern } from "herp-types";
 import Joi from "joi";
 import { StorageTypes } from "../../adapters/MongoAdapter.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
@@ -16,6 +16,19 @@ import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemF
  * no value (`isEmptyValue`), so the required check of a build works for every field type. Its
  * definition keeps all of this, also `expressions`, because a document builds its fields from it.
  * The `prefix` and `suffix` options are texts with context pills, stored as written.
+ *
+ * A field may also name the feature it belongs to in the key `feature`, the way it names its
+ * bundle. The key is in the Joi schema of every field type and it is protected, so an update keeps
+ * the stored value. The definition of a field leaves its own key out: a copy of a field inside an
+ * entity or a document field belongs to no feature.
+ *
+ * An inner field that is written inline in a document or a multiple field has no yml of its own,
+ * so the key means nothing there. Nothing takes it out. The host keeps the inner definition as its
+ * yml holds it, and a document field hands it on in its own definition. If an inner field has a
+ * `feature` value that is not a Feature hid, the host field fails to load.
+ *
+ * An entry of a dynamic document schema is written on a record, not in the tree. It does not take
+ * the key (FieldDynamicDocumentSchema).
  */
 
 /** Prefix and suffix of a field keep their context pills as written (`store`): the web resolves
@@ -99,6 +112,10 @@ export default abstract class Field extends BaseCollection {
             // collapse via `String(value)` to the canonical primitive form.
             return String(value);
         }).required().label("Bundle").meta({fieldType: "reference", reference: {type: "Bundle"}, defaultInputWidget: BUNDLE_STICKY_INPUT_WIDGET}),
+        // The feature the field belongs to, as the whole hid of a feature. A field without the
+        // key is part of the core of its bundle. An empty key (null or "") counts as no key, so a
+        // yml with an empty `feature:` still loads.
+        feature: Joi.string().pattern(hidPattern(FEATURE_HID_PREFIX)).empty(["", null]).optional().label("Feature").meta({ fieldType: "reference", reference: { type: FEATURE_HID_PREFIX } }),
         name: Joi.string().required().label("Name").meta({defaultInputWidget: MACHINE_NAME_INPUT_WIDGET}),
         fieldType: Joi.string().required().label("Field Type"),
         label: Joi.string().required().label("Label"),
@@ -134,6 +151,8 @@ export default abstract class Field extends BaseCollection {
         super(field, schema);
         schema.protectField("name");
         schema.protectField("fieldType");
+        // A save never changes the feature a field belongs to: an update keeps the stored value.
+        schema.protectField(FEATURE_KEY);
         const data = this.schema.build(field).values;
         this._hid = new HerpId(data._hid as string);
         this.bundle = String(field.bundle ?? "") as Hid<"Bundle">;
@@ -242,6 +261,7 @@ export default abstract class Field extends BaseCollection {
 
     /**
      * returns the definition of the field. A definition is a object containing all settings of the field. The definition can be loaded by a schema.
+     * The key `feature` of the field itself is left out on purpose: the definition is what a schema copies into an entity or a document, and such a copy belongs to no feature.
      *
      * @return {*}  {IField}
      * @memberof Field

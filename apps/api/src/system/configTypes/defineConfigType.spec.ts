@@ -1,5 +1,5 @@
 import type { IConfigTypeInfo } from 'herp-types';
-import { configTypeInfo, defineConfigType, type IConfigOperationHooks, type IConfigTypeDefinition, type IMigrationPersistence } from './defineConfigType.js';
+import { carriesFeatureKey, configTypeInfo, defineConfigType, type IConfigOperationHooks, type IConfigTypeDefinition, type IMigrationPersistence } from './defineConfigType.js';
 import type { LifecycleSlot } from './lifecycle.js';
 
 /**
@@ -8,6 +8,8 @@ import type { LifecycleSlot } from './lifecycle.js';
  * types) and is refused when it states something the generic code cannot serve — a lifecycle slot
  * other than the one named after its type included, a row of capture "special" (bundle,
  * entity, field) without all three operation hooks, and no schema on a type that is no prefix family.
+ * The key `feature` is written by every writer alike: it is refused as a key rule and as a write
+ * identifier, and a migration type carries it unless its persistence says `featureKey: false`.
  */
 
 const schema = async () => (await import('../timelines/TimelineSchema.js')).default;
@@ -72,6 +74,9 @@ describe('defineConfigType', () => {
         ['an identity by language without hooks', withPersistence({ identity: ['language'] }), 'another identity needs all three hooks'],
         ['any row of capture "special" without hooks', timeline({ info: { ...configTypeInfo('timeline'), capture: 'special' } }), 'capture "special" needs all three hooks'],
         ['a key every writer handles itself', withPersistence({ keys: [{ key: 'label' }] }), '"label" is written by every writer alike'],
+        ['a key rule of the feature a document belongs to', withPersistence({ keys: [{ key: 'feature' }] }), '"feature" is written by every writer alike and is no key rule'],
+        ['a key rule of it on a type that opts out', withPersistence({ featureKey: false, keys: [{ key: 'feature' }] }), '"feature" is written by every writer alike and is no key rule'],
+        ['the feature as a write identifier', withPersistence({ writeIdentifiers: ['feature', 'name', 'type'] }), '"feature" is no write identifier: a writer changes the key, so no document is written back by it'],
         ['a key listed twice', withPersistence({ keys: [{ key: 'a' }, { key: 'a' }] }), 'key "a" is listed twice'],
         ['a createDefault with an onCreate rule', withPersistence({ keys: [{ key: 'a', createDefault: () => 0, onCreate: 'defined' }] }), 'both a createDefault and an onCreate rule'],
         ['a createOrder with an unknown key', withPersistence({ createOrder: ['description', 'nothing'] }), 'createOrder must list known keys'],
@@ -82,6 +87,24 @@ describe('defineConfigType', () => {
         ['a slot LIFECYCLE_SLOTS does not hold', timeline({ info: { ...configTypeInfo('timeline'), type: 'gizmo', prefix: 'Gizmo' }, lifecycle: { slot: 'gizmo' as LifecycleSlot } }), 'not in "gizmo"'],
     ])('refuses %s', (_title, definition, message) => {
         expect(() => defineConfigType(definition)).toThrow(message);
+    });
+
+    describe('the key feature', () => {
+
+        it('is carried by a migration type that says nothing', () => {
+            expect(carriesFeatureKey(defineConfigType(timeline()))).toBe(true);
+        });
+
+        it('is not carried by a migration type that opts out', () => {
+            const descriptor = defineConfigType(withPersistence({ featureKey: false }));
+            expect(descriptor.persistence).toMatchObject({ kind: 'migration', featureKey: false });
+            expect(carriesFeatureKey(descriptor)).toBe(false);
+        });
+
+        it('is not carried by a type no migration writes', () => {
+            expect(carriesFeatureKey(defineConfigType(timeline({ info: configTypeInfo('app'), persistence: { kind: 'dao', read: 'substituted' }, lifecycle: { slot: 'app' } })))).toBe(false);
+            expect(carriesFeatureKey(defineConfigType(timeline({ info: configTypeInfo('list'), persistence: { kind: 'none' }, lifecycle: { slot: 'list' } })))).toBe(false);
+        });
     });
 
     it('lets a prefix family leave out its schema, and state one', () => {

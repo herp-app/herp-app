@@ -4,7 +4,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IFields } from "../fields/fields/index.js";
 import type { IMenu } from "../menu/Menu.js";
 import type { ITranslation } from "herp-types";
-import { ADMIN_DASHBOARD_HID, HOME_DASHBOARD_HID, HOME_MENU_HID, SETUP_DASHBOARD_HID, SETUP_MENU_HID, fieldTypeOf, isHidOfType } from "herp-types";
+import { ADMIN_DASHBOARD_HID, FEATURE_KEY, fieldTypeOf, HOME_DASHBOARD_HID, HOME_MENU_HID, isHidOfType, SETUP_DASHBOARD_HID, SETUP_MENU_HID } from "herp-types";
 import type { FieldPosition } from "../schemas/ISchema.js";
 import fields from "../fields/fields/index.js";
 import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "../fields/systemFieldWidgets.js";
@@ -130,6 +130,27 @@ class SystemConfigurationService {
                 "name",
                 "widgetType",
             ],
+        });
+
+        // feature: the optional part of its bundle a document belongs to. No default and no input
+        // widget. It is kept by hand in the yml or set by a delivery, so it is protected: a save
+        // never changes it.
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Field__reference.6b0cb7e15bde0e73cde5740b",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "reference",
+                name: FEATURE_KEY,
+                label: "Feature",
+                description: "The feature of its bundle the document belongs to. Without it the document is part of the core of the bundle.",
+                optional: true,
+                protected: true,
+                reference: {
+                    type: "Feature",
+                },
+            },
+            protectedFields: [],
         });
         
         // name (machine-readable identifier, auto-generated from label)

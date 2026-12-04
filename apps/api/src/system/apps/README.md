@@ -26,7 +26,7 @@ Two words come up everywhere:
 | `registration/` | An app reports itself, and the reconcile at boot that brings managed apps to their deployed record. | `registerApp.ts` |
 | `provisioning/` | Adding a managed app: pull the image, read what it says, write the record. | `provisioning.ts` |
 | `package/` | Reading what an app ships: the installation data, docs, icon and release notes. Also the consent checksum over it, and the repair of a missing icon. | `installationSource.ts` |
-| `configuration/` | Checking and applying the configuration and migrations an app delivers. | `applyAppConfigurations.ts` |
+| `configuration/` | Checking and applying the configuration and migrations an app delivers. Which units of a package a run delivers (the plan of the features), and the later activation of features. | `applyAppConfigurations.ts`, `deliveryPlan.ts`, `activateFeatures.ts` |
 | `install/` | The install review, the install with its user step, and the uninstall. | `performInstall.ts` |
 | `update/` | Finding pending updates, the update review, the update with its candidate and swap. | `performUpdate.ts` |
 | `container/` | The container of a managed app: names (with the namespace of the instance), credentials, start, stop, redeploy, logs. | `runContainer.ts` |
@@ -37,6 +37,44 @@ Two words come up everywhere:
 | `delegation/` | An app acting as a user: the tokens and their checks. | `userDelegation.ts` |
 | `process/` | Calls to the running app: its health and its tasks. | `appHealth.ts` |
 | `live/` | What an open browser sees live: the run document with its steps, and the `app:state` event. | `AppInstallDocument.ts` |
+
+## Dependencies between apps
+
+A unit of a package (its core, or a feature) can `require` other units. An install, an update or
+a later activation switches on what is not on yet, in the package itself and in other installed
+apps (`configuration/coActivation.ts`). A reapply and a reconcile never switch on a feature of
+another app: they refuse a need on another app that is not met.
+
+- **What a unit needs** (`features/requirementResolution.ts`, `features/requirementGraph.ts`): the
+  plan switches on the features of the own package that a delivered unit requires, refuses units
+  that need each other in a circle, and refuses a need it cannot meet. A feature that is on by
+  itself (on by default, or already there) stays off instead when what it needs cannot be met, and
+  the run logs it. A busy app is the exception: it refuses the run, also for a feature on by
+  itself, because the same run may pass once the other run is done (try again).
+- **The strict reference check** (`features/strictReferences.ts`, `features/unitIndex.ts`): every
+  hid or dock must point into a unit that the document's unit requires, or into a system object.
+  The targets of the migrations follow the same rule (`configuration/applyAppMigrations.ts`). It
+  refuses an install, an update and an activation. A reapply and a reconcile go on and write the
+  lines as warnings once their validation has passed (`warnOfStrictLines`).
+- **The plan** (`configuration/deliveryPlan.ts`) finds the one installed app that ships a needed
+  feature, reads its package under its consent and plans its activation, dependency first. An app
+  comes once where the order allows it, and the reviews list it once (`alsoActivates`).
+- **The run context** (`deliveryContextOf(…, 'run')`) locks each installed app it lists before it
+  reads its package, one app at a time, with `AppService.holdAlso` (`AppRunLock.hold`). It never
+  waits: an app another run holds is listed busy. The run refuses where a unit it delivers needs
+  that app, also a feature on by itself, with the line `"<app>" is busy: another run of it is in
+  flight — try again when it is done`. Busy is transient, so it never leaves a feature off. A
+  review, a reapply and a reconcile lock no other app, so they never meet it. Right after the plan
+  the run lets go of the apps it does not switch on, and when it ends of every lock it still holds,
+  on every path. A request for an app that the run of another app holds names that app.
+- **The parts of the other apps** are validated before the first write and applied before the
+  run's own part: in an install or an update in the step `dependencies`, right after `validation`
+  and only when the run switches on a feature of another app. Each part is applied without
+  migrations and without touching the record or consent of that app. When the last part of an app
+  is done, it is logged once, announced (`app:state`) and its lock let go. A part that breaks ends
+  the run with a line that says to reapply that app and then run again.
+- **The answer** of an activation names what it switched on in other apps (`alsoActivated`, one
+  entry per app). The reviews list it under `alsoActivates` and write nothing.
 
 ## Rules
 

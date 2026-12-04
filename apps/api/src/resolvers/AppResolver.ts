@@ -2,7 +2,7 @@ import type { IApp } from '../system/apps/model/App.js';
 import type App from '../system/apps/model/App.js';
 import LabelService from "../system/labels/LabelService.js";
 import type { IMarketplaceList } from 'herp-types';
-import type { IAppCapabilities, IAppDocs, IAppLogLine, IAppOwnSettings, IAppPaletteEntry, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
+import type { IAppCapabilities, IAppDocs, IAppFeatureActivation, IAppLogLine, IAppOwnSettings, IAppPaletteEntry, IAppPublishedPort, IAppReviewData, IAppSettingsUpdate, IAppUpdateOptions } from 'herp-types';
 import type { IAppLogsQuery } from '../system/apps/container/containerControl.js';
 import type { IAppSettingsViewData } from '../system/apps/settings/AppSettingsService.js';
 import type { RequestCredential } from '../system/user/UserService.js';
@@ -28,7 +28,8 @@ import { appUserEmail } from '../system/apps/model/appUser.js';
 
 /**
  * @file Resolver of apps: lists and reads installed apps and their readme and documentation,
- * registers, installs (with the choice of optional sidecars), updates and removes them, and steers
+ * registers, installs (with the choice of optional sidecars and of features), updates (with a choice
+ * of features), switches on features later, and removes them, and steers
  * their managed containers, ports, sidecar choices and tasks, behind the app permissions. What a
  * user reads, its `_label` included, goes through the user's read mask. The app settings
  * (`getSettings`/`setSettings`) sit behind the registered right App settings, and an app reads its
@@ -287,27 +288,51 @@ class AppResolver {
      *
      * @param {string} id
      * @param {User} user
+     * @param chosen the features to switch on, as Feature hids. Left out, the features on by default.
      * @return {*}
      * @memberof AppResolver
      */
-    public async getInstallInfos(id: string, user: User) {
+    public async getInstallInfos(id: string, user: User, chosen?: Array<string>) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().getInstallInfo(id);
+        return await AppService.getInstance().getInstallInfo(id, chosen);
     }
 
     /**
      * What a pending update would apply, with permission check.
      *
      * Same gate as installing: whoever may install may update, and both are the moment the operator
-     * sees what an app brings before agreeing to it.
+     * sees what an app brings before agreeing to it. `chosen` names the features to switch on with
+     * the update.
      */
-    public async getUpdateInfos(id: string, user: User) {
+    public async getUpdateInfos(id: string, user: User, chosen?: Array<string>) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().getUpdateInfo(id);
+        return await AppService.getInstance().getUpdateInfo(id, chosen);
+    }
+
+    /**
+     * What switching on features of an installed app would apply, for the review before the
+     * activation. Same gate as installing: switching on a feature delivers configuration the
+     * install consent already covers.
+     */
+    public async getFeatureInfos(id: string, user: User, chosen?: Array<string>): Promise<IAppReviewData> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().getFeatureInfo(id, chosen);
+    }
+
+    /**
+     * Switches on features of an installed app, with permission check. Same gate as installing.
+     */
+    public async activateFeatures(id: string, user: User, features: Array<string>): Promise<IAppFeatureActivation> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().activateFeatures(id, features);
     }
 
 
@@ -357,13 +382,14 @@ class AppResolver {
 
 
     /**
-     * applies a pending update with permission check
+     * applies a pending update with permission check. `options.features` switches features on with
+     * the update; the same install right covers it.
      */
-    public async updateApp(id: string, user: User) {
+    public async updateApp(id: string, user: User, options?: IAppUpdateOptions) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().updateApp(id);
+        return await AppService.getInstance().updateApp(id, options);
     }
 
 

@@ -1,5 +1,6 @@
 import type { ILayoutElement, ILayoutRegion } from "herp-types";
 import TestSetup from "../../../test/TestSetup.js";
+import { expectFeatureKeyField, minimalDocumentOf } from "../../../test/configTypes/featureKeyField.js";
 import Layout, { type ILayout } from "./Layout.js";
 import LayoutSchema from "./LayoutSchema.js";
 import ValidationError from "../schemas/ValidationError.js";
@@ -10,6 +11,7 @@ import ValidationError from "../schemas/ValidationError.js";
  * slot presentation keys) and the sidebar rail round-trip strictly, the page-area rule, the
  * sidebar-rail rule and the slot-only `inline` layout are enforced, an update takes the sent
  * elements and tabs as they are, so cleared or shifted keys never survive, and a tab keeps its icon.
+ * The schema knows the key `feature` as the protected system field right after `bundle`.
  */
 
 describe("LayoutSchema Tests", () => {
@@ -395,6 +397,10 @@ describe("LayoutSchema Tests", () => {
         const sent: ILayout = { ...smallLayout, root: { id: "root-region", layout: "stack", gap: "md", elements: [{ slot: { id: "slot-b" } }] } };
         const data = schema.build(sent, schema.build(stored).cloneValues() as ILayout);
         expect(data.cloneValues().root.elements).toEqual([{ slot: { id: "slot-b" } }]);
+    });
+
+    it("holds the key feature as the protected system field right after bundle", () => {
+        expectFeatureKeyField(new LayoutSchema(), minimalDocumentOf("layout"));
     });
 
 });

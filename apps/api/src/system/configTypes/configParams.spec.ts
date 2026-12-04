@@ -14,6 +14,7 @@ import { menuConfigType } from '../menu/menu.configType.js';
 import { personaConfigType } from '../personas/persona.configType.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { workflowConfigType } from '../workflows/workflow.configType.js';
+import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
 import type { IDisplay } from '../displays/Display.js';
 import type { IValues } from '../fields/BaseCollection.js';
@@ -24,7 +25,7 @@ import type { IMenu } from '../menu/Menu.js';
 import type { IPersona } from '../personas/Persona.js';
 import type { ITimeline } from '../timelines/Timeline.js';
 import type { IWorkflow } from '../workflows/Workflow.js';
-import { configParams } from './configParams.js';
+import { clearedValues, configParams } from './configParams.js';
 
 /**
  * @file The designer params configParams builds equal the hand-written builders the services had
@@ -36,6 +37,9 @@ import { configParams } from './configParams.js';
  * its description. Dashboards and field widgets are checked too. A display and a form map their
  * actions item by item, and a form keeps its action layout as it is. A layout keeps its region tree
  * as it is. A workflow sends its runAs as a string and keeps its graph as it is.
+ * The key `feature` is pinned for every migration type: the params of a designer save hold none.
+ * Not for a document that holds one, not as null for one that lost it since the last save, and a
+ * cleared one is no clear to hand on. So a save can neither set nor delete the key in the yml.
  */
 
 type Values = Record<string, unknown>;
@@ -297,6 +301,37 @@ describe('the designer params of the registry equal the services\' former builde
         expect(params.runAs).toBe(USER);
         expect(params.nodes).toBe(nodes);
         expect(params.edges).toBe(edges);
+    });
+
+    it('no type sends the key feature: not for a document that holds one, not as null for one that lost it, and a cleared one is no clear', () => {
+        const feature = fixtureHid('Feature', 'feature');
+        const types = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor.persistence.kind === 'migration');
+        // Per type, the saves that would send the key. None may.
+        const sent: Record<string, Array<string>> = {};
+        for (const descriptor of types) {
+            const core: IValues = { _hid: fixtureHid(descriptor.prefix, 'anyDoc'), bundle: FIXTURE_BUNDLE_HID, name: 'probe', label: 'Probe' };
+            const ofFeature: IValues = { ...core, feature };
+            const saves: Record<string, Values> = {
+                'a create of a document that holds one': configParams(descriptor, ofFeature, FIXTURE_BUNDLE),
+                'an update of a document that holds one': configParams(descriptor, ofFeature, FIXTURE_BUNDLE, ofFeature),
+                'an update of a document that lost it since': configParams(descriptor, core, FIXTURE_BUNDLE, ofFeature),
+                'an update of a document that holds null': configParams(descriptor, { ...core, feature: null }, FIXTURE_BUNDLE, ofFeature),
+                'an update of a document that holds an empty text': configParams(descriptor, { ...core, feature: '' }, FIXTURE_BUNDLE, ofFeature),
+                'an update that brings a first one': configParams(descriptor, ofFeature, FIXTURE_BUNDLE, core),
+                'the clears of an input that holds null': clearedValues(descriptor, { feature: null }),
+                'the clears of an input that holds an empty text': clearedValues(descriptor, { feature: '' }),
+            };
+            const sending = Object.keys(saves).filter((save) => 'feature' in saves[save]);
+            if (sending.length) {
+                sent[descriptor.type] = sending;
+            }
+        }
+        expect(sent).toEqual({});
+        // Every migration type is asked, the three that never carry the key included.
+        expect(types.map((descriptor) => descriptor.type).sort()).toEqual([
+            'assetType', 'bundle', 'counter', 'dashboard', 'display', 'entity', 'feature', 'field', 'fieldWidget', 'fieldWidgetType', 'form', 'layout',
+            'layoutEmbedded', 'menu', 'persona', 'timeline', 'translation', 'view', 'workflow',
+        ]);
     });
 
 });
