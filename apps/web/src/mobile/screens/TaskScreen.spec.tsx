@@ -420,12 +420,13 @@ describe("TaskScreen", () => {
         // The providers render no DOM: the screen's frame is the container's first element.
         const frame = view.container.firstElementChild;
         if (!(frame instanceof HTMLElement)) throw new Error("no screen frame");
-        const before = getComputedStyle(frame).paddingBottom;
+        // jsdom cannot compute the nested calc/max/env padding, so the test reads the inset variable
+        // the padding is built from.
+        expect(frame.style.getPropertyValue("--task-bar-inset")).toBe("0px");
 
         bridge.emit({ v: 1, type: "viewport", session: "s", bottomInset: 132 });
 
-        await waitFor(() => expect(getComputedStyle(frame).paddingBottom).not.toBe(before));
-        expect(getComputedStyle(frame).paddingBottom).toContain("132px");
+        await waitFor(() => expect(frame.style.getPropertyValue("--task-bar-inset")).toBe("132px"));
     });
 
     it("blurs the focused field before a press, so a value committed on blur is submitted", async () => {
@@ -462,7 +463,7 @@ describe("TaskScreen", () => {
         const frame = view.container.firstElementChild;
         if (!(frame instanceof HTMLElement)) throw new Error("no screen frame");
         bridge.emit({ v: 1, type: "viewport", session: "s", bottomInset: 132 });
-        await waitFor(() => expect(getComputedStyle(frame).paddingBottom).toContain("132px"));
+        await waitFor(() => expect(frame.style.getPropertyValue("--task-bar-inset")).toBe("132px"));
 
         // A dialog (record modal, ModalRoot) portalled into <body>.
         const overlay = document.createElement("div");
@@ -478,7 +479,7 @@ describe("TaskScreen", () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
         });
         expect(submitWorkflowTask).not.toHaveBeenCalled();
-        expect(getComputedStyle(frame).paddingBottom).toContain("132px");
+        expect(frame.style.getPropertyValue("--task-bar-inset")).toBe("132px");
 
         act(() => {
             overlay.remove();

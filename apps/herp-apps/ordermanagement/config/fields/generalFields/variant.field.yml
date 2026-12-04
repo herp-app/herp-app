@@ -1,0 +1,37 @@
+
+---
+_hid: Field__reference.61794c0201d384b838f98f6b
+index: true
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: variant
+label: Variant
+description: >-
+  A pre-configured version of the product. Its values come in as an editable
+  default.
+optional: true
+defaultInputWidget: FieldWidget.61eebe1737c85c1b9bf5cf29
+reference:
+  type: Content__masterdata__productVariant
+  filter: >-
+    {"fields": {"product": {"$eq":
+    "{{context(formValues:../product;defaultValue:)}}"}}}
+
+---
+_hid: FieldWidget.61eebe1737c85c1b9bf5cf29
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: variantReferenceInput
+label: Variant Reference Input
+forField: Field__reference.61794c0201d384b838f98f6b
+widgetType: FieldWidgetType.61eeaa5692274c16cd0d386c
+configuration:
+  selectView: View.613b5c1aaf96e22f367d908c
+  createForm: Form.6124a85a758748d6ebe9fe83
+  editForm: Form.6124a85a758748d6ebe9fe83
+  display: Display.636d16339cd7de2110496f61
+  # With the label the widget draws its fieldset, like the article next to it.
+  hideLabel: false
+  # The chosen variant's product becomes the position's product.
+  fillFields: product=product

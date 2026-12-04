@@ -1,0 +1,10 @@
+_hid: Field__asset.6af5dae694daba04b86c09d8
+type: field
+fieldType: asset
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: logo
+label: Logo
+description: The customer's logo, shown beside the name in the header of the customer page.
+optional: true
+assetType: AssetType.6b0000000000000000000120
+multiple: false

@@ -1,0 +1,99 @@
+_hid: Layout.6a9fdda56bbe99f0299c00b7
+type: layout
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: productTypeLayout
+label: Product Type Layout
+# Like the customer page (designer, 2026-11-19), without a key-facts strip: the type's properties and its
+# products wide on the left, the general card (and, while editing, the record card) narrow on the
+# right, and the sidebar rail.
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-wide
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-properties
+                    props:
+                      label: Properties
+                      icon: tune
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-properties
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: properties
+                - fieldset:
+                    id: fieldset-related-products
+                    props:
+                      label: Products
+                      icon: inventory_2
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-related-products
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: related-products
+          - region:
+              id: region-master
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-general
+                    props:
+                      label: General
+                      icon: category
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-general
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: general
+                - fieldset:
+                    id: fieldset-record
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-record
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
+# Sidebar rail: the column right of the page (beside the page header), its sections as an accordion
+# and the record's created / updated lines as its footer. Each section is a slot.
+sidebarRail:
+  enabled: true
+  sections:
+    - id: timeline
+      label: Activity
+      icon: history

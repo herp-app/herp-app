@@ -5,6 +5,7 @@
  * hover colour, `data-selected` in the readable blue on its tint. It fades and scales in and out.
  * A switch item ends with the Switch's track and thumb (same tokens), pushed to the row's end.
  * A segmented item is a label and a bordered strip of square icon segments; the chosen one is tinted.
+ * The strip and segment look is shared with ToggleGroup (../Segmented/Segmented.module.css).
  * A group heading is a muted line in the label style above its items. An item with a trailing action
  * shares its row with a square, muted icon item.
  */
@@ -172,50 +173,10 @@
         flex: 1 1 auto;
     }
 
-    .segmented {
-        display: inline-flex;
-        flex-shrink: 0;
-        border: 1px solid var(--herp-color-border-control);
-        border-radius: var(--herp-radius-sm);
-        overflow: hidden;
-    }
-
+    /* The strip and segment look comes from ../Segmented/Segmented.module.css; here only the square size. */
     .segment {
-        box-sizing: border-box;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
         width: var(--herp-size-control-height-small);
         height: var(--herp-size-control-height-small);
-        color: var(--herp-color-text-muted);
-        cursor: pointer;
-        outline: 0;
-        user-select: none;
-    }
-
-    .segment + .segment {
-        border-left: 1px solid var(--herp-color-border-control);
-    }
-
-    .segment[data-highlighted] {
-        background-color: var(--herp-color-hover);
-        color: var(--herp-color-text);
-    }
-
-    .segment[data-checked] {
-        background-color: var(--herp-color-selected-tint);
-        color: var(--herp-color-primary-text);
-    }
-
-    .segment[data-highlighted]:focus-visible,
-    .segment[data-checked][data-highlighted] {
-        outline: 2px solid var(--herp-color-focus-ring);
-        outline-offset: -2px;
-    }
-
-    .segment[data-disabled] {
-        color: var(--herp-color-text-disabled);
-        cursor: default;
     }
 
     /* A Divider between items keeps a little air above and below. */

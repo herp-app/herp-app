@@ -2,6 +2,15 @@ import type { IField } from "herp-types";
 import { toStringUnits } from "./number/FieldNumberUnits";
 import { getHid } from "../../../utils/helper";
 import { stringifyKeyValueMap } from "./keyValue/keyValueModel";
+import { dateRangeText } from "./dateRange/dateRangeText";
+
+/**
+ * @file Turns a field value into plain text, by its widget type or its field type. Used where a
+ * value shows inside a text line, like the subfields of a document. A date range shows in the
+ * given display zone, else in the zone of its event. A date shows in the given locale, else in the
+ * browser language. hasStringConversion tells if an object value
+ * (date range, measure, key value) has a text.
+ */
 
 export type toStringConversion = (
     value: unknown,
@@ -10,16 +19,20 @@ export type toStringConversion = (
         widgets: { [key: string]: unknown },
         /** Translates unit symbols ("pc" → "Stk"); without it they stay as stored. */
         t?: (key: string) => string,
+        /** The display zone of a date or time; without it a date range shows in its own zone. */
+        timeZone?: string,
+        /** The locale of a date or a date range, like the date widgets use; without it the browser language. */
+        locale?: string,
     }
 ) => string;
 
 // Register all default functions for each field type
 const conversionByFieldType: {[key: string]: toStringConversion} = {
-    dateOnly: (value) => {
+    dateOnly: (value, _field, dependencies) => {
         if (typeof value !== "string" || !value) return "";
         const [year, month, day] = value.split("-").map(Number);
         if (!year || !month || !day) return value;
-        return new Intl.DateTimeFormat(navigator.language, { dateStyle: "medium" }).format(new Date(year, month - 1, day));
+        return new Intl.DateTimeFormat(dependencies.locale ?? navigator.language, { dateStyle: "medium" }).format(new Date(year, month - 1, day));
     },
     percentage: (value) => {
         if (value === null || value === undefined) return "";
@@ -34,6 +47,11 @@ const conversionByFieldType: {[key: string]: toStringConversion} = {
         return `${measure.amount} ${shown}`.trim();
     },
     keyValue: (value) => stringifyKeyValueMap(value),
+    dateRange: (value, _field, dependencies) => {
+        const ownZone = (value as { timeZone?: unknown } | null | undefined)?.timeZone;
+        const displayZone = dependencies.timeZone ?? (typeof ownZone === "string" && ownZone ? ownZone : "UTC");
+        return dateRangeText(value, { displayZone, locale: dependencies.locale ?? navigator.language });
+    },
 }
 
 // Register all toStringConversion functions for each widgetType
@@ -42,6 +60,15 @@ const conversionByWidgetId: {[key: string]: toStringConversion} = {
     "FieldWidget.630c8480a96db4c7650bcce6": toStringUnits,
 }
 
+
+/**
+ * True when the field has its own text conversion, by its widget or its field type. Callers use it
+ * before they turn an object value into text, because the fallback would give "[object Object]".
+ */
+export function hasStringConversion(field: IField): boolean {
+    if (field.defaultDisplayWidget && conversionByWidgetId.hasOwnProperty(getHid(field.defaultDisplayWidget))) return true;
+    return conversionByFieldType.hasOwnProperty(field.fieldType);
+}
 
 /**
  * This transforms a value of a widget into a just string based value. Each field should have its own function for this task.

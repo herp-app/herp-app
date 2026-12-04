@@ -11,6 +11,8 @@ import { Provider, createStore } from "jotai";
  * query exactly once (through `useLiveQueryRefresh`, which every app root mounts), and the info then
  * shows the new "updated" date. The hook has no listener of its own, so an update never loads twice.
  * `RecordInfo` reads the users quietly: a role that may not read users gets no 403 in the log bar.
+ * Its dates show in the display zone, never in the zone of the process (run it also under
+ * TZ=Europe/Berlin or TZ=Pacific/Auckland).
  */
 
 // The fake socket: every "log" listener of the /events namespace gets the events the test emits.
@@ -38,6 +40,7 @@ vi.mock("../translation/Translation", () => ({
 const { DataContextProvider } = await import("../../app/dataContext/DataContext");
 const { default: useLiveQueryRefresh } = await import("../../app/useLiveQueryRefresh");
 const { default: RecordInfo, useRecordInfo } = await import("./RecordInfo");
+const { displayTimeZoneAtom } = await import("../../utils/displayTimeZone");
 
 const HID = "Content__shop__orders.65f000000000000000000031";
 const PATH = `/content/shop/orders/${HID}`;
@@ -104,5 +107,24 @@ describe("useRecordInfo", () => {
         await waitFor(() => expect(metas[`/content/system/users/${USER_HID}`]).toBeDefined());
         // The context header stays; the quiet 403 is added to it.
         expect(metas[`/content/system/users/${USER_HID}`]).toMatchObject({ quietStatuses: [403] });
+    });
+
+    it("shows its dates in the display zone", () => {
+        const store = createStore();
+        store.set(displayTimeZoneAtom, "America/New_York");
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const { container } = render(
+            <QueryClientProvider client={client}>
+                <Provider store={store}>
+                    <RecordInfo info={{ updatedAt: new Date("2026-03-28T23:30:00.000Z"), createdAt: new Date("2026-03-28T03:30:00.000Z") }} />
+                </Provider>
+            </QueryClientProvider>,
+        );
+        const lines = Array.from(container.querySelectorAll("p")).map((line) => line.textContent);
+        expect(lines).toEqual(["Updated at 28.03.2026 19:30", "Created at 27.03.2026 23:30"]);
+
+        act(() => { store.set(displayTimeZoneAtom, "Europe/Berlin"); });
+        const berlin = Array.from(container.querySelectorAll("p")).map((line) => line.textContent);
+        expect(berlin).toEqual(["Updated at 29.03.2026 00:30", "Created at 28.03.2026 04:30"]);
     });
 });

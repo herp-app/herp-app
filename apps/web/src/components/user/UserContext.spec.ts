@@ -9,13 +9,19 @@ import { queryClient } from '../../utils/queryClient';
 import { getAccessToken } from '../../utils/tokenManager';
 import { onSessionReset, type SessionResetOptions } from '../../utils/session/sessionResetBus';
 import { resetSockets } from '../../utils/socket/useSocketConnection';
-import { authenticatedAtom, logoutAtom, setUserInfoAtom, userAtom } from './UserContext';
+import { adminModeAtom, authenticatedAtom, loadUserInfoAtom, logoutAtom, setUserInfoAtom, userAtom } from './UserContext';
+
+/**
+ * @file Tests of the user atoms: the logout drops the session, a user switch drops the state of
+ * the user before, and the loader of /users/info sets the user and the admin mode. The loader
+ * replaces the whole user, so a field the answer leaves out (a cleared time zone) is gone.
+ */
 
 vi.mock('../../utils/socket/useSocketConnection', () => ({
     resetSockets: vi.fn(),
 }));
 
-const AxiosMock = Axios as unknown as { post: ReturnType<typeof vi.fn> };
+const AxiosMock = Axios as unknown as { post: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> };
 
 function signedInUser(hid: string): IUser {
     return {
@@ -127,5 +133,48 @@ describe('setUserInfoAtom', () => {
         store.set(setUserInfoAtom, { user: signedInUser('User.1') });
 
         expect(localStorage.getItem('tabs')).not.toBeNull();
+    });
+});
+
+describe('loadUserInfoAtom', () => {
+    afterEach(() => {
+        queryClient.clear();
+        localStorage.clear();
+        vi.clearAllMocks();
+    });
+
+    it('sets the user and the admin mode from /users/info', async () => {
+        const user = { ...signedInUser('User.1'), timezone: 'Asia/Tokyo' };
+        AxiosMock.get = vi.fn().mockResolvedValue({ status: 200, data: { user, adminMode: true } });
+        const store = createStore();
+
+        await expect(store.set(loadUserInfoAtom)).resolves.toBe(true);
+
+        expect(AxiosMock.get.mock.calls.map(([url]) => String(url))).toEqual(['/api/users/info']);
+        expect(store.get(userAtom)).toEqual(user);
+        expect(store.get(adminModeAtom)).toBe(true);
+    });
+
+    it('drops a cleared time zone, so the tenant zone applies again', async () => {
+        // /users/info leaves the key out when the zone is cleared. The old zone must not stay.
+        AxiosMock.get = vi.fn().mockResolvedValue({ status: 200, data: { user: signedInUser('User.1'), adminMode: false } });
+        const store = createStore();
+        store.set(userAtom, { ...signedInUser('User.1'), timezone: 'Asia/Tokyo' });
+
+        await expect(store.set(loadUserInfoAtom)).resolves.toBe(true);
+
+        expect(store.get(userAtom).timezone).toBeUndefined();
+        expect(store.get(userAtom)).toEqual(signedInUser('User.1'));
+    });
+
+    it('keeps the user when the answer is not a 200', async () => {
+        AxiosMock.get = vi.fn().mockResolvedValue({ status: 204, data: { user: signedInUser('User.2'), adminMode: true } });
+        const store = createStore();
+        store.set(userAtom, signedInUser('User.1'));
+
+        await expect(store.set(loadUserInfoAtom)).resolves.toBe(false);
+
+        expect(store.get(userAtom)._hid).toBe('User.1');
+        expect(store.get(adminModeAtom)).toBe(false);
     });
 });

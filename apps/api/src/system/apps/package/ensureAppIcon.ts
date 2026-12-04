@@ -7,7 +7,7 @@ import { appUserEmail } from '../model/appUser.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 import { consoleLog, consoleWarn } from '../../utils/helper.js';
 import { findIconAsset, iconAssetToReuse, storeAppIcon, syncAppUserAvatar } from './appIcon.js';
-import { readFromEndpoint, readFromImage } from './installationSource.js';
+import { PACKAGE_READ_TIMEOUT_MS, readFromEndpoint, readFromImage } from './installationSource.js';
 
 /**
  * @file Keeps the icon of an app valid on this instance.
@@ -30,9 +30,6 @@ import { readFromEndpoint, readFromImage } from './installationSource.js';
  * It runs for every app at boot, and for an external app when it registers. An icon is only
  * decoration, so nothing here throws.
  */
-
-/** How long a running app may take to answer with its package. The lock of the app is held meanwhile. */
-const PACKAGE_READ_TIMEOUT_MS = 5000;
 
 /** The user of an app, as far as the repair needs it. */
 interface IAppUser {

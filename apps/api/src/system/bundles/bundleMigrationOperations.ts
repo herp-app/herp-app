@@ -1,7 +1,7 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
 import * as yaml from 'js-yaml';
-import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
+import type { IMigrationOperationParams, ConfigChangeKind, IRequirement } from 'herp-types';
 import { generateNewId } from '../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../utils/helper.js';
 import type { ConfigOperationContext, BundleConfig } from '../migrations/configOperations/types.js';
@@ -12,12 +12,27 @@ import { configChangeKind } from '../migrations/configOperations/helpers.js';
  * bundle is found by its name alone and filed as `<name>/<name>.bundle.yml`. An update writes each
  * key sent, but deletes the description for a cleared one (null or ""), a create writes the keys
  * that hold a value, a remove unlinks the file, and the change detection compares label,
- * description, icon and color.
+ * description, icon, color and requires. `requires` (what the core of the bundle needs) is written
+ * as sent, deleted for a cleared list (null or no entry) and left alone when it is not sent, as by a
+ * designer save.
  */
+
+/** Whether a `requires` param is a cleared list: null, or anything but a list with an entry. */
+function isClearedRequires(requires: unknown): boolean {
+    return !(Array.isArray(requires) && requires.length > 0);
+}
 
 
 export async function bundleChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    return configChangeKind(ctx, 'bundle', params, ['label', 'description', 'icon', 'color']);
+    // A cleared list equals a missing key: compared as not sent when the bundle has none either.
+    const compared = { ...params };
+    if (compared.requires !== undefined && isClearedRequires(compared.requires)) {
+        const bundleFile = await ctx.fileAdapter.findFile<BundleConfig>(ctx.configurationsPath, { type: 'bundle', name: params.name });
+        if (!bundleFile || bundleFile.data.requires === undefined) {
+            delete compared.requires;
+        }
+    }
+    return configChangeKind(ctx, 'bundle', compared, ['label', 'description', 'icon', 'color', 'requires']);
 }
 
 
@@ -35,6 +50,9 @@ export async function ensureBundle(ctx: ConfigOperationContext, params: IMigrati
         if (description === null || description === '') { delete data.description; } else if (description !== undefined) { data.description = description; }
         if (params.icon !== undefined) { data.icon = params.icon as string; }
         if (params.color !== undefined) { data.color = params.color as string; }
+        if (params.requires !== undefined) {
+            if (isClearedRequires(params.requires)) { delete data.requires; } else { data.requires = params.requires as Array<IRequirement>; }
+        }
         await ctx.fileAdapter.writeFile(
             data,
             bundleFile.path,
@@ -56,6 +74,7 @@ export async function ensureBundle(ctx: ConfigOperationContext, params: IMigrati
     if (description) { bundleData.description = description; }
     if (params.icon) { bundleData.icon = params.icon as string; }
     if (params.color) { bundleData.color = params.color as string; }
+    if (!isClearedRequires(params.requires)) { bundleData.requires = params.requires as Array<IRequirement>; }
 
     const bundleDirPath = Path.join(ctx.configurationsPath, name as string);
     await Fs.promises.mkdir(bundleDirPath, { recursive: true });

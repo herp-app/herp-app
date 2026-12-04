@@ -1,5 +1,12 @@
 import { jest } from '@jest/globals';
+import TestSetup from '../../../test/TestSetup.js';
+import { minimalDocumentOf, ofFeature } from '../../../test/configTypes/featureKeyField.js';
+import type BaseCollection from '../fields/BaseCollection.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import MenuSchema from '../menu/MenuSchema.js';
 import Schema from '../schemas/Schema.js';
+import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
+import TenantService from '../tenants/TenantService.js';
 import ConfigurationDAO from './ConfigurationDAO.js';
 import { rebuildRegistry, setConfiguration } from './ConfigurationUtils.js';
 
@@ -7,7 +14,11 @@ import { rebuildRegistry, setConfiguration } from './ConfigurationUtils.js';
  * @file Specs of the two helpers every config service loads with: `rebuildRegistry`, which empties
  * a registry before its rebuild and restores it when the rebuild fails, and `setConfiguration`,
  * where a configuration file replaces the system seed it overrides instead of merging into it, also
- * when both carry placements under different stable ids.
+ * when both carry placements under different stable ids. setConfiguration runs the preparation pass
+ * of its schema first, so a dateRange without a zone in a file gets the zone of the default tenant
+ * and the file is written back with it. A configuration that does not build is left out of the
+ * registry, and the system log gets one entry that names it. A failed write back of a held
+ * configuration gets one entry too, and it says so.
  */
 
 /**
@@ -165,5 +176,147 @@ describe('setConfiguration', () => {
         expect(list[0].values.slots).toEqual(fileSlots);
         // The file has every id, so nothing is generated and nothing is written back.
         expect(ConfigurationDAO.getInstance().set).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A configuration file is a write path too. The preparation pass runs before the build, so a field
+ * that needs asynchronous work gets it. A file has no tenant, so a dateRange without a zone gets
+ * the zone of the default tenant, and the file is written back with the zone and the moments.
+ */
+describe('setConfiguration preparation', () => {
+    const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+    const schema = new Schema("Holiday").load({
+        name: { type: "field", name: "name", bundle: BUNDLE, fieldType: "string", label: "Name", optional: true },
+        range: { type: "field", name: "range", bundle: BUNDLE, fieldType: "dateRange", label: "Range", optional: true },
+    });
+
+    beforeEach(() => {
+        jest.spyOn(ConfigurationDAO.getInstance(), "set").mockResolvedValue(undefined);
+        jest.spyOn(TenantService.getInstance(), "getTimeZone").mockImplementation(async (hid?: string) => hid ? undefined : "Europe/Berlin");
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('gives a dateRange without a zone the zone of the default tenant and writes it back', async () => {
+        const list: Array<ReturnType<typeof schema.build>> = [];
+
+        await setConfiguration(
+            { _hid: "Holiday.6b0602fcab803abdecf7fa82", name: "winter", range: { startLocal: "2026-12-24T09:00", endLocal: "2026-12-24T12:00" } },
+            schema,
+            list,
+            (item) => String(item._hid) === "Holiday.6b0602fcab803abdecf7fa82",
+        );
+
+        expect(list).toHaveLength(1);
+        const range = list[0].values.range as IValues;
+        expect(range.timeZone).toBe("Europe/Berlin");
+        expect(range.start).toEqual(new Date("2026-12-24T08:00:00.000Z"));
+        const written = jest.mocked(ConfigurationDAO.getInstance().set).mock.calls[0]?.[0] as IValues | undefined;
+        expect((written?.range as IValues | undefined)?.timeZone).toBe("Europe/Berlin");
+    });
+});
+
+/**
+ * A configuration that does not build is left out of its registry. The console line alone prints
+ * nothing when console logging is off. So the system log gets one entry per document, the way
+ * FieldService reports a field it refuses. It names the type, the bundle, the name and the error.
+ */
+describe('setConfiguration, a configuration that does not build', () => {
+    const test = new TestSetup();
+    let log: jest.SpiedFunction<SystemLogMessageService["log"]>;
+
+    beforeAll(async () => {
+        await test.beforeAll();
+        log = jest.spyOn(SystemLogMessageService.getInstance(), "log");
+    });
+
+    afterEach(async () => {
+        await test.afterEach();
+    });
+
+    afterAll(async () => {
+        log.mockRestore();
+        await test.afterAll();
+    });
+
+    /** The menu handed to setConfiguration with the schema of a menu and an empty registry. */
+    async function loaded(menu: IValues): Promise<{ held: BaseCollection | undefined; registry: Array<BaseCollection> }> {
+        const registry: Array<BaseCollection> = [];
+        const held = await setConfiguration(menu, new MenuSchema(), registry, (item) => String(item._hid) === String(menu._hid));
+        return { held, registry };
+    }
+
+    /** The message of the error the schema of a menu refuses the document with. */
+    function refusalOf(menu: IValues): string {
+        // As a plain schema: the document is one a yml holds, not a typed menu.
+        const schema: Schema = new MenuSchema();
+        try {
+            schema.build(menu, undefined, { applyDefaults: false });
+        } catch (e) {
+            return e instanceof Error ? e.message : String(e);
+        }
+        throw new Error("the menu builds, so it shows no refusal");
+    }
+
+    it.each<[string, (menu: IValues) => IValues, string]>([
+        // A name where the hid of a feature belongs, as a hand may type it.
+        ['a feature that is no hid', (menu) => ofFeature(menu, "tracking"), "feature"],
+        // A name where the hid of a bundle belongs.
+        ['a broken bundle', (menu) => ({ ...menu, bundle: "masterdata" }), "bundle"],
+    ])('writes one entry for a menu with %s, and it names the document', async (_title, broken, key) => {
+        const menu = broken(minimalDocumentOf("menu", { name: "parcels" }));
+        const reason = refusalOf(menu);
+        expect(reason).toContain(`[${key}]`);
+
+        const { held, registry } = await loaded(menu);
+
+        expect(held).toBeUndefined();
+        expect(registry).toEqual([]);
+        expect(test.mocks.ConfigurationDAO.set).not.toHaveBeenCalled();
+        expect(log.mock.calls.map(([entry]) => entry)).toEqual([{
+            message: `The menu "parcels" of the bundle ${String(menu.bundle)} is not loaded: ${reason}`,
+            variant: "error",
+            source: "server",
+            category: "administration",
+            readableOnUi: false,
+        }]);
+    });
+
+    it('writes no entry for a menu that builds', async () => {
+        const menu = minimalDocumentOf("menu", { name: "parcels" });
+        const { held, registry } = await loaded(menu);
+
+        expect(held?.values.name).toBe("parcels");
+        expect(registry).toHaveLength(1);
+        expect(log).not.toHaveBeenCalled();
+    });
+
+    // The catch also takes a failed write back. The registry holds that document already, so the
+    // entry must not say it is not loaded.
+    it('says that only the write back failed when the registry already holds the document', async () => {
+        // Without a hid: the build makes one, so the document is written back.
+        const { _hid, ...menu } = minimalDocumentOf("menu", { name: "parcels" });
+        expect(_hid).toBeDefined();
+        test.mocks.ConfigurationDAO.set.mockRejectedValueOnce(new Error("EROFS: read-only file system"));
+
+        const { registry } = await loaded(menu);
+
+        expect(registry.map((item) => item.values.name)).toEqual(["parcels"]);
+        expect(log.mock.calls.map(([entry]) => entry.message)).toEqual([
+            `The menu "parcels" of the bundle ${String(menu.bundle)} is loaded, but its file was not written back: EROFS: read-only file system`,
+        ]);
+    });
+
+    it('names a document without a name by its hid, and one without a bundle without it', async () => {
+        const { name, bundle, ...rest } = minimalDocumentOf("menu", { name: "parcels" });
+        expect([name, typeof bundle]).toEqual(["parcels", "string"]);
+
+        await loaded(rest);
+
+        expect(log).toHaveBeenCalledTimes(1);
+        expect(log.mock.calls[0][0].message).toMatch(new RegExp(`^The menu "${String(rest._hid).replace(".", "\\.")}" is not loaded: `));
     });
 });

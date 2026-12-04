@@ -9,9 +9,11 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { getHid } from '../../../../utils/helper';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default input widget of a multiple field of strings.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>, IFieldString>) {
@@ -24,14 +26,15 @@ function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>
     const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const addElement = (value: string) => {

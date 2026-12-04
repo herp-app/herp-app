@@ -20,10 +20,12 @@ import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import FieldMultipleReferenceViewFormItem from './FieldMultipleReferenceViewFormItem';
 import ReferenceSelectionModal from '../FieldReferenceViewForm/ReferenceSelectionModal';
 import { getHid } from '../../../../../utils/helper';
+import useFieldAffixes from '../../../useFieldAffixes';
 
 /**
  * @file Input widget of a multiple field of references: selects the referenced records through a view
  * and creates or edits them through forms, each in a modal.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 
@@ -53,14 +55,15 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
     const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl, QUIET_FORBIDDEN);
     const entityLabel = referencedEntity?.label ?? items.label;
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const addElement = useCallback((hidToAdd: string) => {

@@ -1,12 +1,17 @@
 import type { FieldPath, IFilter, IFilterFields, IValues } from 'herp-types';
 import { escapeRegexLiteral } from 'herp-types';
 import { get, isPlainObject } from 'lodash';
+import { Query } from 'mingo';
 import { getHid, getLabelKey } from '../../../../utils/helper';
+import { templateContentPaths } from '../../../../utils/referenceTemplate';
+import { effectiveLabelTemplate } from '../../../../utils/useReferenceLabel';
 
 /**
- * Pure helpers of the default reference input widget (FieldReferenceDefault)
- * — extracted for spec coverage; the widget itself is glue around MUI's
- * Autocomplete.
+ * @file Pure helpers of the default reference input widget (FieldReferenceDefault)
+ * — extracted for spec coverage; the widget itself is glue around herp-ui's
+ * Autocomplete. The server search looks at the direct fields the label template names (the
+ * widget's label override, else the entity's default reference label), else at fields derived
+ * from the loaded records.
  */
 
 export interface ReferenceOption {
@@ -40,9 +45,29 @@ export function escapeRegexTerm(term: string): string {
 }
 
 /**
- * Derive the server-side searchable label field(s) when the widget has NO
- * `labelField` configured — the common case for plain reference fields (e.g.
- * a `multiple` of references) that never declare a fieldWidget. Uses the same
+ * The direct (not nested) fields of the referenced record a label template names, each once. A
+ * nested path (`product.title`) cannot be matched by a `$regex` on the stored record, so it is
+ * left out.
+ */
+export function templateSearchFields(template?: string): string[] {
+    return templateContentPaths(template).filter((path) => !path.includes("."));
+}
+
+/**
+ * The fields the server search of a reference picker looks at, comma-separated for
+ * buildReferenceSearchFilter: the direct fields of the effective label template (the widget's
+ * label override, else the entity's default reference label), else `autoFields`, the fields
+ * derived from the loaded records (autoSearchLabelFields). Undefined when there are none.
+ */
+export function referenceSearchFields(args: { widgetTemplate?: string; entityTemplate?: string; autoFields?: string }): string | undefined {
+    const fields = templateSearchFields(effectiveLabelTemplate(args.widgetTemplate, args.entityTemplate));
+    return fields.length > 0 ? fields.join(",") : args.autoFields;
+}
+
+/**
+ * Derive the server-side searchable label field(s) when no label template
+ * names any — the common case for plain reference fields (e.g. a `multiple`
+ * of references) whose entity has no default reference label. Uses the same
  * auto-detection `getLabel` renders with (title → label → name → email →
  * number → first display-worthy string), taken from the loaded items, so the
  * search matches exactly what the user reads in the option list. Distinct
@@ -55,7 +80,7 @@ export function autoSearchLabelFields(items?: IValues[]): string | undefined {
     }
     const keys: string[] = [];
     for (const item of items) {
-        const key = getLabelKey(item, undefined, true);
+        const key = getLabelKey(item);
         if (key && !key.includes(".") && !keys.includes(key)) {
             keys.push(key);
         }
@@ -90,11 +115,11 @@ export function deriveTypeSearchLabelFields(
     return next ?? current;
 }
 
-/** Direct (non-nested) label fields eligible for the server-side search —
- *  nested/populated label paths cannot be matched by a `$regex` on the
+/** Direct (non-nested) fields eligible for the server-side search —
+ *  nested/populated paths cannot be matched by a `$regex` on the
  *  stored record and stay on client-side filtering of the capped list. */
-export function searchableLabelFields(labelField?: string): string[] {
-    return (labelField ?? "")
+export function searchableLabelFields(searchFields?: string): string[] {
+    return (searchFields ?? "")
         .split(",")
         .map(part => part.trim())
         .filter(part => part.length > 0 && !part.includes("."));
@@ -113,21 +138,21 @@ export function buildReferenceSearchFilter(args: {
     base?: IFilter;
     /** Trimmed, debounced search term; empty returns `base` unchanged. */
     term: string;
-    /** The widget's `labelField` configuration (comma-separated paths). */
-    labelField?: string;
+    /** The fields to search, comma-separated (see referenceSearchFields). */
+    searchFields?: string;
 }): IFilter | undefined {
-    const { base, term, labelField } = args;
+    const { base, term, searchFields } = args;
     if (!term) {
         return base;
     }
 
-    const labelFields = searchableLabelFields(labelField);
-    if (labelFields.length === 0) {
+    const fields = searchableLabelFields(searchFields);
+    if (fields.length === 0) {
         return base;
     }
 
     const escaped = escapeRegexTerm(term);
-    const orBranches: IFilterFields[] = labelFields.map(field => ({ [field]: { $regex: escaped, $options: "i" } }));
+    const orBranches: IFilterFields[] = fields.map(field => ({ [field]: { $regex: escaped, $options: "i" } }));
 
     const baseFields = base?.fields ?? {};
     const mergedFields: IFilterFields = Object.keys(baseFields).length > 0
@@ -243,4 +268,32 @@ export function fillValuesFromItem(item: IValues, mappings: IFillFieldMapping[],
         writes.push({ fieldPath: [...parentPath, ...mapping.target], value });
     }
     return writes;
+}
+
+/** The hid of a loaded reference, or the value itself when it is no loaded reference. */
+function asHidWhenLoaded(value: unknown): unknown {
+    if (!isPlainObject(value)) return value;
+    return getHid(value) || value;
+}
+
+/**
+ * `content` with every loaded reference on its top level as its hid, also inside a list. A record
+ * loaded by its hid comes with its references as objects, the api stores and filters them as hids.
+ */
+export function withReferencesAsHids(content: IValues): IValues {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(content)) {
+        out[key] = Array.isArray(value) ? value.map(asHidWhenLoaded) : asHidWhenLoaded(value);
+    }
+    return out as IValues;
+}
+
+/**
+ * True when the selected record fits the reference filter. It checks the record as it was loaded
+ * and as the api stores it, with hids for its references. So a filter like `entity $eq <hid>`
+ * keeps a record whose entity came loaded as an object.
+ */
+export function matchesReferenceFilter(filterFields: IFilterFields | undefined, content: IValues): boolean {
+    const query = new Query(filterFields ?? {});
+    return query.test(content) || query.test(withReferencesAsHids(content));
 }

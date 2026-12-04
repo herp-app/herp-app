@@ -1,6 +1,6 @@
 /**
  * @file Styles of a table view row: the pointer on a row that opens on click, and no line under a
- * row that is the only one of its table (designer, 2026-11-19).
+ * row that is the only one of its table.
  */
 .opens {
     cursor: pointer;

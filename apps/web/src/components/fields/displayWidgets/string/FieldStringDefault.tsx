@@ -4,12 +4,13 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import { useContext } from 'react';
 import { DataViewContext, FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import styles from './FieldStringDefault.module.css';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default display widget of a string field: the value with the field's prefix and suffix, in
  * the herp-ui text style of the configured variant; past `maxLength` the last characters fade out.
- * In a table cell a long text is held to two lines, its full wording as the hover title (designer,
- * 2026-11-20).
+ * In a table cell a long text is held to two lines, its full wording as the hover title.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 interface IFieldStringDefaultDisplayWidgetConfiguration extends IValues {
@@ -20,6 +21,7 @@ interface IFieldStringDefaultDisplayWidgetConfiguration extends IValues {
 
 function FieldStringDefault(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldStringDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const maxLength = widget?.configuration?.maxLength ? widget.configuration.maxLength : -1;
@@ -52,14 +54,14 @@ function FieldStringDefault(props: IFieldsDisplayWidgetProps<string, IFieldStrin
                     data-clamp={tableCell || undefined}
                     title={tableCell && value ? String(value) : undefined}
                 >
-                    {field?.options?.prefix && field.options.prefix}
+                    {prefix}
                     {valueToPrint}
                     {lastCharacters && (
                         <span className={styles.fadeOut}>
                             {lastCharacters}
                         </span>
                     )}
-                    {field?.options?.suffix && field.options.suffix}
+                    {suffix}
                 </Text>
             </FieldDisplayLabel>
         </div>

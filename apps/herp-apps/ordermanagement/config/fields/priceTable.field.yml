@@ -1,0 +1,202 @@
+_hid: Field__document.6aa547f0f5da60ff48269719
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTable
+label: Price Table
+optional: true
+defaultInputWidget: FieldWidget.6aa7ea00566bf01361c72eda
+defaultDisplayWidget: FieldWidget.6aa7ea006bcae133d0d62235
+fields:
+  tiers: Field__multiple.6a8ff6ec9f11adaea473c891
+  origin: Field__enumeration.6aa547f0898d92dc125c9932
+  note: Field__string.6aa547f0ec2870a603533cbd
+  deviationPercent: Field__number.6aa7ea00d2035a5e71a014fc
+---
+_hid: Field__document.6aa7e9ff74a940930fecef79
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPrice
+label: Calculated price
+description: >-
+  Tiers another app computed for an article or a position, with that app and
+  its own record of the computation. It sits next to the price table of an
+  article and at a position. Ordermanagement only reads it.
+optional: true
+fields:
+  tiers: Field__multiple.6a8ff6ec9f11adaea473c891
+  sourceRef: Field__string.6aa94a8e1be74b561cfb3812
+  providerRef: Field__string.6aa7e9ffefe42249720ba99f
+  provider: Field__string.6aa7e9ff504ea36d6aa7de5d
+  calculatedAt: Field__date.6aa7e9ff522f4cec0e31bc11
+  inputHash: Field__string.6aa7ea00ebb269b65933a803
+  basis: Field__document.6aa913b3b46a33898db2edcf
+---
+_hid: Field__multiple.6a8ff6ec9f11adaea473c891
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableTiers
+label: Tiers
+optional: true
+items: Field__document.6a9017b379ff0846d0b6b177
+---
+_hid: Field__enumeration.6aa547f0898d92dc125c9932
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableOrigin
+label: Origin
+optional: true
+description: >-
+  Where the tier prices come from. A variant with origin "product" has no tiers
+  of its own and is priced by its product's table.
+defaultValue: manual
+items:
+  manual: Manual
+  product: Product price table
+  calculated: Calculated
+  imported: Imported
+---
+_hid: Field__string.6aa547f0ec2870a603533cbd
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableNote
+label: Note
+description: Source of manually entered prices, e.g. "Excel 03/2026".
+optional: true
+---
+_hid: Field__string.6aa94a8e1be74b561cfb3812
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceSourceRef
+label: Calculation source
+description: >-
+  At an article: the source the computing app shall use for this article. Empty
+  lets that app choose.
+optional: true
+---
+_hid: Field__number.6aa7ea00d2035a5e71a014fc
+type: field
+fieldType: number
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableDeviationPercent
+label: Deviation (%)
+description: Largest relative deviation between the set tiers and the calculated price of the article.
+optional: true
+---
+_hid: Field__document.6aa913b3b46a33898db2edcf
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceBasis
+label: Basis
+description: What the provider computed from and on which level it found it.
+optional: true
+fields:
+  level: Field__enumeration.6aa913b3678be8d20134c8ae
+  ref: Field__string.6aa913b44fd106d8773691d5
+  label: Field__string.6aa913b4a52fc85657192790
+  mode: Field__enumeration.6aa93f0651d2b150a219f837
+---
+_hid: Field__string.6aa7e9ffefe42249720ba99f
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceProviderRef
+label: Provider record
+description: >-
+  Hid of the provider's own record of the computation (e.g. a calculation
+  result).
+optional: true
+---
+_hid: Field__string.6aa7e9ff504ea36d6aa7de5d
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceProvider
+label: Provider
+description: The app that computed the tiers.
+optional: true
+---
+_hid: Field__date.6aa7e9ff522f4cec0e31bc11
+type: field
+fieldType: date
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceCalculatedAt
+label: Calculated at
+optional: true
+---
+_hid: Field__string.6aa7ea00ebb269b65933a803
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceInputHash
+label: Input hash
+description: >-
+  The provider's hash of what the tiers depend on; a workflow recomputes only
+  when it changes.
+optional: true
+---
+_hid: Field__document.6a9017b379ff0846d0b6b177
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: fixedPriceTier
+label: Tier
+fields:
+  qty: Field__number.6aa547f0736862c731bc1ee5
+  price: Field__measure.6124a7058788c5b5028d3b39
+---
+_hid: Field__enumeration.6aa913b3678be8d20134c8ae
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceBasisLevel
+label: Level
+optional: true
+items:
+  position: Position
+  variant: Variant
+  product: Product
+  calculation: Calculation
+---
+_hid: Field__string.6aa913b44fd106d8773691d5
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceBasisRef
+label: Source record
+optional: true
+---
+_hid: Field__string.6aa913b4a52fc85657192790
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceBasisLabel
+label: Source
+optional: true
+---
+_hid: Field__enumeration.6aa93f0651d2b150a219f837
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceBasisMode
+label: Quantity mode
+optional: true
+items:
+  tiers: Tiers
+  exact: Exact
+---
+_hid: Field__number.6aa547f0736862c731bc1ee5
+type: field
+fieldType: number
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableTierQty
+label: From quantity
+description: The tier applies from this quantity on (in the article's unit).
+options:
+  min: 1

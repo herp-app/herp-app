@@ -16,9 +16,11 @@ import type { ValueFormat } from "./format.js";
  * the explicitly HTML-only escape hatch. Sizes are in mm, the unit of the first
  * target (PDF); other renderers convert.
  *
- * Which targets draw a block, and how its properties read in a designer, is
- * the registry's business (`blockTypes/`): one descriptor per interface here,
- * checked against it by the compiler.
+ * How a block's properties read in a designer is the registry's business
+ * (`blockTypes/`): one descriptor per interface here, checked against it by
+ * the compiler. Which blocks a renderer draws says its document type
+ * (documentType.ts). An app adds blocks of its own the same way: an interface,
+ * a descriptor, and an entry in its document type.
  */
 
 /** A value that may carry `{{…}}` expressions against the data context. */
@@ -183,7 +185,7 @@ export interface ISpacerBlock extends IBlockBase {
 /** Side-by-side blocks (delivery/payment terms, the contact person). */
 export interface IColumnsBlock extends IBlockBase {
     type: "columns";
-    columns: Array<{ width?: number; blocks: IBlock[] }>;
+    columns: Array<{ width?: number; blocks: IAnyBlock[] }>;
 }
 
 /** A Markdown body — the website's content block (formerly herp-website-blocks' `contentBlock`), and
@@ -213,6 +215,18 @@ export type IBlock =
     | IColumnsBlock
     | IMarkdownBlock
     | IButtonBlock;
+
+/**
+ * A block an app brings itself. Its type carries the app's name as namespace
+ * (`website.herp.app/hero`), so it can never meet a block of this package,
+ * which has none. The app's own interface says what else it holds.
+ */
+export interface IAppBlock extends IBlockBase {
+    type: `${string}/${string}`;
+}
+
+/** A block as a document may hold it: one of this package, or one of an app. */
+export type IAnyBlock = IBlock | IAppBlock;
 
 /**
  * One named source a document reads (`{{context(<name>:/…;)}}`) — the document's DATA CONTRACT.
@@ -248,7 +262,7 @@ export interface IBlockDocument {
     /** What this document expects to be handed (see IDataSource). */
     data?: Record<string, IDataSource>;
     styles?: Record<string, IStyleToken>;
-    blocks: IBlock[];
+    blocks: IAnyBlock[];
 }
 
 /** Values an editor put into the document's slots, keyed by slot key. */

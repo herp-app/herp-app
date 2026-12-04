@@ -1,0 +1,8 @@
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: customerOrderNumber
+type: field
+label: Customer Order Number
+index: true
+_hid: Field__string.65800b90a7496e627674b7fb
+optional: true

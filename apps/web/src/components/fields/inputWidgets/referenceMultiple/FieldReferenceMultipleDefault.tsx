@@ -6,7 +6,9 @@ import { TextField, InputAdornment, Chip } from '@mui/material';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getHid, getLabel } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
+import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/useReferenceLabel';
 import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
 import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
@@ -17,6 +19,7 @@ import ReferenceTypeLabel from './ReferenceTypeLabel';
 import useReferenceCandidates from './useReferenceCandidates';
 import { groupCandidatesByType, referenceTypeOf, referenceTypes } from './referenceMultipleTargets';
 import u from "../../../../ui/layout/utils.module.css";
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default input widget of a reference-multiple field: picks ONE record of one of several
@@ -25,10 +28,14 @@ import u from "../../../../ui/layout/utils.module.css";
  * of any content entity and searches across all search-enabled entities as the user types. The
  * lists load when the picker opens; the current value is read by its id — quietly, as the editor
  * may not read the linked record (it then stays in place as "No access to this record.").
+ * The records are named by the label override (`labelTemplate`), else by their own label (`_label`).
+ * The override names only the records of the types it fits (useReferenceLabeller).
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 interface IFieldReferenceMultipleDefaultConfiguration extends IValues {
-    labelField?: string;
+    /** Label override with pills of the referenced record; empty shows the record's own label. */
+    template?: string;
 }
 
 /** MUI's own option filter: matches the typed text against the option label. */
@@ -40,10 +47,14 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = useState(false);
     const normalizedRef = useRef(false);
-    const labelField = widget?.configuration?.labelField;
-
     // No `references`: any content entity, found by a cross-entity search.
     const types = useMemo(() => referenceTypes(field), [field]);
+
+    // The label override names the records of the types it fits; the reference chains its pills
+    // walk are populated.
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate, types);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
     const anyType = types.length === 0;
     // Type labels (group headers, the chip in front of the value) only where types can differ.
     const showTypes = anyType || types.length > 1;
@@ -54,7 +65,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
         types,
         anyType,
         term: searchTerm,
-        labelField,
+        labelTemplate,
         enabled: open,
     });
 
@@ -78,7 +89,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
     // retried), shown in place.
     const { data: content, isFetching, error: contentError } = useContentById(
         valueHid && !pickedIsValue ? valueHid : undefined,
-        undefined,
+        populate.length > 0 ? { populate } : undefined,
         { meta: QUIET_FORBIDDEN.meta },
     );
     const referenceMissing = !pickedIsValue && isNotFoundError(contentError);
@@ -91,7 +102,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
         if (listed) return listed;
         const type = referenceTypeOf(valueHid) ?? '';
         if (content && getHid(content) === valueHid) {
-            const name = getLabel(content, labelField) || valueHid;
+            const name = labelOf(content) || valueHid;
             return { value: valueHid, name: content.deleted ? `${t("deleted")}: ${name}` : name, type };
         }
         // The stored reference points to a record that no longer exists (404):
@@ -105,7 +116,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
             return { value: valueHid, name: t("No access to this record."), type };
         }
         return null;
-    }, [valueHid, pickedIsValue, picked, candidates, content, labelField, referenceMissing, referenceForbidden, touched, t]);
+    }, [valueHid, pickedIsValue, picked, candidates, content, labelOf, referenceMissing, referenceForbidden, touched, t]);
 
     // The current value stays an option (MUI matches the value against the options), inside its
     // type's group.
@@ -124,12 +135,13 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
     const loading = (open && candidatesLoading) || isFetching;
 
     // Adornments handling
+    const { prefix, suffix } = useFieldAffixes(field);
     const adornments: { startAdornment?: React.ReactNode; endAdornment?: React.ReactNode } = {};
-    if (field.options?.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
-    if (field.options?.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const noOptionsText = anyType && !activeTerm

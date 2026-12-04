@@ -1,6 +1,6 @@
 /**
  * @file Layout of the Table gallery section: the orders sample stacked with 8px gaps, its table at
- * least 880px wide (as on the board, it scrolls sideways below), single-line cells, the row actions
+ * least 880px wide (it scrolls sideways below that), single-line cells, the row actions
  * cell, a 240px high box for the sticky head, the empty row's padding and a visually hidden head text.
  */
 .stack {

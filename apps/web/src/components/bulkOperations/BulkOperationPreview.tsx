@@ -41,7 +41,7 @@ export default function BulkOperationPreview({ view, action, operations, result 
     );
 
     const previewView = useMemo(() => {
-        const labelKey = getLabelKey(view.entity.fields as unknown as IValues, undefined, true);
+        const labelKey = getLabelKey(view.entity.fields as unknown as IValues);
         const hostColumns = (view.viewType?.table?.columns ?? [])
             .map(column => column.field?.name)
             .filter((name): name is string => typeof name === "string" && name in view.entity.fields);

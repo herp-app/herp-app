@@ -1,4 +1,5 @@
-import type { IApp, IAppManifest, IAppNodeConfiguration, IAppTask } from "herp-types";
+import type { IApp, IAppManifest, IAppNodeConfiguration, IAppPaletteEntryConfiguration, IAppTask } from "herp-types";
+import type { IDocumentTypeEntry } from "herp-blocks";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./runtime/HerpAppConfiguration.js";
@@ -14,14 +15,17 @@ import { configurationPathOf } from "herp-types/app";
 import { userConnectorOf, type UserTokenSource } from "./core/userConnector.js";
 import { sidecarAddress, type ISidecarAddress } from "./core/sidecars.js";
 import { registerBuiltinTasks } from "./builtinTasks.js";
+import { createAppTime, type IAppTime } from "./core/appTime.js";
+import { TenantZones } from "./core/tenantZones.js";
 import type { IAppConfiguration, IHerpAppOptions } from "./HerpAppOptions.js";
 
 /**
  * @file The HerpApp class, the object an app author works with.
  * The constructor reads the manifest, loads the configuration, builds the connector to the
  * core and creates the running app (runtime/HerpAppInstance.ts). The methods register routes,
- * tasks, workflow nodes, files, addons and static folders, and give access to the settings,
- * a user connector and the address of a sidecar. The package exports are in index.ts.
+ * tasks, workflow nodes, document types, entries of the search palette, files, addons and static folders, and give access to the settings,
+ * a user connector, the address of a sidecar and the time in the zone of a tenant.
+ * The package exports are in index.ts.
  */
 
 /** The file inside the configuration folder that holds what an app was given at install. */
@@ -71,6 +75,8 @@ export default class HerpApp<AppConfiguration = {}> {
     get workdir() {
         return this._workdir;
     }
+
+    private _tenantZones: TenantZones;
 
     private _addons: Map<string, HerpAppAddon> = new Map();
     get addons() {
@@ -179,8 +185,11 @@ export default class HerpApp<AppConfiguration = {}> {
             this._configuration.save();
         });
 
+        // The zones of the tenants for app.time(), loaded on the first call.
+        this._tenantZones = new TenantZones(this._connector, this._manifest.permissions);
+
         // The tasks every app has: restart, and clear cache when the cache is on.
-        registerBuiltinTasks(this._app, this._connector, options?.cache?.enabled ?? true);
+        registerBuiltinTasks(this._app, this._connector, options?.cache?.enabled ?? true, this._tenantZones);
     }
 
     /**
@@ -227,6 +236,23 @@ export default class HerpApp<AppConfiguration = {}> {
      */
     public settings<T extends object = Record<string, unknown>>(): Promise<T> {
         return this._app.settings<T>();
+    }
+
+    /**
+     * The time functions of herp-times with the zone of a tenant already set: today, the bounds of
+     * a day, local time and instants, and formatted text. Call it once per job, the functions are
+     * synchronous after that. The tenant is the one named, `null` is the default tenant, else the
+     * tenant of the work in progress (a node's job), else the default tenant. A tenant without a
+     * valid zone gives FALLBACK_TIME_ZONE ("UTC") with `source: "fallback"`. The tenants are loaded
+     * once and kept about 10 minutes, the "Clear Cache" task forgets them.
+     *
+     * The manifest must hold `Content__system__tenants` with the action `read`.
+     *
+     * @throws AppTimeError when the zone cannot be found, see AppTimeErrorReason
+     */
+    public async time(tenant?: string | null): Promise<IAppTime> {
+        const { zone, source } = await this._tenantZones.zoneOf(tenant);
+        return createAppTime(zone, { source });
     }
 
     /**
@@ -300,6 +326,37 @@ export default class HerpApp<AppConfiguration = {}> {
         TConfig = Record<string, unknown>,
     >(nodeConfiguration: IAppNodeConfiguration): HerpAppNode<TInputs, TOutputs, TConfig> {
         return this._app.node<TInputs, TOutputs, TConfig>(nodeConfiguration);
+    }
+
+    /**
+     * Declare a document type this app renders with herp-blocks: the blocks its renderer draws
+     * and what the renderer can do. Define it with `defineDocumentType` from herp-blocks and name
+     * it `<app name>/<name>`, with the app's name from the manifest. Call this before the app
+     * starts: the document types travel with the registration, like the workflow nodes. An app
+     * with several renderers declares one document type for each.
+     *
+     * @throws Error for what the core would refuse (see HerpAppInstance.documentType)
+     */
+    public documentType<D extends IDocumentTypeEntry>(documentType: D): D {
+        return this._app.documentType(documentType);
+    }
+
+    /**
+     * Declare an entry of the search palette (Cmd+K). Users with the read right on this app see it
+     * while they type, as "<label>: <typed text>". Choosing it opens the panel of the entry inside
+     * the palette: the component `export` (default `default`) of the bundle at `entry`, served with
+     * {@link static}. The panel gets the typed text and a fetch against this app's api, see
+     * `PalettePanelProps` in herp-widget. Declare it before `app.start()`.
+     *
+     * An optional `command` (`note`) lists the entry in the palette after a `/` (`/note`). An optional
+     * `weight` (0 to 800, default 500; higher lists higher) places it among the other hits.
+     *
+     * @throws Error when the name, the label or the entry is empty, the entry leaves the UI root, the
+     * command is no short lowercase word, the weight is no whole number from 0 to 800, or the name
+     * or the command is used twice
+     */
+    public paletteEntry(configuration: IAppPaletteEntryConfiguration): void {
+        this._app.paletteEntry(configuration);
     }
 
     /**

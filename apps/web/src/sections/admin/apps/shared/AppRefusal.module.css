@@ -1,0 +1,19 @@
+/**
+ * @file Styles of a refused review or run: the problems below the head as a tight list with a
+ * bullet per item, in the text colour of the alert.
+ */
+
+.lines {
+    padding-top: var(--herp-space-0-5);
+    color: inherit;
+}
+
+.line {
+    align-items: baseline;
+    min-height: 0;
+    padding: 0 0 0 var(--herp-space-1);
+}
+
+.line::before {
+    content: "•";
+}

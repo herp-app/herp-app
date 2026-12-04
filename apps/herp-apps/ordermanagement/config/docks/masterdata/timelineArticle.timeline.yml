@@ -1,0 +1,14 @@
+_hid: Timeline.6a54bec4883611bc5cea7117
+type: timeline
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: timelineArticle
+sources:
+  plugins:
+    - entity: Entity.657855e17e9aa7b8538ff00a
+      parentReferenceField: variant
+      datetimeField: createdAt
+      display: Display.6afc6272a545edb7808608ab
+      label: Order position
+      icon: shopping_cart
+      collapsible: true
+      collapseVisibleBefore: 4

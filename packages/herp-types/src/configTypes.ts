@@ -1,3 +1,5 @@
+import { FEATURE_HID_PREFIX, FEATURE_TYPE } from "./IFeature.js";
+
 /**
  * @file The configuration types the core knows, as one table: yml type and hid prefix, where a
  * document is filed, the REST path it is fetched from by hid, whether migrations write it, whether
@@ -19,14 +21,17 @@ export type ConfigLinkable = true | 'server' | false;
  * How a bundle capture treats a document of the type: `{ order }` = emitted as `ensure<Type>` at that
  * position among the document types; `'special'` = emitted by a step of its own (bundle, entity,
  * field); `'never'` = skipped on purpose, never shipped; `'unmapped'` = no emit mapping, so the
- * capture of a bundle holding one fails loud.
+ * capture of a bundle holding one fails loud. A feature is a document type too, but a capture
+ * emits it right after the bundle, ahead of the entity and field steps.
  */
 export type ConfigCapture = { readonly order: number } | 'special' | 'never' | 'unmapped';
 
 /**
  * Where a new document of the type is filed: below the folder of the bundle it belongs to (`''` =
- * that folder itself), or in a fixed folder below the configuration root. Documents are found by a
- * recursive scan, so a hand-filed document may live anywhere — this is where a writer puts one.
+ * that folder itself), or in a fixed folder below the configuration root. A document that belongs
+ * to a feature is filed in the same folder, but below the folder of that feature:
+ * `<bundle>/features/<feature name>/<folder>`. Documents are found by a recursive scan, so a
+ * hand-filed document may live anywhere — this is where a writer puts one.
  */
 export type ConfigTypeFolder = { readonly bundle: string } | { readonly root: string };
 
@@ -92,6 +97,12 @@ export const CONFIG_TYPES = [
     // workflows, and apps can ship it. CounterService reads the definitions on each call. A counter
     // is addressed by its name (`{{index(name)}}`), never by its hid.
     { type: 'counter', prefix: 'Counter', folder: { bundle: 'counters' }, migration: true, linkable: false, capture: { order: 135 }, liveRefresh: [] },
+    // An optional part of a bundle. Its writer files it in a folder of its own,
+    // `<bundle>/features/<name>/<name>.feature.yml`. A capture emits it right after the bundle,
+    // ahead of the entity and field steps and of the other document types: a writer files what
+    // belongs to a feature below that folder, and finds the folder by the yml of the feature. Only
+    // server code resolves it.
+    { type: FEATURE_TYPE, prefix: FEATURE_HID_PREFIX, folder: { bundle: 'features' }, migration: true, linkable: 'server', capture: { order: 5 }, liveRefresh: [] },
 ] as const satisfies ReadonlyArray<IConfigTypeInfo>;
 
 export type ConfigTypeName = (typeof CONFIG_TYPES)[number]['type'];

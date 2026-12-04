@@ -32,6 +32,7 @@ import FieldStringColor from "./string/FieldStringColor";
 import FieldStringMachineName from "./string/FieldStringMachineName";
 import FieldStringFieldSelector from "./string/FieldStringFieldSelector";
 import FieldMultipleFieldSelector from "./string/FieldMultipleFieldSelector";
+import FieldStringWorkflowTriggerSelector from "./string/FieldStringWorkflowTriggerSelector";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 import FieldKeyValueBindings from "./keyValue/FieldKeyValueBindings";
 import FieldFilterChips from "./filter/FieldFilterChips";
@@ -43,6 +44,7 @@ import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDoc
 import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
+import FieldDateRangeDefault from "./dateRange/FieldDateRangeDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
@@ -83,6 +85,7 @@ const Widgets: {[key: string]: any} = {
     FieldMeasureDefault,
     FieldPercentageDefault,
     FieldDateOnlyDefault,
+    FieldDateRangeDefault,
     FieldPhoneDefault,
     FieldVocabularyDefault,
     FieldMultipleVocabularyDefault: FieldVocabularyMultipleTags,
@@ -98,6 +101,7 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005": FieldStringMachineName,
     "FieldWidgetType.6a27e00200000000000000d1": FieldStringFieldSelector,
     "FieldWidgetType.6af43532ca6cf70b30b86064": FieldMultipleFieldSelector,
+    "FieldWidgetType.6b0854b8f25980e1e2bb0c0a": FieldStringWorkflowTriggerSelector,
 
     // Field__boolean
     "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,
@@ -165,6 +169,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__dateOnly
     "FieldWidgetType.6a8dff148e504814cdaf8cd3": FieldDateOnlyDefault,
+
+    // Field__dateRange
+    "FieldWidgetType.6b05efe76403450778306cc4": FieldDateRangeDefault,
 
     // Field__phone
     "FieldWidgetType.6a8dfff4932cf39a6be115f1": FieldPhoneDefault,

@@ -87,6 +87,17 @@ describe('reapplying the delivered configuration', () => {
         await expect(app.reapplyConfiguration(id)).rejects.toThrow(/no longer matches/);
     });
 
+    // The consent is recorded under the installed version. A registration that moved `version`
+    // ahead leaves the package as it was consented, so the repair still runs.
+    it('checks the package under the installed version, also when a registration moved the version ahead', async () => {
+        const { app, id } = await install();
+        const record = app.getAppById(id).values;
+        expect(record.installedVersion).toBe('1.0.0');
+        record.version = '9.9.9';
+
+        await expect(app.reapplyConfiguration(id)).resolves.toEqual({ reapplied: true });
+    });
+
     // A consent recorded under the old integrity format can never verify — the message must
     // say that, not claim the package changed.
     it('names the legacy consent format instead of claiming the package changed', async () => {

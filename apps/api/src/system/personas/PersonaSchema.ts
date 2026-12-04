@@ -9,10 +9,15 @@ import FieldReference from "../fields/fields/FieldReference.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file The schema of a persona configuration. Its build passes the validation options on (e.g. a build
  * without defaults for a configuration's save-back).
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the persona belongs to, and a document of the core holds no such key. A load keeps the key, and
+ * an update never changes a stored value.
  */
 
 
@@ -30,6 +35,7 @@ export default class PersonaSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "persona" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));

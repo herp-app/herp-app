@@ -1,0 +1,14 @@
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+label: Order Customer Billing Address
+name: orderCustomerBillingAddress
+type: field
+optional: false
+defaultInputWidget: FieldWidget.657c31cc152bd8816f621e34
+reference:
+  type: Content__masterdata__addresses
+  filter: >-
+    {"fields": {"customers": {"$in": ["{{context(formValues:/customer;error:Please
+    select a customer first)}}"]}}}
+options: {}
+_hid: Field__reference.657ace3bac12081220c8f036

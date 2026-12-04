@@ -28,14 +28,16 @@ import NodeTypeService from "./NodeTypeService.js";
 import JobStore from "./JobStore.js";
 import RunnerHost from "./RunnerHost.js";
 import UserService from "../../user/UserService.js";
+import TenantService from "../../tenants/TenantService.js";
 
 /**
  * @file End-to-end tests of the scan trigger: a scanned herp code starts the workflow with source
  * `scan` and the payload validated by the node's payload schema (unknown fields dropped, `{{…}}`
  * kept literal), the typed trigger errors over REST (400 invalid or oversize payload, 404 unknown
  * workflow or key, 409 disabled, 403 for a non-executor before any payload check), save-time
- * validation of key and payload fields, resolver-only keyed permission registration, and that
- * scan triggers never show up as mobile cards.
+ * validation of key and payload fields, resolver-only keyed permission registration, that
+ * scan triggers never show up as mobile cards, and that a moment in a dateOnly payload field is
+ * cut to its day in the zone of the request's tenant.
  */
 
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
@@ -167,6 +169,22 @@ describe("Scan trigger e2e", () => {
         expect((job?.context.trigger.data as Record<string, unknown>).note).toBe(literal);
         // A node reading the value gets the text, not the actor.
         expect(job?.context.vars.note).toBe(literal);
+    });
+
+    it("cuts a moment in a dateOnly payload field to its day in the zone of the request's tenant", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const tenant = "Content__system__tenants.6b0602809423629940d313c7";
+        test.spy(TenantService.getInstance(), "getTimeZone")
+            .mockImplementation(async (hid?: string) => hid === tenant ? "Europe/Berlin" : undefined);
+        const day = { ...ConfigurationGenerator.fields.fieldString(), fieldType: "dateOnly", name: "day" };
+        const { hid } = await createWorkflow([scanNode({ payloadSchema: { day } })]);
+
+        const result = await WorkflowResolver.getInstance().triggerWorkflow(
+            hid, { day: "2026-11-23T23:30:00Z" }, user, tenant, "pick", { source: "scan" },
+        );
+        const job = await JobStore.getInstance().getById(result.jobId as string);
+        expect(job?.context.trigger.data).toEqual({ day: "2026-11-24" });
     });
 
     it("a trigger without payload schema takes an empty payload only", async () => {

@@ -1,14 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <!-- Two systems kept in live sync — herp colours: top #74bcdd, left #575756, right #e94a27. -->
-    <path d="M15 20.5 L26 26 L15 31.5 L4 26 Z" fill="#74bcdd"/>
-    <path d="M4 26 L15 31.5 L15 41.5 L4 36 Z" fill="#575756"/>
-    <path d="M26 26 L15 31.5 L15 41.5 L26 36 Z" fill="#e94a27"/>
-    <path d="M49 20.5 L60 26 L49 31.5 L38 26 Z" fill="#74bcdd"/>
-    <path d="M38 26 L49 31.5 L49 41.5 L38 36 Z" fill="#575756"/>
-    <path d="M60 26 L49 31.5 L49 41.5 L60 36 Z" fill="#e94a27"/>
-    <!-- bidirectional sync arrow between them -->
-    <path d="M28 30.5 L36 30.5 L36 32.5 L28 32.5 Z" fill="#ffffff"/>
-    <path d="M28 29 L24 31.5 L28 34 Z" fill="#ffffff"/>
-    <path d="M36 29 L40 31.5 L36 34 Z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs><linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
+<stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
+</linearGradient></defs>
+<rect width="64" height="64" rx="14.7" fill="#1f7a6c"/>
+<rect width="64" height="64" rx="14.7" fill="url(#light)"/>
+<rect x="0.5" y="0.5" width="63" height="63" rx="14.2" fill="none" stroke="#000" stroke-opacity="0.06"/>
+<svg x="13.44" y="13.44" width="37.12" height="37.12" viewBox="0 -960 960 960"><path d="m203.8-272.15 93.7 93.69q10.2 10.2 10.2 23.87 0 13.68-10.2 23.87-10.43 10.44-24.23 10.32-13.79-.12-23.75-10.32L97.89-282.35q-5.48-5.48-7.96-11.31-2.47-5.84-2.47-12.68 0-6.83 2.47-12.67 2.48-5.84 7.96-11.32l152.63-152.63q10.2-10.19 23.87-10.19 13.68 0 23.87 10.19 10.2 10.2 10.32 23.87.12 13.68-10.08 23.87l-94.7 94.7h608.11q14.68 0 24.49 9.69 9.82 9.7 9.82 24.49 0 14.8-9.82 24.49-9.81 9.7-24.49 9.7H203.8Zm552.63-346.33H148.09q-14.68 0-24.37-9.69-9.7-9.7-9.7-24.49 0-14.8 9.7-24.49 9.69-9.7 24.37-9.7h608.34l-94.69-94.69q-10.44-10.2-10.44-23.87 0-13.68 10.44-24.11 10.19-10.2 23.99-10.08 13.79.12 23.75 10.08l152.87 152.87q5.24 5.48 7.72 11.31 2.47 5.84 2.47 12.68 0 6.83-2.47 12.67-2.48 5.84-7.72 11.08L710.48-477.04q-10.2 10.19-23.87 10.19-13.68 0-23.87-10.19-10.2-10.2-10.32-23.87-.12-13.68 10.32-23.87l93.69-93.7Z" fill="#fff"/></svg>
 </svg>

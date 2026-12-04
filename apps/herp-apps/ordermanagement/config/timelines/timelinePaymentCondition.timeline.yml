@@ -1,0 +1,14 @@
+_hid: Timeline.6affe72575f76309c9558464
+type: timeline
+bundle: Bundle.6179165c20b32aa362bfba11
+name: timelinePaymentCondition
+label: Payment Condition
+description: Version history and comments of a payment condition
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.6579bf92e8605fc8d4f6d151
+sources:
+  versions: true
+  comments: true

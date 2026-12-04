@@ -12,7 +12,9 @@ import type { IFilter } from "./Filter.js";
  * with `$not`, nested `$or` / `$and`, `$regex` + `$options`, the `_hid` identity, empty `$in`
  * sets and dynamic values paths, which paths a filter accepts, conditions on a referenceMultiple
  * and on lists of them (any content type when none is listed), and running built filters on mingo
- * like the in-memory lists do.
+ * like the in-memory lists do. The parts of a dateRange are filter paths: a range condition on
+ * `<field>.start` builds dates, and the window condition (start before the window end, seriesEnd
+ * after the window start or missing) keeps its `$exists: false`.
  */
 
 describe("Testing FilterSchema", () => {
@@ -365,4 +367,73 @@ describe("Testing FilterSchema", () => {
         });
     });
 
+
+    describe("the parts of a dateRange", () => {
+        const schema = new Schema("Test").load({
+            title: ConfigurationGenerator.fields.fieldString(),
+            range: {
+                _hid: "Field__dateRange.6b06c55c86fc6e5d1745b3b0",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "field",
+                fieldType: "dateRange",
+                name: "range",
+                label: "Range",
+                optional: true,
+                index: true,
+            },
+        });
+        const windowStart = "2026-11-01T00:00:00.000Z";
+        const windowEnd = "2026-12-01T00:00:00.000Z";
+
+        it("registers start, end and seriesEnd as filter paths", () => {
+            const filterSchema = new FilterSchema(schema);
+            for (const part of ["range.start", "range.end", "range.seriesEnd", "range.allDay"]) {
+                expect(filterSchema.isKnownPath(part)).toBe(true);
+            }
+        });
+
+        it("builds a range condition on start with dates", () => {
+            const built = new FilterSchema(schema).build({ fields: {
+                "range.start": { $gte: windowStart, $lt: windowEnd },
+            } } as unknown as IFilter).cloneValues();
+
+            expect(built.fields["range.start"]).toEqual({ $gte: new Date(windowStart), $lt: new Date(windowEnd) });
+        });
+
+        it("builds the window condition and keeps the missing seriesEnd", () => {
+            const window = { $and: [{
+                "range.start": { $lt: windowEnd },
+                $or: [
+                    { "range.seriesEnd": { $gt: windowStart } },
+                    { "range.seriesEnd": { $exists: false } },
+                ],
+            }] };
+
+            const filter = new FilterSchema(schema).build({ fields: window } as unknown as IFilter);
+            const built = filter.cloneValues();
+
+            expect(built.fields).toEqual({ $and: [{
+                "range.start": { $lt: new Date(windowEnd) },
+                $or: [
+                    { "range.seriesEnd": { $gt: new Date(windowStart) } },
+                    { "range.seriesEnd": { $exists: false } },
+                ],
+            }] });
+
+            // Run on records: one in the window, one before, one after, one without a series end. mingo
+            // reads the built values, a structuredClone in jest gives dates of another realm.
+            const record = (title: string, start: string, seriesEnd?: string) => ({
+                title,
+                range: { start: new Date(start), ...seriesEnd ? { seriesEnd: new Date(seriesEnd) } : {} },
+            });
+            const records = [
+                record("inside", "2026-10-30T10:00:00.000Z", "2026-11-02T10:00:00.000Z"),
+                record("before", "2026-10-01T10:00:00.000Z", "2026-11-01T00:00:00.000Z"),
+                record("after", "2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"),
+                record("open", "2026-01-01T00:00:00.000Z"),
+            ];
+            const found = new Query(filter.values.fields as Record<string, unknown>).find(records).all().map((match) => (match as { title: string }).title);
+            expect(found).toEqual(["inside", "open"]);
+        });
+    });
 });

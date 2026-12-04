@@ -287,7 +287,8 @@ text mail, or one the server no longer has — the text shows.
 - The timelines of linked records (a customer, an order) keep the compact text ("Mail in a
   timeline"); only the conversation uses "Mail in its conversation".
 - As for attachments, the app reads the mail with its own rights: a logged-in user who knows a mail's
-  hid gets its html (see the plan's open point before a deploy).
+  hid gets its html, even without the right to read that mail. This is still open and must be
+  settled before a deploy.
 
 ## The template document
 
@@ -304,8 +305,8 @@ text mail, or one the server no longer has — the text shows.
 }
 ```
 
-- Blocks for mail: text, address, table, totals, image, spacer, columns and button
-  (`blockTypes` in herp-blocks lists them with their targets).
+- Blocks for mail: text, address, table, totals, image, spacer, columns, button and markdown.
+  The app's document type `email.herp.app/template` lists them (`src/template/documentType.ts`).
 - The html is Outlook-safe: layout tables and inline styles, sizes in px (mm and pt converted), the
   font on every text cell.
 - Images travel as CID attachments (png, jpeg, gif; other pictures such as herp's WebP previews are
@@ -389,7 +390,7 @@ as before. A template names another frame with `"frame": "<key>"`, or none with 
 - The German texts come with the app in `config/translation.email.de.yml`, bound to its bundle. A new
   label or description in the app needs its line there.
 - Before a deploy, check that the app's routes are not reachable by other processes, and that the
-  attachment routes check the user's right to the mail (see the plan).
+  attachment routes check the user's right to the mail.
 
 ## Develop
 

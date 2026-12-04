@@ -26,7 +26,8 @@ import { counterConfigType } from '../counters/counter.configType.js';
  * docks under is no config name (`sub/probe` among them, which once failed half-way with ENOENT) —
  * a dock refusing exactly the keys removeField refuses as names — while names of letters, digits,
  * `_` and `-` are written. A standalone field rewritten with a shorter or an emptied list replaces
- * the stored list, it is not merged into it.
+ * the stored list, it is not merged into it. A field that changes its type under the same key ends,
+ * in the order of an app update (removeField first, then the delivery), with the new field linked.
  */
 
 
@@ -53,6 +54,15 @@ async function writeYaml(filePath: string, data: unknown) {
 
 function readYaml<T>(filePath: string): T {
     return yaml.load(Fs.readFileSync(filePath, 'utf-8')) as T;
+}
+
+/** Every yml file below a folder, with its full path. */
+function listYamlFiles(dir: string): Array<string> {
+    return Fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = Path.join(dir, entry.name);
+        if (entry.isDirectory()) { return listYamlFiles(full); }
+        return entry.name.endsWith('.yml') ? [full] : [];
+    });
 }
 
 async function createBundle(tmpDir: string, name: string, hid: string = TEST_BUNDLE_HID) {
@@ -574,6 +584,32 @@ describe('ConfigMigrationAdapter', () => {
             // Entity should no longer reference the field
             const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.fields.title).toBeUndefined();
+        });
+
+
+        // An app update that changes the type of a field under the same key: the app ships a
+        // removeField migration for the old field, and its configuration links the new one under
+        // that key. An update runs the migrations first (performUpdate), so removeField meets the
+        // old field, and the delivery then docks the new one. The old field file is gone, the new
+        // field is linked under the key.
+        it('in the order of an update, leaves the new field of a changed type under the same key', async () => {
+            const secretHid = 'Field__secret.6b11209cc37825cc39378450';
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'apiKey', 'string');
+            await createEntity(tmpDir, 'masterdata', 'provider', TEST_BUNDLE_HID, { apiKey: TEST_FIELD_HID });
+
+            // The migration of the new version.
+            await adapter.run('removeField', { entity: 'provider', name: 'apiKey', bundle: 'masterdata' });
+            // The delivered configuration of the new version, as bundleToEnsureOperations builds it.
+            await adapter.run('ensureField', {
+                name: 'apiKey', bundle: 'masterdata', fieldType: 'secret', label: 'API key', _hid: secretHid,
+            });
+            await adapter.ensureFieldInEntity({ entity: 'provider', key: 'apiKey', field: secretHid, bundle: 'masterdata' });
+
+            const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'provider.entity.yml'));
+            expect(entity.fields).toEqual({ apiKey: secretHid });
+            const fieldFiles = listYamlFiles(tmpDir).filter((file) => file.endsWith('.field.yml')).map((file) => readYaml<IConfigYaml>(file));
+            expect(fieldFiles.map((field) => [field._hid, field.fieldType])).toEqual([[secretHid, 'secret']]);
         });
 
 

@@ -1,16 +1,23 @@
 import type { IValues } from "herp-types";
-import { Text } from "herp-ui";
+import { Icon, Stack, Text, Tooltip } from "herp-ui";
 import { useMemo } from "react";
 import { useAtomValue } from "jotai";
-import { Box, IconButton, Tooltip } from "@mui/material";
-import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
-import HistoryIcon from "@mui/icons-material/History";
-import T from "../translation/Translation";
+// herp-ui IconButton has no download link yet, so this one stays MUI for now.
+import { IconButton } from "@mui/material";
+import T, { useT } from "../translation/Translation";
 import useConfiguration from "../../utils/useConfiguration";
 import { getHid } from "../../utils/helper";
+import { useDisplayTimeZone } from "../../utils/displayTimeZone";
+import { localeTimestamp } from "../../utils/relativeTime";
 import { displayStateAtom } from "../displays/DisplayContext";
 import { assetVersionBlobUrl } from "../assets/assetUtils";
 import u from "../../ui/layout/utils.module.css";
+import styles from "./LayoutVersions.module.css";
+
+/**
+ * @file The `versions` layout element: the version list of the record a display shows, with the
+ * time of each version in the display zone and a download per version for records with a file.
+ */
 
 interface IVersionRow extends IValues {
     _hid: string;
@@ -30,9 +37,11 @@ function authorName(createdBy: IVersionRow["createdBy"]): string {
  * `versions` layout element: version history of the record the surrounding
  * Display is rendering (hid from the display data context). Entity-agnostic.
  * When the record carries a `blob` (assets), each version row offers a download
- * of that version's file bytes.
+ * of that version's file bytes. The time of a version shows in the display zone.
  */
 export default function LayoutVersions({ title }: { title?: string }) {
+    const t = useT();
+    const zone = useDisplayTimeZone();
     const { values } = useAtomValue(displayStateAtom);
     const record = values as IValues;
     const hid = getHid(record);
@@ -50,39 +59,39 @@ export default function LayoutVersions({ title }: { title?: string }) {
     if (!hid) return null;
 
     return (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+        <Stack spacing={0.5}>
             <Text variant="subtitle2">{title || <T>Versions</T>}</Text>
             {rows.length === 0 && (
                 <Text variant="caption" color="muted"><T>No versions yet</T></Text>
             )}
             {rows.map((version) => {
                 const author = authorName(version.createdBy);
-                const when = version.createdAt ? new Date(version.createdAt).toLocaleString() : "";
+                const when = version.createdAt ? localeTimestamp(version.createdAt, zone) : "";
                 const canDownload = hasBlob && version.action !== "delete";
                 return (
-                    <Box key={getHid(version)} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <HistoryIcon fontSize="small" sx={{ color: "text.secondary" }} />
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Stack key={getHid(version)} direction="row" alignItems="center" spacing={1}>
+                        <Icon name="history" size="md" className={styles.icon} />
+                        <div className={`${u.grow} ${u.minW0}`}>
                             <Text className={u.block} variant="caption" noWrap>
                                 {when}{author ? ` · ${author}` : ""}
                             </Text>
                             <Text variant="caption" color="muted">{version.action}</Text>
-                        </Box>
+                        </div>
                         {canDownload && (
-                            <Tooltip title={<T>Download this version</T>}>
+                            <Tooltip title={t("Download this version")}>
                                 <IconButton
                                     size="small"
                                     component="a"
                                     href={assetVersionBlobUrl(hid, getHid(version))}
                                     download
                                 >
-                                    <DownloadOutlinedIcon fontSize="small" />
+                                    <Icon name="download" size="md" />
                                 </IconButton>
                             </Tooltip>
                         )}
-                    </Box>
+                    </Stack>
                 );
             })}
-        </Box>
+        </Stack>
     );
 }

@@ -1,0 +1,75 @@
+_hid: Entity.6a9fed5fb2050feef8b8b03d
+type: entity
+disableTenantScope: true
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRate
+label: Tax Rates
+description: >-
+  The tax matrix: tax class × tax scheme × valid-from date -> rate and tax key.
+  Looking up (class, scheme, date) prefers the row naming the class, then a row
+  without a class (it applies to every class — EU business and third country are
+  tax-free whatever the article), and takes the latest validFrom not after the
+  date. Document positions copy rate and key at creation and never re-read them
+  (a rate change with a new validFrom only affects later documents). The tax key
+  is the short key printed on documents (19%, 7%, 0%, EU0, DL0).
+defaultMenu: Menu.6a9fed62fb8cb508f25d676a
+defaultDisplay: Display.6a9fed617ea58667a3bc31e4
+defaultReferenceLabel: >-
+  {{context(referencedContent:/taxClass.name;defaultValue:-)}} ·
+  {{context(referencedContent:/taxScheme;defaultValue:-)}} ·
+  {{context(referencedContent:/taxKey;defaultValue:-)}}
+fields:
+  taxClass: Field__reference.6a9fed60c9c7da7627734b67
+  taxScheme: Field__enumeration.6a9fed6034a0da47a8f8093d
+  validFrom: Field__dateOnly.6a9fed606d0cf56fbc492e98
+  rate: Field__percentage.6a9fed609b0ea661f1353530
+  taxKey: Field__string.6a9fed60ba12661551d24f6b
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+---
+_hid: Field__reference.6a9fed60c9c7da7627734b67
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRateClass
+label: Tax Class
+description: >-
+  Leave empty for a rate that applies to every class, e.g. EU business or third
+  country.
+optional: true
+index: true
+reference:
+  type: Content__masterdata__taxes
+---
+_hid: Field__dateOnly.6a9fed606d0cf56fbc492e98
+type: field
+fieldType: dateOnly
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRateValidFrom
+label: Valid From
+description: >-
+  First day this rate applies. Add a new row instead of editing an old one when
+  a rate changes.
+---
+_hid: Field__percentage.6a9fed609b0ea661f1353530
+type: field
+fieldType: percentage
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRateRate
+label: Rate
+description: Tax rate in percent of the net price. Enter 19 for 19 %.
+options:
+  min: 0
+  precision: 6
+---
+_hid: Field__string.6a9fed60ba12661551d24f6b
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRateKey
+label: Tax Key
+description: >-
+  The tax key written to documents, e.g. 19%, 7%, EU0, DL0.

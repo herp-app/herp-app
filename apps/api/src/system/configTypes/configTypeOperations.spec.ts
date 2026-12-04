@@ -20,6 +20,8 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * never written on a create and deletes the key on an update, so the schema default applies again)
  * and the prefill of a menu (a non-empty list is written on a create and an update, anything else is
  * never written on a create and deletes the key on an update); a value not sent leaves the key alone.
+ * A create of a type without a file name of its own makes only the row folder. A name that holds a
+ * folder fails there and writes nothing.
  */
 
 type Values = Record<string, unknown>;
@@ -198,5 +200,32 @@ describe('generic config operations: the timeline counts and the menu prefill ov
             }
             expect(actual).toEqual(expected);
         });
+    });
+});
+
+
+describe('generic config operations: the folder a create makes', () => {
+    let root: string;
+
+    beforeEach(async () => {
+        root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-config-operations-folder-'));
+        await writeTree(root, { [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE });
+    });
+
+    afterEach(async () => {
+        await Fs.promises.rm(root, { recursive: true, force: true });
+    });
+
+    /** Types whose descriptor states no file name of its own. */
+    const WITHOUT_FILE_NAME: Array<[string, ITypeCase]> = [['timeline', TIMELINE], ['menu', MENU]];
+
+    // No name leads below the row folder: ConfigMigrationAdapter refuses `sub/probe` as no config
+    // name before a create. This is the second guard, for a name that got past the first one.
+    // A type with a file name of its own gets the folder of its file (feature.configType.spec.ts).
+    it.each(WITHOUT_FILE_NAME)('a %s has no file name of its own: a name with a folder fails and writes nothing below the row folder', async (_title, c) => {
+        const ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
+        const params: IMigrationOperationParams = { ...IDENTITY, name: 'sub/probe', _hid: hidOf(c) };
+        await expect(ensureConfig(ctx, c.descriptor, params)).rejects.toThrow('ENOENT');
+        expect(await Fs.promises.readdir(Path.join(root, FIXTURE_BUNDLE, folderOf(c)))).toEqual([]);
     });
 });

@@ -5,6 +5,11 @@ import type { IValues } from "../BaseCollection.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
 import FieldDocument, { type IFieldDocument } from "./FieldDocument.js";
 
+/**
+ * @file Tests of the document field: validation, defaults, protected and forbidden subfields,
+ * nested errors, references, and a stored subfield with pills that an update keeps.
+ */
+
 describe("FieldDocument Tests", () => {
 
     FieldIndex; // Needs FieldIndex to preload all fields because FieldDocument is special and needs all other fields.
@@ -228,6 +233,26 @@ describe("FieldDocument Tests", () => {
         expect(field.validate({validationMode: ValidationMode.create}, {text: "new", done: true})).toEqual({done: true});
     });
 
+
+    it("keeps a stored subfield with pills that an update does not send, when the subfield stores its expressions", async () => {
+        const field = new FieldDocument({
+            ...fieldConfiguration,
+            fields: {
+                ...fieldConfiguration.fields,
+                template: {
+                    type: "field",
+                    name: "template",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "subfield",
+                    optional: true,
+                    expressions: { mode: "store", allowed: ["context"] },
+                },
+            },
+        } as IFieldDocument);
+        const stored = { text: "old", done: true, template: "{{context(referencedContent:/title)}}" };
+        expect(field.validate({ validationMode: ValidationMode.update }, { done: false }, stored)).toEqual({ ...stored, done: false });
+    });
 
     it("forbidden field on update should return old value", async () => {
         const field = new FieldDocument(fieldConfiguration);

@@ -1,0 +1,88 @@
+_hid: Display.6578646b4ec9043c4330f9ab
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionDisplay
+label: Order Position
+description: A single position of an order
+headerTitle: >-
+  {{translate(eyJ0ZXh0IjoiT3JkZXIgUG9zaXRpb24iLCJyZXBsYWNlciI6e319)}}:
+  {{context(contentValues:/position;defaultValue:-)}}
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.657855e17e9aa7b8538ff00a
+layouts:
+  - layout: Layout.6aaa5836e168af4d68c3a242
+    slots:
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9d5d
+        element:
+          field:
+            fieldReference: Field__reference.65785866c06018c6e9511d40
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9d5e
+        element:
+          field:
+            fieldReference: Field__string.61794bacf9a6d6b7ed12d58c
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9d63
+        element:
+          field:
+            fieldReference: Field__measure.61794c426f3b73b862d8a553
+      - slotId: article
+        _hid: Item.6aff1259b92193ca379c9d5f
+        element:
+          field:
+            fieldReference: Field__reference.6a89421a37d47d1c2fc0b217
+      - slotId: article
+        _hid: Item.6aff1259b92193ca379c9d60
+        element:
+          field:
+            fieldReference: Field__reference.61794c0201d384b838f98f6b
+      - slotId: attributes
+        _hid: Item.6aff1259b92193ca379c9d61
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a8c1de57b011e7cdcdb7c52
+      - slotId: attributes
+        _hid: Item.6aff1259b92193ca379c9d62
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a8c1de5e934880f4c68ab21
+      - slotId: notes
+        _hid: Item.6aff1259b92193ca379c9d6a
+        element:
+          field:
+            fieldReference: Field__string.61795737345c96c36ab5d009
+      - slotId: price
+        _hid: Item.6aff1259b92193ca379c9d64
+        element:
+          field:
+            fieldReference: Field__document.6aa547f617f7fbce4245679f
+      - slotId: price
+        _hid: Item.6aff1259b92193ca379c9d65
+        element:
+          field:
+            fieldReference: Field__document.6aa547f95091a110b2384c59
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c9d6c
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c9d6d
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c9d6e
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c9d6f
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+actions:
+  - Menu.6a9fdda0497e00de68bde3f7
+  - Menu.6aa547fb3a4b0eb7d316771f

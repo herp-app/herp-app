@@ -1,0 +1,424 @@
+/**
+ * @file Layout of the planner view. The planner fills the padding of its section like the kanban,
+ * with the place of the record rail on the right. The backlog column sits outside the day scroller,
+ * so it stays when the days scroll sideways. A day is a column with a sticky header (weekday, date,
+ * one bar per capacity) and its cards and groups. A new week gets a stronger border, today is
+ * tinted, past days are dimmed. On a narrow planner (container query) the days stand one below the
+ * other and the backlog becomes a block on top that can be collapsed.
+ * Drag and drop: a mouse drags a card by its whole body and a group by its header. On a touch screen
+ * a card shows a grip on the left that does not scroll the page, the group header always has one. A
+ * dragged entry is dimmed in its place, a target under the pointer is tinted, and a line shows
+ * where the drop lands.
+ */
+
+.root {
+    position: relative;
+    display: flex;
+    height: calc(100% + 2 * var(--herp-space-2));
+    margin: calc(-1 * var(--herp-space-2));
+}
+
+.main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    min-width: 0;
+    height: 100%;
+    padding: var(--herp-space-2);
+    container: planner / inline-size;
+}
+
+.notice {
+    padding: var(--herp-space-2);
+}
+
+.spacer {
+    flex: 1;
+}
+
+.body {
+    display: flex;
+    flex: 1;
+    gap: var(--herp-space-2);
+    min-height: 0;
+}
+
+/* --- backlog --- */
+
+.backlog {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 280px;
+    min-height: 0;
+    background-color: var(--herp-color-surface-paper);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.backlogHeader {
+    display: flex;
+    gap: var(--herp-space-1);
+    align-items: center;
+    min-height: var(--herp-size-control-height);
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.backlogToggle {
+    display: none;
+}
+
+.backlogBody {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    min-height: 0;
+    padding: var(--herp-space-1);
+    overflow: auto;
+}
+
+/* --- days --- */
+
+/* The scroller is a plain block. If it were the flex row itself, the row would be only as high as
+   the scroller, and a day that is higher would run out of its own border and background. */
+.days {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+/* The row of days inside the scroller: at least as high as the scroller, and it grows with the
+   highest day. Every day stretches to it, so borders and backgrounds reach the bottom. */
+.daysTrack {
+    display: flex;
+    width: max-content;
+    min-height: 100%;
+}
+
+.day {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 260px;
+    border-left: 1px solid var(--herp-color-divider);
+}
+
+.day:first-child {
+    border-left: none;
+}
+
+.day[data-week-start]:not(:first-child) {
+    border-left: 2px solid var(--herp-color-border-control);
+}
+
+.dayHeader {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    background-color: var(--herp-color-surface);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.dayTitle {
+    display: flex;
+    gap: var(--herp-space-1);
+    align-items: baseline;
+}
+
+/* The tint is see-through, so it lies on the surface. Else the cards show through the sticky header. */
+.day[data-today] .dayHeader {
+    background-color: var(--herp-color-surface);
+    background-image: linear-gradient(var(--herp-color-primary-tint), var(--herp-color-primary-tint));
+}
+
+.day[data-past] {
+    background-color: var(--herp-color-surface-paper);
+}
+
+.day[data-past] .dayTitle {
+    color: var(--herp-color-text-muted);
+}
+
+.day[data-today] .dayTitle {
+    color: var(--herp-color-primary-text);
+}
+
+.dayCards {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1);
+}
+
+.overflow {
+    padding: var(--herp-space-0-5) 0;
+}
+
+/* --- capacity bars --- */
+
+.capacity {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    gap: var(--herp-space-1);
+    align-items: center;
+}
+
+.bar {
+    position: relative;
+    height: var(--herp-size-progress-bar);
+    overflow: hidden;
+    background-color: var(--herp-color-neutral-fill);
+    border-radius: var(--herp-radius-pill);
+}
+
+.barFill {
+    height: 100%;
+    background-color: var(--herp-color-primary);
+}
+
+.capacityValue {
+    display: inline-flex;
+    gap: var(--herp-space-0-5);
+    align-items: center;
+    white-space: nowrap;
+}
+
+.capacity[data-over] .barFill {
+    background-color: var(--herp-color-error);
+}
+
+.capacity[data-over] .capacityValue {
+    color: var(--herp-color-error-text);
+}
+
+/* --- groups --- */
+
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-0-5) var(--herp-space-0-5) var(--herp-space-1);
+    background-color: var(--herp-color-surface-paper);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.groupHeader {
+    display: flex;
+    gap: var(--herp-space-0-5);
+    align-items: center;
+    min-width: 0;
+}
+
+.groupValue {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.groupCards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: 0 var(--herp-space-0-5);
+}
+
+/* --- cards --- */
+
+/* isolation keeps the z-index of the handle, menu and checkbox inside the card, so they do not
+   lie over a sticky day header while the days scroll. */
+.card {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--herp-color-surface);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    cursor: pointer;
+    transition: box-shadow 120ms ease-out;
+}
+
+.card:hover {
+    box-shadow: var(--herp-elevation-1);
+}
+
+.card[data-selected] {
+    outline: 2px solid var(--herp-color-primary-text);
+    outline-offset: -1px;
+}
+
+.cardContent {
+    padding: var(--herp-space-1-5);
+}
+
+.cardContent[data-actions] {
+    padding-right: calc(var(--herp-space-4) + var(--herp-space-1));
+}
+
+.cardContent[data-selection] {
+    padding-left: calc(var(--herp-space-4) + var(--herp-space-1));
+}
+
+.cardSelect {
+    position: absolute;
+    top: var(--herp-space-0-5);
+    left: var(--herp-space-0-5);
+    z-index: 1;
+}
+
+.cardActions {
+    position: absolute;
+    top: var(--herp-space-0-5);
+    right: var(--herp-space-0-5);
+    z-index: 1;
+}
+
+/* The grip of a card shows only on a touch screen (see the end), a mouse drags the whole card. */
+.handle {
+    display: none;
+}
+
+.groupHandle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--herp-color-text-muted);
+    cursor: grab;
+    touch-action: none;
+}
+
+.groupHeader[data-draggable] {
+    cursor: grab;
+}
+
+.card[data-dragging],
+.group[data-dragging] {
+    opacity: 0.4;
+}
+
+.day[data-drop-over] .dayCards,
+.backlog[data-drop-over] .backlogBody,
+.group[data-drop-over] {
+    background-color: var(--herp-color-primary-tint);
+}
+
+.insertLine {
+    flex: none;
+    height: 2px;
+    margin: calc(-1 * var(--herp-space-0-5)) 0;
+    background-color: var(--herp-color-primary);
+    border-radius: var(--herp-radius-pill);
+}
+
+.card[data-drag-preview] {
+    cursor: grabbing;
+    box-shadow: var(--herp-elevation-1);
+}
+
+.previewCount {
+    position: absolute;
+    top: var(--herp-space-0-5);
+    right: var(--herp-space-0-5);
+    padding: 0 var(--herp-space-0-5);
+    color: var(--herp-color-on-primary);
+    background-color: var(--herp-color-primary);
+    border-radius: var(--herp-radius-pill);
+}
+
+.pin {
+    position: absolute;
+    right: var(--herp-space-1);
+    bottom: var(--herp-space-1);
+    color: var(--herp-color-primary-text);
+}
+
+/* --- narrow --- */
+
+@container planner (width < 720px) {
+    .body {
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .backlog {
+        width: auto;
+    }
+
+    .backlogToggle {
+        display: inline-flex;
+    }
+
+    .backlogBody {
+        overflow: visible;
+    }
+
+    .backlog[data-collapsed] .backlogBody {
+        display: none;
+    }
+
+    .days {
+        overflow: visible;
+    }
+
+    .daysTrack {
+        flex-direction: column;
+        width: auto;
+        min-height: 0;
+    }
+
+    .day {
+        width: auto;
+        min-height: 0;
+        border-top: 1px solid var(--herp-color-divider);
+        border-left: none;
+    }
+
+    .day:first-child {
+        border-top: none;
+    }
+
+    .day[data-week-start]:not(:first-child) {
+        border-top: 2px solid var(--herp-color-border-control);
+        border-left: none;
+    }
+
+    .dayHeader {
+        position: static;
+    }
+}
+
+/* A touch on the card scrolls the page, so on a touch screen a card drags by its grip on the left. */
+@media (any-pointer: coarse) {
+    .handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-space-3);
+        color: var(--herp-color-text-muted);
+        touch-action: none;
+    }
+
+    .cardContent[data-handle] {
+        padding-left: calc(var(--herp-space-3) + var(--herp-space-0-5));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card {
+        transition: none;
+    }
+}

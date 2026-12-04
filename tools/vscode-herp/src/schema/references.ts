@@ -1,14 +1,19 @@
+import { referenceTargetsFor } from "./registry";
+
 /**
- * Reference rules used by the completion and diagnostics providers.
+ * @file Reference rules used by the completion and diagnostics providers.
  *
- * The first source of truth is `schemas.generated.json` (produced by
- * `scripts/extractSchemas.ts`), exposed via `referenceTargetsFor()` in
- * `registry.ts`. The hand-curated table below acts as a fallback for keys that
+ * The first source of truth is `schemas.generated.json`, exposed via
+ * `referenceTargetsFor()` in `registry.ts`. `pnpm --filter api dump-schemas`
+ * (apps/api/src/scripts/dumpSchemas.ts) writes that file. When the API cannot
+ * be booted, `scripts/extractSchemas.ts` writes a thinner one
+ * (`pnpm extract-schemas:ast`).
+ *
+ * The hand-curated table below acts as a fallback for keys that
  * appear in YAML lists/positions that aren't declared in the runtime *Schema.ts
  * files — e.g. layout `slots[].element`, form `layouts[]`, or top-level
- * universal keys like `bundle:`.
+ * universal keys like `bundle:` and `feature:`.
  */
-import { referenceTargetsFor } from "./registry";
 
 export interface RefRule {
     /** Matches when the current key name (final yaml path segment) equals this string. */
@@ -22,6 +27,8 @@ export interface RefRule {
 export const REFERENCE_RULES: RefRule[] = [
     // Universal — every config that has a bundle: line points to a Bundle.
     { key: "bundle", target: "Bundle" },
+    // Universal — a feature: line names the Feature a config belongs to (also in a `requires` entry).
+    { key: "feature", target: "Feature" },
 
     // Entity references
     { key: "entity", target: "Entity", inConfigType: "form" },

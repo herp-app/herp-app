@@ -1,0 +1,160 @@
+/**
+ * @file Styles of the palette panel's chat: what the kit's parts do not cover. The frame and the
+ * scrolling list (sized to fit inside the palette), the two bubbles, the markdown inside an answer
+ * with its record links, the tool and thinking lines and the composer. Colours, spacing, radii and
+ * type come from the host's token variables only.
+ */
+.frame {
+    width: 100%;
+    min-width: 0;
+}
+
+.scroller {
+    max-height: min(360px, calc(100vh - 360px));
+    min-height: 120px;
+    overflow-y: auto;
+    padding-right: var(--herp-space-0-5);
+}
+
+.userBubble {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-primary);
+    color: var(--herp-color-on-primary);
+}
+
+.typed {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.assistantBubble {
+    align-self: flex-start;
+    min-width: 0;
+    max-width: 92%;
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-hover);
+    overflow-wrap: anywhere;
+}
+
+.assistantBubble ul,
+.assistantBubble ol {
+    margin-block: var(--herp-space-0-5);
+    padding-left: var(--herp-space-3);
+}
+
+.assistantBubble li,
+.assistantBubble table {
+    font-size: var(--herp-text-body-size);
+    font-weight: var(--herp-text-body-weight);
+    line-height: var(--herp-text-body-line-height);
+    letter-spacing: var(--herp-text-body-letter-spacing);
+}
+
+.assistantBubble table {
+    border-collapse: collapse;
+}
+
+.assistantBubble th,
+.assistantBubble td {
+    padding: var(--herp-space-0-5) var(--herp-space-1);
+    border: 1px solid var(--herp-color-divider);
+}
+
+.paragraph {
+    margin-bottom: var(--herp-space-1);
+}
+
+.paragraph:last-child {
+    margin-bottom: 0;
+}
+
+.heading {
+    margin-top: var(--herp-space-1);
+    margin-bottom: var(--herp-space-0-5);
+}
+
+.codeBlock {
+    margin: 0 0 var(--herp-space-1);
+    padding: var(--herp-space-1);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-selected-tint);
+    overflow-x: auto;
+    font-size: var(--herp-text-caption-size);
+}
+
+.recordLink {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    vertical-align: baseline;
+}
+
+.recordIcon {
+    flex-shrink: 0;
+}
+
+.note {
+    margin-top: var(--herp-space-0-5);
+}
+
+.toolLine {
+    align-self: flex-start;
+    color: var(--herp-color-text-muted);
+}
+
+.iconDone {
+    color: var(--herp-color-success);
+}
+
+.iconError {
+    color: var(--herp-color-error);
+}
+
+.iconStopped {
+    color: var(--herp-color-text-disabled);
+}
+
+.thinking {
+    align-self: flex-start;
+    max-width: 92%;
+    color: var(--herp-color-text-muted);
+}
+
+.thinkingToggle {
+    width: var(--herp-size-icon-md);
+    height: var(--herp-size-icon-md);
+}
+
+.chevron[data-open] {
+    transform: rotate(180deg);
+}
+
+.thoughts {
+    padding-left: var(--herp-space-1);
+    border-left: 2px solid var(--herp-color-divider);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The panel's own top line: the button New question at its right end, pulled up into the padding
+   of the palette's panel area, level with the host's bar as far as the panel can reach. */
+.panelBar {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: calc(-1 * var(--herp-space-1-5));
+    margin-bottom: calc(-1 * var(--herp-space-1));
+}
+
+/* Send and Stop: a filled circle icon at the end of the input row. */
+.roundAction {
+    flex-shrink: 0;
+}
+
+.composerField {
+    flex: 1 1 auto;
+    min-width: 0;
+}

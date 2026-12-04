@@ -1,0 +1,9 @@
+_hid: Field__reference.627e5df59ca17db9c76c2053
+fieldType: reference
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customerManager
+type: field
+label: Customer Manager
+optional: true
+reference:
+  type: Content__system__users

@@ -1,0 +1,23 @@
+---
+_hid: Field__multiple.6a869356ace9a831b82beb77
+type: field
+fieldType: multiple
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articleTenants
+label: Available in tenants
+description: Assortment control - empty means available in all tenants. A variant without own values inherits the product's.
+optional: true
+defaultValue:
+  - "{{context(currentTenant:/currentTenant)}}"
+items: Field__reference.6a86935665f0fff2bc903f47
+
+---
+_hid: Field__reference.6a86935665f0fff2bc903f47
+type: field
+fieldType: reference
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articleTenant
+label: Tenant
+optional: true
+reference:
+  type: Content__system__tenants

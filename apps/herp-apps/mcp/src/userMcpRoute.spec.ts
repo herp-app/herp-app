@@ -11,8 +11,10 @@ import { registerUserMcpRoute, SELECTED_TASKS_META, type IUserMcpHost } from "./
 /**
  * @file Specs of POST /api/mcp through a real McpServer and transport with a fake host: no token, no
  * service; a message's selection, under the key both apps pin, decides the tools; the tool list
- * probes as the user and nothing else does; and the tenant reaches the tasks, the probes and the
- * tool runs.
+ * probes as the user and nothing else does; a selected task of a write kind (create or workflow) is neither
+ * offered nor run here; and the tenant reaches the tasks, the probes and the tool runs. A caller
+ * that goes away during a tool call, on a real port, aborts the core call of that tool, and one that
+ * went away before the route ran gets no tool run at all.
  */
 
 const AXIOS_ACCEPT = "application/json, text/plain, */*";
@@ -35,6 +37,12 @@ function task(name: string, targetEntity: string, overrides: Partial<IAiTask> = 
 
 const FIND_CUSTOMER = task("findCustomer", "customers");
 const FIND_ORDER = task("findOrder", "orders");
+const ADD_CUSTOMER = task("addCustomer", "customers", { kind: { create: { inputFields: ["number"] } }, targetFields: { number: "string" } });
+
+const START_ORDER: IAiTask = {
+    _hid: "Content__mcp__aiTask.startOrder", name: "startOrder", kind: { workflow: {} },
+    start: { workflow: "Workflow.6afc2255e6b81e0732593deb", inputFields: ["number"] },
+};
 
 function hids(...tasks: IAiTask[]) {
     return { [SELECTED_TASKS_META]: tasks.map((entry) => entry._hid) };
@@ -69,12 +77,24 @@ function setup(options: { tasks?: IAiTask[]; refusals?: Record<string, Record<st
         loads: [] as Array<string | undefined>,
         probes: [] as Array<{ token: string; target: string; tenant: string | undefined }>,
         runs: [] as Array<{ token: string; target: string; tenant: string | undefined }>,
+        creates: [] as Array<{ token: string; target: string }>,
+        workflowCalls: [] as string[],
     };
 
     const connectorFor = (token: string) => {
         seen.built.push(token);
         const refusal = (entity: string) => options.refusals?.[token]?.[entity];
         return {
+            rest: {
+                get: async (path: string) => {
+                    seen.workflowCalls.push(path);
+                    return { data: { disabled: false } };
+                },
+                post: async (path: string) => {
+                    seen.workflowCalls.push(path);
+                    return { data: { jobId: "job-1", dropped: false } };
+                },
+            },
             content: {
                 listHidsRaw: async (bundle: string, entity: string) => {
                     seen.probes.push({ token, target: `${bundle}/${entity}`, tenant: currentTenant() });
@@ -85,6 +105,10 @@ function setup(options: { tasks?: IAiTask[]; refusals?: Record<string, Record<st
                     seen.runs.push({ token, target: `${bundle}/${entity}`, tenant: currentTenant() });
                     if (refusal(entity)) throw refusal(entity);
                     return { data: [{ _hid: `Content__${bundle}__${entity}.1`, number: "7" }], length: 1 };
+                },
+                createRaw: async (bundle: string, entity: string) => {
+                    seen.creates.push({ token, target: `${bundle}/${entity}` });
+                    return { _hid: `Content__${bundle}__${entity}.2`, number: "7" };
                 },
             },
         } as unknown as HerpConnect;
@@ -340,7 +364,7 @@ describe("POST /api/mcp", () => {
 
             expect(response.statusCode).toBe(200);
             expect(response.json().result).toEqual({
-                content: [{ type: "text", text: "Error: Request failed with status code 403" }],
+                content: [{ type: "text", text: "Error: herp answered HTTP 403." }],
                 isError: true,
             });
             expect(seen.probes).toEqual([]);
@@ -365,6 +389,45 @@ describe("POST /api/mcp", () => {
 
             expect(response.json().error.code).toBe(-32601);
             expect(seen.runs).toEqual([]);
+        });
+    });
+
+    describe("a task of a write kind", () => {
+
+        it("is not offered, also when it is selected and readable", async () => {
+            const { post, seen } = setup({ tasks: [FIND_CUSTOMER, ADD_CUSTOMER] });
+
+            const response = await post(toolsList(hids(FIND_CUSTOMER, ADD_CUSTOMER)));
+
+            expect(response.statusCode).toBe(200);
+            expect(toolNames(response.json())).toEqual(["findCustomer"]);
+            expect(seen.probes).toHaveLength(1);
+        });
+
+        it("is not run: the tool is unknown here", async () => {
+            const { post, seen } = setup({ tasks: [FIND_CUSTOMER, ADD_CUSTOMER] });
+
+            const response = await post(toolsCall("addCustomer", hids(FIND_CUSTOMER, ADD_CUSTOMER)));
+
+            expect(response.json().result).toEqual({
+                content: [{ type: "text", text: expect.stringContaining("Tool addCustomer not found") }],
+                isError: true,
+            });
+            expect(seen.creates).toEqual([]);
+        });
+
+        it("is not offered, probed or started when it starts a workflow", async () => {
+            const { post, seen } = setup({ tasks: [FIND_CUSTOMER, START_ORDER] });
+
+            const list = await post(toolsList(hids(FIND_CUSTOMER, START_ORDER)));
+            const call = await post(toolsCall("startOrder", hids(FIND_CUSTOMER, START_ORDER)));
+
+            expect(toolNames(list.json())).toEqual(["findCustomer"]);
+            expect(call.json().result).toEqual({
+                content: [{ type: "text", text: expect.stringContaining("Tool startOrder not found") }],
+                isError: true,
+            });
+            expect(seen.workflowCalls).toEqual([]);
         });
     });
 
@@ -460,3 +523,124 @@ describe("POST /api/mcp", () => {
         });
     });
 });
+
+describe("POST /api/mcp, a caller that goes away", () => {
+
+    /** The route on a real port, with a connector whose list read waits until its signal fires. */
+    async function listening() {
+        const signals: Array<AbortSignal | undefined> = [];
+        let onReached: () => void = () => undefined;
+        const reached = new Promise<void>((resolve) => { onReached = resolve; });
+        const connector = {
+            content: {
+                listRaw: async (_bundle: string, _entity: string, _params: unknown, options?: { signal?: AbortSignal }) => {
+                    signals.push(options?.signal);
+                    onReached();
+                    return new Promise<never>((_resolve, reject) => {
+                        options?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+                    });
+                },
+            },
+        } as unknown as HerpConnect;
+        // A handler that never ends must not hold the close of the spec's server.
+        const instance = Fastify({ forceCloseConnections: true });
+        registerUserMcpRoute(instance, { userConnector: () => connector, loadTasks: async () => [FIND_CUSTOMER] });
+        await instance.listen({ port: 0, host: "127.0.0.1" });
+        const address = instance.server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+        return { instance, port, signals, reached };
+    }
+
+    it("aborts the core call of the running tool", async () => {
+        const { instance, port, signals, reached } = await listening();
+        const caller = new AbortController();
+        try {
+            const calling = fetch(`http://127.0.0.1:${port}/api/mcp`, {
+                method: "POST",
+                headers: { "content-type": "application/json", accept: AXIOS_ACCEPT, [APP_USER_TOKEN_HEADER]: TOKEN_A },
+                body: JSON.stringify(toolsCall("findCustomer", hids(FIND_CUSTOMER))),
+                signal: caller.signal,
+            }).catch(() => undefined);
+            await reached;
+            expect(signals[0]?.aborted).toBe(false);
+            caller.abort();
+            await calling;
+
+            await until(() => signals[0]?.aborted === true);
+            expect(signals).toHaveLength(1);
+        } finally {
+            await instance.close();
+        }
+    });
+});
+
+describe("POST /api/mcp, a caller that left before the route ran", () => {
+
+    it("runs no tool and answers 499 when the caller went away while the app was still busy with the request", async () => {
+        const signals: Array<AbortSignal | undefined> = [];
+        const loads: string[] = [];
+        const sent: number[] = [];
+        let onBusy: () => void = () => undefined;
+        const busy = new Promise<void>((resolve) => { onBusy = resolve; });
+        const connector = {
+            content: {
+                listRaw: async (_bundle: string, _entity: string, _params: unknown, options?: { signal?: AbortSignal }) => {
+                    signals.push(options?.signal);
+                    return new Promise<never>((_resolve, reject) => {
+                        options?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+                    });
+                },
+            },
+        } as unknown as HerpConnect;
+        const instance = Fastify({ forceCloseConnections: true });
+        // The app's own work before the route (its hooks): the caller goes away meanwhile, and the
+        // response closes before the route can listen for it.
+        instance.addHook("preHandler", async (_request, reply) => {
+            const gone = new Promise<void>((resolve) => reply.raw.once("close", () => resolve()));
+            onBusy();
+            await gone;
+        });
+        instance.addHook("onSend", async (_request, reply, payload) => {
+            sent.push(reply.statusCode);
+            return payload;
+        });
+        registerUserMcpRoute(instance, {
+            userConnector: () => connector,
+            loadTasks: async () => {
+                loads.push("tasks");
+                return [FIND_CUSTOMER];
+            },
+        });
+        await instance.listen({ port: 0, host: "127.0.0.1" });
+        const address = instance.server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+        const caller = new AbortController();
+        try {
+            const calling = fetch(`http://127.0.0.1:${port}/api/mcp`, {
+                method: "POST",
+                headers: { "content-type": "application/json", accept: AXIOS_ACCEPT, [APP_USER_TOKEN_HEADER]: TOKEN_A },
+                body: JSON.stringify(toolsCall("findCustomer", hids(FIND_CUSTOMER))),
+                signal: caller.signal,
+            }).catch(() => undefined);
+            await busy;
+            caller.abort();
+            await calling;
+
+            // Either the route answered, or a tool started that nobody waits for any more.
+            await until(() => sent.length > 0 || signals.length > 0);
+            expect(signals.length).toBe(0);
+            expect(loads).toEqual([]);
+            expect(sent).toEqual([499]);
+        } finally {
+            await instance.close();
+        }
+    });
+});
+
+async function until(condition: () => boolean): Promise<void> {
+    for (let tries = 0; tries < 200; tries++) {
+        if (condition()) return;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    throw new Error("condition never met");
+}

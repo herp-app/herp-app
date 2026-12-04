@@ -1,0 +1,46 @@
+_hid: Form.6374c37ff21f6589cca737a4
+type: form
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: taxForm
+label: Tax Classes
+headerTitle: '{{context(formValues:/name)}}'
+defaultLabelPlacement: left
+entity: Entity.6374c13aa6f7431dcf9bfd9e
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98b7
+        element:
+          field:
+            fieldReference: Field__string.6374c147090fd03351d26383
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98b8
+        element:
+          field:
+            fieldReference: Field__string.6a9fed5fa13173b35e6692ea
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98ba
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98bb
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98bc
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98bd
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+      - slotId: timeline
+        _hid: Item.6affe725bf781081ff07d4be
+        element:
+          timeline:
+            timelineReference: Timeline.6affe724cb8d9c3a1d6d7681

@@ -1,9 +1,13 @@
 import { defineContext } from './registry.js';
+import { REFERENCE_CACHE_KEY } from './resolveContextValue.js';
 
 /**
  * @file The code-origin contracts that wrap today's context keys. Importing any of
  * these named consts registers its definition (via `defineContext`), so the
  * registry is populated by use — no side-effect-only import required.
+ * `referenceCache` is the records a path may follow from a hid (see resolveContextValue).
+ * `contentValues` falls back to `formValues` (a context alias, see ContextContract).
+ * `record` is the record being created, read by a serial format on the server.
  */
 
 /** The authenticated user, published at the app root. Client-owned like
@@ -31,7 +35,8 @@ export const currentTenant = defineContext({
     description: 'The tenant currently selected in the UI (reference).',
 });
 
-/** The content record a Display / Section is showing. */
+/** The content record a Display / Section is showing. Inside a form it is the live form values
+ *  (alias of `formValues`), so a pill of the record shows the same data in forms and displays. */
 export const contentValues = defineContext({
     key: 'contentValues',
     availability: { hostScope: 'display' },
@@ -39,7 +44,8 @@ export const contentValues = defineContext({
     valueSource: 'props',
     side: 'both',
     synced: false,
-    description: 'The content record currently displayed.',
+    description: 'The content record currently displayed (in a form: the live form values).',
+    fallbackKeys: ['formValues'],
 });
 
 /** The hid of the host record (display / form / section / profile). */
@@ -123,4 +129,30 @@ export const referencedContent = defineContext({
     side: 'fe',
     synced: false,
     description: 'The entity referenced by a reference field.',
+});
+
+/** The record being created, read by the format of a serial field on the server
+ *  (`{{context(record:/product.productType.code)}}-{{index(productSku;5)}}`, FieldSerial).
+ *  The designer offers it for that format only. */
+export const record = defineContext({
+    key: 'record',
+    availability: { hostScope: 'serialFormat' },
+    schemaSource: 'from-host-field',
+    valueSource: 'api',
+    side: 'be',
+    synced: false,
+    description: 'The record being created, read by a serial format on the server.',
+});
+
+/** The reference cache: hid → the record of that hid, filled by the web loader. A
+ *  path that meets a hid continues there (see resolveContextValue). Client-owned,
+ *  so it never syncs into a shared document. Not a key to pick in a pill. */
+export const referenceCache = defineContext({
+    key: REFERENCE_CACHE_KEY,
+    availability: 'root',
+    schemaSource: 'static',
+    valueSource: 'api',
+    side: 'fe',
+    synced: false,
+    description: 'Records loaded for hids a context path follows (hid → record).',
 });

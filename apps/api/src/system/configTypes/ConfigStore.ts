@@ -33,11 +33,15 @@ export class FileConfigStore {
 
     /**
      * A new file at `relativePath` below the tree, holding only `data`: a raw overwrite (`mkdir -p`
-     * of the type's own `directory` and a js-yaml dump), so a same-named file holding other documents
-     * is replaced (a known quirk, kept so the bytes match the old per-type writers) and a file below
-     * that folder finds none and fails.
-     * No name leads there: ConfigMigrationAdapter refuses a name that is no config name (configNames)
-     * before it creates.
+     * of `directory` and a js-yaml dump), so a same-named file holding other documents is replaced
+     * (a known quirk, kept so the bytes match the old per-type writers). Only `directory` is made,
+     * so a file below it finds no folder and fails.
+     * The caller names the folder (configTypeOperations.ensureConfig). It is the row folder of the
+     * type. For a document that names a feature, the row folder lies below the folder of that
+     * feature. For a descriptor with a file name of its own it is the folder of that file, which
+     * may lie one folder deeper (a yml of config type `feature`, which has a folder of its own).
+     * No name leads below the row folder: ConfigMigrationAdapter refuses a name that is no config
+     * name (configNames) before it creates.
      */
     public async create(directory: string, relativePath: string, data: ConfigDocument): Promise<void> {
         await Fs.promises.mkdir(Path.join(this._ctx.configurationsPath, directory), { recursive: true });

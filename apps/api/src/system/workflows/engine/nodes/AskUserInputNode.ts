@@ -136,7 +136,7 @@ export class AskUserInputNode extends WorkflowNodeType {
         }),
     };
 
-    public async execute({ config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ workflow, config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         // The submission woke the job: publish what the assignee entered;
         // the pressed button picks the branch.
         if (resuming) { return taskResumeOutcome(resumePayload); }
@@ -172,6 +172,7 @@ export class AskUserInputNode extends WorkflowNodeType {
                 // The EFFECTIVE ordered list (invalid entries dropped, standard
                 // submit ensured) — dialog and submit validation share it.
                 buttons: workflowTaskButtons(config.buttons),
+                cancellable: workflow.cancellable,
                 dialogSize: workflowTaskDialogSize(config.dialogSize),
                 // Prefill semantics: an entry whose expression resolved to
                 // nothing (e.g. a pill with empty fallback on an absent context

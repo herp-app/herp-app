@@ -1,0 +1,29 @@
+---
+_hid: Field__dynamicDocumentValues.6a8c1de5e934880f4c68ab21
+type: field
+fieldType: dynamicDocumentValues
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionSpecificationValues
+label: Specifications
+description: The specifications this position is produced with - e.g. size or print file. Whatever the chosen variant already fixes comes in as an editable default.
+# Required, not partial: production needs every specification the product
+# demands. Products declaring nothing (or only optional values) pass empty.
+optional: false
+defaultInputWidget: FieldWidget.6a8c1de66913bea3ff62fc75
+schemaSource:
+  referenceField: product
+  schemaField: specificationAttributes
+
+---
+_hid: FieldWidget.6a8c1de66913bea3ff62fc75
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionSpecificationValuesInput
+label: Position Specification Values Input
+forField: Field__dynamicDocumentValues.6a8c1de5e934880f4c68ab21
+widgetType: FieldWidgetType.6a86d6ffffe01840825e37ed
+configuration:
+  emptyHint: Select a product first - it defines which specifications a position needs.
+  defaultsFrom:
+    referenceField: variant
+    valuesField: specificationValues

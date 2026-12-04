@@ -61,17 +61,23 @@ export interface ContextExpression {
    *     collapsed to single spaces and is trimmed; when it is still longer than N characters (code
    *     units, as `count` measures) it is cut, at the last word boundary within the last fifth of N
    *     when there is one, and ends in `…`, which counts within N. Numbers and booleans become
-   *     strings first; arrays, objects and nil pass through unchanged. */
+   *     strings first; arrays, objects and nil pass through unchanged.
+   *   - `hids` — the hids behind a value as a list, e.g. for a `$in` filter: a list gives its
+   *     entries, a map (the `fields` of an entity) its values, a single record (an object with a
+   *     non-empty `_hid`) itself. A string entry is taken as it is, a record gives its `_hid`, other entries
+   *     are left out. Nil, numbers, booleans and text pass through, so a fallback text stays one.
+   *     Example `{{context(formValues:/entity/fields;defaultValue:…;hids)}}`. */
   transform?: ContextTransform;
 }
 
 /** A context transform as written in the template. The parser only keeps the canonical form
  *  (`truncate:` with a positive integer without leading zeros); see `readContextTransform`. */
-export type ContextTransform = 'count' | `truncate:${number}`;
+export type ContextTransform = 'count' | 'hids' | `truncate:${number}`;
 
 /** A ContextTransform decoded into its name and, for `truncate`, the maximum length. */
 export type ContextTransformSpec =
   | { name: 'count' }
+  | { name: 'hids' }
   | { name: 'truncate'; length: number };
 
 export interface ConfigExpression {

@@ -1,0 +1,20 @@
+_hid: Form.613b564900f0002ab1e5936e
+type: form
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customerForm
+layouts:
+  - layout: Layout.69bd3a7b5c04d4d4f2bd88a3
+    slots:
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c985b
+        element:
+          field:
+            fieldReference: Field__enumeration.6a9fed6034a0da47a8f8093d
+      - slotId: latest-orders
+        _hid: Item.6aff1259b92193ca379c9871
+        element:
+          view:
+            viewReference: View.6a326f07228cd3e3ecd0a02b
+            defaultFilter: >-
+              {"_hid":"","fields":{"customer":{"$in":["{{context(contentId:/contentId;defaultValue:Could
+              not resolve contentId:/contentId )}}"]}}}

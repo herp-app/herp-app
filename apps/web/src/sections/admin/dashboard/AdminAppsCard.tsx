@@ -13,7 +13,7 @@ import { getHid } from "../../../utils/helper";
  * @file The apps card of the admin dashboard: how many apps are reachable, with a dot per app (green
  * reachable, amber not reachable: the probe cannot tell a stopped app from a broken one), the counts
  * as tinted status chips like the workflow jobs card; the reason stands beside an app, or once beside
- * the chips when all share it (designer, 2026-11-19). The
+ * the chips when all share it. The
  * health probes share their query key with the app page and the apps table, so the global
  * `app:state` refresh updates this card too.
  */

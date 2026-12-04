@@ -1,0 +1,34 @@
+_hid: View.6aa547f453e5f7f4c5c36f9e
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRules
+label: Price Rules
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6aa547f17160a31f35409818
+      - sortable: true
+        field: Field__vocabulary.6aa547f195f03620427f7e8f
+      - sortable: true
+        field: Field__boolean.6aa547f227a4c0068381438c
+      - sortable: true
+        field: Field__number.6aa547f2538025fef8b07c4a
+      - sortable: true
+        field: Field__enumeration.6aa547f28491962cdcedca21
+      - sortable: true
+        field: Field__number.6aa547f2d31970d3d06d9129
+      - sortable: true
+        field: Field__enumeration.6aa547f227fd025e076ead0e
+      - sortable: true
+        field: Field__dateOnly.6aa547f3cf354745c694b861
+      - sortable: true
+        field: Field__dateOnly.6aa547f35957f6bbd67ab4c5
+    rowActions:
+      - Menu.6aa547f4c403606dea1ffb6c
+      - Menu.6aa547f46445722c3a7636e3
+      - Menu.6aa547f5265888be93f9315d
+entity: Entity.6aa547f10b18ef5bb85ac74e
+defaultSort: '{"priority":1}'
+actions:
+  - Menu.6aa547f44ca2541bb479607b

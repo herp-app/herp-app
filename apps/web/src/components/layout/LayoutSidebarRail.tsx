@@ -11,6 +11,7 @@ import { useT } from '../translation/Translation';
 import RecordInfo, { useRecordInfo } from '../recordInfo/RecordInfo';
 import { MenuButtonFullWidthContext } from '../fields/displayWidgets/string/FieldStringMarkdown';
 import { useHostRecordHid, useTimelineCount } from '../timeline/useTimeline';
+import { timelineHighlightAtom, timelineHighlightRecordAtom } from '../timeline/timelineHighlight';
 import useWorkflowActions, { filterWorkflowActions } from '../workflowActions/useWorkflowActions';
 import { getHid, isHidOrTempId } from '../../utils/helper';
 import {
@@ -47,7 +48,9 @@ import styles from './LayoutSidebarRail.module.css';
  * `MIN_PAGE_WIDTH`), whether it is collapsed to its strip, and the section the person opened last
  * (a rail nobody touched opens its first section; a remembered section that is not there right now
  * falls back to the first one). In a tab too narrow for both, the rail is the strip and opens over
- * the page. This frame (`SidebarRailFrame`: place, width, strip, open section) is also used by a
+ * the page. A jump to an entry of the record's timeline (a mention in a comment, opened from its
+ * notification) opens the rail on the section with the timeline. This frame (`SidebarRailFrame`:
+ * place, width, strip, open section) is also used by a
  * host that has a rail without a layout to render (the kanban view while no card is chosen).
  *
  * The page as a section: a host that shows no page of its own (`PageAreaTargets.railPage`, the form
@@ -131,6 +134,9 @@ type FrameProps = {
     /** Only the strip, whatever the person chose, and it does not open (nothing to show yet, e.g. a
      *  kanban without a chosen card). A press on a section's icon still remembers that section. */
     stripOnly?: boolean;
+    /** A section to show now, because a jump leads into it (a mention in a comment of the timeline):
+     *  the rail opens, on this section, as if the person had opened it. */
+    reveal?: string;
 };
 
 /**
@@ -138,7 +144,7 @@ type FrameProps = {
  * section the person left it in (per `storageKey`), the resize handle on its left edge, and the
  * strip that opens over the page in a narrow tab.
  */
-export function SidebarRailFrame({ storageKey, target, sections, footer, stripOnly = false }: FrameProps): ReactElement | null {
+export function SidebarRailFrame({ storageKey, target, sections, footer, stripOnly = false, reveal }: FrameProps): ReactElement | null {
     const t = useT();
 
     // Width and collapsed state, per person and layout.
@@ -168,6 +174,15 @@ export function SidebarRailFrame({ storageKey, target, sections, footer, stripOn
     const onOpenSectionChange = useCallback((section: string | null) => {
         setStoredOpen({ key: storageKey, section });
     }, [storageKey, setStoredOpen]);
+
+    // A jump into a section: open it and the rail. A closed section or the strip would leave the
+    // jump with nothing to scroll to.
+    useEffect(() => {
+        if (!reveal) return;
+        setStoredOpen({ key: storageKey, section: reveal });
+        if (narrow) setNarrowOpen(true);
+        else setStoredCollapsed({ key: storageKey, collapsed: false });
+    }, [reveal, storageKey, narrow, setStoredOpen, setStoredCollapsed]);
 
     if (!target) return null;
 
@@ -246,6 +261,8 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
     const recordHid = useHostRecordHid();
     const hasRecord = isHidOrTempId(recordHid);
     const recordInfo = useRecordInfo(hasRecord ? recordHid : undefined);
+    const highlight = useAtomValue(timelineHighlightAtom);
+    const highlightRecord = useAtomValue(timelineHighlightRecordAtom);
 
     // The layout's sections that show something.
     const railSections = sidebarRail?.sections;
@@ -286,6 +303,12 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
     // Only sections make the rail: the created / updated footer alone is no reason for one (designer, 2026-11-25).
     if (sections.length === 0 && !pageSection) return null;
     if (!target) return null;
+
+    // A jump to an entry of this record's timeline (a mention in a comment): the section with the
+    // timeline has to be open, else the entry is not there to scroll to.
+    const reveal = highlight !== '' && highlightRecord === recordHid
+        ? sections.find(({ timelines }) => timelines.hids.length > 0)?.section.id
+        : undefined;
 
     const kitSections: SidebarRailSection[] = sections.map(({ section, timelines, keepMounted }) => {
         const count = timelines.hids.length > 0 ? counts[section.id] : undefined;
@@ -333,6 +356,7 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
                 target={target}
                 sections={kitSections}
                 footer={recordInfo ? <RecordInfo info={recordInfo} /> : undefined}
+                reveal={reveal}
             />
         </>
     );

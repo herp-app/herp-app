@@ -1,0 +1,27 @@
+
+---
+_hid: Field__reference.6a89421a37d47d1c2fc0b217
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: product
+label: Product
+description: The product this position is for. A variant can be chosen on top of it.
+optional: true
+defaultInputWidget: FieldWidget.6a89421afbe229931ab54bcf
+reference:
+  type: Content__masterdata__product
+
+---
+_hid: FieldWidget.6a89421afbe229931ab54bcf
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: productReferenceInput
+label: View & Form
+forField: Field__reference.6a89421a37d47d1c2fc0b217
+widgetType: FieldWidgetType.61eeaa5692274c16cd0d386c
+configuration:
+  _hid: .6a8d6457438741d5db722aea
+  hideLabel: false
+  # A position only picks an existing article; articles are created and edited in masterdata.
+  selectView: View.61f273c984da83721c5bebbb

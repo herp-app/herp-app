@@ -1,0 +1,8 @@
+_hid: FieldWidget.6aff1eea63129ee251777040
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: stringInlineDisplay
+label: String without label
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  displayLabel: inlineHide

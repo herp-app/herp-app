@@ -338,18 +338,27 @@ describe("Test FieldWidgetResolver", () => {
         const SYSTEM_ONLY_TYPE = "FieldWidgetType.6a0000000000000000000070"; // stringContentLink
         const FIELD_SELECTOR_TYPE = "FieldWidgetType.6a27e00200000000000000d1";
 
-        // Apps pick fields of an entity in their own configuration (the gateway's output fields),
-        // so the field selector is a widget like any other.
-        it("offers the field selector in the chooser", async () => {
+        // The field selectors and the workflow trigger selector only make sense in configuration
+        // records (the gateway's output fields, the tasks of the mcp app). An app wires them in
+        // the configuration it ships, which does not go through this resolver. The designer does
+        // not offer them, and the REST api does not assign them.
+        const CONFIGURATION_SELECTOR_TYPES = [
+            FIELD_SELECTOR_TYPE,
+            "FieldWidgetType.6af43532ca6cf70b30b86064", // the field selector for a list of fields
+            "FieldWidgetType.6b0854b8f25980e1e2bb0c0a", // the workflow trigger selector
+        ];
+
+        it("keeps the field selectors and the workflow trigger selector out of the chooser", async () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FieldWidget", ["read"]),
             ]));
 
             const list = await fieldWidgetResolver.getFieldWidgetTypes({ user });
-            expect(list.data.some((w) => w._hid?.toString() === FIELD_SELECTOR_TYPE)).toBe(true);
-            // Its list form picks several fields at once, for a multiple of strings.
-            const multiple = list.data.find((w) => w._hid?.toString() === "FieldWidgetType.6af43532ca6cf70b30b86064");
-            expect(multiple).toMatchObject({ forFieldsOf: "Field__string", multiple: true, widgetType: "input" });
+            for (const hid of CONFIGURATION_SELECTOR_TYPES) {
+                expect(list.data.some((w) => w._hid?.toString() === hid)).toBe(false);
+                const type = await fieldWidgetResolver.getFieldWidgetTypeById(hid, user);
+                expect(type).toMatchObject({ systemOnly: true, forFieldsOf: "Field__string", widgetType: "input" });
+            }
         });
 
         it("excludes system-only widgets from the chooser list", async () => {

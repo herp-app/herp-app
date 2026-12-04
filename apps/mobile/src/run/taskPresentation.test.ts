@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { IWorkflowTaskWire } from "herp-types";
-import { NATIVE_TASK_RENDERERS, openTaskIcon, openedTaskView, taskPresentation } from "./taskPresentation";
+import { NATIVE_TASK_RENDERERS, openTaskIcon, openedTaskView, takeOverJob, taskPresentation } from "./taskPresentation";
+import { FIRED_JOBS_CAPACITY, createIdRing } from "./idRing";
 import { mayAutoOpen, mayOpenInSlot, parseWorkflowTaskEvent, taskToOpenForSignal, type ITaskEventContext } from "./taskEvents";
 
 /**
  * @file Tests for taskPresentation (inboxOnly | page | scanner | camera | documentScanner per
  * openOn, firedHere, the presentation hint, the file intake and the kind; the Open tasks row icon)
  * and taskEvents (parsing `/events/workflowTask`, the task the phone opens for a signal and whether
- * it may open over what is on screen).
+ * it may open over what is on screen), and that a task opened from Open tasks takes its job over
+ * to this phone, so the job's next steps open here.
  */
 
 const TASK = "Content__system__workflowTasks.aaaaaaaaaaaaaaaaaaaaaaaa";
@@ -30,6 +32,23 @@ describe("taskPresentation", () => {
     it("opens an all-devices task everywhere", () => {
         assert.deepEqual(taskPresentation(task({ openOn: "allDevices" }), { firedHere: false }), { kind: "page" });
         assert.deepEqual(taskPresentation(task({ openOn: "allDevices" }), { firedHere: true }), { kind: "page" });
+    });
+
+    it("opens the next triggering-device step of a job taken over from Open tasks", () => {
+        // The job was fired in an earlier session (or elsewhere): this phone does not know it.
+        const firedJobs = createIdRing(FIRED_JOBS_CAPACITY);
+        const next = task({ _hid: OTHER, openOn: "triggerDevice" });
+        assert.deepEqual(taskPresentation(next, { firedHere: firedJobs.has(next.jobId) }), { kind: "inboxOnly" });
+
+        takeOverJob(firedJobs, task({ openOn: "triggerDevice" }));
+
+        assert.deepEqual(taskPresentation(next, { firedHere: firedJobs.has(next.jobId) }), { kind: "page" });
+    });
+
+    it("takes over nothing for a task without a job", () => {
+        const firedJobs = createIdRing(FIRED_JOBS_CAPACITY);
+        takeOverJob(firedJobs, task({ jobId: "" }));
+        assert.deepEqual(firedJobs.values(), []);
     });
 
     it("keeps hidden and unknown tasks in the inbox, also for jobs fired here", () => {

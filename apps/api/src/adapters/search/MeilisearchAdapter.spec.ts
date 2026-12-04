@@ -6,7 +6,7 @@ import type { IFilter } from "herp-types";
 
 /**
  * @file Unit tests of the Meilisearch adapter: the IFilter translation, and — against a mocked
- * client — the mapping of the free-text options onto the search parameters of a single, a
+ * client — the wait time of creating an index and the mapping of the free-text options onto the search parameters of a single, a
  * multi-index and a federated search, and of the ranking score onto each hit's `_score`.
  */
 
@@ -90,7 +90,26 @@ describe("buildMeiliFilter", () => {
 
 type MultiSearchResponse = Awaited<ReturnType<Meilisearch["multiSearch"]>>;
 type IndexClient = ReturnType<Meilisearch["index"]>;
+type CreateIndexTask = ReturnType<Meilisearch["createIndex"]>;
 type MultiSearchQueries = Parameters<Meilisearch["multiSearch"]>[0]["queries"];
+
+describe("MeilisearchAdapter defineIndex", () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    // The SDK builds the task client of createIndex without the client's defaultWaitOptions, so
+    // a bare waitTask() gives up after 5 s. On a busy instance (a repair that just deleted many
+    // entries) creating an index that already exists waits longer than that in the queue.
+    it("waits for creating the index as long as for every other task", async () => {
+        const waitTask = jest.fn(async () => ({}));
+        jest.spyOn(Meilisearch.prototype, "createIndex").mockReturnValue({ waitTask } as unknown as CreateIndexTask);
+        const updateSettings = jest.fn(() => ({ waitTask: async () => ({}) }));
+        jest.spyOn(Meilisearch.prototype, "index").mockReturnValue({ updateSettings } as unknown as IndexClient);
+
+        await new MeilisearchAdapter({ host: "http://meilisearch.invalid:7700" }).defineIndex("content__a__b", {});
+
+        expect(waitTask).toHaveBeenCalledWith({ timeout: 10 * 60 * 1000, interval: 250 });
+    });
+});
 
 describe("MeilisearchAdapter free-text options", () => {
     const adapter = (): MeilisearchAdapter => new MeilisearchAdapter({ host: "http://meilisearch.invalid:7700" });

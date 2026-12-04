@@ -12,7 +12,7 @@ import { setFileSafetyHeaders } from "../general/fileHeaders.js";
 
 /**
  * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
- * cards, user tasks (inbox, task, submit, task files), jobs (list, trace, cancel, resolve, resume) and external starts
+ * cards, user tasks (inbox, task, submit, cancel, task files), jobs (list, trace, cancel, resolve, resume) and external starts
  * (`POST /api/workflows/:id/trigger` for manual, menu, mobile and scan sources). Routes only call
  * the workflow resolvers.
  */
@@ -185,7 +185,25 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 id: request.params.taskId,
                 values: request.body.values,
                 button: request.body.button,
+                // Time values without a zone get the zone of this tenant
+                tenant: request.tenant,
             });
+            reply.status(200).send(result);
+        },
+    });
+
+    fastify.route<{ Params: { taskId: string } }>({
+        method: "POST",
+        url: "/api/workflows/tasks/:taskId/cancel",
+        schema: {
+            description: "Cancel an open workflow task its workflow marks cancellable — this cancels the whole run",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const result = await WorkflowTaskResolver.getInstance().cancelTask({ user: request.User, id: request.params.taskId });
             reply.status(200).send(result);
         },
     });

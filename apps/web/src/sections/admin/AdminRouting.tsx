@@ -24,6 +24,7 @@ import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
 import EntityManage from "./entities/EntityManage";
 import AppsTableView from "./apps/list/AppsTableView";
+import AppMarketplaceSection from "./apps/marketplace/AppMarketplaceSection";
 import AssetsSection from "./assets/AssetsSection";
 import AssetTypesSection from "./assetTypes/AssetTypesSection";
 import AssetTypeForm from "./assetTypes/AssetTypeForm";
@@ -31,6 +32,10 @@ import WorkflowsSection from "./WorkflowsSection";
 import AppManage from "./apps/manage/AppManage";
 import LogViewer from "./systemLogMessages/LogViewer";
 import VocabulariesSection from "./vocabularies/VocabulariesSection";
+
+/**
+ * @file The pages of the admin area: picks the page of an admin menu by the name of its link.
+ */
 
 type Props = {
     link: IMenuLink;
@@ -102,6 +107,8 @@ export default function AdminRouting (props: Props) {
             return <AppsTableView />
         case "appManage":
             return <AppManage />
+        case "appMarketplace":
+            return <AppMarketplaceSection />
 
         case "workflows":
             return <WorkflowsSection />

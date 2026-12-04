@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { IBlock } from "./types.js";
-import type { IBlockRegistry } from "./props.js";
+import type { Bound, IBlock, IBlockBase } from "./types.js";
+import type { IBlockTypeDef } from "./props.js";
+import { defineDocumentType } from "./documentType.js";
+import { blockBase } from "./blockTypes/base.js";
+import { blockTypes } from "./blockTypes/index.js";
 import { validateBlocks } from "./validate.js";
 
 /**
@@ -41,13 +44,53 @@ const offer: IBlock[] = [
 
 const styles = { meta: {}, label: {} };
 
+const { text, address, table, totals, image, qrCode, spacer, columns, markdown, button } = blockTypes;
+
+/** Draws like the PDF app: a stylesheet, no round images, no markdown and no button. */
+const print = defineDocumentType()({
+    _hid: "BlockDocumentType.000000000000000000000001",
+    name: "test.herp.app/print",
+    label: "Print",
+    capabilities: ["stylesheet"],
+    blocks: { text, address, table, totals, image, qrCode, spacer, columns },
+});
+
+/** Draws like the e-mail app: round images, no stylesheet, no QR code. */
+const letter = defineDocumentType()({
+    _hid: "BlockDocumentType.000000000000000000000002",
+    name: "test.herp.app/letter",
+    label: "Letter",
+    capabilities: ["roundImage"],
+    blocks: { text, address, table, totals, image, spacer, columns, button, markdown },
+});
+
+interface IHeroBlock extends IBlockBase {
+    type: "test.herp.app/hero";
+    title: Bound;
+}
+
+const hero = {
+    _hid: "BlockDesignerType.000000000000000000000001",
+    label: "Hero",
+    props: { ...blockBase, title: { kind: "bound", label: "Title", required: true } },
+} as const satisfies IBlockTypeDef<IHeroBlock>;
+
+/** An app's document type with a block of its own, and no capability at all. */
+const page = defineDocumentType<IBlock | IHeroBlock>()({
+    _hid: "BlockDocumentType.000000000000000000000003",
+    name: "test.herp.app/page",
+    label: "Page",
+    capabilities: [],
+    blocks: { text, columns, "test.herp.app/hero": hero },
+});
+
 /** A list as stored JSON may hold it — whatever its shape. */
 const raw = (value: unknown): unknown => value;
 
 describe("validateBlocks", () => {
 
     it("passes an offer-like document clean", () => {
-        assert.deepEqual(validateBlocks(offer, { target: "pdf", styles }), []);
+        assert.deepEqual(validateBlocks(offer, { documentType: print, styles }), []);
     });
 
     it("reports a block type nobody knows, nested ones by their path", () => {
@@ -58,15 +101,16 @@ describe("validateBlocks", () => {
     it("knows no block type by an object's built-in names", () => {
         for (const type of ["constructor", "toString", "__proto__"]) {
             const blocks = JSON.parse(`[{ "type": "${type}" }]`);
-            assert.deepEqual(validateBlocks(blocks, { target: "pdf" }).map((issue) => issue.code), ["unknownType"]);
+            assert.deepEqual(validateBlocks(blocks, { documentType: print }).map((issue) => issue.code), ["unknownType"]);
             assert.deepEqual(validateBlocks(blocks).map((issue) => issue.code), ["unknownType"]);
         }
     });
 
-    it("refuses a block the target does not render", () => {
-        const [issue] = validateBlocks([{ type: "markdown", body: "# Hallo" }], { target: "pdf" });
-        assert.equal(issue?.code, "notForTarget");
-        assert.deepEqual(validateBlocks([{ type: "markdown", body: "# Hallo" }], { target: "web" }), []);
+    it("refuses a block the document type does not draw", () => {
+        const [issue] = validateBlocks([{ type: "markdown", body: "# Hallo" }], { documentType: print });
+        assert.deepEqual([issue?.severity, issue?.code, issue?.path], ["error", "notInDocumentType", "blocks[0]"]);
+        assert.equal(issue?.message, 'is a "markdown" block, which test.herp.app/print does not render');
+        assert.deepEqual(validateBlocks([{ type: "markdown", body: "# Hallo" }], { documentType: letter }), []);
     });
 
     it("reports what is required but missing", () => {
@@ -120,33 +164,52 @@ describe("validateBlocks", () => {
         assert.deepEqual(validateBlocks(blocks), []);
     });
 
-    it("warns about what an e-mail cannot read, and accepts markdown in an e-mail", () => {
+    it("warns about what a renderer without a stylesheet cannot read", () => {
         const issues = validateBlocks(raw([
             { type: "text", value: "x", className: "small" },
-            { type: "table", repeat: "{{context(record:/rows;)}}", rowClass: "{{context(item:/type;)}}", columns: [] },
+            { type: "table", repeat: "{{context(record:/rows;)}}", rowClass: "{{context(item:/type;)}}", columns: [{ cell: [{ text: "x", className: "net" }] }] },
             { type: "markdown", body: "# x" },
             { type: "markdown", body: "x", className: "intro" },
-        ]), { target: "mail" });
+            { type: "image", asset: "x", round: true },
+        ]), { documentType: letter });
         assert.deepEqual(issues.map((issue) => [issue.severity, issue.code, issue.path]), [
             ["warning", "ignored", "blocks[0].className"],
+            ["warning", "ignored", "blocks[1].columns[0].cell[0].className"],
             ["warning", "ignored", "blocks[1].rowClass"],
             ["warning", "ignored", "blocks[3].className"],
         ]);
-        assert.deepEqual(validateBlocks([{ type: "markdown", body: "{{context(reply:/text;)}}" }], { target: "mail" }), []);
-        assert.equal(validateBlocks([{ type: "button", label: "Ansehen", href: "https://example.org" }], { target: "pdf" })[0]?.code, "notForTarget");
+        assert.equal(issues[0]?.message, "is not read by test.herp.app/letter");
+        assert.deepEqual(validateBlocks([{ type: "markdown", body: "{{context(reply:/text;)}}" }], { documentType: letter }), []);
+        assert.equal(validateBlocks([{ type: "button", label: "Ansehen", href: "https://example.org" }], { documentType: print })[0]?.code, "notInDocumentType");
     });
 
-    it("warns about a property the target does not read", () => {
-        const registry: IBlockRegistry = {
-            note: { _hid: "BlockDesignerType.000000000000000000000000", label: "Note", targets: ["pdf", "mail"], props: {
-                value: { kind: "bound", label: "Text", required: true },
-                className: { kind: "className", label: "CSS class", targets: ["pdf", "web"] },
-            } },
-        };
-        const blocks = raw([{ type: "note", value: "x", className: "small" }]);
-        assert.deepEqual(validateBlocks(blocks, { target: "pdf", registry }), []);
-        const [issue] = validateBlocks(blocks, { target: "mail", registry });
-        assert.deepEqual([issue?.severity, issue?.code, issue?.path], ["warning", "ignored", "blocks[0].className"]);
+    it("warns about a round image where the renderer draws none", () => {
+        const blocks = raw([{ type: "image", asset: "x", round: true, className: "logo" }]);
+        const [issue] = validateBlocks(blocks, { documentType: print });
+        assert.deepEqual([issue?.severity, issue?.code, issue?.path, issue?.message], ["warning", "ignored", "blocks[0].round", "is not read by test.herp.app/print"]);
+    });
+
+    it("asks for no capability without a document type", () => {
+        assert.deepEqual(validateBlocks(raw([{ type: "image", asset: "x", round: true, className: "logo" }])), []);
+    });
+
+    it("checks an app's own block like a block of the package, nested ones too", () => {
+        const blocks = raw([
+            { type: "test.herp.app/hero", title: "Willkommen", className: "wide" },
+            { type: "columns", columns: [{ blocks: [{ type: "test.herp.app/hero" }, { type: "test.herp.app/hero", title: 4, colour: "red" }] }] },
+        ]);
+        assert.deepEqual(validateBlocks(blocks, { documentType: page }).map((issue) => [issue.code, issue.path]), [
+            ["ignored", "blocks[0].className"],
+            ["missing", "blocks[1].columns[0].blocks[0].title"],
+            ["invalid", "blocks[1].columns[0].blocks[1].title"],
+            ["unknownKey", "blocks[1].columns[0].blocks[1].colour"],
+        ]);
+    });
+
+    it("knows an app's block only in the document type that lists it", () => {
+        const blocks = raw([{ type: "test.herp.app/hero", title: "Willkommen" }]);
+        assert.deepEqual(validateBlocks(blocks, { documentType: print }).map((issue) => issue.code), ["unknownType"]);
+        assert.deepEqual(validateBlocks(blocks).map((issue) => issue.code), ["unknownType"]);
     });
 
     it("reports a document whose blocks are no list", () => {

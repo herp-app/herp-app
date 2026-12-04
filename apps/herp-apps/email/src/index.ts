@@ -23,12 +23,14 @@ import { registerAttachmentRoutes } from "./routes/attachmentRoutes.js";
 import { registerBodyRoutes } from "./routes/bodyRoutes.js";
 import { MailBodies } from "./bodies/mailBodies.js";
 import { ConversationCleanup, cleanupResponse } from "./cleanup/conversationCleanup.js";
+import { mailTemplate } from "./template/documentType.js";
 
 /**
  * @file Entry of the E-Mail app: wires sending (SMTP of the send accounts, the
  * copy into the Sent folder) and receiving (one IMAP watcher per mailbox) to
  * herp, keeps the conversation summaries in line with the mails, registers
- * the nodes, the preview, attachment and mail body routes and the tasks
+ * the nodes, the document type of a mail template (the blocks the renderer
+ * draws), the preview, attachment and mail body routes and the tasks
  * "Fetch new mail", "Recompute conversations", "Read missing mail texts" and
  * "Clean up old conversations" (also once a day by itself when the setting
  * cleanup.automatic is on), serves the widget bundle and starts the app.
@@ -103,6 +105,9 @@ app.routes((fastify) => {
     registerAttachmentRoutes(fastify, attachments);
     registerBodyRoutes(fastify, bodies);
 });
+
+// What the mail renderer draws, for the core: it travels with the registration at start.
+app.documentType(mailTemplate);
 
 const fetchTask = app.task<IMailboxStatus[]>({
     name: "fetchMail",

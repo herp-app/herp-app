@@ -243,18 +243,27 @@ type ScreenFrameProps = {
     bottomInset?: number;
 };
 
-/** Full-height column inside the safe area; the bottom padding clears the shell's task bar. */
+/** Inline style that carries the bar's inset as a CSS variable for the bottom padding. */
+type ScreenFrameStyle = React.CSSProperties & { "--task-bar-inset": string };
+
+/**
+ * Full-height column inside the safe area; the bottom padding clears the shell's task bar. The inset
+ * goes in as an inline CSS variable, so a changing inset (the keyboard moving) does not create a new
+ * style class every time.
+ */
 function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFrameProps) {
+    const style: ScreenFrameStyle = { "--task-bar-inset": `${bottomInset}px` };
     return (
         <Box
             ref={containerRef}
+            style={style}
             sx={{
                 minHeight: "100dvh",
                 display: "flex",
                 flexDirection: "column",
                 boxSizing: "border-box",
                 pt: "calc(16px + env(safe-area-inset-top))",
-                pb: `calc(16px + max(${bottomInset}px, env(safe-area-inset-bottom)))`,
+                pb: "calc(16px + max(var(--task-bar-inset), env(safe-area-inset-bottom)))",
                 pl: "calc(16px + env(safe-area-inset-left))",
                 pr: "calc(16px + env(safe-area-inset-right))",
             }}

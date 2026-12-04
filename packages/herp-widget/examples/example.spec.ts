@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
 import type { InputWidgetProps, DisplayWidgetProps } from "herp-widget";
+import type * as Widget from "herp-widget";
+import type { HerpWidgetRuntime } from "../src/contract.js";
 import type * as Bundle from "./widgets.js";
 import type { PriceDocument, PriceWidgetConfiguration } from "./documentInput.js";
 import { HERP_WIDGET_API_VERSION, apiMajor } from "../src/version.js";
@@ -9,7 +11,8 @@ import { HERP_SHARED_MODULES } from "../src/shared.js";
 
 /**
  * @file Specs of the example widget bundle and the widget build preset: the bundle's exports and
- * API version, the shared modules left external, and the deep-import guards.
+ * API version, the declarations of the runtime, the shared modules left external, and the
+ * deep-import guards.
  */
 
 /**
@@ -24,11 +27,19 @@ const inputExportIsComponent: InputExport = true;
 const displayExportIsComponent: DisplayExport = true;
 const versionIsExported: VersionExport = true;
 
+/**
+ * `herp-widget` must declare every member of the runtime contract, else a widget cannot import a
+ * hook the host provides. A missing declaration fails `tsc` here.
+ */
+type MissingDeclarations = Exclude<keyof HerpWidgetRuntime, keyof typeof Widget>;
+const everyRuntimeMemberIsDeclared: [MissingDeclarations] extends [never] ? true : never = true;
+
 describe("example widget bundle", () => {
     it("exports components and the widget API version", () => {
         expect(inputExportIsComponent).toBe(true);
         expect(displayExportIsComponent).toBe(true);
         expect(versionIsExported).toBe(true);
+        expect(everyRuntimeMemberIsDeclared).toBe(true);
     });
 
     it("declares a semver widget API version", () => {
@@ -41,6 +52,7 @@ describe("example widget bundle", () => {
         }
         expect(WIDGET_EXTERNALS).not.toContain("@mui/icons-material");
         expect(WIDGET_EXTERNALS).toContain("herp-ui");
+        expect(WIDGET_EXTERNALS).toContain("herp-times");
     });
 });
 

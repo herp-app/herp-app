@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import * as Fs from 'fs';
 import * as Path from 'path';
 import * as os from 'os';
@@ -12,21 +13,46 @@ import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import { applyAppMigrations, selectMigrations, appMigrationKey, validateAppMigrations } from './applyAppMigrations.js';
 import { applyAppConfigurations } from './applyAppConfigurations.js';
 import AppError from '../AppError.js';
+import ConfigurationService from '../../configurations/ConfigurationService.js';
+import type { IValues } from '../../fields/BaseCollection.js';
 
 /**
  * @file Tests of applying an app's shipped migrations against an in-memory Mongo and a temp
  * configuration tree: merge into existing config, version-range selection, retry identity, and that
  * config-only ones are written only when writeEnsureMigrations is on; and the validation of a shipped
  * set, which refuses an action outside the app contract or of no adapter, the system bundle, a
- * workflow runAs, a migration bundle or operation param that is no config name, and targets nothing
- * knows.
+ * workflow runAs, a feature param of any value, a migration bundle or operation param that is no
+ * config name, and targets nothing knows. Also the migrations of a feature: the
+ * validation refuses ensureFeature and removeFeature and a `feature` that is no feature of the
+ * package in the migration's bundle (a bundle the package does not ship is named by the instance),
+ * the run gates them by the features whose migrations may run, which every caller names, and marks
+ * the ones it leaves out once no migration failed, and the tracked identity covers `feature`. The
+ * migrations of a feature whose objects did not all arrive skip an operation whose target is
+ * missing. A feature with all its objects and the core still fail on one.
  */
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
 const ADMIN_FIELD_HID = 'Field__string.adminadminadminadmin000000';
+/** The entity parcel of the bundle shipping, and its field note: one hid each in every row. */
+const PARCEL_HID = 'Entity.bbbbbbbbbbbbbbbbbbbbbbbb';
+const NOTE_HID = 'Field__string.aaaabbbbccccddddeeeeffff';
 const SERVICE = 'shipping.herp.app';
+/** A feature of the bundle shipping, and a bundle and a feature of another bundle. */
+const FEATURE_HID = 'Feature.6b0ea98035edb0b9cce64534';
+const OTHER_BUNDLE_HID = 'Bundle.6b0ea9801b90f70abdf18071';
+const OTHER_FEATURE_HID = 'Feature.6b0ea981a515bc174ca9f9d4';
+/** The documents of a package that delivers the feature tracking in shipping and billing in other. */
+const FEATURE_PACKAGE = [
+    { type: 'bundle', _hid: BUNDLE_HID, name: 'shipping', label: 'Shipping' },
+    { type: 'feature', _hid: FEATURE_HID, bundle: BUNDLE_HID, name: 'tracking', label: 'Tracking' },
+    { type: 'bundle', _hid: OTHER_BUNDLE_HID, name: 'other', label: 'Other' },
+    { type: 'feature', _hid: OTHER_FEATURE_HID, bundle: OTHER_BUNDLE_HID, name: 'billing', label: 'Billing' },
+    { type: 'entity', _hid: PARCEL_HID, bundle: BUNDLE_HID, name: 'parcel', label: 'Parcel', fields: {} },
+];
 /** The existing cases all describe an update that reaches the migrations' version. */
 const UPDATE_RANGE = { from: '1.0.0', to: '1.1.0' };
+/** A run that runs the migrations of no feature: the core alone. */
+const CORE_ONLY = { runFeatures: new Set<string>() };
 
 
 async function writeYaml(filePath: string, data: unknown) {
@@ -50,7 +76,7 @@ async function seedBundle(tmpDir: string, name: string) {
 
 async function seedEntity(tmpDir: string, bundleName: string, entityName: string, fields: Record<string, string>) {
     await writeYaml(Path.join(tmpDir, bundleName, `${entityName}.entity.yml`), {
-        _hid: 'Entity.bbbbbbbbbbbbbbbbbbbbbbbb', type: 'entity', bundle: BUNDLE_HID,
+        _hid: PARCEL_HID, type: 'entity', bundle: BUNDLE_HID,
         name: entityName, label: entityName, fields,
     });
 }
@@ -102,7 +128,7 @@ describe('applyAppMigrations', () => {
         await seedBundle(tmpDir, 'shipping');
         await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
-        await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
+        await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE, undefined, CORE_ONLY);
 
         // MERGE: the admin-added field survives and the ensured field is added
         const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
@@ -123,8 +149,8 @@ describe('applyAppMigrations', () => {
             await seedBundle(tmpDir, 'shipping');
             await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
-            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
-            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
+            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE, undefined, CORE_ONLY);
+            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE, undefined, CORE_ONLY);
 
             // LANDED once in the versioned config folder as an app-sourced migration
             const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
@@ -149,8 +175,8 @@ describe('applyAppMigrations', () => {
         await seedBundle(tmpDir, 'shipping');
         await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
-        await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
-        await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
+        await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE, undefined, CORE_ONLY);
+        await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE, undefined, CORE_ONLY);
 
         const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
         expect(Object.keys(entity.fields)).toEqual(['adminNote', 'parcelWidth']);
@@ -167,7 +193,7 @@ describe('applyAppMigrations', () => {
         await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
         const migration = ensureFieldMigration('parcelWidth');
-        await applyAppMigrations(SERVICE, [migration], UPDATE_RANGE);
+        await applyAppMigrations(SERVICE, [migration], UPDATE_RANGE, undefined, CORE_ONLY);
         expect(await MigrationService.getInstance().tracker.isApplied(appMigrationKey(SERVICE, migration))).toBe(true);
 
         // Drift: an admin removes the field again. The retried update must not force it back —
@@ -177,7 +203,7 @@ describe('applyAppMigrations', () => {
         delete entity.fields.parcelWidth;
         await writeYaml(entityPath, entity);
 
-        await applyAppMigrations(SERVICE, [migration], UPDATE_RANGE);
+        await applyAppMigrations(SERVICE, [migration], UPDATE_RANGE, undefined, CORE_ONLY);
 
         expect(readYaml<EntityYaml>(entityPath).fields.parcelWidth).toBeUndefined();
     });
@@ -194,11 +220,11 @@ describe('applyAppMigrations', () => {
             operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
         };
 
-        await expect(applyAppMigrations(SERVICE, [rename], UPDATE_RANGE)).rejects.toThrow();
+        await expect(applyAppMigrations(SERVICE, [rename], UPDATE_RANGE, undefined, CORE_ONLY)).rejects.toThrow();
 
         // The reason for the failure is fixed (the entity appears), and the retry succeeds.
         await seedEntity(tmpDir, 'shipping', 'ghost', {});
-        await applyAppMigrations(SERVICE, [rename], UPDATE_RANGE);
+        await applyAppMigrations(SERVICE, [rename], UPDATE_RANGE, undefined, CORE_ONLY);
 
         expect(readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'ghost.entity.yml')).name).toBe('phantom');
     });
@@ -218,8 +244,8 @@ describe('applyAppMigrations', () => {
             operations: [{ action: 'renameEntity', params: { from: 'parcel', to: 'shipment', bundle: 'shipping' } }],
         };
 
-        await applyAppMigrations(SERVICE, [rename], UPDATE_RANGE);
-        await expect(applyAppMigrations(SERVICE, [rename], UPDATE_RANGE)).resolves.toBeUndefined();
+        await applyAppMigrations(SERVICE, [rename], UPDATE_RANGE, undefined, CORE_ONLY);
+        await expect(applyAppMigrations(SERVICE, [rename], UPDATE_RANGE, undefined, CORE_ONLY)).resolves.toBeUndefined();
 
         // Only the first run wrote a migration — the retry was recognised as already done.
         const files = Fs.readdirSync(Path.join(tmpDir, 'shipping', 'migrations')).filter((f) => f.endsWith('.migration.yml'));
@@ -245,7 +271,7 @@ describe('applyAppMigrations', () => {
         const successor = ensureFieldMigration('parcelDepth');
 
         await expect(
-            applyAppMigrations(SERVICE, [failing, successor], UPDATE_RANGE),
+            applyAppMigrations(SERVICE, [failing, successor], UPDATE_RANGE, undefined, CORE_ONLY),
         ).rejects.toThrow(/Rename missing entity.*1 later migration\(s\) were not attempted/s);
 
         const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
@@ -267,7 +293,7 @@ describe('applyAppMigrations', () => {
             operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
         };
 
-        await expect(applyAppMigrations(SERVICE, [failing], UPDATE_RANGE)).rejects.toThrow();
+        await expect(applyAppMigrations(SERVICE, [failing], UPDATE_RANGE, undefined, CORE_ONLY)).rejects.toThrow();
 
         const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
         const files = Fs.existsSync(migrationsDir)
@@ -284,12 +310,167 @@ describe('applyAppMigrations', () => {
     it('does nothing for an empty or absent payload', async () => {
         await seedBundle(tmpDir, 'shipping');
 
-        await applyAppMigrations(SERVICE, [], UPDATE_RANGE);
-        await applyAppMigrations(SERVICE, undefined, UPDATE_RANGE);
+        await applyAppMigrations(SERVICE, [], UPDATE_RANGE, undefined, CORE_ONLY);
+        await applyAppMigrations(SERVICE, undefined, UPDATE_RANGE, undefined, CORE_ONLY);
 
         expect(Fs.existsSync(Path.join(tmpDir, 'shipping', 'migrations'))).toBe(false);
         const status = await MigrationService.getInstance().getStatus();
         expect(status.applied).toHaveLength(0);
+    });
+
+
+    // A feature's migrations run only where the feature is installed. The run gets the
+    // features whose migrations may run. A migration it leaves out is marked, so a retry after the
+    // feature got installed in the same run never runs it on documents already in their new shape.
+    describe('the migrations of a feature', () => {
+        const ofTracking = (name: string): IAppMigration => ({ ...ensureFieldMigration(name), label: `Tracking ${name}`, feature: FEATURE_HID });
+
+        it('leaves out the migration of a feature that may not run, and marks it', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+            const core = ensureFieldMigration('parcelWidth');
+            const tracking = ofTracking('trackingCode');
+
+            await applyAppMigrations(SERVICE, [core, tracking], UPDATE_RANGE, undefined, { runFeatures: new Set() });
+
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(Object.keys(entity.fields)).toEqual(['adminNote', 'parcelWidth']);
+            const tracker = MigrationService.getInstance().tracker;
+            expect(await tracker.isApplied(appMigrationKey(SERVICE, core))).toBe(true);
+            expect(await tracker.isApplied(appMigrationKey(SERVICE, tracking))).toBe(true);
+        });
+
+        it('runs the migration of a feature that may run', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+            await applyAppMigrations(SERVICE, [ofTracking('trackingCode')], UPDATE_RANGE, undefined, { runFeatures: new Set([FEATURE_HID]) });
+
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(Object.keys(entity.fields)).toEqual(['adminNote', 'trackingCode']);
+        });
+
+        // The retry of a half-applied update: attempt 1 left the feature out and then wrote its yml.
+        // The retry finds the feature installed, and still skips the migration it marked.
+        it('skips a marked migration on the retry, when the feature is installed by then', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+            const tracking = ofTracking('trackingCode');
+
+            await applyAppMigrations(SERVICE, [tracking], UPDATE_RANGE, undefined, { runFeatures: new Set() });
+            await applyAppMigrations(SERVICE, [tracking], UPDATE_RANGE, undefined, { runFeatures: new Set([FEATURE_HID]) });
+
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(Object.keys(entity.fields)).toEqual(['adminNote']);
+        });
+
+        // A run that names no features runs the core alone.
+        it('runs only the core when the run names no features', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth'), ofTracking('trackingCode')], UPDATE_RANGE, undefined, CORE_ONLY);
+
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(Object.keys(entity.fields)).toEqual(['adminNote', 'parcelWidth']);
+        });
+
+        // Every caller says which features run: a left-out set would mark every feature
+        // migration as applied without a word.
+        it('takes no call without the features that run', () => {
+            // @ts-expect-error runFeatures is required.
+            const call = (): Promise<void> => applyAppMigrations(SERVICE, [], UPDATE_RANGE);
+            expect(typeof call).toBe('function');
+        });
+
+        // A run whose migration step fails marks nothing it left out: the retry decides again
+        // from the tree, and a feature installed by then runs its migration.
+        it('marks no migration it left out when a later migration fails', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+            const tracking = ofTracking('trackingCode');
+            const failing: IAppMigration = {
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Rename missing entity',
+                operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
+            };
+
+            await expect(applyAppMigrations(SERVICE, [tracking, failing], UPDATE_RANGE, undefined, CORE_ONLY)).rejects.toThrow(/Rename missing entity/);
+            expect(await MigrationService.getInstance().tracker.isApplied(appMigrationKey(SERVICE, tracking))).toBe(false);
+
+            await seedEntity(tmpDir, 'shipping', 'ghost', {});
+            await applyAppMigrations(SERVICE, [tracking, failing], UPDATE_RANGE, undefined, { runFeatures: new Set([FEATURE_HID]) });
+
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(Object.keys(entity.fields)).toEqual(['adminNote', 'trackingCode']);
+        });
+    });
+
+
+    // A feature whose objects did not all arrive (an activation that stopped halfway, or a feature
+    // adopted from only some of its objects on the instance) runs its migrations, but an operation
+    // whose target is missing is skipped: the delivery brings that object in its new shape. A
+    // complete feature and the core stay strict.
+    describe('the migrations of a feature whose objects did not all arrive', () => {
+        const ofTracking = (label: string, operations: IAppMigration['operations']): IAppMigration => ({
+            bundle: 'shipping', version: '1.1.0', label, operations, feature: FEATURE_HID,
+        });
+        const renameMissingField = ofTracking('Rename trackingCode', [
+            { action: 'renameField', params: { entity: 'parcel', bundle: 'shipping', from: 'trackingCode', to: 'trackingNumber' } },
+        ]);
+        const INCOMPLETE = { runFeatures: new Set([FEATURE_HID]), incompleteFeatures: new Set([FEATURE_HID]) };
+
+        it('skips every operation whose target is missing, runs the rest and marks the migration', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+            const migration = ofTracking('Missing targets', [
+                { action: 'renameField', params: { entity: 'parcel', bundle: 'shipping', from: 'trackingCode', to: 'trackingNumber' } },
+                { action: 'changeFieldType', params: { entity: 'parcel', bundle: 'shipping', name: 'trackingCode', from: 'string', to: 'number' } },
+                { action: 'removeField', params: { entity: 'shipment', bundle: 'shipping', name: 'trackingCode' } },
+                { action: 'renameEntity', params: { from: 'shipment', to: 'consignment', bundle: 'shipping' } },
+                { action: 'ensureFieldInEntity', params: { entity: 'parcel', bundle: 'shipping', key: 'trackingCode', field: 'Field__string.6b0eccc30bb1dfafe2b8fdcc' } },
+                { action: 'ensureField', params: { entity: 'parcel', name: 'trackingNote', bundle: 'shipping', fieldType: 'string', label: 'Note' } },
+            ]);
+
+            await applyAppMigrations(SERVICE, [migration], UPDATE_RANGE, undefined, INCOMPLETE);
+
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(Object.keys(entity.fields)).toEqual(['adminNote', 'trackingNote']);
+            expect(await MigrationService.getInstance().tracker.isApplied(appMigrationKey(SERVICE, migration))).toBe(true);
+        });
+
+        it('still renames a target that is there', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID, trackingCode: 'Field__string.6b0eccc30bb1dfafe2b8fdcc' });
+
+            await applyAppMigrations(SERVICE, [renameMissingField], UPDATE_RANGE, undefined, INCOMPLETE);
+
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(Object.keys(entity.fields)).toEqual(['adminNote', 'trackingNumber']);
+        });
+
+        it('fails on a missing target when the feature has all its objects', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+            await expect(applyAppMigrations(SERVICE, [renameMissingField], UPDATE_RANGE, undefined, { runFeatures: new Set([FEATURE_HID]) }))
+                .rejects.toThrow(/Field "trackingCode" not found on entity "parcel"/);
+        });
+
+        it('fails on a missing target of a core migration in the same run', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+            const core: IAppMigration = {
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Rename missing entity',
+                operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
+            };
+
+            await expect(applyAppMigrations(SERVICE, [renameMissingField, core], UPDATE_RANGE, undefined, INCOMPLETE))
+                .rejects.toThrow(/Rename missing entity.*Entity "ghost" not found/s);
+        });
     });
 
 
@@ -299,8 +480,6 @@ describe('applyAppMigrations', () => {
     // ensured state afterwards is a no-op. The other order made the rename fail over its own
     // destination and lose the data move.
     describe('update order — migrations before configuration', () => {
-        const NOTE_HID = 'Field__string.aaaabbbbccccddddeeeeffff';
-
         it('a rename migration finds the old shape, and the ensured state then matches', async () => {
             await seedBundle(tmpDir, 'shipping');
             await seedEntity(tmpDir, 'shipping', 'parcel', { note: NOTE_HID });
@@ -316,11 +495,11 @@ describe('applyAppMigrations', () => {
             }];
             const configurations = [
                 { type: 'bundle', _hid: BUNDLE_HID, name: 'shipping', label: 'shipping' },
-                { type: 'entity', _hid: 'Entity.bbbbbbbbbbbbbbbbbbbbbbbb', bundle: BUNDLE_HID, name: 'parcel', label: 'parcel', fields: { remark: NOTE_HID } },
+                { type: 'entity', _hid: PARCEL_HID, bundle: BUNDLE_HID, name: 'parcel', label: 'parcel', fields: { remark: NOTE_HID } },
                 { type: 'field', _hid: NOTE_HID, bundle: BUNDLE_HID, name: 'remark', label: 'Remark', fieldType: 'string' },
             ];
 
-            await applyAppMigrations(SERVICE, migrations, UPDATE_RANGE);
+            await applyAppMigrations(SERVICE, migrations, UPDATE_RANGE, undefined, CORE_ONLY);
             await applyAppConfigurations({ name: SERVICE, bundle: BUNDLE_HID }, configurations);
 
             const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
@@ -408,6 +587,143 @@ describe('applyAppMigrations', () => {
             };
 
             await expect(validateAppMigrations([migration])).rejects.toThrow(/"ensureWorkflow" carries runAs/);
+        });
+
+
+        // What a document belongs to is said by the delivered configuration. It runs after the
+        // migrations and sets or clears the key as the owner. On an update the feature a migration
+        // names may not be in the tree yet, and the writer would refuse the create halfway.
+        describe('a feature param', () => {
+            const FEATURE_HID = 'Feature.6b0c9dc4af1ef5ae44d841aa';
+            const ensureMenu = (params: Record<string, unknown>): IAppMigration => ({
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Ships a menu',
+                operations: [{ action: 'ensureMenu', params: { bundle: 'shipping', name: 'extra', label: 'Extra', ...params } }],
+            });
+            const refusal = 'The shipped migrations cannot be applied: Ships a menu (1.1.0): "ensureMenu" carries feature, which no app migration may ship — '
+                + 'the delivered configuration says what a document belongs to';
+
+            it.each([
+                { title: 'a Feature hid', feature: FEATURE_HID },
+                { title: 'a name', feature: 'tracking' },
+                { title: 'null', feature: null },
+                { title: 'an empty text', feature: '' },
+            ])('is refused when it holds $title', async ({ feature }) => {
+                await expect(validateAppMigrations([ensureMenu({ feature })])).rejects.toThrow(refusal);
+            });
+
+            // The menu of the row also has a name that is no config name. The feature line is its
+            // only line, so the whole message is compared.
+            it('is refused on a field operation too, one line per operation', async () => {
+                const migration: IAppMigration = {
+                    bundle: 'shipping',
+                    version: '1.2.0',
+                    label: 'Adds size',
+                    operations: [
+                        { action: 'addField', params: { bundle: 'shipping', entity: 'parcel', name: 'size', fieldType: 'number', feature: FEATURE_HID } },
+                        { action: 'ensureField', params: { bundle: 'shipping', name: 'weight', fieldType: 'number', label: 'Weight' } },
+                        { action: 'ensureMenu', params: { bundle: 'shipping', name: '../../x', label: 'Extra', feature: FEATURE_HID } },
+                        { action: 'ensureView', params: { bundle: 'shipping', name: 'parcels', label: 'Parcels', feature: FEATURE_HID } },
+                    ],
+                };
+
+                await expect(validateAppMigrations([migration])).rejects.toHaveProperty(
+                    'message',
+                    'The shipped migrations cannot be applied: '
+                    + 'Adds size (1.2.0): "addField" carries feature, which no app migration may ship — the delivered configuration says what a document belongs to'
+                    + ' | Adds size (1.2.0): "ensureMenu" carries feature, which no app migration may ship — the delivered configuration says what a document belongs to'
+                    + ' | Adds size (1.2.0): "ensureView" carries feature, which no app migration may ship — the delivered configuration says what a document belongs to',
+                );
+            });
+
+            it('passes an operation without the key, as before', async () => {
+                await expect(validateAppMigrations([ensureMenu({})])).resolves.toBeUndefined();
+            });
+        });
+
+
+        // A feature is installed by the selection of a run, never by a migration. The
+        // registered type of the operation says it, so every operation that writes a feature yml is
+        // refused, whatever params it carries.
+        it.each(['ensureFeature', 'removeFeature'])('refuses %s, which writes a feature yml', async (action) => {
+            const migration: IAppMigration = {
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Installs tracking',
+                operations: [{ action: action as IAppMigration['operations'][number]['action'], params: { bundle: 'shipping', name: 'tracking', label: 'Tracking' } }],
+            };
+
+            await expect(validateAppMigrations([migration])).rejects.toThrow(
+                `The shipped migrations cannot be applied: Installs tracking (1.1.0): "${action}" writes a feature — a feature is installed by the selection only`,
+            );
+        });
+
+
+        // The feature a migration belongs to is a feature yml of the package, in the
+        // bundle the migration runs in.
+        describe('the feature of a migration', () => {
+            const ofFeature = (feature: string, bundle = 'shipping'): IAppMigration => ({
+                bundle,
+                version: '1.1.0',
+                label: 'Tracking note',
+                feature,
+                operations: [{ action: 'setDefault', params: { bundle, entity: 'parcel', name: 'note', default: '-' } }],
+            });
+            const delivered = [...FEATURE_PACKAGE, { type: 'field', _hid: NOTE_HID, bundle: BUNDLE_HID, name: 'note', fieldType: 'string', label: 'Note' }];
+
+            it('accepts a feature of the package in the bundle of the migration', async () => {
+                await expect(validateAppMigrations([ofFeature(FEATURE_HID)], delivered)).resolves.toBeUndefined();
+            });
+
+            it('refuses a feature the package does not deliver', async () => {
+                const unknown = 'Feature.6b0ea98180a35e4758b810a6';
+                await expect(validateAppMigrations([ofFeature(unknown)], delivered)).rejects.toThrow(
+                    `The shipped migrations cannot be applied: Tracking note (1.1.0): feature ${unknown} is no feature this package delivers`,
+                );
+            });
+
+            it('refuses a feature of another bundle', async () => {
+                await expect(validateAppMigrations([ofFeature(OTHER_FEATURE_HID)], delivered)).rejects.toThrow(
+                    `The shipped migrations cannot be applied: Tracking note (1.1.0): feature "billing" belongs to bundle "other", not to "shipping" — a migration runs in the bundle of its feature`,
+                );
+            });
+
+            // A package may ship a feature without the yml of its bundle, when the bundle already
+            // lies on the instance. The name of the bundle then comes from the instance.
+            describe('of a bundle the package does not ship', () => {
+                const withoutBundle = delivered.filter((configuration) => configuration.type !== 'bundle');
+                const shippingOnInstance = [{ type: 'bundle', _hid: BUNDLE_HID, name: 'shipping', label: 'Shipping' }];
+                const seedInstanceBundles = (bundles: Array<IValues>) => jest
+                    .spyOn(ConfigurationService.getInstance(), 'getConfigurationsByType')
+                    .mockImplementation(async (type: string) => (type === 'bundle' ? bundles : []));
+
+                afterEach(() => {
+                    jest.restoreAllMocks();
+                });
+
+                it('resolves the bundle on the instance', async () => {
+                    seedInstanceBundles(shippingOnInstance);
+                    await expect(validateAppMigrations([ofFeature(FEATURE_HID)], withoutBundle)).resolves.toBeUndefined();
+                });
+
+                it('refuses the feature when the instance does not know the bundle either', async () => {
+                    seedInstanceBundles([]);
+                    await expect(validateAppMigrations([ofFeature(FEATURE_HID)], withoutBundle)).rejects.toThrow(
+                        `The shipped migrations cannot be applied: Tracking note (1.1.0): feature "tracking" belongs to bundle "unknown", not to "shipping" — a migration runs in the bundle of its feature`,
+                    );
+                });
+            });
+
+            it.each([
+                { title: 'a feature name', feature: 'tracking' },
+                { title: 'the hid of another type', feature: 'Form.6b0ed2186c7cc35bedfa332c' },
+                { title: 'an empty text', feature: '' },
+            ])('refuses $title, also without the package', async ({ feature }) => {
+                const refusal = `The shipped migrations cannot be applied: Tracking note (1.1.0): feature "${feature}" is no Feature hid`;
+                await expect(validateAppMigrations([ofFeature(feature)], delivered)).rejects.toThrow(refusal);
+                await expect(validateAppMigrations([ofFeature(feature)])).rejects.toThrow(refusal);
+            });
         });
 
 
@@ -521,5 +837,27 @@ describe('selectMigrations', () => {
         const sameVersion = [migration('1.1.0', 'first'), migration('1.1.0', 'second'), migration('1.0.5', 'earlier')];
         expect(labels(selectMigrations(sameVersion, { from: '1.0.0', to: '1.1.0' })))
             .toEqual(['earlier', 'first', 'second']);
+    });
+});
+
+
+// The identity covers the feature of a migration. A migration without one keeps the
+// key it always had, so the tracker of an installed app still knows what already ran.
+describe('appMigrationKey', () => {
+    const migration: IAppMigration = {
+        bundle: 'shipping',
+        version: '1.1.0',
+        label: 'Ensure field parcelWidth',
+        operations: [{ action: 'ensureField', params: { entity: 'parcel', name: 'parcelWidth', bundle: 'shipping', fieldType: 'number', label: 'parcelWidth' } }],
+    };
+
+    it('keeps the key of a migration without a feature', () => {
+        expect(appMigrationKey(SERVICE, migration)).toBe('AppMigration.shipping.herp.app.1.1.0.2d01cd6dcd3b');
+        expect(appMigrationKey(SERVICE, { ...migration, feature: undefined })).toBe(appMigrationKey(SERVICE, migration));
+    });
+
+    it('gives the migration of a feature its own key', () => {
+        expect(appMigrationKey(SERVICE, { ...migration, feature: FEATURE_HID })).not.toBe(appMigrationKey(SERVICE, migration));
+        expect(appMigrationKey(SERVICE, { ...migration, feature: FEATURE_HID })).not.toBe(appMigrationKey(SERVICE, { ...migration, feature: OTHER_FEATURE_HID }));
     });
 });

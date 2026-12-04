@@ -1,0 +1,9 @@
+_hid: FieldWidget.6a324ee75fe08a435dc82af8
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionsBackwardsReferencesMultipleDefaultDisplay
+label: Multiple Default Display
+widgetType: FieldWidgetType.6283a677b7f8f87363a48597
+configuration:
+  # The positions sit in their own "Positions" card: no field label beside or above the list.
+  displayLabel: disable

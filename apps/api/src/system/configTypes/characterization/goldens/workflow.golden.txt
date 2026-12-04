@@ -470,6 +470,99 @@ description: Notify on shipment
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureWorkflow {"_hid":"Workflow.6ae0c03ddca2ba210ac7b077","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/workflows/probe.workflow.yml
+~~~
+_hid: Workflow.6ae0c03ddca2ba210ac7b077
+type: workflow
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureWorkflow {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/workflows/probe.workflow.yml
+~~~
+type: workflow
+_hid: Workflow.6ae0c03ddca2ba210ac7b077
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+edges:
+  - from: start
+    to: end
+nodes:
+  - id: start
+    type: contentEvent
+runAs: Content__system__users.6ae0c02eb2162dab53044465
+timeout: 60
+concurrency: 1
+disabled: false
+debug: true
+icon: bolt
+description: Notify on shipment
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureWorkflow {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/workflows/probe.workflow.yml
+~~~
+type: workflow
+_hid: Workflow.6ae0c03ddca2ba210ac7b077
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+edges:
+  - from: start
+    to: end
+nodes:
+  - id: start
+    type: contentEvent
+runAs: Content__system__users.6ae0c02eb2162dab53044465
+timeout: 60
+concurrency: 1
+disabled: false
+debug: true
+icon: bolt
+description: Notify on shipment
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureWorkflow {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/workflows/probe.workflow.yml
+~~~
+type: workflow
+_hid: Workflow.6ae0c03ddca2ba210ac7b077
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+edges:
+  - from: start
+    to: end
+nodes:
+  - id: start
+    type: contentEvent
+runAs: Content__system__users.6ae0c02eb2162dab53044465
+timeout: 60
+concurrency: 1
+disabled: false
+debug: true
+icon: bolt
+description: Notify on shipment
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

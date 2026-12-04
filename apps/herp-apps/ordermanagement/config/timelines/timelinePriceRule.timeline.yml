@@ -1,0 +1,14 @@
+_hid: Timeline.6affe7289cce2f687b1fe019
+type: timeline
+bundle: Bundle.6179165c20b32aa362bfba11
+name: timelinePriceRule
+label: Price Rule
+description: Version history and comments of a price rule
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.6aa547f10b18ef5bb85ac74e
+sources:
+  versions: true
+  comments: true

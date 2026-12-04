@@ -3,7 +3,7 @@
  * map onto them. The palette itself lives in the tokens (`color.accent.<key>.fill | onFill | tint`);
  * components set `data-accent="<key>"` and read the matching custom properties. Personas, avatars,
  * chips and badges share it, and the colour field offers these keys as presets. Freely picked colours
- * stay possible (designer, 2026-11-06); utils/color.ts handles those.
+ * stay possible; utils/color.ts handles those.
  */
 
 /** The ten accent keys of the palette (named like MUI's colours, so yml values stay valid). */

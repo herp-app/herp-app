@@ -14,7 +14,8 @@ import { currentTenant } from "../tenantScope.js";
  * A call scope (HerpConnect.asUser / appApi) adds the delegated user token the
  * core forwarded — sent and covered by the signature — or another route prefix,
  * `/apps/<safe>/api` for another app behind the core's proxy. A read builds its query string
- * under the parameter names the core's REST routes accept.
+ * under the parameter names the core's REST routes accept. Every call takes an optional abort
+ * `signal` that closes its HTTP request.
  */
 
 /** Options shared by every call. */
@@ -25,6 +26,12 @@ export type RestReadOptions = {
      * `null` asks for the default tenant on purpose — a shared template a tenant falls back to.
      */
     tenant?: string | null;
+    /**
+     * Ends the call when it fires: the HTTP request is closed and the call rejects with axios'
+     * cancel error. A signal that has already fired sends no request. What the server did with a
+     * request it already received is not undone.
+     */
+    signal?: AbortSignal;
 };
 
 /** The tenant a call goes to, or nothing for the installation's default. */
@@ -188,6 +195,7 @@ export default class HerpRestApi {
 
         const result = await axios.get<T>(this._uri + path + queryString, {
             headers: this._headers("get", this._signedPath(path + queryString), options),
+            signal: options?.signal,
         });
 
         if (useCache) {
@@ -206,6 +214,7 @@ export default class HerpRestApi {
         const result = await axios.get<ArrayBuffer>(this._uri + path, {
             responseType: "arraybuffer",
             headers: this._headers("get", this._signedPath(path), options),
+            signal: options?.signal,
         });
 
         const contentType = result.headers["content-type"];
@@ -219,6 +228,7 @@ export default class HerpRestApi {
         this._cache.flushAll();
         const result = await axios.post<T>(this._uri + path, content, {
             headers: this._headers("post", this._signedPath(path), options, !options?.authentication),
+            signal: options?.signal,
         });
 
         return result;
@@ -228,6 +238,7 @@ export default class HerpRestApi {
         this._cache.flushAll();
         const result = await axios.put<T>(this._uri + path, content, {
             headers: this._headers("put", this._signedPath(path), options),
+            signal: options?.signal,
         });
 
         return result;
@@ -237,6 +248,7 @@ export default class HerpRestApi {
         this._cache.flushAll();
         const result = await axios.delete<T>(this._uri + path, {
             headers: this._headers("delete", this._signedPath(path), options),
+            signal: options?.signal,
         });
 
         return result;

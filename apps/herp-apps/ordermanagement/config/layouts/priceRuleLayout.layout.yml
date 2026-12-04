@@ -1,0 +1,134 @@
+_hid: Layout.6affe72878e66bd1b97b9561
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleLayout
+label: Price Rule Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - pageArea:
+        id: header-meta
+        props:
+          area: headerMeta
+          region:
+            id: region-header-meta
+            layout: stack
+            gap: xs
+            elements:
+              - slot:
+                  id: header-chips
+                  layout: inline
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-column-1
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-rule
+                    props:
+                      label: Rule
+                      icon: rule
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-rule
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: general
+                - fieldset:
+                    id: fieldset-filter
+                    props:
+                      label: Applies when
+                      icon: filter_alt
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-filter
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: filter
+          - region:
+              id: region-column-2
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-effect
+                    props:
+                      label: Effect
+                      icon: calculate
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-effect
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: effect
+                - fieldset:
+                    id: fieldset-behaviour
+                    props:
+                      label: Behaviour
+                      icon: tune
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-behaviour
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: behaviour
+                - fieldset:
+                    id: fieldset-record
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-record
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
+sidebarRail:
+  enabled: true
+  sections:
+    - label: Activity
+      icon: history
+      id: timeline

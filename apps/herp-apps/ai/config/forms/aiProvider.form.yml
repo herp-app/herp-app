@@ -23,7 +23,7 @@ layouts:
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.6ae1ccbb858a8b1435b58f94
+            fieldReference: Field__secret.6b109cfb29fb9e2dac0e33d2
       - slotId: left
         element:
           field:
@@ -32,6 +32,10 @@ layouts:
         element:
           field:
             fieldReference: Field__boolean.6ae1ccbcf44f0f71a75cb880
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6afc332619849e15e5ce0300
       - slotId: right
         element:
           field:

@@ -35,8 +35,8 @@ import { errorMessage } from '../../utils/errorMessage.js';
  * step, because the container is gone then and open pages would keep a stale state.
  *
  * The sidecars and the network of the app go with the container. The named volumes stay: they hold
- * data, and a reinstall finds it again. The consented sidecars and the choice of this host are
- * forgotten with the consent.
+ * data, and a reinstall finds it again. The consented sidecars, whether the package ships features
+ * and the choice of this host are forgotten with the consent.
  */
 
 export async function performUninstall(service: AppService, id: string): Promise<{ uninstalled: boolean }> {
@@ -123,9 +123,11 @@ export async function performUninstall(service: AppService, id: string): Promise
         updated.actAsUser = undefined;
         // So is the public api: a reinstall asks for it again.
         updated.publicApiPrefix = undefined;
-        // The sidecars were part of the consent, and their containers are gone.
+        // The sidecars were part of the consent, and their containers are gone. Whether the
+        // package ships features goes with the consent too.
         updated.sidecars = undefined;
         updated.volumes = undefined;
+        updated.hasFeatures = undefined;
         updated.sidecarsEnabled = undefined;
         updated.sidecarContainers = undefined;
 

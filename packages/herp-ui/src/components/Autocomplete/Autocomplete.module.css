@@ -11,7 +11,7 @@
         padding-inline-end: var(--herp-space-0-5);
     }
 
-    /* The chips sit centred in a one-line box, as text does (designer, 2026-11-17: 4px was too tight
+    /* The chips sit centred in a one-line box, as text does (4px was too tight
        to the frame); further lines keep that space above and below. */
     .multiple {
         flex-wrap: wrap;

@@ -1,0 +1,30 @@
+---
+_hid: Field__dynamicDocumentValues.6a8c1de57b011e7cdcdb7c52
+type: field
+fieldType: dynamicDocumentValues
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionVariationValues
+label: Variation
+description: The variation values this position orders - filled against what the product declares. A chosen variant's values come in as an editable default.
+# Required, not partial: a position must provide every variation value the
+# product demands. Products declaring nothing (or only optional values) pass
+# empty - the field only asks when the resolved schema requires input.
+optional: false
+defaultInputWidget: FieldWidget.6a8c1de5916f76f2bb350909
+schemaSource:
+  referenceField: product
+  schemaField: variationAttributes
+
+---
+_hid: FieldWidget.6a8c1de5916f76f2bb350909
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionVariationValuesInput
+label: Position Variation Values Input
+forField: Field__dynamicDocumentValues.6a8c1de57b011e7cdcdb7c52
+widgetType: FieldWidgetType.6a86d6ffffe01840825e37ed
+configuration:
+  emptyHint: Select a product first - it defines which variation values a position needs.
+  defaultsFrom:
+    referenceField: variant
+    valuesField: variationValues

@@ -1,11 +1,13 @@
 import _ from 'lodash';
 import type { IAppInstallationData, IValues } from 'herp-types';
-import { isHid, isHidOfType } from 'herp-types';
+import { FEATURE_TYPE, isHidOfType } from 'herp-types';
 import SchemaService from '../../schemas/SchemaService.js';
 import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
+import { marksFeatureUnit } from '../../configTypes/defineConfigType.js';
+import { featureOfNew } from '../../configTypes/keyRules.js';
 import { configNameProblems } from '../../configTypes/configNames.js';
 import { globalNameClashes, stateOnlyNameClashes } from '../../configTypes/globalNames.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
@@ -13,37 +15,56 @@ import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 import { duplicateSlotIds, isConfigurationListShaped, mergeConfigurationList, configurationListEntryIdentities, type ConfigurationListKind } from '../../configTypes/configurationListMerge.js';
-import { fieldListsOf } from '../../fields/fieldDeliveryRules.js';
-import { ownedBundlesOf } from './appConfigurationGroups.js';
+import {
+    UnitNames, deliveryUnitsOf, dockKeysOf, dockListsOf, ownedBundlesOf, selectionEntriesOf, unitFeatureOf, type ISelectedEntry,
+} from '../../features/deliveryUnits.js';
+import { describe, escaped, schemaTypeOf } from '../../features/deliveryMessages.js';
+import { hidReferencesOf, requiresKeyOf } from '../../features/hidReferences.js';
+import type { ICoDeliveredPackage } from '../../features/deliverySelection.js';
+import { namesAfterRenames, type IConfigurationRename } from './migrationRenames.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: types an app may
- * never ship (those a capture never ships: app, appInstance, appSettings), duplicate hids, a workflow
- * `runAs` (never an app's to ship), a name that is no config name (configTypes/configNames: the name
- * of a document or a bundle, a translation's language, the key an entity docks a field under), a
- * build through each type's schema, the rules of a globally named type (configTypes/globalNames: a
- * counter name another bundle already defines, or one that already holds state without a definition
- * of the delivering bundle), and references to hids that neither the delivery nor the system knows.
+ * never ship (those a capture never ships: app, appInstance, appSettings), the structural problems
+ * of the unit model (features/deliveryUnits: the feature a document names, delivered twice, an entry
+ * one unit replaces of another, and the like), a workflow `runAs` (never an app's to ship), a name
+ * that is no config name (configTypes/configNames: the name of a document or a bundle, a
+ * translation's language, the key an entity docks a field under), a build through each type's
+ * schema, the rules of a globally named type (configTypes/globalNames: a counter name another bundle
+ * already defines, or one that already holds state without a definition of the delivering bundle),
+ * one name under two hids in the package and an owner this instance holds under another hid, name or
+ * bundle (a hid the renameEntity and renameField migrations of the run give the delivered name
+ * passes), what the unit model cannot know of the key `feature` (no value at all on a type that
+ * neither carries the key nor takes it as the marker of its unit, a feature that is delivered marked
+ * deleted only, a feature hid of another bundle on this instance as well), and references to hids
+ * that neither the delivery nor the system knows. The hids in `requires` of a bundle yml or a feature
+ * yml name requirements, not references (features/requirementResolution resolves them), so they
+ * count for neither the unknown references nor the test whether an owner of a feature that is off
+ * is built.
  * A delivered type, name or hid is shown escaped, and every problem is one line of the message — a
  * line break a schema or a name clash carries into it from a delivered value is escaped too — so none
  * can forge another entry.
  *
- * What an app delivers into a bundle that is not its own (appConfigurationGroups) is a dock and held
- * to rules of its own instead of its type's schema: its target exists on this instance and is the
- * object the dock names, has a list to add to, the dock carries nothing but what it adds, takes no
- * key somebody else holds and places only what the app delivers in a bundle of its own. Dock or own,
- * two placements of one layout never share a stable id.
+ * Per unit: the delivered documents can be the selection of a run, checked with the whole
+ * package they come from. Whether a document owns its object or docks into an object of another
+ * unit is the answer of the unit model of the whole package. A dock is held to rules of its own
+ * instead of its type's schema: its object is there (the owner the run delivers, over the copy of
+ * this instance, else that copy; else it names the feature that is off), it is the object the dock
+ * names, it has a list to add to, the dock carries nothing but what it adds and its unit marker,
+ * takes no key somebody else holds and places only what the app delivers as an owner in a bundle
+ * of its own. Dock or own, two placements of one layout never share a stable id. The owners of a
+ * feature the run does not deliver are built through their schema as well, so a broken feature
+ * shows whatever is selected.
+ *
+ * Across apps: a run that switches on features of other apps first validates their part, then its
+ * own with what those parts deliver (option `coDelivered`). Their documents count as on the
+ * instance: a reference to one is known, an owner of theirs is merged over the copy this instance
+ * has and is then what a dock adds to and what a delivered owner is compared with, and their fields
+ * and widget types are pending while the documents of the run are built, the owners of a feature
+ * that is off included.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
-
-/**
- * A delivered value shown unquoted in a message: JSON-escaped, so a line break in it cannot start
- * another entry of the message. An ordinary type or hid reads as it is.
- */
-function escaped(value: unknown): string {
-    return JSON.stringify(String(value)).slice(1, -1);
-}
 
 const LINE_BREAKS: Record<string, string> = { '\r': '\\r', '\n': '\\n', '\u2028': '\\u2028', '\u2029': '\\u2029' };
 
@@ -56,15 +77,6 @@ function oneLine(problem: string): string {
 }
 
 /**
- * How a configuration is named in a message — not every type has a `name`: its type escaped, its
- * identifier JSON-quoted as configNameProblems quotes a value, so `menu "parcels"` for an ordinary one.
- */
-function describe(configuration: ServiceConfiguration): string {
-    const identifier = configuration.name ?? configuration.language ?? configuration._hid;
-    return `${escaped(configuration.type)} ${JSON.stringify(String(identifier))}`;
-}
-
-/**
  * The types a capture never ships (`capture: 'never'`), as their registered descriptors say. They
  * belong to this installation: an app's registration, where it runs and its settings. The core
  * alone writes them, so no app may deliver one. This holds although some of them have a schema
@@ -72,14 +84,6 @@ function describe(configuration: ServiceConfiguration): string {
  */
 function notShippableTypes(): ReadonlySet<string> {
     return ConfigTypeRegistry.getInstance().notCapturedTypes();
-}
-
-/**
- * The type a delivered document builds as: SchemaService lower-cases the first letter, so an
- * `AppInstance` builds through the schema of `appInstance` and is refused like one.
- */
-function schemaTypeOf(configuration: ServiceConfiguration): string {
-    return _.lowerFirst(String(configuration.type ?? ''));
 }
 
 /**
@@ -106,84 +110,86 @@ function buildThroughSchema(configuration: ServiceConfiguration): void {
 }
 
 /**
- * Every hid a configuration points at.
- *
- * Values are collected, keys are not: a nested block carries its own `_hid`, which belongs to the
- * configuration rather than being a reference to something else. Everything else that is
- * hid-shaped — an entity's field map, a form's layout, a menu's parent — is a reference.
+ * Every hid a configuration points at (features/hidReferences): every hid-shaped value but one under
+ * a `_hid` key, which belongs to the configuration itself. The `requires` of a bundle yml or a feature
+ * yml names requirements, not references (features/requirementResolution resolves them).
  */
-function collectReferences(value: unknown, into: Set<string>): void {
-    if (typeof value === 'string') {
-        // `Type.<24 hex>` — a hid, whatever the type in front of the dot looks like.
-        if (isHid(value)) {
-            into.add(value);
-        }
-        return;
-    }
-    if (Array.isArray(value)) {
-        for (const entry of value) {
-            collectReferences(entry, into);
-        }
-        return;
-    }
-    if (value && typeof value === 'object') {
-        for (const [key, entry] of Object.entries(value)) {
-            if (key === '_hid') {
-                continue;
-            }
-            collectReferences(entry, into);
-        }
-    }
-}
-
-/** The keys of a dock that only name its target. */
-const DOCK_IDENTITY_KEYS: ReadonlySet<string> = new Set(['_hid', 'type', 'bundle', 'name']);
-
-/**
- * The lists a dock can add entries to, by key: those of the target's field type for a field, the
- * keys whose rule says `merge` for a registered document type. None for a type without a list.
- */
-function dockListsOf(configuration: ServiceConfiguration, target: Record<string, unknown> | undefined): Readonly<Record<string, ConfigurationListKind>> {
-    if (configuration.type === 'field') {
-        return fieldListsOf(String(target?.fieldType ?? configuration.fieldType ?? ''));
-    }
-    return ConfigTypeRegistry.getInstance().configurationListsOf(String(configuration.type));
+function referencesOf(configuration: ServiceConfiguration): Set<string> {
+    return hidReferencesOf(configuration, requiresKeyOf(configuration));
 }
 
 /**
- * What is wrong with a dock: a configuration delivered into a bundle that is not the app's own.
+ * Whether the registry of widget types knows a hid. An unreachable registry says nothing about the
+ * reference: reporting it as dangling would turn our own problem into the app's, so it counts as known.
+ */
+function isRegisteredWidgetType(hid: string): boolean {
+    try {
+        return FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid) !== undefined;
+    } catch {
+        return true;
+    }
+}
+
+/** Whether a delivered document is a widget type: what the registry of widget types takes while pending. */
+function isWidgetTypeDocument(document: ServiceConfiguration): document is ServiceConfiguration & IFieldWidgetType {
+    return document.type === 'fieldWidgetType';
+}
+
+/** Whether a delivered document is a field: what the registry of fields takes while pending. */
+function isFieldDocument(document: ServiceConfiguration): document is ServiceConfiguration & IValues {
+    return document.type === 'field';
+}
+
+/**
+ * The lists a dock can add entries to (deliveryUnits.dockListsOf), asked with the type as delivered,
+ * the one the writers know. A field takes the lists of its target's field type, else of its own.
+ */
+function listsOf(configuration: ServiceConfiguration, target: Record<string, unknown> | undefined): Readonly<Record<string, ConfigurationListKind>> {
+    return dockListsOf(String(configuration.type), String(target?.fieldType ?? configuration.fieldType ?? ''));
+}
+
+/**
+ * What is wrong with a dock: a configuration that adds to an object of another unit — of a bundle
+ * that is not the app's own, or of another unit of its own bundle (deliveryUnitsOf).
  *
- * A dock only adds entries to an object another party delivers — fields to an entity, list entries
- * to a document or a field — so it is checked against this instance instead of its type's schema.
+ * A dock only adds entries to an object another unit delivers — fields to an entity, list entries
+ * to a document or a field — so it is checked against that object instead of its type's schema.
  * The writers add whatever they are told: this is the place that knows whose things these are.
  * Applied unchecked, a dock into a missing target fails half-way through the install, one under a
  * taken key flips that key between two apps on every update, and one that places an object of
  * somebody else changes a placement it does not own.
  *
- * @param ownDelivered the hids the app delivers in bundles of its own — all a dock may place
+ * @param target       the object as it will be when the dock is applied (dockTargetOf), if any
+ * @param ownDelivered the hids the app delivers as owners in bundles of its own — all a dock may place
+ * @param inOwnBundle  whether the dock is one into an object of its own bundle
+ * @param missing      the line for a target that is not there
  */
 function dockProblems(
     configuration: ServiceConfiguration,
-    installed: ReadonlyArray<Record<string, unknown>>,
+    target: Record<string, unknown> | undefined,
     ownDelivered: ReadonlySet<string>,
+    inOwnBundle: boolean,
+    missing: string,
 ): Array<string> {
     const type = schemaTypeOf(configuration);
     const hid = String(configuration._hid ?? '');
-    const target = installed.find((existing) => String(existing._hid) === hid);
     const isEntity = type === 'entity';
     // An entity takes fields (docked one by one, checked below) and entries of its own lists.
-    const lists = dockListsOf(configuration, target);
+    const lists = listsOf(configuration, target);
     const listKeys = isEntity ? ['fields', ...Object.keys(lists)] : Object.keys(lists);
     const fieldTypeLabel = type === 'field' ? `${escaped(target?.fieldType ?? configuration.fieldType ?? '')} field` : type;
 
     if (listKeys.length === 0) {
+        if (inOwnBundle) {
+            return [`${describe(configuration)}: a ${fieldTypeLabel} has no list to add to, so only its owner unit delivers it — another unit cannot dock into it`];
+        }
         return [
             `${describe(configuration)}: bundle ${escaped(configuration.bundle)} is not the app's own, so the app can only add `
             + `entries to what is there — and a ${fieldTypeLabel} has no list to add to. Deliver it in a bundle of the app`,
         ];
     }
     if (!target) {
-        return [`${describe(configuration)} is docked into, but this instance does not have it (${escaped(hid)}) — install the app that delivers it first`];
+        return [missing];
     }
     if (target.type !== type || String(target.name) !== String(configuration.name) || String(target.bundle) !== String(configuration.bundle)) {
         return [
@@ -193,12 +199,12 @@ function dockProblems(
     }
 
     const problems: Array<string> = [];
-    const allowed = new Set([...DOCK_IDENTITY_KEYS, ...listKeys, ...(type === 'field' ? ['fieldType'] : [])]);
+    const allowed = dockKeysOf(type, lists);
     const extra = Object.keys(configuration).filter((key) => !allowed.has(key));
     if (extra.length) {
         problems.push(
             `${describe(configuration)}: a dock carries only what it adds (${listKeys.join(', ')}) — ${extra.map(escaped).join(', ')} `
-            + `belong${extra.length === 1 ? 's' : ''} to the ${type} itself, which is another party's`,
+            + `belong${extra.length === 1 ? 's' : ''} to the ${type} itself, which is another ${inOwnBundle ? 'unit' : 'party'}'s`,
         );
     }
 
@@ -267,8 +273,7 @@ function dockProblems(
  * of the wrong shape is found here instead of in the form it would break. Only a target that builds
  * by itself is held to it — what was wrong before is not the dock's to answer for.
  */
-function dockedBuildProblems(configuration: ServiceConfiguration, installed: ReadonlyArray<Record<string, unknown>>): Array<string> {
-    const target = installed.find((existing) => String(existing._hid) === String(configuration._hid));
+function dockedBuildProblems(configuration: ServiceConfiguration, target: Record<string, unknown> | undefined): Array<string> {
     if (!target || configuration.type === 'entity') {
         return [];
     }
@@ -278,7 +283,7 @@ function dockedBuildProblems(configuration: ServiceConfiguration, installed: Rea
         return [];
     }
     const merged: Record<string, unknown> = _.cloneDeep(target);
-    for (const [key, kind] of Object.entries(dockListsOf(configuration, target))) {
+    for (const [key, kind] of Object.entries(listsOf(configuration, target))) {
         if (isConfigurationListShaped(kind, configuration[key])) {
             merged[key] = mergeConfigurationList(kind, merged[key], configuration[key], 'dock');
         }
@@ -289,6 +294,283 @@ function dockedBuildProblems(configuration: ServiceConfiguration, installed: Rea
     } catch (e) {
         return [`${describe(configuration)}: with the docked entries the ${escaped(configuration.type)} is invalid: ${errorMessage(e)}`];
     }
+}
+
+/** A plain object as a record; anything else as an empty one. */
+function plainOf(value: unknown): Record<string, unknown> {
+    return _.isPlainObject(value) ? value as Record<string, unknown> : {};
+}
+
+/**
+ * The object a dock into an object of its own bundle adds to: the owner the run delivers, merged
+ * over the copy this instance has, as the owner's write leaves it. Its lists are the stored ones
+ * with the owner's entries merged in (mergeConfigurationList 'owner'), and an entity keeps the
+ * fields the instance has, with the owner's over them. Without a copy it is the owner as delivered.
+ */
+function ownerOverInstalled(owner: ServiceConfiguration, installedCopy: Record<string, unknown> | undefined): Record<string, unknown> {
+    const object: Record<string, unknown> = { ..._.cloneDeep(installedCopy ?? {}), ..._.cloneDeep(owner) };
+    if (!installedCopy) {
+        return object;
+    }
+    for (const [key, kind] of Object.entries(listsOf(owner, installedCopy))) {
+        if (!isConfigurationListShaped(kind, owner[key])) {
+            continue;
+        }
+        try {
+            object[key] = mergeConfigurationList(kind, installedCopy[key], owner[key], 'owner');
+        } catch {
+            // The owner's list as delivered: its own write names what cannot be merged.
+        }
+    }
+    if (schemaTypeOf(owner) === 'entity') {
+        object.fields = { ...plainOf(installedCopy.fields), ...plainOf(owner.fields) };
+    }
+    return object;
+}
+
+/**
+ * Whether a document, delivered or on this instance, is a feature. The type is read as it is
+ * written: the capture and the writers know a feature by this spelling only.
+ */
+function isFeature(document: Readonly<Record<string, unknown>>): boolean {
+    return document.type === FEATURE_TYPE;
+}
+
+/**
+ * The line of a document whose type never carries the key `feature` and that holds a value there
+ * (null and "" are no value). Such a type neither takes the key nor reads it as the marker of its
+ * unit: the bundle, the feature, the list. Undefined for every other document.
+ */
+function keyOnTypeWithoutIt(configuration: ServiceConfiguration): string | undefined {
+    const descriptor = ConfigTypeRegistry.getInstance().get(schemaTypeOf(configuration));
+    const value: unknown = configuration.feature;
+    if (!descriptor || marksFeatureUnit(descriptor) || value === undefined || value === null || value === '') {
+        return undefined;
+    }
+    return `${describe(configuration)}: a ${descriptor.type} never carries the key feature (${escaped(value)}) — it belongs to no feature`;
+}
+
+/** The line of a document whose feature is there only marked deleted. */
+function markedDeleted(configuration: ServiceConfiguration, feature: string): string {
+    return `${describe(configuration)}: feature ${escaped(feature)} is marked deleted — a document belongs to a feature that is delivered or installed`;
+}
+
+/**
+ * The feature hid the key `feature` of a document names, read by the rule of the writers
+ * (keyRules.featureOfNew). Undefined for no value, and for a value the writers refuse: the unit
+ * model of the package names that one.
+ */
+function featureHidOf(configuration: ServiceConfiguration): string | undefined {
+    try {
+        return featureOfNew(configuration, 'owner');
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * What is wrong with the key `feature` of a delivered document, as one line, beyond the rule of the
+ * unit model (deliveryUnitsOf). That model owns the rule which feature a document may name: a feature
+ * yml the package delivers in the bundle of the document, for a foreign dock one of an own bundle.
+ * It names every other value. What it cannot know is checked here:
+ * - a type that never carries the key holds a value (keyOnTypeWithoutIt);
+ * - every delivered feature yml of that hid is marked deleted, and this instance has no live one in
+ *   the bundle: a feature marked deleted is not installed (FeatureService);
+ * - of a document of an own bundle, the hid of its feature names a feature of another bundle as
+ *   well, delivered or on this instance: the hid of a feature names one feature only.
+ * On a foreign dock the key is the marker of the unit that delivers it, so only the first two hold.
+ *
+ * This instance shows only what ConfigurationDAO has loaded, and that is never a document marked
+ * deleted. A copy of a delivered feature that lies marked deleted in another bundle raises no line.
+ * The writers agree with that: they take the yml of the own bundle first.
+ *
+ * @param features   every feature yml of the whole package and of this instance
+ * @param foreignDock whether the document is a dock into a bundle the app does not own
+ */
+function featureKeyProblem(
+    configuration: ServiceConfiguration,
+    features: ReadonlyArray<Readonly<Record<string, unknown>>>,
+    foreignDock: boolean,
+): string | undefined {
+    const withoutIt = keyOnTypeWithoutIt(configuration);
+    if (withoutIt !== undefined) {
+        return withoutIt;
+    }
+    const feature = unitFeatureOf(configuration) === undefined ? undefined : featureHidOf(configuration);
+    if (feature === undefined) {
+        return undefined;
+    }
+    const holding = features.filter((candidate) => String(candidate._hid) === feature);
+    if (foreignDock) {
+        return holding.length > 0 && holding.every((candidate) => candidate.deleted === true) ? markedDeleted(configuration, feature) : undefined;
+    }
+    const bundle = String(configuration.bundle);
+    const own = holding.filter((candidate) => String(candidate.bundle) === bundle);
+    const foreign = holding.find((candidate) => String(candidate.bundle) !== bundle);
+    if (own.length === 0) {
+        return undefined;
+    }
+    if (foreign) {
+        return `${describe(configuration)}: feature ${escaped(feature)} is a feature of bundle ${escaped(foreign.bundle)} as well, `
+            + `not of ${escaped(bundle)} alone — the hid of a feature names one feature only`;
+    }
+    return own.some((candidate) => candidate.deleted !== true) ? undefined : markedDeleted(configuration, feature);
+}
+
+/**
+ * The name a document is found by when a writer looks for it in its bundle. Undefined for a type
+ * found by another key (a translation by its language) and for a document without a name.
+ */
+function writerNameOf(configuration: Readonly<Record<string, unknown>>): string | undefined {
+    if (ConfigTypeRegistry.getInstance().nameParamOf(schemaTypeOf(configuration as ServiceConfiguration)) !== 'name') {
+        return undefined;
+    }
+    return typeof configuration.name === 'string' ? configuration.name : undefined;
+}
+
+/** ` of bundle <hid>` for a document of a bundle, nothing for a bundle yml. */
+function ofBundle(document: Readonly<Record<string, unknown>>): string {
+    return document.bundle === undefined ? '' : ` of bundle ${escaped(document.bundle)}`;
+}
+
+/**
+ * Two owners of the package that a writer would take for one document: the same type, bundle and
+ * name under two hids. A writer finds a document by its name, so the second would overwrite the
+ * first and keep its hid. A translation is found by its language and is merged per bundle and
+ * language, so it is left out. So is a globally named type: a name it delivers twice is refused
+ * across all bundles already (globalNameClashes).
+ */
+function namesUnderTwoHids(owners: ReadonlyArray<ServiceConfiguration>): Array<string> {
+    const registry = ConfigTypeRegistry.getInstance();
+    const lines: Array<string> = [];
+    const first = new Map<string, string>();
+    for (const document of owners) {
+        const name = writerNameOf(document);
+        if (name === undefined || typeof document._hid !== 'string' || registry.isNamedGlobally(schemaTypeOf(document))) {
+            continue;
+        }
+        const key = `${schemaTypeOf(document)}|${String(document.bundle ?? '')}|${name}`;
+        const hid = first.get(key);
+        if (hid === undefined) {
+            first.set(key, document._hid);
+        } else if (hid !== document._hid) {
+            lines.push(
+                `${describe(document)}: ${escaped(document.type)} ${JSON.stringify(name)}${ofBundle(document)} is delivered under ${escaped(hid)} `
+                + `and under ${escaped(document._hid)} — a writer finds a document by its name, so one name holds one hid`,
+            );
+        }
+    }
+    return lines;
+}
+
+/**
+ * An owner the run delivers, compared with this instance. Refused: its hid held by a document of
+ * another type, name or bundle (a delivery never renames or moves a document, and a writer would
+ * write a second file with the same hid), and its name held in its bundle under another hid (a
+ * writer would take over that file and keep that hid). The renames of the run (`renamed`: the name
+ * of each document a renameEntity or renameField of the run changes) only free: they run before the
+ * configuration, so a document they give the delivered name passes, and a name they move away is
+ * no longer held. A translation is left out: its file has its own hid, found by the language. So is
+ * a document marked deleted: it is no live document.
+ */
+function heldOtherwise(
+    configuration: ServiceConfiguration,
+    installed: ReadonlyArray<Record<string, unknown>>,
+    renamed: ReadonlyMap<Readonly<Record<string, unknown>>, string>,
+): Array<string> {
+    const type = schemaTypeOf(configuration);
+    const name = writerNameOf(configuration);
+    if (name === undefined || typeof configuration._hid !== 'string') {
+        return [];
+    }
+    const hid = configuration._hid;
+    const lines: Array<string> = [];
+    // ConfigurationDAO holds no document marked deleted: such a document is no live one.
+    const live = installed.filter((document) => document.deleted !== true);
+    /** The name of a document of this instance once the renames of the run ran. */
+    const nameAfter = (document: Record<string, unknown>): unknown => (renamed.has(document) ? renamed.get(document) : document.name);
+    const held = live.find((document) => String(document._hid) === hid);
+    const heldUnderName = held !== undefined && (String(held.name) === name || String(nameAfter(held)) === name);
+    if (held && (schemaTypeOf(held as ServiceConfiguration) !== type || !heldUnderName || String(held.bundle ?? '') !== String(configuration.bundle ?? ''))) {
+        lines.push(
+            `${describe(configuration)}: ${escaped(hid)} is ${escaped(held.type)} ${JSON.stringify(String(held.name))}${ofBundle(held)} on this instance — `
+            + 'a delivery never renames or moves a document',
+        );
+    }
+    const namesake = live.find((document) => schemaTypeOf(document as ServiceConfiguration) === type && document.name === name && nameAfter(document) === name
+        && String(document.bundle ?? '') === String(configuration.bundle ?? '') && String(document._hid) !== hid);
+    if (namesake) {
+        lines.push(
+            `${describe(configuration)}: this instance has ${escaped(configuration.type)} ${JSON.stringify(name)}${ofBundle(configuration)} under `
+            + `${escaped(namesake._hid)} — a writer would take over its file and keep that hid`,
+        );
+    }
+    return lines;
+}
+
+/** How the validation of a delivery is asked. */
+export interface IValidateAppConfigurationsOptions {
+    /**
+     * The whole package, when `configurations` is the selection of a run (deliveryPlan). The roles
+     * (owner or dock) and the structural problems come from it, and a dock into an object of a
+     * feature that is off names that feature. Left out, the delivered documents are the whole package.
+     */
+    package?: ReadonlyArray<ServiceConfiguration>;
+    /**
+     * The renames the migrations of the run execute before the configuration is written
+     * (migrationRenames.renamesOfRun, from the range and the features the migrations get). They
+     * only free: an owner whose hid they give the delivered name passes, and a name they move away
+     * is no longer held. Left out, the instance is compared as it is: a run that executes no migration.
+     */
+    renames?: ReadonlyArray<IConfigurationRename>;
+    /**
+     * What the other apps of the run deliver before this one, each its whole package and its
+     * selection: the activations a run switches on first (coActivation.ts). Their documents count as
+     * on the instance, their owners over the copies it has, and their fields and widget types are
+     * pending. Left out, the run delivers nothing of other apps.
+     */
+    coDelivered?: ReadonlyArray<ICoDeliveredPackage>;
+}
+
+/** What other apps of the run deliver, as the validation of the run takes it. */
+interface ICoDeliveredDocuments {
+    /** Every document of their selections: a reference to one is known. */
+    documents: Array<ServiceConfiguration>;
+    /** The owners of their selections, each the whole object it writes. */
+    owners: Array<ServiceConfiguration>;
+}
+
+/**
+ * The documents of the selections of other apps of the run, and which of them are owners: by the
+ * unit model of the whole package of each app, as its own validation and its writers tell them.
+ */
+function coDeliveredDocumentsOf(packages: ReadonlyArray<ICoDeliveredPackage>): ICoDeliveredDocuments {
+    const documents: Array<ServiceConfiguration> = [];
+    const owners: Array<ServiceConfiguration> = [];
+    for (const other of packages) {
+        const entries = selectionEntriesOf(other.selected, other.ownBundle, other.configurations);
+        other.selected.forEach((document, index) => {
+            documents.push(document);
+            if (entries[index]?.role === 'owner') {
+                owners.push(document);
+            }
+        });
+    }
+    return { documents, owners };
+}
+
+/**
+ * This instance as the run meets it: the owners other apps of the run deliver before it, each over
+ * the copy this instance has, then every other document of the instance as it is.
+ */
+function instanceWith(installed: ReadonlyArray<Record<string, unknown>>, coOwners: ReadonlyArray<ServiceConfiguration>): Array<Record<string, unknown>> {
+    if (coOwners.length === 0) {
+        return [...installed];
+    }
+    const copies = new Map(installed.map((document) => [String(document._hid), document]));
+    const merged = coOwners.map((owner) => ownerOverInstalled(owner, copies.get(String(owner._hid))));
+    const coHids = new Set(coOwners.map((owner) => String(owner._hid)));
+    return [...merged, ...installed.filter((document) => !coHids.has(String(document._hid)))];
 }
 
 /**
@@ -311,42 +593,58 @@ function dockedBuildProblems(configuration: ServiceConfiguration, installed: Rea
  * is a guessing game. Any finding aborts the installation before the first write: a half-written
  * bundle is worse than one that was never installed.
  *
- * @param ownBundle the bundle hid of the app's manifest; what is delivered into any bundle but this
- *                  one and those whose bundle config the delivery ships is a dock
+ * Per unit: the role of every document comes from the unit model of the whole package
+ * (deliveryUnitsOf). An owner is built through the schema of its type, the owners of a feature
+ * that is off too. A dock adds to an object of another unit, own or foreign, and is checked against
+ * that object: the owner the run delivers merged over the copy this instance has, else that copy.
+ * The structural problems of the unit model are named for the whole package, whatever is selected.
+ * What compares with this instance (the names, the hids, the docks, the references) is asked of the
+ * selected documents.
+ *
+ * @param configurations the documents the run delivers: the whole package, or the selection of a run
+ * @param ownBundle      the bundle hid of the app's manifest; what is delivered into any bundle but
+ *                       this one and those whose bundle config the delivery ships is a dock
  */
-export async function validateAppConfigurations(configurations: Array<ServiceConfiguration> | undefined, ownBundle: string): Promise<void> {
+export async function validateAppConfigurations(
+    configurations: Array<ServiceConfiguration> | undefined,
+    ownBundle: string,
+    options: IValidateAppConfigurationsOptions = {},
+): Promise<void> {
     if (!configurations?.length) {
         return;
     }
 
     const problems: Array<string> = [];
-    const ownedBundles = ownedBundlesOf(configurations, ownBundle);
-    /** Delivered into a bundle that is not the app's own: it adds to an object of another party. */
-    const isDock = (configuration: ServiceConfiguration): boolean =>
-        configuration.type !== 'bundle' && Boolean(configuration.bundle) && !ownedBundles.has(String(configuration.bundle));
 
     // Refused outright, and left out of every other check: what such a document would build to or
     // point at is beside the point.
     const notShippable = notShippableTypes();
-    const refused = configurations.filter((configuration) => notShippable.has(schemaTypeOf(configuration)));
+    const shippable = (configuration: ServiceConfiguration): boolean => !notShippable.has(schemaTypeOf(configuration));
+    const refused = configurations.filter((configuration) => !shippable(configuration));
     for (const configuration of refused) {
         problems.push(`${describe(configuration)}: an app may not ship ${schemaTypeOf(configuration)} configurations — the core alone writes them`);
     }
-    configurations = configurations.filter((configuration) => !notShippable.has(schemaTypeOf(configuration)));
+    configurations = configurations.filter(shippable);
+    const whole = options.package === undefined ? configurations : options.package.filter(shippable);
 
-    // The same object delivered twice is always an authoring mistake — typically a stray copy of a
-    // file that was meant to be edited in place. Applied, the later one wins by parse order; in the
-    // review, the object appears twice. Both silently confusing, so it fails loudly here instead.
-    const seenHids = new Set<string>();
-    for (const configuration of configurations) {
-        if (typeof configuration._hid !== 'string') {
-            continue;
-        }
-        if (seenHids.has(configuration._hid)) {
-            problems.push(`${describe(configuration)} is delivered twice (${escaped(configuration._hid)}) — one of its files is a stray copy`);
-        }
-        seenHids.add(configuration._hid);
-    }
+    // The unit model of the whole package. Its structural problems are named first: the feature a
+    // document names (the one place of that rule), the same object twice in one unit or one hid in
+    // two bundles (typically a stray copy of a file that was meant to be edited in place), two whole
+    // documents of one object, a dock that names another object than its owner, a core dock into a
+    // feature of its bundle, one entity key for two fields and an entry one unit replaces of another.
+    // A package without features gets only the "delivered twice" line, which names no unit.
+    const units = deliveryUnitsOf(whole, ownBundle);
+    problems.push(...units.problems);
+    const ownedBundles = ownedBundlesOf(whole, ownBundle);
+    const names = new UnitNames(whole);
+    // The entry of each delivered document in the model of the whole package. A copy of a document
+    // in its own unit is named as delivered twice above, and is checked like its owner.
+    const selectedEntries = selectionEntriesOf(configurations, ownBundle, whole, units.entries);
+    const entries = new Map<ServiceConfiguration, ISelectedEntry>(configurations.map((configuration, index) => [configuration, selectedEntries[index]]));
+    /** The entry of a document, as the validation takes it. */
+    const entryOf = (configuration: ServiceConfiguration): ISelectedEntry | undefined => entries.get(configuration);
+    /** A document that adds to an object of another unit: of a bundle that is not the app's own, or of its own bundle. */
+    const isDock = (configuration: ServiceConfiguration): boolean => entryOf(configuration)?.role === 'dock';
 
     // `runAs` names a user of this installation — a hid no app can know, and never an app's to
     // choose: every job of the workflow runs with that user's rights, and the app's own nodes in
@@ -396,7 +694,14 @@ export async function validateAppConfigurations(configurations: Array<ServiceCon
     // The same for the fields: the widget of a multiple field is checked against the items of that
     // field, and an app delivers both together.
     const deliveredFields = configurations.filter((configuration) => configuration.type === 'field' && !isDock(configuration)) as unknown as Array<IValues>;
-    await FieldWidgetTypeService.getInstance().withPendingTypes(deliveredWidgetTypes, () => FieldService.getInstance().withPendingFields(deliveredFields, async () => {
+    // The fields and widget types the other apps of the run deliver before it are pending as well.
+    const coDelivered = coDeliveredDocumentsOf(options.coDelivered ?? []);
+    const coWidgetTypes = coDelivered.owners.filter(isWidgetTypeDocument);
+    const coFields = coDelivered.owners.filter(isFieldDocument);
+    const withPending = (check: () => Promise<void>): Promise<void> => FieldWidgetTypeService.getInstance().withPendingTypes(
+        [...deliveredWidgetTypes, ...coWidgetTypes], () => FieldService.getInstance().withPendingFields([...deliveredFields, ...coFields], check),
+    );
+    await withPending(async () => {
         for (const configuration of configurations) {
             // A dock is no whole document: it is checked against its target below.
             if (configuration.type === 'fieldWidgetType' || isDock(configuration)) {
@@ -408,18 +713,70 @@ export async function validateAppConfigurations(configurations: Array<ServiceCon
                 problems.push(`${describe(configuration)}: ${errorMessage(e)}`);
             }
         }
-    }));
+    });
+
+    // This instance as the run meets it: what the other apps of the run deliver before it is on it.
+    const onInstance = await ConfigurationDAO.getInstance().getAll();
+    const installed = instanceWith(onInstance, coDelivered.owners);
+
+    // The owners of a feature this run does not deliver (off, or marked deleted) are built through
+    // their schema too, with the widget types and fields of the whole package pending: an authoring
+    // error shows whatever is selected, and its line names the feature. An owner that points at a
+    // hid nobody knows (not in the package, not on this instance, no system hid, no registered
+    // widget type) gets no line: it may be built for another app, and the run that selects it names
+    // the reference. Its widget type or field is pending all the same. The checks against this
+    // instance stay on the selection.
+    const selectedFeatures = new Set(configurations.map((configuration) => entryOf(configuration)?.unit.feature));
+    const anywhere = new Set([...whole, ...installed, ...coDelivered.documents].map((document) => String(document._hid)));
+    const knownAnywhere = (hid: string): boolean => anywhere.has(hid) || SystemConfigurationService.getInstance().hasHid(hid)
+        || (isHidOfType(hid, 'FieldWidgetType') && isRegisteredWidgetType(hid));
+    const offOwners = units.entries
+        .filter((entry) => entry.role === 'owner' && entry.unit.feature !== undefined && !selectedFeatures.has(entry.unit.feature))
+        .map((entry) => ({
+            document: whole[entry.index],
+            line: `${describe(whole[entry.index])} of ${names.unit(entry.unit)} (not selected)`,
+            named: [...referencesOf(whole[entry.index])].every(knownAnywhere),
+        }));
+    const offBuild = (owner: { document: ServiceConfiguration; line: string; named: boolean }): boolean => {
+        try {
+            buildThroughSchema(owner.document);
+            return true;
+        } catch (e) {
+            if (owner.named) {
+                problems.push(`${owner.line}: ${errorMessage(e)}`);
+            }
+            return false;
+        }
+    };
+    const offWidgetTypes = offOwners.filter((owner) => isWidgetTypeDocument(owner.document) && offBuild(owner)).map((owner) => owner.document).filter(isWidgetTypeDocument);
+    const offFields = offOwners.map((owner) => owner.document).filter(isFieldDocument);
+    await FieldWidgetTypeService.getInstance().withPendingTypes([...deliveredWidgetTypes, ...coWidgetTypes, ...offWidgetTypes], () => FieldService.getInstance().withPendingFields(
+        [...deliveredFields, ...coFields, ...offFields], async () => {
+            offOwners.filter((owner) => !isWidgetTypeDocument(owner.document) && owner.named).forEach(offBuild);
+        },
+    ));
 
     // A name a globally named type addresses its documents by may stand for one document only, and a
     // delivered definition may not take over the state a name already holds.
-    const installed = await ConfigurationDAO.getInstance().getAll();
     problems.push(...globalNameClashes(configurations, installed));
     problems.push(...await stateOnlyNameClashes(configurations, installed));
+
+    // A writer finds a document by its type, bundle and name. One name under two hids in the whole
+    // package, and an owner the instance holds under another hid, name or bundle, would be written
+    // over or written twice. The instance is taken as the renames of the run leave it.
+    problems.push(...namesUnderTwoHids(units.entries.filter((entry) => entry.role === 'owner').map((entry) => whole[entry.index])));
+    // The renames run on this instance: what other apps deliver in the run is not renamed.
+    const renamed = namesAfterRenames(options.renames ?? [], onInstance);
+    for (const configuration of configurations) {
+        if (!isDock(configuration)) {
+            problems.push(...heldOtherwise(configuration, installed, renamed));
+        }
+    }
 
     // A placement is known by its stable id: two of one layout sharing one — a copied yml entry —
     // would be taken for the same placement by the next merge, which then drops one of them.
     for (const configuration of configurations) {
-        for (const [key, kind] of Object.entries(dockListsOf(configuration, undefined))) {
+        for (const [key, kind] of Object.entries(listsOf(configuration, undefined))) {
             const twice = kind === 'slotList' ? duplicateSlotIds(configuration[key]) : [];
             if (twice.length) {
                 problems.push(`${describe(configuration)}: ${key} holds the placement id ${twice.map(escaped).join(', ')} twice in one layout — give the copy an id of its own`);
@@ -427,18 +784,39 @@ export async function validateAppConfigurations(configurations: Array<ServiceCon
         }
     }
 
-    // Docks: what the app adds to objects of another party. Only what it delivers in a bundle of
-    // its own may be placed there.
+    // Docks: what the app adds to objects of another unit. Only what it delivers as an owner in a
+    // bundle of its own may be placed there. A dock into an own object adds to the owner the run
+    // delivers (over the copy of this instance), else to that copy. When neither is there, its
+    // object belongs to a feature that is off: the line names it, a safety net for a selection that
+    // leaves out a feature a selected feature needs.
     const ownDelivered = new Set<string>();
     for (const configuration of configurations) {
         if (!isDock(configuration) && typeof configuration._hid === 'string') {
             ownDelivered.add(configuration._hid);
         }
     }
-    for (const configuration of configurations.filter(isDock)) {
-        const found = dockProblems(configuration, installed, ownDelivered);
-        problems.push(...found.length ? found : dockedBuildProblems(configuration, installed));
-    }
+    await withPending(async () => {
+        for (const configuration of configurations) {
+            const entry = entryOf(configuration);
+            if (entry?.role !== 'dock') {
+                continue;
+            }
+            const hid = String(configuration._hid ?? '');
+            const installedCopy = installed.find((existing) => String(existing._hid) === hid);
+            let target: Record<string, unknown> | undefined = installedCopy;
+            let missing = `${describe(configuration)} is docked into, but this instance does not have it (${escaped(hid)}) — install the app that delivers it first`;
+            if (entry.object !== 'foreign') {
+                const owner = configurations.find((candidate) => String(candidate._hid) === hid && entryOf(candidate)?.role === 'owner');
+                target = owner ? ownerOverInstalled(owner, installedCopy) : installedCopy;
+                if (entry.object.feature !== undefined) {
+                    const feature = names.feature(entry.object.feature);
+                    missing = `${describe(configuration)}: its object belongs to feature ${feature}, which this run does not deliver and this instance does not have — select ${feature} too`;
+                }
+            }
+            const found = dockProblems(configuration, target, ownDelivered, entry.object !== 'foreign', missing);
+            problems.push(...found.length ? found : dockedBuildProblems(configuration, target));
+        }
+    });
 
     // What the app brings along and what this instance already has on disk.
     const delivered = new Set<string>();
@@ -447,7 +825,7 @@ export async function validateAppConfigurations(configurations: Array<ServiceCon
             delivered.add(configuration._hid);
         }
     }
-    for (const configuration of installed) {
+    for (const configuration of [...installed, ...coDelivered.documents]) {
         if (typeof configuration._hid === 'string') {
             delivered.add(configuration._hid);
         }
@@ -464,25 +842,28 @@ export async function validateAppConfigurations(configurations: Array<ServiceCon
     const isKnown = (hid: string): boolean => {
         if (delivered.has(hid)) { return true; }
         if (SystemConfigurationService.getInstance().hasHid(hid)) { return true; }
-        if (isHidOfType(hid, 'FieldWidgetType')) {
-            try {
-                return FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid) !== undefined;
-            } catch {
-                // An unreachable registry says nothing about the reference — reporting it as
-                // dangling would turn our own problem into the app's.
-                return true;
-            }
-        }
-        return false;
+        return isHidOfType(hid, 'FieldWidgetType') && isRegisteredWidgetType(hid);
     };
+
+    // The key `feature` beyond the rule of the unit model, which named its lines first. On a
+    // foreign dock the key marks the unit that delivers it: a feature yml of an own bundle of the
+    // package. Which feature the object belongs to is its owner's to say, and no writer applies
+    // the key of a dock.
+    const features = [...configurations, ...installed].filter(isFeature);
+    const appFeatures = whole.filter((document) => isFeature(document) && ownedBundles.has(String(document.bundle)));
+    for (const configuration of configurations) {
+        const entry = entryOf(configuration);
+        const foreignDock = entry?.role === 'dock' && entry.object === 'foreign';
+        const problem = featureKeyProblem(configuration, foreignDock ? appFeatures : features, foreignDock);
+        if (problem) {
+            problems.push(problem);
+        }
+    }
 
     // Reported per configuration rather than as one list of hids: knowing that a reference dangles
     // is only half the answer, the other half is which object points at it.
     for (const configuration of configurations) {
-        const references = new Set<string>();
-        collectReferences(configuration, references);
-
-        const missing = [...references].filter((hid) => !isKnown(hid));
+        const missing = [...referencesOf(configuration)].filter((hid) => !isKnown(hid));
         if (missing.length) {
             problems.push(`${describe(configuration)} points at ${missing.length} unknown reference(s): ${missing.join(', ')}`);
         }

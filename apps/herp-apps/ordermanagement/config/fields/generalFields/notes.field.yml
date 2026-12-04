@@ -1,0 +1,32 @@
+
+---
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: notes
+label: Description intern
+optional: true
+defaultInputWidget: FieldWidget.61e6808802d292a3c4f4a316
+defaultDisplayWidget: FieldWidget.61e7c6bdb6213acbd3b75d3d
+_hid: Field__string.61795737345c96c36ab5d009
+
+---
+_hid: FieldWidget.61e6808802d292a3c4f4a316
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: notesMd
+label: Notes widget
+forField: Field__string.61795737345c96c36ab5d009
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 3
+
+---
+_hid: FieldWidget.61e7c6bdb6213acbd3b75d3d
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: notesDisplayMd
+label: Notes Display Widget
+forField: Field__string.61795737345c96c36ab5d009
+widgetType: FieldWidgetType.61e53e157c62f97ffb5b2401

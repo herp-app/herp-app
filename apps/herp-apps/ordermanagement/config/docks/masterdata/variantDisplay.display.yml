@@ -1,0 +1,12 @@
+_hid: Display.6a9fdd96fae3751db6a88473
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: variantDisplay
+layouts:
+  - layout: Layout.6a54c0b1883611bc5ceac441
+    slots:
+      - slotId: price-data
+        _hid: Item.6aff1259b92193ca379c9be6
+        element:
+          field:
+            fieldReference: Field__document.6aa547f0f5da60ff48269719

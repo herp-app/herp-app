@@ -1,0 +1,16 @@
+---
+"herp-app-mcp-admin": patch
+---
+
+admin: ✨ MCP Admin can read and write records: `list_content`, `get_content`, `create_content` and `update_content`. There is no tool to delete a record, on purpose. The role of the caller's api key decides per entity. They work in the default tenant.
+admin: `list_content` filters by exact values and shows 20 rows by default, at most 100. When not all matches are shown, a note tells the model to filter more exactly instead of paging.
+admin: `list_content` reads the entity first when it gets a filter or a sort, and refuses a key that is no field of the entity with the list of valid keys, since herp would ignore it. `deleted`, `tenant` and `_id` are never filter or sort keys.
+admin: A read or a write that comes back without a record is an error, not a success. herp answers that way for a record of another tenant or one the caller may not see.
+admin: An update of a record merges like herp does. A key left out keeps its value, a key sent as null is emptied, a document or map merges entry by entry, and a sent list sets the length while each item merges with the stored item at the same position. The tool names the exceptions: lists with item ids, lists that replace their items, and a list inside a map entry, which never gets shorter. So `update_content` is marked destructive.
+admin: ✨ `list_apps` lists the installed apps with whether docs can be expected, and `get_app_docs` reads an app's readme, its docs pages or one page. Images are left out of the answer. Both need the permission to read App.
+admin: The guidance tells the model that records are not configuration, to read the entity before writing a record, that there is no delete, and to read an app's docs before building with it.
+admin: The guidance also says that a record page with a sidebar rail always gets a timeline (ask the admin before creating one), and that the left menu shows a menu right below a persona's primary menu as a group heading and never runs its action. The config update rule now says that a field document takes a sent list whole.
+admin: The guidance says that a workflow whose run waits for a person gets `cancellable: true`, so the person can cancel a run started by mistake. It stays off only when the admin says so.
+dev: `src/contentTools.ts` holds the content tools and their guards: plain bundle and entity names, a content hid of the shape `Content__<bundle>__<entity>.<24 hex>` that stays in its path segment, no reserved key at any depth, no system field as input. A filter or sort key is checked against `GET /entities/<bundle>/<entity>`, and an answer that is no record with a `_hid` is refused.
+dev: The merge rule comes from `ContentResolver.updateContent` (`schema.build` onto the stored record), `Schema.build`, `FieldDocument`, `FieldKeyValue` (lodash `merge` per entry) and `FieldMultiple` (`stableItemIds`, `updateItems: "replace"`). The record is then replaced as a whole. The text lives in `CONTENT_UPDATE_RULE`, which the tool and the guidance share.
+dev: `src/appDocsTools.ts` reads `GET /apps` and `GET /apps/<hid>/docs`. The app is found in the list by name or hid first, and the images of the docs answer are never passed on. A managed app expects docs when it has a container or an image, as the core reads them through either.

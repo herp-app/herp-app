@@ -1,0 +1,140 @@
+_hid: Layout.69c143defba6d26197b0ff0c
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderLayout
+label: Order Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - pageArea:
+        id: header-meta
+        props:
+          area: headerMeta
+          region:
+            id: region-header-meta
+            layout: stack
+            gap: xs
+            elements:
+              - slot:
+                  id: header-chips
+                  layout: inline
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-left
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-positions
+                    props:
+                      label: Positions
+                      icon: list
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-positions
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: positions
+                          - slot:
+                              id: totals
+                - fieldset:
+                    id: fieldset-notes
+                    props:
+                      label: Notes
+                      icon: notes
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-notes
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: notes
+          - region:
+              id: region-right
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-customer
+                    props:
+                      label: Customer
+                      icon: person
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-customer
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: customer
+                - fieldset:
+                    id: fieldset-documents
+                    props:
+                      label: Documents
+                      icon: attach_file
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-documents
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: documents
+                - fieldset:
+                    id: fieldset-record
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-record
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
+sidebarRail:
+  enabled: true
+  sections:
+    - id: timeline
+      label: Activity
+      icon: history
+    # The record's workflow actions; left out while there is none to start.
+    - label: Actions
+      icon: bolt
+      id: actions

@@ -3,6 +3,7 @@ import { Box, Grid, Skeleton } from '@mui/material';
 import { useEffect, useMemo, useRef } from 'react';
 import { useAtomValue } from 'jotai';
 import { ViewProvider, viewDataAtom, viewDataFetchingAtom, viewQueryAtom } from '../views/ViewContext';
+import { viewTypeBehaviorOf } from '../views/viewTypeBehaviors';
 import { useLayoutEmptyContent } from './LayoutEmptyContent';
 import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
@@ -18,7 +19,8 @@ import { EmbeddedViewActionsScope } from '../../ui/section/CardActions';
  * (`contentPathOf`), so it hears the content events of its entity. It shows
  * the skeleton until the bundle name is known. Once loaded without any entry (and without a filter or
  * search of the viewer's own) it reports itself empty to its layout, which hides it where the layout
- * hides its empty fields (`LayoutEmptyContent`).
+ * hides its empty fields (`LayoutEmptyContent`). A view type that loads its records itself (planner,
+ * calendar) keeps them out of the view data, so it never reports itself empty.
  */
 
 /** Whether a query value (filter, search) is set to something. */
@@ -32,15 +34,16 @@ function isSet(value: unknown): boolean {
 const EMPTY_SETTLE_MS = 300;
 
 /** Reports to the layout whether the view has loaded without entries; renders nothing. Mounted
- *  inside the view's provider, so it reads this placement's own data. */
-function ViewEmptyReporter({ placementFiltered }: { placementFiltered: boolean }): null {
+ *  inside the view's provider, so it reads this placement's own data. A view type with `ownLoading`
+ *  has no records in that data, so it is never empty here. */
+function ViewEmptyReporter({ placementFiltered, ownLoading }: { placementFiltered: boolean; ownLoading: boolean }): null {
     const emptyContent = useLayoutEmptyContent();
     const data = useAtomValue(viewDataAtom);
     const fetching = useAtomValue(viewDataFetchingAtom);
     const query = useAtomValue(viewQueryAtom) as Record<string, unknown>;
     // A list narrowed by the viewer is not empty, it just matches nothing right now.
     const narrowed = !placementFiltered && (isSet(query.filter) || isSet(query.search));
-    const empty = !fetching && !narrowed && !!data && data.length === 0 && data.data.length === 0;
+    const empty = !ownLoading && !fetching && !narrowed && !!data && data.length === 0 && data.data.length === 0;
     const setEmpty = emptyContent?.setEmpty;
     useEffect(() => {
         if (!setEmpty) return undefined;
@@ -122,7 +125,7 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
                 embedded views. */}
             <EmbeddedViewActionsScope>
                 <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery} baseFilter={variant.defaultFilter}>
-                    <ViewEmptyReporter placementFiltered={!!variant.filterOverride} />
+                    <ViewEmptyReporter placementFiltered={!!variant.filterOverride} ownLoading={!!viewTypeBehaviorOf(showDoc).ownLoading} />
                     <View view={showDoc} disableActions={false} />
                 </ViewProvider>
             </EmbeddedViewActionsScope>

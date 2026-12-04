@@ -4,13 +4,14 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import Axios, { AxiosError, AxiosHeaders } from "axios";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "../../../../../test/util/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "../../../../../test/util/test-utils";
 import { queryClient } from "../../../../utils/queryClient";
 import AppUpdateWizard from "./AppUpdateWizard";
 
 /**
  * @file Spec of the steps of the update wizard of an app: the version step with its check, the
- * review step with its warning and a review that cannot be read, and the run with its result.
+ * review step with its warning and a review that cannot be read, which Back and Next ask again, and
+ * the run with its result. Once the run ended, the review is not read again.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -186,6 +187,41 @@ describe("AppUpdateWizard flow", () => {
         expect(screen.getByText(/^An update cannot be undone\./)).toBeTruthy();
         expect(await screen.findByText(/The new version could not be read\.\s+The package has no manifest\./)).toBeTruthy();
         expect(button("Run update").disabled).toBe(true);
+    });
+
+    it("asks a refused review again when the operator goes Back and Next, so an app fixed meanwhile can be updated", async () => {
+        waiting = "1.1.0";
+        reviewRefusal = "The package has no manifest.";
+        openWizard();
+        await screen.findByText("1.1.0");
+        fireEvent.click(button("Next"));
+        expect(await screen.findByText(/The new version could not be read\.\s+The package has no manifest\./)).toBeTruthy();
+        expect(reviewReads).toHaveLength(1);
+
+        // The app was fixed while the dialog stayed open.
+        reviewRefusal = undefined;
+        fireEvent.click(button("Back"));
+        fireEvent.click(button("Next"));
+
+        expect(await screen.findByText("Review loaded")).toBeTruthy();
+        expect(reviewReads).toHaveLength(2);
+        expect(screen.queryByText(/could not be read/)).toBeNull();
+        expect(button("Run update").disabled).toBe(false);
+    });
+
+    it("reads no review after an update that ran", async () => {
+        waiting = "1.1.0";
+        openWizard();
+        await screen.findByText("1.1.0");
+        fireEvent.click(button("Next"));
+        await screen.findByText("Review loaded");
+        expect(reviewReads).toHaveLength(1);
+
+        fireEvent.click(button("Run update"));
+        expect(await screen.findByText(/App updated to version\s+1\.1\.0/)).toBeTruthy();
+        await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+
+        expect(reviewReads).toHaveLength(1);
     });
 
     it("runs the update, says the new version and tells its host when it closes", async () => {

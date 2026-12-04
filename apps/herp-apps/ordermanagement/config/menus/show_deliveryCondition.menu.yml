@@ -1,0 +1,12 @@
+_hid: Menu.6a9fdd9fa6f1ddf9151438c3
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: show_deliveryCondition
+label: Show
+icon: remove_red_eye
+parent: Menu.6579b12568f29c2dd6f32c3c
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/title;defaultValue:Delivery Condition)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6a9fdda31993eb09f011d88f
+  display: Display.6a9fdd993c4783dfd9675ae6

@@ -24,11 +24,6 @@
       "count": 1
     }
   },
-  "src/api/rest/plugins/tenant.ts": {
-    "herp/no-module-state": {
-      "count": 2
-    }
-  },
   "src/api/websocket/NamespaceSocket.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2

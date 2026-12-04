@@ -5,14 +5,15 @@ import { taxSchemeOf, type TaxSchemeFacts } from "./tax.js";
 import type { CalculatedPrice, InlinePosition, Measure, PriceDocument, PriceRule, PriceTable, ResolveRequest, TableLevel, TaxDocument, TaxRate, TaxScheme } from "./types.js";
 
 /**
- * @file Loads what one price resolution needs — the position with its order or inquiry, customer,
- * variant, product and product type, the four table levels, the active rules and the tax matrix —
- * through herp-connect. Each record is read on its own and unpopulated: populating would also
- * expand the virtual backwards lists a record carries (an order's positions, each with its own
- * references), so loading one position would cost in proportion to the size of its order. What
- * the resolution reads, compares, hashes and filters on is taken in the stored shape (`asStored`),
- * so a populated shape that reaches the loader anyway never changes its outcome. References are
- * read and content hids recognised with the herp-types hid module (`getHid`, `parseContentHid`).
+ * @file Loads what the price resolution needs for one position: the position with its order or
+ * inquiry, customer, variant, product and product type, the article with its price levels and its
+ * calculated price, the active rules and the tax matrix — through herp-connect. Each record is read
+ * on its own and unpopulated: populating would also expand the virtual backwards lists a record
+ * carries (an order's positions, each with its own references), so loading one position would cost
+ * in proportion to the size of its order. What the resolution reads, compares, hashes and filters on
+ * is taken in the stored shape (`asStored`), so a populated shape that reaches the loader anyway
+ * never changes its outcome. References are read and content hids recognised with the herp-types
+ * hid module (`getHid`, `parseContentHid`).
  */
 
 /** The slice of herp-connect's content client the loader needs (mockable in specs). */
@@ -27,6 +28,8 @@ type Ref = string | { _hid?: string } | null | undefined;
 
 interface ArticleRecord extends IValues {
     priceTable?: PriceTable;
+    /** What another app computed for the article, next to its set tiers. */
+    calculatedPrice?: CalculatedPrice | null;
     tax?: Ref;
     product?: Ref | ProductRecord;
     productType?: Ref;
@@ -124,11 +127,10 @@ function filterOf(fields: Record<string, unknown>): string {
 }
 
 /**
- * The calculation an article stores next to its set tiers (`priceTable.calculated`) as a level of
- * its own: the article's price when it has no set tiers, a visible alternative when it has.
+ * The calculated price an article stores next to its price table (field `calculatedPrice`) as a
+ * level of its own: the article's price when it has no set tiers, a visible alternative when it has.
  */
-function storedCalculation(source: "variantCalculated" | "productCalculated", ref: string | undefined, table: PriceTable | undefined): TableLevel {
-    const calculated = table?.calculated;
+function storedCalculation(source: "variantCalculated" | "productCalculated", ref: string | undefined, calculated: CalculatedPrice | null | undefined): TableLevel {
     const tiers = Array.isArray(calculated?.tiers) && calculated.tiers.length > 0 ? calculated.tiers : undefined;
     return {
         source,
@@ -158,6 +160,24 @@ async function record<T extends IValues>(client: PricingClient, value: Ref | T, 
     } catch (error) {
         warnings.push(`could not load ${hid}: ${error instanceof Error ? error.message : String(error)}`);
         return undefined;
+    }
+}
+
+/**
+ * The customer article infos of a product, or none on an instance that runs without the entity
+ * `customerArticleInfo`: the price then comes from the article tables. The core answers a listing
+ * of an entity it does not have with a plain 500, so any failure of this one listing counts as
+ * "no infos". A core that is down or refuses the app still fails the resolution, at the listing of
+ * the price rules right after.
+ */
+async function customerArticleInfos(client: PricingClient, productHid: string): Promise<Array<CustomerArticleInfo>> {
+    try {
+        return (await client.listRaw<CustomerArticleInfo>("ordermanagement", "customerArticleInfo", {
+            filter: filterOf({ product: { $eq: productHid } }),
+            limit: 200,
+        })).data;
+    } catch {
+        return [];
     }
 }
 
@@ -244,10 +264,7 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
 
     const levels: Array<TableLevel> = [...calculatedAt("position")];
     if (productHid) {
-        const infos = (await client.listRaw<CustomerArticleInfo>("masterdata", "customerArticleInfo", {
-            filter: filterOf({ product: { $eq: productHid } }),
-            limit: 200,
-        })).data;
+        const infos = await customerArticleInfos(client, productHid);
         const forCustomer = infos.filter((info) => customerHid && hidOf(info.customer) === customerHid);
         const variantInfo = forCustomer.find((info) => variantHid && hidOf(info.variant) === variantHid);
         const productInfo = forCustomer.find((info) => !hidOf(info.variant));
@@ -257,9 +274,9 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
     // Per article level: the set tiers, then the level's calculation — computed for this position
     // when the provider did, else as stored at the article by the last article run.
     levels.push({ source: "variantTable", ref: variantHid ?? "", table: variant?.priceTable });
-    levels.push(...calculatedAt("variant"), storedCalculation("variantCalculated", variantHid, variant?.priceTable));
+    levels.push(...calculatedAt("variant"), storedCalculation("variantCalculated", variantHid, variant?.calculatedPrice));
     levels.push({ source: "productTable", ref: productHid ?? "", table: product?.priceTable });
-    levels.push(...calculatedAt("product"), storedCalculation("productCalculated", productHid, product?.priceTable));
+    levels.push(...calculatedAt("product"), storedCalculation("productCalculated", productHid, product?.calculatedPrice));
 
     const rules = (await client.listRaw<PriceRule & IValues>("ordermanagement", "priceRule", {
         filter: filterOf({ active: { $ne: false } }),
@@ -269,7 +286,7 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
     const taxClass = hidOf(variant?.tax) ?? hidOf(product?.tax);
     // The whole matrix: rows for this class and rows for every class (no class named) both count,
     // and it is a handful of records.
-    const taxRates = (await client.listRaw<TaxRate & IValues>("masterdata", "taxRate", { limit: 500 })).data;
+    const taxRates = (await client.listRaw<TaxRate & IValues>("ordermanagement", "taxRate", { limit: 500 })).data;
     if (!taxClass && (variantHid || productHid)) {
         warnings.push("article has no tax class");
     }

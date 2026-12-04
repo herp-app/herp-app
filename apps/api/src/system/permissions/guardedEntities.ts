@@ -108,8 +108,8 @@ export interface IGuardRule {
 const RULES: { readonly [K in GuardedType]: IGuardRule & { readonly type: K } } = {
     // The user directory stays readable for everyone (pickers, mentions, displays). The roles of
     // other users are the privileged's business; on their own record a user edits only the
-    // profile — roles, userType, email (the login key) and username (the personal-role title)
-    // are written by the privileged only.
+    // profile (name, password, language, time zone, avatar) — roles, userType, email (the login
+    // key) and username (the personal-role title) are written by the privileged only.
     "Content__system__users": {
         type: "Content__system__users",
         label: "users",
@@ -118,7 +118,7 @@ const RULES: { readonly [K in GuardedType]: IGuardRule & { readonly type: K } } 
         identityManaged: true,
         readRestrictedFields: ["roles"],
         write: { create: "privileged", update: "owner", delete: "privileged" },
-        ownerWritableFields: ["realName", "password", "language", "avatar"],
+        ownerWritableFields: ["realName", "password", "language", "timezone", "avatar"],
     },
     "Content__system__roles": {
         type: "Content__system__roles",

@@ -30,7 +30,8 @@ import { sensitiveValuePaths, stripSensitive } from "../utils/sensitiveValues.js
 
 /**
  * @file Tests of the guarded system entities (guardedEntities.ts). They cover what a viewer receives
- * of a guarded row, the read-only fields, identity grants and the owners of guarded records, and a
+ * of a guarded row, the read-only fields (the profile fields a user writes on their own record, the
+ * time zone among them), identity grants and the owners of guarded records, and a
  * viewer an app acting as the user is, for whom every guarded write is refused. A populated record
  * nested deeper than the projection walks is left out, never passed on unprojected. A value nested
  * deeper with no record in it is kept whole and unwalked, also a list of 130,000 items down there,
@@ -180,8 +181,20 @@ describe("guardedEntities: outbound shapes", () => {
  */
 describe("guardedEntities: read-only fields and identity grants", () => {
 
-    const USER_FIELDS = ["_hid", "realName", "password", "language", "avatar", "email", "username", "roles", "userType"];
+    const USER_FIELDS = ["_hid", "realName", "password", "language", "timezone", "avatar", "email", "username", "roles", "userType"];
     const identityManager: IGuardViewer = { userHid: BOB, isAdmin: false, canManageIdentity: true };
+
+    it("lets a user who is not privileged set the time zone of their own record, so a profile save keeps it", () => {
+        const users = ruleFor("system", "users");
+        const payload = { _hid: ALICE, timezone: "America/New_York", roles: [ROLE] };
+
+        expect(readOnlyFields(users, alice, { _hid: ALICE }, ["_hid", "timezone"])).toEqual([]);
+        expect(ownerWritablePayload(users, alice, payload)).toEqual({ _hid: ALICE, timezone: "America/New_York" });
+        // Clearing it is a change too: empty means the zone of the tenant.
+        expect(ownerWritablePayload(users, alice, { _hid: ALICE, timezone: null })).toEqual({ _hid: ALICE, timezone: null });
+        // Another user's zone stays read-only.
+        expect(readOnlyFields(users, alice, { _hid: BOB }, ["_hid", "timezone"])).toEqual(["timezone"]);
+    });
 
     it("leaves a user only the profile fields of their own record, nothing of another's, and the privileged everything", () => {
         const users = ruleFor("system", "users");

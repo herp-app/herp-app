@@ -1,0 +1,6 @@
+_hid: Entity.6124b609efc4eedce5fe3aa1
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customers
+fields:
+  taxScheme: Field__enumeration.6a9fed6034a0da47a8f8093d

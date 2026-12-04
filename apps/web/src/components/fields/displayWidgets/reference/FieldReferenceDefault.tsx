@@ -9,25 +9,24 @@ import getRestPath from '../../../../utils/getRestPath';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths, withPopulate } from '../../../../utils/referenceTemplate';
-import { effectiveLabelTemplate, resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
-import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/useReferenceLabel';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
 import { useT } from '../../../translation/Translation';
 
 /**
  * @file Default display widget of a reference field: the referenced document's label, from the
  * populated value or a fetch of the document. A reference to a record offers "Open in new tab" /
- * "Open in split" on a right-click on its label (kit ContextMenu, handover 10.12).
+ * "Open in split" on a right-click on its label (kit ContextMenu).
+ * The label is the widget's label override (`labelTemplate`), else the record's own label (`_label`).
  */
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
-    labelField?: string;
     variant?: FieldDisplayVariant;
-    /** Optional herp-expressions template authored in the widget config.
-     *  When set and resolvable, replaces the `labelField` lookup with the
-     *  resolved string. Pills reference the linked entity's fields under
-     *  the `field` context key (e.g. `{{context(field:./name;)}}`). */
+    /** Label override: a herp-expressions template authored in the widget config.
+     *  When it resolves to a text, it replaces the record's own label. Pills
+     *  reference the linked record under the `referencedContent` context key
+     *  (e.g. `{{context(referencedContent:/name)}}`). */
     template?: string;
 }
 
@@ -37,14 +36,13 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const effectiveVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
-    // Label template: the widget's own, else the referenced entity's
-    // `defaultReferenceLabel`. Resolved before the fetch, because the reference
+    // The widget's label override. Known before the fetch, because the reference
     // chains it walks (`referencedContent:/a/b`) decide what has to be
-    // populated for the nested paths to resolve.
-    // An empty field labels nothing: no entity read for it.
-    const entityTemplate = useEntityReferenceLabel(value ? field.reference.type : undefined);
-    const template = effectiveLabelTemplate(widget?.configuration?.template, entityTemplate);
+    // populated for the nested paths to resolve. Without it the record brings
+    // its own label (`_label`, from its entity's default reference label).
+    const template = widgetLabelTemplate(widget);
     const templatePopulate = derivePopulatePaths(template);
+    const labelOf = useReferenceLabeller(template);
 
     // A value populated by the list request (an object carrying its hid and
     // every path the template walks) is the content — no fetch of its own.
@@ -73,18 +71,7 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const { data: fetched, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
     const content = embedded ?? fetched;
 
-    const { data: contextData } = useMergedDataContext();
-
-    const referenceLabel = useMemo(
-        () => resolveReferenceLabel({
-            content,
-            widgetTemplate: widget?.configuration?.template,
-            labelField: widget?.configuration?.labelField,
-            entityTemplate,
-            contextData,
-        }),
-        [content, widget?.configuration?.template, widget?.configuration?.labelField, entityTemplate, contextData],
-    );
+    const referenceLabel = useMemo(() => labelOf(content), [content, labelOf]);
 
     const hasValue = !!value && !!referenceLabel;
     const t = useT();

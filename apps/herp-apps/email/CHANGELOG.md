@@ -1,5 +1,23 @@
 # herp-app-email
 
+## 0.6.1
+
+### Patch Changes
+
+- b603bf0: 🎨 The page of a conversation is built like the other record pages. Its assignment is a chip under the subject, the key facts stand in one strip and the mails follow below.
+  🎨 The layout `mailThreadLayout` keeps its hid and gets a `headerMeta` page area, a strip for the key facts and a region for the mails. The display `mailThreadDisplay` maps its placements to the new slots, puts labels left and hides empty fields. New field widget `threadAssignmentChip` for the chip under the subject. The chip has a colour only when the field `threadAssignment` gives its items one.
+- Updated dependencies [9c4d422]
+- Updated dependencies [e1e7186]
+- Updated dependencies [f38cdaf]
+- Updated dependencies [ced843b]
+- Updated dependencies [3c40dcf]
+- Updated dependencies [203d5b2]
+  - herp-types@0.3.0
+  - herp-connect@1.2.3
+  - herp-blocks@0.1.0
+  - herp-app@1.3.3
+  - herp-widget@1.1.1
+
 ## 0.6.0
 
 ### Minor Changes

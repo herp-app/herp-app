@@ -30,7 +30,7 @@ export const FIELD_TYPES = [
     "block", "enumeration", "password", "secret", "serial", "hid", "reference",
     "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
     "asset", "dynamicDocumentSchema", "dynamicDocumentValues", "vocabulary",
-    "measure", "percentage", "dateOnly", "phone",
+    "measure", "percentage", "dateOnly", "phone", "dateRange",
 ] as const;
 
 /**

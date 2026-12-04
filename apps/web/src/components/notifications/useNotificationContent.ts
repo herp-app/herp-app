@@ -9,7 +9,7 @@ import { useT } from "../translation/Translation";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { getLabel } from "../../utils/helper";
 import useContentById from "../../utils/useContentById";
-import { timelineHighlightAtom } from "../timeline/timelineHighlight";
+import { timelineHighlightAtom, timelineHighlightRecordAtom } from "../timeline/timelineHighlight";
 
 /**
  * @file What a notification shows and does, shared by the toast (NotificationMessage) and the rows of
@@ -30,6 +30,7 @@ export default function useNotificationContent(notification: INotificationInstan
     const removeNotification = useSetAtom(removeNotificationAtom);
     const markRead = useSetAtom(markReadAtom);
     const setTimelineHighlight = useSetAtom(timelineHighlightAtom);
+    const setTimelineHighlightRecord = useSetAtom(timelineHighlightRecordAtom);
     const { goToContent } = useTabNavigate();
 
     // Resolve the trigger user and the source content so the header can read
@@ -96,12 +97,16 @@ export default function useNotificationContent(notification: INotificationInstan
         markReadNow();
         if (source?.contentId) {
             // Flag the target entry (e.g. the comment) so the timeline scrolls
-            // to and flashes it once it renders.
-            if (source.elementId) setTimelineHighlight(source.elementId);
+            // to and flashes it once it renders, and its record, so that record's
+            // sidebar rail opens on the timeline (else there is nothing to scroll to).
+            if (source.elementId) {
+                setTimelineHighlightRecord(source.contentId);
+                setTimelineHighlight(source.elementId);
+            }
             goToContent(source.contentId);
         }
         hide();
-    }, [markReadNow, source, goToContent, hide, setTimelineHighlight]);
+    }, [markReadNow, source, goToContent, hide, setTimelineHighlight, setTimelineHighlightRecord]);
 
     const minutes = Math.round((Date.now() - date.getTime()) / 1000 / 60);
     const dateLabel = minutes > 59

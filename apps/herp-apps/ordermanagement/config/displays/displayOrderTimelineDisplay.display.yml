@@ -1,0 +1,36 @@
+_hid: Display.6a324e415fe08a435dc8188d
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: displayOrderTimelineDisplay
+label: Order Timeline Display
+description: Displays order information in timelines
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.617a9a5e05d465e2d7df2a38
+# One narrow column for the activity rail: number and status, then customer order number and
+# shipping date. The positions stay on the order itself.
+layouts:
+  - layout: Layout.6af5dd74667827e66de4aee2
+    slots:
+      - slotId: head
+        _hid: Item.6aff1259b92193ca379c9cbd
+        element:
+          field:
+            fieldReference: Field__serial.617a9948526724e24a5fb998
+        widget: FieldWidget.6af5dd745da71eb150a57e26
+      - slotId: head
+        _hid: Item.6aff1259b92193ca379c9cbe
+        element:
+          field:
+            fieldReference: Field__enumeration.617a99f0144cdae27909fd30
+        widget: FieldWidget.6af5dd74e9436ab4c760a5f3
+      - slotId: details
+        _hid: Item.6aff1259b92193ca379c9cbf
+        element:
+          field:
+            fieldReference: Field__string.65800b90a7496e627674b7fb
+      - slotId: details
+        _hid: Item.6aff1259b92193ca379c9cc0
+        element:
+          field:
+            fieldReference: Field__dateOnly.65800aefba6c865f42130ca6

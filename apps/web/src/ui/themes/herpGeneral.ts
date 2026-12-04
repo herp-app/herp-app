@@ -6,7 +6,7 @@ import { herpTokens } from 'herp-ui';
  * @file The MUI theme of the parts not on herp-ui yet, built from herp-ui's tokens so they look like
  * the kit while the sweep replaces them: the kit's colours (blue text and lines in `primaryText`,
  * the light blue only as a button fill), surfaces, text and divider colours, the six text styles
- * (MUI's variants mapped as accepted 2026-11-06, weights 400/500 only), sentence-case buttons,
+ * (MUI's variants mapped onto them, weights 400/500 only), sentence-case buttons,
  * 4px corners, control borders at 3:1, the kit's tooltip and table head rule. Light and dark read the
  * matching token theme; `herpLight` / `herpDark` only add their dialog ground.
  */

@@ -5,6 +5,7 @@
  * takes all of it, `data-full-screen` fills the window. Title in the heading style, text in body /
  * muted, the close button beside the title, actions right-aligned with 8px gaps — buttons that do
  * not fit wrap upwards (the main action on top), on a phone they stand full width below each other. Fades and scales in and out.
+ * A closed dialog kept mounted (`keepMounted`) is not shown.
  */
 @layer herp.components {
     .backdrop {
@@ -30,6 +31,13 @@
         justify-content: center;
         padding: var(--herp-size-dialog-margin);
         overflow: hidden;
+    }
+
+    /* A closed dialog with keepMounted stays in the page, hidden (Base UI sets `hidden`). */
+    .backdrop[hidden],
+    .viewport[hidden],
+    .popup[hidden] {
+        display: none;
     }
 
     .viewport[data-full-screen] {

@@ -1,18 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type HerpConnect from "herp-connect";
-import type { IAiTask } from "./taskRegistry.js";
-import { UserTokenRefused, visibleTaskHids } from "./taskVisibility.js";
+import type { IAiTask, IAiWorkflowTask } from "./taskRegistry.js";
+import { CallerRefused, visibleTaskHids } from "./taskVisibility.js";
 
 /**
  * @file Specs of the read probe: what each outcome means for a task, that a target which is no
  * machine name, or none at all, is never probed, and that a failed call's error object (which holds
- * the user token) never reaches the log or the refusal.
+ * the user token) never reaches the log or the refusal. A workflow task is probed with the trigger
+ * info of its manual trigger, once per workflow and trigger key; its trigger key is encoded so that
+ * the path survives the URL of the call unchanged (an apostrophe too). A refusal names what the core
+ * refused: the user token or the app's signature for a user connector, the api key for a key caller.
  */
 
 const TOKEN = "user-token-from-the-core";
 
 function task(name: string, targetEntity: string): IAiTask {
     return { _hid: `Content__mcp__aiTask.${name}`, name, kind: { search: {} }, targetBundle: "crm", targetEntity };
+}
+
+const WORKFLOW = "Workflow.6afc2255e6b81e0732593deb";
+const OTHER_WORKFLOW = "Workflow.6afc2256603548326a7f44a5";
+
+function workflowTask(name: string, workflow = WORKFLOW, trigger?: string): IAiWorkflowTask {
+    return { _hid: `Content__mcp__aiTask.${name}`, name, kind: { workflow: {} }, start: { workflow, ...(trigger ? { trigger } : {}), inputFields: [] } };
 }
 
 /** Fails like axios: its config holds the headers of the call, so it must never be logged whole. */
@@ -25,7 +35,16 @@ function failure(status?: number, data?: unknown) {
 
 function connector(outcomes: Record<string, unknown> = {}) {
     const probes: Array<{ target: string; params: unknown }> = [];
+    const infos: Array<{ path: string; params: unknown; options: unknown }> = [];
     const fake = {
+        rest: {
+            get: async (path: string, params?: unknown, options?: unknown) => {
+                infos.push({ path, params, options });
+                const outcome = outcomes[path];
+                if (outcome instanceof Error) throw outcome;
+                return { data: outcome ?? { disabled: false } };
+            },
+        },
         content: {
             listHidsRaw: async (bundle: string, entity: string, params: unknown) => {
                 probes.push({ target: `${bundle}/${entity}`, params });
@@ -34,7 +53,7 @@ function connector(outcomes: Record<string, unknown> = {}) {
             },
         },
     } as unknown as HerpConnect;
-    return { fake, probes };
+    return { fake, probes, infos };
 }
 
 describe("visibleTaskHids", () => {
@@ -118,10 +137,32 @@ describe("visibleTaskHids", () => {
 
         const refused = await visibleTaskHids([task("find", "customers"), task("list", "orders")], fake).catch((error: unknown) => error);
 
-        expect(refused).toBeInstanceOf(UserTokenRefused);
+        expect(refused).toBeInstanceOf(CallerRefused);
         expect((refused as Error).message).toBe(message);
         expect((refused as Error).cause).toBeUndefined();
         expect(Object.getOwnPropertyNames(refused).sort()).toEqual(["message", "stack"]);
+    });
+
+    it.each([
+        ["a 401 with a reason", failure(401, { reason: "unknown-api-key" }), "herp refused the api key: unknown-api-key."],
+        ["a 401 without a reason", failure(401), "herp refused the api key: HTTP 401."],
+    ])("names the api key for a key caller on %s", async (_case, outcome, message) => {
+        const { fake } = connector({ customers: outcome });
+
+        const refused = await visibleTaskHids([task("find", "customers")], fake, "key").catch((error: unknown) => error);
+
+        expect(refused).toBeInstanceOf(CallerRefused);
+        expect((refused as Error).message).toBe(message);
+        expect((refused as Error).cause).toBeUndefined();
+        expect(Object.getOwnPropertyNames(refused).sort()).toEqual(["message", "stack"]);
+    });
+
+    it("hides a task for a key caller on a plain 403, a delegated reason included: a key carries no user token", async () => {
+        const { fake } = connector({ customers: failure(403, { reason: "delegated-not-an-app" }), orders: failure(403) });
+
+        await expect(visibleTaskHids([task("find", "customers"), task("list", "orders")], fake, "key")).resolves.toEqual(new Set());
+
+        expect(warn).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -146,5 +187,119 @@ describe("visibleTaskHids", () => {
         await expect(visibleTaskHids([missing, task("list", "orders")], fake)).resolves.toEqual(new Set(["Content__mcp__aiTask.list"]));
 
         expect(probes.map((probe) => probe.target)).toEqual(["crm/orders"]);
+    });
+
+    describe("a workflow task", () => {
+        const INFO = `/workflows/${WORKFLOW}/trigger-info?source=manual`;
+
+        it("is kept when the trigger info of its manual trigger answers, asked uncached", async () => {
+            const { fake, probes, infos } = connector();
+
+            await expect(visibleTaskHids([workflowTask("start")], fake)).resolves.toEqual(new Set(["Content__mcp__aiTask.start"]));
+
+            expect(infos).toEqual([{ path: INFO, params: undefined, options: { cache: false } }]);
+            expect(probes).toEqual([]);
+            expect(warn).not.toHaveBeenCalled();
+        });
+
+        it("asks with the trigger key encoded inside the path, which is signed as it is sent", async () => {
+            const { fake, infos } = connector();
+
+            await visibleTaskHids([workflowTask("start", WORKFLOW, "from mcp&source=menu/ü")], fake);
+
+            expect(infos.map((info) => info.path)).toEqual([`${INFO}&trigger=from%20mcp%26source%3Dmenu%2F%C3%BC`]);
+        });
+
+        it.each([
+            ["today's", "today%27s"],
+            ["it's (new)! *~", "it%27s%20(new)!%20*~"],
+        ])("encodes the trigger key %j as the URL of the call does, so the signed path is the sent one", async (trigger, encoded) => {
+            const { fake, infos } = connector();
+
+            await visibleTaskHids([workflowTask("start", WORKFLOW, trigger)], fake);
+
+            const [path] = infos.map((info) => info.path);
+            expect(path).toBe(`${INFO}&trigger=${encoded}`);
+            // The http client sends the path through a URL, and the core signs what arrives.
+            const sent = new URL(`http://herp.invalid/api${path}`);
+            expect(`${sent.pathname}${sent.search}`).toBe(`/api${path}`);
+            expect(sent.searchParams.get("trigger")).toBe(trigger);
+        });
+
+        it("is hidden without a word on a 403 and when the workflow is disabled", async () => {
+            const { fake } = connector({
+                [INFO]: failure(403, { reason: "missing-permission" }),
+                [`/workflows/${OTHER_WORKFLOW}/trigger-info?source=manual`]: { disabled: true },
+            });
+
+            await expect(visibleTaskHids([workflowTask("a"), workflowTask("b", OTHER_WORKFLOW), task("list", "orders")], fake))
+                .resolves.toEqual(new Set(["Content__mcp__aiTask.list"]));
+
+            expect(warn).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["a 404", failure(404), "HTTP 404"],
+            ["a 400", failure(400), "HTTP 400"],
+            ["no response", failure(), "no response"],
+        ])("is hidden on %s and warns with its name and workflow, not the token", async (_case, outcome, said) => {
+            const { fake } = connector({ [INFO]: outcome });
+
+            await expect(visibleTaskHids([workflowTask("start"), task("list", "orders")], fake))
+                .resolves.toEqual(new Set(["Content__mcp__aiTask.list"]));
+
+            expect(warn).toHaveBeenCalledTimes(1);
+            const logged = JSON.stringify(warn.mock.calls);
+            expect(logged).toContain('\\"start\\"');
+            expect(logged).toContain(WORKFLOW);
+            expect(logged).toContain(said);
+            expect(logged).not.toContain(TOKEN);
+        });
+
+        it("shares a probe per workflow and trigger key", async () => {
+            const { fake, infos } = connector();
+            const tasks = [
+                workflowTask("a"), workflowTask("b"), workflowTask("c", WORKFLOW, "second"),
+                workflowTask("d", WORKFLOW, "second"), workflowTask("e", OTHER_WORKFLOW),
+            ];
+
+            await expect(visibleTaskHids(tasks, fake)).resolves.toEqual(new Set(tasks.map((entry) => entry._hid)));
+
+            expect(infos.map((info) => info.path)).toEqual([
+                INFO,
+                `${INFO}&trigger=second`,
+                `/workflows/${OTHER_WORKFLOW}/trigger-info?source=manual`,
+            ]);
+        });
+
+        it.each([
+            ["a delegated 403", failure(403, { reason: "delegated-not-an-app" }), "herp refused the user token: delegated-not-an-app."],
+            ["a 401", failure(401), "herp refused the MCP Server app's signature: HTTP 401."],
+        ])("fails the list on %s", async (_case, outcome, message) => {
+            const { fake } = connector({ [INFO]: outcome });
+
+            const refused = await visibleTaskHids([workflowTask("start")], fake).catch((error: unknown) => error);
+
+            expect(refused).toBeInstanceOf(CallerRefused);
+            expect((refused as Error).message).toBe(message);
+        });
+
+        it("names the api key for a key caller on a 401", async () => {
+            const { fake } = connector({ [INFO]: failure(401, { reason: "unknown-api-key" }) });
+
+            const refused = await visibleTaskHids([workflowTask("start")], fake, "key").catch((error: unknown) => error);
+
+            expect(refused).toBeInstanceOf(CallerRefused);
+            expect((refused as Error).message).toBe("herp refused the api key: unknown-api-key.");
+        });
+
+        it("is hidden unprobed when its workflow hid would leave the path", async () => {
+            const { fake, infos } = connector();
+
+            await expect(visibleTaskHids([workflowTask("odd", "Workflow.x/../y")], fake)).resolves.toEqual(new Set());
+
+            expect(infos).toEqual([]);
+            expect(warn).toHaveBeenCalledWith('aiTask "odd": hidden, its workflow Workflow.x/../y is no Workflow hid');
+        });
     });
 });

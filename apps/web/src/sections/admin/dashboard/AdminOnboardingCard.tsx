@@ -5,11 +5,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Box, Chip, Stack, Step, StepContent, StepLabel, Stepper } from "@mui/material";
 import Icon from "../../../ui/Icon";
 import { getHid } from "../../../utils/helper";
+import { useMarketplace } from "../apps/shared/useMarketplace";
 import { AdminCard, AdminMenuLink, ListSkeleton } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
 import btn from "../../../ui/buttons/buttonLayout.module.css";
 import outer from "../../../ui/spacing/outerSpacing.module.css";
 import u from "../../../ui/layout/utils.module.css";
+
+/**
+ * @file The "Getting started" card of the admin dashboard: the setup steps, and once they are done
+ * or skipped, tips with links into the admin area (the tip about apps opens the marketplace, where
+ * herp can run apps itself).
+ */
 
 /** The system bundle — its built-in bundle/entities/forms/views/menus must not
  *  count as user progress, so completion looks only at non-system records. */
@@ -23,6 +30,7 @@ const FORM_DESIGNER_MENU = "Menu.63bfe38a776ae9d175e85fd9";
 const VIEWS_MENU = "Menu.6925a1b2c3d4e5f6a7b8c001";
 const MENU_DESIGNER_MENU = "Menu.68cb0a1f3e7d4b2a1c5f9e01";
 const APPS_MENU = "Menu.61361807e9326b85feae18e2";
+const MARKETPLACE_MENU = "Menu.6b102b137739ead32c59a01c";
 const TIMELINE_DESIGNER_MENU = "Menu.6a27e00100000000000000c1";
 
 interface IListItem extends IValues { bundle?: unknown }
@@ -38,14 +46,24 @@ const STEPS: StepDef[] = [
     { key: "menu", endpoint: "/menus", label: "Wire a menu", body: "So users can reach it from the sidebar.", cta: "Open the menu designer", hid: MENU_DESIGNER_MENU },
 ];
 
-interface Tip { id: string; icon: string; title: string; body: string; menuHid?: string; menuLabel?: string; since?: string }
+interface Tip {
+    id: string;
+    icon: string;
+    title: string;
+    body: string;
+    menuHid?: string;
+    menuLabel?: string;
+    since?: string;
+    /** The link only where herp can run apps itself (a container runtime), e.g. to the marketplace. */
+    needsAppRuntime?: boolean;
+}
 
 // Always-on tips shown once setup is done / skipped. Append version tips here
 // with `since: "<version>"` to surface a "New" badge for that release.
 const TIPS: Tip[] = [
     { id: "timeline", icon: "timeline", title: "Add a timeline", body: "Show a record's activity — versions, comments and related records — on its form or display.", menuHid: TIMELINE_DESIGNER_MENU, menuLabel: "Open the timeline designer" },
     { id: "personas", icon: "theater_comedy", title: "What are personas?", body: "Personas bundle a role and a start menu, so a user can switch how the app looks and what they may do — without a separate login." },
-    { id: "apps", icon: "extension", title: "What are apps?", body: "Apps are external services registered with herp (PDF, backup, WebDAV, …) that extend it and appear in the apps area." },
+    { id: "apps", icon: "extension", title: "What are apps?", body: "Apps are external services registered with herp (PDF, backup, WebDAV, …) that extend it and appear in the apps area. The marketplace installs them with one click.", menuHid: MARKETPLACE_MENU, menuLabel: "Open the marketplace", needsAppRuntime: true },
 ];
 
 const Q = { staleTime: 60_000, retry: false as const, refetchOnWindowFocus: false } as const;
@@ -70,6 +88,8 @@ export default function AdminOnboardingCard() {
     const queries = [bundles, entities, forms, views, menus];
 
     const isLoading = queries.some((q) => q.isLoading);
+    // Whether herp can install apps; until the marketplace answered, the link waits.
+    const canInstallApps = useMarketplace().data?.canInstall === true;
 
     // A step is done when at least one non-system record exists for it.
     const done = useMemo(() => STEPS.map((step, i) => {
@@ -117,7 +137,7 @@ export default function AdminOnboardingCard() {
                                         {tip.since && <Chip size="small" color="primary" label={t("New")} />}
                                     </Box>
                                     <Text variant="body2" color="muted">{t(tip.body)}</Text>
-                                    {tip.menuHid && tip.menuLabel && <AdminMenuLink hid={tip.menuHid} label={t(tip.menuLabel)} variant="caption" />}
+                                    {tip.menuHid && tip.menuLabel && (!tip.needsAppRuntime || canInstallApps) && <AdminMenuLink hid={tip.menuHid} label={t(tip.menuLabel)} variant="caption" />}
                                 </Box>
                             </Box>
                         ))}

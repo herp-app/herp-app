@@ -1,0 +1,24 @@
+_hid: Display.6afc6272a545edb7808608ab
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionTimelineDisplay
+label: Order Position Timeline Display
+description: Displays an order position in timelines
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.657855e17e9aa7b8538ff00a
+# One narrow column for the activity rail of a variant: the order and the quantity with left labels.
+# The variant is the shown record; variation values and the price table stay on the position.
+layouts:
+  - layout: Layout.6af5dd74667827e66de4aee2
+    slots:
+      - slotId: details
+        _hid: Item.6aff1259b92193ca379c9d8a
+        element:
+          field:
+            fieldReference: Field__reference.65785866c06018c6e9511d40
+      - slotId: details
+        _hid: Item.6aff1259b92193ca379c9d8b
+        element:
+          field:
+            fieldReference: Field__measure.61794c426f3b73b862d8a553

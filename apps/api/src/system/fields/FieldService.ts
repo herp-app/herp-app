@@ -2,8 +2,8 @@ import type { IFields } from "./fields/index.js";
 import type { IValues } from "./BaseCollection.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { IFilter } from "../filters/Filter.js";
-import type { IMigrationOperation, IFieldMigrationDecision } from "herp-types";
-import { typeOfHidOrType } from "herp-types";
+import type { IMigrationOperation, IMigrationOperationParams, IFieldMigrationDecision } from "herp-types";
+import { FEATURE_KEY, typeOfHidOrType } from "herp-types";
 import { getFieldInstance } from "./fields/index.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -29,8 +29,19 @@ import { rebuildRegistry } from "../configurations/ConfigurationUtils.js";
  * one built from it, is left out and reported in the system log), creates, updates and deletes
  * fields (through migrations) and refreshes the content schemas of the entities using a changed field.
  * It also knows the field documents of a delivery that is being validated (pending fields), so a
- * widget delivered next to its field can be checked against it.
+ * widget delivered next to its field can be checked against it. A field may name the feature it
+ * belongs to in the key `feature`. A load keeps it, and no save of this service sends it to the
+ * writer, so a save never changes the key in the yml.
  */
+
+/**
+ * The params of the `ensureField` a save sends: the whole field, with its bundle by name. The key
+ * `feature` is left out. A save never says which feature a field belongs to, and the writer leaves
+ * a key alone that it is not sent. Sent on, a held value would set the key, and null would delete it.
+ */
+function ensureFieldParamsOf(field: Field, bundleName: string, bundleHid: string): IMigrationOperationParams {
+    return { ..._.omit(field.cloneValues(), FEATURE_KEY), bundle: bundleName, bundleHid };
+}
 
 /**
  * Service singleton to work with content
@@ -286,11 +297,7 @@ class FieldService {
 
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Create field ${newField.name}`,
-                [{ action: 'ensureField', params: {
-                    ...newField.cloneValues(),
-                    bundle: bundleName,
-                    bundleHid: newField.bundle.toString(),
-                }}],
+                [{ action: 'ensureField', params: ensureFieldParamsOf(newField, bundleName, newField.bundle.toString()) }],
             );
 
             this.fields.push(newField);
@@ -333,7 +340,7 @@ class FieldService {
 
         const ensureFullConfig: IMigrationOperation = {
             action: 'ensureField',
-            params: { ...updatedField.cloneValues(), bundle: bundleName, bundleHid },
+            params: ensureFieldParamsOf(updatedField, bundleName, bundleHid),
         };
 
         const operations: IMigrationOperation[] = [];

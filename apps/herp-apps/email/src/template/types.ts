@@ -1,4 +1,4 @@
-import type { Bound, IBlock, IBlockDocument, IStyleToken, Inline } from "herp-blocks";
+import type { Bound, IAnyBlock, IBlockDocument, IStyleToken, Inline } from "herp-blocks";
 
 /**
  * @file The mail target of the shared block model (herp-blocks): what only an
@@ -45,7 +45,7 @@ export interface IMailTemplate extends IBlockDocument {
     /** The look of the mail; each value set here wins over the frame's. */
     page?: IMailPage;
     /** Blocks below the frame's footer: the quoted mail of a reply sits under the signature. */
-    after?: IBlock[];
+    after?: IAnyBlock[];
     /** Key of the frame this mail is drawn in (default "frame"); `false` draws the mail without one. */
     frame?: string | false;
 }
@@ -63,9 +63,9 @@ export interface IMailFrame {
     /** The frame's own style tokens; the blocks of a mail keep using the mail's. */
     styles?: Record<string, IStyleToken>;
     /** Blocks above the mail's own. */
-    header?: IBlock[];
+    header?: IAnyBlock[];
     /** Blocks below the mail's own. */
-    footer?: IBlock[];
+    footer?: IAnyBlock[];
 }
 
 /** The key of the frame a mail is drawn in when it names none. */

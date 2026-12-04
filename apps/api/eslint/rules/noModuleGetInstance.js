@@ -37,7 +37,7 @@ export default {
             additionalProperties: false,
         }],
         messages: {
-            moduleLevel: '"{{name}}.getInstance()" runs while the module loads, once per process. Call it inside the function that needs it (plan rule 2).',
+            moduleLevel: '"{{name}}.getInstance()" runs while the module loads, once per process. Call it inside the function that needs it.',
         },
     },
     create(context) {

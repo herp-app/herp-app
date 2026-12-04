@@ -6,7 +6,7 @@ import styles from "./SectionCard.module.css";
 
 /**
  * @file herp-ui SectionCard: a titled group of fields on a detail or edit page, on Base UI
- * Collapsible, with the props the handover proposes: `icon`, `title`, `meta` (e.g. "+4 empty"),
+ * Collapsible, with these props: `icon`, `title`, `meta` (e.g. "+4 empty"),
  * `description`, `variant` (the yml values `card`, `bordered`, `section`), `collapsible`, `open`,
  * `onToggle`, plus the yml fieldset's toggle options: `expandedIcon` / `collapsedIcon` instead of the
  * chevron, `hideToggle` (the title folds the section) and `collapseDisabled` (nothing to fold with

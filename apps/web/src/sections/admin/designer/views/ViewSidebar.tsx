@@ -1,4 +1,4 @@
-import type { IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
+import type { IMenu, IView, IViewTableBlockSettings, IValues, ISavedViewFilter, ViewTypeKey } from 'herp-types';
 import { Button, Text } from "herp-ui";
 import {
     Box,
@@ -20,29 +20,31 @@ import { PredefinedFiltersSetting } from './PredefinedFiltersSetting';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { useViewMenu } from './viewSidebar/useViewMenu';
 import { extractActionHids } from './viewSidebar/extractActionHids';
-import { TableColumnsEditor } from './viewSidebar/TableColumnsEditor';
-import { KanbanBindingsEditor } from './viewSidebar/KanbanBindingsEditor';
-import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
-import { CardListSidebar } from './viewSidebar/CardListSidebar';
-import { ListDetailSidebar } from './viewSidebar/ListDetailSidebar';
 import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
 import { ActionsList } from './viewSidebar/ActionsList';
+import { VIEW_TYPE_DESIGNERS, designerViewTypeKeyOf, type ViewSharedSwitchKey } from './viewTypeDesigner';
+import { VIEW_TYPE_EDITORS } from './viewTypeEditors';
 import u from "../../../../ui/layout/utils.module.css";
 
 /**
- * @file Right sidebar of the view designer: view type, the type's own bindings (table columns,
- * kanban, card list, list and detail), block settings, actions, filters and metadata (the editors
- * live in `viewSidebar/`). The filter editors get the entity's content type with the bundle name.
+ * @file Right sidebar of the view designer: view type, the type's own editors, block settings,
+ * actions, filters and metadata (the editors live in `viewSidebar/`). What a view type shows here
+ * comes from the view type registry (viewTypeDesigner.ts and viewTypeEditors.ts).
+ * A view type can hide shared switches it has no use for (hiddenSharedSwitches), then the
+ * default sort or the limit below them is hidden too.
+ * The filter editors get the entity's content type with the bundle name.
  */
 
-type ViewKind = 'table' | 'kanban' | 'cardList' | 'listDetail';
+const ALL_SWITCHES_CAPTION = 'Toggle the filter bar, sorting, pagination and bulk operations.';
 
-const KIND_LABELS: Record<ViewKind, string> = {
-    table: 'Table',
-    kanban: 'Kanban',
-    cardList: 'Card List',
-    listDetail: 'List and detail',
-};
+/** The text above the display options. It names only the shared switches the view type shows. */
+function displayOptionsCaption(hidden: ReadonlyArray<ViewSharedSwitchKey>): string {
+    if (hidden.length === 0) return ALL_SWITCHES_CAPTION;
+    if (hidden.length === 2 && hidden.includes('disableSorting') && hidden.includes('disablePagination')) {
+        return 'Toggle the filter bar and bulk operations.';
+    }
+    return 'Toggle the options of this view type.';
+}
 
 export interface ViewSidebarProps {
     view: IView;
@@ -103,24 +105,10 @@ function RootPanel({
         () => entityContentTypeOf(view.entity, strictNameOf),
         [view.entity, strictNameOf],
     );
-    const kind: ViewKind | undefined = view.viewType?.table
-        ? 'table'
-        : view.viewType?.kanban
-            ? 'kanban'
-            : view.viewType?.cardList
-                ? 'cardList'
-                : view.viewType?.listDetail
-                    ? 'listDetail'
-                    : undefined;
-    const settings: IViewTableBlockSettings = ((kind === 'table'
-        ? view.viewType?.table?.settings
-        : kind === 'kanban'
-            ? view.viewType?.kanban?.settings
-            : kind === 'cardList'
-                ? view.viewType?.cardList?.settings
-                : kind === 'listDetail'
-                    ? view.viewType?.listDetail?.settings
-                    : undefined) ?? {}) as IViewTableBlockSettings;
+    const kind = designerViewTypeKeyOf(view);
+    const designer = kind ? VIEW_TYPE_DESIGNERS[kind] : undefined;
+    // Typed as the table settings, they have all flags a switch of a view type can write.
+    const settings: IViewTableBlockSettings = ((kind ? view.viewType?.[kind]?.settings : undefined) ?? {}) as IViewTableBlockSettings;
 
     const handleSwitch = useCallback((key: keyof IViewTableBlockSettings) => (
         _e: unknown,
@@ -130,57 +118,11 @@ function RootPanel({
         onSettingsChange({ ...settings, [key]: !checked });
     }, [settings, onSettingsChange]);
 
+    const hidden = designer?.hiddenSharedSwitches ?? [];
+    const shows = (key: ViewSharedSwitchKey) => !hidden.includes(key);
+
     // Locate the menu that targets this view; actions hang underneath it.
     const { allMenus, viewMenu, viewMenuHid } = useViewMenu(view);
-
-    const rowActionHids = useMemo<string[]>(() => {
-        const t = view.viewType?.table as undefined | { rowActions?: unknown };
-        return extractActionHids(t?.rowActions as IView['actions'] | undefined);
-    }, [view.viewType]);
-    const itemActionHids = useMemo<string[]>(() => {
-        const k = view.viewType?.kanban as undefined | { itemActions?: unknown };
-        return extractActionHids(k?.itemActions as IView['actions'] | undefined);
-    }, [view.viewType]);
-    const handleRowActionsChange = useCallback((next: string[]) => {
-        const table = view.viewType?.table;
-        if (!table) return;
-        onViewTypeChange({
-            ...view.viewType,
-            table: { ...table, rowActions: next } as unknown as NonNullable<IView['viewType']['table']>,
-        });
-    }, [view.viewType, onViewTypeChange]);
-    const handleItemActionsChange = useCallback((next: string[]) => {
-        const kanban = view.viewType?.kanban;
-        if (!kanban) return;
-        onViewTypeChange({
-            ...view.viewType,
-            kanban: { ...kanban, itemActions: next } as unknown as NonNullable<IView['viewType']['kanban']>,
-        });
-    }, [view.viewType, onViewTypeChange]);
-    const cardListItemActionHids = useMemo<string[]>(() => {
-        const c = view.viewType?.cardList as undefined | { itemActions?: unknown };
-        return extractActionHids(c?.itemActions as IView['actions'] | undefined);
-    }, [view.viewType]);
-    const handleCardListItemActionsChange = useCallback((next: string[]) => {
-        const cardList = view.viewType?.cardList;
-        if (!cardList) return;
-        onViewTypeChange({
-            ...view.viewType,
-            cardList: { ...cardList, itemActions: next } as unknown as NonNullable<IView['viewType']['cardList']>,
-        });
-    }, [view.viewType, onViewTypeChange]);
-    const listDetailItemActionHids = useMemo<string[]>(() => {
-        const l = view.viewType?.listDetail as undefined | { itemActions?: unknown };
-        return extractActionHids(l?.itemActions as IView['actions'] | undefined);
-    }, [view.viewType]);
-    const handleListDetailItemActionsChange = useCallback((next: string[]) => {
-        const listDetail = view.viewType?.listDetail;
-        if (!listDetail) return;
-        onViewTypeChange({
-            ...view.viewType,
-            listDetail: { ...listDetail, itemActions: next } as unknown as NonNullable<IView['viewType']['listDetail']>,
-        });
-    }, [view.viewType, onViewTypeChange]);
 
     return (
         <Stack spacing={2} sx={{ p: 0 }}>
@@ -193,7 +135,7 @@ function RootPanel({
                 <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Chip
                         size="small"
-                        label={kind ? <T>{KIND_LABELS[kind]}</T> : <T>None</T>}
+                        label={designer ? <T>{designer.label}</T> : <T>None</T>}
                         color={kind ? 'primary' : 'default'}
                         variant={kind ? 'filled' : 'outlined'}
                     />
@@ -207,31 +149,12 @@ function RootPanel({
                 Metadata. Each `LayoutFieldsetRaw` brings its own
                 collapsible header so the sidebar reads as discrete
                 groups instead of a single long flow. */}
-            {kind === 'table' && (
-                <LayoutFieldsetRaw _hid="" label="Columns" labelComponent="subtitle1">
-                    <TableColumnsEditor view={view} onViewTypeChange={onViewTypeChange} />
+            {kind && VIEW_TYPE_EDITORS[kind].sidebar.map((section) => (
+                // The key holds the view type, so another view type gets new fieldsets.
+                <LayoutFieldsetRaw key={`${kind}:${section.label}`} _hid="" label={section.label} labelComponent="subtitle1">
+                    <section.Editor view={view} onViewTypeChange={onViewTypeChange} />
                 </LayoutFieldsetRaw>
-            )}
-            {kind === 'kanban' && (
-                <>
-                    <LayoutFieldsetRaw _hid="" label="Columns" labelComponent="subtitle1">
-                        <KanbanColumnItemsEditor view={view} onViewTypeChange={onViewTypeChange} />
-                    </LayoutFieldsetRaw>
-                    <LayoutFieldsetRaw _hid="" label="Card & sidebar" labelComponent="subtitle1">
-                        <KanbanBindingsEditor view={view} onViewTypeChange={onViewTypeChange} />
-                    </LayoutFieldsetRaw>
-                </>
-            )}
-            {kind === 'cardList' && (
-                <LayoutFieldsetRaw _hid="" label="Card & columns" labelComponent="subtitle1">
-                    <CardListSidebar view={view} onViewTypeChange={onViewTypeChange} />
-                </LayoutFieldsetRaw>
-            )}
-            {kind === 'listDetail' && (
-                <LayoutFieldsetRaw _hid="" label="List & detail" labelComponent="subtitle1">
-                    <ListDetailSidebar view={view} onViewTypeChange={onViewTypeChange} />
-                </LayoutFieldsetRaw>
-            )}
+            ))}
 
             <LayoutFieldsetRaw _hid="" label="Menu" labelComponent="subtitle1">
                 <Stack spacing={2}>
@@ -248,90 +171,57 @@ function RootPanel({
                         parentMenuHid={viewMenuHid}
                         allMenus={allMenus}
                     />
-                    {kind === 'table' && (
-                        <ActionsList
-                            bundle={view.bundle}
-                            entityHid={getHid(view.entity?._hid) || undefined}
-                            actions={rowActionHids}
-                            onActionsChange={handleRowActionsChange}
+                    {kind && designer?.actionLists.map((list) => (
+                        <ViewTypeActionsList
+                            key={`${kind}:${list.key}`}
+                            view={view}
+                            kind={kind}
+                            actionsKey={list.key}
+                            title={list.title}
+                            subtitle={list.subtitle}
+                            onViewTypeChange={onViewTypeChange}
                             parentMenuHid={viewMenuHid}
                             allMenus={allMenus}
-                            title="Row actions"
-                            subtitle="Per-row buttons shown beside each table row."
-                            suggestedActionKind="edit"
                         />
-                    )}
-                    {kind === 'kanban' && (
-                        <ActionsList
-                            bundle={view.bundle}
-                            entityHid={getHid(view.entity?._hid) || undefined}
-                            actions={itemActionHids}
-                            onActionsChange={handleItemActionsChange}
-                            parentMenuHid={viewMenuHid}
-                            allMenus={allMenus}
-                            title="Item actions"
-                            subtitle="Per-card buttons shown on each kanban card."
-                            suggestedActionKind="edit"
-                        />
-                    )}
-                    {kind === 'cardList' && (
-                        <ActionsList
-                            bundle={view.bundle}
-                            entityHid={getHid(view.entity?._hid) || undefined}
-                            actions={cardListItemActionHids}
-                            onActionsChange={handleCardListItemActionsChange}
-                            parentMenuHid={viewMenuHid}
-                            allMenus={allMenus}
-                            title="Item actions"
-                            subtitle="Per-card buttons shown on each card."
-                            suggestedActionKind="edit"
-                        />
-                    )}
-                    {kind === 'listDetail' && (
-                        <ActionsList
-                            bundle={view.bundle}
-                            entityHid={getHid(view.entity?._hid) || undefined}
-                            actions={listDetailItemActionHids}
-                            onActionsChange={handleListDetailItemActionsChange}
-                            parentMenuHid={viewMenuHid}
-                            allMenus={allMenus}
-                            title="Item actions"
-                            subtitle="Per-item buttons shown on each list item."
-                            suggestedActionKind="edit"
-                        />
-                    )}
+                    ))}
                 </Stack>
             </LayoutFieldsetRaw>
 
             <LayoutFieldsetRaw _hid="" label="Display options" labelComponent="subtitle1">
                 <Text variant="caption" color="muted">
-                    <T>Toggle the filter bar, sorting, pagination and bulk operations.</T>
+                    <T>{displayOptionsCaption(hidden)}</T>
                 </Text>
                 <Stack sx={{ mt: 1 }}>
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disableFilter} onChange={handleSwitch('disableFilter')} />}
-                        label={<T>Filter bar</T>}
-                    />
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disableSorting} onChange={handleSwitch('disableSorting')} />}
-                        label={<T>Sorting</T>}
-                    />
+                    {shows('disableFilter') && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.disableFilter} onChange={handleSwitch('disableFilter')} />}
+                            label={<T>Filter bar</T>}
+                        />
+                    )}
+                    {shows('disableSorting') && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.disableSorting} onChange={handleSwitch('disableSorting')} />}
+                            label={<T>Sorting</T>}
+                        />
+                    )}
                     {/* With column sorting off, the user can't sort — expose the
                         fixed default sort that the view loads with. */}
-                    {settings.disableSorting && (
+                    {shows('disableSorting') && settings.disableSorting && (
                         <DefaultSortSetting
                             view={view}
                             value={view.defaultSort ?? ''}
                             onChange={onDefaultSortChange}
                         />
                     )}
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disablePagination} onChange={handleSwitch('disablePagination')} />}
-                        label={<T>Pagination</T>}
-                    />
+                    {shows('disablePagination') && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.disablePagination} onChange={handleSwitch('disablePagination')} />}
+                            label={<T>Pagination</T>}
+                        />
+                    )}
                     {/* With pagination off, the pager can't change the page size —
                         expose the fixed number of records to load. */}
-                    {settings.disablePagination && (
+                    {shows('disablePagination') && settings.disablePagination && (
                         <TextField
                             type="number"
                             size="small"
@@ -349,18 +239,20 @@ function RootPanel({
                     )}
                     {/* Multi selection + bulk dropdown ("Select multiple" in the
                         filter bar). Pickers inject their own selection regardless. */}
-                    <FormControlLabel
-                        control={<Switch checked={!settings.disableBulkOperations} onChange={handleSwitch('disableBulkOperations')} />}
-                        label={<T>Bulk operations</T>}
-                    />
-                    {/* A header row only exists in tables — don't offer this for
-                        kanban even though `settings` is shared across view types. */}
-                    {kind === 'table' && (
+                    {shows('disableBulkOperations') && (
                         <FormControlLabel
-                            control={<Switch checked={!settings.hideHeader} onChange={handleSwitch('hideHeader')} />}
-                            label={<T>Header</T>}
+                            control={<Switch checked={!settings.disableBulkOperations} onChange={handleSwitch('disableBulkOperations')} />}
+                            label={<T>Bulk operations</T>}
                         />
                     )}
+                    {/* The switches only this view type has, e.g. the header row of a table. */}
+                    {designer?.settingSwitches?.map((item) => (
+                        <FormControlLabel
+                            key={item.key}
+                            control={<Switch checked={!settings[item.key]} onChange={handleSwitch(item.key)} />}
+                            label={<T>{item.label}</T>}
+                        />
+                    ))}
                 </Stack>
             </LayoutFieldsetRaw>
 
@@ -387,5 +279,57 @@ function RootPanel({
                 <ViewSettingsSidebar metadata={metadata} onMetadataChange={onMetadataChange} />
             </LayoutFieldsetRaw>
         </Stack>
+    );
+}
+
+/**
+ * One action list of the view type, e.g. the row actions of a table. It reads the menus from
+ * the configuration of the view type and writes a changed list back under the same key.
+ */
+function ViewTypeActionsList({
+    view,
+    kind,
+    actionsKey,
+    title,
+    subtitle,
+    onViewTypeChange,
+    parentMenuHid,
+    allMenus,
+}: {
+    view: IView;
+    kind: ViewTypeKey;
+    /** The key in the configuration of the view type that holds the menus. */
+    actionsKey: string;
+    title: string;
+    subtitle: string;
+    onViewTypeChange: (next: IView['viewType']) => void;
+    parentMenuHid?: string;
+    allMenus: IMenu[] | undefined;
+}) {
+    const config = view.viewType?.[kind] as undefined | Record<string, unknown>;
+    const actionHids = useMemo<string[]>(
+        () => extractActionHids(config?.[actionsKey] as IView['actions'] | undefined),
+        [config, actionsKey],
+    );
+    const handleActionsChange = useCallback((next: string[]) => {
+        if (!config) return;
+        onViewTypeChange({
+            ...view.viewType,
+            [kind]: { ...config, [actionsKey]: next },
+        });
+    }, [view.viewType, config, kind, actionsKey, onViewTypeChange]);
+
+    return (
+        <ActionsList
+            bundle={view.bundle}
+            entityHid={getHid(view.entity?._hid) || undefined}
+            actions={actionHids}
+            onActionsChange={handleActionsChange}
+            parentMenuHid={parentMenuHid}
+            allMenus={allMenus}
+            title={title}
+            subtitle={subtitle}
+            suggestedActionKind="edit"
+        />
     );
 }

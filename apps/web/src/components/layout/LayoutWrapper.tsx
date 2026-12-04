@@ -12,7 +12,7 @@ import styles from './LayoutWrapper.module.css';
  * @file The `wrapper` layout element: a purely visual container (card, paper, outlined, plain, or a
  * `strip` of key facts). It proposes its `labelPlacement` to the fields inside, which they inherit
  * unless a slot, placement or widget sets its own (`inherit` and unset pass the enclosing proposal
- * on). A strip presents its fields completely (Johannes, 2026-11-12): framed on the paper surface,
+ * on). A strip presents its fields completely: framed on the paper surface,
  * every item of its slots a cell with hairlines between the cells (no box around the values),
  * labels on top unless the strip says otherwise, compact inputs without descriptions (the `compact` presentation flag), values in
  * the strong weight while reading. The designer canvas reuses `LayoutWrapperRaw`.

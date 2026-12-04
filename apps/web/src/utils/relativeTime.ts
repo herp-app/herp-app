@@ -1,5 +1,14 @@
-import { format as formatDate } from 'date-fns';
+import { formatInZone } from "herp-times";
 import { DEFAULT_DATE_TIME_FORMAT, withSeconds } from "./dateFormats";
+
+/**
+ * @file Texts of a moment: the relative distance ("5 minutes ago") and the exact timestamp. The
+ * timestamp is always shown in the display zone (see useDisplayTimeZone), never in the zone of
+ * the browser.
+ */
+
+/** The locale of the date-fns patterns. date-fns was called without a locale, so names stay English. */
+const PATTERN_LOCALE = "en-US";
 
 /**
  * Pick a human unit + count and ONE translatable template per unit (always the
@@ -28,14 +37,36 @@ export function relativeParts(date: Date): { template: string; count: number } {
 }
 
 /**
- * Exact timestamp shown on hover next to a relative date — the relative text
- * trades precision for readability, so keep the full timestamp one tooltip
- * away. `dateTimeFormat` is the translated display format (see
- * `useDateTimeFormat`); seconds are appended when it stops at minutes. Shared
- * by the ToggleableDate component (date display widget and timeline) so the hover detail
- * is identical. Falls back to ISO if formatting throws.
+ * A moment as text in the zone, with a date-fns pattern (the token subset of formatInZone). When
+ * the pattern is bad, it falls back to `fallbackPattern` in the same zone.
  */
-export function absoluteTimestamp(date: Date, dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT): string {
-    try { return formatDate(date, withSeconds(dateTimeFormat)); }
-    catch { return date.toISOString(); }
+export function formatTimestamp(date: Date, zone: string, pattern: string, fallbackPattern: string = DEFAULT_DATE_TIME_FORMAT): string {
+    try { return formatInZone(date, zone, PATTERN_LOCALE, pattern); }
+    catch { return formatInZone(date, zone, PATTERN_LOCALE, fallbackPattern); }
+}
+
+/**
+ * Exact timestamp shown on hover next to a relative date, in the display zone `zone`. The
+ * relative text trades precision for readability, so keep the full timestamp one tooltip away.
+ * `dateTimeFormat` is the translated display format (see `useDateTimeFormat`). Seconds are added
+ * when it stops at minutes. A bad format falls back to the default format in the zone. Shared by
+ * the ToggleableDate component (date display widget and timeline) so the hover detail is identical.
+ */
+export function absoluteTimestamp(date: Date, zone: string, dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT): string {
+    return formatTimestamp(date, zone, withSeconds(dateTimeFormat), withSeconds(DEFAULT_DATE_TIME_FORMAT));
+}
+
+/** The parts `toLocaleString()` shows when it gets no options. */
+const LOCALE_TIMESTAMP_PARTS: Intl.DateTimeFormatOptions = {
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+};
+
+/**
+ * A moment as text in the zone, with the look of `toLocaleString()`: the browser locale, date and
+ * time. A text needs Z or an offset. A value that is no moment comes back as it is.
+ */
+export function localeTimestamp(value: Date | string | number, zone: string): string {
+    const locale = new Intl.DateTimeFormat().resolvedOptions().locale;
+    try { return formatInZone(value, zone, locale, LOCALE_TIMESTAMP_PARTS); }
+    catch { return String(value); }
 }

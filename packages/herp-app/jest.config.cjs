@@ -1,3 +1,7 @@
+/**
+ * @file The jest setup of herp-app: ts-jest in ESM mode, specs next to their source in src.
+ */
+
 // For a detailed explanation regarding each configuration property, visit:
 // https://jestjs.io/docs/en/configuration.html
 
@@ -5,9 +9,11 @@ module.exports = {
   // ESM support (same setup as herp-connect)
   extensionsToTreatAsEsm: ['.ts'],
 
+  // No mapping for ".mjs": it also hits the imports inside node_modules. @internationalized/date
+  // (used by herp-times) imports "./private/CalendarDate.mjs", and without the ending jest would load
+  // the ESM file CalendarDate.js as CommonJS.
   moduleNameMapper: {
     "^(\\.{1,2}/.*)\\.js$": "$1",
-    "^(\\.{1,2}/.*)\\.mjs$": "$1",
   },
 
   // All imported modules in your tests should be mocked automatically

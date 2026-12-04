@@ -22,10 +22,10 @@ import styles from "./LayoutTimeline.module.css";
 
 /**
  * @file The timeline layout element: the aggregated, collapsible activity feed of the host record
- * on herp-ui (ActivityGroup per month, ActivityItems, the board's look), with its composer and the
+ * on herp-ui (ActivityGroup per month, ActivityItems), with its composer and the
  * timeline's actions (acting on the host record), and the listeners that keep it live (each update
  * of the feed also refreshes the timeline's event count of the sidebar rail). The timeline settings
- * (gear) sit at the end of the first month's line (designer, 2026-11-19).
+ * (gear) sit at the end of the first month's line.
  */
 
 /**

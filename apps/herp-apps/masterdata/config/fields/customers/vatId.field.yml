@@ -1,0 +1,10 @@
+_hid: Field__string.6ab135bc356bdc59c1c9d709
+type: field
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: vatId
+label: VAT id
+description: >-
+  The customer's VAT identification number (USt-IdNr.). A business with an EU billing
+  address and a VAT id is taxed under reverse charge — the tax scheme workflow reads it.
+optional: true

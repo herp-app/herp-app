@@ -1,4 +1,3 @@
-import type { IUser } from "herp-types";
 import { CircularProgress } from "herp-ui";
 import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
@@ -14,22 +13,22 @@ import Typography from '@mui/material/Typography';
 import { Box } from "@mui/material";
 //@ts-ignore
 import logo from '../../assets/logo-wt.svg';
-import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";
 import { useAtomValue, useSetAtom } from "jotai";
-import { userAtom, authenticatedAtom, loginAtom, logoutAtom, setUserInfoAtom } from "./UserContext";
+import { userAtom, authenticatedAtom, loginAtom, logoutAtom, loadUserInfoAtom } from "./UserContext";
 import {styled} from "@mui/material/styles"
 import Bowser from "bowser"
 import { initialAuthPromise, login, offTokenInvalidListener, offTokenRefreshListener, onTokenInvalidListener, onTokenRefreshListener } from "../../utils/tokenManager";
 import { prefetchConfiguration } from "../../utils/useConfiguration";
 import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 import { BUNDLE_LIST_PATH } from "../../utils/bundleDirectory";
+import { TENANT_LIST_PATH } from "../../utils/tenants";
 import placement from "../../ui/loadingIndicators/progressPlacement.module.css";
 
 /**
  * @file The login gate: it waits for the first token refresh, shows the sign-in form without a
- * session, loads the user info with one and then prefetches the menus, the personas and the bundle
- * list. Signed in, it renders the app.
+ * session, loads the user info with one and then prefetches the menus, the personas, the bundle
+ * list and the tenant list. Signed in, it renders the app.
  */
 
 export interface IApiError {
@@ -66,7 +65,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
     const authenticated = useAtomValue(authenticatedAtom);
     const doLogin = useSetAtom(loginAtom);
     const doLogout = useSetAtom(logoutAtom);
-    const setUserInfo = useSetAtom(setUserInfoAtom);
+    const loadUserInfo = useSetAtom(loadUserInfoAtom);
     const userDataLoading = useRef(false);
     const [initialAuthResolved, setInitialAuthResolved] = React.useState(false);
 
@@ -81,9 +80,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             userDataLoading.current = true;
             // Fetch User Info
             try {
-                const userInfo = await axios.get<{ user: IUser; adminMode?: boolean }>(Config.backend_uri + '/users/info', {});
-                if (userInfo.status === 200) {
-                    setUserInfo({ user: userInfo.data.user, adminMode: userInfo.data.adminMode });
+                if (await loadUserInfo()) {
                     // The translations gate the whole tree below; menus and
                     // personas would otherwise only start loading after it.
                     // Same query keys as the consumers, so they hit the cache.
@@ -92,6 +89,9 @@ const Login = ({ children }: { children: React.ReactNode }) => {
                     // Views and forms wait for the bundle list to build content paths with
                     // the bundle name. A role without Bundle:read gets a quiet 403.
                     void prefetchConfiguration(BUNDLE_LIST_PATH, QUIET_FORBIDDEN);
+                    // The tenant list for the display zone. The publisher asks for it too,
+                    // this only starts the same request one render earlier.
+                    void prefetchConfiguration(TENANT_LIST_PATH, QUIET_FORBIDDEN);
                 }
 
                 userDataLoading.current = false;
@@ -101,7 +101,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             }  
 
         }
-    }, [user._hid, setUserInfo, doLogout]);
+    }, [user._hid, loadUserInfo, doLogout]);
 
     useEffect(() => {
         const onRefresh = () => {

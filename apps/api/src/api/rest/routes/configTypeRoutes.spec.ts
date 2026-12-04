@@ -37,11 +37,12 @@ describe('config type routes', () => {
     });
 
     // Served by something other than their hid, if at all: translation by language, appSettings by
-    // app id, counter by name; appInstance and list have no route.
+    // app id, counter by name; appInstance, list and feature have no route (a feature is maintained
+    // in the yml and read by server code only).
     it('names the rows without a restPath', () => {
         const withoutRestPath = ROWS.filter(({ restPath }) => restPath === undefined).map(({ type }) => type);
 
-        expect(withoutRestPath).toEqual(['translation', 'appInstance', 'appSettings', 'list', 'counter']);
+        expect(withoutRestPath).toEqual(['translation', 'appInstance', 'appSettings', 'list', 'counter', 'feature']);
     });
 
     // Routes are case-sensitive, and these paths are not the lower-case plural of their type.

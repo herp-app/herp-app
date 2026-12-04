@@ -1,7 +1,7 @@
 /**
  * @file Styles of the list gallery section: the menu sample on the paper surface at the menu width,
- * list rows that only hold a ListItemButton, and the indent of nested entries. Token-only and
- * unlayered, like every gallery stylesheet.
+ * list rows that only hold a ListItemButton, the indent of nested entries, and the result list's
+ * tinted group headings and two-line hits. Token-only and unlayered, like every gallery stylesheet.
  */
 .menu {
     width: var(--herp-size-menu-width);
@@ -21,4 +21,22 @@
 
 .fill {
     width: 100%;
+}
+
+.band {
+    padding: var(--herp-space-1) var(--herp-space-2);
+    background-color: var(--herp-color-surface-band);
+}
+
+.hit {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.muted {
+    color: var(--herp-color-text-muted);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
 }

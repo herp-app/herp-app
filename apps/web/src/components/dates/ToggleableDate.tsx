@@ -1,9 +1,9 @@
 import type { MouseEvent } from "react";
 import { Text, Tooltip, type TextVariant } from "herp-ui";
-import { format as formatDate } from "date-fns";
 import { useDateDisplayMode, type DateDisplayMode } from "../../utils/dateDisplayMode";
-import { relativeParts, absoluteTimestamp } from "../../utils/relativeTime";
+import { relativeParts, absoluteTimestamp, formatTimestamp } from "../../utils/relativeTime";
 import { useDateTimeFormat } from "../../utils/dateFormats";
+import { useDisplayTimeZone } from "../../utils/displayTimeZone";
 import { useT } from "../translation/Translation";
 import styles from "./ToggleableDate.module.css";
 
@@ -23,25 +23,24 @@ type Props = {
 /**
  * @file A date that shows either its exact timestamp or its relative distance ("5 minutes ago"),
  * with the other form in the tooltip (herp-ui Text and Tooltip). It never wraps, so "19.10.2026
- * 12:54" stays on one line in a table cell (designer, 2026-11-19). A click swaps the two and goes no further — inside a
+ * 12:54" stays on one line in a table cell. A click swaps the two and goes no further — inside a
  * table row the date wins over the row's own click. The choice is remembered per
  * `storageKey`. The relative phrasing goes through the translation layer (`$count` variable).
+ * The timestamp shows in the display zone, and a bad format falls back to the default format there.
  */
 export default function ToggleableDate(props: Props) {
     const { date, storageKey, defaultMode = "absolute", format, variant = "inherit", prefix, suffix } = props;
     const t = useT();
     const dateTimeFormat = useDateTimeFormat();
+    const zone = useDisplayTimeZone();
     const { mode, toggle } = useDateDisplayMode(storageKey, defaultMode);
 
     const parts = relativeParts(date);
     const relative = t(parts.template, { "$count": parts.count });
-    let absolute: string;
-    // An invalid format token throws in date-fns — fall back to ISO.
-    try { absolute = formatDate(date, format || dateTimeFormat); }
-    catch { absolute = date.toISOString(); }
+    const absolute = formatTimestamp(date, zone, format || dateTimeFormat);
 
     const shown = mode === "relative" ? relative : absolute;
-    const other = mode === "relative" ? absoluteTimestamp(date, dateTimeFormat) : relative;
+    const other = mode === "relative" ? absoluteTimestamp(date, zone, dateTimeFormat) : relative;
 
     const onClick = (event: MouseEvent<HTMLSpanElement>) => {
         event.stopPropagation();

@@ -11,7 +11,6 @@ export const columns = {
     _hid: "BlockDesignerType.6ad77cb02018ad531f322c1e",
     label: "Columns",
     icon: "view_column",
-    targets: ["pdf", "mail"],
     props: {
         ...blockBase,
         columns: {

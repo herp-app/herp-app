@@ -3,14 +3,14 @@ import type { IApp } from "herp-types";
 import { afterEach, describe, expect, it } from "vitest";
 import { queryClient } from "../../../../utils/queryClient";
 import {
-    APP_HEALTH_POLL_INTERVAL, APP_UPDATES_QUERY_KEY, appContainerQueryKey, appHealthPollInterval,
+    APP_HEALTH_POLL_INTERVAL, APP_MARKETPLACE_QUERY_KEY, APP_UPDATES_QUERY_KEY, appContainerQueryKey, appHealthPollInterval,
     appDocsQueryKey, appHealthQueryKey, appInstallReviewQueryKey, appQueryKey, appShouldComeUp, portsQueryKey, refreshAppQueries,
 } from "./appQueries";
 
 /**
  * @file Spec of the shared app query keys and of `refreshAppQueries`. When the server says the
  * state of an app changed, the app's page, its health, its container state, its ports, its docs
- * (an update brings the docs of the new version) and the list of pending updates are loaded again. Its settings, the update check and both reviews are
+ * (an update brings the docs of the new version), the list of pending updates and the marketplace (which marks installed apps) are loaded again. Its settings, the update check and both reviews are
  * left alone: a review GET stores what the operator saw, and a settings form would lose what was typed. The
  * health poll rule polls only on request, and only until the app is online or the time is over.
  * The poll is only asked for an app that should come up: installed, and for a managed app with a
@@ -28,8 +28,8 @@ afterEach(() => {
 });
 
 describe("refreshAppQueries", () => {
-    it("invalidates the app, its health, container, ports, docs and the pending updates", async () => {
-        const refreshed = [appQueryKey(APP_ID), appHealthQueryKey(APP_ID), appContainerQueryKey(APP_ID), portsQueryKey(APP_ID), appDocsQueryKey(APP_ID), APP_UPDATES_QUERY_KEY];
+    it("invalidates the app, its health, container, ports, docs, the pending updates and the marketplace", async () => {
+        const refreshed = [appQueryKey(APP_ID), appHealthQueryKey(APP_ID), appContainerQueryKey(APP_ID), portsQueryKey(APP_ID), appDocsQueryKey(APP_ID), APP_UPDATES_QUERY_KEY, APP_MARKETPLACE_QUERY_KEY];
         refreshed.forEach(seed);
 
         await refreshAppQueries(APP_ID);

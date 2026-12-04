@@ -1,0 +1,12 @@
+# Picks several fields of the task's target entity at once, as chips with a checkbox list. A path
+# into a field (customer._label) is typed and entered with Enter; it must start with a field of the
+# target entity.
+_hid: FieldWidget.6afc1fe24381541a3d9db03e
+type: fieldWidget
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskFieldPathsSelector
+label: Fields and field paths of the target entity
+widgetType: FieldWidgetType.6af43532ca6cf70b30b86064
+configuration:
+  entityField: /targetEntity
+  paths: true

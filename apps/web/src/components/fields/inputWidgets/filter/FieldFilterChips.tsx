@@ -142,7 +142,11 @@ function FieldFilterChips(props: Props) {
     const handleRemoveChip = (chipKey: string) => {
         if (!filter) return;
 
-        const [fieldPath, operator] = chipKey.split(".");
+        // A nested path has dots itself (range.start.$gte), so the operator
+        // is the part after the last dot.
+        const operatorStart = chipKey.lastIndexOf(".");
+        const fieldPath = chipKey.slice(0, operatorStart);
+        const operator = chipKey.slice(operatorStart + 1);
         const newFields = { ...filter.fields };
 
         if (newFields[fieldPath] && typeof newFields[fieldPath] === "object" && !Array.isArray(newFields[fieldPath])) {

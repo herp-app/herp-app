@@ -11,6 +11,11 @@ import { buildIFilterFromState, buildStateFromIFilter } from "./filterWidget/fil
 import { useFilterWidgetDnd } from "./filterWidget/useFilterWidgetDnd";
 import { createGroup, isFilterCondition, isFilterGroup } from "./filterWidget/types";
 
+/**
+ * @file The filter builder: groups of conditions on the fields of a filter schema, with drag and
+ * drop. It loads a stored filter once and emits the changed filter debounced.
+ */
+
 type FilterWidgetProps = {
     filterSchema: IFilter;
     value?: IFilter;
@@ -30,7 +35,7 @@ export default function FilterWidget({filterSchema, value, onChange, allowDataIn
     const schema = useFilterSchema(filterSchema);
 
     const initialState = useMemo(
-        () => value ? buildStateFromIFilter(value) : createGroup("and"),
+        () => value ? buildStateFromIFilter(value, schema.schemaPathOf) : createGroup("and"),
         // Only compute initial state once
         // eslint-disable-next-line react-hooks/exhaustive-deps
         []

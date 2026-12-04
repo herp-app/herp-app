@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import { contentTypeOf, getHid } from "herp-types";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import EntityResolver from "./EntityResolver.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
@@ -14,7 +15,8 @@ import { buildQueryParameters } from "../system/utils/query/QueryUtils.js";
 /**
  * @file Unit tests of EntityResolver: listing and reading entity configs (gated on the Entity
  * permission and on a content right — read, create or update — on the entity), creating and
- * updating them, and how deep the entity list populates its references.
+ * updating them, and how deep the entity list populates its references. The served filter schema
+ * of the entity offers no filter on `feature`.
  */
 
 /** The value a list item carries at `fields.<name>`: a hid string, or the populated field. */
@@ -350,6 +352,25 @@ describe("Test EntityResolver", () => {
             expect(updatedEntity.label).toBe("My new Entity");
         });
     });
-    
+
+
+    describe("getEntitySchema", () => {
+
+        // No client can list the features, so the picker of a filter on the key would stay empty.
+        it("serves a filter schema without a filter on feature, and still with one on bundle", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+            // Not every field widget is loaded in this spec, so the widget lookup of a field may warn.
+            const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+            const { schema, filterSchema } = await EntityResolver.getInstance().getEntitySchema(user);
+            warn.mockRestore();
+
+            // The filter form offers one entry per path of the entity schema, a nested path with `/`.
+            const offered = Object.keys((filterSchema as Record<string, { items?: { fields?: ISchema } }>).filters.items.fields);
+            expect(offered).toEqual(expect.arrayContaining(["bundle", "name", "label"]));
+            expect(offered.filter((path) => path.split("/")[0] === "feature")).toEqual([]);
+            // The schema of the entity itself still holds the field.
+            expect(Object.keys(schema)).toContain("feature");
+        });
+    });
 
 });

@@ -19,7 +19,7 @@ const DisplayReferenceText: IFieldWidgetType = {
         // Markdown template authored via DataInput. Pills reference the LINKED
         // entity's fields under the "field" context (the widget config form
         // fetches the referenced entity's schema and registers it). Plain string
-        // input (with the pill picker) — mirrors DisplayReferenceDefault.template;
+        // input (with the pill picker) — mirrors DisplayReferenceDefault.labelTemplate;
         // the rendered output is markdown.
         text: {
             _hid: "Field__string.6a0000000000000000000081",

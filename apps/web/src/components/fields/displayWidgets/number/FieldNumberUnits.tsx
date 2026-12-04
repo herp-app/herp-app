@@ -8,11 +8,13 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import { t } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Display widget of a number field with units: the value converted into the selected
  * unit (with prefix and suffix), in the herp-ui text style of the configured variant; also exports the
  * string conversion `toStringUnits`.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 interface IFieldNumberUnitsConfiguration extends IValues {
@@ -54,6 +56,7 @@ const toStringUnits: toStringConversion = (value, field, {widgets}) => {
 
 function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber, IFieldWidget<IFieldNumberUnitsConfiguration>>) {
     const { value, field, display, widget } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     const widgets = useAtomValue(widgetsAtom);
 
     const variant = widget?.configuration?.variant ?? 'default';
@@ -70,9 +73,9 @@ function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber,
                 inlineVariant={effectiveVariant}
             >
                 <Text variant={effectiveVariant} component="span">
-                    {field?.options?.prefix && field.options.prefix}
+                    {prefix}
                     {value !== undefined && value !== null && value !== '' ? toStringUnits(value, field, { widgets }) : ''}
-                    {field?.options?.suffix && field.options.suffix}
+                    {suffix}
                 </Text>
             </FieldDisplayLabel>
         </div>

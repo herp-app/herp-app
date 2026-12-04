@@ -397,6 +397,71 @@ description: >-
   and a third.
 ~~~
 
+## ensureField standalone create: a field of a feature — filed below the folder of the feature, the key right after the bundle
+ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/fields/note.field.yml
+~~~
+_hid: Field__string.6ae0c04b6e550a1eddb970cf
+type: field
+fieldType: string
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: note
+label: Note
+~~~
+
+## ensureField standalone update: a feature sent to a field of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/fields/note.field.yml
+~~~
+type: field
+_hid: Field__string.6ae0c04b6e550a1eddb970cf
+fieldType: string
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: note
+label: Note
+options:
+  maxLength: 80
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## ensureField standalone update as owner without a feature — the field goes back to the core: the key is deleted, the file stays where it lies
+ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/fields/note.field.yml
+~~~
+type: field
+_hid: Field__string.6ae0c04b6e550a1eddb970cf
+fieldType: string
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: note
+label: Note
+options:
+  maxLength: 80
+x-operator-note: a key no schema knows
+~~~
+
+## ensureField standalone update without a delivery and without a feature — the key is kept
+ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note","description":"Changed"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/fields/note.field.yml
+~~~
+type: field
+_hid: Field__string.6ae0c04b6e550a1eddb970cf
+fieldType: string
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: note
+label: Note
+options:
+  maxLength: 80
+x-operator-note: a key no schema knows
+description: Changed
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

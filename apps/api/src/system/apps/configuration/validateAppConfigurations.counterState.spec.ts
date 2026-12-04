@@ -63,12 +63,16 @@ describe('validateAppConfigurations — a counter that holds numbers without a d
     /** The drift repair of an installed app delivering `configurations`, its package matching the consent. */
     const reapply = (configurations: Array<Delivered>) => {
         const data = { configurations } as unknown as IAppInstallation;
-        const app = { name: 'pricing.herp.app', values: { installed: true, installationChecksum: installationChecksum(data, '1.0.0'), version: '1.0.0' } };
+        const id = 'App.6ae270338c259e6c2df1b7ff';
+        const app = { _hid: id, name: 'pricing.herp.app', values: { installed: true, installationChecksum: installationChecksum(data, '1.0.0'), version: '1.0.0' } };
         const service = {
             requireAppById: () => app,
+            installedVersionOf: () => '1.0.0',
             readInstallation: async () => ({ data }),
+            // The delivery context of the run lists the other apps: there are none.
+            allApps: [],
         } as unknown as AppService;
-        return reapplyConfiguration(service, 'App.6ae270338c259e6c2df1b7ff');
+        return reapplyConfiguration(service, id);
     };
 
     beforeAll(async () => {

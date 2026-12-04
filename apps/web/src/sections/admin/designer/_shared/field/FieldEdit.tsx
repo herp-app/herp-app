@@ -1,4 +1,5 @@
-import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import type { FieldPath, IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import type { ReactElement } from 'react';
 import { Text } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
@@ -25,6 +26,7 @@ import DefaultValueOverride from '../widget/DefaultValueOverride';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { useSaveVersion } from '../save/DesignerSave';
 import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
+import { FIELD_SETTINGS_DATA_INPUT, wrapPillSettings } from './fieldSettingsDataInput';
 
 /**
  * @file Standalone Field-Edit component.
@@ -41,6 +43,11 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  *   - `items` (multiple only) → `<ItemsChooserButton>` — opens a Dialog with
  *      an items-fieldType picker and a nested `<FieldEdit>` for the items
  *      field.
+ *   - `options.prefix` / `options.suffix` → pill input (fieldSettingsDataInput). The picker offers the
+ *      current user and tenant and the record of the designer with its referenced fields. The
+ *      settings form does not publish its own values, so it never hides that record.
+ *   - `format` of a serial field → pill input with the pill types of the field type, its context
+ *      pills offer the record being created as `record` (fieldSettingsDataInput).
  *
  * Locking: when the parent multiple's chosen widget is a combined-multi
  * (registered for `Field__<itemsType>` with `multiple: true`), the items
@@ -320,8 +327,15 @@ export default function FieldEdit({
         ];
         if (isReference) entries.push([/^reference$/, ReferenceChooserButton]);
         if (isReferenceMultiple) entries.push([/^references$/, ReferenceTargetsChooser]);
-        return { componentByPath: entries };
+        return { componentByPath: entries, dataInputByPath: FIELD_SETTINGS_DATA_INPUT };
     }, [isReference, isReferenceMultiple]);
+
+    // The rows with pills get the record of the designer; the format only on a serial field.
+    const fieldType = field?.fieldType;
+    const pillSettingsWrapper = useCallback(
+        (props: { children: ReactElement; path: FieldPath }) => wrapPillSettings({ ...props, fieldType }),
+        [fieldType],
+    );
 
     const ctxValue = useMemo(() => {
         if (!field) return null;
@@ -432,6 +446,10 @@ export default function FieldEdit({
                     values={field as IValues}
                     onChange={handleChange}
                     overrides={overrides}
+                    fieldWrapper={pillSettingsWrapper}
+                    // The settings of a field are no record: publishing them as `formValues`
+                    // would hide the record of the designer from the pill pickers.
+                    publishContext={false}
                     actionRef={formActionRef}
                     // Remount on field switch — Form is schema-initial-only, so
                     // selecting a different field of the same fieldType would

@@ -10,12 +10,14 @@ import { evaluateNumberExpression, isPlainNumber } from './numberExpression';
 import { getHid } from '../../../../utils/helper';
 import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default input widget of a number field, on the herp-ui TextField: plain numbers commit while
  * typing, an arithmetic expression ("10*2") resolves on blur. Honours the label placement (in a left
  * label row the container labels the input) and renders a compact input without
  * the field description in a `strip` wrapper (the `compact` presentation flag).
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 /** The class giving the TextField root its outer spacing; `none` needs none (the root has no margin). */
@@ -77,8 +79,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
         props.onBlur(result);
     };
 
-    const prefix = field.options?.prefix;
-    const suffix = field.options?.suffix;
+    const { prefix, suffix } = useFieldAffixes(field);
     const invalid = !!(errorShow && error);
     const helperText = invalid && error
         ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999})

@@ -7,6 +7,8 @@ import { ButtonSection } from "./ButtonSection";
 import { ChipSection } from "./ChipSection";
 import { ContextMenuSection } from "./ContextMenuSection";
 import { DatePickerSection } from "./DatePickerSection";
+import { DateRangeFieldSection } from "./DateRangeFieldSection";
+import { DateTimePickerSection } from "./DateTimePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
 import { FlowNodeSection } from "./FlowNodeSection";
@@ -29,6 +31,8 @@ import { TableSection } from "./TableSection";
 import { TabsSection } from "./TabsSection";
 import { TextFieldSection } from "./TextFieldSection";
 import { TextSection } from "./TextSection";
+import { TimeFieldSection } from "./TimeFieldSection";
+import { ToggleGroupSection } from "./ToggleGroupSection";
 import { TokensSection } from "./TokensSection";
 import { TooltipSection } from "./TooltipSection";
 
@@ -57,9 +61,13 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "text-field", title: "TextField", component: TextFieldSection },
     { id: "select", title: "Select", component: SelectSection },
     { id: "date-picker", title: "DatePicker", component: DatePickerSection },
+    { id: "time-field", title: "TimeField", component: TimeFieldSection },
+    { id: "date-time-picker", title: "DateTimePicker", component: DateTimePickerSection },
+    { id: "date-range-field", title: "DateRangeField", component: DateRangeFieldSection },
     { id: "field-highlight", title: "FieldHighlight", component: FieldHighlightSection },
     { id: "autocomplete", title: "Autocomplete", component: AutocompleteSection },
     { id: "button", title: "Button", component: ButtonSection },
+    { id: "toggle-group", title: "ToggleGroup", component: ToggleGroupSection },
     { id: "icon-button", title: "IconButton", component: IconButtonSection },
     { id: "tooltip", title: "Tooltip", component: TooltipSection },
     { id: "link", title: "Link", component: LinkSection },

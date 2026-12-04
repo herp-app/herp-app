@@ -63,8 +63,8 @@ export default {
         docs: { description: 'No mutable state at the top level of a module. State lives in a service.' },
         schema: [],
         messages: {
-            mutableBinding: '"{{kind}} {{name}}" at module level is state shared by the whole process. Keep it in a service (plan rule 1).',
-            emptyContainer: '"{{name}}" starts empty at module level, so it is filled later and is state shared by the whole process. Keep it in a service, or type it read-only when it is a constant (plan rule 1).',
+            mutableBinding: '"{{kind}} {{name}}" at module level is state shared by the whole process. Keep it in a service.',
+            emptyContainer: '"{{name}}" starts empty at module level, so it is filled later and is state shared by the whole process. Keep it in a service, or type it read-only when it is a constant.',
         },
     },
     create(context) {

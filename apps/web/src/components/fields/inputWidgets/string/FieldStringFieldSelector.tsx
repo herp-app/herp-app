@@ -10,13 +10,16 @@ import useEntityFieldOptions from './useEntityFieldOptions';
 
 /**
  * @file Input widget that picks a field key of a referenced entity, instead of typing it. The
- * entity comes from a reference field of the same form (see entityPathOf).
+ * entity comes from a reference field of the same form (see entityPathOf). The widget option
+ * `fieldTypes` narrows the list to fields of the named types.
  */
 
 interface IFieldSelectorConfiguration extends IValues {
     /** The sibling field (in the same document) that holds the entity reference
      *  whose fields are offered. Defaults to "entity". */
     entityField?: string;
+    /** Only fields of these types are offered. Every field when empty. */
+    fieldTypes?: string[];
     hideLabel?: boolean;
 }
 
@@ -37,7 +40,7 @@ function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldS
     // same document; "/name" or a dotted value is an absolute path from the form
     // root — so the widget isn't tied to a literal "entity" sibling (entityPathOf).
     const entityField = widget?.configuration?.entityField ?? 'entity';
-    const { options: fieldNames, hasEntity } = useEntityFieldOptions(entityField, path);
+    const { options: fieldNames, hasEntity } = useEntityFieldOptions(entityField, path, widget?.configuration?.fieldTypes);
 
     const disabled = isFieldInputDisabled(field, formConfiguration) || !hasEntity;
 

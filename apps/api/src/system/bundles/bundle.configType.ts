@@ -7,9 +7,13 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * created document. So all three operations are hooks into bundleMigrationOperations next to this file,
  * which stays their implementation, and the key rules below only state what they persist (`color`
  * reaches the yml although BundleSchema has no such field), the description's also that a cleared one
- * goes, which BundleResolver hands on past its build (`ConfigTypeRegistry.clearedValues`). Linkable,
- * capture and folder come from its herp-types CONFIG_TYPES row: linkable true; `"special"` — a capture
- * emits it by a step of its own, ahead of everything it holds. The bundle branch of the config events
+ * goes, which BundleResolver hands on past its build (`ConfigTypeRegistry.clearedValues`).
+ * The rule of `requires` (what the core of the bundle needs) says that an empty list leaves the yml,
+ * and that a designer save never sends it. A bundle carries no `feature` key (`featureKey: false`):
+ * it is the core itself, and what it holds without naming a feature belongs to it. Linkable, capture
+ * and folder come from its herp-types
+ * CONFIG_TYPES row: linkable true; `"special"` — a capture emits it by a step of its own, ahead of
+ * everything it holds. The bundle branch of the config events
  * and the guard against deleting a system bundle stay where they are. Pure: the schema class,
  * BundleService and the writers are reached lazily.
  */
@@ -30,8 +34,14 @@ export const bundleConfigType = defineConfigType({
     lifecycle: { slot: "bundle" },
     persistence: {
         kind: "migration", identity: ["name"], writeIdentifiers: ["_hid", "type"],
+        // The bundle is the core: it belongs to no feature.
+        featureKey: false,
         // ensureBundle deletes the description for a cleared one (null or "") on an update.
-        keys: [{ key: "description", keepEmpty: "nullOrEmptyString" }, { key: "icon" }, { key: "color" }],
+        keys: [
+            { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "icon" }, { key: "color" },
+            // Maintained in the yml by hand: a designer save never sends it, so it stays.
+            { key: "requires", keepEmpty: "notNonEmptyArray", onCreate: "notNonEmptyArray", param: false },
+        ],
         remove: "unlink", changeKind: "keys",
         hooks: {
             ensure: async (ctx, params) => (await operations()).ensureBundle(ctx, params),

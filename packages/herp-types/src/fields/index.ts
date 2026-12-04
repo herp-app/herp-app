@@ -1,6 +1,7 @@
 import type { IFieldBlock } from "./IFieldBlock.js";
 import type { IFieldBoolean } from "./IFieldBoolean.js";
 import type { IFieldDate } from "./IFieldDate.js";
+import type { IFieldDateRange } from "./IFieldDateRange.js";
 import type { IFieldDocument } from "./IFieldDocuments.js";
 import type { IFieldEnumeration } from "./IFieldEnumeration.js";
 import type { IFieldFilter } from "./IFieldFilter.js";
@@ -27,6 +28,7 @@ export type Fields =
                                     IFieldBoolean
                                     | IFieldBlock
                                     | IFieldDate
+                                    | IFieldDateRange
                                     | IFieldDocument
                                     | IFieldEnumeration
                                     | IFieldMultiple

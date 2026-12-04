@@ -4,11 +4,22 @@ import { ObjectSchema } from "yup";
 import { getHid } from "../../utils/helper";
 import { FormValidationModes } from "herp-types";
 import { isColorValue, toColorValue } from "herp-types/utils";
+import { validateDateRange } from "herp-times";
 
 /**
  * @file The yup validation a Form runs before a save, built from the herp schema per field type
- * and mode. A bound or option set to null counts as not set.
+ * and mode. A bound or option set to null counts as not set. A dateRange uses validateDateRange
+ * of herp-times, so the form and the server know the same rules.
  */
+
+/** True when a dateRange value has neither a start nor an end, so it counts as not set. */
+function isDateRangeUnset(value: unknown): boolean {
+    if (value === undefined || value === null) return true;
+    if (typeof value !== "object" || Array.isArray(value)) return false;
+    const { startLocal, endLocal } = value as { startLocal?: unknown; endLocal?: unknown };
+    const missing = (text: unknown) => text === undefined || text === null || text === "";
+    return missing(startLocal) && missing(endLocal);
+}
 
 type FieldValidationOptions = {
     forceOptional?: boolean; 
@@ -209,6 +220,18 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
             unit: Yup.string().nullable(),
             baseAmount: Yup.number().nullable(),
         });
+    }
+
+    // A dateRange is checked with the rules of herp-times. A missing zone is fine, the
+    // server fills in the tenant zone. A value without start and end counts as not set.
+    if (field.fieldType === "dateRange") {
+        schema = Yup.mixed()
+            .transform((value) => (isDateRangeUnset(value) ? undefined : value))
+            .test("dateRange", function (value) {
+                if (value === undefined || value === null) return true;
+                const problem = validateDateRange(value).find((item) => item.code !== "zoneMissing");
+                return problem ? this.createError({ message: problem.message }) : true;
+            });
     }
 
 

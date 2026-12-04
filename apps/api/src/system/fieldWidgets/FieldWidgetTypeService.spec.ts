@@ -19,12 +19,16 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
  * refusal of a document reusing a code hid, pending types and reload — and that the built-in config
  * type reaches all of it: a hid of either half resolves through ConfigTypeRegistry, pending types
  * with it for as long as they are pending, and its runtime's reload rebuilds the configured half only.
+ * Every reference widget type offers the label override (`labelTemplate`, pills stored as written) and no
+ * label field: a left over `labelField` in a configuration is dropped when it is validated.
+ * Also the options of the field selector types and of the workflow trigger selector.
  */
 
 /**
  * @file Specs of the widget type registry: the code types (incl. the core bindings input and the
  * pill types its picker scope may allow), the configured (app-provided) types with their source,
- * pending types during an install, and the shared instance options merged into app types.
+ * pending types during an install, and the shared instance options merged into app types. The
+ * dateRange widget types need the field type dateRange to be registered.
  */
 
 const APP_HID = "App.aa0000000000000000000001";
@@ -38,6 +42,8 @@ const OFFERED_PILL_TYPES: Record<Exclude<ExpressionType, "text" | "depending">, 
     user: true, mention: true, link: true, menuLink: true, translation: true, translate: true,
 };
 const BACKWARDS_LIST_TYPE_HID = "FieldWidgetType.62bab7138aa7ae27d6c61e85"; // the built-in backwards-reference list
+const DATE_RANGE_INPUT_HID = "FieldWidgetType.6b05efe76403450778306cc4"; // the built-in dateRange input
+const DATE_RANGE_DISPLAY_HID = "FieldWidgetType.6b05efe89944e82d4a1ed08f"; // the built-in dateRange display
 
 /** An app-provided widget type as an app ships it in its config folder. */
 function appWidgetType(overrides: Partial<IFieldWidgetType> = {}): IFieldWidgetType {
@@ -102,6 +108,20 @@ describe("FieldWidgetType App Tests", () => {
         expect(fieldWidget.name).toBe("multiLine");
     });
 
+    // Needs the field type dateRange registered, else forFieldsOf "Field__dateRange" is refused.
+    it("offers the dateRange input and display widget types for Field__dateRange", async () => {
+        const service = FieldWidgetTypeService.getInstance();
+        await service.init();
+        const input = service.getFieldWidgetTypeById(DATE_RANGE_INPUT_HID);
+        const display = service.getFieldWidgetTypeById(DATE_RANGE_DISPLAY_HID);
+        expect(input).toMatchObject({ widgetType: "input", forFieldsOf: "Field__dateRange" });
+        expect(display).toMatchObject({ widgetType: "display", forFieldsOf: "Field__dateRange" });
+        expect(input.isConfigured).toBe(false);
+        expect(display.isConfigured).toBe(false);
+        const inputs = service.getFieldWidgetTypes({ filter: { widgetType: "input", forFieldsOf: "Field__dateRange" } });
+        expect(inputs.data.map((type) => type._hid.toString())).toEqual([DATE_RANGE_INPUT_HID]);
+    });
+
     it("should return undefined of a not existing specific fieldWidget", async () => {
         const fieldWidgetService = FieldWidgetTypeService.getInstance();
         await fieldWidgetService.init();
@@ -119,6 +139,48 @@ describe("FieldWidgetType App Tests", () => {
         expect(result.data[0]).toBeInstanceOf(FieldWidgetType);
     });
 
+
+    describe("the field selectors", () => {
+        it("offers typed paths as an optional boolean option of the multiple selector only", async () => {
+            const fieldWidgetService = FieldWidgetTypeService.getInstance();
+            await fieldWidgetService.init();
+
+            const multiple = fieldWidgetService.getFieldWidgetTypeById("FieldWidgetType.6af43532ca6cf70b30b86064");
+            expect(multiple.name).toBe("stringMultipleFieldSelector");
+            expect(multiple.multiple).toBe(true);
+            expect(multiple.configurationSchema?.paths).toMatchObject({ type: "field", fieldType: "boolean", optional: true, name: "paths" });
+            expect(multiple.configurationSchema?.entityField).toMatchObject({ fieldType: "string", optional: true });
+
+            const single = fieldWidgetService.getFieldWidgetTypeById("FieldWidgetType.6a27e00200000000000000d1");
+            expect(single.name).toBe("stringFieldSelector");
+            expect(single.configurationSchema?.paths).toBeUndefined();
+        });
+
+        it("offers a list of field types as an optional option of both selectors", async () => {
+            const fieldWidgetService = FieldWidgetTypeService.getInstance();
+            await fieldWidgetService.init();
+
+            for (const hid of ["FieldWidgetType.6a27e00200000000000000d1", "FieldWidgetType.6af43532ca6cf70b30b86064"]) {
+                const fieldTypes = fieldWidgetService.getFieldWidgetTypeById(hid).configurationSchema?.fieldTypes;
+                expect(fieldTypes).toMatchObject({ type: "field", fieldType: "multiple", optional: true, name: "fieldTypes", items: { fieldType: "string" } });
+            }
+        });
+    });
+
+    describe("the workflow trigger selector", () => {
+        it("is an input type for a string with the workflow field and the trigger source as options", async () => {
+            const fieldWidgetService = FieldWidgetTypeService.getInstance();
+            await fieldWidgetService.init();
+
+            const selector = fieldWidgetService.getFieldWidgetTypeById("FieldWidgetType.6b0854b8f25980e1e2bb0c0a");
+            expect(selector).toMatchObject({ name: "stringWorkflowTriggerSelector", widgetType: "input", forFieldsOf: "Field__string" });
+            expect(selector.configurationSchema?.workflowField).toMatchObject({ type: "field", fieldType: "string", optional: true, name: "workflowField" });
+            expect(selector.configurationSchema?.source).toMatchObject({
+                type: "field", fieldType: "enumeration", optional: true, name: "source", defaultValue: "manual",
+                items: { manual: "Manual", menu: "Menu", mobile: "Mobile" },
+            });
+        });
+    });
 
     describe("shared instance options of app-provided types", () => {
         it("merges hideLabel, frame and labelPlacement into an input type's schema and displayLabel and labelPlacement into a display type's, keeping the type's own options", () => {
@@ -247,7 +309,11 @@ describe("FieldWidgetType App Tests", () => {
 
         it("refuses an entry that could escape the app's UI root", () => {
             const schema = new FieldWidgetTypeSchema();
-            for (const entry of ["../widgets/price.js", "/widgets/price.js", "https://evil.example/x.js", "widgets\\price.js"]) {
+            for (const entry of [
+                "../widgets/price.js", "/widgets/price.js", "https://evil.example/x.js", "widgets\\price.js",
+                // A browser decodes %2e%2e to "..", and "?" or "#" would break the version in the url.
+                "%2e%2e/%2e%2e/other/ui/x.js", "widgets/price.js?x=1", "widgets/price.js#top", "./price.js", "widgets//price.js",
+            ]) {
                 expect(() => schema.build(appWidgetType({ source: { app: APP_HID, entry } }))).toThrow(ValidationError);
             }
             expect(schema.build(appWidgetType({ source: { app: APP_HID, entry: "widgets/nested/price.js" } })).source.entry).toBe("widgets/nested/price.js");
@@ -351,6 +417,53 @@ describe("FieldWidgetType App Tests", () => {
             const rebuilt = await registry.resolve(PRICE_TYPE_HID);
             expect(rebuilt).toBeInstanceOf(FieldWidgetType);
             expect(rebuilt).not.toBe(configured);
+        });
+    });
+
+    describe("label override of the reference widget types", () => {
+        /** Every widget type that shows the label of a referenced record. */
+        const REFERENCE_LABEL_TYPES: Record<string, string> = {
+            referenceInputDefault: "FieldWidgetType.627cb10a2f2a48156ea2b8ef",
+            referenceInputValueSticky: "FieldWidgetType.67ce1a01b3f4e7a1c0d5f001",
+            referenceInputViewForm: "FieldWidgetType.61eeaa5692274c16cd0d386c",
+            referenceMultipleInputViewForm: "FieldWidgetType.63f32c2196873b87f976b832",
+            referenceDefaultDisplay: "FieldWidgetType.6283793bf9d3d7a91279cbd5",
+            referenceBackwardsInputDefault: "FieldWidgetType.62bab7138aa7ae27d6c61e85",
+            referenceBackwardsDefaultDisplay: "FieldWidgetType.62bab957b419df63d78bedb4",
+            referenceMultipleDefault: "FieldWidgetType.6283aff62eafe453b57be8a1",
+            referenceMultipleModal: "FieldWidgetType.6920eef100000000000000a1",
+            referenceMultipleDefaultDisplay: "FieldWidgetType.6283b01a50894e1fd60293c2",
+        };
+
+        it.each(Object.entries(REFERENCE_LABEL_TYPES))("%s offers the label override with stored pills and no label field", (_name, hid) => {
+            const type = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid);
+            const schema = type.configurationSchema ?? {};
+            expect(schema.labelField).toBeUndefined();
+            expect(schema.labelTemplate).toMatchObject({
+                fieldType: "string",
+                name: "labelTemplate",
+                label: "Label override",
+                optional: true,
+                expressions: { mode: "store", allowed: ["context"] },
+            });
+            expect(String(schema.labelTemplate?._hid ?? "")).toMatch(/^Field__string\.[0-9a-f]{24}$/);
+        });
+
+        it("gives every label override its own stable hid and keeps the one of the reference display", () => {
+            const hids = Object.values(REFERENCE_LABEL_TYPES).map((hid) =>
+                String(FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid).configurationSchema?.labelTemplate?._hid ?? ""));
+            expect(new Set(hids).size).toBe(hids.length);
+            expect(hids).toContain("Field__string.6283793bf9d3d7a91279cbd6");
+        });
+
+        it("keeps a label override as written and drops a left over label field and template key", () => {
+            const type = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(REFERENCE_LABEL_TYPES.referenceInputDefault);
+            const schema = new Schema("FieldWidgetConfiguration", { generateHid: false }).setPath(["configuration"]).load(type.effectiveConfigurationSchema ?? {});
+            const template = "{{context(referencedContent:/name;defaultValue:-)}}, {{context(referencedContent:/product.title;defaultValue:-)}}";
+            const configuration = schema.build({ _hid: "", labelField: "name, city", template: "old", labelTemplate: template }).values as Record<string, unknown>;
+            expect(configuration.labelTemplate).toBe(template);
+            expect(configuration).not.toHaveProperty("labelField");
+            expect(configuration).not.toHaveProperty("template");
         });
     });
 

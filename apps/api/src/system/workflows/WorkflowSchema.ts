@@ -12,10 +12,15 @@ import FieldReference from "../fields/fields/FieldReference.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file The schema of workflow configuration documents: workflow settings (trigger policy,
- * runAs, debug, timeout, …), the node list and the control-flow edges.
+ * runAs, debug, cancellable, timeout, …), the node list and the control-flow edges.
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the workflow belongs to, and a document of the core holds no such key. A load keeps the key, and
+ * an update never changes a stored value.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -34,6 +39,7 @@ export default class WorkflowSchema extends Schema {
         const sysConf = SystemConfigurationService.getInstance();
         this.setField("type", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", FEATURE_KEY)));
         const nameDef = FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "name")).getDefinition();
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "workflow" } }));
         this.setField("label", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "label")));
@@ -73,6 +79,18 @@ export default class WorkflowSchema extends Schema {
             name: "disabled",
             label: "Disabled",
             description: "Suspend new runs (triggers and manual starts); configuration and existing jobs are kept",
+            optional: true,
+        }));
+
+        // The assignees of a task may cancel it, which cancels the whole run (read at task creation).
+        this.setField("cancellable", new FieldBoolean({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "boolean",
+            name: "cancellable",
+            label: "Cancellable",
+            description: "The people a task of a run is assigned to may cancel it, e.g. after starting the workflow by mistake. "
+                + "Cancelling ends the whole run; records it already created stay. Applies to tasks created after the change",
             optional: true,
         }));
 

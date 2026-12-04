@@ -291,6 +291,75 @@ root:
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureLayout {"_hid":"Layout.6ae0c038786c29234a21aa59","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/layouts/probe.layout.yml
+~~~
+_hid: Layout.6ae0c038786c29234a21aa59
+type: layout
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureLayout {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layout.yml
+~~~
+type: layout
+_hid: Layout.6ae0c038786c29234a21aa59
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+template: true
+root:
+  direction: row
+  elements:
+    - field: Field__string.6ae0c025e7eab9cd4cea84ca
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureLayout {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/layouts/probe.layout.yml
+~~~
+type: layout
+_hid: Layout.6ae0c038786c29234a21aa59
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+template: true
+root:
+  direction: row
+  elements:
+    - field: Field__string.6ae0c025e7eab9cd4cea84ca
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureLayout {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/layouts/probe.layout.yml
+~~~
+type: layout
+_hid: Layout.6ae0c038786c29234a21aa59
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+template: true
+root:
+  direction: row
+  elements:
+    - field: Field__string.6ae0c025e7eab9cd4cea84ca
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

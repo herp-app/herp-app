@@ -16,6 +16,11 @@
  * `herp-ui` is herp's component kit, shared next to MUI during the transition. The host loads its
  * stylesheet once, so a widget importing herp-ui ships neither the components nor their CSS.
  *
+ * `herp-times` is herp's time core (zones, days, formatting in a zone). A widget takes the display
+ * zone from `useDisplayTimeZone()` of `herp-widget` and gives it to these functions, so it shows
+ * dates like the host and never in the browser zone. Like herp-ui it is workspace source the host
+ * compiles, so it is not pre-bundled.
+ *
  * Deliberately not shared (a widget bundles them): `@mui/icons-material` (per icon, needs only
  * `@mui/material/utils`), lodash, date-fns, react-router.
  */
@@ -29,8 +34,8 @@ export interface SharedModule {
     /**
      * Whether the host's dev server pre-bundles the module with esbuild (`optimizeDeps.include`),
      * so a widget's first load does not trigger a re-optimization. Default true. False for a
-     * workspace package the host compiles from source (herp-ui: CSS Modules, hot reload), which
-     * Vite serves as source anyway.
+     * workspace package the host compiles from source, which Vite serves as source anyway
+     * (herp-ui because of CSS Modules and hot reload, and herp-times).
      */
     prebundle?: boolean;
 }
@@ -47,6 +52,7 @@ export const HERP_SHARED_MODULES: ReadonlyArray<SharedModule> = [
     { specifier: "jotai", file: "jotai", hasDefault: false },
     { specifier: "@tanstack/react-query", file: "tanstack-react-query", hasDefault: false },
     { specifier: "herp-ui", file: "herp-ui", hasDefault: false, prebundle: false },
+    { specifier: "herp-times", file: "herp-times", hasDefault: false, prebundle: false },
     { specifier: "herp-widget", file: "herp-widget", hasDefault: false },
 ];
 

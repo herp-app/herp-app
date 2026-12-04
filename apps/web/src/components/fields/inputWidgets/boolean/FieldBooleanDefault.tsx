@@ -13,8 +13,8 @@ import styles from './FieldBooleanDefault.module.css';
  * @file The default input of a boolean field. In a form that saves later (a record form with its Save
  * button) it is a herp-ui Checkbox with the field label beside it (or the label in a left label row);
  * in a form that applies a change at once (a designer panel, the kanban sidebar; useAppliesOnChange)
- * it is a Switch with its word ("Yes" / "No") beside it and the field label above it (designer,
- * 2026-11-06 and 2026-11-19, handover 10.5). The description and the error sit below. The control is
+ * it is a Switch with its word ("Yes" / "No") beside it and the field label above it.
+ * The description and the error sit below. The control is
  * named by the field label; the switch's word only repeats its state. A value that is not there (undefined) shows on only for a real
  * boolean `true` default. The form never seeds an unresolved `{{…}}` default or an empty text
  * (shared generateFieldState), so the switch shows off for them; any other non-boolean default

@@ -1,0 +1,61 @@
+# The frozen tax of a position: class of the article × scheme of the customer × document date
+# looked up in the tax rate matrix when the price is resolved, never re-read afterwards.
+_hid: Field__document.6aa547f95091a110b2384c59
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionTax
+label: Tax
+optional: true
+fields:
+  taxClass: Field__reference.6aa547f951047389860bbfff
+  taxScheme: Field__enumeration.6a9fed6034a0da47a8f8093d
+  rate: Field__percentage.6aa547f90c38857767b27eb6
+  taxKey: Field__string.6aa547f99da36edd30b192b5
+  amount: Field__measure.6aa547f9d43c105dafa8e22e
+
+---
+_hid: Field__reference.6aa547f951047389860bbfff
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionTaxClass
+label: Tax Class
+optional: true
+reference:
+  type: Content__masterdata__taxes
+
+---
+_hid: Field__percentage.6aa547f90c38857767b27eb6
+type: field
+fieldType: percentage
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionTaxRate
+label: Rate
+optional: true
+options:
+  min: 0
+  precision: 6
+
+---
+_hid: Field__string.6aa547f99da36edd30b192b5
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionTaxKey
+label: Tax Key
+optional: true
+
+---
+_hid: Field__measure.6aa547f9d43c105dafa8e22e
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionTaxAmount
+label: Tax amount
+description: Tax on the total price.
+optional: true
+options:
+  dimension: currency
+  units:
+    - EUR

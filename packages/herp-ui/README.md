@@ -37,7 +37,9 @@ During the transition both live side by side.
 ## Commands
 
 You need Node 22 or newer (the Docker images pin Node 24) and pnpm 10.14 (`corepack enable`).
-Run `pnpm install --frozen-lockfile` once at the repo root (why frozen: HANDOVER.md §5).
+Run `pnpm install --frozen-lockfile` once at the repo root. Always install with `--frozen-lockfile`:
+the lockfile also lists in-house apps (`apps/his-apps`) that not every checkout has, and a plain
+`pnpm install` without them drops their entries.
 
 | Command | What it does |
 |---|---|
@@ -131,6 +133,7 @@ packages/herp-ui/
 │   │   └── renderTokensCss.ts (+ .spec.ts)  naming rule and the stale check
 │   ├── utils/cx.ts        joins class names: cx(styles.root, cond && styles.x, className)
 │   ├── utils/accent.ts    the accent palette's keys and how other MUI colour names map onto them
+│   ├── utils/timeValue.ts the plain time values "HH:mm" and "YYYY-MM-DDTHH:mm" (no zone), minute step, min / max
 │   └── components/
 │       ├── TextField/     TextField.tsx, TextField.module.css, TextField.spec.tsx
 │       ├── Text/          Text.tsx, Text.module.css, Text.spec.tsx
@@ -144,7 +147,12 @@ packages/herp-ui/
 │       ├── Chip/, SectionCard/, FieldRow/, FieldRowList/, FactStrip/, SidebarRail/, Activity/   the detail page parts
 │       ├── FlowNode/                     the workflow designer's node face
 │       ├── FieldFrame/    internal: label, control box, helper / error shared by the field components
+│       ├── ToggleGroup/   ToggleGroup.tsx, ToggleGroup.module.css, ToggleGroup.spec.tsx
+│       ├── Segmented/     internal: Segmented.module.css, the segment strip look of ToggleGroup and MenuSegmentedItem
 │       ├── Select/, Autocomplete/
+│       ├── DatePicker/    DatePicker, DateTimePicker (same box and styles), CalendarBody (internal: the popup's days and years)
+│       ├── TimeField/     TimeField, useTimeDraft (internal: draft, minute step, min / max, shared with DateTimePicker)
+│       ├── DateRangeField/ DateRangeField (a range as text + popover with all day, start, end, seconds, zone)
 │       └── Icon/          Icon.tsx, Icon.module.css
 └── gallery/
     ├── index.html, main.tsx   page + entry (Roboto from @fontsource)
@@ -317,10 +325,10 @@ Use `TextField` as the pattern (`src/components/TextField/`).
 12. **Update the status table** below.
 13. **Departs from MUI?** Components follow MUI's structure (component split, prop names,
     composition) unless there is a reason not to. Every departure gets an entry in
-    [PROTOCOL.md](./PROTOCOL.md); a big structural one is agreed with Johannes first.
+    [PROTOCOL.md](./PROTOCOL.md); a big structural one is agreed with the maintainer first.
 
 Further rules: TypeScript `any` is forbidden (specs included); code, comments and gallery texts are in
-English; 4-space indentation and double quotes. New dependencies only after agreeing with Johannes,
+English; 4-space indentation and double quotes. New dependencies only after agreeing with the maintainer,
 because they change the lockfile.
 
 ## Guardrails
@@ -339,7 +347,7 @@ because they change the lockfile.
 
 ## Component status
 
-The first-cut set from the plan. **Sweep entry** marks the most-used MUI components in `apps/web`:
+The first-cut set. **Sweep entry** marks the most-used MUI components in `apps/web`:
 the sweep starts once all of them are covered.
 
 | Component | Behaviour from | Status | Sweep entry |
@@ -361,22 +369,22 @@ the sweep starts once all of them are covered.
 | Table | none (native table elements) | **done**: TableContainer (`outlined`), Table (`size`, `stickyHeader`), TableHead/Body/Row (`hover`, `selected`), TableCell (`align`, `padding`, `sortDirection`), TableSortLabel, TablePagination | |
 | Switch | Base UI Switch | **done**: `onCheckedChange`, `label`, two sizes | |
 | Radio | Base UI Radio, RadioGroup | open | |
-| ToggleGroup | Base UI ToggleGroup, Toggle | open | |
+| ToggleGroup | Base UI ToggleGroup, Toggle | **done**: single choice as segments in a toolbar, `options` (label, icon), `iconOnly` (label as name + tooltip), two sizes, disabled; one option always chosen; look shared with MenuSegmentedItem | |
 | NumberField | Base UI NumberField | open | |
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
 | Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link; MenuSwitchItem (on / off setting); MenuSegmentedItem (a few choices as icon segments in one row); MenuGroup (heading over items); `trailingAction` (an icon action at an item's row end) | |
 | ContextMenu | Base UI ContextMenu | **done**: the Menu's items on right-click / long press at the pointer, from the keyboard (context-menu key, Shift+F10) below the element; `disabled`, `onOpenChange` | |
-| Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
+| Dialog | Base UI Dialog, AlertDialog | **done**: `open` / `onClose(event, reason)`, `maxWidth` xs–xl, `fullWidth`, `fullScreen`, `role="alertdialog"`, `initialFocus`, `onOpenChangeComplete`, `keepMounted`; DialogTitle, DialogContent (`dividers`), DialogContentText, DialogActions | |
 | Drawer | Base UI Drawer | open | |
 | Tabs | Base UI Tabs | **done**: Tabs + Tab (bar alone), TabContext + TabList + TabPanel (linked panels), icons start/top or alone, `scrollable` / `fullWidth`, vertical | |
 | Accordion / Collapse | Base UI Accordion, Collapsible | Collapse **done** (`in`); Accordion open | |
 | Toast | Base UI Toast | open | |
 | Progress / Spinner | Base UI Progress (spinner: CSS) | **done**: LinearProgress, CircularProgress (determinate / indeterminate, five colours, `size`); the Button keeps its own internal spinner | |
 | Skeleton | none | **done**: text, rectangular, rounded, circular | |
-| Badge | none | **done**: count, dot, `max`, three colours | |
+| Badge | none | **done**: count, dot, `max`, three colours, `pulse` (a dot sends out three rings every 2 s; still under reduced motion) | |
 | Alert | none (`role="alert"` / `status`) | **done**: four severities, `standard` / `outlined`, AlertTitle, `icon`, `action`, `onClose` | |
 | Card / Surface | none | open | |
-| List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem, ListItemButton (button or link), ListItemIcon, ListItemText, ListSubheader | |
+| List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem (`divider`), ListItemButton (button, link with `href`, or `element="div"`: a `<div>` with button behaviour for rows that hold links or buttons; `variant="result"`: the full-width compact row of a result list, the chosen row only tinted), ListItemIcon, ListItemText, ListSubheader | |
 | Divider | Base UI Separator | **done** | |
 | Avatar | Base UI Avatar | **done**: Avatar (accent colours, four sizes: xsmall 20px for a field's label line), AvatarGroup | |
 | Breadcrumbs | none (`<nav>` + `<ol>`) | **done** | |
@@ -385,9 +393,12 @@ the sweep starts once all of them are covered.
 | FieldHighlight | none (context) | **done (kit)**: ring in an accent colour around every kit field's box inside it (presence, 2026-11-26); own focus wins, a nested one without colour clears it | |
 | FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own; `labelEnd` at the end of the label's first line (presence avatars) | |
 | FieldRowList | none | **done**: stacks field rows and draws the lines between read-mode rows (none above the first, none in edit mode) | |
-| FactStrip / FactCell | none | **done**: auto-fitting strip, locked (the changed marker dropped 2026-11-12) | |
-| FlowNode | none | **done (kit)**: workflow canvas node as a card: kind icon square in an accent tint, kind as icon tooltip, title, comment, details; selected, error, dimmed (2026-11-20) | |
+| FactStrip / FactCell | none | **done**: auto-fitting strip, locked (no changed marker) | |
+| FlowNode | none | **done (kit)**: workflow canvas node as a card: kind icon square in an accent tint, kind as icon tooltip, title, comment, details; selected, error, dimmed | |
 | SidebarRail | Base UI Accordion | **done (kit)**: sections as an accordion (one open), each with icon, title, count, actions; fixed footer; collapsed 48px strip with one icon + count badge per section | |
 | ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
-| DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); time and range open | |
+| DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); range open | |
+| TimeField | React Aria Components | **done**: typed time segments, hour cycle by locale, value "HH:mm" (24 h text, no zone), `minuteStep` (arrow keys step, typed minutes round), `minTime` / `maxTime`, all field states | |
+| DateTimePicker | React Aria Components (DatePicker, minute granularity) | **done**: date and time segments + the DatePicker's calendar popup (a picked day keeps the time), local value "YYYY-MM-DDTHH:mm" without zone (the caller converts with herp-times), `minuteStep`, `minDate` / `maxDate`, all field states | |
+| DateRangeField | React Aria Components (via DatePicker / DateTimePicker), Base UI (Popover, Switch, Autocomplete) | **done**: the range as caller-formatted text in a read-only box + calendar button; popover with all day, start, end (last day for all day), seconds fields (`withSeconds`), a zone chooser folded to a button (`foldTimeZone`), Clear (`onClear`) and Close; plain local strings, reports each change on its own, the edit rules stay with the caller; translated `labels` | |
 | Tree | React Aria Components | open | |

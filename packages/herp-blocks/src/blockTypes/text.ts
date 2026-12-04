@@ -11,7 +11,6 @@ export const text = {
     _hid: "BlockDesignerType.6ad77caf2223ce83cdadcab1",
     label: "Text",
     icon: "notes",
-    targets: ["pdf", "mail"],
     props: {
         ...blockBase,
         value: { kind: "inline", label: "Text", required: true },

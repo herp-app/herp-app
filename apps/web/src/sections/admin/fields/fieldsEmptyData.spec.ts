@@ -4,7 +4,8 @@ import getFieldDataEmpty from "./fieldsEmptyData";
 
 /**
  * @file Specs for the type-default shapes of new fields (`getFieldDataEmpty`), incl. the
- * `referenceMultiple` whose empty `references` means a record of any content entity.
+ * `referenceMultiple` whose empty `references` means a record of any content entity, and the
+ * `dateRange` that starts optional, without a default value and without unique.
  */
 
 describe("getFieldDataEmpty", () => {
@@ -86,6 +87,23 @@ describe("getFieldDataEmpty", () => {
             expect(field.label).toBe("New Link");
             expect(field.name).toBe("newFieldLink");
             expect(field._hid).toBeDefined();
+        });
+    });
+
+    describe("dateRange field", () => {
+        it("starts optional, without a default value and without unique", () => {
+            const field = getFieldDataEmpty("dateRange", bundle);
+            expect(field).toBeDefined();
+            expect(field.fieldType).toBe("dateRange");
+            expect(field.bundle).toBe(bundle);
+            expect(field.type).toBe("field");
+            expect(field.label).toBe("New Date Range");
+            expect(field.name).toBe("newFieldDateRange");
+            expect(field.optional).toBe(true);
+            expect(String(field._hid)).toMatch(/dateRange/);
+            // The api refuses both for a dateRange
+            expect(field).not.toHaveProperty("defaultValue");
+            expect(field).not.toHaveProperty("unique");
         });
     });
 });

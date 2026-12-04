@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '../../../test/util/test-utils';
 import { getDefaultStore } from 'jotai';
 import { resetUiStateAtom } from '../../app/AppContext';
+import { timelineHighlightAtom, timelineHighlightRecordAtom } from '../timeline/timelineHighlight';
 import Layout, { type ILayoutHostElement } from './Layout';
 import { clampSidebarRailWidth, maxSidebarRailWidth } from './LayoutSidebarRail';
 import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
@@ -18,7 +19,8 @@ import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/P
  * while closed or collapsed, so its fields stay registered; collapsing shows the strip and is
  * remembered per layout; the host's disabled state reaches the sections; a nested layout has no
  * rail. A section that holds only the record's workflow actions is left out while there is none to
- * start, also when the element's settings (group, excluded workflows) leave none. The section a person opened is remembered per layout. A host that shows no page of its own
+ * start, also when the element's settings (group, excluded workflows) leave none. A jump to a timeline entry of the page's record (a mention in a comment) opens the rail on
+ * the section with the timeline. The section a person opened is remembered per layout. A host that shows no page of its own
  * (the form of a kanban card) gets the page as the rail's first section, also for a layout without a
  * rail and for a form without a layout. Plus the width limits.
  */
@@ -104,6 +106,8 @@ beforeEach(() => {
     localStorage.clear();
     // The remembered rail state lives in app atoms: every spec starts without any.
     getDefaultStore().set(resetUiStateAtom);
+    getDefaultStore().set(timelineHighlightAtom, '');
+    getDefaultStore().set(timelineHighlightRecordAtom, '');
     place = document.createElement('div');
     document.body.appendChild(place);
 });
@@ -258,6 +262,51 @@ describe('LayoutSidebarRail section of workflow actions', () => {
         state.actions = [];
         renderLayout(layoutOf(ACTIONS_RAIL, [ACTIONS_SLOT, { slotId: 'actions', element: { field: { fieldReference: NOTE_HID } } }, TIMELINE_SLOT], ACTIONS_LAYOUT_HID));
         expect(place).toHaveTextContent('Actions');
+    });
+});
+
+describe('LayoutSidebarRail jump to a timeline entry', () => {
+    const COMMENT_HID = 'Content__system__comments.6a1f00000000000000000090';
+    const JUMP_LAYOUT_HID = 'Layout.6a1f00000000000000000091';
+    const jumpLayout = () => layoutOf(RAIL, undefined, JUMP_LAYOUT_HID);
+    /** What "Go to mention" does before it opens the record. */
+    const jumpTo = (record: string) => act(() => {
+        getDefaultStore().set(timelineHighlightRecordAtom, record);
+        getDefaultStore().set(timelineHighlightAtom, COMMENT_HID);
+    });
+
+    it('opens the section with the timeline although the person left another section open', () => {
+        renderLayout(jumpLayout());
+        act(() => { fireEvent.click(screen.getByText('Notes')); });
+        expect(screen.queryByTestId('timeline')).toBeNull();
+        jumpTo(RECORD_HID);
+        expect(place).toContainElement(screen.getByTestId('timeline'));
+    });
+
+    it('opens the collapsed rail on the section with the timeline', () => {
+        renderLayout(jumpLayout());
+        act(() => { fireEvent.click(screen.getByLabelText('Collapse sidebar')); });
+        expect(place.querySelector('aside')).toHaveAttribute('data-collapsed');
+        jumpTo(RECORD_HID);
+        expect(place.querySelector('aside')).not.toHaveAttribute('data-collapsed');
+        expect(place).toContainElement(screen.getByTestId('timeline'));
+    });
+
+    it('opens it right away when the page is opened by the jump', () => {
+        const first = renderLayout(jumpLayout());
+        act(() => { fireEvent.click(screen.getByText('Notes')); });
+        first.unmount();
+        jumpTo(RECORD_HID);
+        renderLayout(jumpLayout());
+        expect(place).toContainElement(screen.getByTestId('timeline'));
+    });
+
+    it('leaves the rail of another record alone', () => {
+        renderLayout(jumpLayout());
+        act(() => { fireEvent.click(screen.getByText('Notes')); });
+        jumpTo('Content__a__b.6a1f00000000000000000099');
+        expect(screen.queryByTestId('timeline')).toBeNull();
+        expect(screen.getByTestId('note').closest('[hidden]')).toBeNull();
     });
 });
 

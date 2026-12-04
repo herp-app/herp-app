@@ -1,0 +1,6 @@
+/**
+ * @file Styles of the date range display widget: the range stays on one line, also in a table cell.
+ */
+.range {
+    white-space: nowrap;
+}

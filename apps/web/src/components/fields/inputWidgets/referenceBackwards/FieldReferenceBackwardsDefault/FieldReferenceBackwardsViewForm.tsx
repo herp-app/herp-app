@@ -26,10 +26,13 @@ import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 import { withoutUnresolved } from '../../../../../app/dataContext/unresolvedContext';
 import { isFieldInputDisabled } from '../../../FieldUtils';
+import { derivePopulatePaths } from '../../../../../utils/referenceTemplate';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/useReferenceLabel';
 
 /**
  * @file Backwards-reference input widget that lists the referencing records and adds, removes, creates
- * or edits them through a view and forms in modals.
+ * or edits them through a view and forms in modals. Each record is named by the label override
+ * (`labelTemplate`), else by its own label (`_label`); the list loads with the references its pills walk.
  */
 
 
@@ -44,7 +47,8 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
     selectView?: string;
     createForm?: string;
     editForm?: string;
-    labelField?: string;
+    /** Label override with pills of the referencing record; empty shows the record's own label. */
+    template?: string;
     hideLabel?: boolean;
     /** Each referenced record as a plain row (default) or as a card. */
     itemDesign?: "plain" | "card";
@@ -104,9 +108,14 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     // resolve it from the entity config, falling back to the field label.
     const { data: referencedEntity } = useConfiguration<IEntity>(bundle && entity ? `/entities/${bundle}/${entity}` : undefined, QUIET_FORBIDDEN);
     const entityLabel = referencedEntity?.label ?? field.label;
+    // The label override names each record; the reference chains its pills walk are populated.
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
     const {data: values, refetch: reloadValues, isLoading} = useContent(
         hid ? `/content/${bundle}/${entity}` : undefined,
         {
+            populate: populate.length > 0 ? populate : undefined,
             filter: {
                 _hid: "",
                 fields: {
@@ -223,7 +232,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                         {values?.data.map(item => <ReferenceBackwardsItem
                             key={getHid(item)} 
                             item={{
-                                name: getLabel(item, widget ? widget.configuration.labelField : undefined),
+                                name: labelOf(item),
                                 value: getHid(item), 
                                 values: item,
                             }}

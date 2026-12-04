@@ -34,7 +34,7 @@ export default function ReferenceBackwardsSelectionView (props: Props) {
     const referenceRef = parseContentType(referenceBackwardsField.reference.type);
     const {data: entity, error: entityError} = useConfiguration<IEntity>(!viewId ? `/entities/${referenceRef?.bundle}/${referenceRef?.entity}` : undefined, QUIET_FORBIDDEN);
 
-    const defaultColumn = entity ? getLabelKey(entity.fields as IValues, undefined, true) : "";
+    const defaultColumn = entity ? getLabelKey(entity.fields as IValues) : "";
     const configuration = view ? view : // Use view when set
                                         entity && referenceRef ? getTableViewConfigFromSchema(referenceRef.entity, entity.fields, { // Generate view data when not set as default
                                             columnsByName: [defaultColumn ? defaultColumn : ""],

@@ -2,8 +2,8 @@ import type { IValues } from "./general.js";
 import type { IPermission } from "./IPermission.js";
 
 /**
- * @file The shared contracts of users and roles: a role with its permissions, the user record, and
- * the default user role every installation has under one hid.
+ * @file The shared contracts of users and roles: a role with its permissions, the user record (with
+ * the user's own time zone), and the default user role every installation has under one hid.
  */
 
 /**
@@ -43,6 +43,12 @@ export interface IUser extends IValues {
     email: string;
     password: string;
     language: string;
+    /**
+     * The user's own time zone, an IANA name such as "Europe/Berlin". Not set means the zone of the
+     * tenant. Outside the content API only the user gets it (`/api/users/info`). Presence and
+     * collaborators do not, so it is not part of IPresentUser.
+     */
+    timezone?: string;
     roles: Array<string>;
     /** Asset reference (Image AssetType): a hid string, or the populated asset record. */
     avatar?: string | IValues;

@@ -33,7 +33,8 @@ import { errorMessage } from '../../utils/errorMessage.js';
  * for an operator who has no way of knowing.
  *
  * Everything here is best-effort and loud: a failure lands in the admin log with the reason, and
- * the next boot tries again. An install or update it runs announces itself with `app:state`, and so
+ * the next boot tries again. An app another run holds is skipped with a line of information: that
+ * run is the newer truth. An install or update it runs announces itself with `app:state`, and so
  * does a container it brings back. Sidecars come back from the record only, with the app or alone
  * when the app container still runs. A sidecar that is there but does not run comes back too, while
  * its app runs. A stopped app keeps its sidecars stopped. An optional sidecar that does not start
@@ -104,10 +105,16 @@ export async function reconcileApps(service: AppService): Promise<void> {
         if (!values.managed || !values.installed || !String(values.image ?? '')) {
             continue;
         }
+        const id = record._hid.toString();
+        // A run of the app, or of another app that switches on features of it, holds it: that run
+        // is the newer truth, and the next sweep looks again.
+        if (service.isRunning(id)) {
+            reconcileLog('info', `Reconcile of "${values.name}" skipped: another run holds the app. The next sweep tries again.`);
+            continue;
+        }
         try {
-            await service.exclusively(record._hid.toString(), () => reconcileApp(service, record._hid.toString()));
+            await service.exclusively(id, () => reconcileApp(service, id));
         } catch (e) {
-            // Also lands here when another run holds the app — that run IS the newer truth.
             reconcileLog('error', `Reconcile of "${values.name}" did not complete: ${errorMessage(e)}`);
         }
     }

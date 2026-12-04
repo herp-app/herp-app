@@ -1,5 +1,5 @@
 import { currentTenant } from "herp-connect";
-import { FIELD_TYPE_ROOT, hidType, isHidOfType, typeFamilyOf, typeMemberOf } from "herp-types";
+import { FIELD_TYPE_ROOT, hidHex, hidType, isHidOfType, typeFamilyOf, typeMemberOf } from "herp-types";
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 
 /**
@@ -12,7 +12,10 @@ import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
  * through one populated read of a record holding it, since a list read drops a populated reference
  * to configuration, and leaves out with a warning a task whose target it cannot name. The same read
  * gives the field types of the target entity (from the hids of its fields), which the runner uses
- * to populate only what can be a reference.
+ * to populate only what can be a reference, and the server to type the parameters of a create.
+ * A workflow task has no target: the registry lets it through without that read and checks instead
+ * its workflow hid, which goes into a URL path, and its input keys, which become tool parameters.
+ * `isWriteTask` names the kinds that change data.
  */
 
 /** The order a list returns its rows in; without a field the content api's own order applies. */
@@ -22,18 +25,44 @@ export interface IAiTaskSort {
     direction?: "asc" | "desc";
 }
 
-/** The search alternative: how many hits the tool returns. */
+/** The search alternative: how many hits the tool returns, and the note when it shows fewer than it found. */
 export interface IAiTaskSearch {
     _hid?: string;
     resultLimit?: number;
+    resultNote?: string;
 }
 
-/** The list alternative: the exact filters a model may set, how many rows, in which order. */
+/** The list alternative: the exact filters a model may set, how many rows, in which order, and the note on a cut result. */
 export interface IAiTaskList {
     _hid?: string;
     filterFields?: string[];
     resultLimit?: number;
+    resultNote?: string;
     sort?: IAiTaskSort;
+}
+
+/** The create alternative: the fields of the target entity a model may set on the new record. */
+export interface IAiTaskCreate {
+    _hid?: string;
+    inputFields?: string[];
+}
+
+/**
+ * The workflow alternative as stored: the workflow to start, the key of its manual trigger and the
+ * keys of the trigger data a model may set. Nothing here is checked yet (see `IWorkflowStart`).
+ */
+export interface IAiTaskWorkflow {
+    _hid?: string;
+    workflow?: unknown;
+    trigger?: unknown;
+    inputFields?: unknown;
+}
+
+/** What a workflow tool starts, checked by the registry: the hid fits a path, the keys are parameter names. */
+export interface IWorkflowStart {
+    workflow: string;
+    trigger?: string;
+    inputFields: string[];
 }
 
 /**
@@ -45,6 +74,8 @@ export interface IAiTaskKindBlock {
     search?: IAiTaskSearch;
     list?: IAiTaskList;
     get?: string;
+    create?: IAiTaskCreate;
+    workflow?: IAiTaskWorkflow;
 }
 
 /** What an aiTask record and the tool definition made of it share. */
@@ -65,8 +96,8 @@ export interface IAiTaskRecord extends IAiTaskBase {
     targetEntity?: unknown;
 }
 
-/** One MCP tool definition: an aiTask record whose targets the registry mapped to their names. */
-export interface IAiTask extends IAiTaskBase {
+/** A task that works on one entity: an aiTask record whose targets the registry mapped to their names. */
+export interface IAiContentTask extends IAiTaskBase {
     targetBundle: string;
     targetEntity: string;
     /**
@@ -76,28 +107,62 @@ export interface IAiTask extends IAiTaskBase {
     targetFields?: Readonly<Record<string, string>>;
 }
 
+/** A task that starts a workflow. It has no target; `start` is its checked workflow alternative. */
+export interface IAiWorkflowTask extends IAiTaskBase {
+    start: IWorkflowStart;
+}
+
+/** One MCP tool definition. */
+export type IAiTask = IAiContentTask | IAiWorkflowTask;
+
+/** Whether the task starts a workflow: the registry gave it a `start` and no target. */
+export function isWorkflowTask(task: IAiTask): task is IAiWorkflowTask {
+    return typeof task.start === "object" && task.start !== null;
+}
+
 /** A task's kind with that kind's settings: the kinds that make a tool, one alternative each of the `kind` block. */
 export type AiTaskMode =
     | { kind: "search"; search: IAiTaskSearch }
     | { kind: "list"; list: IAiTaskList }
-    | { kind: "get" };
+    | { kind: "get" }
+    | { kind: "create"; create: IAiTaskCreate }
+    | { kind: "workflow"; start: IWorkflowStart };
 
-/** The block's one choice with its settings, or undefined when the record holds no single known kind. */
-export function taskMode(task: IAiTask): AiTaskMode | undefined {
-    const block = task.kind;
+/** The one choice of a stored kind block: its one key that does not start with "_". None for no or several. */
+function choiceOf(block: unknown): string | undefined {
     if (!block || typeof block !== "object") return undefined;
     const choices = Object.keys(block).filter((key) => !key.startsWith("_"));
-    if (choices.length !== 1) return undefined;
-    switch (choices[0]) {
+    return choices.length === 1 ? choices[0] : undefined;
+}
+
+/**
+ * The block's one choice with its settings, or undefined when the record holds no single known kind.
+ * A workflow comes with the checked start of a workflow task, never with the stored block.
+ */
+export function taskMode(task: IAiTask): AiTaskMode | undefined {
+    const block = task.kind;
+    const choice = choiceOf(block);
+    if (!block || choice === undefined) return undefined;
+    switch (choice) {
         case "search":
             return { kind: "search", search: block.search ?? {} };
         case "list":
             return { kind: "list", list: block.list ?? {} };
         case "get":
             return { kind: "get" };
+        case "create":
+            return { kind: "create", create: block.create ?? {} };
+        case "workflow":
+            return isWorkflowTask(task) ? { kind: "workflow", start: task.start } : undefined;
         default:
             return undefined;
     }
+}
+
+/** Whether the task's tool changes data. A route that offers read tools only leaves such a task out. */
+export function isWriteTask(task: IAiTask): boolean {
+    const kind = taskMode(task)?.kind;
+    return kind === "create" || kind === "workflow";
 }
 
 /** The slice of herp-connect's content api the registry needs (mockable in specs). */
@@ -112,6 +177,38 @@ const MACHINE_NAME = /^[\w-]+$/;
 /** Whether `value` is a bundle or entity name: a string the content api takes in a path. */
 export function isMachineName(value: unknown): value is string {
     return typeof value === "string" && MACHINE_NAME.test(value);
+}
+
+/**
+ * Whether `value` is the hid of a workflow that can go into a URL path as it is. An id part with a
+ * slash or a question mark would leave the path of the workflow.
+ */
+export function isWorkflowHid(value: unknown): value is string {
+    return isHidOfType(value, "Workflow") && MACHINE_NAME.test(hidHex(value));
+}
+
+/** A key of the trigger data that can be a tool parameter; a reserved name is refused on top. */
+const INPUT_KEY = /^[A-Za-z_][\w-]*$/;
+
+/**
+ * The checked start of a stored workflow alternative, or why the task cannot be a tool. Each input
+ * key is kept once. A key that is no parameter name, or a member of `Object.prototype`, refuses the
+ * whole task, the same rule as for tool names.
+ */
+function workflowStartOf(settings: IAiTaskWorkflow | undefined): IWorkflowStart | { refused: string } {
+    if (!isWorkflowHid(settings?.workflow)) {
+        return { refused: "its workflow is no Workflow hid" };
+    }
+    const keys = settings.inputFields ?? [];
+    if (!Array.isArray(keys) || !keys.every((key): key is string => typeof key === "string")) {
+        return { refused: "its input keys are no list of texts" };
+    }
+    const bad = keys.find((key) => !INPUT_KEY.test(key) || key in Object.prototype);
+    if (bad !== undefined) {
+        return { refused: `its input key "${bad}" cannot be a tool parameter` };
+    }
+    const trigger = typeof settings.trigger === "string" && settings.trigger.trim() ? settings.trigger.trim() : undefined;
+    return { workflow: settings.workflow, ...(trigger ? { trigger } : {}), inputFields: [...new Set(keys)] };
 }
 
 export interface ITaskRegistry {
@@ -182,12 +279,21 @@ async function readTargetNames(source: ITaskSource, hid: string, options?: { ten
 
 /**
  * The records as tool definitions with their target names, read once per target pair; a record
- * whose target cannot be named is left out with a warning.
+ * whose target cannot be named is left out with a warning. A record whose one kind is `workflow`
+ * needs no target and no read: it is kept with its checked start, or left out with a warning.
  */
 async function withTargetNames(source: ITaskSource, records: IAiTaskRecord[], options?: { tenant: null }): Promise<IAiTask[]> {
     const reads = new Map<string, Promise<TargetNames>>();
     const tasks = await Promise.all(records.map(async (record): Promise<IAiTask | undefined> => {
         const { targetBundle, targetEntity, ...rest } = record;
+        if (choiceOf(record.kind) === "workflow") {
+            const start = workflowStartOf(record.kind?.workflow);
+            if ("refused" in start) {
+                console.warn(`aiTask "${record.name}": ${start.refused} — skipped`);
+                return undefined;
+            }
+            return { ...rest, start };
+        }
         let names: TargetNames = { refused: "it has no target bundle and entity" };
         if (typeof targetBundle === "string" && typeof targetEntity === "string") {
             const pair = `${targetBundle} ${targetEntity}`;

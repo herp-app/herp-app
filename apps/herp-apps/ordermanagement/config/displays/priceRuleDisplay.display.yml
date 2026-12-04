@@ -1,0 +1,109 @@
+_hid: Display.6aa547f4de1a1b61f798d3c0
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRuleDisplay
+label: Price Rule
+description: One price rule
+headerTitle: >-
+  {{translate(eyJ0ZXh0IjoiUHJpY2UgUnVsZSIsInJlcGxhY2VyIjp7fX0=)}}:
+  {{context(contentValues:/label;defaultValue:-)}}
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.6aa547f10b18ef5bb85ac74e
+layouts:
+  - layout: Layout.6affe72878e66bd1b97b9561
+    slots:
+      - slotId: header-chips
+        _hid: Item.6affe72950d25cb7c16522a3
+        element:
+          badge:
+            wrapper: none
+            text: Active
+            color: green
+            icon: check_circle
+        condition:
+          filter: '{"_hid":"","fields":{"active":{"$eq":true}}}'
+          source: content
+      - slotId: header-chips
+        _hid: Item.6affe72982a3d38de57eb798
+        element:
+          badge:
+            wrapper: none
+            text: Inactive
+            color: grey
+            icon: pause_circle
+        condition:
+          filter: '{"_hid":"","fields":{"active":{"$ne":true}}}'
+          source: content
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9db7
+        element:
+          field:
+            fieldReference: Field__vocabulary.6aa547f195f03620427f7e8f
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9db9
+        element:
+          field:
+            fieldReference: Field__number.6aa547f2538025fef8b07c4a
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9dc0
+        element:
+          field:
+            fieldReference: Field__dateOnly.6aa547f3cf354745c694b861
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9dc1
+        element:
+          field:
+            fieldReference: Field__dateOnly.6aa547f35957f6bbd67ab4c5
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9db5
+        element:
+          field:
+            fieldReference: Field__string.6aa547f17160a31f35409818
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9db6
+        element:
+          field:
+            fieldReference: Field__string.6aa547f19bf6b1d3c7824f13
+      - slotId: filter
+        _hid: Item.6aff1259b92193ca379c9dbb
+        element:
+          field:
+            fieldReference: Field__filter.6aa547f3048a09a2f5369978
+      - slotId: effect
+        _hid: Item.6aff1259b92193ca379c9dbc
+        element:
+          field:
+            fieldReference: Field__enumeration.6aa547f28491962cdcedca21
+      - slotId: effect
+        _hid: Item.6aff1259b92193ca379c9dbd
+        element:
+          field:
+            fieldReference: Field__number.6aa547f2d31970d3d06d9129
+      - slotId: effect
+        _hid: Item.6aff1259b92193ca379c9dbe
+        element:
+          field:
+            fieldReference: Field__enumeration.6aa547f227fd025e076ead0e
+      - slotId: behaviour
+        _hid: Item.6aff1259b92193ca379c9dba
+        element:
+          field:
+            fieldReference: Field__boolean.6aa547f20008cf402fa9d36e
+      - slotId: behaviour
+        _hid: Item.6aff1259b92193ca379c9dbf
+        element:
+          field:
+            fieldReference: Field__boolean.6aa547f3b105f384f38d0f56
+      - slotId: timeline
+        _hid: Item.6affe729f2bcd5042b9d0f70
+        element:
+          timeline:
+            timelineReference: Timeline.6affe7289cce2f687b1fe019
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+actions:
+  - Menu.6aa547f46445722c3a7636e3

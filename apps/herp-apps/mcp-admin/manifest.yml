@@ -1,0 +1,22 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: mcp-admin.herp.app
+label: MCP Admin
+description: Gives an administrator's MCP client (Claude Code, LM Studio, …) tools to read and build the herp configuration — bundles, entities, fields, forms, views, menus, workflows — with the rights of the caller's api key.
+
+# Identity the core registers the app under.
+hid: App.6afc25f94376153374c325e2
+# No bundle of its own — runs on the shared system bundle.
+bundle: Bundle.60225c7f7b6d3248e45a5f00
+
+# The version the core compares against what is installed: it decides whether an update is pending.
+version: 1.0.0
+
+# The app asks for no permission and never acts as a user: every call to herp is signed with the
+# api key of the caller, so the role of that key decides what it may read and write.
+
+# Ports this app needs reachable from outside herp. Asking, not taking: nothing is published until
+# the operator maps it, and they decide the host port and the interface.
+ingress:
+  - port: 7100
+    label: MCP admin endpoint
+    description: The Streamable-HTTP MCP endpoint an administrator's client connects to (POST /mcp). Callers authenticate with their herp api key headers. Without a mapping the app runs, but no client can reach it.

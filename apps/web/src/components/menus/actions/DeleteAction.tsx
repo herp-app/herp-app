@@ -13,8 +13,8 @@ import styles from './DeleteAction.module.css';
 /**
  * @file Delete confirmation of the record in the `delete` data context, on the herp-ui Dialog as an
  * alert dialog (a question that needs an answer): the title asks, the text names the record
- * (emphasised), "Cancel" (focused) on the left and the red filled "Delete" on the right (designer,
- * 2026-11-17). The sentence is one translation key with a `%label%` placeholder, so a translation
+ * (emphasised), "Cancel" (focused) on the left and the red filled "Delete" on the right.
+ * The sentence is one translation key with a `%label%` placeholder, so a translation
  * places the name and its quotes. Deletes the record through its content endpoint, reports success
  * in the log bar like a save does (an error reaches it through the axios interceptor) and clears
  * the context.

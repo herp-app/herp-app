@@ -1,10 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <!-- A mountable volume in the three herp colours: top #74bcdd, left #575756, right #e94a27. -->
-    <path d="M32 13 L54 24 L32 35 L10 24 Z" fill="#74bcdd"/>
-    <path d="M10 24 L32 35 L32 45 L10 34 Z" fill="#575756"/>
-    <path d="M54 24 L32 35 L32 45 L54 34 Z" fill="#e94a27"/>
-    <!-- file surface served over the mount -->
-    <path d="M32 18 L46 25 L32 32 L18 25 Z" fill="#ffffff" opacity="0.9"/>
-    <path d="M32 21 L40 25 L32 29 L24 25 Z" fill="#74bcdd" opacity="0.9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs><linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
+<stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
+</linearGradient></defs>
+<rect width="64" height="64" rx="14.7" fill="#b06e0c"/>
+<rect width="64" height="64" rx="14.7" fill="url(#light)"/>
+<rect x="0.5" y="0.5" width="63" height="63" rx="14.2" fill="none" stroke="#000" stroke-opacity="0.06"/>
+<svg x="13.44" y="13.44" width="37.12" height="37.12" viewBox="0 -960 960 960"><path d="M142.15-154.02q-27.6 0-47.86-20.77-20.27-20.76-20.27-47.36v-515.7q0-26.7 20.27-47.53 20.26-20.84 47.86-20.84h247.87q13.94 0 26.74 5.72 12.81 5.72 22.09 15l42.26 42.15h336.74q26.7 0 47.53 20.77 20.84 20.76 20.84 47.36v453.07q0 26.6-20.84 47.36-20.83 20.77-47.53 20.77h-675.7Zm0-68.13h675.7v-453.07h-365.2l-62.63-62.63H142.15v515.7Zm0 0v-515.7 515.7ZM439-290.48h320v-15.41q0-41.76-42.5-68.38Q674-400.89 599-400.89t-117.5 26.62Q439-347.65 439-305.89v15.41Zm211.5-191.71q21.5-21.3 21.5-51.5t-21.42-51.7q-21.42-21.5-51.5-21.5t-51.58 21.42Q526-564.05 526-533.85q0 30.2 21.42 51.58t51.5 21.38q30.08 0 51.58-21.3Z" fill="#fff"/></svg>
 </svg>

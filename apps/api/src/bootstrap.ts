@@ -6,6 +6,7 @@ import SystemConfigurationService from "./system/configurations/SystemConfigurat
 import ConfigurationService from "./system/configurations/ConfigurationService.js";
 import ConfigTypeRegistry from "./system/configTypes/ConfigTypeRegistry.js";
 import BundleService from "./system/bundles/BundleService.js";
+import FeatureService from "./system/features/FeatureService.js";
 import EntityService from "./system/entities/EntityService.js";
 import ContentService from "./system/content/ContentService.js";
 import MongoAdapter from "./adapters/MongoAdapter.js";
@@ -76,6 +77,7 @@ import CoreUpdateService from "./system/coreUpdate/CoreUpdateService.js";
 import CoreUpdateResolver from "./resolvers/CoreUpdateResolver.js";
 import SearchIndexResolver from "./resolvers/SearchIndexResolver.js";
 import AppResolver from "./resolvers/AppResolver.js";
+import BlockDocumentTypeResolver from "./resolvers/BlockDocumentTypeResolver.js";
 import BundleResolver from "./resolvers/BundleResolver.js";
 import ConfigurationResolver from "./resolvers/ConfigurationResolver.js";
 import ContextResolver from "./resolvers/ContextResolver.js";
@@ -183,6 +185,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     await FieldWidgetTypeService.getInstance().init();
     await FieldWidgetService.getInstance().init();
     await BundleService.getInstance().init();
+    await FeatureService.getInstance().init();
     await EntityService.getInstance().init();
     await MenuService.getInstance().init();
     await PersonaService.getInstance().init();
@@ -287,6 +290,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     // the catalogue (GET /permissions) is complete from the start and not only after each
     // resolver's first request.
     AppResolver.getInstance();
+    BlockDocumentTypeResolver.getInstance();
     BundleResolver.getInstance();
     ConfigurationResolver.getInstance();
     ContextResolver.getInstance();

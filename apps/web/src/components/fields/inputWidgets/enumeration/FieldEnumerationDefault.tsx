@@ -10,6 +10,7 @@ import { enumerationItemText } from '../../enumerationItemText';
 import { getHid } from '../../../../utils/helper';
 import { useFieldPresentation } from '../../fieldPresentation';
 import styles from '../inputSpacing.module.css';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default input widget of an enumeration field, on herp-ui: a Select for up to 15 items (an
@@ -18,6 +19,7 @@ import styles from '../inputSpacing.module.css';
  * box and the widget drops its own label) and renders compact in a `strip` wrapper (without the field
  * description). The Select shows each item's marker (its icon, or a dot in its colour). A form's
  * MUI-typed `SelectField` / `TextField` overrides arrive through the herp-ui adapters.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 export interface IFieldEnumerationDefaultConfiguration extends IValues {
@@ -61,8 +63,7 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
 
     const invalid = !!(errorShow && error);
     const helperText = invalid && error ? t(error) : field.description && !compact ? t(field.description) : undefined;
-    const prefix = field.options?.prefix;
-    const suffix = field.options?.suffix;
+    const { prefix, suffix } = useFieldAffixes(field);
     const shared = {
         id: getHid(field._hid),
         className,

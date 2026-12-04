@@ -1,21 +1,45 @@
 import type HerpConnect from "herp-connect";
 import { contentTypeOf, hidHex, isHidOfType, MAX_POPULATE_PATHS, REFERENCE_FIELD_TYPES, type IValues } from "herp-types";
-import type { IAiTask, IAiTaskList, IAiTaskSearch, IAiTaskSort } from "./taskRegistry.js";
+import type { IAiContentTask, IAiTaskCreate, IAiTaskList, IAiTaskSearch, IAiTaskSort } from "./taskRegistry.js";
 
 /**
- * @file Runs the search, list and get AI tasks behind the MCP tools. Each task reads one entity
- * through the connector it is given, with the settings of the kind of the task. It gives back the
- * fields the task names and the `_hid`, or the whole document when it names none.
+ * @file Runs the search, list, get and create AI tasks behind the MCP tools (a workflow task runs
+ * in workflowRunner.ts). Each task works on one
+ * entity through the connector it is given, with the settings of the kind of the task. It gives back
+ * the fields the task names and the `_hid`, or the whole document when it names none. A create sets
+ * only the input fields of the task and answers what the create call returned, with no second read.
  * An output path walks into documents and blocks, into a list item by item, and into a reference.
  * The runner populates the prefix of such a path itself, filtered by the field types of the target
  * entity (the key of a keyValue is left out by its position, also one that looks like a number).
  * A task that needs more populate paths than the content api takes in one read (MAX_POPULATE_PATHS)
  * is refused when it runs. The cap and the reference field types come from herp-types, as the core
  * reads them. The model chooses the arguments, so they stay inside the scope of the task, and the
- * order of a list is the order of the task.
+ * order of a list is the order of the task. A search or list that shows fewer rows than it matched
+ * adds a `note` telling the model not to load the rest (the task's note or a default per kind).
+ * Every core call takes the abort signal of the tool call, so a caller that goes away ends it; a
+ * create the core already received is not undone by that.
  */
 
 const DEFAULT_RESULT_LIMIT = 3;
+/**
+ * What a search or list tells the model when it shows fewer rows than it matched. Without it many
+ * models search again with other terms to get the rest, which takes long and can end in a loop.
+ */
+const DEFAULT_RESULT_NOTES = {
+    search: "Showing the {{shown}} best of {{total}} matches. Do not load the rest. Use a more specific search term if you need another record.",
+    list: "Showing {{shown}} of {{total}} matches. Do not load the rest. Use more exact filters if you need another record.",
+};
+const NOTE_PLACEHOLDER = /\{\{\s*(shown|total|limit)\s*\}\}/g;
+
+/**
+ * The note for a cut result, or nothing when every match is shown. The task's own note wins over the
+ * default of its kind; {{shown}}, {{total}} and {{limit}} are filled in, other placeholders stay.
+ */
+function noteOf(kind: keyof typeof DEFAULT_RESULT_NOTES, own: string | undefined, counts: { shown: number; total: number; limit: number }) {
+    if (counts.total <= counts.shown) return {};
+    const template = own?.trim() ? own : DEFAULT_RESULT_NOTES[kind];
+    return { note: template.replace(NOTE_PLACEHOLDER, (_match, key: keyof typeof counts) => String(counts[key])) };
+}
 /** Long rich-text values are cut so a single document cannot flood the model context. */
 const MAX_TEXT_LENGTH = 4000;
 
@@ -24,17 +48,17 @@ interface ISearchResponse {
     total: number;
 }
 
-export async function runSearchTask(connector: HerpConnect, task: IAiTask, settings: IAiTaskSearch, query: string) {
+export async function runSearchTask(connector: HerpConnect, task: IAiContentTask, settings: IAiTaskSearch, query: string, signal?: AbortSignal) {
     const populate = populateOf(task);
     const limit = settings.resultLimit ?? DEFAULT_RESULT_LIMIT;
     const search = await connector.rest.post<ISearchResponse>("/content/search", {
         q: query,
         types: [`${task.targetBundle}/${task.targetEntity}`],
         limit,
-    });
+    }, { signal });
 
-    const results = await Promise.all(search.data.hits.map((hit) => fetchProjected(connector, task, hit._hid, populate)));
-    return { total: search.data.total, results };
+    const results = await Promise.all(search.data.hits.map((hit) => fetchProjected(connector, task, hit._hid, populate, signal)));
+    return { total: search.data.total, results, ...noteOf("search", settings.resultNote, { shown: results.length, total: search.data.total, limit }) };
 }
 
 /**
@@ -43,7 +67,7 @@ export async function runSearchTask(connector: HerpConnect, task: IAiTask, setti
  * accepted; all provided values are combined with AND. The rows come in the
  * list's sort order; `total` counts every match, not only the rows returned.
  */
-export async function runListTask(connector: HerpConnect, task: IAiTask, settings: IAiTaskList, filters: Record<string, unknown>) {
+export async function runListTask(connector: HerpConnect, task: IAiContentTask, settings: IAiTaskList, filters: Record<string, unknown>, signal?: AbortSignal) {
     const populate = populateOf(task);
     const allowed = settings.filterFields ?? [];
     const active = Object.entries(filters).filter(
@@ -59,15 +83,16 @@ export async function runListTask(connector: HerpConnect, task: IAiTask, setting
     }
 
     const sort = sortOf(settings.sort);
+    const limit = settings.resultLimit ?? DEFAULT_RESULT_LIMIT;
     const result = await connector.content.listRaw<IValues>(task.targetBundle, task.targetEntity, {
         filter: JSON.stringify({ _hid: "", fields }),
-        limit: settings.resultLimit ?? DEFAULT_RESULT_LIMIT,
+        limit,
         ...(populate ? { populate } : {}),
         ...(sort ? { sort } : {}),
-    });
+    }, { signal });
 
     const results = result.data.map((values) => project(values, task.outputFields));
-    return { count: results.length, total: result.length, results };
+    return { count: results.length, total: result.length, results, ...noteOf("list", settings.resultNote, { shown: results.length, total: result.length, limit }) };
 }
 
 /** The content api's sort for one field, descending unless the task says "asc"; none without a field. */
@@ -82,18 +107,41 @@ function exactMatch(value: unknown) {
     return { $eq: String(value) };
 }
 
-export async function runGetTask(connector: HerpConnect, task: IAiTask, hid: string) {
+export async function runGetTask(connector: HerpConnect, task: IAiContentTask, hid: string, signal?: AbortSignal) {
     // A task is scoped to one entity; refuse hids pointing anywhere else. The hid goes into a URL
-    // path as it is, so a suffix like "x/schema/f" or "x?populateByLevel=5" would escape that scope.
+    // path as it is, so a suffix like "x/schema/f" or "x?populateLevel=5" would escape that scope.
     const type = contentTypeOf(task.targetBundle, task.targetEntity);
     if (!isHidOfType(hid, type) || !/^[\w-]+$/.test(hidHex(hid))) {
         throw new Error(`This tool only reads ${task.targetBundle}/${task.targetEntity} documents (hid must start with "${type}.").`);
     }
-    return fetchProjected(connector, task, hid, populateOf(task));
+    return fetchProjected(connector, task, hid, populateOf(task), signal);
 }
 
-async function fetchProjected(connector: HerpConnect, task: IAiTask, hid: string, populate: string[] | undefined) {
-    const values = await connector.content.getRaw<IValues>(hid, populate ? { populate } : undefined);
+/**
+ * Creates one record of the task's entity. Only the task's input fields may be set and at least one
+ * must be; null counts as left out. A reserved name is never an input field. The answer is the
+ * projection of what the create call returned. It is not read again: a caller who may create but
+ * not read would fail on that read. So an output path across a reference stays empty here.
+ *
+ * @throws Error when the input names another field, or sets none.
+ */
+export async function runCreateTask(connector: HerpConnect, task: IAiContentTask, settings: IAiTaskCreate, input: Record<string, unknown>, signal?: AbortSignal) {
+    const allowed = (settings.inputFields ?? []).filter((field) => !(field in Object.prototype));
+    const listed = allowed.join(", ") || "none";
+    const refused = Object.keys(input).filter((key) => !allowed.includes(key));
+    if (refused.length > 0) {
+        throw new Error(`Fields that cannot be set here: ${refused.join(", ")}. Input fields: ${listed}.`);
+    }
+    const values = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined && value !== null));
+    if (Object.keys(values).length === 0) {
+        throw new Error(`Set at least one field: ${listed}`);
+    }
+    const created = await connector.content.createRaw<IValues>(task.targetBundle, task.targetEntity, values, { signal });
+    return project(created, task.outputFields);
+}
+
+async function fetchProjected(connector: HerpConnect, task: IAiContentTask, hid: string, populate: string[] | undefined, signal?: AbortSignal) {
+    const values = await connector.content.getRaw<IValues>(hid, populate ? { populate } : undefined, { signal });
     return project(values, task.outputFields);
 }
 
@@ -104,7 +152,7 @@ async function fetchProjected(connector: HerpConnect, task: IAiTask, hid: string
  *
  * @throws Error when the task needs more paths than one read takes (MAX_POPULATE_PATHS).
  */
-function populateOf(task: IAiTask): string[] | undefined {
+function populateOf(task: IAiContentTask): string[] | undefined {
     const paths = new Set(task.populate ?? []);
     for (const path of task.outputFields ?? []) {
         for (const prefix of prefixesOf(path, task.targetFields)) {

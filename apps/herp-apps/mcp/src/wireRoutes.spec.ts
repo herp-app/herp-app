@@ -4,13 +4,12 @@ import type HerpApp from "herp-app";
 import type { UserTokenSource } from "herp-app";
 import type HerpConnect from "herp-connect";
 import { APP_USER_TOKEN_HEADER, userTokenOf } from "herp-types/utils";
-import type { IMcpAppConfiguration } from "./index.js";
 import { SELECTED_TASKS_META } from "./userMcpRoute.js";
 import { wireRoutes } from "./wireRoutes.js";
 
 /**
  * @file Specs of the listener boundary: the user-token route is not on the public listener, and the
- * key-header routes are not on the core-facing one. Two instances stand for the two listeners.
+ * key-header route is not on the core-facing one. Two instances stand for the two listeners.
  */
 
 const JSON_POST = { method: "POST", headers: { "content-type": "application/json" } } as const;
@@ -27,7 +26,7 @@ function setup() {
         publicRoutes: (register: (instance: FastifyInstance) => void) => register(pub),
         routes: (register: (instance: FastifyInstance) => void) => register(core),
         userConnector: (source: UserTokenSource) => ("headers" in source && userTokenOf(source.headers) ? ({} as unknown as HerpConnect) : undefined),
-    } as unknown as HerpApp<IMcpAppConfiguration>;
+    } as unknown as HerpApp;
 
     wireRoutes(app, {
         loadEnabled: async () => {
@@ -53,8 +52,9 @@ describe("wireRoutes", () => {
         expect(response.statusCode).toBe(404);
     });
 
-    it.each(["/mcp", "/mcp/admin"])("keeps %s off the core-facing listener", async (url) => {
+    it("keeps /mcp off the core-facing listener", async () => {
         const { core } = setup();
+        const url = "/mcp";
 
         const response = await core.inject({
             ...JSON_POST,

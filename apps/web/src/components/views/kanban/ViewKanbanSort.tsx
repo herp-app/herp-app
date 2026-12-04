@@ -1,3 +1,4 @@
+import { sortPathForField } from "herp-types";
 import { Button, Divider, Icon, ListItemText, Menu, MenuItem } from "herp-ui";
 import { useState } from "react";
 import { useT } from "../../translation/Translation";
@@ -10,7 +11,8 @@ import styles from "./ViewKanbanToolbar.module.css";
  * sorts by (no "Sort:" word; the accessible name says it), of fixed width with the drop-down arrow at
  * its right edge (a long field name ends in "…"; neither the bar nor the arrow jumps) opening a menu of the entity's fields (the custom
  * order first, the current one selected) and, while a field is the sort, the direction (ascending /
- * descending). The custom order has no direction.
+ * descending). The custom order has no direction. A date range sorts by its start and a measure by
+ * its base amount, read from the herp-types composite table.
  */
 
 export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
@@ -23,8 +25,9 @@ export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
     const selected = query.sort ? Object.keys(query.sort)[0] : "";
     const direction = query.sort && query.sort[selected] ? query.sort[selected] : 1;
 
+    // the value is the sort path, so the stored sort key finds its option again
     const fields = Object.entries(configuration.entity.fields).map(([fieldName, field]) => ({
-        value: fieldName,
+        value: sortPathForField(fieldName, field.fieldType),
         label: t(field.label),
     }));
     const options = [

@@ -1,10 +1,12 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
+import { referenceLabelOverride } from "../referenceLabelOverride.js";
 
 /**
  * @file The built-in input widget type of a backwards reference: the list of referencing records,
  * which can select, create and edit them. The list always sits in a fieldset with the field's label
- * (hidden with `hideLabel`); each record shows as a plain row or as a card.
+ * (hidden with `hideLabel`); each record shows as a plain row or as a card. The label override
+ * (`labelTemplate`) names each record, a display replaces it.
  */
 
 const InputReferenceBackwardsDefault: IFieldWidgetType = {
@@ -28,22 +30,14 @@ const InputReferenceBackwardsDefault: IFieldWidgetType = {
             items: { plain: "Plain rows", card: "Cards" },
             optional: true,
         },
-        labelField: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "string",
-            name: "labelField",
-            label: "Label Field",
-            description: "The key of the field that should be used as label. To combine multiple fields use dot notation and comma as a separator",
-            optional: true,
-        },
+        labelTemplate: referenceLabelOverride("Field__string.6b095f09ccdc15a2477fada1"),
         display: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "reference",
             name: "display",
             label: "Display selected Item",
-            description: "The display layout to render the selected item in. This will override the Label Field",
+            description: "The display layout to render the selected item in. It overrides the label of the record.",
             reference: {
                 type: "Display",
             },

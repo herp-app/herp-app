@@ -12,11 +12,13 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import DataInput from '../../dataInputField/DataInput';
 import styles from '../inputSpacing.module.css';
 import { useFieldPresentation } from '../../fieldPresentation';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default input widget of a string field. Honours the label placement (in a left label row the
  * row labels the input and the widget drops its own label) and renders a compact input in a
  * `strip` wrapper (the `compact` presentation flag), there without the field description.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 export interface IFieldStringDefaultConfiguration extends IValues {
@@ -58,8 +60,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
         maxLength >= 0 ? t("$currentLength of $maxLength characters, $leftCharacters left", {"$maxLength": maxLength, "$currentLength": fieldValue.length, "$leftCharacters": maxLength - fieldValue.length})
         : field.description && !compact ? t(field.description) : "";
 
-    const prefix = field.options?.prefix;
-    const suffix = field.options?.suffix;
+    const { prefix, suffix } = useFieldAffixes(field);
 
     if (allowDataInput) {
         // DataInput is still MUI, so its end adornments keep MUI's InputAdornment.

@@ -4,8 +4,8 @@ import { installationChecksum, matchesInstallationChecksum, type IAppInstallatio
 
 /**
  * @file Tests the consent checksum: it is the same for the same package whatever the order of the
- * keys, it covers a package only under the recorded consent, and it covers the ask of an app to
- * act as the user.
+ * keys, it covers a package only under the recorded consent, it covers the ask of an app to act
+ * as the user, and it covers the feature a migration names (a package without one keeps its checksum).
  */
 
 /**
@@ -58,5 +58,23 @@ describe('installation checksum', () => {
         expect(installationChecksum(asking, '1.0.0')).not.toBe(recorded);
         expect(matchesInstallationChecksum(asking, '1.0.0', recorded)).toBe(false);
         expect(matchesInstallationChecksum(asking, '1.0.0', installationChecksum(asking, '1.0.0'))).toBe(true);
+    });
+
+    // A migration may name the feature it belongs to. The key is consented to like the rest of the
+    // migration. A package whose migrations name no feature keeps its checksum, pinned here.
+    it('keeps the checksum of a package whose migrations carry no feature, and covers the feature of a migration', () => {
+        const migration = {
+            bundle: 'shipping',
+            version: '1.1.0',
+            label: 'Tracking code',
+            operations: [{ action: 'ensureField' as const, params: { bundle: 'shipping', entity: 'parcel', name: 'trackingCode' } }],
+        };
+        const withMigration: IAppInstallation = { ...installation, migrations: [migration] };
+        const recorded = installationChecksum(withMigration, '1.0.0');
+
+        expect(recorded).toBe('9711c7fbffe790fb3bb09e309ab950d0a28adc49ae52e1fa08f46883dc20f218');
+        expect(installationChecksum({ ...withMigration, migrations: [{ ...migration, feature: undefined }] }, '1.0.0')).toBe(recorded);
+        const ofFeature: IAppInstallation = { ...withMigration, migrations: [{ ...migration, feature: 'Feature.6b0ea98035edb0b9cce64534' }] };
+        expect(matchesInstallationChecksum(ofFeature, '1.0.0', recorded)).toBe(false);
     });
 });

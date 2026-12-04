@@ -7,10 +7,12 @@ import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import schemaWithoutFeature from '../../../../utils/schemaWithoutFeature';
 import u from "../../../../ui/layout/utils.module.css";
 
 /**
- * @file Menu designer sidebar that edits the selected menu.
+ * @file Menu designer sidebar that edits the selected menu. Its form shows every field of the menu
+ * schema, but not the ones the designer keeps itself and not `feature`.
  */
 
 export default function MenuDesignerSidebarMenuEdit() {
@@ -60,8 +62,10 @@ export default function MenuDesignerSidebarMenuEdit() {
 
     const schema = menuSchema;
 
-    // Remove system fields and parent (managed via DnD) from schema
-    const schemaForForm: ISchema = { ...schema };
+    // Remove system fields and parent (managed via DnD) from schema. The copy also has no
+    // `feature`, so the form shows no input for it. A delivery or the yml sets it, and a save
+    // never changes it: the field is protected and an update keeps the stored value.
+    const schemaForForm: ISchema = schemaWithoutFeature(schema);
     delete schemaForForm._hid;
     delete schemaForForm.type;
     delete schemaForForm.parent;

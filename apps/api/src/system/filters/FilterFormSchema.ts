@@ -1,5 +1,7 @@
 import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IFilter } from "./Filter.js";
+import type { IField } from "../fields/Field.js";
+import { compositeFilterFormParts, isCompositeFieldType, isCompositeFilterFormPart } from "herp-types";
 import Schema from "../schemas/Schema.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Filter from "./Filter.js";
@@ -8,8 +10,49 @@ import { getFiltersForField } from "./FilterUtils.js";
 
 /**
  * @file The schema of a filter form. Its build passes the validation options on (e.g. a build
- * without defaults for a configuration's save-back).
+ * without defaults for a configuration's save-back). A composite field (measure, dateRange) is
+ * never offered itself, only the parts the herp-types composite table names, also inside lists at
+ * any depth. Nothing below a keyValue is offered. `withoutFiltersOn` takes the filters on one field
+ * out of a definition, for a resolver that serves it.
  */
+
+/** The field a list holds at its deepest level (the items of a list of lists). Any other field is returned as it is. */
+function innermostItems(field: IField): IField {
+    let current = field;
+    while (current.fieldType === "multiple") {
+        const items = (current as IField & { items?: unknown }).items;
+        if (typeof items !== "object" || items === null) {
+            return current;
+        }
+        current = items as IField;
+    }
+    return current;
+}
+
+/** The composite type of a field, or of the items of a list (also of a list of lists). A list of composites shows the parts of its items. */
+function compositeTypeOf(field: IField): string | undefined {
+    const fieldType = innermostItems(field).fieldType;
+    return isCompositeFieldType(fieldType) ? fieldType : undefined;
+}
+
+/**
+ * Takes the filters on one field out of the definition of a filter form: the filter on the field
+ * itself and on every path below it. The form offers one entry per path, a nested path with `/`.
+ * A resolver calls it for a field whose filter no client can fill, before it serves the
+ * definition. The definition is changed in place and returned.
+ *
+ * @param definition what `FilterFormSchema.getDefinition()` gave
+ * @param fieldName  the name of the field in the schema the filter form was made from
+ */
+export function withoutFiltersOn(definition: ISchema, fieldName: string): ISchema {
+    const offered = (definition as Record<string, { items?: { fields?: ISchema } }>).filters?.items?.fields ?? {};
+    for (const path of Object.keys(offered)) {
+        if (path.split("/")[0] === fieldName) {
+            delete offered[path];
+        }
+    }
+    return definition;
+}
 
 
 class FilterFormSchema extends Schema {
@@ -20,6 +63,12 @@ class FilterFormSchema extends Schema {
         let filterSchemaToLoad: ISchema = {};
 
         let labelChain: Array<string> = [];
+        // The composite type per path of a composite (or a list of them), to sort out its parts
+        const compositePaths = new Map<string, string>();
+        // Places kept for composite parts. A part the field does not have is removed at the end.
+        const reservedPaths = new Set<string>();
+        // Paths whose subtree is never offered: below a keyValue a path would address an entry key, not a field
+        const closedPrefixes: string[] = [];
         eachFieldDeep(schema, (path, fieldName, field, schemaPath) => {
 
 
@@ -34,15 +83,40 @@ class FilterFormSchema extends Schema {
                 labelChain[labelChain.length - 1] = field.label;
             }
 
+            const joined = path.join("/");
+            if (closedPrefixes.some(prefix => joined.startsWith(prefix + "/"))) {
+                return;
+            }
+            if (innermostItems(field).fieldType === "keyValue") {
+                closedPrefixes.push(joined);
+            }
+
             if (field.fieldType === "document" || field.fieldType === "block") {
                 return;
             }
 
-            // Composite parents (measure, …): the filter form offers their
-            // COMPONENTS (amount/unit — visited by eachFieldDeep via `fields`),
-            // never the object itself.
-            if (field.fieldType === "measure") {
+            // A part of a composite is offered only when the composite table names it
+            const parentType = compositePaths.get(path.slice(0, -1).join("/"));
+            if (parentType !== undefined && !isCompositeFilterFormPart(parentType, fieldName)) {
                 return;
+            }
+
+            // Composite parents (measure, dateRange) and lists of them: the filter form offers
+            // their parts (visited by eachFieldDeep via `fields`), never the object itself.
+            const compositeType = compositeTypeOf(field);
+            if (compositeType !== undefined) {
+                compositePaths.set(joined, compositeType);
+                const namedParts = compositeFilterFormParts(compositeType);
+                // Keep the place of each named part, so the form shows them in the order of the table
+                for (const part of namedParts ?? []) {
+                    reservedPaths.add([...path, part].join("/"));
+                    filterSchemaToLoad[[...path, part].join("/")] = undefined as unknown as IField;
+                }
+                // A list of composites keeps its own condition (an $in of whole values), as before.
+                // Not when the table names the parts, then the form offers only those.
+                if (field.fieldType !== "multiple" || namedParts !== undefined) {
+                    return;
+                }
             }
 
             // keyValue filtering is not supported (FilterSchema skips these
@@ -73,7 +147,11 @@ class FilterFormSchema extends Schema {
                 fields: fieldFilters,
                 defaultInputWidget: "FieldWidget.624bed69bc690b5417e69724",
             };
+            reservedPaths.delete(path.join("/"));
         });
+        for (const path of reservedPaths) {
+            delete filterSchemaToLoad[path];
+        }
         
         this.load({
             filters: {

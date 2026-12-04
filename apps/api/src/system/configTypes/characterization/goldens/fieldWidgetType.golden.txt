@@ -386,6 +386,108 @@ description: Price of a position
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureFieldWidgetType {"_hid":"FieldWidgetType.6ae0c03ceaa49404b4412e88","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/fieldWidgetTypes/probe.fieldWidgetType.yml
+~~~
+_hid: FieldWidgetType.6ae0c03ceaa49404b4412e88
+type: fieldWidgetType
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureFieldWidgetType {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/fieldWidgetTypes/probe.fieldWidgetType.yml
+~~~
+type: fieldWidgetType
+_hid: FieldWidgetType.6ae0c03ceaa49404b4412e88
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+frame:
+  height: 120
+source:
+  app: App.6ae0c02db369e2a6951eec0b
+  entry: widgets/price.js
+  export: priceInput
+systemOnly: false
+multiple: true
+exampleConfiguration:
+  currency: EUR
+configurationSchema:
+  currency:
+    fieldType: string
+forFieldsOf: Field__document
+widgetType: input
+description: Price of a position
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureFieldWidgetType {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/fieldWidgetTypes/probe.fieldWidgetType.yml
+~~~
+type: fieldWidgetType
+_hid: FieldWidgetType.6ae0c03ceaa49404b4412e88
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+frame:
+  height: 120
+source:
+  app: App.6ae0c02db369e2a6951eec0b
+  entry: widgets/price.js
+  export: priceInput
+systemOnly: false
+multiple: true
+exampleConfiguration:
+  currency: EUR
+configurationSchema:
+  currency:
+    fieldType: string
+forFieldsOf: Field__document
+widgetType: input
+description: Price of a position
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureFieldWidgetType {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/fieldWidgetTypes/probe.fieldWidgetType.yml
+~~~
+type: fieldWidgetType
+_hid: FieldWidgetType.6ae0c03ceaa49404b4412e88
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+frame:
+  height: 120
+source:
+  app: App.6ae0c02db369e2a6951eec0b
+  entry: widgets/price.js
+  export: priceInput
+systemOnly: false
+multiple: true
+exampleConfiguration:
+  currency: EUR
+configurationSchema:
+  currency:
+    fieldType: string
+forFieldsOf: Field__document
+widgetType: input
+description: Price of a position
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

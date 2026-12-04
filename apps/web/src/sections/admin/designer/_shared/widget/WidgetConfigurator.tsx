@@ -1,10 +1,10 @@
-import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
+import type { IEntity, IField, IFieldMultiple, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
 import { fieldTypeOf, parseContentType } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
     Box,
     Chip,
@@ -20,6 +20,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import { expandReferenceSchema, REFERENCE_EXPAND_DEPTH } from '../../../../../utils/expandReferenceSchema';
+import { mergeReferencedSchemas, referencedTypesOf } from './referencedContentSchema';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import Form from '../../../../../components/forms/Form';
@@ -36,7 +37,7 @@ import DocumentLayoutPreview, {
     defaultSlotsForFields,
 } from '../layout/DocumentLayoutPreview';
 import { BlockVariantsSection, type VariantOverride } from './BlockVariantsSection';
-import { DataContextProvider } from '../../../../../app/dataContext/DataContext';
+import { DataContextProvider, useDataContextHid } from '../../../../../app/dataContext/DataContext';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { usePublishContext } from '../../../../../app/dataContext/usePublishContext';
 import { contentId, contentValues, currentUser, documentValues, hostContext, referencedContent, type ContextContract } from 'herp-context';
@@ -45,7 +46,9 @@ import u from "../../../../../ui/layout/utils.module.css";
 
 /**
  * @file `WidgetConfigurator`: chooses and configures the input or display widget of a field in the
- * designers (widget type, configuration form with the pill scope it offers, preview).
+ * designers (widget type, configuration form with the pill scope it offers, preview). The
+ * `referencedContent` pills offer the fields of the referenced entity, for a referenceMultiple the
+ * fields of all its types.
  */
 
 /**
@@ -1096,19 +1099,31 @@ function OuterFieldDataContext({ field, previewValue }: { field: IField; preview
     );
     // Document/Block hosts carry `fields` directly; reference (and backwards-
     // reference) hosts point at a target entity whose schema we have to fetch.
-    // Both carry `reference.type`. We always call the hook (with a
-    // possibly-undefined url) to keep Hook order stable across fieldType
-    // switches inside the chooser.
+    // A referenceMultiple points at the entities of all its types: their
+    // fields are offered together (the first type wins a name). The queries
+    // always run (none for other hosts) to keep Hook order stable across
+    // fieldType switches inside the chooser.
     const directSchema = (effectiveField as IField & { fields?: ISchema }).fields;
-    const referenceType = (effectiveField.fieldType === 'reference' || effectiveField.fieldType === 'referenceBackwards')
-        ? (effectiveField as IFieldReference).reference?.type
-        : undefined;
-    const referenceRef = referenceType ? parseContentType(referenceType) : undefined;
-    const referenceUrl = referenceRef
-        ? `/entities/${referenceRef.bundle}/${referenceRef.entity}`
-        : undefined;
-    const { data: referencedEntity } = useConfiguration<IEntity>(referenceUrl);
-    const baseSchema = directSchema ?? (referencedEntity?.fields as ISchema | undefined);
+    const referencedTypes = useMemo(() => referencedTypesOf(effectiveField), [effectiveField]);
+    const contextId = useDataContextHid();
+    const entityQueries = useQueries({
+        queries: referencedTypes.map((type) => {
+            const ref = parseContentType(type);
+            return {
+                queryKey: ref ? [`/entities/${ref.bundle}/${ref.entity}`] : [],
+                enabled: !!ref,
+                cacheTime: 1000 * 60 * 60 * 5,
+                staleTime: Infinity,
+                meta: { headers: { HerpContextId: contextId } },
+            };
+        }),
+    });
+    const referencedSchemas = entityQueries.map((query) => (query.data as IEntity | undefined)?.fields as ISchema | undefined);
+    const baseSchema = useMemo(
+        () => directSchema ?? mergeReferencedSchemas(referencedSchemas),
+        // The schemas keep their identity while their entity does not change.
+        [directSchema, ...referencedSchemas], // eslint-disable-line react-hooks/exhaustive-deps
+    );
 
     // Expand the referenced entity's own reference fields a few levels deep so
     // the pill picker offers chained paths (`/products/title`). Imperative

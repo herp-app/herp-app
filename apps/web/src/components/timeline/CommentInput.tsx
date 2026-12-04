@@ -19,7 +19,7 @@ const COMMENT_FIELD_HID = generateTemporaryHid("Field__string");
 /**
  * @file The timeline's comment composer: a single markdown field <Form> in the compact editor (no
  * label; always the full markdown editor with its toolbar; @-mentions), under it the hint
- * "Markdown · @ to mention" and the "Comment" button (designer, 2026-11-19). The editor does not
+ * "Markdown · @ to mention" and the "Comment" button. The editor does not
  * change with the focus, so the button stays where it is while it is pressed. On submit it POSTs
  * and refreshes.
  */

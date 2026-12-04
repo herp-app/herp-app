@@ -1,0 +1,10 @@
+_hid: Menu.63963dd77ce643b374b27f6f
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: manageMasterdata
+label: Masterdata
+tooltip: Manage the masterdata
+icon: storage
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69be41732a4e3ac6f86fe7b4
+  link: Dashboard.6b0000000000000000000401

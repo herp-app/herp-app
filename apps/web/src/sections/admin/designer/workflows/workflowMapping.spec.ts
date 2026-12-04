@@ -260,6 +260,7 @@ describe("fromReactFlow", () => {
             description: "Round trip",
             icon: "account_tree",
             debug: true,
+            cancellable: true,
             concurrency: { policy: "queue", key: "{{context(trigger:/contentId)}}" },
             timeout: 60,
             runAs: "Content__system__users.1",

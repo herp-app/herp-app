@@ -179,8 +179,8 @@ class WorkflowConfigService {
     }
 
     /**
-     * Container-graph gate (loop subgraphs, plan decision: containers, no
-     * cycles; nesting since manufacturing phase 1). Rejects BEFORE
+     * Container-graph gate for loop subgraphs, whose containers may nest
+     * but never form a cycle. Rejects BEFORE
      * persisting, at every nesting level:
      *   - a `parent` referencing a node that does not exist, or a node whose
      *     type is not a loop container (unknown node types skip, like the

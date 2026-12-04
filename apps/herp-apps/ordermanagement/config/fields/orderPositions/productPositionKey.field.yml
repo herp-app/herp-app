@@ -1,0 +1,11 @@
+---
+# The position number within its order. Filled by the numbering workflow
+# when a position is created without one, so the form does not require it.
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: productPositionNumber
+type: field
+label: Position
+description: Assigned automatically when left empty.
+optional: true
+_hid: Field__string.61794bacf9a6d6b7ed12d58c

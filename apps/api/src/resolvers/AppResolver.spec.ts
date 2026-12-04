@@ -19,7 +19,8 @@ import { useMemorySecrets } from '../../test/memorySecretStore.js';
 
 /**
  * @file Spec of the app provider's gates: the app list, registration with its slim answer, install
- * info, install, the choice of optional sidecars, managed containers and their lifecycle, readme and
+ * info, install, the choice of optional sidecars, the choice of features (both reviews, the update
+ * and the later activation, all behind the install permission), managed containers and their lifecycle, readme and
  * documentation, each behind its App permission. The
  * settings sit behind the registered right App settings, and the single read tells the viewer in
  * `_can` whether they may open the settings and read the container log (App settings, App logs).
@@ -29,6 +30,9 @@ import { useMemorySecrets } from '../../test/memorySecretStore.js';
  * and the app itself in plain text; the audit names the person who saved it. All of it is refused
  * to an administrator's acting app (a delegated request), which never administers apps.
  */
+
+/** The app an administrator's delegated request acts for. */
+const ACTING_APP = 'App.aa0000000000000000000001';
 
 describe('Test AppResolver', () => {
     const test = new TestSetup();
@@ -187,6 +191,76 @@ describe('Test AppResolver', () => {
                 await AppResolver.getInstance().installApp('id.12345', user);
             } catch (e) {
                 expect(e).toBeInstanceOf(PermissionError);
+            }
+        });
+    });
+
+    /**
+     * The choice of features: the reviews and the update take it, and the later activation has
+     * its own review and run. All of them sit behind the install permission, with no permission
+     * of their own.
+     */
+    describe('the choice of features', () => {
+        const FEATURE = 'Feature.6b0eae6078459840967c35fc';
+        const installer = () => test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("App", ["install"]),
+        ]));
+        /** Every other App right, but not install. */
+        const noInstaller = () => test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("App", ["read", "task", "settings", "logs"]),
+        ]));
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        /** Spies on every service method the choice reaches. */
+        function spies() {
+            const service = AppService.getInstance();
+            return {
+                installInfo: jest.spyOn(service, 'getInstallInfo').mockResolvedValue({ changes: [] }),
+                updateInfo: jest.spyOn(service, 'getUpdateInfo').mockResolvedValue({ changes: [] }),
+                update: jest.spyOn(service, 'updateApp').mockResolvedValue({ updated: true, version: '1.2.0' }),
+                featureInfo: jest.spyOn(service, 'getFeatureInfo').mockResolvedValue({ changes: [], features: [] }),
+                activate: jest.spyOn(service, 'activateFeatures').mockResolvedValue({ activated: [FEATURE] }),
+            };
+        }
+
+        it('hands the choice to the app service with the install permission', async () => {
+            const called = spies();
+            const resolver = AppResolver.getInstance();
+            const user = installer();
+
+            await resolver.getInstallInfos('id.12345', user, [FEATURE]);
+            await resolver.getUpdateInfos('id.12345', user, []);
+            await resolver.updateApp('id.12345', user, { features: [FEATURE] });
+            await resolver.updateApp('id.12345', user);
+            expect(await resolver.getFeatureInfos('id.12345', user, [FEATURE])).toEqual({ changes: [], features: [] });
+            expect(await resolver.activateFeatures('id.12345', user, [FEATURE])).toEqual({ activated: [FEATURE] });
+
+            expect(called.installInfo).toHaveBeenCalledWith('id.12345', [FEATURE]);
+            expect(called.updateInfo).toHaveBeenCalledWith('id.12345', []);
+            expect(called.update.mock.calls).toEqual([['id.12345', { features: [FEATURE] }], ['id.12345', undefined]]);
+            expect(called.featureInfo).toHaveBeenCalledWith('id.12345', [FEATURE]);
+            expect(called.activate).toHaveBeenCalledWith('id.12345', [FEATURE]);
+        });
+
+        it('refuses every review and run of a choice without the install permission and never reaches the app service', async () => {
+            const called = spies();
+            const resolver = AppResolver.getInstance();
+
+            for (const user of [noInstaller(), test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+            ])).withActingApp(ACTING_APP)]) {
+                await expect(resolver.getInstallInfos('id.12345', user, [FEATURE])).rejects.toBeInstanceOf(PermissionError);
+                await expect(resolver.getUpdateInfos('id.12345', user, [FEATURE])).rejects.toBeInstanceOf(PermissionError);
+                await expect(resolver.updateApp('id.12345', user, { features: [FEATURE] })).rejects.toBeInstanceOf(PermissionError);
+                await expect(resolver.getFeatureInfos('id.12345', user, [FEATURE])).rejects.toBeInstanceOf(PermissionError);
+                await expect(resolver.activateFeatures('id.12345', user, [FEATURE])).rejects.toBeInstanceOf(PermissionError);
+            }
+
+            for (const spy of Object.values(called)) {
+                expect(spy).not.toHaveBeenCalled();
             }
         });
     });
@@ -351,7 +425,7 @@ describe('Test AppResolver', () => {
             const admin = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
             ]));
-            const acting = admin.withActingApp('App.aa0000000000000000000001');
+            const acting = admin.withActingApp(ACTING_APP);
             const service = AppService.getInstance();
             const spies = [
                 jest.spyOn(service, 'installApp'),
@@ -472,7 +546,7 @@ describe('Test AppResolver', () => {
             ]));
             const logs = jest.spyOn(AppService.getInstance(), 'getLogs');
 
-            await expect(AppResolver.getInstance().getLogs(appId(), { tail: 200 }, admin.withActingApp('App.aa0000000000000000000001')))
+            await expect(AppResolver.getInstance().getLogs(appId(), { tail: 200 }, admin.withActingApp(ACTING_APP)))
                 .rejects.toBeInstanceOf(PermissionError);
             expect(logs).not.toHaveBeenCalled();
         });

@@ -6,24 +6,26 @@ import AppError from '../AppError.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import _ from 'lodash';
+import { appBlocksIssues } from 'herp-blocks';
 import { appUserEmail } from '../model/appUser.js';
 
 /** What an app is allowed to change about itself by registering again. Everything outside this
  *  list belongs to the operator or to the core's own bookkeeping. */
-const REGISTRATION_OWNED_FIELDS = ['label', 'description', 'version', 'host', 'port', 'endpoints'] as const;
+const REGISTRATION_OWNED_FIELDS = ['label', 'description', 'version', 'host', 'port', 'endpoints', 'blocks'] as const;
 
 /** What a *managed* app may still say. Its address is the core's — it assigned the alias and
  *  published the port — and its identity came out of the image before the container ran. What is
- *  left is what only a running process knows: the version that actually came up, and the endpoints
- *  it serves. */
-const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
+ *  left is what only a running process knows: the version that actually came up, the endpoints
+ *  it serves and the document types it renders. */
+const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints', 'blocks'] as const;
 
 /**
  * @file An app reporting in, on every start.
  *
  * The one endpoint an app may reach without credentials — it cannot have any before it is
  * installed — so what a registration is allowed to say is deliberately small: the version that came
- * up and the endpoints the process offers. Everything the operator decided, and everything the core
+ * up, the endpoints the process offers and the document types it renders (its block registration,
+ * checked here for names and shape). Everything the operator decided, and everything the core
  * worked out by reading the image itself, is never the app's to claim.
  *
  * The name is an app's identity — its files (`<name>.app.yml`, `<name>.appInstance.yml`) and its
@@ -32,7 +34,7 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  *
  * Settings are never a registration's: the core takes an app's settings schema from its package
  * when the app is installed, updated or redeployed. Sidecars and their containers are never a
- * registration's either.
+ * registration's either, nor whether the package ships features.
  *
  * An installed app has an api key, so from then on it has to sign its registration with it.
  *
@@ -65,6 +67,19 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
         throw new AppError('badData', `"${name}" cannot be an app name.`);
     }
 
+    // The block registration is stored as it comes, so it is checked before anything is taken:
+    // its document types and own blocks carry this app's name, and every descriptor is in shape.
+    if (appConfiguration.blocks !== undefined) {
+        const issues = appBlocksIssues(appConfiguration.blocks, name);
+        if (issues.length > 0) {
+            throw new AppError('badData', `The block registration of "${name}" is refused: ${issues.slice(0, 5).join('; ')}.`);
+        }
+    }
+    // An app that renders no documents says so with an empty registration. The core keeps nothing
+    // for it then, so the record of such an app carries no empty key.
+    const rendersNothing = appConfiguration.blocks !== undefined && appConfiguration.blocks.documentTypes.length === 0;
+    const registration: IApp = rendersNothing ? _.omit(appConfiguration, 'blocks') as IApp : appConfiguration;
+
     const schema = new AppSchema();
     schema.forbidField("installed");
     schema.forbidField("installationChecksum");
@@ -92,10 +107,12 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
     // could claim them would run images nobody agreed to.
     schema.forbidField("sidecars");
     schema.forbidField("volumes");
+    // Whether the consented package ships features: the core reads it from the package too.
+    schema.forbidField("hasFeatures");
     schema.forbidField("sidecarsEnabled");
     schema.forbidField("sidecarContainers");
 
-    const newApp = schema.build(appConfiguration);
+    const newApp = schema.build(registration);
 
     const existingAppArrayIndex = service.allApps.findIndex(
         (app) =>
@@ -155,12 +172,17 @@ export async function registerApp(service: AppService, appConfiguration: IApp, s
     }
 
     for (const field of owned) {
-        const value = appConfiguration[field];
+        const value = registration[field];
         if (value !== undefined) {
             // The field union has differing value types, which narrows the assignment target to
             // `never`; the key is from a literal list, so writing through an index is safe.
             (refreshed as Record<string, unknown>)[field] = value;
         }
+    }
+    // The empty registration takes back what an earlier one said. A key left out would come back
+    // from the stored record with the build below, null clears it.
+    if (rendersNothing) {
+        (refreshed as Record<string, unknown>).blocks = null;
     }
 
     const updatedApp = new AppSchema().build(refreshed, existing.values);

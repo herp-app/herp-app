@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import ContentGenerator from "../../test/ContentGenerator.js";
 import SocketService from "../api/websocket/SocketService.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
 import BundleService from "../system/bundles/BundleService.js";
 import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
 import ConfigurationService from "../system/configurations/ConfigurationService.js";
@@ -17,11 +18,14 @@ import BundleResolver from "./BundleResolver.js";
 import contentSystemConfiguration from "../system/content/ContentSystemConfigurations.js";
 import FieldService from "../system/fields/FieldService.js";
 import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
+import MigrationService from "../system/migrations/MigrationService.js";
 
 /**
  * @file BundleResolver: reading, creating and updating bundles under the permissions of the user.
- * Bundle is a registered config type, so SchemaService answers it only once the registry has loaded
- * its schema classes.
+ * `requires` of a bundle is maintained by hand in the yml: the served schema has no such field, its
+ * filter schema offers no filter on it, and a save ignores the key. A sent list changes nothing and
+ * a broken one is not refused. Bundle is a registered config type, so SchemaService answers it only
+ * once the registry has loaded its schema classes.
  */
 
 // @ts-ignore
@@ -32,6 +36,10 @@ SocketService.getInstance = jest.fn().mockImplementation(() => {
 // Mock EventLogService to avoid EventLogSchema needing FieldService bootstrapped
 jest.spyOn(EventLogService.getInstance(), "emit").mockImplementation(() => {});
 
+
+/** A bundle with a list of what its core needs (hid generated with `herp-cli hid`). */
+const PARCELS = "Bundle.6b0caaa6798ba916914dd1ad";
+const PARCELS_REQUIRES = [{ bundle: "Bundle.5e464570b8bb5fe826741c97", label: "Test" }];
 
 describe("Test BundleResolver", () => {
 
@@ -52,7 +60,14 @@ describe("Test BundleResolver", () => {
             label: "Test",
             name: "test",
             type: "bundle",
-        }
+        },
+        {
+            _hid: PARCELS,
+            type: "bundle",
+            name: "parcels",
+            label: "Parcels",
+            requires: PARCELS_REQUIRES,
+        },
     ];
     const configurationServiceMock = jest.spyOn(ConfigurationService.getInstance(), "getConfigurationsByType");
     configurationServiceMock.mockImplementation(async () => (bundles));
@@ -341,8 +356,123 @@ describe("Test BundleResolver", () => {
         });
         
     });
-    
 
+    describe("requires, which is maintained by hand in the yml", () => {
 
+        const allowAll = () => jest.spyOn(user, "getRoles").mockImplementationOnce(async () => (
+            [new Role({
+                title: "User Role",
+                permissions: [
+                    ContentGenerator.users.permission("Bundle", ["all"]),
+                ],
+                type: "custom",
+            }, roleSchema)
+            ]
+        ));
 
+        it("serves a bundle schema without the field, so no form shows an input for it", async () => {
+            // No field widget is loaded in this spec, so the widget lookup of each field only warns.
+            const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+            const { schema } = await bundleResolver.getBundleSchema(user);
+            warn.mockRestore();
+
+            expect(Object.keys(schema)).toEqual(expect.arrayContaining(["name", "label", "description", "icon"]));
+            expect(Object.keys(schema)).not.toContain("requires");
+        });
+
+        it("leaves the list alone when an update sends another one", async () => {
+            allowAll();
+            const sent = [{ bundle: "Bundle.60225c7f7b6d3248e45a5f00" }];
+
+            const bundle = await bundleResolver.updateBundle(PARCELS, { name: "parcels", label: "Parcels renamed", type: "bundle", requires: sent }, user);
+
+            expect(bundle.label).toBe("Parcels renamed");
+            expect(bundle.requires).toStrictEqual(PARCELS_REQUIRES);
+            expect(BundleService.getInstance().getBundleById(PARCELS).values.requires).toStrictEqual(PARCELS_REQUIRES);
+        });
+
+        it("takes back what a read gave, as the bundle form sends it, and leaves the list alone", async () => {
+            allowAll();
+            const read = await bundleResolver.getBundleById(PARCELS, user);
+            // The read hands out a clone, which jest sees as an array of another realm. So toEqual.
+            expect(read.requires).toEqual(PARCELS_REQUIRES);
+
+            // The bundle form sends every loaded value back but the hid, the list included.
+            const loaded = { ...read };
+            delete loaded._hid;
+            allowAll();
+            const bundle = await bundleResolver.updateBundle(PARCELS, { ...loaded, label: "Parcels again" }, user);
+
+            expect(bundle.label).toBe("Parcels again");
+            expect(bundle.requires).toStrictEqual(PARCELS_REQUIRES);
+            expect(BundleService.getInstance().getBundleById(PARCELS).values.requires).toStrictEqual(PARCELS_REQUIRES);
+        });
+
+        it("creates a bundle without a list, also when the request sends one", async () => {
+            allowAll();
+
+            const bundle = await bundleResolver.createBundle({ name: "crates", label: "Crates", type: "bundle", requires: PARCELS_REQUIRES }, user);
+
+            expect(bundle.name).toBe("crates");
+            expect(Object.keys(bundle)).not.toContain("requires");
+            expect(Object.keys(BundleService.getInstance().getBundleByName("crates").values)).not.toContain("requires");
+        });
+
+        it("serves a filter schema without filters on the list", async () => {
+            const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+            const { filterSchema } = await bundleResolver.getBundleSchema(user);
+            warn.mockRestore();
+
+            // The filter form offers one entry per path of the bundle schema, a nested path with `/`.
+            const offered = Object.keys((filterSchema as Record<string, { items?: { fields?: ISchema } }>).filters.items.fields);
+            expect(offered).toEqual(expect.arrayContaining(["name", "label", "description", "icon"]));
+            expect(offered.filter((path) => path.split("/")[0] === "requires")).toEqual([]);
+        });
+
+        describe("a save that sends a broken list", () => {
+            const withUnknownKey = { bundle: "Bundle.60225c7f7b6d3248e45a5f00", version: "1.0.0" };
+            /** A name where a hid belongs, and an entry with a key it does not know. */
+            const broken = [{ bundle: "test" }, withUnknownKey];
+
+            let migrate: jest.SpiedFunction<MigrationService["createAndApplyMigration"]>;
+
+            /** The params of the operation the last save handed MigrationService. */
+            const lastParams = () => {
+                const calls = migrate.mock.calls;
+                return calls[calls.length - 1][3][0].params;
+            };
+
+            beforeEach(() => {
+                migrate = jest.spyOn(MigrationService.getInstance(), "createAndApplyMigration").mockResolvedValue(null);
+            });
+
+            afterEach(() => {
+                migrate.mockRestore();
+            });
+
+            it("creates the bundle and ignores the list", async () => {
+                allowAll();
+
+                const bundle = await bundleResolver.createBundle({ name: "pallets", label: "Pallets", type: "bundle", requires: broken }, user);
+
+                expect(bundle.name).toBe("pallets");
+                expect(Object.keys(bundle)).not.toContain("requires");
+                expect(Object.keys(BundleService.getInstance().getBundleByName("pallets").values)).not.toContain("requires");
+                expect(lastParams()).toMatchObject({ name: "pallets", label: "Pallets" });
+                expect(Object.keys(lastParams())).not.toContain("requires");
+            });
+
+            it("updates the bundle and ignores the list: the stored one stays", async () => {
+                allowAll();
+
+                const bundle = await bundleResolver.updateBundle(PARCELS, { name: "parcels", label: "Parcels relabelled", type: "bundle", requires: broken }, user);
+
+                expect(bundle.label).toBe("Parcels relabelled");
+                expect(bundle.requires).toStrictEqual(PARCELS_REQUIRES);
+                expect(BundleService.getInstance().getBundleById(PARCELS).values.requires).toStrictEqual(PARCELS_REQUIRES);
+                expect(lastParams()).toMatchObject({ name: "parcels", label: "Parcels relabelled", _hid: PARCELS });
+                expect(Object.keys(lastParams())).not.toContain("requires");
+            });
+        });
+    });
 });

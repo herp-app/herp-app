@@ -1,11 +1,12 @@
-import type { Fallback, IBlock, Inline } from "./types.js";
+import type { Fallback, IAnyBlock, Inline } from "./types.js";
 
 /**
  * @file The block registry's property vocabulary, and `Props<T>`: the mapped
  * type that holds a descriptor to its block interface. The interfaces in
  * types.ts stay the one definition of a block's shape; a descriptor only says
  * what each key MEANS — a bound text, a size in mm, a style token — because a
- * TS `string` cannot tell a designer, a validator or a renderer that.
+ * TS `string` cannot tell a designer, a validator or a renderer that. An app
+ * describes its own blocks with the same vocabulary.
  *
  * The compiler checks every descriptor: each interface key is described and
  * no other, the kind fits the key's TS type, `required` matches the key's
@@ -16,9 +17,16 @@ import type { Fallback, IBlock, Inline } from "./types.js";
  * vocabulary grows only when a block needs a new kind.
  */
 
-/** Where a block document is rendered. */
-export const TARGETS = ["pdf", "mail", "web"] as const;
-export type Target = (typeof TARGETS)[number];
+/**
+ * What a renderer may be able to do beyond drawing its blocks, as far as the
+ * blocks of this package ask for it. A property names one with `requires`, a
+ * document type lists the ones its renderer has. An app may name further
+ * capabilities for the properties of its own blocks.
+ */
+export const CAPABILITIES = {
+    stylesheet: "The document carries a css stylesheet, so a class name has an effect.",
+    roundImage: "An image can be drawn as a circle.",
+} as const;
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
@@ -27,8 +35,9 @@ type IsUnion<T> = [T] extends [UnionToIntersection<T>] ? false : true;
 interface IPropBase {
     label: string;
     description?: string;
-    /** Only these targets read the property; it applies where they meet the block's targets. */
-    targets?: readonly Target[];
+    /** A capability the renderer needs to read the property (see CAPABILITIES). A document type
+     *  whose renderer lacks it ignores the property. */
+    requires?: string;
     /** Binds against the row of the nearest repeat (scopes `item` and `index`). */
     scope?: "item";
 }
@@ -77,7 +86,7 @@ type ListProp<E> = IPropBase & { kind: "list"; itemLabel?: string } & (
 
 /** The descriptor shapes that may describe a value of TS type V. */
 export type PropFor<V> =
-    Same<V, IBlock[]> extends true ? BlocksProp
+    Same<V, IAnyBlock[]> extends true ? BlocksProp
     : Same<V, Inline> extends true ? InlineProp
     : Same<V, Fallback> extends true ? FallbackProp
     : Same<V, Record<string, string>> extends true ? LabelsProp
@@ -94,7 +103,10 @@ export type Props<T> = {
     [K in Exclude<keyof T, "type">]-?: PropFor<NonNullable<T[K]>> & Requirement<T, K>;
 };
 
-/** A block type of the BlockDesigner: what the palette, the property form and the validator know of it. */
+/**
+ * A block type of the BlockDesigner: what the palette, the property form and the validator know of
+ * it. Which renderer draws it is not said here: a document type lists the block types it draws.
+ */
 export interface IBlockTypeDef<B extends { type: string }> {
     /** herp-cli hid; the core's BlockDesignerType records will carry it. */
     _hid: `BlockDesignerType.${string}`;
@@ -102,8 +114,6 @@ export interface IBlockTypeDef<B extends { type: string }> {
     description?: string;
     /** Material icon of the palette entry. */
     icon?: string;
-    /** The targets whose renderer draws this block — a promise each target's renderer map is compiled against. */
-    targets: readonly Target[];
     props: Props<B>;
 }
 
@@ -114,7 +124,7 @@ export interface IPropDef {
     readonly kind: PropKind;
     readonly label: string;
     readonly description?: string;
-    readonly targets?: readonly Target[];
+    readonly requires?: string;
     readonly scope?: "item";
     readonly required?: true;
     readonly repeat?: true;
@@ -137,9 +147,34 @@ export interface IBlockTypeEntry {
     readonly label: string;
     readonly description?: string;
     readonly icon?: string;
-    readonly targets: readonly Target[];
     readonly props: IPropDefs;
 }
 
 /** Block types by block `type`. */
 export type IBlockRegistry = { readonly [type: string]: IBlockTypeEntry | undefined };
+
+/** A document type as plain data. */
+export interface IDocumentTypeEntry {
+    readonly _hid: string;
+    readonly name: string;
+    readonly label: string;
+    readonly description?: string;
+    readonly capabilities: readonly string[];
+    readonly blocks: IBlockRegistry;
+}
+
+/** A document type as an app's registration keeps it: its blocks by name only. */
+export interface IDocumentTypeRecord extends Omit<IDocumentTypeEntry, "blocks"> {
+    /** Block `type` names. Each has its descriptor in the registration's `types`. */
+    readonly blocks: readonly string[];
+}
+
+/**
+ * The block registration of an app: what it tells the core about the documents
+ * it renders. Every block type the app draws is described once, the blocks of
+ * this package too, and each document type names the ones it draws.
+ */
+export interface IAppBlocks {
+    readonly types: { readonly [type: string]: IBlockTypeEntry };
+    readonly documentTypes: readonly IDocumentTypeRecord[];
+}

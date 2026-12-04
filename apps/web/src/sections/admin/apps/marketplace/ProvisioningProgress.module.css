@@ -1,0 +1,60 @@
+/** @file The progress of adding a managed app: the steps beside the log of the run. */
+
+.root {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-3);
+}
+
+.steps {
+    min-width: 260px;
+}
+
+.step {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1-5);
+}
+
+.stepIcon {
+    width: 20px;
+    display: flex;
+    justify-content: center;
+}
+
+.pending {
+    color: var(--herp-color-text-disabled);
+}
+
+.done {
+    color: var(--herp-color-success);
+}
+
+.failed {
+    color: var(--herp-color-error);
+}
+
+.logBox {
+    flex: 1;
+    min-width: 260px;
+}
+
+.log {
+    margin-top: var(--herp-space-0-5);
+    padding: var(--herp-space-1);
+    background: var(--herp-color-hover);
+    border-radius: var(--herp-radius-sm);
+    max-height: 220px;
+    overflow: auto;
+    display: grid;
+    gap: var(--herp-space-0-5);
+}
+
+.line {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    color: var(--herp-color-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

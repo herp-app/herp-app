@@ -12,13 +12,17 @@ import FieldNumber from '../../fields/fields/FieldNumber.js';
 import FieldAsset from '../../fields/fields/FieldAsset.js';
 import FieldUnknown from '../../fields/fields/FieldUnknown.js';
 import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
+import ValidationError, { ValidationErrorType } from '../../schemas/ValidationError.js';
+import { isValidPaletteCommand, isValidPaletteWeight, isValidWidgetEntry } from 'herp-types/utils';
 
 /**
  * @file The schema of an app record: identity and version, where this installation runs it
  * (host, port, container), the operator's decisions (installation, published ports, the grant to
- * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts),
- * the settings schema it declares, and its sidecars (the consented spec, the choice and the
- * containers of this installation).
+ * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts,
+ * entries of the search palette with the path of their panel bundle, their command and their weight
+ * checked), the settings schema it declares, its block registration (the document types it renders),
+ * and its sidecars (the consented spec, the choice and the containers of this installation). Next to
+ * the consented sidecars it says whether the consented package ships features.
  */
 
 /** The bundle of the system configuration. Every field of the app record belongs to it. */
@@ -367,7 +371,7 @@ export default class AppSchema extends Schema {
         );
     }
 
-    /** The sidecars: the consented block, the choice of this installation and the containers that run. */
+    /** The sidecars: the consented block, whether the consented package ships features, the choice of this installation and the containers that run. */
     private _addSidecarFields(): void {
         // The sidecars and volumes the operator agreed to, from the consented package. Opaque like
         // the settings schema below: install and update replace them as a whole. A registration
@@ -393,6 +397,20 @@ export default class AppSchema extends Schema {
                 name: 'volumes',
                 label: 'Volumes',
                 description: 'The named volumes of the app the operator agreed to at install or update',
+                optional: true,
+            }),
+        );
+        // Written only by the core, from the consented package at install and update, like the
+        // sidecars. Absent counts as false. A registration can never claim it (registerApp forbids it).
+        this.setField(
+            'hasFeatures',
+            new FieldBoolean({
+                type: 'field',
+                fieldType: 'boolean',
+                bundle: BUNDLE,
+                name: 'hasFeatures',
+                label: 'Has features',
+                description: 'Whether the package the operator agreed to at install or update ships at least one feature',
                 optional: true,
             }),
         );
@@ -424,7 +442,7 @@ export default class AppSchema extends Schema {
         );
     }
 
-    /** The settings schema the app declares, and the endpoints it offers: its tasks and its workflow nodes with their field contracts. */
+    /** The settings schema the app declares, the endpoints it offers (its tasks, its workflow nodes with their field contracts and its palette entries) and its block registration. */
     private _addSettingsAndEndpointFields(): void {
         // The settings an app declares, as settings/settingsSchema.ts took them from its package —
         // opaque on purpose: a `schema` field would merge an update into the stored value, so a
@@ -453,6 +471,10 @@ export default class AppSchema extends Schema {
                 label: 'Endpoints',
                 description: 'Available endpoints of this app',
                 optional: true,
+                // The registration owns the endpoints: a new list replaces the stored one whole.
+                // Merged by index, an endpoint would keep fields the new code dropped, or take them
+                // from the endpoint that stood at its place before.
+                options: { updateItems: 'replace' },
                 items: {
                     type: 'field',
                     fieldType: 'block',
@@ -629,8 +651,104 @@ export default class AppSchema extends Schema {
                                 },
                             }
                         },
+                        // An entry of the search palette that opens a panel of the app; the web
+                        // loads the panel bundle at `/apps/<safeName>/ui/<entry>` (see build).
+                        paletteEntry: {
+                            type: 'field',
+                            fieldType: 'document',
+                            bundle: BUNDLE,
+                            name: 'paletteEntry',
+                            label: 'Palette entry',
+                            description: 'An entry of the search palette that opens a panel of this app',
+                            fields: {
+                                name: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: BUNDLE,
+                                    name: 'name',
+                                    label: 'Name',
+                                    description: 'Unique among the palette entries of the app',
+                                },
+                                label: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: BUNDLE,
+                                    name: 'label',
+                                    label: 'Label',
+                                    description: 'What the palette lists before the typed text',
+                                },
+                                description: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: BUNDLE,
+                                    name: 'description',
+                                    label: 'Description',
+                                    optional: true,
+                                },
+                                icon: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: BUNDLE,
+                                    name: 'icon',
+                                    label: 'Icon',
+                                    description: 'Material icon name',
+                                    optional: true,
+                                },
+                                entry: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: BUNDLE,
+                                    name: 'entry',
+                                    label: 'Entry',
+                                    description: "Bundle path of the panel relative to the app's UI root, e.g. widgets/palette.js",
+                                },
+                                export: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: BUNDLE,
+                                    name: 'export',
+                                    label: 'Export',
+                                    description: 'Name of the module export holding the panel component; default when empty',
+                                    optional: true,
+                                },
+                                command: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: BUNDLE,
+                                    name: 'command',
+                                    label: 'Command',
+                                    description: 'Short word the palette lists after a slash, e.g. note for /note',
+                                    optional: true,
+                                },
+                                weight: {
+                                    type: 'field',
+                                    fieldType: 'number',
+                                    bundle: BUNDLE,
+                                    name: 'weight',
+                                    label: 'Weight',
+                                    description: 'Where the palette lists the entry, higher lists higher: 0 to 800, 500 when empty',
+                                    optional: true,
+                                },
+                            },
+                        },
                     }
                 }
+            }),
+        );
+
+        // The document types the app renders and their block types (herp-blocks). Opaque like the
+        // settings schema: a registration replaces it as a whole, so a block type the app dropped
+        // goes with it. Its shape is checked where it comes in (registerApp), not here.
+        this.setField(
+            'blocks',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: BUNDLE,
+                name: 'blocks',
+                label: 'Blocks',
+                description: 'The document types this app renders and the block types they are made of',
+                optional: true,
             }),
         );
     }
@@ -639,6 +757,72 @@ export default class AppSchema extends Schema {
     /** Builds an App from the given values, checked against this schema. */
     build(data: IApp, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): App {
         const fieldsValues = super.build(data, dataBeforeUpdate, options);
-        return new App(fieldsValues.values as IApp, this);
+        const values = fieldsValues.values as IApp;
+        this._checkPaletteEntries(values);
+        return new App(values, this);
+    }
+
+    /**
+     * Refuses a palette entry whose bundle path leaves the app's UI root, a command that is no short
+     * lowercase word, a weight that is no whole number from 0 to 800, and two entries with the same
+     * name or the same command. The path becomes the
+     * tail of `/apps/<safeName>/ui/<entry>`, like the bundle of an app widget, and the name is half
+     * of the id the web keeps an open panel under. Two apps may share a command.
+     */
+    private _checkPaletteEntries(values: IApp): void {
+        const names = new Set<string>();
+        const commands = new Set<string>();
+        (values.endpoints ?? []).forEach((endpoint, index) => {
+            const entry = endpoint.paletteEntry;
+            if (!entry) {
+                return;
+            }
+            if (!isValidWidgetEntry(String(entry.entry))) {
+                throw new ValidationError({
+                    path: ['endpoints', String(index), 'paletteEntry', 'entry'],
+                    message: `Palette entry "${entry.name}": the entry "${String(entry.entry)}" must be a relative path inside the app's UI root (no leading slash, no ".." segment)`,
+                    type: ValidationErrorType.general,
+                    schemaName: this.name,
+                });
+            }
+            if (names.has(entry.name)) {
+                throw new ValidationError({
+                    path: ['endpoints', String(index), 'paletteEntry', 'name'],
+                    message: `The palette entry "${entry.name}" is declared twice`,
+                    type: ValidationErrorType.general,
+                    schemaName: this.name,
+                });
+            }
+            names.add(entry.name);
+            if (entry.weight !== undefined && entry.weight !== null && !isValidPaletteWeight(entry.weight)) {
+                throw new ValidationError({
+                    path: ['endpoints', String(index), 'paletteEntry', 'weight'],
+                    message: `Palette entry "${entry.name}": the weight ${String(entry.weight)} must be a whole number from 0 to 800`,
+                    type: ValidationErrorType.general,
+                    schemaName: this.name,
+                });
+            }
+            const command = entry.command;
+            if (command === undefined || command === null || command === '') {
+                return;
+            }
+            if (!isValidPaletteCommand(String(command))) {
+                throw new ValidationError({
+                    path: ['endpoints', String(index), 'paletteEntry', 'command'],
+                    message: `Palette entry "${entry.name}": the command "${String(command)}" must be a short lowercase word (a letter, then letters, digits and "-", at most 24)`,
+                    type: ValidationErrorType.general,
+                    schemaName: this.name,
+                });
+            }
+            if (commands.has(command)) {
+                throw new ValidationError({
+                    path: ['endpoints', String(index), 'paletteEntry', 'command'],
+                    message: `The palette command "${command}" is used twice`,
+                    type: ValidationErrorType.general,
+                    schemaName: this.name,
+                });
+            }
+            commands.add(command);
+        });
     }
 }

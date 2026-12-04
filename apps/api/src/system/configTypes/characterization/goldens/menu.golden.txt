@@ -471,6 +471,95 @@ tabLabel: Parcels
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/menus/probe.menu.yml
+~~~
+_hid: Menu.6ae0c0360d9019a408145560
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+weight: 0
+action: {}
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  - field: status
+    source: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  - field: status
+    source: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+prefill:
+  - field: status
+    source: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

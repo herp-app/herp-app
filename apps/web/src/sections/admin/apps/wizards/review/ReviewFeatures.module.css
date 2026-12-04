@@ -1,0 +1,35 @@
+/**
+ * @file Styles of the Features section of the review. A row is the checkbox of a feature with its
+ * label and description, its technical name beside it and its state chip at the right, both
+ * centred on the line of the checkbox. The lines below (what needs it, what it needs, why it is
+ * locked) start under the label, right after the description.
+ */
+
+.head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--herp-space-1);
+    min-width: 0;
+}
+
+.field {
+    min-width: 0;
+}
+
+.name {
+    padding-top: calc((var(--herp-size-row) - var(--herp-text-caption-line-height)) / 2);
+}
+
+.chip {
+    flex-shrink: 0;
+    margin-top: calc((var(--herp-size-row) - var(--herp-size-chip)) / 2);
+    margin-left: auto;
+}
+
+/* Under the label: the hit area of the checkbox and the gap to its label. The field's own space
+   below its description is taken back, so the lines belong to their row. */
+.lines {
+    margin-top: calc(var(--herp-space-1) * -1);
+    padding-bottom: var(--herp-space-1);
+    padding-left: calc(var(--herp-size-row) + var(--herp-space-0-5));
+}

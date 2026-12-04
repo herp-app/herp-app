@@ -1,5 +1,11 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
+import { referenceLabelOverride } from "../referenceLabelOverride.js";
+
+/**
+ * @file The default display widget type of a referenceMultiple: the label of the linked record,
+ * which the label override (`labelTemplate`) may replace.
+ */
 
 const DisplayReferenceMultipleDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6283b01a50894e1fd60293c2",
@@ -12,6 +18,7 @@ const DisplayReferenceMultipleDefault: IFieldWidgetType = {
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
+        labelTemplate: referenceLabelOverride("Field__string.6b095f0a70d5cd508f7037dc"),
     },
 };
 

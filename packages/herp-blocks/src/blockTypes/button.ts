@@ -11,7 +11,6 @@ export const button = {
     _hid: "BlockDesignerType.6adb594da7eae1f45ae27a2a",
     label: "Button",
     icon: "smart_button",
-    targets: ["mail"],
     props: {
         ...blockBase,
         label: { kind: "bound", label: "Label", required: true },

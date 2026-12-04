@@ -11,7 +11,6 @@ export const qrCode = {
     _hid: "BlockDesignerType.6aff8e7b0d2501c61b84cc5a",
     label: "QR code",
     icon: "qr_code_2",
-    targets: ["pdf"],
     props: {
         ...blockBase,
         value: { kind: "bound", label: "Content", description: "The text the code holds. Nothing is drawn while it is empty.", required: true },

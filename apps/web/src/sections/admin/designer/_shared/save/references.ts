@@ -1,4 +1,5 @@
 import { CONFIG_TYPES } from 'herp-types';
+import { viewTypeReferenceLocations } from '../../views/viewTypeDesigner';
 
 /**
  * @file Resource types saved by DesignerSave, the cross-resource reference graph,
@@ -8,6 +9,9 @@ import { CONFIG_TYPES } from 'herp-types';
  * Reference paths are tentative for non-trivial shapes (layout slot assignments,
  * entity field arrays) and may still change per save flow.
  * The mechanism — temp-hid allocation + post-save rewriting — is what's stable.
+ *
+ * The reference paths of the view types are read from the view type registry of the
+ * view designer (views/viewTypeDesigner.ts).
  */
 
 export type ResourceType =
@@ -243,34 +247,9 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // embedded `defaultInputWidget` object on a column field, which
         // the Field schema then rejects as "must be a string").
         { path: 'entity', refType: 'entity', flatten: true },
-        // Table variant — each column references a Field; per-row
-        // actions reference menus.
-        { path: 'viewType.table.columns[].field', refType: 'field', flatten: true },
-        // Per-column display-widget override. A freshly-picked widget
-        // rides as a tempHid until its displayWidget create resolves —
-        // register the path so the rewrite walker swaps it for the real
-        // hid, and flatten so a loaded populated widget object collapses
-        // to its hid at the wire boundary (same reasoning as the column
-        // field above).
-        { path: 'viewType.table.columns[].widget', refType: 'displayWidget', flatten: true },
-        { path: 'viewType.table.rowActions[]', refType: 'menu', flatten: true },
-        // Kanban variant — fields the kanban view binds to on the
-        // entity, the card display, the edit form, item actions.
-        { path: 'viewType.kanban.columns', refType: 'field', flatten: true },
-        { path: 'viewType.kanban.weight', refType: 'field', flatten: true },
-        { path: 'viewType.kanban.cardDisplay', refType: 'display', flatten: true },
-        { path: 'viewType.kanban.editForm', refType: 'form', flatten: true },
-        { path: 'viewType.kanban.itemActions[]', refType: 'menu', flatten: true },
-        // Card-list variant — the single Display rendered on every card,
-        // and optional per-card item actions.
-        { path: 'viewType.cardList.display', refType: 'display', flatten: true },
-        { path: 'viewType.cardList.itemActions[]', refType: 'menu', flatten: true },
-        // List-and-detail variant — the Display every list item is drawn
-        // with, the menu that opens the selected record in the pane, and
-        // optional per-item actions.
-        { path: 'viewType.listDetail.display', refType: 'display', flatten: true },
-        { path: 'viewType.listDetail.detailAction', refType: 'menu', flatten: true },
-        { path: 'viewType.listDetail.itemActions[]', refType: 'menu', flatten: true },
+        // The references of the view types come from the view type registry
+        // (views/viewTypeDesigner.ts). Every view type lists its own there.
+        ...viewTypeReferenceLocations(),
         // View-level toolbar actions.
         { path: 'actions[]', refType: 'menu', flatten: true },
     ],

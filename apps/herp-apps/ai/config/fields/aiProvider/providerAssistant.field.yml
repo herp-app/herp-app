@@ -1,0 +1,10 @@
+# The assistant asks the oldest active provider (by createdAt) with this flag. No user can name another one.
+_hid: Field__boolean.6afc332619849e15e5ce0300
+type: field
+fieldType: boolean
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: providerAssistant
+label: Use for the assistant
+description: The assistant answers with the oldest active provider that has this switch
+optional: true
+defaultValue: false

@@ -9,6 +9,7 @@ import { DataContextProvider } from './app/dataContext/DataContext';
 import SessionScope from './app/SessionScope';
 import CurrentUserContextPublisher from './app/dataContext/CurrentUserContextPublisher';
 import CurrentTenantContextPublisher from './app/dataContext/CurrentTenantContextPublisher';
+import DisplayTimeZonePublisher from './app/dataContext/DisplayTimeZonePublisher';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
 import { useDocumentTheme } from './ui/themes/useDocumentTheme';
@@ -23,8 +24,8 @@ import { SystemLogMessagesProvider } from './components/systemLogMessages/System
 
 /**
  * @file The provider stack every web entry renders inside: react-query, session scope, system log
- * messages, the root DataContext with the current user and tenant, theme, date localization,
- * router, translations and form layout info. The desktop app uses the defaults; the mobile entry
+ * messages, the root DataContext with the current user and tenant, the display zone, theme, date
+ * localization, router, translations and form layout info. The desktop app uses the defaults; the mobile entry
  * passes its own theme and a local-only root context (`rootSync={false}`). The resolved theme's
  * mode is also set on `<html data-theme>` for herp-ui.
  */
@@ -88,6 +89,9 @@ function Initializer(props: InitializerProps) {
                         {/* Publishes the tenant selected in the UI into the root
                             `currentTenant` context (assortment defaults/filters). */}
                         <CurrentTenantContextPublisher />
+                        {/* Sets the display zone for all dates (user, then tenant, then UTC).
+                            Once here, so the tenant list is asked for once. */}
+                        <DisplayTimeZonePublisher />
                         <ThemeProvider theme={theme}>
                             <LocalizationProvider dateAdapter={AdapterDateFns} >
                                 <BrowserRouter>

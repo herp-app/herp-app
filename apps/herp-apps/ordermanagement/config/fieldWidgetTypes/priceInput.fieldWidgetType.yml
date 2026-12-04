@@ -1,11 +1,11 @@
 # App-provided widget type: the web app loads the component from this app's bundle (see
-# packages/herp-widget). The fieldWidget instances that use it live in the his configuration.
+# packages/herp-widget).
 _hid: FieldWidgetType.6aa547fa2da48af80835673f
 type: fieldWidgetType
 bundle: Bundle.6179165c20b32aa362bfba11
 name: priceInput
 label: Position price
-description: "Shows the frozen price of an order position and resolves it on request (candidates, optional rules, manual price). With a price provider configured, computes tiers for the position."
+description: "Shows the frozen price of a position and resolves it on request (candidates, optional rules, manual price)."
 widgetType: input
 forFieldsOf: Field__document
 source:
@@ -21,22 +21,4 @@ configurationSchema:
     name: appName
     label: App
     description: Name of the app answering /price/resolve (defaults to ordermanagement.herp.app).
-    optional: true
-  providerApp:
-    _hid: Field__string.6aa7e871d518aaa7eeb5706a
-    type: field
-    fieldType: string
-    bundle: Bundle.6179165c20b32aa362bfba11
-    name: providerApp
-    label: Price provider app
-    description: "Name of an app implementing the price provider contract (e.g. a calculator). Without one, the \"Calculate\" button is not shown."
-    optional: true
-  providerPath:
-    _hid: Field__string.6aa7e871adb682a328f7741f
-    type: field
-    fieldType: string
-    bundle: Bundle.6179165c20b32aa362bfba11
-    name: providerPath
-    label: Price provider path
-    description: The provider's route (defaults to /price-provider).
     optional: true

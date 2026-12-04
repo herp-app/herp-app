@@ -10,9 +10,10 @@ import herp from './eslint/herpPlugin.js';
  * 1. The checks tslint did before (braces, `===`, semicolons, spacing, no bitwise, ...), and an
  *    indentation of four spaces.
  * 2. `no-explicit-any`.
- * 3. The rules for new code of the multi-instance plan (notes/SAAS_MULTI_INSTANCE_PLAN.md,
- *    section 4): no state and no `getInstance()` at module level, server configuration only in
- *    `serverconfig/`, files only through the adapters, no raw `setInterval`.
+ * 3. The rules for new code that keep the api ready for several herp instances in one process
+ *    and for several processes in a cluster. No state and no `getInstance()` at module level,
+ *    server configuration only in `serverconfig/`, files only through the adapters, no raw
+ *    `setInterval`.
  *
  * The spots that broke a rule when it was switched on are listed in `eslint-suppressions.json`.
  * They stay allowed, a new spot fails. When you fix a listed spot, run `pnpm run lint:prune`, so
@@ -23,10 +24,10 @@ import herp from './eslint/herpPlugin.js';
 const DEFINITION_REGISTRIES = ['PermissionService'];
 
 /** Why `nconf` is restricted. */
-const NCONF_MESSAGE = 'Read server configuration through the functions of src/serverconfig (plan rule 4).';
+const NCONF_MESSAGE = 'Read server configuration through the functions of src/serverconfig.';
 
 /** Why the file adapter is restricted. */
-const FILE_ADAPTER_MESSAGE = 'Find and write configuration by type + bundle + name, not by path. Only adapters and the config store use the FileAdapter (plan rule 3).';
+const FILE_ADAPTER_MESSAGE = 'Find and write configuration by type + bundle + name, not by path. Only adapters and the config store use the FileAdapter.';
 
 const restrictNconf = { name: 'nconf', message: NCONF_MESSAGE };
 const restrictFileAdapter = { group: ['**/adapters/FileAdapter.js', '**/adapters/FileAdapter'], message: FILE_ADAPTER_MESSAGE };
@@ -92,7 +93,7 @@ export default [
             'no-restricted-imports': ['error', { paths: [restrictNconf], patterns: [restrictFileAdapter] }],
             'no-restricted-globals': ['error', {
                 name: 'setInterval',
-                message: 'Start repeating work through the scheduler helper, so that it runs once in a cluster (plan rule 5).',
+                message: 'Start repeating work through the scheduler helper, so that it runs once in a cluster.',
             }],
         },
     },
