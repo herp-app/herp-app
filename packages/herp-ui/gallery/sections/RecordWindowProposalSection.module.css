@@ -2,7 +2,9 @@
  * @file Styles of the record window proposal: the row of app frame and verdict, the small app frame
  * (tab bar with an optional tab group, the order page), and the four ways a record opens over or
  * next to it: centred windows stacked with an offset over a backdrop, a sheet from the right over a
- * lighter backdrop, a second pane of a split, a tab page. Token-only and unlayered, like every gallery
+ * lighter backdrop, a second pane of a split, a tab page with the line naming its origin; the
+ * tab group's foldable label and the question before the order closes with its group; for E the
+ * page's sidebar, full or folded to its 48px strip. Token-only and unlayered, like every gallery
  * stylesheet. The frame height and the sheet / window widths are layout sizes of the mock-up.
  */
 .row {
@@ -111,8 +113,11 @@
     padding: 0 var(--herp-space-0-5);
     border-radius: var(--herp-radius-pill);
     background: var(--herp-color-accent-indigo-fill);
+    border: 0;
     color: var(--herp-color-accent-indigo-on-fill);
+    font: inherit;
     font-size: var(--herp-text-caption-size);
+    cursor: pointer;
 }
 
 /* Page area */
@@ -248,4 +253,41 @@
 
 .facts dd {
     margin: 0;
+}
+
+/* Tab group: where a record's tab came from, and the question before the order closes with its group. */
+.origin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    align-items: center;
+    margin: calc(-1 * var(--herp-space-1)) 0 0 calc(-1 * var(--herp-space-1));
+}
+
+.confirm {
+    position: absolute;
+    inset: var(--herp-space-1) var(--herp-space-2) auto;
+    box-shadow: var(--herp-elevation-4);
+}
+
+/* E: the page's sidebar beside the order, full while nothing is docked, folded to its strip while a column is open. */
+.rail {
+    display: flex;
+    flex: 0 0 160px;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-2);
+    border-left: 1px solid var(--herp-color-divider);
+    background: var(--herp-color-surface-paper);
+}
+
+.railStrip {
+    display: flex;
+    flex: 0 0 48px;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding-top: var(--herp-space-1);
+    border-left: 1px solid var(--herp-color-divider);
+    background: var(--herp-color-surface-paper);
 }
