@@ -10,7 +10,9 @@ import type { MigrationAction } from './IMigration.js';
  * the prefix, the capture order bundleToEnsureOperations emits the document types in, the folders, paths and
  * flags it states — and, at compile time (`tsc -p tsconfig.test.json`), that the `MigrationAction`
  * derived from it is exactly the literal union IMigration.ts spelled out before, plus the counter
- * pair. AppInstance and AppSettings are resolvable by server code only and are never captured.
+ * pair and the feature pair. AppInstance and AppSettings are resolvable by server code only and are
+ * never captured. A feature is resolvable by server code only too, and a capture emits it first
+ * of the document types.
  */
 
 /**
@@ -36,6 +38,7 @@ const LITERAL_MIGRATION_ACTIONS = [
     'ensureWorkflow', 'removeWorkflow',
     'ensureTranslation', 'removeTranslation',
     'ensureCounter', 'removeCounter',
+    'ensureFeature', 'removeFeature',
     'removeConfigurationListEntry',
     'script',
     'databaseScript',
@@ -50,10 +53,12 @@ type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B
 const derivedIsLiteral: Equals<MigrationAction, LiteralMigrationAction> = true;
 // The counter row says migration: true, so its pair is a config migration action.
 const counterAction: ConfigMigrationAction = 'ensureCounter';
+// The same for the feature row.
+const featureAction: ConfigMigrationAction = 'ensureFeature';
 
 /** The document types in the order a capture emits them (bundleToEnsureOperations, by the rows' capture order). */
 const CAPTURE_DOC_TYPE_ORDER = [
-    'fieldWidgetType', 'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget',
+    'feature', 'fieldWidgetType', 'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget',
     'assetType', 'timeline', 'workflow', 'counter', 'translation',
 ];
 
@@ -63,6 +68,7 @@ describe('CONFIG_TYPES', () => {
     it('derives exactly the migration actions MigrationAction listed literally', () => {
         assert.equal(derivedIsLiteral, true);
         assert.equal(counterAction, 'ensureCounter');
+        assert.equal(featureAction, 'ensureFeature');
         const capitalized = (type: string): string => type.charAt(0).toUpperCase() + type.slice(1);
         const derived = CONFIG_TYPES.filter((row) => row.migration).flatMap((row) => [`ensure${capitalized(row.type)}`, `remove${capitalized(row.type)}`]);
         const instructions = ['createEntity', 'renameEntity', 'ensureFieldInEntity', 'addField', 'renameField', 'changeFieldType', 'setDefault', 'removeConfigurationListEntry', 'script', 'databaseScript'];
@@ -96,8 +102,10 @@ describe('CONFIG_TYPES', () => {
         assert.deepEqual([capture.app, capture.appInstance, capture.appSettings, capture.list], ['never', 'never', 'never', 'unmapped']);
         // Counters are captured right after the workflows.
         assert.deepEqual(capture.counter, { order: 135 });
+        // A feature is captured before every other document type: what belongs to it names it.
+        assert.deepEqual(capture.feature, { order: 5 });
         const serverOnly = CONFIG_TYPES.filter((row) => row.linkable === 'server').map((row) => row.type);
-        assert.deepEqual(serverOnly, ['timeline', 'appInstance', 'appSettings']);
+        assert.deepEqual(serverOnly, ['timeline', 'appInstance', 'appSettings', 'feature']);
         const unlinked = CONFIG_TYPES.filter((row) => row.linkable === false).map((row) => row.type);
         assert.deepEqual(unlinked, ['translation', 'list', 'counter']);
     });
@@ -110,6 +118,8 @@ describe('CONFIG_TYPES', () => {
         assert.deepEqual(folder.app, { root: 'system/apps' });
         assert.deepEqual(folder.appInstance, { root: 'system/apps' });
         assert.deepEqual(folder.appSettings, { root: 'system/apps' });
+        // A feature has a folder of its own below `features`, its writer adds the name.
+        assert.deepEqual(folder.feature, { bundle: 'features' });
         for (const row of CONFIG_TYPES) {
             if ('restPath' in row) {
                 assert.match(row.restPath, /^\/[a-zA-Z/-]+$/, row.type);

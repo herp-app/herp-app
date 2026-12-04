@@ -4,6 +4,7 @@ import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
 import type { IAppManifest, IAppManifestIngress, IAppManifestSidecar, IAppManifestVolume } from "./IAppManifest.js";
 import type { IAppSettingsSchema } from "./IAppSettings.js";
 import type { IConfigChange } from "./IConfigChange.js";
+import type { IRequirement } from "./IFeature.js";
 
 /**
  * @file The app contracts shared by the core and the app SDK. It holds the app record and what
@@ -11,7 +12,12 @@ import type { IConfigChange } from "./IConfigChange.js";
  * request/response wire shape), published ports, icon, installation data, the review the core
  * answers with, health, what the viewer may do with one app (`_can`), and one line of the
  * container log of an app (`IAppLogLine`). It also holds the sidecars: the consented spec on the
- * record, and the containers and choices of this installation.
+ * record, and the containers and choices of this installation. The record says whether the
+ * consented package ships features (`hasFeatures`). The features of a package appear in the review
+ * with their state (`IAppReviewFeature`), and the operator's choice travels in the install and
+ * update options. Every `requires` entry of a feature or a core appears in the review with how this
+ * instance meets it (`IAppReviewRequirement`), and a run that also switches on a feature of another
+ * installed app names it (`IAppCoActivation`, `alsoActivated`).
  */
 
 /** The `node` declaration of an app endpoint (AppSchema):
@@ -238,6 +244,11 @@ export interface IApp extends IValues {
     /** The volumes the operator agreed to, from the consented package, like `sidecars`. */
     volumes?: Array<IAppManifestVolume>;
     /**
+     * Whether the consented package ships at least one feature. Written only by the core, from the
+     * consented package at install and update, like `sidecars`. Absent counts as false.
+     */
+    hasFeatures?: boolean;
+    /**
      * Which optional sidecars this installation runs, by name. A sidecar without an entry follows
      * its `enabledByDefault`. A required sidecar always runs. Installation-local.
      */
@@ -370,6 +381,141 @@ export interface IAppReviewData extends Omit<IAppInstallationData, "releases"> {
      * installed here.
      */
     changes?: Array<IConfigChange>;
+    /**
+     * Every feature the package ships, with its state on this instance and whether this run
+     * delivers it. Present only when the package has features.
+     */
+    features?: Array<IAppReviewFeature>;
+    /** The cores of the package that declare `requires`, each entry resolved. Present only when one does. */
+    requirements?: Array<IAppReviewCoreRequirements>;
+    /**
+     * The features of other installed apps this run switches on too, per app, dependency first.
+     * Nothing of those apps is written by the review. Present only when the run switches one on.
+     */
+    alsoActivates?: Array<IAppCoActivation>;
+}
+
+/**
+ * How this instance meets one entry of a `requires` list.
+ * - `delivered`: this run delivers the unit: an own core, or an own feature that is on.
+ * - `activatesAlso`: an own feature that is off; this run switches it on with the unit that needs it.
+ * - `installed`: a unit this package does not deliver and this instance has: the core of a bundle
+ *   that is present, or a feature whose yml lies live in its bundle.
+ * - `coActivated`: a feature that another installed app delivers; this run switches it on in that
+ *   app (`app`).
+ * - `otherApp`: a feature that another installed app may deliver. A review of a feature that is off
+ *   shows this without reading the packages of other apps.
+ * - `refused`: the entry cannot be met; `problem` says why and what to do.
+ */
+export type AppRequirementState = 'delivered' | 'activatesAlso' | 'installed' | 'coActivated' | 'otherApp' | 'refused';
+
+/** One entry of a `requires` list as the review shows it: the entry as the package states it, resolved. */
+export interface IAppReviewRequirement extends IRequirement {
+    /** How this instance meets the entry. */
+    state: AppRequirementState;
+    /** The hid of the other app that delivers the feature: for `coActivated`. */
+    app?: string;
+    /** The line that refuses the entry: for `refused`. */
+    problem?: string;
+}
+
+/** A core of the package that declares `requires`, with its entries resolved. */
+export interface IAppReviewCoreRequirements {
+    /** The hid of the bundle whose core declares the list. */
+    bundle: string;
+    requires: Array<IAppReviewRequirement>;
+}
+
+/**
+ * What a run switches on in another installed app, as the review of the run shows it: one entry per
+ * app, also when the run applies it in two parts.
+ */
+export interface IAppCoActivation {
+    /** The hid of the other app. */
+    app: string;
+    label: string;
+    /** The version of the other app whose consented package delivers the features. */
+    version: string;
+    /**
+     * The hids of the units of the run that need it: of the reviewed package, or of another app the
+     * run switches on (listed here too). Each a Feature hid, or the Bundle hid of a core.
+     */
+    neededBy: Array<string>;
+    /** The features of the other app's package, with their state and whether this run delivers them. */
+    features: Array<IAppReviewFeature>;
+    /** The documents this run applies again in the other app: its activation selection. */
+    configurations: NonNullable<IAppInstallationData["configurations"]>;
+    /** What applying each of those documents would do: `changes[i]` belongs to `configurations[i]`. */
+    changes: Array<IConfigChange>;
+}
+
+/**
+ * The state of a feature of a package on this instance.
+ * - `installed`: its feature yml lies in the configuration tree and is not marked deleted.
+ * - `alreadyThere`: it is not installed, but an object it owns already lies on the instance (D18).
+ *   The delivery adopts it.
+ * - `off`: it is not installed. The operator can switch it on.
+ * - `markedDeleted`: its feature yml lies in the tree marked deleted. It is never delivered.
+ */
+export type AppFeatureState = 'installed' | 'alreadyThere' | 'off' | 'markedDeleted';
+
+/** One feature of a package, as a review shows it. */
+export interface IAppReviewFeature {
+    /** The hid of the feature. */
+    hid: string;
+    /** The hid of the bundle the feature belongs to. */
+    bundle: string;
+    name: string;
+    label: string;
+    description?: string;
+    /** Whether an install review offers the feature switched on. */
+    enabledByDefault: boolean;
+    /** The units the feature needs, as the package states them, each with how this instance meets it. */
+    requires: Array<IAppReviewRequirement>;
+    state: AppFeatureState;
+    /** Whether the run this review describes delivers the feature. */
+    selected: boolean;
+    /**
+     * The units of the package that switch the feature on although it is off and not chosen: the
+     * hid of each requiring feature, or the Bundle hid of a requiring core. Present only then.
+     */
+    requiredBy?: Array<string>;
+}
+
+/** What the operator decides at an install, next to the consent. */
+export interface IAppInstallOptions {
+    /** The choice for the optional sidecars, by name. A sidecar without an entry follows its default. */
+    sidecars?: Record<string, boolean>;
+    /**
+     * `false`: the default user role does not get the permissions the app asks for it
+     * (`userRolePermissions`). Left out or true, a first install grants them.
+     */
+    userRolePermissions?: boolean;
+    /**
+     * The hids of the features to switch on. Left out, the features that are on by default are
+     * switched on. An empty list chooses none. Either way the run still switches on the features
+     * whose objects are already there (D18), and what the chosen, installed or already-there units
+     * require.
+     */
+    features?: Array<string>;
+}
+
+/** What the operator decides at an update, next to the consent. */
+export interface IAppUpdateOptions {
+    /**
+     * The hids of the features to switch on. Left out or empty, no feature is chosen. The update
+     * still switches on the features whose objects are already there (D18), and what the chosen,
+     * installed or already-there units require, including the needs the new version adds.
+     */
+    features?: Array<string>;
+}
+
+/** The answer of the later activation of features (POST /api/apps/:id/features). */
+export interface IAppFeatureActivation {
+    /** The hids of the features the activation switched on: those it delivered that were not installed before. */
+    activated: Array<string>;
+    /** The features it switched on in other installed apps, per app, dependency first. Present only when it did. */
+    alsoActivated?: Array<{ app: string; features: Array<string> }>;
 }
 
 export interface IAppInstallationResponse {

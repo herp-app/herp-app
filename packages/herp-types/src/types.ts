@@ -28,6 +28,7 @@ export * from './ISchema.js';
 export * from './ISearch.js';
 export * from './IList.js';
 export * from './IBundle.js';
+export * from './IFeature.js';
 export * from './IEntity.js';
 export * from './IEventLog.js';
 export * from './IFilter.js';
