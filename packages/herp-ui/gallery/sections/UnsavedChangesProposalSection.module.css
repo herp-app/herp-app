@@ -1,6 +1,7 @@
 /**
- * @file Styles of the unsaved changes proposal: the list of unsaved records in the question (icon,
- * title, detail on one line each), and today's question drawn from plain markup for comparison.
+ * @file Styles of the unsaved changes proposal: the list of unsaved records in the question (tick,
+ * icon, title, detail on one line each; a record opened on another one indented under it), and
+ * today's question drawn from plain markup for comparison.
  * Token-only and unlayered, like every gallery stylesheet.
  */
 .list {
@@ -16,6 +17,10 @@
     display: flex;
     gap: var(--herp-space-1);
     align-items: center;
+}
+
+.item[data-nested] {
+    padding-left: var(--herp-space-3);
 }
 
 .icon {
