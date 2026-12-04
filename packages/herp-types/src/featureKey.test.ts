@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import type { ICounterDefinition } from './ICounter.js';
 import type { IMenu } from './IMenu.js';
 import type { IMigrationOperationParams } from './IMigration.js';
+import { FEATURE_HID_PREFIX, FEATURE_KEY, FEATURE_TYPE } from './IFeature.js';
+import { CONFIG_TYPES } from './configTypes.js';
 
 /**
- * @file Covers the key `feature` on the shared contracts, at compile time
+ * @file Covers the names of a feature that the whole code shares (its config type, the key a document
+ * carries and the type in its hid), and the key `feature` on the shared contracts, at compile time
  * (`tsc -p tsconfig.test.json`): a migration operation can carry it as a Feature hid or as null, and
  * the two document shapes without an index signature, menu and counter definition, can hold it.
  */
@@ -46,5 +49,18 @@ describe('the key feature on the shared contracts', () => {
         assert.equal(menuOfFeature.feature, FEATURE);
         assert.equal(counterOfFeature.feature, FEATURE);
         assert.equal(menuOfCore.feature, undefined);
+    });
+});
+
+describe('the names of a feature', () => {
+    it('are the words the ymls use', () => {
+        assert.equal(FEATURE_TYPE, 'feature');
+        assert.equal(FEATURE_KEY, 'feature');
+        assert.equal(FEATURE_HID_PREFIX, 'Feature');
+    });
+
+    it('name the config type row of a feature', () => {
+        const row = CONFIG_TYPES.find((candidate) => candidate.type === FEATURE_TYPE);
+        assert.equal(row?.prefix, FEATURE_HID_PREFIX);
     });
 });

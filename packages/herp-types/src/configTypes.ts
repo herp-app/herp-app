@@ -1,3 +1,5 @@
+import { FEATURE_HID_PREFIX, FEATURE_TYPE } from "./IFeature.js";
+
 /**
  * @file The configuration types the core knows, as one table: yml type and hid prefix, where a
  * document is filed, the REST path it is fetched from by hid, whether migrations write it, whether
@@ -100,7 +102,7 @@ export const CONFIG_TYPES = [
     // ahead of the entity and field steps and of the other document types: a writer files what
     // belongs to a feature below that folder, and finds the folder by the yml of the feature. Only
     // server code resolves it.
-    { type: 'feature', prefix: 'Feature', folder: { bundle: 'features' }, migration: true, linkable: 'server', capture: { order: 5 }, liveRefresh: [] },
+    { type: FEATURE_TYPE, prefix: FEATURE_HID_PREFIX, folder: { bundle: 'features' }, migration: true, linkable: 'server', capture: { order: 5 }, liveRefresh: [] },
 ] as const satisfies ReadonlyArray<IConfigTypeInfo>;
 
 export type ConfigTypeName = (typeof CONFIG_TYPES)[number]['type'];

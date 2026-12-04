@@ -5,8 +5,22 @@ import type { IValues } from "./general.js";
  * bundle that names no feature is its core. A feature is installed when its document is loaded from
  * the configuration tree: it lies there, it builds and it is not marked deleted. A second document of
  * the same bundle and name with another hid is not loaded. The core of a bundle and each of its
- * features is a unit, and a unit says what other units it needs (`requires`).
+ * features is a unit, and a unit says what other units it needs (`requires`). The names of a feature
+ * (its config type, the key a document carries, the type in its hid) are exported here, so the whole
+ * code uses one spelling.
  */
+
+/** The config type of a feature document (`<bundle>/features/<name>/<name>.feature.yml`). */
+export const FEATURE_TYPE = "feature";
+
+/**
+ * The key a document carries when it belongs to a feature: the hid of that feature. A document
+ * without it belongs to the core of its bundle.
+ */
+export const FEATURE_KEY = "feature";
+
+/** The type name in the hid of a feature: `Feature.<24 hex digits>`. */
+export const FEATURE_HID_PREFIX = "Feature";
 
 /** A unit another unit needs: the core of a bundle, or one feature of it. */
 export interface IRequirement {
@@ -19,7 +33,7 @@ export interface IRequirement {
 }
 
 export interface IFeature extends IValues {
-    type: "feature";
+    type: typeof FEATURE_TYPE;
     /** The hid of the bundle the feature belongs to. */
     bundle: string;
     name: string;
