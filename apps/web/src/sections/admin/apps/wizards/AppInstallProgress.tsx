@@ -1,23 +1,32 @@
 import type { IAppInstallRun, IAppInstallStep } from "herp-types";
-import { CircularProgress, LinearProgress } from "herp-ui";
+import { CircularProgress, Icon, LinearProgress, Stack, Text } from "herp-ui";
 import { useEffect, useRef } from "react";
-import { Box, List, ListItem, ListItemIcon, ListItemText, Stack, Typography } from "@mui/material";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ErrorIcon from "@mui/icons-material/Error";
-import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import { useSharedDocument } from "../../../../utils/useSharedDocument";
 import { useT } from "../../../../components/translation/Translation";
+import styles from "./AppInstallProgress.module.css";
+import u from "../../../../ui/layout/utils.module.css";
 
 /**
- * @file The live view of a running install or update: the steps with their state and time, and the
- * log below. The install wizard, the update wizards and the lifecycle card all show it.
+ * @file The live view of a run of an app: the steps with their state and time, and the log beside
+ * them. The install wizard, the update wizards, the wizard that switches on features and the
+ * uninstall of the lifecycle card all show it. Until the run is there it shows a spinner with a
+ * placeholder. A caller that says its run is over (`running` false) gets nothing instead of the
+ * spinner when no run of its own is there, because the request was refused before the run wrote
+ * anything.
  */
 
+/** The icon of a step that is not running: done, failed or still to come. */
+const STEP_ICONS: Record<Exclude<IAppInstallStep["status"], "running">, string> = {
+    done: "check_circle",
+    failed: "error",
+    pending: "radio_button_unchecked",
+};
+
 function StepIcon({ status }: { status: IAppInstallStep["status"] }) {
-    if (status === "running") return <CircularProgress size={18} />;
-    if (status === "done") return <CheckCircleIcon fontSize="small" color="success" />;
-    if (status === "failed") return <ErrorIcon fontSize="small" color="error" />;
-    return <RadioButtonUncheckedIcon fontSize="small" color="disabled" />;
+    if (status === "running") {
+        return <CircularProgress size={18} />;
+    }
+    return <Icon name={STEP_ICONS[status]} size="md" className={styles.stepIcon} data-status={status} />;
 }
 
 /** Seconds a step took, once it has both ends. */
@@ -27,12 +36,24 @@ function duration(step: IAppInstallStep): string | undefined {
 }
 
 /**
- * Live view of a running installation, fed by the `appInstall/<hid>` shared document.
+ * Live view of a run, fed by the `appInstall/<hid>` shared document.
  *
  * It only reads, the server is the only writer. The last run is kept per app. So opening this
- * after a failed installation still shows which operation stopped it and how much was applied.
+ * after a failed run still shows which operation stopped it and how much was applied.
  */
-export default function AppInstallProgress({ appId, enabled = true, since, placeholder }: { appId: string; enabled?: boolean; since?: number; placeholder?: string }) {
+export default function AppInstallProgress({ appId, enabled = true, since, placeholder, running = true }: {
+    appId: string;
+    enabled?: boolean;
+    /** Only a run that started at this time or later is shown. */
+    since?: number;
+    /** The text below the spinner while the run is not there yet, already translated. */
+    placeholder?: string;
+    /**
+     * Whether the caller's run is still on its way (the default). Once it is false and no run of its
+     * own is there, nothing is shown: a request refused before the run never writes one.
+     */
+    running?: boolean;
+}) {
     const t = useT();
     const { document } = useSharedDocument<IAppInstallRun>({
         namespace: `/appInstall/${appId}`,
@@ -53,10 +74,13 @@ export default function AppInstallProgress({ appId, enabled = true, since, place
     const stale = since !== undefined && (document?.startedAt ?? 0) < since;
 
     if (!document?.steps || stale) {
+        if (!running) {
+            return null;
+        }
         return (
-            <Stack alignItems="center" spacing={2} sx={{ py: 3 }}>
+            <Stack alignItems="center" spacing={2} className={u.py3}>
                 <CircularProgress />
-                <Typography>{placeholder ?? t("Installing…")}</Typography>
+                <Text>{placeholder ?? t("Installing…")}</Text>
             </Stack>
         );
     }
@@ -69,61 +93,54 @@ export default function AppInstallProgress({ appId, enabled = true, since, place
             {/* Steps and log side by side: the log is the detail of the step currently running, and
                 reading one while the other scrolls out of view defeats the purpose. Stacked below
                 each other only when there is no room. */}
-            <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 2, alignItems: "stretch" }}>
-                <List dense disablePadding sx={{ flex: "0 0 auto", minWidth: { md: 260 } }}>
-                    {steps.map((step) => (
-                        <ListItem key={step.key} sx={{ px: 0, py: 0.25 }}>
-                            <ListItemIcon sx={{ minWidth: 32 }}><StepIcon status={step.status} /></ListItemIcon>
-                            <ListItemText
-                                primary={t(step.label)}
-                                secondary={step.error ?? duration(step)}
-                                primaryTypographyProps={{ variant: "body2" }}
-                                secondaryTypographyProps={{ variant: "caption", color: step.error ? "error" : "text.secondary" }}
-                            />
-                        </ListItem>
-                    ))}
-                </List>
+            <div className={styles.columns}>
+                <ul className={styles.steps}>
+                    {steps.map((step) => {
+                        const detail = step.error ?? duration(step);
+                        return (
+                            <li key={step.key} className={styles.step}>
+                                <span className={styles.stepStatus}><StepIcon status={step.status} /></span>
+                                <span className={styles.stepText}>
+                                    <Text component="span" variant="body2">{t(step.label)}</Text>
+                                    {detail && <Text component="span" variant="caption" color={step.error ? "error" : "muted"}>{detail}</Text>}
+                                </span>
+                            </li>
+                        );
+                    })}
+                </ul>
 
                 {log && log.length > 0 && (
-                    <Box sx={{
-                        flex: 1,
-                        minWidth: 0,
-                        maxHeight: 260,
-                        overflowY: "auto",
-                        bgcolor: "action.hover",
-                        borderRadius: 1,
-                        p: 1,
-                    }}>
+                    <div className={styles.log}>
                         {log.map((entry, index) => (
-                            <Typography
+                            <Text
                                 key={index}
                                 variant="caption"
                                 component="div"
-                                color={entry.level === "error" ? "error" : "text.secondary"}
-                                sx={{ fontFamily: "monospace", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                                color={entry.level === "error" ? "error" : "muted"}
+                                className={styles.logLine}
                             >
                                 {entry.message}
-                            </Typography>
+                            </Text>
                         ))}
                         <div ref={logEndRef} />
-                    </Box>
+                    </div>
                 )}
-            </Box>
+            </div>
 
             {showProgress && (
-                <Box>
-                    <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
-                        <Typography variant="caption" color="text.secondary">{t("Applied configuration")}</Typography>
-                        <Typography variant="caption" color="text.secondary">
+                <Stack spacing={0.5}>
+                    <Stack direction="row" justifyContent="space-between">
+                        <Text variant="caption" color="muted">{t("Applied configuration")}</Text>
+                        <Text variant="caption" color="muted">
                             {operations.done + operations.failed} / {operations.total}
-                        </Typography>
-                    </Box>
+                        </Text>
+                    </Stack>
                     <LinearProgress
                         variant="determinate"
                         color={operations.failed > 0 ? "error" : "primary"}
                         value={Math.min(100, ((operations.done + operations.failed) / operations.total) * 100)}
                     />
-                </Box>
+                </Stack>
             )}
         </Stack>
     );

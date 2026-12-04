@@ -1,0 +1,47 @@
+/**
+ * @file Styles of the trees of the install review, the configuration and the migrations: a node
+ * that opens with a chevron that turns, the text of a node or row as a column, the children
+ * indented below their node, tight rows, and an unchanged object dimmed.
+ */
+
+.node {
+    gap: var(--herp-space-1);
+    margin: 0;
+    padding: var(--herp-space-0-5) 0;
+    border-radius: var(--herp-radius-sm);
+}
+
+.chevron {
+    transition: transform 180ms ease-out;
+}
+
+.chevron[data-open] {
+    transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chevron {
+        transition: none;
+    }
+}
+
+.text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.children {
+    padding-left: var(--herp-space-4);
+}
+
+.row {
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-0-5) 0;
+}
+
+/* An unchanged object is dimmed, not hidden. */
+.row[data-unchanged] {
+    opacity: 0.55;
+}

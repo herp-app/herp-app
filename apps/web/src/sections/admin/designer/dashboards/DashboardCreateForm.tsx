@@ -1,7 +1,7 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { Button } from "herp-ui";
 import type { ISchema, IValues } from "herp-types";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
@@ -14,13 +14,16 @@ import Config from "../../../../Config";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { getHid } from "../../../../utils/helper";
+import schemaWithoutFeature from "../../../../utils/schemaWithoutFeature";
 
 /**
  * @file Create form for a Dashboard; opens the dashboard designer after save.
  */
 
 /** Create form for a Dashboard. Loads the Dashboard schema from the API,
- *  hides fields that are auto-supplied (`_hid`, `type`, `layouts`), and
+ *  hides fields that are auto-supplied (`_hid`, `type`, `layouts`) and
+ *  `feature` (a delivery or the yml sets it, so the form shows no input for
+ *  it, and a designer save never sets or changes it), and
  *  POSTs to `/dashboards` on submit. After save, navigates to
  *  `dashboardDesigner` for the new dashboard. */
 export default function DashboardCreateForm() {
@@ -28,15 +31,19 @@ export default function DashboardCreateForm() {
     const { data: schemaLoaded } = useConfiguration<{ schema: ISchema }>("/dashboards/schema");
     const formRef = useRef<FormActionRef>(null);
     const { go } = useTabNavigate();
+    // A copy, built once per loaded schema: schemaWithoutFeature says why the Form needs one object.
+    const schema = useMemo(() => {
+        if (!schemaLoaded) return undefined;
+        const copy = schemaWithoutFeature(schemaLoaded.schema);
+        delete copy._hid;
+        delete copy.type;
+        delete copy.layouts;
+        return copy;
+    }, [schemaLoaded]);
 
-    if (!schemaLoaded) {
+    if (!schema) {
         return <LoadingConfiguration />;
     }
-
-    let schema = schemaLoaded.schema;
-    delete schema._hid;
-    delete schema.type;
-    delete schema.layouts;
 
     return <Section>
         <SectionHeader
@@ -54,7 +61,7 @@ export default function DashboardCreateForm() {
                 hid={"dashboardConfigurationCreate"}
                 key={"dashboardConfigurationCreate"}
                 name="dashboardConfigurationCreate"
-                schema={schemaLoaded.schema}
+                schema={schema}
                 onSubmit={async (values) => {
                     try {
                         const newDashboard = await Axios.post<IValues>(`${Config.backend_uri}/dashboards`, values);
