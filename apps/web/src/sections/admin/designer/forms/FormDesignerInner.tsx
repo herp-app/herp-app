@@ -25,7 +25,8 @@ import {
     placedFieldHid,
     placedEmbeddedHid,
     placementOverridesFromSlot,
-    type EmbeddedLayout,
+    placementSeedSlotKeys,
+        type EmbeddedLayout,
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
@@ -409,7 +410,9 @@ export function FormDesignerInner({
         const visibilityGroups = liveLayoutEntry?.visibilityGroups ?? mainConfig?.visibilityGroups;
         if (!slots) return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
 
-        for (const slot of slots) {
+        // A placement inside a placed card goes under the card's inner slot.
+        const seedKeys = placementSeedSlotKeys(slots);
+        for (const [index, slot] of slots.entries()) {
             // Normalize depth-1-populated `*Reference` values back to bare hid
             // strings so the placer carries the same wire shape FormSync emits.
             const normalized = normalizeSlotElementRefs(slot.element);
@@ -436,7 +439,7 @@ export function FormDesignerInner({
                 label: field?.label ?? embedded?.label,
                 ...placementOverridesFromSlot(slot),
             });
-            (assignments[slot.slotId] ??= []).push(id);
+            (assignments[seedKeys[index]] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
     }, [liveFormChange, mainConfig, fieldsByHid, embeddedByHid]);

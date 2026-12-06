@@ -21,7 +21,9 @@ import {
  * @file Specs of the element placer inside the layout designer provider: placing elements into
  * slots, and keeping placements in their slots when the layout changes (slot renames, inserted
  * slots, slots inside a page area moved within the root), plus the session-only page-area
- * preview flag surviving the central undo.
+ * preview flag surviving the central undo. A placed card keeps its content under its inner slot
+ * (`<card id>/content`) through layout changes, a deleted card leaves its content in its place, and
+ * a card never goes into a card.
  */
 
 const ROOT_ONE_SLOT: ILayoutRegion = {
@@ -215,5 +217,60 @@ describe('ElementPlacer', () => {
 
         expect(getLayoutState().root.elements).toHaveLength(2);
         expect(getLayoutState().pageAreaPreview).toBe(true);
+    });
+});
+
+describe('ElementPlacer: placed cards', () => {
+    const CARD = 'Item.6526b7e0f1c2a3b4c5d6e7d1';
+    const INNER = `${CARD}/content`;
+    const card = (id: string, itemHid: string) => ({ id, itemHid, element: { fieldset: { label: 'Card', variant: 'card' } } });
+
+    function withCard(root: ILayoutRegion = ROOT_THREE_SLOTS) {
+        const api = setup(root);
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'x', label: 'X' } });
+        api.placerDispatch({ type: 'PLACED_SET', element: card('card', CARD) });
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'y', label: 'Y' } });
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'e1', label: 'E1' } });
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'e2', label: 'E2' } });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'a', elementId: 'x' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'a', elementId: 'card' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'a', elementId: 'y' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: INNER, elementId: 'e1' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: INNER, elementId: 'e2' });
+        return api;
+    }
+
+    it('keeps the content of a card when the layout changes', () => {
+        const { layoutDispatch, getState } = withCard();
+        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_THREE_RENAMED_FIRST });
+        const s = getState();
+        expect(s.slotAssignments[INNER]).toEqual(['e1', 'e2']);
+        expect(s.slotAssignments['renamed-a']).toEqual(['x', 'card', 'y']);
+    });
+
+    it('leaves the content of a deleted card in its place', () => {
+        const { placerDispatch, getState } = withCard();
+        placerDispatch({ type: 'PLACED_DELETE', id: 'card' });
+        const s = getState();
+        expect(s.slotAssignments.a).toEqual(['x', 'e1', 'e2', 'y']);
+        expect(s.slotAssignments[INNER]).toBeUndefined();
+        expect(s.elements.map((e) => e.id)).toEqual(['x', 'y', 'e1', 'e2']);
+    });
+
+    it('does not put a card into a card', () => {
+        const { placerDispatch, getState } = withCard();
+        placerDispatch({ type: 'PLACED_SET', element: card('card2', 'Item.6526b7e0f1c2a3b4c5d6e7d2') });
+        placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'b', elementId: 'card2' });
+        placerDispatch({ type: 'SLOT_ASSIGN', slotId: INNER, elementId: 'card2' });
+        placerDispatch({ type: 'SLOT_MOVE', elementId: 'card2', fromSlotId: 'b', toSlotId: INNER });
+        const s = getState();
+        expect(s.slotAssignments.b).toEqual(['card2']);
+        expect(s.slotAssignments[INNER]).toEqual(['e1', 'e2']);
+    });
+
+    it('does not put a card into its own content', () => {
+        const { placerDispatch, getState } = withCard();
+        placerDispatch({ type: 'SLOT_MOVE', elementId: 'card', fromSlotId: 'a', toSlotId: INNER });
+        expect(getState().slotAssignments.a).toEqual(['x', 'card', 'y']);
     });
 });

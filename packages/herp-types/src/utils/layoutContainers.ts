@@ -34,6 +34,13 @@ export function containerSlotKey(placementId: string, slot: string): string {
     return `${placementId}/${slot}`;
 }
 
+/** The container and inner slot a key of {@link containerSlotKey} names; undefined for any other
+ *  key (a slot id of the layout). */
+export function parseContainerSlotKey(key: string): { placement: string; slot: string } | undefined {
+    const match = /^(Item\.[0-9a-f]{24})\/(.+)$/.exec(key);
+    return match ? { placement: match[1], slot: match[2] } : undefined;
+}
+
 /** A placement that breaks the container rule: its index in the list, its id and why. */
 export type ContainerPlacementViolation = {
     index: number;

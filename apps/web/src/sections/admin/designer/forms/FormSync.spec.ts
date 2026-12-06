@@ -146,6 +146,7 @@ describe('placement wire builders', () => {
             displayWidget: 'FieldWidget.read',
             labelPlacement: 'left',
             condition: null,
+            parent: null,
         });
         expect(second).toEqual({
             slotId: 'main',
@@ -154,6 +155,7 @@ describe('placement wire builders', () => {
             displayWidget: null,
             labelPlacement: null,
             condition: null,
+            parent: null,
         });
     });
 

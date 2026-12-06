@@ -5,6 +5,7 @@ import {
     containerSlotKey,
     containerSlotsOf,
     isContainerElement,
+    parseContainerSlotKey,
     resolvePlacementSlots,
 } from "./layoutContainers.js";
 import { slotElementVariantKey } from "../ILayout.js";
@@ -47,6 +48,13 @@ describe("container registry", () => {
 
     it("names the inner slot of a container by the container's id and the slot", () => {
         assert.equal(containerSlotKey(CARD, "content"), `${CARD}/content`);
+    });
+
+    it("reads the container and the inner slot back from such a key", () => {
+        assert.deepEqual(parseContainerSlotKey(`${CARD}/content`), { placement: CARD, slot: "content" });
+        assert.equal(parseContainerSlotKey("main"), undefined);
+        assert.equal(parseContainerSlotKey("header-chips"), undefined);
+        assert.equal(parseContainerSlotKey(`${CARD}/`), undefined);
     });
 });
 

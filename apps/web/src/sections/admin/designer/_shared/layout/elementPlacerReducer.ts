@@ -1,10 +1,12 @@
 import type { ILayoutRegion } from 'herp-types';
+import { parseContainerSlotKey } from 'herp-types/utils';
 
 /**
  * @file Slot walkers of the element placer: the slot ids of a layout tree, slot renames between two
  * trees, and the slot assignments re-mapped onto a changed tree, so placements stay in their slots
  * when the layout changes (renames, removals). Every region-bearing element (region, tabs,
- * collapse, fieldset, wrapper, fixToTop, pageArea) is walked.
+ * collapse, fieldset, wrapper, fixToTop, pageArea) is walked. The inner slots of placed cards are
+ * kept through a re-map.
  */
 
 // ── Layout slot extraction ───────────────────────────────────────────
@@ -117,7 +119,7 @@ export function computeSlotRenames(
  * Re-map slot assignments when layout changes. With an explicit `renames` map
  * (typically produced by `computeSlotRenames`), renamed slot IDs are
  * migrated to their new ID. Slots truly removed from the layout fall back to
- * the last remaining slot.
+ * the last remaining slot. The inner slots of placed cards (`<card id>/content`) stay as they are.
  */
 export function remapSlotAssignments(
     oldAssignments: Record<string, string[]>,
@@ -131,6 +133,11 @@ export function remapSlotAssignments(
     const result: Record<string, string[]> = {};
 
     for (const [oldSlotId, elementIds] of Object.entries(oldAssignments)) {
+        // The inner slot of a placed card is no slot of the layout: it goes with its card.
+        if (parseContainerSlotKey(oldSlotId)) {
+            result[oldSlotId] = [...(result[oldSlotId] ?? []), ...elementIds];
+            continue;
+        }
         const targetId = renames[oldSlotId] ?? oldSlotId;
         if (newSlotIds.includes(targetId)) {
             result[targetId] = [...(result[targetId] ?? []), ...elementIds];

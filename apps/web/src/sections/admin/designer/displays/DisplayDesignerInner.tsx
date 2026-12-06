@@ -18,7 +18,8 @@ import {
     fieldPlacementElement,
     placedFieldHid,
     placementOverridesFromSlot,
-    type PlacedField,
+    placementSeedSlotKeys,
+        type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
@@ -300,7 +301,9 @@ export function DisplayDesignerInner({
         const visibilityGroups = liveLayoutEntry?.visibilityGroups ?? mainConfig?.visibilityGroups;
         if (!slots) return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
 
-        for (const slot of slots) {
+        // A placement inside a placed card goes under the card's inner slot.
+        const seedKeys = placementSeedSlotKeys(slots);
+        for (const [index, slot] of slots.entries()) {
             const normalized = normalizeSlotElementRefs(slot.element);
             const kind = getSlotElementKind(normalized);
             if (!kind) continue;
@@ -317,7 +320,7 @@ export function DisplayDesignerInner({
                 label: field?.label,
                 ...placementOverridesFromSlot(slot),
             });
-            (assignments[slot.slotId] ??= []).push(id);
+            (assignments[seedKeys[index]] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
     }, [liveDisplayChange, mainConfig, fieldsByHid]);
