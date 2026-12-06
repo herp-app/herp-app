@@ -12,7 +12,10 @@ import { showEmptyFieldsAtom } from '../../app/AppContext';
  * document or bare hid string is handed down as is) and the hiding of empty fields
  * (only on a display host asking for it with the viewer's show-empty switch off, whatever widget
  * renders the field; a slot emptied that way keeps its box but hides it, a slot emptied otherwise shows it, a
- * code override fills it again; fieldsets count "+N empty").
+ * code override fills it again; fieldsets count "+N empty") and the container placements (a card placed
+ * in a slot shows the placements naming it as their parent; a placement whose parent breaks the rule
+ * stays in its own slot; a card hidden by a visibility group hides its content; a card counts the
+ * empty fields hidden inside it).
  */
 
 // Translated as is (replacements applied): the real hook reports every unknown string to the backend.
@@ -233,6 +236,81 @@ describe('Layout: hiding empty fields', () => {
             fieldset: { id: 'facts', props: { label: 'Facts', collapsible: false, region: { id: 'facts-region', layout: 'stack', elements: [{ slot: { id: 'main' } }, { slot: { id: 'other' } }] } } },
         } as ILayoutElement;
         renderHiding({ configuration: layout({}, [fieldset]) });
+        expect((await screen.findByTestId('empty-fields-count')).textContent).toBe('+1 empty');
+    });
+});
+
+describe('Layout: container placements', () => {
+    const NAME_HID = 'Field__string.6a1f00000000000000000040';
+    const CITY_HID = 'Field__string.6a1f00000000000000000041';
+    const CARD = 'Item.6a1f00000000000000000042';
+    function Probe({ id }: { id: string; widget?: HerpId | IFieldWidget | null }) {
+        return <span data-testid={id}>{id}</span>;
+    }
+    const hostElements = (cityEmpty = false): ILayoutHostElement[] => [
+        { hid: NAME_HID, key: 'name', component: <Probe id="name" /> },
+        { hid: CITY_HID, key: 'city', empty: cityEmpty, component: <Probe id="city" /> },
+    ];
+
+    /** Slot `main` holds the card and the name field, the city field names the card as its parent. */
+    function layout(city: Partial<ILayoutSlotMapping> = {}, extra: Partial<ILayoutConfiguration> = {}): LayoutField {
+        return [{
+            layout: {
+                _hid: 'Layout.6a1f00000000000000000043', type: 'layout', bundle: '', name: 'l', label: 'l',
+                root: { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] },
+            },
+            slots: [
+                { _hid: CARD, slotId: 'main', element: { fieldset: { label: 'Address', variant: 'card', collapsible: false } } },
+                { _hid: 'Item.6a1f00000000000000000044', slotId: 'main', element: { field: { fieldReference: NAME_HID } } },
+                { _hid: 'Item.6a1f00000000000000000045', slotId: 'main', element: { field: { fieldReference: CITY_HID } }, parent: { placement: CARD, slot: 'content' }, ...city },
+            ],
+            ...extra,
+        } as unknown as ILayoutConfiguration];
+    }
+
+    function renderContainers(configuration: LayoutField, options: { cityEmpty?: boolean; host?: LayoutHostKind; hideEmpty?: boolean } = {}) {
+        const store = createStore();
+        store.set(showEmptyFieldsAtom, false);
+        return render(
+            <Provider store={store}>
+                <Layout configuration={configuration} elements={hostElements(options.cityEmpty)} host={options.host ?? 'display'} hideEmpty={options.hideEmpty} />
+            </Provider>,
+        );
+    }
+
+    /** The card's section element (the SectionCard root around its title). */
+    const cardOf = (title: string) => screen.getByText(title).closest('section') as HTMLElement;
+
+    it('shows a placement inside the card that it names as its parent', () => {
+        renderContainers(layout());
+        const card = cardOf('Address');
+        expect(card.contains(screen.getByTestId('city'))).toBe(true);
+        expect(card.contains(screen.getByTestId('name'))).toBe(false);
+    });
+
+    it('keeps a placement whose parent is missing in its own slot', () => {
+        renderContainers(layout({ parent: { placement: 'Item.6a1f000000000000000000ff', slot: 'content' } }));
+        expect(screen.getByTestId('city')).toBeTruthy();
+        expect(cardOf('Address').contains(screen.getByTestId('city'))).toBe(false);
+    });
+
+    it('keeps a placement that names an unknown inner slot in its own slot', () => {
+        renderContainers(layout({ parent: { placement: CARD, slot: 'left' } }));
+        expect(cardOf('Address').contains(screen.getByTestId('city'))).toBe(false);
+    });
+
+    it('hides the card with its content when a visibility group hides the card', () => {
+        renderContainers(layout({}, {
+            visibilityGroups: [{ name: 'never', filter: JSON.stringify({ fields: { ctx_never: { $eq: 'yes' } } }), members: [CARD] }],
+        }));
+        expect(screen.queryByText('Address')).toBeNull();
+        expect(screen.queryByTestId('city')).toBeNull();
+        expect(screen.getByTestId('name')).toBeTruthy();
+    });
+
+    it('counts the empty fields hidden inside the card', async () => {
+        renderContainers(layout(), { cityEmpty: true, hideEmpty: true });
+        expect(screen.queryByTestId('city')).toBeNull();
         expect((await screen.findByTestId('empty-fields-count')).textContent).toBe('+1 empty');
     });
 });
