@@ -14,7 +14,7 @@ import { SYSTEM_PAGE_LAYOUTS } from "./systemPageLayouts.js";
  * @file System configurations of the layout module: the shared `layouts` field of forms and
  * displays (layout reference plus slot mappings with a stable id, element, widget, read widget, label
  * placement, visibility conditions and the container a placement sits in, plus visibility groups) and the built-in layouts: the page types
- * of systemPageLayouts.ts (simple record page, card, row, embedded record; handover 10.3) and the older
+ * of systemPageLayouts.ts (simple record page, card, row, embedded record, detail page) and the older
  * one/two/three columns and sidebar right/left, each of those with the default sidebar rail (activity
  * section) switched on; apps and configurations still use them.
  */

@@ -2,8 +2,8 @@ import { SIDEBAR_RAIL_TIMELINE_SLOT } from "herp-types";
 import type { ILayout } from "./Layout.js";
 
 /**
- * @file The built-in page types (handover 10.3, designer 2026-11-25): layouts of typical herp pages
- * that configurations use instead of building their own frame, so every installation looks alike.
+ * @file The built-in page types: layouts of typical herp pages that configurations use instead of
+ * building their own frame, so every installation looks alike.
  * Structure only, no domain: the area names (slots) are what a form, display or dashboard places
  * into.
  * - `record_simple`: a simple record page — the chips under the title (`header-chips`), one
@@ -17,8 +17,12 @@ import type { ILayout } from "./Layout.js";
  *   `meta` as lines, optional `details` below.
  * - `record_embedded`: a record inside another page or a dialog (a reference display, a modal):
  *   its name or number as a line (`title`), a key-facts strip (`facts`) and the fields below (`main`).
- * Only the record page has a sidebar rail; the others always sit inside another page or a dialog,
- * where no rail is offered.
+ * - `record_detail`: a record's detail page: media and chips in the page header (`header-media`,
+ *   `header-chips`), a key-facts strip (`facts`), then a wide column (`main`) and a narrow one (`side`)
+ *   for the cards the page places itself (container placements, each card holding its fields), and
+ *   the sidebar rail like the simple page.
+ * Only the two record pages have a sidebar rail; the others always sit inside another page or a
+ * dialog, where no rail is offered.
  */
 
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -153,6 +157,87 @@ export const SYSTEM_PAGE_LAYOUTS: ReadonlyArray<ILayout> = [
                     },
                 },
                 { slot: { id: "main" } },
+            ],
+        },
+    } as ILayout,
+    {
+        _hid: "Layout.6b15d7c1acea57090e1684e0",
+        type: "layout",
+        bundle: SYSTEM_BUNDLE,
+        name: "record_detail",
+        label: "Detail page",
+        description: "A record's detail page: header media and chips, a key-facts strip, cards in a wide and a narrow column, the workflow actions and the activity in the sidebar rail",
+        template: true,
+        root: {
+            id: "root",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                {
+                    pageArea: {
+                        id: "header-media",
+                        props: {
+                            area: "headerMedia",
+                            region: {
+                                id: "region-header-media",
+                                layout: "stack",
+                                elements: [
+                                    { slot: { id: "header-media" } },
+                                ],
+                            },
+                        },
+                    },
+                },
+                {
+                    pageArea: {
+                        id: "header-meta",
+                        props: {
+                            area: "headerMeta",
+                            region: {
+                                id: "region-header-meta",
+                                layout: "stack",
+                                gap: "xs",
+                                elements: [
+                                    { slot: { id: "header-chips", layout: "inline" } },
+                                ],
+                            },
+                        },
+                    },
+                },
+                {
+                    wrapper: {
+                        id: "key-facts",
+                        props: {
+                            variant: "strip",
+                            region: {
+                                id: "region-facts",
+                                layout: "stack",
+                                elements: [
+                                    { slot: { id: "facts", layout: "grid", gap: "none", minColumnWidth: 160 } },
+                                ],
+                            },
+                        },
+                    },
+                },
+                {
+                    region: {
+                        id: "region-columns",
+                        layout: "grid",
+                        columns: [{ span: 8 }, { span: 4 }],
+                        gap: "sm",
+                        elements: [
+                            { slot: { id: "main", gap: "sm" } },
+                            { slot: { id: "side", gap: "sm" } },
+                        ],
+                    },
+                },
+            ],
+        },
+        sidebarRail: {
+            enabled: true,
+            sections: [
+                { id: SIDEBAR_RAIL_ACTIONS_SLOT, label: "Actions", icon: "bolt" },
+                { id: SIDEBAR_RAIL_TIMELINE_SLOT, label: "Activity", icon: "history" },
             ],
         },
     } as ILayout,
