@@ -13,7 +13,7 @@ import { SYSTEM_PAGE_LAYOUTS } from "./systemPageLayouts.js";
 /**
  * @file System configurations of the layout module: the shared `layouts` field of forms and
  * displays (layout reference plus slot mappings with a stable id, element, widget, read widget, label
- * placement and visibility conditions, plus visibility groups) and the built-in layouts: the page types
+ * placement, visibility conditions and the container a placement sits in, plus visibility groups) and the built-in layouts: the page types
  * of systemPageLayouts.ts (simple record page, card, row, embedded record; handover 10.3) and the older
  * one/two/three columns and sidebar right/left, each of those with the default sidebar rail (activity
  * section) switched on; apps and configurations still use them.
@@ -96,13 +96,16 @@ export default function layoutSystemConfiguration () {
                                         type: "FieldWidget"
                                     }
                                 },
-                                // Read widget, label placement and visibility condition of the placement.
+                                // Read widget, label placement, visibility condition and container of the placement.
                                 ...buildSlotOverrideFields({
                                     displayWidget: "Field__reference.6ae7470d707d19213d88095c",
                                     labelPlacement: "Field__enumeration.6ae7470d8520a27cee1f86e0",
                                     condition: "Field__document.70c0000000000000000000c1",
                                     conditionFilter: "Field__string.70c0000000000000000000c2",
                                     conditionSource: "Field__enumeration.70c0000000000000000000c3",
+                                    parent: "Field__document.6b14b3396ebeee0c3e4e3f76",
+                                    parentPlacement: "Field__string.6b148787d9ef42a1b6c64cb4",
+                                    parentSlot: "Field__string.6b14d627a10ef8c679e3cb10",
                                 }),
                             }
                         } as IFieldDocument,

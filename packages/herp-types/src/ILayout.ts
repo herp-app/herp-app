@@ -6,7 +6,8 @@ import type { IFieldWidget, LabelPlacement, WidgetLabelPlacement } from "./IFiel
  * tabs, wrappers, fixToTop and root-only page areas) plus its optional sidebar rail (`sidebarRail`:
  * sections beside the page, each a slot). The place that uses a layout maps its slots to fields or
  * standalone elements, and adds visibility rules. A tab of a tabs element can carry an icon. A tabs
- * element made in code can mount only its open tab.
+ * element made in code can mount only its open tab. A placement can be a container (a card placed in a
+ * slot): the placements inside it name it as their `parent` (see `utils/layoutContainers`).
  */
 
 // ── Conditional visibility ────────────────────────────────────────────
@@ -413,6 +414,24 @@ export interface IElementWorkflowActionsVariant {
     exclude?: string[];
 }
 
+/**
+ * A card placed in a slot: a container placement. Its settings are those of the layout's fieldset
+ * element; its content are the placements that name it as their `parent` (inner slot `content`).
+ */
+export interface IElementFieldsetVariant {
+    label: string;
+    /** Static icon (name) shown before the label. */
+    icon?: string;
+    /** Static description shown under the label (translated by the renderer). */
+    description?: string;
+    /** Visual wrapper. Default: "section". */
+    variant?: FieldsetVariant;
+    /** Show an expand/collapse toggle. Default: true. */
+    collapsible?: boolean;
+    /** Initial open state when collapsible. Default: true. */
+    defaultOpen?: boolean;
+}
+
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
@@ -425,6 +444,8 @@ export interface ILayoutSlotElement {
     versions?: IElementVersionsVariant;
     usages?: IElementUsagesVariant;
     workflowActions?: IElementWorkflowActionsVariant;
+    /** A container: the placements naming it as `parent` render inside it. */
+    fieldset?: IElementFieldsetVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -453,6 +474,12 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
  * key would let a moved or reordered placement inherit the widget of whatever sat at its index
  * before. `null` resets.
  */
+/** The container a placement sits in: the container placement's `_hid` and one of its inner slots. */
+export interface ILayoutPlacementParent {
+    placement: string;
+    slot: string;
+}
+
 export interface ILayoutSlotMapping {
     /**
      * Stable id of the placement (`Item.<24 hex>`). The API gives one to a placement saved without
@@ -478,6 +505,9 @@ export interface ILayoutSlotMapping {
      *  placements sharing a `slotId` can be gated individually. For shared /
      *  structural visibility use {@link ILayoutConfiguration.visibilityGroups}. */
     condition?: ILayoutCondition | null;
+    /** The container placement this placement sits in (`utils/layoutContainers`). The placement
+     *  then renders in the container's inner slot; `slotId` keeps the container's outer slot. */
+    parent?: ILayoutPlacementParent | null;
 }
 
 /** Inspect a slot-mapping element value and return its variant key. Returns
@@ -497,6 +527,7 @@ export function slotElementVariantKey(
     if (element.versions) return "versions";
     if (element.usages) return "usages";
     if (element.workflowActions) return "workflowActions";
+    if (element.fieldset) return "fieldset";
     return undefined;
 }
 
