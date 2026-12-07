@@ -1,0 +1,16 @@
+/**
+ * @file Styles of the single-field preview (herp-ui, handover 10.10): the empty slot that keeps its
+ * height between unmount and remount, and the dashed fallback box when a preview cannot render.
+ */
+
+.slotPlaceholder {
+    min-height: 50px;
+}
+
+.fallback {
+    padding: var(--herp-space-2);
+    border: 1px dashed var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+    text-align: center;
+}
