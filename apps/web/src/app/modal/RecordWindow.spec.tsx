@@ -7,13 +7,15 @@ import Section from "../../ui/section/Section";
 import { Modal } from "./Modal";
 import ModalRoot from "./ModalRoot";
 import { RecordWindow, useRecordDockOpen } from "./RecordWindow";
+import { clampRecordColumnWidth, RECORD_COLUMN_DEFAULT_WIDTH, RECORD_COLUMN_MIN_WIDTH } from "./RecordDockColumn";
 
 /**
  * @file Spec of the record column (designer 2026-12-04, version E): a record window opened from a
  * page in a tab docks as a column beside the page, the page stays usable; a deeper record stacks in
  * the same column (path, back arrow); closing runs each window's guard; outside a page, or from a
  * centred window, the record window stays a centred window. The page's sidebar learns that a column
- * is open.
+ * is open. The column has a width of its own, which the person can change with its handle and which
+ * the next column keeps.
  */
 
 vi.mock("../../components/translation/Translation", () => ({
@@ -89,6 +91,29 @@ describe("RecordWindow on a page in a tab", () => {
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Close" })); });
         expect(dock()).toBeNull();
         expect(screen.getByTestId("dock-state").textContent).toBe("closed");
+    });
+});
+
+describe("the record column's width", () => {
+    it("starts at its own width; the handle on its left edge widens it, and the next column keeps it", async () => {
+        renderWithStore(page(<Opener label="Customer" />));
+        fireEvent.click(screen.getByText("open Customer"));
+        expect((dock() as HTMLElement).style.width).toBe(`${RECORD_COLUMN_DEFAULT_WIDTH}px`);
+        const handle = screen.getByRole("separator", { name: "Resize column" });
+        fireEvent.keyDown(handle, { key: "ArrowLeft" });
+        const widened = RECORD_COLUMN_DEFAULT_WIDTH + 16;
+        expect((dock() as HTMLElement).style.width).toBe(`${widened}px`);
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Close" })); });
+        fireEvent.click(screen.getByText("open Customer"));
+        expect((dock() as HTMLElement).style.width).toBe(`${widened}px`);
+    });
+
+    it("never gets narrower than its minimum, and always leaves the page its room", () => {
+        expect(clampRecordColumnWidth(100, undefined)).toBe(RECORD_COLUMN_MIN_WIDTH);
+        expect(clampRecordColumnWidth(2000, 1400)).toBe(1400 - 480);
+        expect(clampRecordColumnWidth(500, 1400)).toBe(500);
+        // A row too narrow for both keeps the minimum (the column covers the page there anyway).
+        expect(clampRecordColumnWidth(500, 700)).toBe(RECORD_COLUMN_MIN_WIDTH);
     });
 });
 

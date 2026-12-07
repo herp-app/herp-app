@@ -9,8 +9,8 @@ import styles from "./Section.module.css";
  * the scrolling content below. A page host hands in the place of its layout's sidebar rail (`rail`),
  * which then sits right of the whole page, beside the page header, over the full height of the tab.
  * A page in a tab (one with a rail place) also has a record column: a record window opened from the
- * page (`RecordWindow`) docks between the page and the rail, half and half with the page; in a tab
- * narrower than `OVERLAY_BELOW` it covers the page instead.
+ * page (`RecordWindow`) docks between the page and the rail, at its own width; in a tab narrower than
+ * `OVERLAY_BELOW` it covers the page instead.
  */
 
 /** Below this tab width page and record column do not fit side by side: the column covers the page. */
@@ -39,7 +39,7 @@ function SectionWithRail ({ children, rail }: { children: React.ReactNode; rail:
     return (
         <div ref={setRow} className={styles.withRail}>
             <div className={styles.page}>{children}</div>
-            <RecordDockColumn overlay={overlay ? "page" : false} />
+            <RecordDockColumn overlay={overlay ? "page" : false} rowWidth={width} />
             {rail}
         </div>
     );

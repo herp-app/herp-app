@@ -1,14 +1,15 @@
 /**
- * @file Styles of a page's record column: beside the page it shares the row with it half and half
- * (both shrink to nothing below their content), set off by a divider; in a narrow tab it covers the
- * page (positioned over the page row of the frame), in the phone app the whole screen, inside the
- * safe area. The header is one 48px line on paper, the path cut with an ellipsis; each record's slot
+ * @file Styles of a page's record column: beside the page it has its own width (set inline, the page
+ * takes the rest), set off by a divider, its resize handle over the left edge; in a narrow tab it
+ * covers the page (positioned over the page row of the frame), in the phone app the whole screen,
+ * inside the safe area. The header is one 48px line on paper, the path cut with an ellipsis; each record's slot
  * scrolls on its own.
  */
 
 .root {
+    position: relative;
     display: flex;
-    flex: 1 1 0;
+    flex: none;
     flex-direction: column;
     min-width: 0;
     height: 100%;
