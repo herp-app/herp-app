@@ -2,7 +2,6 @@ import type { IEntity, IFieldsInputWidgetProps, IListResponse, ISchema, IValues 
 import { Text } from "herp-ui";
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Box } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -15,6 +14,7 @@ import {
     referencesToEntityHids,
     sameReferences,
 } from './referenceTargets';
+import styles from './ReferenceTargetsChooser.module.css';
 
 /**
  * @file Form-widget override for the `references` setting of a `referenceMultiple` field: which
@@ -28,7 +28,8 @@ import {
  * entity" — the helper text says so.
  *
  * Entries no known entity stands for are kept and listed below the picker, so editable data
- * never disappears through the editor. The bundle names come from the bundle directory.
+ * never disappears through the editor. The bundle names come from the bundle directory. Its
+ * column is a CSS module class (herp-ui, handover 10.10).
  */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -111,7 +112,7 @@ function ReferenceTargetsChooser(props: IFieldsInputWidgetProps<unknown>) {
     }
 
     return (
-        <Box sx={{ my: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div className={styles.chooser}>
             <Form
                 hid="referenceTargetsChooser"
                 name="referenceTargetsChooser"
@@ -129,7 +130,7 @@ function ReferenceTargetsChooser(props: IFieldsInputWidgetProps<unknown>) {
                     </T>
                 </Text>
             )}
-        </Box>
+        </div>
     );
 }
 

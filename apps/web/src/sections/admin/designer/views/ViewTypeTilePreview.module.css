@@ -1,0 +1,14 @@
+/**
+ * @file Styles of a view type tile's schematic (herp-ui, handover 10.10): a 16:10 frame on the paper
+ * colour with 4px corners that the SVG fills.
+ */
+
+.tile {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}

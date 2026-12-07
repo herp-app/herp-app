@@ -1,6 +1,5 @@
 import type { IDisplay, IEntity, IField, IForm, IMenu, IView, ViewTypeKey } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import T from '../../../../components/translation/Translation';
 import View from '../../../../components/views/View';
@@ -10,6 +9,7 @@ import useBundleDirectory from '../../../../utils/useBundleDirectory';
 import { contentPathOf } from '../../../../utils/bundleDirectory';
 import { getHid } from '../../../../utils/helper';
 import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionActions';
+import styles from './ViewPreview.module.css';
 import {
     designerViewTypeKeyOf,
     viewTypePreviewSwaps,
@@ -242,26 +242,26 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
 
     if (!designerViewTypeKeyOf(view)) {
         return (
-            <Box sx={{ p: 4 }}>
+            <div className={styles.note}>
                 <Text variant="body2" color="muted">
                     <T>Pick a view type to start designing.</T>
                 </Text>
-            </Box>
+            </div>
         );
     }
     if (!view.entity) {
         return (
-            <Box sx={{ p: 4 }}>
+            <div className={styles.note}>
                 <Text variant="body2" color="muted">
                     <T>This view has no entity bound to it.</T>
                 </Text>
-            </Box>
+            </div>
         );
     }
     // Mount the provider only once the path is final, so the list loads once under the bundle name.
     if (!requestPath) return null;
     return (
-        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div className={styles.preview}>
             {listedDisplayHids.map((hid) => (
                 <PreviewDisplayLoader key={hid} hid={hid} onLoaded={handleDisplayLoaded} />
             ))}
@@ -271,7 +271,7 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
             {formHids.map((hid) => (
                 <PreviewFormLoader key={hid} hid={hid} onLoaded={handleFormLoaded} />
             ))}
-            <ScopedSectionActions anchorSx={{ px: 1 }}>
+            <ScopedSectionActions anchorClassName={styles.actions}>
                 <ViewProvider
                     configuration={populatedView}
                     requestPath={requestPath}
@@ -290,7 +290,7 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
                     <View view={populatedView} readOnly />
                 </ViewProvider>
             </ScopedSectionActions>
-        </Box>
+        </div>
     );
 }
 

@@ -1,0 +1,16 @@
+/**
+ * @file Styles of the local action row above an embedded view: right-aligned, wrapping, 40px high;
+ * with no action portalled into it the row takes no room.
+ */
+
+.anchor {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--herp-space-1);
+    min-height: 40px;
+}
+
+.anchor:empty {
+    min-height: 0;
+}
