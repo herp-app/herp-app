@@ -1,8 +1,8 @@
-import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
+import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, ILayoutTabsData, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { FieldRowList } from 'herp-ui';
-import { containerSlotKey, containerSlotsOf, layoutChildRegions, resolvePlacementSlots } from 'herp-types/utils';
+import { containerSlotKey, containerSlotsOf, isContainerKind, layoutChildRegions, resolvePlacementSlots } from 'herp-types/utils';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
 import LayoutText from './LayoutText';
@@ -15,6 +15,7 @@ import LayoutVersions from '../versions/LayoutVersions';
 import LayoutUsages from '../usages/LayoutUsages';
 import LayoutWorkflowActions from '../workflowActions/LayoutWorkflowActions';
 import LayoutFieldset from './LayoutFieldset';
+import LayoutTabs from './LayoutTabs';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -51,10 +52,11 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * root region, or the plain fields without a layout) as the rail's first section. The placement
  * conditions of the slots inside a page area are evaluated with that page area's placement as the
  * `ctx_pageArea` pseudo field (`placed` / `inline`), like the structural nodes of its region; every
- * other placement without it. A container placement (a placed card, `fieldset`) renders the placements
- * that name it as their `parent` in its inner slots (`herp-types` `utils/layoutContainers`); a placement
- * whose parent breaks the rule renders in its own slot. A card is gated like a layout node by its
- * placement id, so a visibility group hides it with its content.
+ * other placement without it. A container placement (a placed card `fieldset`, placed `tabs`)
+ * renders the placements that name it as their `parent` in its inner slots (`herp-types`
+ * `utils/layoutContainers`); a placement whose parent breaks the rule renders in its own slot. A container is gated like a layout node by
+ * its placement id, so a visibility group hides it with its content. Placed tabs with a label sit in
+ * the frame of a placed card.
  */
 
 /** A pre-rendered field component the host (`FieldsLayer`,
@@ -220,6 +222,30 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         };
         return <LayoutFieldset data={{ id, props: { ...fieldset, region } }} slotMap={slotMap} />;
     },
+    tabs: ({ slot, slotMap }) => {
+        const tabs = slot.element.tabs;
+        if (!tabs) return undefined;
+        // One tab per inner slot; without an id nothing can name the tabs as their parent, so the
+        // tabs stay empty. With a label the tabs sit in the frame of a placed card.
+        const id = slot._hid ?? '';
+        const { tabs: list, defaultTab, label, ...frame } = tabs;
+        const data: ILayoutTabsData = {
+            id: `${id}/tabs`,
+            props: {
+                defaultTab,
+                tabs: containerSlotsOf(slot.element).map((inner) => {
+                    const tab = list.find((t) => t.id === inner)!;
+                    return {
+                        id: inner, label: tab.label, icon: tab.icon,
+                        region: { id: `${id}/${inner}/region`, layout: 'stack', elements: id ? [{ slot: { id: containerSlotKey(id, inner) } }] : [] },
+                    };
+                }),
+            },
+        };
+        if (!label) return <LayoutTabs data={data} slotMap={slotMap} />;
+        const region: ILayoutRegion = { id: `${id}/region`, layout: 'stack', elements: [{ tabs: data }] };
+        return <LayoutFieldset data={{ id, props: { ...frame, label, region } }} slotMap={slotMap} />;
+    },
 };
 
 /** How the dispatcher treats empty fields: `hiding` drops them. */
@@ -235,7 +261,7 @@ type EmptyFieldHiding = {
 };
 
 /** The placements whose content is fields of the host: no presentation boundary around them. */
-const HOLDS_FIELDS: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['field', 'fieldset']);
+const HOLDS_FIELDS: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['field', 'fieldset', 'tabs']);
 
 /** The non-field placements that can tell whether they have anything to show. */
 const REPORTS_EMPTY: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['view', 'workflowActions']);
@@ -320,7 +346,7 @@ function buildSlotMap(
         // layout node, by its placement id.
         const slotVisibility = visibilityOf(outerSlotId);
         if (!slotVisibility.isConditionVisible(slot.condition ?? undefined)) { otherSlots.add(slotKey); continue; }
-        if (kind === 'fieldset' && slot._hid && !slotVisibility.isNodeVisible(slot._hid)) { otherSlots.add(slotKey); continue; }
+        if (isContainerKind(kind) && slot._hid && !slotVisibility.isNodeVisible(slot._hid)) { otherSlots.add(slotKey); continue; }
         if (kind === 'field' && empty.hiding) {
             const match = matchHostElement(slot, hostElements);
             if (match?.empty) {
