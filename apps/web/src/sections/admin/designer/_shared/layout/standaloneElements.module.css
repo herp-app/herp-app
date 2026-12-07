@@ -1,0 +1,15 @@
+/**
+ * @file Styles of the standalone elements' canvas cards (versions, used in, workflow actions,
+ * timeline): icon, label and kind in one row, the icon in the info colour.
+ */
+
+.canvasCard {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-0-5);
+}
+
+.canvasIcon {
+    color: var(--herp-color-info);
+}

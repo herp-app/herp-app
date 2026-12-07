@@ -1,13 +1,13 @@
 import type { ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
 import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
+import panel from '../_shared/panel/DesignerPanel.module.css';
 
 const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description'] as const;
 
@@ -38,13 +38,13 @@ export default function DashboardSettingsSidebar({ metadata, onMetadataChange }:
     if (!schemaForForm) return <LoadingConfiguration />;
 
     return (
-        <Box>
-            <Box sx={{ mb: 1 }}>
+        <div>
+            <div className={panel.headerGap}>
                 <Text variant="subtitle1"><T>Dashboard Settings</T></Text>
                 <Text variant="caption" color="muted">
                     <T>Label, name and bundle of this dashboard.</T>
                 </Text>
-            </Box>
+            </div>
             <Form
                 hid="dashboardSettings"
                 name="dashboardSettings"
@@ -54,6 +54,6 @@ export default function DashboardSettingsSidebar({ metadata, onMetadataChange }:
                 actionRef={formActionRef}
             />
             <VisibilityGroupsPanel />
-        </Box>
+        </div>
     );
 }

@@ -124,4 +124,5 @@ export {
 export { TextField, type TextFieldProps } from "./components/TextField/TextField";
 export { TimeField, type TimeFieldProps } from "./components/TimeField/TimeField";
 export { ToggleGroup, type ToggleGroupOption, type ToggleGroupProps } from "./components/ToggleGroup/ToggleGroup";
+export { ToggleButton, ToggleButtonGroup, type ToggleButtonGroupProps, type ToggleButtonProps } from "./components/ToggleButtonGroup/ToggleButtonGroup";
 export { Tooltip, type TooltipPlacement, type TooltipProps } from "./components/Tooltip/Tooltip";

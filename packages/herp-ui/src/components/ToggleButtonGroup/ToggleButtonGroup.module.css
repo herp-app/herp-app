@@ -1,0 +1,61 @@
+/** @file Styles of the herp-ui ToggleButtonGroup: a strip with a 1px control border and 4px corners,
+ * its buttons split by 1px lines, in the label text style; the pressed button in the selected tint and
+ * the readable blue, the hover colour under the pointer, the kit's focus ring, disabled greyed out.
+ * `data-size` sets the height (small 32px, medium 36px). */
+@layer herp.components {
+    .group {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--herp-color-border-control);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+    }
+
+    .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--herp-space-0-5);
+        min-height: var(--herp-size-control-height-small);
+        margin: 0;
+        padding: 0 var(--herp-space-1-5);
+        border: 0;
+        background-color: transparent;
+        color: var(--herp-color-text-muted);
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+        cursor: pointer;
+        outline: 0;
+    }
+
+    .button + .button {
+        border-left: 1px solid var(--herp-color-border-control);
+    }
+
+    .button:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .button:hover:not([data-disabled]) {
+        background-color: var(--herp-color-hover);
+        color: var(--herp-color-text);
+    }
+
+    .button[data-pressed] {
+        background-color: var(--herp-color-selected-tint);
+        color: var(--herp-color-primary-text);
+    }
+
+    .button[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .group[data-size="medium"] .button {
+        min-height: var(--herp-size-control-height);
+    }
+}

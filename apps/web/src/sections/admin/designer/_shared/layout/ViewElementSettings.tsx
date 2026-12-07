@@ -1,6 +1,5 @@
 import type { IElementViewVariant, ISchema, IValues, IView } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -13,6 +12,7 @@ import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { action, contentId, contentValues, formValues, hostContext } from 'herp-context';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../panel/DesignerPanel.module.css';
 
 /**
  * @file Settings panel of the `view` slot-element variant: the picked View and its settings. The
@@ -73,7 +73,7 @@ export function ViewElementSettings({
     } as unknown as IValues), [value.viewReference]);
 
     return (
-        <Box sx={{ p: 1 }}>
+        <div className={panel.panel}>
             <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">View Element</Text>
             <ConfigContext provides={[formValues, contentValues, contentId, action, hostContext]}>
             <Form
@@ -97,15 +97,15 @@ export function ViewElementSettings({
             />
             </ConfigContext>
             {value.viewReference && (
-                <Box sx={{ px: 1, mt: 2 }}>
+                <div className={panel.indentedBlock}>
                     <Text className={u.mb1} variant="subtitle2">Default filter</Text>
                     <DefaultFilterSetting
                         contentType={contentType}
                         value={value.defaultFilter ?? ''}
                         onChange={(next) => onChange({ ...value, defaultFilter: next || undefined })}
                     />
-                </Box>
+                </div>
             )}
-        </Box>
+        </div>
     );
 }

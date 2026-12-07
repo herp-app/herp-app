@@ -1,6 +1,5 @@
 import type { IEntity } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -12,6 +11,7 @@ import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import type { PlacedField } from './placedField';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../panel/DesignerPanel.module.css';
 
 /**
  * @file "Visibility" editor of a single placement: an inline condition over the host content type.
@@ -58,12 +58,12 @@ export function PlacementVisibilitySection({ placementId }: { placementId?: stri
     };
 
     return (
-        <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
+        <div className={panel.section}>
             <Text className={u.px05} variant="subtitle2"><T>Visibility</T></Text>
             <Text className={`${u.px05} ${u.pb05} ${u.block}`} variant="caption" color="muted">
                 <T>Show this element only when the condition matches. Leave empty to always show.</T>
             </Text>
             <DefaultFilterSetting contentType={contentType} value={placement.condition?.filter ?? ''} onChange={onChange} contextFields />
-        </Box>
+        </div>
     );
 }

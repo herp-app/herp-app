@@ -1,0 +1,42 @@
+/**
+ * @file Shared styles of the designer settings panels on herp-ui: the padded panel, the gap under a
+ * panel's heading and before a following block, a section set apart by a divider line above it, its
+ * title, a muted note, and a column of blocks with a small gap.
+ */
+
+.panel {
+    padding: var(--herp-space-1);
+}
+
+.headerGap {
+    margin-bottom: var(--herp-space-1);
+}
+
+.blockGap {
+    margin-top: var(--herp-space-2);
+}
+
+.indentedBlock {
+    margin-top: var(--herp-space-2);
+    padding-inline: var(--herp-space-1);
+}
+
+.section {
+    margin-top: var(--herp-space-1);
+    padding-top: var(--herp-space-1);
+    border-top: 1px solid var(--herp-color-divider);
+}
+
+.sectionTitle {
+    padding-inline: var(--herp-space-0-5);
+}
+
+.note {
+    padding: var(--herp-space-2);
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}

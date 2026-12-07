@@ -2,11 +2,8 @@ import type {
     IEntity, ILayoutFieldsetData, ILayoutPageAreaData, ILayoutRegion, ILayoutSlotData, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode,
     LayoutSlotLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues,
 } from 'herp-types';
-import { Button, IconButton, Text } from "herp-ui";
-import { Box, Chip, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Button, Chip, Icon, IconButton, Select, Text, TextField, ToggleButton, ToggleButtonGroup } from "herp-ui";
 import { useMemo, useRef } from 'react';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import T from '../../../../components/translation/Translation';
 import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
@@ -33,13 +30,15 @@ import {
 import _ from 'lodash';
 import outer from "../../../../ui/spacing/outerSpacing.module.css";
 import u from "../../../../ui/layout/utils.module.css";
+import styles from './LayoutDesignerElementSettings.module.css';
 
 /**
  * @file Settings sidebar of the layout designer: the settings of the selected region, slot (incl.
  * the inline layout, the auto-fit minimum column width and the presentation proposal for its
  * fields), heading, tabs, fieldset (whose optional icon and description leave the props when
  * cleared), wrapper or page area, and a node's visibility condition. The condition uses the host
- * entity's content type with the bundle name.
+ * entity's content type with the bundle name. Built on herp-ui (handover 10.10): the layout, gap and
+ * align choices are kit ToggleButtonGroups, the heading level a kit Select.
  */
 
 const GAP_OPTIONS: LayoutGapSize[] = ['none', 'xs', 'sm', 'md', 'lg', 'xl'];
@@ -89,43 +88,42 @@ function RegionSettings({ region, path }: { region: ILayoutRegion; path: Element
     const totalSpan = (region.columns ?? []).reduce((s, c) => s + c.span, 0);
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <div className={styles.settings}>
             <TextField
                 label="ID"
                 size="small"
                 value={region.id}
-                onChange={(e) => updateRegion({ id: e.target.value })}
-                fullWidth
+                onValueChange={(value) => updateRegion({ id: value })}
             />
-            <Box>
+            <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Layout</Text>
                 <ToggleButtonGroup
                     size="small"
-                    exclusive
+                    aria-label="Layout"
                     value={region.layout}
-                    onChange={(_, v) => v && updateRegion({ layout: v })}
+                    onChange={(v) => updateRegion({ layout: v })}
                 >
                     {LAYOUT_OPTIONS.map(l => (
                         <ToggleButton key={l} value={l}>{l}</ToggleButton>
                     ))}
                 </ToggleButtonGroup>
-            </Box>
-            <Box>
+            </div>
+            <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Gap</Text>
                 <ToggleButtonGroup
                     size="small"
-                    exclusive
+                    aria-label="Gap"
                     value={region.gap ?? 'md'}
-                    onChange={(_, v) => v && updateRegion({ gap: v })}
+                    onChange={(v) => updateRegion({ gap: v })}
                 >
                     {GAP_OPTIONS.map(g => (
                         <ToggleButton key={g} value={g}>{g}</ToggleButton>
                     ))}
                 </ToggleButtonGroup>
-            </Box>
+            </div>
             {region.layout === 'grid' && (
-                <Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                <div>
+                    <div className={styles.columnsHeader}>
                         <Text variant="caption">
                             Columns ({(region.columns ?? []).map(c => c.span).join('-')})
                             {totalSpan !== 12 && (
@@ -134,37 +132,37 @@ function RegionSettings({ region, path }: { region: ILayoutRegion; path: Element
                                 </Text>
                             )}
                         </Text>
-                        <Box>
-                            <IconButton size="small" onClick={addColumn}><AddIcon fontSize="small" /></IconButton>
-                        </Box>
-                    </Box>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 0.5 }}>
+                        <IconButton size="small" aria-label="Add column" onClick={addColumn}><Icon name="add" size="md" /></IconButton>
+                    </div>
+                    <div className={styles.columnList}>
                         {(region.columns ?? []).map((col, idx) => (
-                            <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            <div key={idx} className={styles.row}>
                                 <TextField
                                     size="small"
                                     type="number"
-                                    value={col.span}
-                                    onChange={(e) => {
-                                        const val = Math.max(1, Math.min(12, Number(e.target.value) || 1)) as LayoutGridSpan;
+                                    aria-label="Column span"
+                                    className={styles.spanInput}
+                                    value={String(col.span)}
+                                    onValueChange={(value) => {
+                                        const val = Math.max(1, Math.min(12, Number(value) || 1)) as LayoutGridSpan;
                                         const columns = [...(region.columns ?? [])];
                                         columns[idx] = { span: val };
                                         updateRegion({ columns });
                                     }}
-                                    inputProps={{ min: 1, max: 12, style: { textAlign: 'center' } }}
-                                    sx={{ width: 64 }}
+                                    min={1}
+                                    max={12}
                                 />
                                 {(region.columns ?? []).length > 1 && (
-                                    <IconButton size="small" onClick={() => removeColumn(idx)}>
-                                        <DeleteOutlineIcon fontSize="small" />
+                                    <IconButton size="small" aria-label="Remove column" onClick={() => removeColumn(idx)}>
+                                        <Icon name="delete_outline" size="md" />
                                     </IconButton>
                                 )}
-                            </Box>
+                            </div>
                         ))}
-                    </Box>
-                </Box>
+                    </div>
+                </div>
             )}
-        </Box>
+        </div>
     );
 }
 
@@ -217,22 +215,20 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
     const totalSpan = (data.columns ?? []).reduce((s, c) => s + c.span, 0);
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <div className={styles.settings}>
             <TextField
                 label="Slot ID"
                 size="small"
                 value={data.id}
-                onChange={(e) => update({ id: e.target.value })}
-                fullWidth
+                onValueChange={(value) => update({ id: value })}
             />
-            <Box>
+            <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Layout</Text>
                 <ToggleButtonGroup
                     size="small"
-                    exclusive
+                    aria-label="Layout"
                     value={data.layout ?? 'stack'}
-                    onChange={(_, v: LayoutSlotLayoutMode | null) => {
-                        if (!v) return;
+                    onChange={(v: LayoutSlotLayoutMode) => {
                         const partial: Partial<ILayoutSlotData> = { layout: v };
                         if (v === 'grid' && !data.columns) {
                             partial.columns = [{ span: 6 }, { span: 6 }];
@@ -244,36 +240,36 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
                         <ToggleButton key={l} value={l}>{l}</ToggleButton>
                     ))}
                 </ToggleButtonGroup>
-            </Box>
-            <Box>
+            </div>
+            <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Gap</Text>
                 <ToggleButtonGroup
                     size="small"
-                    exclusive
+                    aria-label="Gap"
                     value={data.gap ?? 'md'}
-                    onChange={(_, v) => v && update({ gap: v })}
+                    onChange={(v) => update({ gap: v })}
                 >
                     {GAP_OPTIONS.map(g => (
                         <ToggleButton key={g} value={g}>{g}</ToggleButton>
                     ))}
                 </ToggleButtonGroup>
-            </Box>
-            <Box>
+            </div>
+            <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Align</Text>
                 <ToggleButtonGroup
                     size="small"
-                    exclusive
+                    aria-label="Align"
                     value={data.align ?? 'left'}
-                    onChange={(_, v) => v && update({ align: v })}
+                    onChange={(v) => update({ align: v })}
                 >
                     {ALIGN_OPTIONS.map(a => (
                         <ToggleButton key={a} value={a}>{a}</ToggleButton>
                     ))}
                 </ToggleButtonGroup>
-            </Box>
+            </div>
             {data.layout === 'grid' && (
-                <Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                <div>
+                    <div className={styles.columnsHeader}>
                         <Text variant="caption">
                             Columns ({(data.columns ?? []).map((c) => c.span).join('-')})
                             {totalSpan !== 12 && (
@@ -282,38 +278,38 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
                                 </Text>
                             )}
                         </Text>
-                        <Box>
-                            <IconButton size="small" onClick={addColumn}><AddIcon fontSize="small" /></IconButton>
-                        </Box>
-                    </Box>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 0.5 }}>
+                        <IconButton size="small" aria-label="Add column" onClick={addColumn}><Icon name="add" size="md" /></IconButton>
+                    </div>
+                    <div className={styles.columnList}>
                         {(data.columns ?? []).map((col, idx) => (
-                            <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            <div key={idx} className={styles.row}>
                                 <TextField
                                     size="small"
                                     type="number"
-                                    value={col.span}
-                                    onChange={(e) => {
-                                        const val = Math.max(1, Math.min(12, Number(e.target.value) || 1)) as LayoutGridSpan;
+                                    aria-label="Column span"
+                                    className={styles.spanInput}
+                                    value={String(col.span)}
+                                    onValueChange={(value) => {
+                                        const val = Math.max(1, Math.min(12, Number(value) || 1)) as LayoutGridSpan;
                                         const columns = [...(data.columns ?? [])];
                                         columns[idx] = { span: val };
                                         update({ columns });
                                     }}
-                                    inputProps={{ min: 1, max: 12, style: { textAlign: 'center' } }}
-                                    sx={{ width: 64 }}
+                                    min={1}
+                                    max={12}
                                 />
                                 {(data.columns ?? []).length > 1 && (
-                                    <IconButton size="small" onClick={() => removeColumn(idx)}>
-                                        <DeleteOutlineIcon fontSize="small" />
+                                    <IconButton size="small" aria-label="Remove column" onClick={() => removeColumn(idx)}>
+                                        <Icon name="delete_outline" size="md" />
                                     </IconButton>
                                 )}
-                            </Box>
+                            </div>
                         ))}
-                    </Box>
-                </Box>
+                    </div>
+                </div>
             )}
             <SlotPresentationSettings data={data} path={path} />
-        </Box>
+        </div>
     );
 }
 
@@ -359,7 +355,7 @@ export function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData
     if (!schema) return null;
 
     return (
-        <Box>
+        <div>
             <Form
                 // Remount when the grid-only setting appears or disappears (the form is schema-initial-only).
                 key={isGrid ? 'grid' : 'flow'}
@@ -396,11 +392,13 @@ export function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData
                     <T>Columns adapt to the width; fixed columns are ignored</T>
                 </Text>
             )}
-        </Box>
+        </div>
     );
 }
 
 // ── Heading Settings ──────────────────────────────────────────────────
+
+const HEADING_LEVEL_OPTIONS = [1, 2, 3, 4, 5, 6].map((level) => ({ value: String(level), label: `H${level}` }));
 
 function HeadingSettings({ data, path }: { data: any; path: ElementPath }) {
     const dispatch = useLayoutDesignerDispatch();
@@ -415,24 +413,21 @@ function HeadingSettings({ data, path }: { data: any; path: ElementPath }) {
     };
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div className={styles.column}>
             <TextField
                 label="Text"
                 size="small"
-                value={data.props.text}
-                onChange={(e) => update({ text: e.target.value })}
-                fullWidth
+                value={data.props.text ?? ''}
+                onValueChange={(value) => update({ text: value })}
             />
             <Select
                 size="small"
-                value={data.props.level}
-                onChange={(e) => update({ level: Number(e.target.value) })}
-            >
-                {[1, 2, 3, 4, 5, 6].map(l => (
-                    <MenuItem key={l} value={l}>H{l}</MenuItem>
-                ))}
-            </Select>
-        </Box>
+                label="Level"
+                options={HEADING_LEVEL_OPTIONS}
+                value={data.props.level != null ? String(data.props.level) : null}
+                onValueChange={(value) => value && update({ level: Number(value) })}
+            />
+        </div>
     );
 }
 
@@ -475,25 +470,26 @@ function TabsSettings({ data, path }: { data: any; path: ElementPath }) {
     };
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div className={styles.column}>
             <Text variant="caption"><T>Tabs</T></Text>
             {data.props.tabs.map((tab: any, idx: number) => (
-                <Box key={tab.id} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <div key={tab.id} className={styles.row}>
                     <TextField
                         size="small"
-                        value={tab.label}
-                        onChange={(e) => updateTabLabel(idx, e.target.value)}
-                        sx={{ flexGrow: 1 }}
+                        aria-label="Tab label"
+                        className={styles.grow}
+                        value={tab.label ?? ''}
+                        onValueChange={(value) => updateTabLabel(idx, value)}
                     />
-                    <IconButton size="small" onClick={() => removeTab(idx)}>
-                        <DeleteOutlineIcon fontSize="small" />
+                    <IconButton size="small" aria-label="Remove tab" onClick={() => removeTab(idx)}>
+                        <Icon name="delete_outline" size="md" />
                     </IconButton>
-                </Box>
+                </div>
             ))}
-            <Button size="small" startIcon={<AddIcon />} onClick={addTab}>
+            <Button size="small" startIcon={<Icon name="add" size="md" />} onClick={addTab}>
                 <T>Add Tab</T>
             </Button>
-        </Box>
+        </div>
     );
 }
 
@@ -530,7 +526,7 @@ export function FieldsetSettings({ data, path }: { data: ILayoutFieldsetData; pa
     if (!elementSchemas?.fieldset) return null;
 
     return (
-        <Box sx={{ p: 0.5 }}>
+        <div className={styles.formBox}>
             <Form
                 hid={'fieldsetSettings'}
                 name="fieldsetSettings"
@@ -566,7 +562,7 @@ export function FieldsetSettings({ data, path }: { data: ILayoutFieldsetData; pa
                     });
                 }}
             />
-        </Box>
+        </div>
     );
 }
 
@@ -585,7 +581,7 @@ function WrapperSettings({ data, path }: { data: any; path: ElementPath }) {
     if (!elementSchemas?.wrapper) return null;
 
     return (
-        <Box sx={{ p: 0.5 }}>
+        <div className={styles.formBox}>
             <Form
                 hid={'wrapperSettings'}
                 name="wrapperSettings"
@@ -603,7 +599,7 @@ function WrapperSettings({ data, path }: { data: any; path: ElementPath }) {
                     });
                 }}
             />
-        </Box>
+        </div>
     );
 }
 
@@ -620,7 +616,7 @@ function nonEmptyString(value: unknown): string | undefined {
  */
 function PageAreaSettings({ data }: { data: ILayoutPageAreaData }) {
     const { area } = data.props;
-    return <Chip label={`Area: ${PAGE_AREA_LABELS[area] ?? area}`} size="small" variant="outlined" />;
+    return <Chip className={styles.chip} label={`Area: ${PAGE_AREA_LABELS[area] ?? area}`} size="small" variant="outlined" />;
 }
 
 // ── Node visibility (structural conditional visibility) ───────────────
@@ -663,13 +659,13 @@ function NodeVisibilitySection({ nodeId }: { nodeId: string | undefined }) {
     };
 
     return (
-        <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
+        <div className={styles.visibility}>
             <Text className={u.px05} variant="subtitle2"><T>Visibility</T></Text>
             <Text className={`${u.px05} ${u.pb05} ${u.block}`} variant="caption" color="muted">
                 <T>Show this element only when the condition matches. Leave empty to always show.</T>
             </Text>
             <DefaultFilterSetting contentType={contentType} value={current?.filter ?? ''} onChange={onChange} contextFields />
-        </Box>
+        </div>
     );
 }
 
@@ -684,10 +680,10 @@ export default function LayoutDesignerElementSettings() {
     // Check if root region is selected
     if (selectedPath.length === 1 && selectedPath[0] === 'root') {
         return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Chip label="Root Region" size="small" color="primary" />
+            <div className={styles.column}>
+                <Chip className={styles.chip} label="Root Region" size="small" color="primary" />
                 <RegionSettings region={root} path={['root']} />
-            </Box>
+            </div>
         );
     }
 
@@ -700,11 +696,11 @@ export default function LayoutDesignerElementSettings() {
     if (typeof lastKey === 'string' && lastKey !== 'root' && element.id && element.layout && element.elements) {
         // It's a region
         return (
-            <Box key={selectedPath.join('.')} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Chip label={`Region: ${element.id}`} size="small" color="secondary" />
+            <div key={selectedPath.join('.')} className={styles.column}>
+                <Chip className={styles.chip} label={`Region: ${element.id}`} size="small" color="secondary" />
                 <RegionSettings region={element} path={selectedPath} />
                 <NodeVisibilitySection nodeId={element.id} />
-            </Box>
+            </div>
         );
     }
 
@@ -718,8 +714,8 @@ export default function LayoutDesignerElementSettings() {
     // (slot-1 → slot-2, etc.) remounts the settings subtree — the inner <Form>s
     // are schema-initial-only and won't otherwise re-seed from the new element.
     return (
-        <Box key={selectedPath.join('.')} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Chip label={ELEMENT_TYPE_LABELS[elementKey]} size="small" color="primary" />
+        <div key={selectedPath.join('.')} className={styles.column}>
+            <Chip className={styles.chip} label={ELEMENT_TYPE_LABELS[elementKey]} size="small" color="primary" />
 
             {elementKey === 'slot' && <SlotSettings data={elementData} path={selectedPath} />}
             {elementKey === 'heading' && <HeadingSettings data={elementData} path={selectedPath} />}
@@ -738,11 +734,11 @@ export default function LayoutDesignerElementSettings() {
             <Button
                 size="small"
                 color="error"
-                startIcon={<DeleteOutlineIcon />}
+                startIcon={<Icon name="delete_outline" size="md" />}
                 onClick={() => dispatch({ type: 'ELEMENT_REMOVE', path: selectedPath })} className={outer.mt1}
             >
                 <T>Remove Element</T>
             </Button>
-        </Box>
+        </div>
     );
 }

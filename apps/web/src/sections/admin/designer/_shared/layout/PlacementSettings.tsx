@@ -1,6 +1,5 @@
 import type { IEntity, ILayoutSlotElement } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
 import { placedElementKind, type PlacedField } from './placedField';
@@ -13,6 +12,7 @@ import useBundleDirectory from '../../../../../utils/useBundleDirectory';
 import { entityContentTypeOf } from '../../../../../utils/bundleDirectory';
 import T from '../../../../../components/translation/Translation';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../panel/DesignerPanel.module.css';
 
 /**
  * @file Right-sidebar settings of a non-field placement: the per-variant panel plus the shared
@@ -96,9 +96,9 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
 
     if (!placement) {
         return (
-            <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
-                <Text variant="body2">Placement not found.</Text>
-            </Box>
+            <div className={panel.note}>
+                <Text variant="body2" color="muted">Placement not found.</Text>
+            </div>
         );
     }
 
@@ -109,17 +109,17 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
     // placements remounts the schema-initial-only <Form>s (variant settings AND
     // the Visibility filter) and they re-seed from the newly selected element.
     return (
-        <Box key={placementId} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div key={placementId} className={panel.column}>
             {settings ?? (
-                <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
-                    <Text variant="body2">
+                <div className={panel.note}>
+                    <Text variant="body2" color="muted">
                         Placement has no editable settings for kind <code>{kind ?? '(empty)'}</code>.
                     </Text>
-                </Box>
+                </div>
             )}
 
             {contentType && (
-                <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
+                <div className={panel.section}>
                     <Text className={u.px1} variant="subtitle2"><T>Visibility</T></Text>
                     <Text className={`${u.px1} ${u.pb05} ${u.block}`} variant="caption" color="muted">
                         <T>Show this element only when the condition matches. Leave empty to always show.</T>
@@ -130,8 +130,8 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
                         onChange={updateCondition}
                         contextFields
                     />
-                </Box>
+                </div>
             )}
-        </Box>
+        </div>
     );
 }

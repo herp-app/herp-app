@@ -35,6 +35,7 @@ import { TextSection } from "./TextSection";
 import { TimeFieldSection } from "./TimeFieldSection";
 import { ToggleGroupSection } from "./ToggleGroupSection";
 import { TokensSection } from "./TokensSection";
+import { ToggleButtonGroupSection } from "./ToggleButtonGroupSection";
 import { TooltipSection } from "./TooltipSection";
 
 /**
@@ -75,6 +76,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "avatar", title: "Avatar", component: AvatarSection },
     { id: "badge", title: "Badge", component: BadgeSection },
     { id: "switch", title: "Switch", component: SwitchSection },
+    { id: "toggle-button-group", title: "ToggleButtonGroup", component: ToggleButtonGroupSection },
     { id: "menu", title: "Menu & Popover", component: MenuSection },
     { id: "context-menu", title: "ContextMenu", component: ContextMenuSection },
     { id: "alert", title: "Alert", component: AlertSection },
