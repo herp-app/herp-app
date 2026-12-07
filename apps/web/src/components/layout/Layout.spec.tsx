@@ -313,4 +313,55 @@ describe('Layout: container placements', () => {
         expect(screen.queryByTestId('city')).toBeNull();
         expect((await screen.findByTestId('empty-fields-count')).textContent).toBe('+1 empty');
     });
+
+    /** Slot `main` holds tabs (Sales, Purchase), the name field sits in Purchase, the city field in Sales. */
+    const TABS = 'Item.6a1f00000000000000000046';
+    function tabsLayout(tabs: Record<string, unknown> = {}, extra: Partial<ILayoutConfiguration> = {}): LayoutField {
+        return [{
+            layout: {
+                _hid: 'Layout.6a1f00000000000000000043', type: 'layout', bundle: '', name: 'l', label: 'l',
+                root: { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] },
+            },
+            slots: [
+                { _hid: TABS, slotId: 'main', element: { tabs: { tabs: [{ id: 'sales', label: 'Sales' }, { id: 'purchase', label: 'Purchase' }], ...tabs } } },
+                { _hid: 'Item.6a1f00000000000000000044', slotId: 'main', element: { field: { fieldReference: NAME_HID } }, parent: { placement: TABS, slot: 'purchase' } },
+                { _hid: 'Item.6a1f00000000000000000045', slotId: 'main', element: { field: { fieldReference: CITY_HID } }, parent: { placement: TABS, slot: 'sales' } },
+            ],
+            ...extra,
+        } as unknown as ILayoutConfiguration];
+    }
+    const panelOf = (tab: string) => document.getElementById(screen.getByRole('tab', { name: tab }).getAttribute('aria-controls') ?? '') as HTMLElement;
+
+    it('shows each placement in the tab it names as its parent', () => {
+        renderContainers(tabsLayout());
+        expect(panelOf('Sales').contains(screen.getByTestId('city'))).toBe(true);
+        expect(panelOf('Purchase').contains(screen.getByTestId('name'))).toBe(true);
+        expect(screen.getByRole('tab', { name: 'Sales' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('opens the tab named as the one to open first', () => {
+        renderContainers(tabsLayout({ defaultTab: 'purchase' }));
+        expect(screen.getByRole('tab', { name: 'Purchase' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('puts the tabs in a frame when they have a label', () => {
+        renderContainers(tabsLayout({ label: 'Price', variant: 'card', collapsible: false }));
+        expect(cardOf('Price').contains(screen.getByRole('tab', { name: 'Sales' }))).toBe(true);
+    });
+
+    it('keeps a placement whose tab is gone in its own slot', () => {
+        renderContainers(tabsLayout({ tabs: [{ id: 'purchase', label: 'Purchase' }] }));
+        expect(screen.queryByRole('tab', { name: 'Sales' })).toBeNull();
+        expect(panelOf('Purchase').contains(screen.getByTestId('city'))).toBe(false);
+        expect(screen.getByTestId('city')).toBeTruthy();
+    });
+
+    it('hides the tabs with their content when a visibility group hides them', () => {
+        renderContainers(tabsLayout({}, {
+            visibilityGroups: [{ name: 'never', filter: JSON.stringify({ fields: { ctx_never: { $eq: 'yes' } } }), members: [TABS] }],
+        }));
+        expect(screen.queryByRole('tab', { name: 'Sales' })).toBeNull();
+        expect(screen.queryByTestId('city')).toBeNull();
+        expect(screen.queryByTestId('name')).toBeNull();
+    });
 });

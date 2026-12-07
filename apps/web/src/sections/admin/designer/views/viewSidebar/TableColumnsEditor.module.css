@@ -2,10 +2,13 @@
  * @file Styles of the table columns editor: the hint and the Add button wrap instead of cutting the
  * button; a column row is a grid of drag handle, name and controls (sort switch, widget, remove) in a
  * bordered card. The editor is a container: below 320px the controls move to a second line under the
- * name.
+ * name. The column widget dialog's body fills the dialog with padding.
  */
 
 .editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
     container-type: inline-size;
 }
 
@@ -70,4 +73,10 @@
     .controls {
         justify-content: space-between;
     }
+}
+
+.widgetDialogBody {
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--herp-space-2);
 }

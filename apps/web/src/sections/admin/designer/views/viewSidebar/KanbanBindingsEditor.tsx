@@ -1,9 +1,12 @@
 import type { IValues, IView } from 'herp-types';
-import { MenuItem, Stack, TextField } from '@mui/material';
+import { Select } from "herp-ui";
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import DisplayChooser from '../../displays/DisplayChooser';
+import panel from '../../_shared/panel/DesignerPanel.module.css';
+
+/** @file The kanban view's card display and sidebar edit form (herp-ui, handover 10.10). */
 
 interface PickableResource { _hid: IValues['_hid']; label?: string; name?: string; bundle?: unknown; entity?: unknown }
 
@@ -41,7 +44,7 @@ export function KanbanBindingsEditor({
     };
 
     return (
-        <Stack spacing={2}>
+        <div className={panel.columnWide}>
             <DisplayChooser
                 value={kanban.cardDisplay as never}
                 onChange={(hid) => setBinding('cardDisplay', hid)}
@@ -50,23 +53,18 @@ export function KanbanBindingsEditor({
                 label={<T>Card display</T>}
                 helperText={<T>The display rendered on each card in the board.</T>}
             />
-            <TextField
-                select
+            <Select
                 size="small"
-                fullWidth
-                label={<T>Sidebar edit form</T> as unknown as string}
-                value={editFormHid ?? ''}
-                onChange={(e) => setBinding('editForm', e.target.value)}
-                SelectProps={{ displayEmpty: true }}
+                label={<T>Sidebar edit form</T>}
+                placeholder={<T>Pick a form…</T>}
+                options={(formsResp?.data ?? []).map((f) => ({
+                    value: String(f._hid),
+                    label: f.label || f.name || String(f._hid),
+                }))}
+                value={editFormHid ?? null}
+                onValueChange={(next) => setBinding('editForm', next ?? '')}
                 helperText={<T>The form that opens in the right sidebar when a card is clicked.</T>}
-            >
-                <MenuItem value=""><em><T>Pick a form…</T></em></MenuItem>
-                {(formsResp?.data ?? []).map((f) => (
-                    <MenuItem key={String(f._hid)} value={String(f._hid)}>
-                        {f.label || f.name || String(f._hid)}
-                    </MenuItem>
-                ))}
-            </TextField>
-        </Stack>
+            />
+        </div>
     );
 }

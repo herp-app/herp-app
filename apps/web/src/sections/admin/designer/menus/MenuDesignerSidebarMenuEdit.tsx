@@ -1,7 +1,6 @@
 import type { IMenu, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
 import { useCallback, useEffect, useRef } from 'react';
-import { Box } from '@mui/material';
 import type { FormActionRef, FormError } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
@@ -12,7 +11,7 @@ import u from "../../../../ui/layout/utils.module.css";
 
 /**
  * @file Menu designer sidebar that edits the selected menu. Its form shows every field of the menu
- * schema, but not the ones the designer keeps itself and not `feature`.
+ * schema, but not the ones the designer keeps itself and not `feature`. Built on herp-ui (10.10).
  */
 
 export default function MenuDesignerSidebarMenuEdit() {
@@ -84,7 +83,7 @@ export default function MenuDesignerSidebarMenuEdit() {
     };
 
     return (
-        <Box>
+        <div>
             <Text className={u.mb1} variant="subtitle2">
                 <T>Menu Item Settings</T>
             </Text>
@@ -99,6 +98,6 @@ export default function MenuDesignerSidebarMenuEdit() {
                 actionRef={actionRef}
                 allowDataInput
             />
-        </Box>
+        </div>
     );
 }

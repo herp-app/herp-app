@@ -2,6 +2,7 @@ import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
 import type { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
 import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
 import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
@@ -38,7 +39,7 @@ export const FIELD_TYPES = [
  * Shared schema factory for `ILayoutSlotElement` — the Block-shape discriminated
  * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline` / `badge` / `message` /
  * `versions` / `usages` / `workflowActions` / `fieldset`, a card that holds the placements naming it as
- * their `parent`).
+ * their `parent` / `tabs`, tabs that hold them per tab).
  *
  * Three call sites need the same shape:
  *   1. LayoutSystemConfigurations — the top-level `layouts[].slots[].element`
@@ -59,6 +60,38 @@ const wrapperField = {
     name: "wrapper", label: "Wrapper", optional: true,
     items: { card: "Card", plain: "Plain", none: "None" },
 };
+
+/** The frame of a placed container: the settings of the layout's fieldset. A card needs its label,
+ *  tabs have a frame only with one. */
+function frameFields(opts: { labelOptional: boolean }): Record<string, IFieldString | IFieldEnumeration | IFieldBoolean> {
+    return {
+        label: {
+            type: "field", fieldType: "string", bundle: B, ...(opts.labelOptional ? { optional: true } : {}),
+            name: "label", label: "Label",
+        } as IFieldString,
+        icon: {
+            type: "field", fieldType: "string", bundle: B, optional: true,
+            name: "icon", label: "Icon",
+        } as IFieldString,
+        description: {
+            type: "field", fieldType: "string", bundle: B, optional: true,
+            name: "description", label: "Description",
+        } as IFieldString,
+        variant: {
+            type: "field", fieldType: "enumeration", bundle: B, optional: true,
+            name: "variant", label: "Look",
+            items: { section: "Section", bordered: "Bordered", card: "Card" },
+        } as IFieldEnumeration,
+        collapsible: {
+            type: "field", fieldType: "boolean", bundle: B, optional: true,
+            name: "collapsible", label: "Collapsible",
+        } as IFieldBoolean,
+        defaultOpen: {
+            type: "field", fieldType: "boolean", bundle: B, optional: true,
+            name: "defaultOpen", label: "Open at start",
+        } as IFieldBoolean,
+    };
+}
 
 export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
     const anyFieldReference: IFieldReferenceMultiple = {
@@ -254,32 +287,43 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
             fieldset: {
                 type: "field", fieldType: "document", bundle: B, optional: true,
                 name: "elementFieldset", label: "Card",
+                fields: frameFields({ labelOptional: false }),
+            } as IFieldDocument,
+            // Tabs placed in a slot: a container placement with one inner slot per tab (its id); the
+            // placements naming it and a tab as their `parent` render in that tab. With a label the
+            // tabs sit in the frame of a placed card.
+            tabs: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementTabs", label: "Tabs",
                 fields: {
-                    label: {
-                        type: "field", fieldType: "string", bundle: B,
-                        name: "label", label: "Label",
-                    } as IFieldString,
-                    icon: {
+                    tabs: {
+                        type: "field", fieldType: "multiple", bundle: B,
+                        name: "tabs", label: "Tabs",
+                        // The sent tabs win as they are: a tab removed in the designer is gone.
+                        options: { updateItems: "replace" },
+                        items: {
+                            type: "field", fieldType: "document", bundle: B, name: "tab", label: "Tab",
+                            fields: {
+                                id: {
+                                    type: "field", fieldType: "string", bundle: B,
+                                    name: "id", label: "Id",
+                                } as IFieldString,
+                                label: {
+                                    type: "field", fieldType: "string", bundle: B,
+                                    name: "label", label: "Label",
+                                } as IFieldString,
+                                icon: {
+                                    type: "field", fieldType: "string", bundle: B, optional: true,
+                                    name: "icon", label: "Icon",
+                                } as IFieldString,
+                            },
+                        } as IFieldDocument,
+                    } as IFieldMultiple,
+                    defaultTab: {
                         type: "field", fieldType: "string", bundle: B, optional: true,
-                        name: "icon", label: "Icon",
+                        name: "defaultTab", label: "Open tab at start",
                     } as IFieldString,
-                    description: {
-                        type: "field", fieldType: "string", bundle: B, optional: true,
-                        name: "description", label: "Description",
-                    } as IFieldString,
-                    variant: {
-                        type: "field", fieldType: "enumeration", bundle: B, optional: true,
-                        name: "variant", label: "Look",
-                        items: { section: "Section", bordered: "Bordered", card: "Card" },
-                    } as IFieldEnumeration,
-                    collapsible: {
-                        type: "field", fieldType: "boolean", bundle: B, optional: true,
-                        name: "collapsible", label: "Collapsible",
-                    } as IFieldBoolean,
-                    defaultOpen: {
-                        type: "field", fieldType: "boolean", bundle: B, optional: true,
-                        name: "defaultOpen", label: "Open at start",
-                    } as IFieldBoolean,
+                    ...frameFields({ labelOptional: true }),
                 },
             } as IFieldDocument,
         },

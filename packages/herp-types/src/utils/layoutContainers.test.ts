@@ -5,6 +5,7 @@ import {
     containerSlotKey,
     containerSlotsOf,
     isContainerElement,
+    isContainerKind,
     parseContainerSlotKey,
     resolvePlacementSlots,
 } from "./layoutContainers.js";
@@ -22,6 +23,7 @@ import type { ILayoutSlotMapping } from "../ILayout.js";
 const CARD = "Item.6b10000000000000000000a1";
 const OTHER_CARD = "Item.6b10000000000000000000a2";
 const FIELD = "Item.6b10000000000000000000b1";
+const TABS = "Item.6b10000000000000000000a3";
 
 const card = (id: string, slotId = "main", parent?: ILayoutSlotMapping["parent"]): ILayoutSlotMapping => ({
     _hid: id, slotId, element: { fieldset: { label: "Address", variant: "card" } }, ...(parent ? { parent } : {}),
@@ -55,6 +57,54 @@ describe("container registry", () => {
         assert.equal(parseContainerSlotKey("main"), undefined);
         assert.equal(parseContainerSlotKey("header-chips"), undefined);
         assert.equal(parseContainerSlotKey(`${CARD}/`), undefined);
+    });
+});
+
+describe("tabs container", () => {
+    const tabs = (id: string, slotId = "main"): ILayoutSlotMapping => ({
+        _hid: id, slotId, element: { tabs: { label: "Price", tabs: [{ id: "sales", label: "Sales" }, { id: "purchase", label: "Purchase" }] } },
+    });
+
+    it("has one inner slot per tab, named by the tab's id, in tab order", () => {
+        assert.deepEqual(containerSlotsOf(tabs(TABS).element), ["sales", "purchase"]);
+    });
+
+    it("reads the tabs as a variant of the slot element", () => {
+        assert.equal(slotElementVariantKey({ tabs: { tabs: [] } }), "tabs");
+    });
+
+    it("stays a container without a tab", () => {
+        assert.deepEqual(containerSlotsOf({ tabs: { tabs: [] } }), []);
+        assert.equal(isContainerElement({ tabs: { tabs: [] } }), true);
+    });
+
+    it("leaves out tabs without an id", () => {
+        assert.deepEqual(containerSlotsOf({ tabs: { tabs: [{ id: "", label: "A" }, { id: "b", label: "B" }] } }), ["b"]);
+    });
+
+    it("accepts a field in one of its tabs and refuses a tab it does not have", () => {
+        const slots = [
+            tabs(TABS),
+            field(FIELD, "main", { placement: TABS, slot: "purchase" }),
+            field(OTHER_CARD, "main", { placement: TABS, slot: "gone" }),
+        ];
+        assert.deepEqual(containerPlacementViolations(slots).map((v) => [v.index, v.reason]), [[2, "unknownSlot"]]);
+        assert.deepEqual(resolvePlacementSlots(slots)[1], { slotKey: `${TABS}/purchase`, outerSlotId: "main" });
+    });
+
+    it("refuses tabs inside a card and a card inside tabs (one level)", () => {
+        const inCard = { ...tabs(TABS), parent: { placement: CARD, slot: "content" } };
+        assert.deepEqual(containerPlacementViolations([card(CARD), inCard]).map((v) => v.reason), ["nested"]);
+        assert.deepEqual(containerPlacementViolations([tabs(TABS), card(CARD, "main", { placement: TABS, slot: "sales" })]).map((v) => v.reason), ["nested"]);
+    });
+});
+
+describe("container kinds", () => {
+    it("names the kinds that are containers", () => {
+        assert.equal(isContainerKind("fieldset"), true);
+        assert.equal(isContainerKind("tabs"), true);
+        assert.equal(isContainerKind("field"), false);
+        assert.equal(isContainerKind(undefined), false);
     });
 });
 

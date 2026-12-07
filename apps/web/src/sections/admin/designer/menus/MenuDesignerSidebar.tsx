@@ -1,45 +1,40 @@
-import { Box, Divider, Tooltip } from '@mui/material';
-import { IconButton, Text } from "herp-ui";
-import UndoIcon from '@mui/icons-material/Undo';
-import RedoIcon from '@mui/icons-material/Redo';
+import { Divider, Text } from "herp-ui";
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import MenuDesignerSidebarPersonaEdit from './MenuDesignerSidebarPersonaEdit';
 import MenuDesignerSidebarMenuEdit from './MenuDesignerSidebarMenuEdit';
 import T from '../../../../components/translation/Translation';
+import { DesignerToolButton } from '../_shared/toolbar/DesignerToolbar';
 import u from "../../../../ui/layout/utils.module.css";
+import panel from '../_shared/panel/DesignerPanel.module.css';
+import styles from './MenuDesignerSidebar.module.css';
+
+/**
+ * @file Right sidebar of the menu designer: undo / redo, then the settings of the selected menu item
+ * or persona, or a hint when nothing is selected. Built on herp-ui (handover 10.10).
+ */
 
 export default function MenuDesignerSidebar() {
     const { selectedPersonaId, selectedMenuId, canUndo, canRedo } = useMenuDesignerState();
     const dispatch = useMenuDesignerDispatch();
 
     return (
-        <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
-                <Tooltip title="Undo (Ctrl+Z)">
-                    <span>
-                        <IconButton
-                            size="small"
-                            disabled={!canUndo}
-                            onClick={() => dispatch({ type: "UNDO" })}
-                        >
-                            <UndoIcon fontSize="small" />
-                        </IconButton>
-                    </span>
-                </Tooltip>
-                <Tooltip title="Redo (Ctrl+Shift+Z)">
-                    <span>
-                        <IconButton
-                            size="small"
-                            disabled={!canRedo}
-                            onClick={() => dispatch({ type: "REDO" })}
-                        >
-                            <RedoIcon fontSize="small" />
-                        </IconButton>
-                    </span>
-                </Tooltip>
-            </Box>
+        <div>
+            <div className={`${panel.row} ${styles.history}`}>
+                <DesignerToolButton
+                    icon="undo"
+                    label="Undo (Ctrl+Z)"
+                    disabled={!canUndo}
+                    onClick={() => dispatch({ type: "UNDO" })}
+                />
+                <DesignerToolButton
+                    icon="redo"
+                    label="Redo (Ctrl+Shift+Z)"
+                    disabled={!canRedo}
+                    onClick={() => dispatch({ type: "REDO" })}
+                />
+            </div>
 
-            <Divider sx={{ mb: 2 }} />
+            <Divider className={styles.divider} />
 
             {selectedMenuId && <MenuDesignerSidebarMenuEdit />}
             {selectedPersonaId && !selectedMenuId && <MenuDesignerSidebarPersonaEdit />}
@@ -48,6 +43,6 @@ export default function MenuDesignerSidebar() {
                     <T>Select a persona or menu item to edit its settings.</T>
                 </Text>
             )}
-        </Box>
+        </div>
     );
 }
