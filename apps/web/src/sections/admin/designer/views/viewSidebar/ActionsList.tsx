@@ -1,16 +1,17 @@
 import type { IMenu } from 'herp-types';
-import { Button, IconButton, Text } from "herp-ui";
-import { Box, Stack } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import CloseIcon from '@mui/icons-material/Close';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import EditIcon from '@mui/icons-material/Edit';
+import { Button, Icon, IconButton, Text } from "herp-ui";
 import { useCallback, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import MenuQuickCreate from '../../menus/MenuQuickCreate';
 import { SortableList } from '../../_shared/SortableList';
 import { getHid } from '../../../../../utils/helper';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../../_shared/panel/DesignerPanel.module.css';
+
+/**
+ * @file Sortable list of action menus (view toolbar, row, item and timeline actions) with create
+ * and edit through MenuQuickCreate. Built on herp-ui (handover 10.10).
+ */
 
 export function ActionsList({
     bundle,
@@ -65,61 +66,38 @@ export function ActionsList({
     // button stays unconditional now.
 
     return (
-        <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box>
+        <div>
+            <div className={panel.spaceBetween}>
+                <div>
                     <Text variant="subtitle2"><T>{title}</T></Text>
                     <Text variant="caption" color="muted">
                         <T>{subtitle}</T>
                     </Text>
-                </Box>
+                </div>
                 <Button
                     size="small"
-                    startIcon={<AddIcon />}
+                    startIcon={<Icon name="add" size="md" />}
                     onClick={() => setCreateOpen(true)}
                 >
                     <T>Add</T>
                 </Button>
-            </Box>
+            </div>
             {actions.length === 0 && (
                 <Text className={`${u.block} ${u.mt1}`} variant="caption" color="muted">
                     <T>No actions wired up.</T>
                 </Text>
             )}
             {actions.length > 0 && (
-                <Stack spacing={0.75} sx={{ mt: 1 }}>
+                <div className={panel.sortableList}>
                     <SortableList
                         items={actions}
                         getId={(hid) => hid}
                         onReorder={onActionsChange}
                         renderItem={(hid, _i, dragHandleProps, rowProps) => (
-                            <Box
-                                ref={rowProps.ref}
-                                style={rowProps.style}
-                                sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 0.5,
-                                    px: 1, py: 0.5,
-                                    borderRadius: 1,
-                                    border: 1,
-                                    borderColor: 'divider',
-                                    bgcolor: 'background.paper',
-                                }}
-                            >
-                                <Box
-                                    component="span"
-                                    {...dragHandleProps}
-                                    sx={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        color: 'text.secondary',
-                                        cursor: 'grab',
-                                        '&:active': { cursor: 'grabbing' },
-                                    }}
-                                >
-                                    <DragIndicatorIcon fontSize="small" />
-                                </Box>
+                            <div ref={rowProps.ref} style={rowProps.style} className={panel.boxedRow}>
+                                <span {...dragHandleProps} className={panel.dragHandle}>
+                                    <Icon name="drag_indicator" size="md" />
+                                </span>
                                 <Text className={`${u.grow} ${u.minW0}`} variant="body2" noWrap>
                                     {labelFor(hid)}
                                 </Text>
@@ -132,15 +110,15 @@ export function ActionsList({
                                     disabled={!menuFor(hid)}
                                     aria-label="edit"
                                 >
-                                    <EditIcon fontSize="small" />
+                                    <Icon name="edit" size="md" />
                                 </IconButton>
-                                <IconButton size="small" onClick={() => handleRemove(hid)}>
-                                    <CloseIcon fontSize="small" />
+                                <IconButton size="small" aria-label="remove" onClick={() => handleRemove(hid)}>
+                                    <Icon name="close" size="md" />
                                 </IconButton>
-                            </Box>
+                            </div>
                         )}
                     />
-                </Stack>
+                </div>
             )}
             <MenuQuickCreate
                 open={createOpen}
@@ -181,6 +159,6 @@ export function ActionsList({
                     editMenu={editingMenu}
                 />
             )}
-        </Box>
+        </div>
     );
 }

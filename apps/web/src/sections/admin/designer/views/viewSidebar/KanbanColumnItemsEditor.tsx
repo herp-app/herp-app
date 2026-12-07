@@ -1,10 +1,6 @@
 import type { EnumerationItemsHolder, IEnumerationItem, IField, IView } from 'herp-types';
-import { Button, IconButton, Text } from "herp-ui";
+import { Button, Icon, IconButton, Text, TextField } from "herp-ui";
 import { enumerationItems } from 'herp-types';
-import { Box, Stack, TextField } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import CloseIcon from '@mui/icons-material/Close';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import { useCallback, useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import { SortableList } from '../../_shared/SortableList';
@@ -12,11 +8,12 @@ import { useFieldResolver } from '../../_shared/field/FieldResolver';
 import { getHid } from '../../../../../utils/helper';
 import { labelToKey } from '../../_shared/labelToKey';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../../_shared/panel/DesignerPanel.module.css';
 
 /**
  * @file Editor of the kanban columns: the labels of the column-driver enumeration's items, in order.
  * Each row carries its whole item document, so it keeps its other fields (colour, icon) when its
- * label changes, its key follows the label, or it moves.
+ * label changes, its key follows the label, or it moves. Built on herp-ui (handover 10.10).
  */
 
 /** A column: its key and its item document. */
@@ -125,67 +122,47 @@ export function KanbanColumnItemsEditor({
     };
 
     return (
-        <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div>
+            <div className={panel.spaceBetween}>
                 <Text variant="caption" color="muted">
                     <T>Each entry becomes a kanban column. Keys auto-derive from the label.</T>
                 </Text>
-                <Button size="small" startIcon={<AddIcon />} onClick={handleAdd}>
+                <Button size="small" startIcon={<Icon name="add" size="md" />} onClick={handleAdd}>
                     <T>Add</T>
                 </Button>
-            </Box>
+            </div>
             {entries.length === 0 ? (
                 <Text className={`${u.block} ${u.mt1}`} variant="caption" color="muted">
                     <T>No columns yet.</T>
                 </Text>
             ) : (
-                <Stack spacing={0.75} sx={{ mt: 1 }}>
+                <div className={panel.sortableList}>
                     <SortableList
                         items={entries}
                         getId={([key]) => key}
                         onReorder={handleReorder}
                         renderItem={([key, { label }], _i, dragHandleProps, rowProps) => (
-                            <Box
-                                ref={rowProps.ref}
-                                style={rowProps.style}
-                                sx={{
-                                    display: 'flex', alignItems: 'center', gap: 0.5,
-                                    py: 0.5,
-                                }}
-                            >
-                                <Box
-                                    component="span"
-                                    {...dragHandleProps}
-                                    sx={{
-                                        display: 'flex', alignItems: 'center',
-                                        color: 'text.secondary',
-                                        cursor: 'grab',
-                                        '&:active': { cursor: 'grabbing' },
-                                    }}
-                                >
-                                    <DragIndicatorIcon fontSize="small" />
-                                </Box>
-                                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                                    <TextField
-                                        variant="outlined"
-                                        size="small"
-                                        fullWidth
-                                        label={<T>Label</T>}
-                                        value={label}
-                                        onChange={(e) => handleRename(key, e.target.value)}
-                                        onBlur={(e) => handleKeyBlur(key, e.target.value)}
-                                        helperText={key}
-                                        FormHelperTextProps={{ sx: { mx: 0.5 } }}
-                                    />
-                                </Box>
-                                <IconButton size="small" onClick={() => handleRemove(key)}>
-                                    <CloseIcon fontSize="small" />
+                            <div ref={rowProps.ref} style={rowProps.style} className={panel.sortableRow}>
+                                <span {...dragHandleProps} className={panel.dragHandle}>
+                                    <Icon name="drag_indicator" size="md" />
+                                </span>
+                                <TextField
+                                    size="small"
+                                    className={panel.rowGrow}
+                                    label={<T>Label</T>}
+                                    value={label ?? ''}
+                                    onValueChange={(value) => handleRename(key, value)}
+                                    onBlur={(e) => handleKeyBlur(key, e.currentTarget.value)}
+                                    helperText={key}
+                                />
+                                <IconButton size="small" aria-label="Remove column" onClick={() => handleRemove(key)}>
+                                    <Icon name="close" size="md" />
                                 </IconButton>
-                            </Box>
+                            </div>
                         )}
                     />
-                </Stack>
+                </div>
             )}
-        </Box>
+        </div>
     );
 }
