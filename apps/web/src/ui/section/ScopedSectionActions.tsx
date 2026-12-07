@@ -1,11 +1,11 @@
-import { Box } from '@mui/material';
-import type { SxProps, Theme } from '@mui/material';
 import { useState } from 'react';
 import { SectionPortalProvider } from './SectionPortalContext';
+import styles from './ScopedSectionActions.module.css';
 
 /**
  * @file Local portal target for section header actions, so an embedded view
- * shows its action buttons above itself and not in the host's header.
+ * shows its action buttons above itself and not in the host's header. The anchor row is a CSS
+ * module class; `anchorClassName` adds the caller's layout (herp-ui, handover 10.10).
  */
 
 /**
@@ -25,27 +25,18 @@ import { SectionPortalProvider } from './SectionPortalContext';
  * `ViewSection` keeps using the host `SectionHeader`'s slot.
  */
 export function ScopedSectionActions({
-    children, anchorSx,
+    children, anchorClassName,
 }: {
     children: React.ReactNode;
-    /** Optional overrides for the anchor row (alignment, gap, …). */
-    anchorSx?: SxProps<Theme>;
+    /** Optional class for the anchor row (padding, alignment, …). */
+    anchorClassName?: string;
 }) {
     const [host, setHost] = useState<HTMLDivElement | null>(null);
     return (
         <>
-            <Box
+            <div
                 ref={setHost}
-                sx={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    flexWrap: 'wrap',
-                    gap: 1,
-                    minHeight: 40,
-                    // No actions portalled in: no empty 40px row above the embedded view.
-                    '&:empty': { minHeight: 0 },
-                    ...(anchorSx ?? {}),
-                }}
+                className={anchorClassName ? `${styles.anchor} ${anchorClassName}` : styles.anchor}
             />
             <SectionPortalProvider container={host}>
                 {children}

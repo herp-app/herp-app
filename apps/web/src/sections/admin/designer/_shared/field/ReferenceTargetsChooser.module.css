@@ -1,0 +1,11 @@
+/**
+ * @file Styles of the reference targets chooser (herp-ui, handover 10.10): the picker form and the
+ * note of kept, unmatched targets in a column with space above and below.
+ */
+
+.chooser {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    margin-block: var(--herp-space-1);
+}
