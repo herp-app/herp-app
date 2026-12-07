@@ -1,11 +1,12 @@
-import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IForm, IValues } from 'herp-types';
+import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { FieldHighlight, Icon, IconButton, Tooltip } from "herp-ui";
 import { parseContentType } from 'herp-types';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useT } from '../../../../translation/Translation';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
 import InlineRecordForm from './InlineRecordForm';
-import { isCompactForm } from './recordFormSize';
+import { useRecordFormPlacement } from './useRecordFormPlacement';
+import { useMultipleList } from '../../multiple/multipleListContext';
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import FieldReferenceDefault from '../FieldReferenceDefault';
 import styles from './FieldReferenceViewForm.module.css';
@@ -26,7 +27,8 @@ import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/
 /**
  * @file Reference input widget with a list window: the search field every reference uses
  * (FieldReferenceDefault — type to search, pick a suggestion), with icon buttons at its end that open
- * the full list, editing the chosen record or creating a new one. Creating and editing with a small
+ * the full list, editing the chosen record or creating a new one (not in a row of a list that creates
+ * new records itself, `MultipleListContext`). Creating and editing with a small
  * form (`isCompactForm`: a few input fields, nothing nested) open the form right below the field
  * (`InlineRecordForm`); the full list and bigger forms open the record window, which on a page in a
  * tab docks as a column beside the page; the field is then ringed and says so below itself. A
@@ -67,15 +69,17 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     const recordDock = useRecordDock();
     const inCentredModal = useInCentredModal();
     const docked = recordDock !== null && !inCentredModal;
+    // In a list that creates new records itself (its button below the rows), a row does not.
+    const createsHere = !useMultipleList()?.createsNewItems;
 
     // Creating or editing: the action's form decides where it opens. A small form opens below the
     // field, a bigger one in the window; while it loads neither shows. A form that cannot be loaded
     // goes to the window, which says so.
     const formAction = openAction === "createForm" || openAction === "editForm" ? openAction : undefined;
     const actionFormId = formAction ? widget?.configuration?.[formAction] : undefined;
-    const { data: actionForm, error: actionFormError } = useConfiguration<IForm>(actionFormId ? `/forms/${actionFormId}` : undefined);
-    const inlineOpen = !!formAction && !!actionForm && isCompactForm(actionForm, formAction === "editForm");
-    const windowOpen = openAction === "selectView" || (!!formAction && ((!!actionForm && !inlineOpen) || !!actionFormError));
+    const placement = useRecordFormPlacement(actionFormId, formAction === "editForm");
+    const inlineOpen = placement.inline;
+    const windowOpen = openAction === "selectView" || placement.window;
 
     // The action buttons name the referenced entity ("Select a Product from the
     // list"), not this field's label — resolve it from `reference.type`. Only
@@ -189,7 +193,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 {value && widget.configuration.editForm && <Tooltip title={t("Edit $title", {"$title": entityName})}>
                     <IconButton size="small" onClick={() => openWindow("editForm")}><Icon name="edit" size="md" /></IconButton>
                 </Tooltip>}
-                {!disabled && widget.configuration.createForm && <Tooltip title={t("Create new $title", {"$title": entityName})}>
+                {!disabled && createsHere && widget.configuration.createForm && <Tooltip title={t("Create new $title", {"$title": entityName})}>
                     <IconButton size="small" onClick={() => openWindow("createForm")}><Icon name="add" size="md" /></IconButton>
                 </Tooltip>}
             </span>}

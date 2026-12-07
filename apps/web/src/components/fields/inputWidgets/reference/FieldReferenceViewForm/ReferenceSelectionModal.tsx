@@ -13,6 +13,8 @@ import { styled } from '@mui/material/styles';
 import { DataContextProvider } from "../../../../../app/dataContext/DataContext";
 import { RecordWindow } from "../../../../../app/modal/RecordWindow";
 import { FieldHighlight } from "herp-ui";
+import { MultipleListContext } from "../../multiple/multipleListContext";
+import { SingleColumnLayout } from "../../../../layout/singleColumnLayout";
 import EditIcon from '@mui/icons-material/Edit';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
@@ -180,8 +182,10 @@ export default function ReferenceSelectionModal (props: Props) {
         showApply={activeTab !== "setAction"}
         applyLabel={activeTab === "createForm" ? t("Create") : activeTab === "editForm" ? t("Update") : undefined}
     >
-    {/* The ring of the field that opened the window is not the ring of the window's fields. */}
+    {/* The ring, the list and the one-column place of the field that opened the window are not the window's. */}
     <FieldHighlight>
+    <MultipleListContext.Provider value={null}>
+    <SingleColumnLayout.Provider value={false}>
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>
         {/**
@@ -319,6 +323,8 @@ export default function ReferenceSelectionModal (props: Props) {
         </DataContextProvider>
     </TabContext>
   </Box>
+  </SingleColumnLayout.Provider>
+  </MultipleListContext.Provider>
   </FieldHighlight>
   </RecordWindow>
 }
