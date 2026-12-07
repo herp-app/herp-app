@@ -1,51 +1,17 @@
-import { Box, Paper } from '@mui/material';
-import { useDroppable } from '@dnd-kit/core';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import T from '../../../../components/translation/Translation';
+import { DeleteDropZone } from '../_shared/frame/DeleteDropZone';
+import styles from './LayoutDesignerBottomBar.module.css';
 
-export function DeleteDropZone() {
-    const { isOver, setNodeRef } = useDroppable({ id: 'delete-zone' });
+/**
+ * @file Bottom bar of the layout designer: the delete drop zone across the bar. The zone itself is
+ * the shared `DeleteDropZone` (re-exported here for the callers that import it from this file).
+ */
 
-    return (
-        <Box
-            ref={setNodeRef}
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 1,
-                p: 1.5,
-                border: '2px dashed',
-                borderColor: isOver ? 'error.main' : 'divider',
-                borderRadius: 1,
-                bgcolor: isOver ? 'error.light' : 'transparent',
-                color: isOver ? 'error.contrastText' : 'text.secondary',
-                transition: 'all 0.2s ease',
-                minWidth: 120,
-                flexGrow: 1,
-            }}
-        >
-            <DeleteOutlineIcon fontSize="small" />
-            <T>Drop here to delete</T>
-        </Box>
-    );
-}
+export { DeleteDropZone };
 
 export default function LayoutDesignerBottomBar() {
     return (
-        <Paper
-            elevation={2}
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                px: 2,
-                py: 1,
-                borderTop: 1,
-                borderColor: 'divider',
-            }}
-        >
+        <div className={styles.bar}>
             <DeleteDropZone />
-        </Paper>
+        </div>
     );
 }

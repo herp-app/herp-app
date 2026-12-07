@@ -1,44 +1,15 @@
 import type { IMenu, IMenuAction, IPersona } from 'herp-types';
-import { Box, Chip, Paper } from '@mui/material';
-import { useDroppable } from '@dnd-kit/core';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import PersonIcon from '@mui/icons-material/Person';
-import MenuIcon from '@mui/icons-material/Menu';
-import BoltIcon from '@mui/icons-material/Bolt';
+import { Chip, Icon } from "herp-ui";
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import { DeleteDropZone } from '../_shared/frame/DeleteDropZone';
+import styles from './MenuDesignerBottomBar.module.css';
 
 /**
- * @file Bottom bar of the menu designer: add menu, action or persona, and a delete drop zone.
+ * @file Bottom bar of the menu designer: add menu, action or persona (kit Chips), and the shared
+ * delete drop zone. Built on herp-ui (handover 10.10).
  */
-
-function DeleteDropZone() {
-    const { isOver, setNodeRef } = useDroppable({ id: 'delete-zone' });
-
-    return (
-        <Box
-            ref={setNodeRef}
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 1,
-                p: 1.5,
-                border: '2px dashed',
-                borderColor: isOver ? 'error.main' : 'divider',
-                borderRadius: 1,
-                bgcolor: isOver ? 'error.light' : 'transparent',
-                color: isOver ? 'error.contrastText' : 'text.secondary',
-                transition: 'all 0.2s ease',
-                minWidth: 120,
-            }}
-        >
-            <DeleteOutlineIcon fontSize="small" />
-            <T>Delete</T>
-        </Box>
-    );
-}
 
 export default function MenuDesignerBottomBar() {
     const dispatch = useMenuDesignerDispatch();
@@ -132,48 +103,31 @@ export default function MenuDesignerBottomBar() {
     };
 
     return (
-        <Paper
-            elevation={2}
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                px: 2,
-                py: 1,
-                borderTop: 1,
-                borderColor: 'divider',
-            }}
-        >
-            <DeleteDropZone />
+        <div className={styles.bar}>
+            <DeleteDropZone label="Delete" grow={false} />
 
-            <Box sx={{ display: 'flex', gap: 1 }}>
+            <div className={styles.adds}>
                 <Chip
-                    icon={<PersonIcon />}
+                    icon={<Icon name="person" size="sm" />}
                     label={<T>Add Persona</T>}
                     onClick={addNewPersona}
                     variant="outlined"
-                    clickable
-                    sx={{ '& .MuiChip-icon': { ml: 0.5 } }}
                 />
                 <Chip
-                    icon={<MenuIcon />}
+                    icon={<Icon name="menu" size="sm" />}
                     label={<T>Add Menu Item</T>}
                     onClick={addNewMenu}
                     disabled={!selectedPersonaId}
                     variant="outlined"
-                    clickable
-                    sx={{ '& .MuiChip-icon': { ml: 0.5 } }}
                 />
                 <Chip
-                    icon={<BoltIcon />}
+                    icon={<Icon name="bolt" size="sm" />}
                     label={<T>Add Action</T>}
                     onClick={addNewAction}
                     disabled={!selectedMenuId}
                     variant="outlined"
-                    clickable
-                    sx={{ '& .MuiChip-icon': { ml: 0.5 } }}
                 />
-            </Box>
-        </Paper>
+            </div>
+        </div>
     );
 }

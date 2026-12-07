@@ -1,16 +1,15 @@
 import type { IMenu } from 'herp-types';
-import { IconButton, ListItemButton, ListItemIcon, ListItemText, Tooltip } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import type { CSSProperties } from 'react';
+import { Icon, IconButton, ListItem, ListItemButton, ListItemIcon, ListItemText, Tooltip } from "herp-ui";
 import { useSortable } from '@dnd-kit/sortable';
-import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
+import styles from './MenuDesignerLists.module.css';
 
 /**
- * @file One entry of the menu designer tree.
+ * @file One entry of the menu designer tree: a kit list row indented by its depth, with the expand
+ * toggle, the menu icon and label, and a mark when it is not completely configured (handover 10.10).
  */
 
 type Props = {
@@ -44,51 +43,50 @@ export default function MenuDesignerTreeItem({ menu, depth, hasChildren, isExpan
 
     const style = {
         opacity: isDragging ? 0.3 : 1,
-    };
+        '--tree-depth': depth,
+    } as CSSProperties;
 
     return (
-        <ListItemButton
-            ref={setNodeRef}
-            style={style}
-            {...attributes}
-            {...listeners}
-            selected={isSelected}
-            onClick={(e) => {
-                e.stopPropagation();
-                dispatch({ type: "SELECT_MENU", id: hid });
-            }}
-            sx={{
-                pl: 1 + depth * 2,
-                borderRadius: 1,
-                minHeight: 36,
-            }}
-        >
-            {hasChildren && (
-                <IconButton
-                    size="small"
-                    sx={{ p: 0, mr: 0.5, flexShrink: 0 }}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleExpand?.();
-                    }}
-                >
-                    {isExpanded ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
-                </IconButton>
-            )}
-            {menu.icon && (
-                <ListItemIcon sx={{ minWidth: 32 }}>
-                    <Icon>{menu.icon}</Icon>
-                </ListItemIcon>
-            )}
-            <ListItemText
-                primary={menu.label}
-                primaryTypographyProps={{ variant: 'body2', noWrap: true }}
-            />
-            {errors?.length > 0 && (
-                <Tooltip title={<T>Not completely configured yet</T>}>
-                    <ErrorOutlineIcon fontSize="small" color="error" />
-                </Tooltip>
-            )}
-        </ListItemButton>
+        <ListItem>
+            <ListItemButton
+                ref={setNodeRef}
+                style={style}
+                {...attributes}
+                {...listeners}
+                element="div"
+                className={styles.treeRow}
+                selected={!!isSelected}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    dispatch({ type: "SELECT_MENU", id: hid });
+                }}
+            >
+                {hasChildren && (
+                    <IconButton
+                        size="small"
+                        className={styles.toggle}
+                        aria-expanded={!!isExpanded}
+                        aria-label={menu.label}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleExpand?.();
+                        }}
+                    >
+                        <Icon name={isExpanded ? 'expand_more' : 'chevron_right'} size="md" />
+                    </IconButton>
+                )}
+                {menu.icon && (
+                    <ListItemIcon className={styles.itemIcon}>
+                        <Icon name={menu.icon} size="md" />
+                    </ListItemIcon>
+                )}
+                <ListItemText primary={menu.label} className={styles.itemLabel} />
+                {errors?.length > 0 && (
+                    <Tooltip title={<T>Not completely configured yet</T>}>
+                        <Icon name="error_outline" size="md" className={styles.error} />
+                    </Tooltip>
+                )}
+            </ListItemButton>
+        </ListItem>
     );
 }

@@ -1,0 +1,27 @@
+/**
+ * @file Styles of the designers' delete drop zone: a dashed box in the muted text colour; while an
+ * element is over it, an error border with the error tint; `data-grow` fills the row.
+ */
+
+.zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--herp-space-1);
+    min-width: 120px;
+    padding: var(--herp-space-1-5);
+    border: 2px dashed var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    color: var(--herp-color-text-muted);
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.zone[data-grow] {
+    flex-grow: 1;
+}
+
+.zone[data-over] {
+    border-color: var(--herp-color-error);
+    background-color: var(--herp-color-severity-error-tint);
+    color: var(--herp-color-severity-error-text);
+}

@@ -4,7 +4,7 @@ import { Link, Tab, Tabs, Text } from 'herp-ui';
 import { useT } from '../../../../../components/translation/Translation';
 import DesignerPalettePanel from '../palette/DesignerPalettePanel';
 import { LayoutPaletteItems } from '../layout/LayoutPaletteItems';
-import { DeleteDropZone } from '../../layouts/LayoutDesignerBottomBar';
+import { DeleteDropZone } from './DeleteDropZone';
 import styles from './DesignerFrame.module.css';
 
 /**

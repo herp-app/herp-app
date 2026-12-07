@@ -1,5 +1,5 @@
 import type { IMenu, IPersona, ISchema } from 'herp-types';
-import { Box } from '@mui/material';
+import { Icon } from "herp-ui";
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
     DndContext,
@@ -30,7 +30,6 @@ import {
     useMenuDesignerState,
     useMenuDesignerDispatch,
 } from './MenuDesignerContext';
-import Icon from '../../../../ui/Icon';
 import MenuDesignerPersonaList from './MenuDesignerPersonaList';
 import MenuDesignerTree from './MenuDesignerTree';
 import MenuDesignerActions from './MenuDesignerActions';
@@ -41,9 +40,13 @@ import MenuDesignerSaveModal from './MenuDesignerSaveModal';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 import { DesignerSaveButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
+import { personaColorValue } from '../../../../components/app/PersonaSwitcher';
+import frame from '../_shared/frame/DesignerFrame.module.css';
+import styles from './MenuDesigner.module.css';
 
 /**
  * @file Menu designer: personas and their menu trees with drag-and-drop, edit sidebars and save.
+ * The frame, drag preview and drop line are on herp-ui (handover 10.10).
  */
 
 type Props = {
@@ -313,61 +316,46 @@ function MenuDesignerUi({
                         id="menuDesignerSidebar"
                         open={true}
                         sidebar={
-                            <Box onMouseDown={e => e.stopPropagation()}>
+                            <div onMouseDown={e => e.stopPropagation()}>
                                 <MenuDesignerSidebar />
-                            </Box>
+                            </div>
                         }
                     >
-                        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                            <Box sx={{ display: 'flex', flexGrow: 1, overflow: 'hidden' }}>
+                        <div className={styles.body}>
+                            <div className={styles.columns}>
                                 <MenuDesignerPersonaList />
-                                <Box sx={{ flexGrow: 1, overflow: 'auto', p: 1 }}>
+                                <div className={styles.tree}>
                                     {selectedPersona ? (
                                         <MenuDesignerTree personaPrimaryMenu={selectedPersona.primaryMenu} />
                                     ) : (
-                                        <Box sx={{ p: 3, color: 'text.secondary', textAlign: 'center' }}>
+                                        <div className={styles.empty}>
                                             <T>Select a persona to view its menu tree.</T>
-                                        </Box>
+                                        </div>
                                     )}
-                                </Box>
+                                </div>
                                 <MenuDesignerActions />
-                            </Box>
+                            </div>
                             <MenuDesignerBottomBar />
-                        </Box>
+                        </div>
                     </SidebarRight>
                     <DragOverlay>
                         {(activeMenu || activePersona) && (
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 0.5, bgcolor: 'background.paper', boxShadow: 3, borderRadius: 1 }}>
+                            <div className={frame.dragOverlay}>
                                 {(activeMenu?.icon || activePersona?.icon) && (
-                                    <Icon sx={{ color: activePersona?.color }}>{activeMenu?.icon ?? activePersona?.icon ?? ''}</Icon>
+                                    <Icon
+                                        name={activeMenu?.icon ?? activePersona?.icon ?? ''}
+                                        size="lg"
+                                        style={activePersona ? { color: personaColorValue(activePersona.color) } : undefined}
+                                    />
                                 )}
                                 {activeMenu?.label ?? activePersona?.label}
-                            </Box>
+                            </div>
                         )}
                     </DragOverlay>
                     {dropIndicator && (
-                        <Box
-                            sx={{
-                                position: 'fixed',
-                                top: dropIndicator.y - 1,
-                                left: dropIndicator.x,
-                                width: dropIndicator.width,
-                                height: 2,
-                                bgcolor: 'primary.main',
-                                borderRadius: 1,
-                                pointerEvents: 'none',
-                                zIndex: 1300,
-                                '&::before': {
-                                    content: '""',
-                                    position: 'absolute',
-                                    left: -3,
-                                    top: -3,
-                                    width: 8,
-                                    height: 8,
-                                    borderRadius: '50%',
-                                    bgcolor: 'primary.main',
-                                },
-                            }}
+                        <div
+                            className={styles.dropLine}
+                            style={{ top: dropIndicator.y - 1, left: dropIndicator.x, width: dropIndicator.width }}
                         />
                     )}
                 </DndContext>
