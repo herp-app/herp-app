@@ -3,30 +3,43 @@ import { slotElementVariantKey } from "../ILayout.js";
 
 /**
  * @file Container placements: a placement that holds other placements, e.g. a card placed in a slot
- * with the fields inside it. The registry names the inner slots of every container kind, so a new
- * kind (tabs, columns) is one entry here plus its renderer. A placement sits in a container when its
- * `parent` names the container placement's `_hid` and one of its inner slots. The rule: the parent is
+ * with the fields inside it. The registry names the inner slots of every container kind (a card has
+ * one, tabs have one per tab), so a new kind is one entry here plus its renderer. A placement sits in
+ * a container when its `parent` names the container placement's `_hid` and one of its inner slots. The rule: the parent is
  * a placement of the same list, is a container, has that inner slot, and containers nest one level
  * only (a container sits in no container, a child of a container is no container). A placement that
  * breaks the rule renders in its own slot, as if it had no parent.
  */
 
-/** The inner slots of every container kind, in order. Elements not listed are no containers. */
-export const CONTAINER_SLOTS: Readonly<Partial<Record<LayoutSlotElementVariantKey, readonly string[]>>> = {
-    fieldset: ["content"],
+type ContainerSlots = { [K in LayoutSlotElementVariantKey]?: (variant: NonNullable<ILayoutSlotElement[K]>) => readonly string[] };
+
+const CONTENT: readonly string[] = ["content"];
+
+/** The inner slots of every container kind, in order, read from the element's settings. Elements
+ *  not listed are no containers. A card has one inner slot, tabs have one per tab. */
+export const CONTAINER_SLOTS: Readonly<ContainerSlots> = {
+    fieldset: () => CONTENT,
+    tabs: (tabs) => (tabs.tabs ?? []).map((tab) => tab?.id).filter((id): id is string => typeof id === "string" && id !== ""),
 };
 
 const NO_SLOTS: readonly string[] = [];
 
+/** Whether an element kind is a container kind. */
+export function isContainerKind(kind: string | undefined | null): boolean {
+    return !!kind && Object.prototype.hasOwnProperty.call(CONTAINER_SLOTS, kind);
+}
+
 /** The inner slots of a slot element; empty for an element that is no container. */
 export function containerSlotsOf(element: ILayoutSlotElement | undefined | null): readonly string[] {
     const kind = slotElementVariantKey(element ?? undefined);
-    return (kind && CONTAINER_SLOTS[kind]) || NO_SLOTS;
+    if (!element || !kind) return NO_SLOTS;
+    const slotsOf = CONTAINER_SLOTS[kind] as ((variant: unknown) => readonly string[]) | undefined;
+    return slotsOf ? slotsOf(element[kind]) : NO_SLOTS;
 }
 
-/** Whether a slot element is a container. */
+/** Whether a slot element is a container (also tabs without a tab yet). */
 export function isContainerElement(element: ILayoutSlotElement | undefined | null): boolean {
-    return containerSlotsOf(element).length > 0;
+    return isContainerKind(slotElementVariantKey(element ?? undefined));
 }
 
 /** The key of a container's inner slot, as renderers and designers address it like a slot id. */

@@ -6,8 +6,8 @@ import type { IFieldWidget, LabelPlacement, WidgetLabelPlacement } from "./IFiel
  * tabs, wrappers, fixToTop and root-only page areas) plus its optional sidebar rail (`sidebarRail`:
  * sections beside the page, each a slot). The place that uses a layout maps its slots to fields or
  * standalone elements, and adds visibility rules. A tab of a tabs element can carry an icon. A tabs
- * element made in code can mount only its open tab. A placement can be a container (a card placed in a
- * slot): the placements inside it name it as their `parent` (see `utils/layoutContainers`).
+ * element made in code can mount only its open tab. A placement can be a container (a card or tabs placed
+ * in a slot): the placements inside it name it as their `parent` (see `utils/layoutContainers`).
  */
 
 // ── Conditional visibility ────────────────────────────────────────────
@@ -432,6 +432,32 @@ export interface IElementFieldsetVariant {
     defaultOpen?: boolean;
 }
 
+/** A tab of a placed tabs container: its `id` names its inner slot. */
+export interface IElementTabsTab {
+    id: string;
+    label: string;
+    /** Icon name (an icon ligature) shown in front of the label. */
+    icon?: string;
+}
+
+/**
+ * Tabs placed in a slot: a container placement with one inner slot per tab (the tab's `id`); its
+ * content are the placements that name it and a tab as their `parent`. With a `label` the tabs sit in
+ * a frame with the settings of a placed card (label, icon, description, look, collapsing).
+ */
+export interface IElementTabsVariant {
+    tabs: IElementTabsTab[];
+    /** Id of the tab that is open first. Without it (or with an unknown id) the first tab opens. */
+    defaultTab?: string;
+    /** Heading of the frame around the tabs; without it the tabs have no frame. */
+    label?: string;
+    icon?: string;
+    description?: string;
+    variant?: FieldsetVariant;
+    collapsible?: boolean;
+    defaultOpen?: boolean;
+}
+
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
@@ -446,6 +472,8 @@ export interface ILayoutSlotElement {
     workflowActions?: IElementWorkflowActionsVariant;
     /** A container: the placements naming it as `parent` render inside it. */
     fieldset?: IElementFieldsetVariant;
+    /** A container: tabs, the placements naming it and one of its tabs as `parent` render in that tab. */
+    tabs?: IElementTabsVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -528,6 +556,7 @@ export function slotElementVariantKey(
     if (element.usages) return "usages";
     if (element.workflowActions) return "workflowActions";
     if (element.fieldset) return "fieldset";
+    if (element.tabs) return "tabs";
     return undefined;
 }
 

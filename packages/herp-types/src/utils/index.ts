@@ -32,7 +32,7 @@ export { relativeDirOf, resolveRelativeRef } from "./relativeRef.js";
 export { resolveLabelPlacement } from "./labelPlacement.js";
 export type { ResolveLabelPlacementArgs } from "./labelPlacement.js";
 export { canPlacePageArea, layoutChildRegions, pageAreaViolations } from "./layoutPageAreas.js";
-export { CONTAINER_SLOTS, containerPlacementViolations, containerSlotKey, containerSlotsOf, isContainerElement, parseContainerSlotKey, resolvePlacementSlots } from "./layoutContainers.js";
+export { CONTAINER_SLOTS, containerPlacementViolations, containerSlotKey, containerSlotsOf, isContainerElement, isContainerKind, parseContainerSlotKey, resolvePlacementSlots } from "./layoutContainers.js";
 export type { ContainerPlacementViolation, ResolvedPlacementSlot } from "./layoutContainers.js";
 export { freeSidebarRailSectionId, layoutSlotRegion, layoutTreeSlotIds, sidebarRailSlotIds, sidebarRailViolations } from "./layoutSidebarRail.js";
 export type { SidebarRailViolation } from "./layoutSidebarRail.js";
