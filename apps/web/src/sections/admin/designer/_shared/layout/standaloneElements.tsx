@@ -10,6 +10,7 @@ import { MessageElementSettings } from './MessageElementSettings';
 import { TitleElementSettings } from './TitleElementSettings';
 import { WorkflowActionsElementSettings } from './WorkflowActionsElementSettings';
 import { FieldsetElementSettings } from './FieldsetElementSettings';
+import { TabsElementSettings } from './TabsElementSettings';
 import LayoutText from '../../../../../components/layout/LayoutText';
 import LayoutView from '../../../../../components/layout/LayoutView';
 import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
@@ -23,7 +24,8 @@ import styles from "./standaloneElements.module.css";
 /**
  * @file The standalone slot elements of the designers (text, display, view, timeline, a card and
  * more). It holds their palette, their canvas previews, their empty blocks and their settings panels.
- * A card (`fieldset`) is a container: the placer shows its inner slot as a drop zone below it.
+ * A card (`fieldset`) and tabs (`tabs`) are containers: the placer shows their inner slots (the card's
+ * content, one per tab) as drop zones below them.
  */
 
 /**
@@ -34,7 +36,7 @@ import styles from "./standaloneElements.module.css";
  * reads this registry, so adding an element is one entry here plus its herp-types
  * variant arm and its runtime renderer (Layout.tsx). No more 3× wiring.
  */
-export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'workflowActions' | 'fieldset';
+export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'workflowActions' | 'fieldset' | 'tabs';
 
 interface StandaloneElementDef {
     kind: StandaloneKind;
@@ -186,6 +188,19 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         isConfigured: (el) => !!el.fieldset,
         // The card's chip; its content shows as the drop zone below it.
         renderCanvas: (el) => <ElementCanvasCard icon="view_agenda" label={el.fieldset?.label || 'Card'} kind="card" />,
+    },
+    {
+        kind: 'tabs',
+        label: 'Tabs',
+        description: 'Tabs that hold fields and elements, one place per tab',
+        icon: 'tab',
+        empty: () => ({ tabs: { tabs: [{ id: 'tab-1', label: 'Tab 1' }, { id: 'tab-2', label: 'Tab 2' }] } }),
+        renderSettings: (el, update) =>
+            el.tabs ? <TabsElementSettings value={el.tabs} onChange={(next) => update({ tabs: next })} /> : null,
+        placeholder: 'Tabs — drop elements into a tab',
+        isConfigured: (el) => !!el.tabs,
+        // The tabs' chip; each tab shows as a named drop zone below it.
+        renderCanvas: (el) => <ElementCanvasCard icon="tab" label={el.tabs?.label || 'Tabs'} kind="tabs" />,
     },
 ];
 

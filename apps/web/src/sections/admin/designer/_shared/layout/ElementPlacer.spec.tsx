@@ -23,7 +23,8 @@ import {
  * slots, slots inside a page area moved within the root), plus the session-only page-area
  * preview flag surviving the central undo. A placed card keeps its content under its inner slot
  * (`<card id>/content`) through layout changes, a deleted card leaves its content in its place, and
- * a card never goes into a card.
+ * a card never goes into a card. Placed tabs keep their content per tab (`<tabs id>/<tab id>`); the
+ * content of a removed tab goes to the first tab left, or to the place of the tabs without a tab.
  */
 
 const ROOT_ONE_SLOT: ILayoutRegion = {
@@ -272,5 +273,67 @@ describe('ElementPlacer: placed cards', () => {
         const { placerDispatch, getState } = withCard();
         placerDispatch({ type: 'SLOT_MOVE', elementId: 'card', fromSlotId: 'a', toSlotId: INNER });
         expect(getState().slotAssignments.a).toEqual(['x', 'card', 'y']);
+    });
+});
+
+describe('ElementPlacer: placed tabs', () => {
+    const TABS = 'Item.6526b7e0f1c2a3b4c5d6e7e1';
+    const SALES = `${TABS}/sales`;
+    const PURCHASE = `${TABS}/purchase`;
+    const tabsElement = (tabs: Array<{ id: string; label: string }>) => ({ tabs: { tabs } });
+    const BOTH = [{ id: 'sales', label: 'Sales' }, { id: 'purchase', label: 'Purchase' }];
+
+    function withTabs() {
+        const api = setup(ROOT_THREE_SLOTS);
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'x', label: 'X' } });
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'tabs', itemHid: TABS, element: tabsElement(BOTH) } });
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'y', label: 'Y' } });
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'e1', label: 'E1' } });
+        api.placerDispatch({ type: 'PLACED_SET', element: { id: 'e2', label: 'E2' } });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'a', elementId: 'x' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'a', elementId: 'tabs' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'a', elementId: 'y' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: SALES, elementId: 'e1' });
+        api.placerDispatch({ type: 'SLOT_ASSIGN', slotId: PURCHASE, elementId: 'e2' });
+        return api;
+    }
+
+    it('puts elements into each tab', () => {
+        const s = withTabs().getState();
+        expect(s.slotAssignments[SALES]).toEqual(['e1']);
+        expect(s.slotAssignments[PURCHASE]).toEqual(['e2']);
+    });
+
+    it('moves the content of a removed tab to the end of the first tab left', () => {
+        const { placerDispatch, getState } = withTabs();
+        placerDispatch({ type: 'PLACED_UPDATE', id: 'tabs', data: { element: tabsElement([BOTH[1]]) } });
+        const s = getState();
+        expect(s.slotAssignments[PURCHASE]).toEqual(['e2', 'e1']);
+        expect(s.slotAssignments[SALES]).toBeUndefined();
+    });
+
+    it('leaves the content in the place of the tabs when the last tab is removed', () => {
+        const { placerDispatch, getState } = withTabs();
+        placerDispatch({ type: 'PLACED_UPDATE', id: 'tabs', data: { element: tabsElement([]) } });
+        const s = getState();
+        expect(s.slotAssignments.a).toEqual(['x', 'tabs', 'e1', 'e2', 'y']);
+        expect(s.slotAssignments[SALES]).toBeUndefined();
+        expect(s.slotAssignments[PURCHASE]).toBeUndefined();
+    });
+
+    it('leaves the content of all tabs in their place when the tabs are deleted', () => {
+        const { placerDispatch, getState } = withTabs();
+        placerDispatch({ type: 'PLACED_DELETE', id: 'tabs' });
+        expect(getState().slotAssignments.a).toEqual(['x', 'e1', 'e2', 'y']);
+    });
+
+    it('puts no card and no tabs into a tab', () => {
+        const { placerDispatch, getState } = withTabs();
+        placerDispatch({ type: 'PLACED_SET', element: { id: 'card', itemHid: 'Item.6526b7e0f1c2a3b4c5d6e7e2', element: { fieldset: { label: 'Card' } } } });
+        placerDispatch({ type: 'SLOT_ASSIGN', slotId: SALES, elementId: 'card' });
+        placerDispatch({ type: 'SLOT_ASSIGN', slotId: SALES, elementId: 'tabs' });
+        const s = getState();
+        expect(s.slotAssignments[SALES]).toEqual(['e1']);
+        expect(s.slotAssignments.a).toEqual(['x', 'tabs', 'y']);
     });
 });
