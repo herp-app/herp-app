@@ -1,17 +1,19 @@
 /**
  * @file Styles of the layout slot boxes: the wrapping row of an `inline` slot, the auto-fit grid of a
  * `grid` slot with `minColumnWidth` (columns of at least `--slot-min-column`, never wider than the
- * slot), the grid by columns (`--slot-columns`), the aligned stack, and their alignment. The gaps
+ * slot), the grid by columns (`--slot-columns`), the aligned stack, the plain stack with a gap of its
+ * own (cards placed one below the other), and their alignment. The gaps
  * are classes of LayoutGap.module.css. A slot whose every placement is hidden as empty is hidden
  * itself and takes no room.
  */
 
-/* The `hidden` attribute alone loses against the display of a box class. The plain stack has no
-   display of its own, so the attribute is enough there. */
+/* The `hidden` attribute alone loses against the display of a box class. The plain stack without a
+   gap has no display of its own, so the attribute is enough there. */
 .inline[hidden],
 .autoGrid[hidden],
 .columns[hidden],
-.alignedStack[hidden] {
+.alignedStack[hidden],
+.stack[hidden] {
     display: none;
 }
 
@@ -80,4 +82,10 @@
 
 .alignedStack[data-align="right"] {
     align-items: flex-end;
+}
+
+/* A plain stack with a gap of its own: its placements one below the other, the gap between them. */
+.stack {
+    display: flex;
+    flex-direction: column;
 }

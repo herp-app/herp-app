@@ -77,4 +77,15 @@ describe("LayoutRegion", () => {
         expect(container.querySelector("[data-region-layout='stack']")).not.toBeNull();
         expect(container.querySelector("[data-slot-layout='columns']")).toBeNull();
     });
+
+    it("keeps the gap a plain slot asks for between its placements (cards placed one below the other)", () => {
+        const region: ILayoutRegion = { id: "root", layout: "stack", elements: [{ slot: { id: "side", gap: "sm" } }, { slot: { id: "fields" } }] };
+        const slotMap = new Map([["side", <p key="s">Card</p>], ["fields", <p key="f">Field</p>]]);
+        const { container } = render(<LayoutRegion region={region} slotMap={slotMap} />);
+        const [withGap, withoutGap] = Array.from(container.querySelectorAll<HTMLElement>("[data-slot]"));
+        expect(withGap.getAttribute("data-slot-layout")).toBe("stack");
+        expect(withGap.className).toMatch(/sm/);
+        // A slot without a gap of its own stays the plain list of field rows it was.
+        expect(withoutGap.hasAttribute("data-slot-layout")).toBe(false);
+    });
 });
