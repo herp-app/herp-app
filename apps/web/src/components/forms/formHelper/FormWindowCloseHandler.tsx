@@ -5,6 +5,7 @@ import T, { useT } from "../../translation/Translation";
 import { useFormDirtyCount, useFormInitialValues, useFormPresence, useFormUser } from "../formContext/FormContext";
 import { useTabById, useTabId, useTabWillNavigate } from "../../../app/tabs/TabContext";
 import { useDockEntry } from "../../../app/modal/dockEntryContext";
+import { useInlineRecord } from "../../../app/modal/inlineRecordContext";
 import { useRegisterUnsaved, useUnsavedChanges } from "../../../app/unsaved/UnsavedChanges";
 import { getHid, isHidOrTempId } from "../../../utils/helper";
 import { isHumanUser } from "../../../utils/userTypes";
@@ -43,6 +44,7 @@ const FormWindowCloseHandler = forwardRef(({ armed, actionRef }: Props, ref: Rea
     const id = useId();
     const unsaved = useUnsavedChanges();
     const dockEntry = useDockEntry();
+    const inlineRecord = useInlineRecord();
     const tab = useTabById(useTabId());
     const initialValues = useFormInitialValues();
 
@@ -61,18 +63,22 @@ const FormWindowCloseHandler = forwardRef(({ armed, actionRef }: Props, ref: Rea
     // In a tab: the tab's question lists this form while it has unsaved changes.
     const isNew = !isHidOrTempId(getHid(initialValues?._hid));
     const counted = { $count: dirtyCount };
-    const title = dockEntry
-        ? (isNew ? t("New $title", { $title: dockEntry.label }) : dockEntry.label)
+    // A form below a field is named by its record; a column window by its label; the page by its tab.
+    const recordLabel = inlineRecord?.label ?? dockEntry?.label;
+    const title = recordLabel
+        ? (isNew ? t("New $title", { $title: recordLabel }) : recordLabel)
         : (tab?.label ?? t("This page"));
+    const inColumn = !!dockEntry && !inlineRecord;
     const detail = isNew
-        ? (dockEntry ? t("Not created yet, in the column") : t("Not created yet"))
-        : (dockEntry ? t("$count changes, in the column", counted) : t("$count changes", counted));
+        ? (inColumn ? t("Not created yet, in the column") : t("Not created yet"))
+        : (inColumn ? t("$count changes, in the column", counted) : t("$count changes", counted));
     useRegisterUnsaved(didChange ? {
         id,
         title,
         detail,
         depth: dockEntry ? dockEntry.depth : null,
         dockEntryId: dockEntry?.id,
+        inline: !!inlineRecord,
         save: () => new Promise<boolean>((resolve) => {
             const action = actionRef?.current;
             if (!action) {

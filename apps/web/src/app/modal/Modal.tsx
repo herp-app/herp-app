@@ -8,6 +8,7 @@ import {
 } from './modalStore';
 import { CentredModalContext } from './centredModalContext';
 import { DockEntryContext } from './dockEntryContext';
+import { InlineRecordContext } from './inlineRecordContext';
 
 export interface ModalProps {
     /** When true the modal is pushed onto the global stack. Controlled by the
@@ -90,9 +91,13 @@ export function Modal({
 
     if (!open || !container) return null;
     // Content of a centred modal: a record window opened from here stays centred (see RecordWindow),
-    // and a form in it is in no column window.
+    // and a form in it is in no column window and below no field.
     return createPortal(
-        <CentredModalContext.Provider value><DockEntryContext.Provider value={null}>{children}</DockEntryContext.Provider></CentredModalContext.Provider>,
+        <CentredModalContext.Provider value>
+            <DockEntryContext.Provider value={null}>
+                <InlineRecordContext.Provider value={null}>{children}</InlineRecordContext.Provider>
+            </DockEntryContext.Provider>
+        </CentredModalContext.Provider>,
         container,
     );
 }

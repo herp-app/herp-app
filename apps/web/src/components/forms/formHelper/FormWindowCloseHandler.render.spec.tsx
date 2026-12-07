@@ -9,6 +9,7 @@ import { FormValidationModes } from 'herp-types';
 import FormWindowCloseHandler from './FormWindowCloseHandler';
 import { TabIdProvider, runWillNavigateHooks } from '../../../app/tabs/TabContext';
 import { UnsavedChangesProvider } from '../../../app/unsaved/UnsavedChanges';
+import { InlineRecordContext } from '../../../app/modal/inlineRecordContext';
 import { FormInstanceContext, fieldKey, fieldPathsAtom, fieldStateAtomFamily, formMetaAtom, presenceAtom } from '../formContext/atoms';
 
 /**
@@ -20,11 +21,10 @@ import { FormInstanceContext, fieldKey, fieldPathsAtom, fieldStateAtomFamily, fo
  * instead: for leaving the tab and for its own close, which "Don't save" lets through.
  */
 
-vi.mock('../../translation/Translation', () => ({
-    default: ({ children }: { children: string }) => <>{children}</>,
-    t: (input: string) => input,
-    useT: () => (input: string) => input,
-}));
+vi.mock('../../translation/Translation', () => {
+    const t = (input: string, replace?: Record<string, unknown>) => Object.entries(replace ?? {}).reduce((text, [key, value]) => text.replace(key, String(value)), input);
+    return { default: ({ children }: { children: string }) => <>{children}</>, t, useT: () => t };
+});
 
 const FORM_ID = 'close-form';
 
@@ -51,7 +51,7 @@ function fieldState(dirty: boolean): IFormFieldState {
     };
 }
 
-function renderGuard({ armed = true, dirty = true, presence = [] as IFormState['presence'], inTab = false } = {}) {
+function renderGuard({ armed = true, dirty = true, presence = [] as IFormState['presence'], inTab = false, inline = undefined as string | undefined } = {}) {
     const store = createStore();
     const meta = {
         _hid: 'Form.6a1f00000000000000000011',
@@ -72,7 +72,11 @@ function renderGuard({ armed = true, dirty = true, presence = [] as IFormState['
         <Provider store={store}>
             <FormInstanceContext.Provider value={FORM_ID}>
                 {inTab
-                    ? <TabIdProvider tabId="tab-1"><UnsavedChangesProvider><FormWindowCloseHandler ref={ref} armed={armed} /></UnsavedChangesProvider></TabIdProvider>
+                    ? <TabIdProvider tabId="tab-1"><UnsavedChangesProvider>
+                        {inline
+                            ? <InlineRecordContext.Provider value={{ label: inline }}><FormWindowCloseHandler ref={ref} armed={armed} /></InlineRecordContext.Provider>
+                            : <FormWindowCloseHandler ref={ref} armed={armed} />}
+                    </UnsavedChangesProvider></TabIdProvider>
                     : <FormWindowCloseHandler ref={ref} armed={armed} />}
             </FormInstanceContext.Provider>
         </Provider>,
@@ -161,5 +165,12 @@ describe('FormWindowCloseHandler in a tab', () => {
         expect(dialogShown()).toBe(false);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); });
         expect(next).not.toHaveBeenCalled();
+    });
+
+    it('names a form open below its field by its record ("New Address")', async () => {
+        renderGuard({ inTab: true, inline: 'Address' });
+        await waitFor(() => expect(screen.getByText('Save changes?')).toBeTruthy());
+        expect(screen.getByRole('alertdialog').textContent).toContain('New Address');
+        expect(screen.getByRole('alertdialog').textContent).toContain('Not created yet');
     });
 });

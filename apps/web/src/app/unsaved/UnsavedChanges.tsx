@@ -45,13 +45,13 @@ export function useRegisterUnsaved(entry: UnsavedEntry | null): void {
     const id = entry?.id;
     const latest = useRef(entry);
     latest.current = entry;
-    const { title, detail, depth, dockEntryId } = entry ?? {};
+    const { title, detail, depth, dockEntryId, inline } = entry ?? {};
     useEffect(() => {
         if (!unsaved || !id || !latest.current) return undefined;
         // The save function changes every render; the entry calls the latest one.
         unsaved.register({ ...latest.current, save: () => latest.current?.save() ?? Promise.resolve(true) });
         return () => unsaved.unregister(id);
-    }, [unsaved, id, title, detail, depth, dockEntryId]);
+    }, [unsaved, id, title, detail, depth, dockEntryId, inline]);
 }
 
 /** Waits a frame, so a saved record set in a field (the new customer in the order) reaches its form. */
