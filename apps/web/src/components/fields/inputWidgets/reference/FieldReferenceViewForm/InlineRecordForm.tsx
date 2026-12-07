@@ -6,6 +6,8 @@ import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseH
 import { useT } from "../../../../translation/Translation";
 import { DataContextProvider } from "../../../../../app/dataContext/DataContext";
 import { InlineRecordContext } from "../../../../../app/modal/inlineRecordContext";
+import { SingleColumnLayout } from "../../../../layout/singleColumnLayout";
+import { MultipleListContext } from "../../multiple/multipleListContext";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import styles from "./InlineRecordForm.module.css";
 
@@ -16,7 +18,8 @@ import styles from "./InlineRecordForm.module.css";
  * Cancel and Create / Update. Saving sets the record in the field (`onSaved`); Cancel and Escape go
  * through the form's close guard (the tab's "Save changes?" question for unsaved input). The form
  * learns it sits below a field (`InlineRecordContext`), so the question names it and saves it before
- * the record the field belongs to.
+ * the record the field belongs to. The panel is narrow: the form's layout runs in one column
+ * (`SingleColumnLayout`).
  */
 
 type Props = {
@@ -62,9 +65,13 @@ export default function InlineRecordForm({ formId, contentId, recordLabel, onSav
             {/* The field's ring (another person in it) is not the ring of the fields of this form. */}
             <FieldHighlight>
                 <InlineRecordContext.Provider value={{ label: recordLabel }}>
-                    <DataContextProvider contextName="referenceSelection">
-                        <ReferenceSelectionForm formId={formId} contentId={contentId} onChange={onSaved} actionRef={actionRef} ref={closeRef} inline />
-                    </DataContextProvider>
+                    <SingleColumnLayout.Provider value>
+                        <MultipleListContext.Provider value={null}>
+                            <DataContextProvider contextName="referenceSelection">
+                                <ReferenceSelectionForm formId={formId} contentId={contentId} onChange={onSaved} actionRef={actionRef} ref={closeRef} inline />
+                            </DataContextProvider>
+                        </MultipleListContext.Provider>
+                    </SingleColumnLayout.Provider>
                 </InlineRecordContext.Provider>
             </FieldHighlight>
             <div className={styles.actions}>

@@ -13,6 +13,7 @@ import LayoutPageArea from './LayoutPageArea';
 import { useLayoutVisibilityContext } from './LayoutVisibility';
 import { useLayoutSlotState } from './LayoutSlotState';
 import { FieldPresentationProvider } from '../fields/fieldPresentation';
+import { useSingleColumnLayout } from './singleColumnLayout';
 import styles from './LayoutElement.module.css';
 
 /**
@@ -83,10 +84,12 @@ export function slotPresentationProposal(
  *  `--slot-columns`, an aligned stack is a flex column, and a plain stack is a bare div. A plain
  *  stack and a grid by columns are herp-ui FieldRowLists, which draw the lines between their field
  *  rows. Every branch carries `data-slot`, so a container (a `strip` wrapper) can
- *  address the slot's items. */
+ *  address the slot's items. Where one column is asked for (`SingleColumnLayout`) the grids are
+ *  stacks. */
 function LayoutSlotContainer({ data, emptied, children }: { data: ILayoutSlotData; emptied?: boolean; children: ReactNode }): ReactElement {
     const align = data.align;
-    const moduleBox = slotModuleBox(data);
+    const singleColumn = useSingleColumnLayout();
+    const moduleBox = singleColumn && data.layout === 'grid' ? undefined : slotModuleBox(data);
     // Hidden, never removed: see the file comment.
     const hidden = emptied || undefined;
     if (moduleBox) {
@@ -96,7 +99,7 @@ function LayoutSlotContainer({ data, emptied, children }: { data: ILayoutSlotDat
             </div>
         );
     }
-    if (data.layout === 'grid' && data.columns) {
+    if (data.layout === 'grid' && data.columns && !singleColumn) {
         const columns = data.columns.map((c) => `${c.span}fr`).join(' ');
         return (
             <FieldRowList className={slotClassName(styles.columns, data.gap)} hidden={hidden} data-slot="" data-slot-layout="columns" data-align={align} style={{ '--slot-columns': columns } as CSSProperties}>

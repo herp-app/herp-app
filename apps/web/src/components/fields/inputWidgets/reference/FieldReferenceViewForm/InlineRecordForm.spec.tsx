@@ -4,6 +4,7 @@ import { forwardRef, useImperativeHandle } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FormActionRef } from "../../../../forms/FormAction";
 import { useInlineRecord } from "../../../../../app/modal/inlineRecordContext";
+import { useSingleColumnLayout } from "../../../../layout/singleColumnLayout";
 import InlineRecordForm from "./InlineRecordForm";
 
 /**
@@ -26,7 +27,8 @@ vi.mock("./ReferenceSelectionForm", () => ({
         useImperativeHandle(ref, () => ({ onClose: guard }));
         if (props.actionRef) props.actionRef.current = { saved } as unknown as FormActionRef;
         const inline = useInlineRecord();
-        return <p>form {props.formId} {props.contentId ?? "new"} below {inline?.label}</p>;
+        const singleColumn = useSingleColumnLayout();
+        return <p>form {props.formId} {props.contentId ?? "new"} below {inline?.label}{singleColumn ? ", one column" : ""}</p>;
     }),
 }));
 
@@ -47,10 +49,10 @@ function renderForm(contentId?: string) {
 }
 
 describe("InlineRecordForm", () => {
-    it("names a new record and creates it with its own button", () => {
+    it("names a new record, lays its form out in one column, and creates it with its own button", () => {
         renderForm();
         const panel = screen.getByRole("region", { name: "New Address" });
-        expect(panel.textContent).toContain("form Form.1 new below Address");
+        expect(panel.textContent).toContain("form Form.1 new below Address, one column");
         fireEvent.click(screen.getByRole("button", { name: "Create" }));
         expect(saved).toHaveBeenCalledTimes(1);
     });

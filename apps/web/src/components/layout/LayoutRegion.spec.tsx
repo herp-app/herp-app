@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { render } from "../../../test/util/test-utils";
 import LayoutRegion from "./LayoutRegion";
 import { gridTemplateColumnsOf } from "./LayoutUtils";
+import { SingleColumnLayout } from "./singleColumnLayout";
 
 /**
  * @file Spec of a layout region: a plain div styled by a CSS Module, no MUI box. As a grid each
  * column is `minmax(0, <span>fr)` (handed over as `--region-columns`), so a long line (a log line
  * or a code block) cannot make its column wider than its share; otherwise a stack. A grid of page
  * columns (regions, cards) stacks its columns when narrow; a grid of slots keeps them side by side.
+ * In a narrow place that asks for one column (`SingleColumnLayout`, a small form below a field) every
+ * grid, of the region and of a slot, runs one below the other.
  */
 
 describe("LayoutRegion", () => {
@@ -56,5 +59,22 @@ describe("LayoutRegion", () => {
         const { container } = render(<><LayoutRegion region={columns} slotMap={slotMap} /><LayoutRegion region={slots} slotMap={slotMap} /></>);
         const grids = Array.from(container.querySelectorAll<HTMLElement>("[data-region-layout='grid']"));
         expect(grids.map((grid) => grid.hasAttribute("data-stacks-narrow"))).toEqual([true, false]);
+    });
+
+    it("runs every grid one below the other where one column is asked for", () => {
+        const region: ILayoutRegion = {
+            id: "root",
+            layout: "grid",
+            columns: [{ span: 8 }, { span: 4 }],
+            elements: [
+                { slot: { id: "address", layout: "grid", columns: [{ span: 6 }, { span: 6 }] } },
+                { slot: { id: "side" } },
+            ],
+        };
+        const slotMap = new Map([["address", <p key="a">Street</p>], ["side", <p key="s">Side</p>]]);
+        const { container } = render(<SingleColumnLayout.Provider value><LayoutRegion region={region} slotMap={slotMap} /></SingleColumnLayout.Provider>);
+        expect(container.querySelector("[data-region-layout='grid']")).toBeNull();
+        expect(container.querySelector("[data-region-layout='stack']")).not.toBeNull();
+        expect(container.querySelector("[data-slot-layout='columns']")).toBeNull();
     });
 });
