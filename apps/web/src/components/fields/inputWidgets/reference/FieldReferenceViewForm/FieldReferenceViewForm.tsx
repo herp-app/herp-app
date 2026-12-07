@@ -1,9 +1,11 @@
-import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Icon, IconButton, Tooltip } from "herp-ui";
+import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IForm, IValues } from 'herp-types';
+import { FieldHighlight, Icon, IconButton, Tooltip } from "herp-ui";
 import { parseContentType } from 'herp-types';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useT } from '../../../../translation/Translation';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
+import InlineRecordForm from './InlineRecordForm';
+import { isCompactForm } from './recordFormSize';
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import FieldReferenceDefault from '../FieldReferenceDefault';
 import styles from './FieldReferenceViewForm.module.css';
@@ -24,12 +26,14 @@ import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/
 /**
  * @file Reference input widget with a list window: the search field every reference uses
  * (FieldReferenceDefault — type to search, pick a suggestion), with icon buttons at its end that open
- * the window on the full list, on editing the chosen record or on creating a new one. A configured
- * display of the chosen record shows below the field. A pick, from the suggestions or the window,
- * fills the configured sibling fields (`fillFields`). On a page in a tab the window docks as a column
- * beside the page, and the field says so below itself while it is open. The search field resolves the
- * prefix and suffix (context pills) and names the record by the label override (`template`), else by
- * its own label.
+ * the full list, editing the chosen record or creating a new one. Creating and editing with a small
+ * form (`isCompactForm`: a few input fields, nothing nested) open the form right below the field
+ * (`InlineRecordForm`); the full list and bigger forms open the record window, which on a page in a
+ * tab docks as a column beside the page; the field is then ringed and says so below itself. A
+ * configured display of the chosen record shows below the field. A pick, from the suggestions or the
+ * window, fills the configured sibling fields (`fillFields`). The search field resolves the prefix and
+ * suffix (context pills) and names the record by the label override (`template`), else by its own
+ * label.
  */
 
 export interface ReferenceOption {
@@ -63,6 +67,15 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     const recordDock = useRecordDock();
     const inCentredModal = useInCentredModal();
     const docked = recordDock !== null && !inCentredModal;
+
+    // Creating or editing: the action's form decides where it opens. A small form opens below the
+    // field, a bigger one in the window; while it loads neither shows. A form that cannot be loaded
+    // goes to the window, which says so.
+    const formAction = openAction === "createForm" || openAction === "editForm" ? openAction : undefined;
+    const actionFormId = formAction ? widget?.configuration?.[formAction] : undefined;
+    const { data: actionForm, error: actionFormError } = useConfiguration<IForm>(actionFormId ? `/forms/${actionFormId}` : undefined);
+    const inlineOpen = !!formAction && !!actionForm && isCompactForm(actionForm, formAction === "editForm");
+    const windowOpen = openAction === "selectView" || (!!formAction && ((!!actionForm && !inlineOpen) || !!actionFormError));
 
     // The action buttons name the referenced entity ("Select a Product from the
     // list"), not this field's label — resolve it from `reference.type`. Only
@@ -148,9 +161,21 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         setOpenAction(action);
         onFocus();
     };
+    // A record saved in the window or below the field: it goes into the field and fills the siblings.
+    const takeRecord = (val: string) => {
+        setOpenAction(undefined);
+        onBlur(val ? val : null);
+        pendingFill.current = val && fillMappings.length > 0 ? val : undefined;
+        onChange(val);
+    };
+    const closeWithout = () => {
+        setOpenAction(undefined);
+        onBlur(value);
+    };
+    // The field the docked window works for is ringed, so the way back to it is plain.
+    const ringed = docked && windowOpen;
 
-    return <>
-        <FieldReferenceDefault
+    const searchField = <FieldReferenceDefault
             {...(props as unknown as React.ComponentProps<typeof FieldReferenceDefault>)}
             hideLabel={!!widget.configuration.hideLabel}
             dropFallbackConditions
@@ -169,7 +194,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 </Tooltip>}
             </span>}
             below={<>
-                {docked && openAction !== undefined && <div className={styles.docked}>
+                {ringed && <div className={styles.docked}>
                     <Icon name="vertical_split" size="sm" />
                     {openAction === "createForm"
                         ? t("Being created in the column on the right; saving fills this field.")
@@ -177,26 +202,30 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                             ? t("Being edited in the column on the right.")
                             : t("Choose in the column on the right.")}
                 </div>}
+                {inlineOpen && actionFormId && <InlineRecordForm
+                    key={formAction}
+                    formId={actionFormId}
+                    contentId={formAction === "editForm" && value ? value : undefined}
+                    recordLabel={entityName}
+                    onSaved={takeRecord}
+                    onCancel={closeWithout}
+                />}
                 {!referenceMissing && previewDisplay && fieldValue?.values
                     ? <div className={styles.preview}><DisplayLoader displayId={previewDisplay} values={fieldValue.values} /></div>
                     : null}
             </>}
-        />
+        />;
+
+    return <>
+        {ringed ? <FieldHighlight color="primary">{searchField}</FieldHighlight> : searchField}
         <ReferenceSelectionModal
-            open={openAction !== undefined}
+            open={windowOpen}
             initialAction={openAction}
             title={t(`Select a {{t(${field.label})}}`)}
-            handleClose={() => {
-                setOpenAction(undefined);
-                onBlur(value);
-            }}
+            recordLabel={entityName}
+            handleClose={closeWithout}
             configuration={widget.configuration}
-            onChange={(val) => {
-                setOpenAction(undefined);
-                onBlur(val ? val : null);
-                pendingFill.current = val && fillMappings.length > 0 ? val : undefined;
-                onChange(val);
-            }}
+            onChange={takeRecord}
             value={value ? value : undefined}
             referenceFilter={field.reference?.filter && !referenceFilterError && referenceFilterWaitsFor.length === 0 ? effectiveReferenceFilter : undefined}
             referenceFilterError={referenceFilterError}

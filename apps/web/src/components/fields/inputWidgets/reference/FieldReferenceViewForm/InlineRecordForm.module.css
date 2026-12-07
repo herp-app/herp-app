@@ -1,0 +1,28 @@
+/**
+ * @file Look of a reference field's small form below the field: a panel on paper with a thin
+ * border, 8px under the field, its title line with an icon, the form, and the buttons at the end.
+ */
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1-5);
+    margin-top: var(--herp-space-1);
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.header {
+    display: flex;
+    gap: var(--herp-space-1);
+    align-items: center;
+    color: var(--herp-color-text);
+}
+
+.actions {
+    display: flex;
+    gap: var(--herp-space-1);
+    justify-content: flex-end;
+}
