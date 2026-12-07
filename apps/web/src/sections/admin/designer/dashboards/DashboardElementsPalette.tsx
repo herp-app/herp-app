@@ -1,9 +1,9 @@
-import { Box } from '@mui/material';
 import { StandaloneElementPalette } from '../_shared/layout/standaloneElements';
+import palette from '../_shared/palette/PaletteLists.module.css';
 
 /**
  * @file Left-rail palette of the DashboardDesigner with the standalone layout
- * elements.
+ * elements (herp-ui, handover 10.10).
  */
 
 /**
@@ -14,10 +14,10 @@ import { StandaloneElementPalette } from '../_shared/layout/standaloneElements';
  */
 export function DashboardElementsPalette() {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-            <Box sx={{ flexGrow: 1, overflow: 'auto', minHeight: 0, p: 1 }}>
+        <div className={palette.root}>
+            <div className={`${palette.scroll} ${palette.scrollPadded}`}>
                 <StandaloneElementPalette />
-            </Box>
-        </Box>
+            </div>
+        </div>
     );
 }

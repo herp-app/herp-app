@@ -1,0 +1,82 @@
+/**
+ * @file Styles of the canvas chips of placed elements (herp-ui, handover 10.10): the clickable box
+ * (selected: primary border and selected tint; empty element: a divider border; hover: divider
+ * border and hover tint), the embedded layout's card, the structure-mode line, the italic
+ * placeholder, the conditional-visibility mark in the top right corner and the empty box of the
+ * deferred mount.
+ */
+
+.box {
+    display: block;
+    padding: var(--herp-space-1);
+    border: 1px solid transparent;
+    border-radius: var(--herp-radius-sm);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.box[data-empty] {
+    border-color: var(--herp-color-divider);
+}
+
+.box:hover {
+    border-color: var(--herp-color-divider);
+    background-color: var(--herp-color-hover);
+}
+
+.box[data-selected] {
+    border-color: var(--herp-color-primary);
+    background-color: var(--herp-color-selected-tint);
+}
+
+.embedded {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    border-color: var(--herp-color-divider);
+    background-color: var(--herp-color-surface);
+}
+
+.embedded:hover {
+    border-color: var(--herp-color-primary);
+}
+
+.embeddedIcon {
+    color: var(--herp-color-info);
+}
+
+.structure {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-0-5);
+}
+
+.structureName {
+    margin-left: var(--herp-space-0-5);
+    color: var(--herp-color-text-disabled);
+}
+
+.placeholder {
+    display: block;
+    padding: var(--herp-space-1);
+    font-style: italic;
+}
+
+.conditional {
+    position: relative;
+}
+
+.conditionalMark {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    border-radius: var(--herp-radius-round);
+    background-color: var(--herp-color-surface);
+    color: var(--herp-color-warning);
+    pointer-events: none;
+}
+
+.transit {
+    min-height: 32px;
+}

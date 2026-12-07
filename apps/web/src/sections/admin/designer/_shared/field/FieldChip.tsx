@@ -1,8 +1,5 @@
 import type { IField, IFieldWidget } from 'herp-types';
-import { Text } from "herp-ui";
-import { Box, Chip, Tooltip } from '@mui/material';
-import WebIcon from '@mui/icons-material/Web';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import { Chip, Icon, Text, Tooltip } from "herp-ui";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from './useResolved';
 import { useLayoutDesignerDispatch } from '../../layouts/LayoutDesignerContext';
@@ -22,6 +19,7 @@ import { STANDALONE_ELEMENTS, isStandaloneKind } from '../layout/standaloneEleme
 import { DiagnosticBoundary } from './DiagnosticBoundary';
 import { TranslationProvider } from '../../../../../components/translation/Translation';
 import u from "../../../../../ui/layout/utils.module.css";
+import styles from './FieldChip.module.css';
 
 /**
  * Canvas rendering of a placed Block-variant element. Acts as a dispatcher
@@ -40,6 +38,9 @@ import u from "../../../../../ui/layout/utils.module.css";
  *   - `text` / `display` / `view` populate only `selection.placementId` — the
  *     non-reference hids would otherwise route into FieldEdit and trigger a
  *     `/fields/<hid>` fetch that 500s for non-field hid prefixes.
+ *
+ * @file Canvas chips of placed elements (field, embedded layout, standalone element) with their
+ * selection box and the conditional-visibility mark; built on herp-ui (handover 10.10).
  */
 export function FieldChip({
     placement, field: loadedField, embedded,
@@ -72,23 +73,17 @@ export function FieldChip({
     if (kind === 'embeddedLayout') {
         const embeddedHid = placedEmbeddedHid(placement);
         inner = (
-            <Box
+            <div
                 onClick={(e) => { e.stopPropagation(); selectPlacement(); }}
-                sx={{
-                    p: 1, borderRadius: 1, cursor: 'pointer', border: '1px solid',
-                    borderColor: isSelected ? 'primary.main' : 'divider',
-                    bgcolor: isSelected ? 'action.selected' : 'background.paper',
-                    display: 'flex', alignItems: 'center', gap: 1,
-                    '&:hover': { borderColor: 'primary.light', bgcolor: 'action.hover' },
-                    transition: 'all 0.15s ease',
-                }}
+                className={`${styles.box} ${styles.embedded}`}
+                data-selected={isSelected ? '' : undefined}
             >
-                <WebIcon sx={{ fontSize: 18, color: 'info.main' }} />
+                <Icon name="web" size="md" className={styles.embeddedIcon} />
                 <Text className={u.grow} variant="body2" color="primary">
                     {embedded?.label ?? placement.label ?? embeddedHid ?? ''}
                 </Text>
                 <Text variant="caption" color="disabled">embedded</Text>
-            </Box>
+            </div>
         );
     } else if (isStandaloneKind(kind)) {
         inner = (
@@ -120,18 +115,12 @@ export function FieldChip({
     // — otherwise a hidden-in-preview element looks like a bug.
     if (!placement.condition?.filter) return <>{inner}</>;
     return (
-        <Box sx={{ position: 'relative' }}>
+        <div className={styles.conditional}>
             {inner}
-            <Tooltip title="Conditional visibility" placement="top" arrow>
-                <VisibilityOutlinedIcon
-                    sx={{
-                        position: 'absolute', top: 2, right: 2, fontSize: 13,
-                        color: 'warning.main', bgcolor: 'background.paper',
-                        borderRadius: '50%', p: '1px', pointerEvents: 'none',
-                    }}
-                />
+            <Tooltip title="Conditional visibility" placement="top">
+                <Icon name="visibility" size="sm" className={styles.conditionalMark} />
             </Tooltip>
-        </Box>
+        </div>
     );
 }
 
@@ -201,36 +190,28 @@ function FieldVariantChip({
 
     if (!field) {
         return (
-            <Box sx={{ p: 1, color: 'text.secondary', fontStyle: 'italic', fontSize: 13 }}>
+            <Text className={styles.placeholder} variant="body2" color="muted">
                 Field {fieldHid ?? '(no reference)'} not found in entity.
-            </Box>
+            </Text>
         );
     }
 
     return (
-        <Box
+        <div
             onClick={(e) => { e.stopPropagation(); onClick(); }}
-            sx={{
-                p: 1,
-                borderRadius: 1,
-                cursor: 'pointer',
-                border: '1px solid',
-                borderColor: isSelected ? 'primary.main' : 'transparent',
-                bgcolor: isSelected ? 'action.selected' : 'transparent',
-                '&:hover': { borderColor: isSelected ? 'primary.main' : 'divider', bgcolor: 'action.hover' },
-                transition: 'all 0.15s ease',
-            }}
+            className={styles.box}
+            data-selected={isSelected ? '' : undefined}
         >
             {structureMode ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
+                <div className={styles.structure}>
                     <Text variant="body2" color="muted">
                         {field.label ?? field.name}
-                        <Box component="span" sx={{ color: 'text.disabled', ml: 0.5 }}>
+                        <span className={styles.structureName}>
                             · {field.name}
-                        </Box>
+                        </span>
                     </Text>
-                    <Chip size="small" label={field.fieldType} sx={{ height: 18, fontSize: 10 }} />
-                </Box>
+                    <Chip size="small" label={field.fieldType} />
+                </div>
             ) : (
                 /* `<PreviewSlot>` instead of `<FieldPreview>` directly: the
                    canvas survives heavy re-render cascades (e.g. closing the
@@ -247,7 +228,7 @@ function FieldVariantChip({
                     initialValue={previewValue}
                 />
             )}
-        </Box>
+        </div>
     );
 }
 
@@ -256,7 +237,7 @@ function FieldVariantChip({
  *
  *  Toggles between "empty placeholder" and "live renderer" go through a
  *  two-phase RAF defer (`stableInner`): when isEmpty flips, we first render
- *  an empty Box, then on the next animation frame render the new content.
+ *  an empty box, then on the next animation frame render the new content.
  *  Without this, transitions like clearing `display.contentId` would unmount
  *  the LayoutDisplay's Form + MUI Autocompletes + Lexical pill editors all
  *  in one commit; the portal cleanups race with the surrounding DOM
@@ -276,9 +257,9 @@ function StandaloneVariantChip({
     const def = STANDALONE_ELEMENTS.find((e) => e.kind === kind);
     const isEmpty = !def || !def.isConfigured(placement.element);
     const inner = (
-        <Box sx={{ p: 1, color: 'text.secondary', fontStyle: 'italic', fontSize: 13 }}>
+        <Text className={styles.placeholder} variant="body2" color="muted">
             {def?.placeholder ?? 'Element'}
-        </Box>
+        </Text>
     );
     const live = isEmpty || !def
         ? null
@@ -295,18 +276,14 @@ function StandaloneVariantChip({
         );
     const stableInner = useTwoPhaseMount(isEmpty ? 'empty' : 'live', isEmpty ? inner : live ?? inner);
     return (
-        <Box
+        <div
             onClick={(e) => { e.stopPropagation(); onClick(); }}
-            sx={{
-                p: 1, borderRadius: 1, cursor: 'pointer', border: '1px solid',
-                borderColor: isSelected ? 'primary.main' : isEmpty ? 'divider' : 'transparent',
-                bgcolor: isSelected ? 'action.selected' : 'transparent',
-                '&:hover': { borderColor: isSelected ? 'primary.main' : 'divider', bgcolor: 'action.hover' },
-                transition: 'all 0.15s ease',
-            }}
+            className={styles.box}
+            data-selected={isSelected ? '' : undefined}
+            data-empty={isEmpty ? '' : undefined}
         >
             {stableInner}
-        </Box>
+        </div>
     );
 }
 
@@ -322,7 +299,7 @@ function StandaloneVariantChip({
  *     mutates ONLY the parent's other concerns (e.g. settings-sidebar
  *     Form state). The heavy subtree (LayoutDisplay → Display → Form →
  *     Lexical / MUI portals) stays in DOM.
- *   - Render 2 (useEffect → setPhase('transit')): swap in `<Box/>`. The
+ *   - Render 2 (useEffect → setPhase('transit')): swap in an empty `<div/>`. The
  *     heavy subtree unmounts here, alone in its commit cycle — no racing
  *     with the settings-form portal cleanups.
  *   - Render 3 (RAF → setPhase('stable') + new key): mount the new node.
@@ -351,6 +328,6 @@ function useTwoPhaseMount(key: string, node: React.ReactNode): React.ReactNode {
         return () => cancelAnimationFrame(raf);
     }, [phase, key, committedKey]);
 
-    if (phase === 'transit') return <Box sx={{ minHeight: 32 }} />;
+    if (phase === 'transit') return <div className={styles.transit} />;
     return lastNodeRef.current;
 }

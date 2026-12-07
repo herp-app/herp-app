@@ -1,0 +1,19 @@
+/**
+ * @file Styles of the menu designer's bottom bar (herp-ui, handover 10.10): a raised strip with a
+ * line on top, the delete drop zone on the left and the add chips on the right.
+ */
+
+.bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--herp-space-1) var(--herp-space-2);
+    border-top: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface);
+    box-shadow: var(--herp-elevation-2);
+}
+
+.adds {
+    display: flex;
+    gap: var(--herp-space-1);
+}
