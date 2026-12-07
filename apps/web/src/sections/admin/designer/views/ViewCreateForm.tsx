@@ -2,7 +2,6 @@ import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { Alert, Button } from "herp-ui";
 import type IDataContextAdmin from "../../IDataContextAdmin";
 import type { ISchema, IValues } from "herp-types";
-import { Box } from "@mui/material";
 import { useRef, useState } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";
@@ -10,6 +9,7 @@ import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfig
 import Section from "../../../../ui/section/Section";
 import SectionContent from "../../../../ui/section/SectionContent";
 import SectionHeader from "../../../../ui/section/SectionHeader";
+import u from "../../../../ui/layout/utils.module.css";
 import useConfiguration from "../../../../utils/useConfiguration";
 import Axios from "axios";
 import Config from "../../../../Config";
@@ -59,11 +59,11 @@ export default function ViewCreateForm() {
         />
         <SectionContent>
             {submitError && (
-                <Box sx={{ mb: 2 }}>
+                <div className={u.mb2}>
                     <Alert severity="error" onClose={() => setSubmitError(undefined)}>
                         {submitError}
                     </Alert>
-                </Box>
+                </div>
             )}
             <Form
                 hid={"viewConfigurationCreate"}
