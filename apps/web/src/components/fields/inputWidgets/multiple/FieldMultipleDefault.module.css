@@ -1,7 +1,7 @@
 /**
  * @file Layout of the default list widget's buttons below its items: "Add a …" and, for a list that
- * creates new records, "New …" side by side, wrapping when narrow; while a new record's form is open
- * below the list it takes the full width.
+ * creates new records, "Create new …" side by side, wrapping when narrow; while a new record's form
+ * is open below the list it takes the full width and "Add a …" stays, below it.
  */
 
 .actions {
@@ -15,4 +15,9 @@
 .actions[data-creating] {
     flex-direction: column;
     align-items: stretch;
+}
+
+.actions[data-creating] .add {
+    order: 1;
+    align-self: flex-start;
 }

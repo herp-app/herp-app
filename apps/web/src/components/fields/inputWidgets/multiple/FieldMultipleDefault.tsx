@@ -23,9 +23,10 @@ import styles from './FieldMultipleDefault.module.css';
  * @file Default input widget of a multiple field: the items with add, reorder and remove.
  * The prefix and suffix may hold context pills: useFieldAffixes resolves them. A list of references
  * whose item widget has a create form (a customer's addresses) creates new records itself: a
- * "New Address" button beside "Add a Address" (`ReferenceListCreate`, the form below the list or in
- * the record window) adds the saved record as a new item, and the rows leave out their own create
- * button (`MultipleListContext`). While the form is open the add button steps aside.
+ * "Create new Address" button (new-record icon) beside "Add a Address" (list icon: pick an existing
+ * one) — `ReferenceListCreate`, the form below the list or in the record window — adds the saved
+ * record as a new item, and the rows leave out their own create button (`MultipleListContext`).
+ * While the form is open below the list the add button stays, below the form.
  */
 
 interface IFieldMultipleDefaultConfiguration extends IValues {
@@ -182,7 +183,14 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
                     />
                     </MultipleListContext.Provider>
                 {isAddable() && <div className={styles.actions} data-creating={creating ? '' : undefined}>
-                    {!creating && <Button variant="outlined" startIcon={<Icon name="add" size="md" />} onClick={addElement}>{t("Add a $item$", { "$item$": t(items.label) })}</Button>}
+                    <Button
+                        variant="outlined"
+                        className={styles.add}
+                        startIcon={<Icon name={createsNewItems ? "playlist_add_check" : "add"} size="md" />}
+                        onClick={addElement}
+                    >
+                        {t("Add a $item$", { "$item$": t(items.label) })}
+                    </Button>
                     {createsNewItems && itemWidgetConfiguration && <ReferenceListCreate
                         configuration={itemWidgetConfiguration}
                         recordLabel={t(items.label)}

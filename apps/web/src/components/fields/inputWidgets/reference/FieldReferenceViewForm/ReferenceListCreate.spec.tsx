@@ -5,9 +5,9 @@ import ReferenceListCreate from "./ReferenceListCreate";
 
 /**
  * @file Spec of creating a new record for a list of references (a customer's addresses): the list's
- * own "New Address" button opens the record's form below the list when it is small, else the record
+ * own "Create new Address" button opens the record's form below the list when it is small, else the record
  * window; the saved record is added to the list, Cancel leaves the list as it was. While the form is
- * open the list knows it (to hide its other buttons).
+ * open the list knows it (to place its add button below the form).
  */
 
 vi.mock("../../../../translation/Translation", () => {
@@ -45,19 +45,19 @@ describe("ReferenceListCreate", () => {
     it("opens a small form below the list and adds the saved record", async () => {
         placement = { inline: true, window: false };
         const { onCreated, onOpenChange } = renderCreate();
-        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New Address" })); });
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create new Address" })); });
         expect(screen.getByRole("region", { name: "inline" }).textContent).toContain("Form.1 Address");
         expect(onOpenChange).toHaveBeenLastCalledWith(true);
         await act(async () => { fireEvent.click(screen.getByText("save inline")); });
         expect(onCreated).toHaveBeenCalledWith("Content.9");
         expect(onOpenChange).toHaveBeenLastCalledWith(false);
-        expect(screen.getByRole("button", { name: "New Address" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Create new Address" })).toBeTruthy();
     });
 
     it("leaves the list as it was on Cancel", async () => {
         placement = { inline: true, window: false };
         const { onCreated } = renderCreate();
-        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New Address" })); });
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create new Address" })); });
         await act(async () => { fireEvent.click(screen.getByText("cancel inline")); });
         expect(onCreated).not.toHaveBeenCalled();
         expect(screen.queryByRole("region", { name: "inline" })).toBeNull();
@@ -66,7 +66,7 @@ describe("ReferenceListCreate", () => {
     it("opens the record window for a bigger form and adds what it saved", async () => {
         placement = { inline: false, window: true };
         const { onCreated } = renderCreate();
-        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New Address" })); });
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create new Address" })); });
         expect(screen.getByLabelText("window").textContent).toContain("createForm");
         await act(async () => { fireEvent.click(screen.getByText("save window")); });
         expect(onCreated).toHaveBeenCalledWith("Content.10");

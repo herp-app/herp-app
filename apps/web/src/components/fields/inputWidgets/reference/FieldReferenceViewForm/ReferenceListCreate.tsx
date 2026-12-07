@@ -10,10 +10,11 @@ import styles from "./FieldReferenceViewForm.module.css";
 
 /**
  * @file Creating a new record for a list of references (a customer's addresses), at the end of the
- * list: a "New Address" button beside the list's add button. It opens the record's create form below
+ * list: a "Create new Address" button (the new-record icon, as on every create button of herp) beside
+ * the list's add button. It opens the record's create form below
  * the list when the form is small, else the record window; the saved record is added to the list
  * (`onCreated`), Cancel leaves the list as it was. The list learns when the form opens and closes
- * (`onOpenChange`), so it can hide its other buttons meanwhile.
+ * (`onOpenChange`), so it can place its add button below the form meanwhile.
  */
 
 type Props = {
@@ -40,8 +41,8 @@ export default function ReferenceListCreate({ configuration, recordLabel, onCrea
     };
 
     return <>
-        {!open && <Button variant="outlined" startIcon={<Icon name="add" size="md" />} onClick={() => change(true)}>
-            {t("New $title", { $title: recordLabel })}
+        {!open && <Button variant="outlined" startIcon={<Icon name="note_add" size="md" />} onClick={() => change(true)}>
+            {t("Create new %title%", { "%title%": recordLabel })}
         </Button>}
         {open && placement.inline && formId && <InlineRecordForm formId={formId} recordLabel={recordLabel} onSaved={created} onCancel={() => change(false)} />}
         {open && placement.window && <div className={styles.docked}>
