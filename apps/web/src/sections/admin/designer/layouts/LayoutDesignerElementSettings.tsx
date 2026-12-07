@@ -2,7 +2,7 @@ import type {
     IEntity, ILayoutFieldsetData, ILayoutPageAreaData, ILayoutRegion, ILayoutSlotData, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode,
     LayoutSlotLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues,
 } from 'herp-types';
-import { Button, Chip, Icon, IconButton, Select, Text, TextField, ToggleButton, ToggleButtonGroup } from "herp-ui";
+import { Button, Chip, Icon, IconButton, Select, Text, TextField, ToggleGroup } from "herp-ui";
 import { useMemo, useRef } from 'react';
 import T from '../../../../components/translation/Translation';
 import Form from '../../../../components/forms/Form';
@@ -38,12 +38,17 @@ import styles from './LayoutDesignerElementSettings.module.css';
  * fields), heading, tabs, fieldset (whose optional icon and description leave the props when
  * cleared), wrapper or page area, and a node's visibility condition. The condition uses the host
  * entity's content type with the bundle name. Built on herp-ui (handover 10.10): the layout, gap and
- * align choices are kit ToggleButtonGroups, the heading level a kit Select.
+ * align choices are kit ToggleGroups, the heading level a kit Select.
  */
 
 const GAP_OPTIONS: LayoutGapSize[] = ['none', 'xs', 'sm', 'md', 'lg', 'xl'];
 const LAYOUT_OPTIONS: LayoutLayoutMode[] = ['stack', 'grid'];
 const ALIGN_OPTIONS: LayoutAlign[] = ['left', 'center', 'right'];
+
+/** The choices of a ToggleGroup whose labels are the stored values (layout, gap, align). */
+function toOptions<V extends string>(values: ReadonlyArray<V>): Array<{ value: V; label: string }> {
+    return values.map((value) => ({ value, label: value }));
+}
 
 // ── Region Settings ───────────────────────────────────────────────────
 
@@ -97,29 +102,23 @@ function RegionSettings({ region, path }: { region: ILayoutRegion; path: Element
             />
             <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Layout</Text>
-                <ToggleButtonGroup
+                <ToggleGroup
                     size="small"
                     aria-label="Layout"
                     value={region.layout}
-                    onChange={(v) => updateRegion({ layout: v })}
-                >
-                    {LAYOUT_OPTIONS.map(l => (
-                        <ToggleButton key={l} value={l}>{l}</ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
+                    onValueChange={(v) => updateRegion({ layout: v })}
+                    options={toOptions(LAYOUT_OPTIONS)}
+                />
             </div>
             <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Gap</Text>
-                <ToggleButtonGroup
+                <ToggleGroup
                     size="small"
                     aria-label="Gap"
                     value={region.gap ?? 'md'}
-                    onChange={(v) => updateRegion({ gap: v })}
-                >
-                    {GAP_OPTIONS.map(g => (
-                        <ToggleButton key={g} value={g}>{g}</ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
+                    onValueChange={(v) => updateRegion({ gap: v })}
+                    options={toOptions(GAP_OPTIONS)}
+                />
             </div>
             {region.layout === 'grid' && (
                 <div>
@@ -224,48 +223,39 @@ function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath
             />
             <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Layout</Text>
-                <ToggleButtonGroup
+                <ToggleGroup
                     size="small"
                     aria-label="Layout"
                     value={data.layout ?? 'stack'}
-                    onChange={(v: LayoutSlotLayoutMode) => {
+                    onValueChange={(v: LayoutSlotLayoutMode) => {
                         const partial: Partial<ILayoutSlotData> = { layout: v };
                         if (v === 'grid' && !data.columns) {
                             partial.columns = [{ span: 6 }, { span: 6 }];
                         }
                         update(partial);
                     }}
-                >
-                    {SLOT_LAYOUT_OPTIONS.map(l => (
-                        <ToggleButton key={l} value={l}>{l}</ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
+                    options={toOptions(SLOT_LAYOUT_OPTIONS)}
+                />
             </div>
             <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Gap</Text>
-                <ToggleButtonGroup
+                <ToggleGroup
                     size="small"
                     aria-label="Gap"
                     value={data.gap ?? 'md'}
-                    onChange={(v) => update({ gap: v })}
-                >
-                    {GAP_OPTIONS.map(g => (
-                        <ToggleButton key={g} value={g}>{g}</ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
+                    onValueChange={(v) => update({ gap: v })}
+                    options={toOptions(GAP_OPTIONS)}
+                />
             </div>
             <div>
                 <Text className={`${u.mb05} ${u.block}`} variant="caption">Align</Text>
-                <ToggleButtonGroup
+                <ToggleGroup
                     size="small"
                     aria-label="Align"
                     value={data.align ?? 'left'}
-                    onChange={(v) => update({ align: v })}
-                >
-                    {ALIGN_OPTIONS.map(a => (
-                        <ToggleButton key={a} value={a}>{a}</ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
+                    onValueChange={(v) => update({ align: v })}
+                    options={toOptions(ALIGN_OPTIONS)}
+                />
             </div>
             {data.layout === 'grid' && (
                 <div>

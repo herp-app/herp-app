@@ -359,7 +359,6 @@ the sweep starts once all of them are covered.
 | Stack / Grid | none | **done**: Stack (MUI props, token gap), Grid (12 columns, MUI spans, CSS Grid); `Inline` = `Stack direction="row"` | yes (Box, Stack, Grid) |
 | Button | Base UI Button | **done**: text / outlined / contained, four tones, three sizes, icons, `loading` (replaces LoadingButton), `fullWidth` | yes |
 | IconButton | Base UI Button | **done**: round, five tones, three sizes, `href` renders a link | yes |
-| ToggleButtonGroup | Base UI ToggleGroup / Toggle | **done**: MUI's exclusive ToggleButtonGroup / ToggleButton (`value`, `onChange`, `size`), a bordered strip, the pressed option tinted; no empty choice | |
 | Tooltip | Base UI Tooltip | **done**: MUI shape (`title` + child), twelve placements, names an unnamed child | yes |
 | Chip | none (Base UI Button when clickable) | **done**: filled (soft) / outlined, palette, semantic and picked colours, clickable with `selected`, removable; StatusChip | yes |
 | Link | none (native `<a>` / `<button>`) | **done**: underline modes, colours, text styles via `variant`, button form | |
