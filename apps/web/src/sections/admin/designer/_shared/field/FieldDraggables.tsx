@@ -1,7 +1,6 @@
 import type { IField, IFieldTypeInformation, LayoutSlotElementVariantKey } from 'herp-types';
-import type { SvgIconComponent } from '@mui/icons-material';
-import WebIcon from '@mui/icons-material/Web';
 import { useDraggable } from '@dnd-kit/core';
+import { Icon } from 'herp-ui';
 import type { EmbeddedLayout } from '../layout/placedField';
 import { PaletteCard } from './PaletteCard';
 
@@ -77,7 +76,7 @@ export function EmbeddedDraggable({ item }: { item: EmbeddedLayout }) {
             dragRef={setNodeRef}
             listeners={listeners}
             attributes={attributes}
-            icon={<WebIcon sx={{ fontSize: 16, color: 'info.main' }} />}
+            icon={<Icon name="web" size="md" />}
             label={item.label}
             description="embedded"
             dragging={isDragging}
@@ -90,11 +89,12 @@ export function EmbeddedDraggable({ item }: { item: EmbeddedLayout }) {
  *  registry (see standaloneElements.tsx). Drag data carries `layoutElementKind`;
  *  the designer drop handlers create a placement with an empty element block of
  *  that variant. */
-export function LayoutElementDraggable({ kind, label, description, Icon }: {
+export function LayoutElementDraggable({ kind, label, description, icon }: {
     kind: LayoutSlotElementVariantKey;
     label: string;
     description: string;
-    Icon: SvgIconComponent;
+    /** Material Icons ligature. */
+    icon: string;
 }) {
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
         id: `layout-element-${kind}`,
@@ -108,7 +108,7 @@ export function LayoutElementDraggable({ kind, label, description, Icon }: {
             dragRef={setNodeRef}
             listeners={listeners}
             attributes={attributes}
-            icon={<Icon sx={{ fontSize: 16 }} />}
+            icon={<Icon name={icon} size="md" />}
             label={label}
             description={description}
             dragging={isDragging}

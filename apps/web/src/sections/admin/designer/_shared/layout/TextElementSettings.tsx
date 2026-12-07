@@ -1,6 +1,5 @@
 import type { IElementTextVariant, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -8,6 +7,7 @@ import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useStandaloneConfigContracts } from './standaloneConfigContracts';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../panel/DesignerPanel.module.css';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -74,7 +74,7 @@ export function TextElementSettings({
     } as unknown as IValues), [value.body, value.wrapper]);
 
     return (
-        <Box sx={{ p: 1 }}>
+        <div className={panel.panel}>
             <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Text Element</Text>
             {/* Host-aware ConfigContext: forms/displays expose contentId;
                 dashboards (no host record) drop it. `currentUser` is always
@@ -104,6 +104,6 @@ export function TextElementSettings({
                 }}
             />
             </ConfigContext>
-        </Box>
+        </div>
     );
 }

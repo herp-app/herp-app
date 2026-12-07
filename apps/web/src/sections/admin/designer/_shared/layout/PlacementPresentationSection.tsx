@@ -1,21 +1,22 @@
 import type { ISchema, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
+import { Text } from 'herp-ui';
 import T from '../../../../../components/translation/Translation';
 import { toLabelPlacement } from '../../../../../components/fields/fieldPresentation';
 import useFormResync from '../../../../../components/forms/useFormResync';
 import { useElementPlacerStateOptional } from './ElementPlacer';
 import type { PlacedField } from './placedField';
+import panel from '../panel/DesignerPanel.module.css';
 
 /**
  * @file "Presentation" editor of a single field placement: the placement's own label placement,
  * written to the placement via `PLACED_UPDATE` (`slot.labelPlacement` on the wire). An empty value
  * inherits: the slot's proposal, then the host default (display / form). Shown in the display
  * and the form designer alike; one placement serves both modes. The form is filled again after an
- * undo or redo, so it never writes an undone value back. Still MUI (Box, Typography): it matches the
- * MUI sections of the field panel around it and moves to herp-ui with the designer sweep.
+ * undo or redo, so it never writes an undone value back. On herp-ui like the field panel around it
+ * (designer sweep, 2026-12-04).
  */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -52,8 +53,8 @@ export function PlacementPresentationSection({ placementId }: { placementId?: st
     if (!placer || !placementId || !placement) return null;
 
     return (
-        <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
-            <Typography variant="subtitle2" sx={{ px: 0.5 }}><T>Presentation</T></Typography>
+        <div className={panel.section}>
+            <Text variant="subtitle2" className={panel.sectionTitle}><T>Presentation</T></Text>
             <Form
                 // Schema-initial-only: remount per placement so it seeds from the selected one.
                 key={placementId}
@@ -75,6 +76,6 @@ export function PlacementPresentationSection({ placementId }: { placementId?: st
                     placer.dispatch({ type: 'PLACED_UPDATE', id: placementId, data });
                 }}
             />
-        </Box>
+        </div>
     );
 }

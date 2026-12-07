@@ -1,6 +1,6 @@
-import { Stack } from '@mui/material';
 import { Text } from "herp-ui";
 import { PALETTE_ITEMS, PaletteItem, paletteItemKey } from '../../layouts/LayoutDesignerSidebar';
+import panel from '../panel/DesignerPanel.module.css';
 
 /**
  * @file Slim variant of the layout palette: just the draggable item list.
@@ -16,13 +16,13 @@ import { PALETTE_ITEMS, PaletteItem, paletteItemKey } from '../../layouts/Layout
 export function LayoutPaletteItems({ allowPageAreas = true }: { allowPageAreas?: boolean } = {}) {
     const items = allowPageAreas ? PALETTE_ITEMS : PALETTE_ITEMS.filter((item) => item.type !== 'pageArea');
     return (
-        <Stack spacing={0} sx={{ p: 1 }}>
+        <div className={panel.panel}>
             <Text variant="caption" color="muted">
                 Drag layout elements onto the canvas.
             </Text>
             {items.map((item) => (
                 <PaletteItem key={paletteItemKey(item)} item={item} />
             ))}
-        </Stack>
+        </div>
     );
 }
