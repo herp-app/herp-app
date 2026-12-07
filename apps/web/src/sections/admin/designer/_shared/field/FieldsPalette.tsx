@@ -1,7 +1,5 @@
 import type { IField, IFieldTypeInformation, IListResponse } from 'herp-types';
-import { Text } from "herp-ui";
-import { Box, InputAdornment, Tab, Tabs, TextField } from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
+import { Icon, Tab, Tabs, Text, TextField } from "herp-ui";
 import { useEffect, useMemo, useState } from 'react';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useElementPlacer } from '../layout/ElementPlacer';
@@ -11,11 +9,12 @@ import { EmbeddedDraggable, FieldDraggable, NewFieldDraggable } from './FieldDra
 import { StandaloneElementPalette } from '../layout/standaloneElements';
 import { placedReferenceHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
 import u from "../../../../../ui/layout/utils.module.css";
+import palette from '../palette/PaletteLists.module.css';
 
 /**
  * @file Left-sidebar palette of the form designer and the document layout
  * editor. It lists the existing fields, new field types, embedded layouts and
- * standalone layout elements as drag cards.
+ * standalone layout elements as drag cards. Built on herp-ui (handover 10.10).
  */
 
 /** Left-sidebar palette: search + Existing/New tabs over draggable cards.
@@ -55,14 +54,15 @@ export function FieldsPalette({
     const showNewTab = mode !== 'display';
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-            <Box sx={{ p: 1, pb: 0, flexShrink: 0, bgcolor: 'background.paper' }}>
+        <div className={palette.root}>
+            <div className={palette.head}>
                 {showNewTab && (
                     <Tabs
                         value={tab}
                         onChange={(_, v) => setTab(v as 0 | 1)}
                         variant="fullWidth"
-                        sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5, fontSize: '0.75rem' } }}
+                        aria-label="Fields"
+                        className={palette.tabs}
                     >
                         <Tab label="Existing" value={0} />
                         <Tab label="New" value={1} />
@@ -70,27 +70,20 @@ export function FieldsPalette({
                 )}
                 <TextField
                     size="small"
+                    className={palette.search}
                     placeholder="Search fields…"
+                    aria-label="Search fields"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    fullWidth
-                    InputProps={{
-                        startAdornment: (
-                            <InputAdornment position="start">
-                                <SearchIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
-                            </InputAdornment>
-                        ),
-                        sx: { fontSize: '0.8rem', py: 0 },
-                    }}
-                    sx={{ mb: 1 }}
+                    onValueChange={setSearch}
+                    startAdornment={<Icon name="search" size="sm" className={palette.searchIcon} />}
                 />
-            </Box>
-            <Box sx={{ flexGrow: 1, overflow: 'auto', minHeight: 0, p: 1, pt: 0 }}>
+            </div>
+            <div className={palette.scroll}>
                 {(!showNewTab || tab === 0)
                     ? <ExistingFieldsList fields={fields} bundle={bundle} embeddedItems={embeddedItems} search={search} />
                     : <NewFieldsList search={search} />}
-            </Box>
-        </Box>
+            </div>
+        </div>
     );
 }
 
@@ -157,14 +150,14 @@ function ExistingFieldsList({
     }, [embeddedItems, placedHids, search]);
 
     return (
-        <Box>
+        <div>
             <Text className={`${u.px05} ${u.block}`} variant="overline">
                 Entity Fields
             </Text>
             {entityVisible.length === 0 && (
-                <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
+                <Text className={palette.note} variant="caption" color="muted">
                     {search ? 'No matching fields.' : 'Entity has no fields yet.'}
-                </Box>
+                </Text>
             )}
             {entityVisible.map((field) => {
                 const fHid = String(field._hid);
@@ -177,9 +170,9 @@ function ExistingFieldsList({
                         Fields in Bundle
                     </Text>
                     {bundleVisible.length === 0 && (
-                        <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
+                        <Text className={palette.note} variant="caption" color="muted">
                             {search ? 'No matching fields.' : 'No additional fields available.'}
-                        </Box>
+                        </Text>
                     )}
                     {bundleVisible.map((field) => {
                         const fHid = String(field._hid);
@@ -203,7 +196,7 @@ function ExistingFieldsList({
                 always available and placed by `kind`. The list lives in
                 standaloneElements.tsx. */}
             <StandaloneElementPalette />
-        </Box>
+        </div>
     );
 }
 
@@ -216,15 +209,15 @@ function NewFieldsList({ search }: { search: string }) {
         .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+        <div className={palette.cards}>
             {visible.length === 0 && (
-                <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
+                <Text className={palette.note} variant="caption" color="muted">
                     {search ? 'No matching field types.' : 'No field types available.'}
-                </Box>
+                </Text>
             )}
             {visible.map((ft) => (
                 <NewFieldDraggable key={ft.fieldType} fieldTypeInfo={ft} />
             ))}
-        </Box>
+        </div>
     );
 }

@@ -1,14 +1,9 @@
 import type { ILayout } from 'herp-types';
 import { Text } from "herp-ui";
-import {
-    Box,
-    Card,
-    CardActionArea,
-    CardContent,
-} from '@mui/material';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import { MiniRegion } from '../../layouts/LayoutsListView';
+import styles from './LayoutChooser.module.css';
 
 /**
  * Modal layout picker — shows existing templates plus a "Custom Layout"
@@ -16,6 +11,9 @@ import { MiniRegion } from '../../layouts/LayoutsListView';
  *
  * The chooser only signals selection; persistence (form:update push) is the
  * caller's responsibility — see FormDesignerInner.
+ *
+ * @file The layout chooser dialog of the designers: one tile per template (a miniature and its
+ * name) and the custom layout tile, as native buttons styled by a CSS module (handover 10.10).
  */
 export default function LayoutChooser({
     open, onClose, templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
@@ -31,73 +29,45 @@ export default function LayoutChooser({
     const t = useT();
     return (
         <Modal open={open} label={t('Configure your Layout')} size="md" onApply={onClose} onClose={onClose}>
-            <Box sx={{ p: 2 }}>
-                <Box sx={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-                    gap: 2,
-                    pt: 1,
-                }}>
+            <div className={styles.body}>
+                <div className={styles.grid}>
                     {templates.map((template) => {
                         const tHid = String(template._hid);
                         const isActive = currentTemplateHid === tHid;
                         return (
-                            <Card
+                            <button
                                 key={tHid}
-                                variant="outlined"
-                                sx={{
-                                    cursor: 'pointer',
-                                    borderColor: isActive ? 'primary.main' : 'divider',
-                                    borderWidth: isActive ? 2 : 1,
-                                    '&:hover': { borderColor: 'primary.main', boxShadow: 2 },
-                                    transition: 'all 0.15s ease',
-                                }}
+                                type="button"
+                                className={styles.tile}
+                                data-active={isActive ? '' : undefined}
+                                aria-pressed={isActive}
+                                onClick={() => { onSelectTemplate(template); onClose(); }}
                             >
-                                <CardActionArea onClick={() => { onSelectTemplate(template); onClose(); }}>
-                                    <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                                        <Box sx={{
-                                            p: 1, mb: 1.5,
-                                            border: '1px solid', borderColor: 'divider', borderRadius: 1,
-                                            bgcolor: 'background.default',
-                                        }}>
-                                            <MiniRegion region={template.root} />
-                                        </Box>
-                                        <Text variant="subtitle2" noWrap>{template.label}</Text>
-                                    </CardContent>
-                                </CardActionArea>
-                            </Card>
+                                <span className={styles.preview}>
+                                    <MiniRegion region={template.root} />
+                                </span>
+                                <Text variant="subtitle2" noWrap>{template.label}</Text>
+                            </button>
                         );
                     })}
 
                     {/* Custom layout option */}
-                    <Card
-                        variant="outlined"
-                        sx={{
-                            cursor: 'pointer',
-                            borderColor: !currentTemplateHid ? 'primary.main' : 'divider',
-                            borderWidth: !currentTemplateHid ? 2 : 1,
-                            '&:hover': { borderColor: 'primary.main', boxShadow: 2 },
-                            transition: 'all 0.15s ease',
-                        }}
+                    <button
+                        type="button"
+                        className={styles.tile}
+                        data-active={!currentTemplateHid ? '' : undefined}
+                        aria-pressed={!currentTemplateHid}
+                        onClick={() => { onSelectCustom(); onClose(); }}
                     >
-                        <CardActionArea onClick={() => { onSelectCustom(); onClose(); }}>
-                            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                                <Box sx={{
-                                    p: 1, mb: 1.5, minHeight: 40,
-                                    border: '1px solid', borderColor: 'divider', borderRadius: 1,
-                                    bgcolor: 'background.default',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                }}>
-                                    <Text variant="caption" color="disabled">
-                                        <T>use Form Designer</T>
-                                    </Text>
-                                </Box>
-                                <Text variant="subtitle2" noWrap><T>Custom Layout</T></Text>
-                            </CardContent>
-                        </CardActionArea>
-                    </Card>
-                </Box>
-            </Box>
+                        <span className={`${styles.preview} ${styles.previewCustom}`}>
+                            <Text variant="caption" color="disabled">
+                                <T>use Form Designer</T>
+                            </Text>
+                        </span>
+                        <Text variant="subtitle2" noWrap><T>Custom Layout</T></Text>
+                    </button>
+                </div>
+            </div>
         </Modal>
     );
 }
