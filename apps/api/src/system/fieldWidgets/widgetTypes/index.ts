@@ -10,6 +10,8 @@ import InputDateOnlyDefault from "./dateOnly/InputDateOnlyDefault.js";
 import InputPhoneDefault from "./phone/InputPhoneDefault.js";
 import DisplayPhoneDefault from "./phone/DisplayPhoneDefault.js";
 import DisplayDateOnlyDefault from "./dateOnly/DisplayDateOnlyDefault.js";
+import InputDateRangeDefault from "./dateRange/InputDateRangeDefault.js";
+import DisplayDateRangeDefault from "./dateRange/DisplayDateRangeDefault.js";
 import DisplayPercentageDefault from "./percentage/DisplayPercentageDefault.js";
 import DisplayMeasureDefault from "./measure/DisplayMeasureDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
@@ -85,6 +87,7 @@ import DisplayStringColor from "./string/DisplayStringColor.js";
 import InputStringMachineName from "./string/InputStringMachineName.js";
 import InputStringFieldSelector from "./string/InputStringFieldSelector.js";
 import InputStringMultipleFieldSelector from "./string/InputStringMultipleFieldSelector.js";
+import InputStringWorkflowTriggerSelector from "./string/InputStringWorkflowTriggerSelector.js";
 import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
 import InputKeyValueBindings from "./keyValue/InputKeyValueBindings.js";
@@ -112,6 +115,7 @@ const widgetList: Array<IFieldWidgetType> = [
     InputStringMachineName,
     InputStringFieldSelector,
     InputStringMultipleFieldSelector,
+    InputStringWorkflowTriggerSelector,
 
     // serial
     DisplaySerialDefault,
@@ -225,6 +229,10 @@ const widgetList: Array<IFieldWidgetType> = [
     // dateOnly
     InputDateOnlyDefault,
     DisplayDateOnlyDefault,
+
+    // dateRange
+    InputDateRangeDefault,
+    DisplayDateRangeDefault,
 
     // phone
     InputPhoneDefault,

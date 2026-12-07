@@ -1,6 +1,6 @@
 {
   "name": "herp-blocks",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "The shared block model of herp documents (PDF, e-mail, website): block types, bindings and value formats.",
   "type": "module",
   "types": "./lib/index.d.ts",

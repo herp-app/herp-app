@@ -68,8 +68,9 @@ export function widgetSlotsFromPlacements(
         for (const id of ids) {
             const el = elements.find((e) => e.id === id);
             if (!el) continue;
-            // The slots of a widget configuration carry no stable id (only a host's `layouts` do).
-            const { _hid: _itemHid, ...mapping } = placementToSlotMapping(slotId, el);
+            // The slots of a widget configuration carry no stable id (only a host's `layouts` do), so
+            // no placement can name a card there either: no `parent`.
+            const { _hid: _itemHid, parent: _parent, ...mapping } = placementToSlotMapping(slotId, el);
             out.push(mapping);
         }
     }

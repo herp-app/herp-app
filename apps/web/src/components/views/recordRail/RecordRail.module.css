@@ -1,0 +1,23 @@
+/**
+ * @file Inside the record rail of a view: the save status above the form, the rows a loading record
+ * stands for, and the notice of a record that cannot load.
+ */
+
+/* Above the record's form in its rail section: the save status. */
+.railHeader {
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--herp-space-1);
+}
+
+/* The rows a loading record stands for. */
+.loading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    padding: var(--herp-space-1-5) var(--herp-space-2);
+}
+
+.notice {
+    padding: var(--herp-space-1-5) var(--herp-space-2);
+}

@@ -7,23 +7,25 @@ import MenuAction from "../../../components/menus/MenuAction";
 import { getAdminMenu } from "../adminMenuItems";
 import EntityResourceOverviewCard, { entityResourceFilterPath } from "./EntityResourceOverviewCard";
 import { getHid } from "../../../utils/helper";
+import { viewTypeLabelOf } from "../designer/views/viewTypeDesigner";
+import { useT } from "../../../components/translation/Translation";
 
 /**
- * @file Per-entity card listing the entity's Views with their view type.
+ * @file Per-entity card listing the entity's Views with their view type. The name of the view
+ * type comes from the view type registry of the designer (viewTypeDesigner.ts) and is translated.
  */
 
 type Props = {
     entity: IEntity;
 }
 
-const viewKind = (view: IView): string =>
-    view.viewType?.table ? "Table"
-        : view.viewType?.kanban ? "Kanban"
-            : view.viewType?.cardList ? "Card List"
-                : view.viewType?.listDetail ? "List and detail"
-                    : "—";
-
 export default function EntityManageViewsOverview({ entity }: Props) {
+    const t = useT();
+    // The label is translated. A view without a view type shows a dash.
+    const viewKind = (view: IView): string => {
+        const typeLabel = viewTypeLabelOf(view);
+        return typeLabel ? t(typeLabel) : "—";
+    };
     const { data, isLoading } = useConfiguration<{ data: Array<IView>; length: number }>(
         entityResourceFilterPath("views", "entity", getHid(entity._hid)),
     );

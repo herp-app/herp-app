@@ -1,5 +1,15 @@
 # herp-widget
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies [9c4d422]
+- Updated dependencies [e1e7186]
+- Updated dependencies [f38cdaf]
+- Updated dependencies [203d5b2]
+  - herp-types@0.3.0
+
 ## 1.1.0
 
 ### Minor Changes

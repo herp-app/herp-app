@@ -10,7 +10,8 @@ import type { IServerEndpoints } from "../session/sessionStore";
 import { FIRED_JOBS_CAPACITY, HANDLED_TASKS_CAPACITY, createIdRing } from "./idRing";
 import { triggerRequestBody, triggerRequestPath, type IRunStart, type RunSource } from "./runStart";
 import { taskCustomButtons, taskSubmitButton } from "./scannerTask";
-import { openedTaskView, taskPresentation, type OpenedTaskView } from "./taskPresentation";
+import { openedTaskView, takeOverJob, taskPresentation, type OpenedTaskView } from "./taskPresentation";
+import { taskCancelFailureText, taskCancelPath } from "./taskCancel";
 import { parseTriggerResponse, triggerOutcomeMessage, triggerOutcomeStaleCards, type TriggerOutcome } from "./triggerOutcome";
 import {
     EMPTY_STACK,
@@ -40,6 +41,9 @@ import {
  * webStack entry that submits through the same `onSubmitted` as a page and can hand over to the
  * task's page with `onShowForm`; it carries the task's custom buttons, `taskCustomButtons`, and
  * the camera and the document scanner also its standard submit button, `taskSubmitButton`).
+ * A task opened from Open tasks takes its job over to this phone (`takeOverJob`), so the job's
+ * next steps open here too. A task swiped away in Open tasks is cancelled with its run
+ * (`cancelTask`, `taskCancel.ts`).
  */
 
 /** Open tasks refresh this long after an unconfirmed start: the job may exist already. */
@@ -87,6 +91,9 @@ export interface IRunApi {
     /** Opens a task (a tap in Open tasks, or a task event — see mayOpenInSlot); it replaces the
      *  visible pages; ignored while a run is active. */
     openTask(task: IWorkflowTaskWire): void;
+    /** Cancels a task the user swiped away in Open tasks, and with it its workflow run (only for a
+     *  task its workflow marks cancellable); ignored while a run is active. */
+    cancelTask(task: IWorkflowTaskWire): void;
     /** The job was fired on this phone (a card's trigger or a page's `jobFired`). */
     isJobFiredHere(jobId: string): boolean;
     /** The task was already shown here (watcher, task event or tap). */
@@ -369,12 +376,29 @@ export function useRun({ client, endpoints, refreshTasks, refreshTriggers }: IUs
         if (runRef.current) return;
         const id = beginRun();
         handledTasks.add(task._hid);
+        // Opening a task takes its job over to this phone, so its next steps open here as well
+        // (also when the job was fired in an earlier session or on another device).
+        takeOverJob(firedJobs, task);
         Haptics.selectionAsync().catch(() => undefined);
         showTask(task, openedTaskView(task));
         // Watching the task's job opens the next step of a chain too (taskPresentation decides). A
         // refused join (another member's job) only ends the watcher; the page then pops after submit.
         if (task.jobId) startWatcher(id, task.jobId);
-    }, [beginRun, handledTasks, showTask, startWatcher]);
+    }, [beginRun, firedJobs, handledTasks, showTask, startWatcher]);
+
+    const cancelTask = useCallback((task: IWorkflowTaskWire) => {
+        if (runRef.current) return;
+        client.apiJson<unknown>(taskCancelPath(task._hid), { method: "POST" }).then(() => {
+            if (!mounted.current) return;
+            showStatus("neutral", "Cancelled");
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+        }, (error: unknown) => {
+            if (!mounted.current) return;
+            showStatus("error", taskCancelFailureText(error));
+        }).finally(() => {
+            if (mounted.current) depsRef.current.refreshTasks();
+        });
+    }, [client, depsRef, showStatus]);
 
     const isJobFiredHere = useCallback((jobId: string) => firedJobs.has(jobId), [firedJobs]);
     const isTaskHandled = useCallback((taskHid: string) => handledTasks.has(taskHid), [handledTasks]);
@@ -505,6 +529,7 @@ export function useRun({ client, endpoints, refreshTasks, refreshTriggers }: IUs
         dismissStatus,
         startRun,
         openTask,
+        cancelTask,
         isJobFiredHere,
         isTaskHandled,
         page,

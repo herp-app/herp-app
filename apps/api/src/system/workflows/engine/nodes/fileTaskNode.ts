@@ -146,13 +146,13 @@ export function fileTaskResumeOutcome(resumePayload: Record<string, unknown> | u
  * files by `intake` and carries `presentation` — deliver a fresh one by the node's mode and park
  * the job on it.
  */
-export async function suspendForFileTask(args: Pick<INodeExecuteArgs, "config" | "inputs" | "node" | "jobId" | "user" | "context" | "log"> & {
+export async function suspendForFileTask(args: Pick<INodeExecuteArgs, "workflow" | "config" | "inputs" | "node" | "jobId" | "user" | "context" | "log"> & {
     nodeLabel: string;
     intake: IWorkflowTaskFileIntake;
     presentation: IWorkflowTaskPresentation;
     icon: string;
 }): Promise<INodeOutcome> {
-    const { config, inputs, node, jobId, user, context, log, nodeLabel } = args;
+    const { workflow, config, inputs, node, jobId, user, context, log, nodeLabel } = args;
     const { openOn, stored } = taskDelivery(config.mode);
     const { task, created } = await createOrReuseTask({
         jobId,
@@ -167,6 +167,7 @@ export async function suspendForFileTask(args: Pick<INodeExecuteArgs, "config" |
             assigneeRole: await resolveAssignee({ raw: inputs, key: "assigneeRole", context, nodeLabel }),
             due: optionalDate(nodeLabel, inputs, "due"),
             buttons: fileTaskButtons(config.buttons),
+            cancellable: workflow.cancellable,
             dialogSize: "small",
             author: user._hid.toString(),
         }),

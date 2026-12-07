@@ -1,0 +1,38 @@
+/**
+ * @file Styles of the herp-ui DateRangeField's popover: a plain panel with the all-day switch, start,
+ * end and the zone one below the other, a seconds field beside a picker and the buttons at the end.
+ * The box is a herp-ui TextField and brings its own styles.
+ */
+@layer herp.components {
+    .panel {
+        width: var(--herp-size-range-panel-width);
+        max-width: calc(100vw - 2 * var(--herp-space-2));
+    }
+
+    .content {
+        display: grid;
+        gap: var(--herp-space-1-5);
+        padding: var(--herp-space-2);
+    }
+
+    .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--herp-space-1);
+        align-items: end;
+    }
+
+    .seconds {
+        width: var(--herp-size-seconds-field-width);
+    }
+
+    .zoneButton {
+        justify-self: start;
+    }
+
+    .actions {
+        display: flex;
+        gap: var(--herp-space-1);
+        justify-content: flex-end;
+    }
+}

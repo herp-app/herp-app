@@ -49,6 +49,8 @@
     --herp-size-flow-node-min-width: 200px;
     --herp-size-flow-node-max-width: 280px;
     --herp-size-flow-node-icon: 32px;
+    --herp-size-range-panel-width: 360px;
+    --herp-size-seconds-field-width: 88px;
     --herp-size-dialog-xs: 444px;
     --herp-size-dialog-sm: 600px;
     --herp-size-dialog-md: 900px;
@@ -100,6 +102,7 @@
     --herp-color-surface: #ffffff;
     --herp-color-surface-paper: #f6f9fb;
     --herp-color-surface-raised: #ffffff;
+    --herp-color-surface-band: rgba(0, 0, 0, 0.06);
     --herp-color-bar: #b0bec5;
     --herp-color-on-bar: rgba(0, 0, 0, 0.87);
     --herp-color-text: rgba(0, 0, 0, 0.87);
@@ -192,6 +195,7 @@
     --herp-color-surface: #1c1b22;
     --herp-color-surface-paper: #24232b;
     --herp-color-surface-raised: #2e2d36;
+    --herp-color-surface-band: rgba(0, 0, 0, 0.2);
     --herp-color-bar: #263238;
     --herp-color-on-bar: #ffffff;
     --herp-color-text: rgba(255, 255, 255, 0.9);

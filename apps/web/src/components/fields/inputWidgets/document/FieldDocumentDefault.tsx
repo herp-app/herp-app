@@ -7,10 +7,12 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import { useResolvedLayout } from '../../../../sections/admin/designer/_shared/field/useResolved';
 import FieldFrame from '../../FieldFrame';
 import { getHid } from '../../../../utils/helper';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default input widget of a document field: its sub-fields in a card, or in a group with a
  * heading when the card is disabled, optionally laid out by a configured layout.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 interface IFieldDocumentDefaultConfiguration extends IValues {
@@ -28,14 +30,15 @@ type Props = IFieldsInputWidgetProps<{[key: string]: unknown}, IFieldDocument, I
 export default function FieldDocumentDefault (props: Props) {
     const { field, path, overrides, widget } = props;
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     // Resolve the layout reference — may be a string HID or an already-populated object

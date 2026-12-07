@@ -1,5 +1,9 @@
+import * as Path from 'path';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
+import { isConfigName } from './configNameRule.js';
 import { createdFilePath } from './configTypeOperations.js';
+import { featuresFolder } from '../migrations/configOperations/helpers.js';
+import { FEATURE_TYPE } from 'herp-types';
 
 /**
  * @file The rules of a globally named config type (`nameScope: 'global'`, today the counter): its
@@ -7,6 +11,8 @@ import { createdFilePath } from './configTypeOperations.js';
  * bundles, and a definition may not take over the state a name already holds without one. Checked
  * against configurations another party delivers, before they are written (validateAppConfigurations
  * for an app); which types follow these rules is the registry's answer, never a list here.
+ * The file a refusal tells the administrator to add is the one a writer would create. For a
+ * document of a feature it lies below the folder of that feature.
  */
 
 /** A raw configuration as delivered — the shape of its yml: a type, and for a named type a name. */
@@ -25,6 +31,21 @@ function describe(type: string, name: string): string {
 function bundleNameOf(bundleHid: string, configurations: ReadonlyArray<IDeliveredConfiguration>, installed: ReadonlyArray<Record<string, unknown>>): string {
     const bundle = [...configurations, ...installed].find((document) => document.type === 'bundle' && String(document._hid) === bundleHid);
     return typeof bundle?.name === 'string' ? bundle.name : bundleHid;
+}
+
+/**
+ * The folder a writer files a new document of the delivered configuration under, below the folder
+ * of its bundle: `features/<name>` when its key `feature` names a feature of its bundle, delivered
+ * or installed. Else it is "", the bundle folder itself. That is the case for a document of the
+ * core, and for a key the feature check of the delivery refuses: no writer would create that file.
+ */
+function featureFolderOfDelivered(configuration: IDeliveredConfiguration, configurations: ReadonlyArray<IDeliveredConfiguration>, installed: ReadonlyArray<Record<string, unknown>>): string {
+    const { feature, bundle } = configuration;
+    if (typeof feature !== 'string' || feature === '') {
+        return '';
+    }
+    const named = [...configurations, ...installed].find((document) => document.type === FEATURE_TYPE && document._hid === feature && String(document.bundle) === String(bundle));
+    return named && isConfigName(named.name) ? Path.join(featuresFolder(), String(named.name)) : '';
 }
 
 /**
@@ -107,7 +128,7 @@ export async function stateOnlyNameClashes(configurations: ReadonlyArray<IDelive
             }
             const bundleHid = String(configuration.bundle);
             const bundleName = bundleNameOf(bundleHid, configurations, installed);
-            const file = createdFilePath(descriptor, { name, bundle: bundleName });
+            const file = createdFilePath(descriptor, { name, bundle: bundleName }, featureFolderOfDelivered(configuration, configurations, installed));
             clashes.push(`${describe(type, name)} already holds state in this installation and bundle ${bundleName} (${bundleHid}) does not define it — `
                 + `if it belongs to this app, add ${file} to this installation's configuration and reload it; otherwise rename the app's ${type}`);
         }

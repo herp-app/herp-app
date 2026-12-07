@@ -6,6 +6,11 @@ import { buildIFilterFromState, buildStateFromIFilter } from "./filterWidgetConv
 import { buildFilterSchemaInfo } from "./useFilterSchema";
 import { createCondition, createGroup, isFilterCondition, type FilterCondition } from "./types";
 
+/**
+ * @file Spec of the filter widget converter: the stored shape of conditions, loading them back,
+ * and the operators the schema offers for them (starts-with, nested part paths).
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /** Minimal filter-form schema the way FilterFormSchema serves it: one string
@@ -153,5 +158,59 @@ describe("starts-with round trip", () => {
     it("escape helpers invert each other on metacharacter-heavy input", () => {
         const nasty = "a.b(c)[d]{e}|f*g+h?i^j$k\\l";
         expect(parseStartsWithRegexPrefix(buildStartsWithRegex(nasty))).toBe(nasty);
+    });
+});
+
+// ── nested part paths (a dateRange part, a measure part) ───────────────────
+
+/** FilterFormSchema keys a part of a composite field with "/" (range/start). */
+function schemaWithRangeParts(): IFilter {
+    const dateValueField = (name: string, label: string) => ({
+        type: "field", bundle: BUNDLE, fieldType: "date", name, label, optional: true,
+    });
+    return {
+        filters: { items: { fields: {
+            "range/start": {
+                type: "field", bundle: BUNDLE, fieldType: "block", name: "range/start", label: "Range - Start",
+                fields: { $gte: dateValueField("gte", "greater or equal"), $lt: dateValueField("lt", "less") },
+            },
+            "range/end": {
+                type: "field", bundle: BUNDLE, fieldType: "block", name: "range/end", label: "Range - End",
+                fields: { $lt: dateValueField("lt", "less") },
+            },
+        } } },
+    } as unknown as IFilter;
+}
+
+describe("nested part paths", () => {
+    it("stores a part condition with a dot path", () => {
+        const saved = buildIFilterFromState(stateWith({ fieldPath: "range/start", operator: "$gte", value: "2026-01-01T00:00" }));
+        expect(saved?.fields).toEqual({ "range.start": { $gte: "2026-01-01T00:00" } });
+    });
+
+    it("loads a stored dot path back as the schema key, so the row finds its field", () => {
+        const info = buildFilterSchemaInfo(schemaWithRangeParts());
+        const saved = buildIFilterFromState(stateWith({ fieldPath: "range/start", operator: "$gte", value: "2026-01-01T00:00" }));
+        const state = buildStateFromIFilter(saved, info.schemaPathOf);
+        const node = state.children[0];
+        if (!isFilterCondition(node)) throw new Error("expected a condition node");
+        expect(node.fieldPath).toBe("range/start");
+        expect(info.fieldOptions.map(option => option.path)).toContain(node.fieldPath);
+        expect(info.getOperatorsForField(node.fieldPath ?? "").map(op => op.key)).toEqual(["$gte", "$lt"]);
+        // ... and re-saving gives the same stored shape.
+        expect(buildIFilterFromState(state)?.fields).toEqual(saved?.fields);
+    });
+
+    it("finds operators and value fields for a dot path too", () => {
+        const info = buildFilterSchemaInfo(schemaWithRangeParts());
+        expect(info.getOperatorsForField("range.end").map(op => op.key)).toEqual(["$lt"]);
+        expect(info.getValueField("range.start", "$gte")?.fieldType).toBe("date");
+    });
+
+    it("keeps paths the schema does not know as they are", () => {
+        const info = buildFilterSchemaInfo(schemaWithRangeParts());
+        expect(info.schemaPathOf("nodes.n4.items")).toBe("nodes.n4.items");
+        expect(info.schemaPathOf("range/start")).toBe("range/start");
+        expect(info.schemaPathOf("range.start")).toBe("range/start");
     });
 });

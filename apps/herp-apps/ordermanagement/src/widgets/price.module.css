@@ -1,0 +1,46 @@
+/**
+ * @file Styles of the price widgets: room above the content inside the host's frame, the framed
+ * chooser of the position price and the column widths of the tier editor.
+ */
+.root {
+    padding-top: var(--herp-space-1);
+}
+
+.chooser {
+    padding: var(--herp-space-1-5);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.unitPrice {
+    max-width: 220px;
+}
+
+.grow {
+    flex-grow: 1;
+    min-width: 160px;
+}
+
+.origin {
+    min-width: 180px;
+}
+
+.qtyInput {
+    width: 120px;
+}
+
+.priceInput {
+    width: 160px;
+}
+
+.actionCell {
+    width: 48px;
+}
+
+.muted {
+    color: var(--herp-color-text-muted);
+}
+
+.start {
+    align-self: flex-start;
+}

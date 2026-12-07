@@ -4,7 +4,8 @@ import type { ConfigMigrationAction } from './configTypes.js';
 /**
  * @file Shared contracts of migrations: the supported actions (the removal of a list entry
  * included), a migration file's shape, the parameters of its operations (the `delivery` mark of an
- * app delivery among them) and the progress a running migration reports.
+ * app delivery and the `feature` a document belongs to among them), an app migration with the
+ * feature it belongs to, and the progress a running migration reports.
  */
 
 /**
@@ -17,7 +18,7 @@ export type MigrationAction =
     // ensure<Type> / remove<Type> of every config type written through migrations (CONFIG_TYPES):
     // bundle, entity, field, menu, persona, layout, layoutEmbedded, form, view, display, dashboard,
     // assetType, fieldWidgetType (app-provided widget types), fieldWidget, timeline, workflow,
-    // translation, counter
+    // translation, counter, feature
     | ConfigMigrationAction
     // Entity operations
     | 'createEntity'
@@ -100,6 +101,14 @@ export interface IMigrationOperationParams {
      * Without it an ensure writes what it is sent, as a designer save needs it.
      */
     delivery?: 'owner' | 'dock';
+    /**
+     * The feature the document belongs to, for an ensure of a type that carries the key `feature`.
+     * A Feature hid sets the key. Null or "" deletes it: the document belongs to the core of its
+     * bundle. Without the param the key is left alone. A missing param deletes the key (core) only
+     * under `delivery: 'owner'`. A dock never uses the param. A migration that an app ships never
+     * carries it.
+     */
+    feature?: string | null;
     /** removeConfigurationListEntry: the config type of the document holding the list (`form`, `view`, `field`, …). */
     configType?: string;
     /** removeConfigurationListEntry: the key of the list (`layouts`, `actions`, `viewType`, `items`, …). */
@@ -215,4 +224,9 @@ export interface IAppMigration {
     label: string;
     /** Ordered ensure* operations. Idempotent and merge-into-existing (config layer only). */
     operations: IMigrationOperation[];
+    /**
+     * The hid of the feature this migration belongs to. Left out, it belongs to the core of the
+     * bundle. A feature's migrations run only where the feature is installed.
+     */
+    feature?: string;
 }

@@ -1,0 +1,12 @@
+_hid: FieldWidget.6a35461538951293d4932f8f
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionsBackwardsReferencesMultipleTextDisplayVariant
+label: Items Text
+widgetType: FieldWidgetType.6a0000000000000000000085
+configuration:
+  _hid: .6a35461538951293d4932f91
+  itemText: >-
+    {{context(referencedContent:/product.title;defaultValue:Could not resolve
+    referencedContent:/product.title )}}
+  separator: ', '

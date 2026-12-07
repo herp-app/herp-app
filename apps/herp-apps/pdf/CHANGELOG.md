@@ -1,5 +1,28 @@
 # herp-app-pdf
 
+## 0.5.0
+
+### Minor Changes
+
+- 3c40dcf: 🧾 A PDF template can draw a QR code, for example the code of a ticket or a link.
+  🧩 New block type `qrCode` for PDF templates: `{ "type": "qrCode", "value": "{{context(record:/token;)}}", "size": 40 }`. `value` is the text the code holds, `size` the edge length in mm (30 without one). An empty value draws nothing. Mail templates cannot draw it yet.
+
+### Patch Changes
+
+- df804ee: 🧾 A PDF template on A6 or another small ISO paper is printed on that paper. Before, it came out on US Letter.
+  🐛 Chromium only knows a few paper names in `@page { size }` (A3 to A5, B4, B5, Letter, Legal, Ledger). Any other name made the rule invalid and Gotenberg printed on its default paper without a word. `page.size` of a template now takes every ISO paper of the A and B series ("A6", "B6", also "A6 landscape"): the ones Chromium does not know are written as their size in mm.
+- Updated dependencies [9c4d422]
+- Updated dependencies [e1e7186]
+- Updated dependencies [f38cdaf]
+- Updated dependencies [ced843b]
+- Updated dependencies [3c40dcf]
+- Updated dependencies [203d5b2]
+  - herp-types@0.3.0
+  - herp-connect@1.2.3
+  - herp-blocks@0.1.0
+  - herp-app@1.3.3
+  - herp-widget@1.1.1
+
 ## 0.4.0
 
 ### Minor Changes

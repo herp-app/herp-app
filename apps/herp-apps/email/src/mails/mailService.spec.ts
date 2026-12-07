@@ -544,7 +544,7 @@ describe("MailService.preview", () => {
             templateDocument: JSON.stringify({ subject: "x", blocks: [{ type: "text", value: "x", className: "small" }] }),
         }, TENANT);
         const preview = await service.preview({ template: { key: "styled" }, tenant: TENANT });
-        expect(preview.issues).toEqual(["blocks[0].className is not read by mail"]);
+        expect(preview.issues).toEqual(["blocks[0].className is not read by email.herp.app/template"]);
     });
 });
 
@@ -612,7 +612,7 @@ describe("MailService: the frame and the signature", () => {
     it("names what is wrong with the frame, and refuses a frame that does not read", async () => {
         const { service } = framed({ footer: [{ type: "text", value: "x", className: "small" }] });
         const preview = await service.preview({ template: { key: "offerMail" }, tenant: TENANT, data: request.data });
-        expect(preview.issues).toEqual(["frame.footer[0].className is not read by mail"]);
+        expect(preview.issues).toEqual(["frame.footer[0].className is not read by email.herp.app/template"]);
 
         const broken = framed("{ not json");
         await expect(broken.service.preview({ template: { key: "offerMail" }, tenant: TENANT, data: request.data })).rejects.toThrow(/E-mail frame "frame" carries no readable template document/);

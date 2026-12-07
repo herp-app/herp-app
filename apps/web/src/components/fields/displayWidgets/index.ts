@@ -34,6 +34,7 @@ import FieldMultipleVocabularyTags from "./vocabulary/FieldMultipleVocabularyTag
 import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
+import FieldDateRangeDefault from "./dateRange/FieldDateRangeDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 import FieldSecretDefault from "./secret/FieldSecretDefault";
@@ -55,6 +56,8 @@ const Widgets: {[key: string]: any} = {
     FieldDateDefault: FieldDateDefault,
     // A date-only field without its own display widget shows its day in the locale, not the raw ISO.
     FieldDateOnlyDefault: FieldDateOnlyDefault,
+    // A date range shows its range in the display zone, an all-day range its days as they are.
+    FieldDateRangeDefault,
     FieldReferenceDefault: FieldReferenceDefault,
     FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
     FieldReferenceMultipleDefault,
@@ -95,6 +98,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // DateOnly
     "FieldWidgetType.6a8dff144bdd94eaaec29aea": FieldDateOnlyDefault,
+
+    // DateRange
+    "FieldWidgetType.6b05efe89944e82d4a1ed08f": FieldDateRangeDefault,
 
     // Phone
     "FieldWidgetType.6a8dfff42bbf5617f861dd99": FieldPhoneDefault,

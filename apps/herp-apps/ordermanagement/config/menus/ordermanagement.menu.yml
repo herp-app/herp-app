@@ -1,0 +1,12 @@
+_hid: Menu.617927fb173a3eabb6550fb8
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: ordermanagement
+label: Ordermanagement
+tooltip: All to manage orders
+icon: shopping_basket
+parent: Menu.63963dd77ce643b374b27f6f
+action:
+  _hid: Field__block__fields.619fa121e5ad851227c7d324
+  link: View.617a9af4efb925e355ae9fc9
+weight: 3

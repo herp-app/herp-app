@@ -1,0 +1,156 @@
+<!doctype html>
+<!--
+  @file App Store screenshot frame in the herp.app look: eyebrow pill, large tight headline with a red
+  "pop" word, a short subline and the real app screenshot in a phone frame that runs off the bottom.
+  All texts and the screenshot come from the query string (see render.sh).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    :root {
+        --pop: #e94a27;
+        --pop-text: #c2361a;
+        --pop-tint: rgba(233, 74, 39, 0.12);
+        --bg: #f5f4f1;
+        --bg-glow-blue: rgba(116, 188, 221, 0.28);
+        --bg-glow-red: rgba(233, 74, 39, 0.10);
+        --text: rgba(0, 0, 0, 0.87);
+        --muted: rgba(0, 0, 0, 0.58);
+        --mark-opacity: 0.05;
+        --frame: #0d0d10;
+        --frame-edge: #3a3a42;
+    }
+    body[data-theme="dark"] {
+        --pop-text: #ff8a6b;
+        --pop-tint: rgba(233, 74, 39, 0.22);
+        --bg: #1c1b22;
+        --bg-glow-blue: rgba(116, 188, 221, 0.22);
+        --bg-glow-red: rgba(233, 74, 39, 0.16);
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.64);
+        --mark-opacity: 0.08;
+        --frame-edge: #55555f;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+        margin: 0;
+        width: 1320px;
+        height: 2868px;
+        overflow: hidden;
+    }
+    body {
+        position: relative;
+        font-family: "Roboto", "Helvetica", "Arial", sans-serif;
+        color: var(--text);
+        background:
+            radial-gradient(1100px 900px at 105% 8%, var(--bg-glow-blue), transparent 70%),
+            radial-gradient(900px 800px at -10% 70%, var(--bg-glow-red), transparent 70%),
+            var(--bg);
+        -webkit-font-smoothing: antialiased;
+    }
+    .mark {
+        position: absolute;
+        right: -260px;
+        top: -120px;
+        width: 1100px;
+        height: 1100px;
+        opacity: var(--mark-opacity);
+    }
+    .head {
+        position: relative;
+        padding: 150px 110px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 40px;
+    }
+    .eyebrow {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        height: 76px;
+        padding: 0 34px 0 22px;
+        border-radius: 38px;
+        background: var(--pop-tint);
+        color: var(--pop-text);
+        font-size: 34px;
+        font-weight: 500;
+    }
+    .eyebrow svg { width: 44px; height: 44px; }
+    h1 {
+        margin: 0;
+        font-size: 128px;
+        line-height: 1.0;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        white-space: pre-line;
+    }
+    h1 .pop { color: var(--pop); }
+    p {
+        margin: 0;
+        max-width: 1040px;
+        font-size: 46px;
+        line-height: 1.32;
+        text-wrap: pretty;
+        color: var(--muted);
+    }
+    .phone {
+        position: relative;
+        margin: 120px auto 0;
+        width: 1040px;
+        padding: 26px;
+        border-radius: 168px;
+        background: var(--frame);
+        box-shadow:
+            0 0 0 4px var(--frame-edge),
+            0 60px 120px rgba(0, 0, 0, 0.28),
+            0 20px 40px rgba(0, 0, 0, 0.16);
+    }
+    .phone img {
+        display: block;
+        width: 100%;
+        border-radius: 142px;
+    }
+</style>
+</head>
+<body>
+    <svg class="mark" viewBox="0 0 328 328" aria-hidden="true">
+        <path fill="#e94a27" d="M20.942,120.991c0,0 39.534,66.356 128.499,97.706c88.965,31.343 10.093,-31.268 10.093,-31.268c0,0 -123.953,-50.062 -138.592,-66.438" />
+        <path fill="#575756" d="M13.533,36.611c0,0 88.564,41.247 156.386,89.4c67.821,48.152 29.565,131.784 -6.242,164.684c-35.791,32.89 84.451,-68.215 -50.758,-127.042c-135.209,-58.827 -90.522,-123.028 -99.386,-127.042" />
+        <path fill="#74bcdd" d="M214.205,94.988c-39.363,18.53 -164.365,88.907 -54.674,195.657c0,0 -17.916,-17.735 70.927,-89.358c88.842,-71.631 90.161,-127.484 79.388,-159.261c-10.772,-31.785 0.549,7.701 -95.641,52.962" />
+    </svg>
+    <div class="head">
+        <span class="eyebrow">
+            <svg viewBox="0 0 328 328" aria-hidden="true">
+                <path fill="#e94a27" d="M20.942,120.991c0,0 39.534,66.356 128.499,97.706c88.965,31.343 10.093,-31.268 10.093,-31.268c0,0 -123.953,-50.062 -138.592,-66.438" />
+                <path fill="currentColor" opacity="0.55" d="M13.533,36.611c0,0 88.564,41.247 156.386,89.4c67.821,48.152 29.565,131.784 -6.242,164.684c-35.791,32.89 84.451,-68.215 -50.758,-127.042c-135.209,-58.827 -90.522,-123.028 -99.386,-127.042" />
+                <path fill="#74bcdd" d="M214.205,94.988c-39.363,18.53 -164.365,88.907 -54.674,195.657c0,0 -17.916,-17.735 70.927,-89.358c88.842,-71.631 90.161,-127.484 79.388,-159.261c-10.772,-31.785 0.549,7.701 -95.641,52.962" />
+            </svg>
+            <span id="eyebrow"></span>
+        </span>
+        <h1 id="title"></h1>
+        <p id="sub"></p>
+    </div>
+    <div class="phone"><img id="shot" alt=""></div>
+    <script>
+        const params = new URLSearchParams(location.search);
+        document.body.dataset.theme = params.get("theme") || "light";
+        document.getElementById("eyebrow").textContent = params.get("eyebrow") || "";
+        document.getElementById("sub").textContent = params.get("sub") || "";
+        // *word* in the title becomes the red pop word, "|" a line break.
+        const title = document.getElementById("title");
+        for (const [index, part] of (params.get("title") || "").replaceAll("|", "\n").split("*").entries()) {
+            if (index % 2 === 1) {
+                const pop = document.createElement("span");
+                pop.className = "pop";
+                pop.textContent = part;
+                title.appendChild(pop);
+            } else {
+                title.appendChild(document.createTextNode(part));
+            }
+        }
+        document.getElementById("shot").src = params.get("shot") || "";
+    </script>
+</body>
+</html>

@@ -3,15 +3,15 @@ import { cx } from "../../utils/cx";
 import styles from "./FieldRow.module.css";
 
 /**
- * @file herp-ui FieldRow: one field on a detail or edit page as a label | value row (Improvement 13),
- * with the props the handover proposes: `label`, `required`, `htmlFor`, the value or input as
- * children, plus `labelPlacement` (the yml's `left` / `top`). A left row is a 32px grid of label 2/5
- * and value 3/5; below 320px of its own width the label moves on top, as the app's FieldLabelRow does
- * today. The row draws no divider: the FieldRowList that stacks rows draws the lines between them
- * (handover 10.1); the row marks itself (`data-field-row="read" | "edit"`) for it. In edit mode
- * (`htmlFor` set) the label is a real `<label for>` of the input, and label and input align at the
- * top, the label on the input's first text line, so a multi-line input keeps its label beside its
- * first line. `labelEnd` holds small content at the end of the label's first line (presence avatars).
+ * @file herp-ui FieldRow: one field on a detail or edit page as a label | value row, with the props
+ * `label`, `required`, `htmlFor`, the value or input as children, plus `labelPlacement` (the yml's
+ * `left` / `top`). A left row is a 32px grid of label 2/5 and value 3/5; below 320px of its own
+ * width the label moves on top, as the app's FieldLabelRow does today. The row draws no divider:
+ * the FieldRowList that stacks rows draws the lines between them, and the row marks itself
+ * (`data-field-row="read" | "edit"`) for it. In edit mode (`htmlFor` set) the label is a real
+ * `<label for>` of the input, and label and input align at the top, the label on the input's first
+ * text line, so a multi-line input keeps its label beside its first line.
+ * `labelEnd` holds small content at the end of the label's first line (presence avatars).
  */
 
 export interface FieldRowProps extends React.HTMLAttributes<HTMLDivElement> {

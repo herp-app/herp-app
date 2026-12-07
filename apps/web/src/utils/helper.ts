@@ -5,7 +5,9 @@ import _ from "lodash";
 /**
  * @file Shared web helpers: type checks, labels of documents, hid helpers (the web entry point of
  * the herp-types hid module: `getHid`, `isHidOrTempId`, `parseContentType`), deep omit/iterate and
- * checksums. Stored colours are shown through `utils/colorValue`. The bundle name of an entity comes from `utils/bundleDirectory`, not from here.
+ * checksums. A label comes from the api (`_label`) or a guess, never from a configured label field.
+ * Stored colours are shown through `utils/colorValue`. The bundle name of an entity comes from
+ * `utils/bundleDirectory`, not from here.
  */
 
 /**
@@ -33,7 +35,13 @@ import _ from "lodash";
 };
 
 
-export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = false) => {
+/**
+ * The key of the field that names a document best: the `labelField` a caller gives when the
+ * document has it, else a guess from its values: `title`, `label`, `name`, `email`, `number`, else
+ * the first own string field that looks displayable. Used where a document has no label of the api
+ * (`_label`), and to pick a column or a search field.
+ */
+export const getLabelKey = (item: IValues, labelField?: string): string | undefined => {
         const detector = (object: IValues, labelFragment: string) => {
             if (_.has(object, labelFragment)) {
                 return labelFragment;
@@ -41,14 +49,7 @@ export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = 
             return undefined;
         }
 
-        if (labelField && detector(item, labelField)) {
-            return detector(item, labelField);
-        }
-
-        if (!auto) {
-            return undefined;
-        }
-
+        if (labelField && detector(item, labelField)) return labelField;
         if (detector(item, "title")) return detector(item, "title");
         if (detector(item, "label")) return detector(item, "label");
         if (detector(item, "name")) return detector(item, "name");
@@ -61,8 +62,7 @@ export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = 
         // empty strings, and hid-shaped values (those carry no
         // user-facing text). Object.keys preserves insertion order,
         // which on API responses mirrors the schema's field order —
-        // good enough to show *something* sensible without forcing the
-        // entity author to set a `labelField`.
+        // good enough to show *something* sensible.
         const systemFields = new Set(["createdBy", "createdAt", "updatedBy", "updatedAt", "deleted", "type"]);
         for (const key of Object.keys(item)) {
             if (key.startsWith("_")) continue;
@@ -73,6 +73,7 @@ export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = 
             if (isHidOrTempId(value)) continue;
             return key;
         }
+        return undefined;
 }
 
 
@@ -80,49 +81,29 @@ export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = 
 export const LABEL_MAX_LENGTH = 160;
 
 /**
- * Human-readable label of a document: the configured `labelField`(s), else the
- * label the API resolved from the entity's reference label template (`_label`),
- * else the title/label/name heuristic of `getLabelKey`. `maxLength` caps the result
- * (default 160 characters, `-1` shows everything) — the last-resort fallback
- * can land on a long string field (a serialized document, say), and every
- * caller may override the limit.
+ * Human-readable label of a document: the `labelField` a caller gives when the document has it,
+ * else the label the API resolved from the entity's reference label template (`_label`), else the
+ * title/label/name heuristic of `getLabelKey`. `maxLength`
+ * caps the result (default 160 characters, `-1` shows everything) — the last-resort fallback
+ * can land on a long string field (a serialized document, say), and every caller may override
+ * the limit. A widget's label override is resolved by `resolveReferenceLabel`
+ * (utils/useReferenceLabel), which falls back to this.
  */
-export const getLabel = (item: IValues, labelField?: string, separator: string = ", ", maxLength: number = LABEL_MAX_LENGTH) => {
+export const getLabel = (item: IValues, maxLength: number = LABEL_MAX_LENGTH, labelField?: string): string => {
     const limit = (label: string) => maxLength >= 0 && label.length > maxLength
         ? label.slice(0, maxLength).trimEnd() + "…"
         : label;
 
-    const labelDetector = (object: IValues, labelFragment?: string, auto: boolean = false): string => {
-        const foundLabel = getLabelKey(object, labelFragment, auto);
-
-        if (foundLabel) {
-            return String(_.get(object, foundLabel));
-        }
-    
-        return "";
-    }
-
-    let labelParts: Array<string> = [];
-
-    if (labelField) {
-        const labelFields = labelField.split(",").map(part => part.trim());
-        for (const labelField of labelFields) {
-            let labelToAdd = labelDetector(item, labelField);
-            if (labelToAdd) {
-                labelParts.push(labelToAdd);
-            }
-        }
-    }
-
-    if (labelParts.length > 0) {
-        return limit(labelParts.join(separator));
+    if (labelField && _.has(item, labelField)) {
+        return limit(String(_.get(item, labelField)));
     }
 
     if (typeof item._label === "string" && item._label.length > 0) {
         return limit(item._label);
     }
 
-    return limit(labelDetector(item, undefined, true));
+    const key = getLabelKey(item);
+    return key ? limit(String(_.get(item, key))) : "";
 }
 
 /**

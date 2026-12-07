@@ -3,7 +3,7 @@ import * as yaml from 'js-yaml';
 import _ from 'lodash';
 import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
 import {
-    ConfigTree, FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid, renderChanges,
+    ConfigTree, FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, FIXTURE_FEATURE_FILE, FIXTURE_FEATURE_FOLDER, FIXTURE_FEATURE_PATH, fixtureHid, renderChanges,
     type FixtureHexName, type TreeFiles,
 } from '../../../../test/configTree/configTree.js';
 import { expectGolden, expectSameAsGolden } from '../../../../test/configTree/golden.js';
@@ -25,10 +25,18 @@ import type { MigrationActionMethods } from '../../migrations/MigrationAdapter.j
  * that no writer copies the executor's `_sourcePath` into a yml. Every type is a built-in config
  * type, so its scenarios and matrix run through ConfigMigrationAdapter.run and the generic
  * operations. The goldens were first recorded from the old hand-written writers, and the generic
- * operations must render them unchanged. Counter never had a hand-written writer.
- * `counter.golden.txt` locks what its built-in descriptor writes through the generic operations.
+ * operations must render them unchanged. Counter and Feature never had a hand-written writer.
+ * `counter.golden.txt` and `feature.golden.txt` lock what their built-in descriptors write through
+ * the generic operations. A new feature is filed in a folder of its own. A feature is written back
+ * by its bundle too, so its golden shows a namesake of another bundle left alone.
  * Translation, Bundle, Entity and Field are built in through hooks into their writers, which `run`
  * reaches; the adapter has no method named like their ensure and remove.
+ * The last four scenarios of every document type, of the entity and of the field lock the key
+ * `feature`, each on a tree that holds the yml of the fixture feature: a create files the document
+ * below the folder of the feature with the key right after `bundle`, an update sets the key in
+ * place, an owner that sends no key deletes it, and an update without a delivery and without the
+ * key keeps it. A feature itself carries no such key, so its golden has no such scenarios. The
+ * matrix leaves the key out: it reads one fixed path.
  * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
@@ -41,6 +49,9 @@ const VIEW = fixtureHid('View', 'view');
 const DISPLAY = fixtureHid('Display', 'display');
 const APP = fixtureHid('App', 'app');
 const USER = fixtureHid('Content__system__users', 'user');
+const SECOND_BUNDLE = fixtureHid('Bundle', 'secondBundle');
+const FEATURE = fixtureHid('Feature', 'feature');
+const FEATURE_SIBLING = fixtureHid('Feature', 'featureSibling');
 
 type Values = Record<string, unknown>;
 
@@ -77,6 +88,10 @@ interface DocTypeCase {
     changed: Values;
     /** The remove writer unlinks the file instead of soft-deleting the document. */
     removeUnlinks?: true;
+    /** The update picks the document to replace by its bundle too, so a namesake of another bundle stays. */
+    writesBackByBundle?: true;
+    /** The type carries no key `feature` (its descriptor says `featureKey: false`), so it gets no scenarios of that key. */
+    noFeatureKey?: true;
 }
 
 const DOC_TYPES: Array<DocTypeCase> = [
@@ -194,6 +209,19 @@ const DOC_TYPES: Array<DocTypeCase> = [
         doc: 'counter', sibling: 'counterSibling',
         full: { period: 'week', start: 1000, kind: 'serial' },
         changed: { label: 'Order number', period: null, start: 5000 },
+    },
+    // Feature never had a hand-written writer either. A new one lies in a folder of its own below `features`.
+    {
+        type: 'feature', prefix: 'Feature', ensure: 'ensureFeature', remove: 'removeFeature', folder: 'features/probe',
+        doc: 'feature', sibling: 'featureSibling',
+        full: {
+            description: 'Supplier prices and delivery times per variant', enabledByDefault: true,
+            requires: [{ bundle: SECOND_BUNDLE, label: 'Parcels' }, { bundle: FIXTURE_BUNDLE_HID, feature: FEATURE_SIBLING }],
+        },
+        changed: { label: 'Supplier data', description: '', enabledByDefault: false, requires: [] },
+        removeUnlinks: true,
+        writesBackByBundle: true,
+        noFeatureKey: true,
     },
 ];
 
@@ -402,6 +430,7 @@ function sharedFile(c: DocTypeCase): string {
  * before the document under test. The writers find the document by type + name + bundle, but
  * FileAdapter.writeFile picks the document to replace by the writer's identifier list — for the
  * document types `['name', 'type']`, so the first namesake is the one replaced. Locks that list.
+ * A feature is written back by `['bundle', 'name', 'type']`, so its namesake stays as it is.
  */
 function sharedFileWithNamesake(c: DocTypeCase): string {
     const namesake = { _hid: fixtureHid(c.prefix, c.sibling), type: c.type, bundle: fixtureHid('Bundle', 'secondBundle'), name: 'probe', label: 'Namesake of another bundle' };
@@ -417,6 +446,52 @@ function sharedFileWithNamesake(c: DocTypeCase): string {
 }
 
 const SHARED_FILE = `${FIXTURE_BUNDLE}/shared/shared.yml`;
+
+/** The yml of the fixture feature, for a seed: a create finds the folder of a feature by this file. */
+const FEATURE_SEED: TreeFiles = { [FIXTURE_FEATURE_PATH]: FIXTURE_FEATURE_FILE };
+
+/** The folder of the bundle that a document of the fixture feature lies below. */
+const FEATURE_ROOT = `${FIXTURE_BUNDLE}/${FIXTURE_FEATURE_FOLDER}`;
+
+/** Where a document of the fixture feature lies: the type folder below the folder of the feature. */
+function fileInFeature(c: DocTypeCase): string {
+    return `${FEATURE_ROOT}/${c.folder}/probe.${c.type}.yml`;
+}
+
+/**
+ * The scenarios of the key `feature`, each on a tree that holds the yml of the fixture feature.
+ * They come last, so a golden recorded before them only grows.
+ */
+function featureKeyScenarios(c: DocTypeCase): Array<Scenario> {
+    if (c.noFeatureKey) {
+        return [];
+    }
+    const hid = fixtureHid(c.prefix, c.doc);
+    const identity: IMigrationOperationParams = { name: 'probe', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
+    const ofFeature = { ...FEATURE_SEED, [fileInFeature(c)]: handWritten(c, { feature: FEATURE }) };
+    return [
+        {
+            title: 'create: a document of a feature — filed below the folder of the feature, the key right after the bundle',
+            seed: FEATURE_SEED,
+            action: c.ensure, params: { _hid: hid, ...identity, feature: FEATURE, label: 'Probe' },
+        },
+        {
+            title: 'update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies',
+            seed: { ...FEATURE_SEED, [ownFile(c)]: handWritten(c) },
+            action: c.ensure, params: { ...identity, feature: FEATURE },
+        },
+        {
+            title: 'update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies',
+            seed: ofFeature,
+            action: c.ensure, params: { ...identity, delivery: 'owner' },
+        },
+        {
+            title: 'update without a delivery and without a feature — the key is kept',
+            seed: ofFeature,
+            action: c.ensure, params: { ...identity, label: 'Probe of the feature' },
+        },
+    ];
+}
 
 function docScenarios(c: DocTypeCase): Array<Scenario> {
     const hid = fixtureHid(c.prefix, c.doc);
@@ -493,7 +568,9 @@ function docScenarios(c: DocTypeCase): Array<Scenario> {
             action: c.ensure, params: { _hid: hid, name: 'probe', bundle: 'nowhere', bundleHid: FIXTURE_BUNDLE_HID, label: 'Probe' },
         },
         {
-            title: 'update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)',
+            title: c.writesBackByBundle
+                ? 'update: a multi-document file where a same-named document of another bundle comes first — writeFile matches bundle + name + type, so the namesake stays as it is'
+                : 'update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)',
             seed: { [SHARED_FILE]: sharedFileWithNamesake(c) },
             action: c.ensure, params: { ...identity, ...c.changed },
         },
@@ -517,6 +594,7 @@ function docScenarios(c: DocTypeCase): Array<Scenario> {
             seed: { [ownFile(c)]: handWritten(c) },
             action: c.ensure, params: { _hid: fixtureHid(c.prefix, 'otherInstallation'), ...identity, label: 'Probe' },
         },
+        ...featureKeyScenarios(c),
     ];
 }
 
@@ -535,7 +613,9 @@ function docMatrix(c: DocTypeCase): MatrixSubject {
 
 // ── bundle ────────────────────────────────────────────────────────────
 
-const PARCELS_HID = fixtureHid('Bundle', 'secondBundle');
+const PARCELS_HID = SECOND_BUNDLE;
+/** What the core of the parcels bundle needs: the core of the fixture bundle and one of its features. */
+const PARCELS_REQUIRES = [{ bundle: FIXTURE_BUNDLE_HID, label: 'Safety net' }, { bundle: FIXTURE_BUNDLE_HID, feature: FEATURE }];
 const PARCELS_FILE = 'parcels/parcels.bundle.yml';
 const PARCELS_HAND_WRITTEN = [
     '# The parcels bundle, kept by hand.',
@@ -545,13 +625,18 @@ const PARCELS_HAND_WRITTEN = [
     'color: "#3366ff"',
     'icon: inventory_2 # the box',
     'description: Parcels and carriers',
+    'requires:',
+    `  - bundle: ${FIXTURE_BUNDLE_HID} # the core of the safety bundle`,
+    '    label: Safety net',
+    `  - bundle: ${FIXTURE_BUNDLE_HID}`,
+    `    feature: ${FEATURE}`,
     'label: Parcels',
     'x-operator-note: a key no schema knows',
     '',
 ].join('\n');
 
 function bundleScenarios(): Array<Scenario> {
-    const full = { label: 'Parcels', description: 'Parcels and carriers', icon: 'inventory_2', color: '#3366ff' };
+    const full = { label: 'Parcels', description: 'Parcels and carriers', icon: 'inventory_2', color: '#3366ff', requires: PARCELS_REQUIRES };
     return [
         { title: 'create: every key, delivered hid', action: 'ensureBundle', params: { _hid: PARCELS_HID, name: 'parcels', ...full } },
         { title: 'create: minimal — no hid, no label', action: 'ensureBundle', params: { name: 'parcels' } },
@@ -588,7 +673,7 @@ function bundleMatrix(): MatrixSubject {
         create: { _hid: PARCELS_HID },
         file: PARCELS_FILE,
         document: (extra) => yaml.dump({ _hid: PARCELS_HID, type: 'bundle', name: 'parcels', label: 'Probe', ...extra }),
-        keys: ['label', 'description', 'icon', 'color'],
+        keys: ['label', 'description', 'icon', 'color', 'requires'],
     };
 }
 
@@ -628,6 +713,8 @@ function widthFieldFile(): string {
 function entityScenarios(): Array<Scenario> {
     const identity: IMigrationOperationParams = { name: 'parcel', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
     const seeded = { [PARCEL_FILE]: parcelHandWritten() };
+    /** The parcel as an entity of the fixture feature, below the folder of the feature. */
+    const ofFeature = { ...FEATURE_SEED, [`${FEATURE_ROOT}/entities/parcel.entity.yml`]: parcelHandWritten({ width: WIDTH_FIELD }, { feature: FEATURE }) };
     return [
         {
             title: 'ensureEntity create: every key — a fields param is ignored, the map starts empty',
@@ -684,6 +771,27 @@ function entityScenarios(): Array<Scenario> {
             seed: seeded,
             action: 'ensureEntity', params: { _hid: fixtureHid('Entity', 'otherInstallation'), ...identity, label: 'Parcel' },
         },
+        // The key `feature`, each on a tree that holds the yml of the fixture feature.
+        {
+            title: 'ensureEntity create: an entity of a feature — filed below the folder of the feature, the key right after the bundle',
+            seed: FEATURE_SEED,
+            action: 'ensureEntity', params: { _hid: ENTITY, ...identity, feature: FEATURE, label: 'Parcel' },
+        },
+        {
+            title: 'ensureEntity update: a feature sent to an entity of the core — the key is set in place, after the stored keys, and the file stays where it lies',
+            seed: { ...FEATURE_SEED, ...seeded },
+            action: 'ensureEntity', params: { ...identity, feature: FEATURE },
+        },
+        {
+            title: 'ensureEntity update as owner without a feature — the entity goes back to the core: the key is deleted, the file stays where it lies',
+            seed: ofFeature,
+            action: 'ensureEntity', params: { ...identity, delivery: 'owner' },
+        },
+        {
+            title: 'ensureEntity update without a delivery and without a feature — the key is kept',
+            seed: ofFeature,
+            action: 'ensureEntity', params: { ...identity, label: 'Parcel of the feature' },
+        },
     ];
 }
 
@@ -702,19 +810,26 @@ function entityMatrix(): MatrixSubject {
 // ── field ─────────────────────────────────────────────────────────────
 
 const NOTE_FILE = `${FIXTURE_BUNDLE}/fields/note.field.yml`;
-const NOTE_HAND_WRITTEN = [
-    '# The note field, kept by hand.',
-    'type: field',
-    `_hid: ${NOTE_FIELD}`,
-    'fieldType: string',
-    `bundle: ${FIXTURE_BUNDLE_HID}`,
-    'name: note',
-    'label: Note # an inline comment',
-    'options:',
-    '  maxLength: 80',
-    'x-operator-note: a key no schema knows',
-    '',
-].join('\n');
+
+/** The note field as an operator keeps it. With `feature` it is a field of that feature. */
+function noteHandWritten(feature?: string): string {
+    return [
+        '# The note field, kept by hand.',
+        'type: field',
+        `_hid: ${NOTE_FIELD}`,
+        'fieldType: string',
+        `bundle: ${FIXTURE_BUNDLE_HID}`,
+        ...(feature ? [`feature: ${feature}`] : []),
+        'name: note',
+        'label: Note # an inline comment',
+        'options:',
+        '  maxLength: 80',
+        'x-operator-note: a key no schema knows',
+        '',
+    ].join('\n');
+}
+
+const NOTE_HAND_WRITTEN = noteHandWritten();
 
 function fieldScenarios(): Array<Scenario> {
     const withParcel = (fields: Record<string, string>): TreeFiles => ({
@@ -722,6 +837,9 @@ function fieldScenarios(): Array<Scenario> {
         [`${FIXTURE_BUNDLE}/fields/width.field.yml`]: widthFieldFile(),
     });
     const onParcel = { entity: 'parcel', bundle: FIXTURE_BUNDLE };
+    const note: IMigrationOperationParams = { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note' };
+    /** The note as a field of the fixture feature, below the folder of the feature. */
+    const ofFeature = { ...FEATURE_SEED, [`${FEATURE_ROOT}/fields/note.field.yml`]: noteHandWritten(FEATURE) };
     return [
         {
             title: 'ensureField standalone create: passthrough keys, optional, default → defaultValue',
@@ -819,6 +937,27 @@ function fieldScenarios(): Array<Scenario> {
             seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
             action: 'ensureField',
             params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note', description: MULTI_LINE_TEXT },
+        },
+        // The key `feature`, each on a tree that holds the yml of the fixture feature.
+        {
+            title: 'ensureField standalone create: a field of a feature — filed below the folder of the feature, the key right after the bundle',
+            seed: FEATURE_SEED,
+            action: 'ensureField', params: { ...note, feature: FEATURE },
+        },
+        {
+            title: 'ensureField standalone update: a feature sent to a field of the core — the key is set in place, after the stored keys, and the file stays where it lies',
+            seed: { ...FEATURE_SEED, [NOTE_FILE]: NOTE_HAND_WRITTEN },
+            action: 'ensureField', params: { ...note, feature: FEATURE },
+        },
+        {
+            title: 'ensureField standalone update as owner without a feature — the field goes back to the core: the key is deleted, the file stays where it lies',
+            seed: ofFeature,
+            action: 'ensureField', params: { ...note, delivery: 'owner' },
+        },
+        {
+            title: 'ensureField standalone update without a delivery and without a feature — the key is kept',
+            seed: ofFeature,
+            action: 'ensureField', params: { ...note, description: 'Changed' },
         },
     ];
 }

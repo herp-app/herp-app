@@ -2,7 +2,8 @@ import UserService from '../../user/UserService.js';
 import type { IAppInstallOptions } from '../AppService.js';
 import type { IAppInstallation } from '../package/consent.js';
 import { errorMessage } from '../../utils/errorMessage.js';
-import { ownedBundlesOf, type ServiceConfiguration } from '../configuration/appConfigurationGroups.js';
+import type { ServiceConfiguration } from '../configuration/appConfigurationGroups.js';
+import { ownedBundlesOf } from '../../features/deliveryUnits.js';
 
 /**
  * @file What an app gives the default user role: the `userRolePermissions` of its manifest, so the

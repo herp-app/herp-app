@@ -7,8 +7,8 @@ import { normalizeContextTransform, readContextTransform } from './contextTransf
 import type { ContextExpression, ResolverContext } from './types.js';
 
 /**
- * @file Tests of the context transforms `count` and `truncate:N`: parsing (malformed lengths and
- * chains are left out), round trips through the stringifier, and resolving with fallbacks.
+ * @file Tests of the context transforms `count`, `truncate:N` and `hids`: parsing (malformed lengths
+ * and chains are left out), round trips through the stringifier, and resolving with fallbacks.
  */
 
 /** A context whose `record:` key resolves paths from `values`; any other key resolves to nil. */
@@ -137,5 +137,47 @@ describe('count', () => {
     assert.equal(resolve('{{context(record:/name;;count)}}', context), 4);
     assert.equal(resolve('{{context(record:/address;;count)}}', context), 2);
     assert.equal(resolve('{{context(record:/missing;;count)}}', context), 0);
+  });
+});
+
+describe('hids', () => {
+  const FIELD_A = 'Field__dateOnly.6b0530458ac2fd22889caff9';
+  const FIELD_B = 'Field__date.6b053045105883d1cfbcfbf1';
+
+  it('parses, keeps and writes back the hids transform', () => {
+    assert.equal(normalizeContextTransform('hids'), 'hids');
+    assert.deepEqual(readContextTransform('hids'), { name: 'hids' });
+    assert.equal(parseContext('{{context(record:/fields;;hids)}}').transform, 'hids');
+    assert.equal(stringify(parse('{{context(record:/fields;;hids)}}')), '{{context(record:/fields;;hids)}}');
+  });
+
+  it('lists the hids of a map of records, e.g. the fields of an entity', () => {
+    const fields = { due: { _hid: FIELD_A, name: 'due' }, start: { _hid: FIELD_B, name: 'start' } };
+    assert.deepEqual(resolve('{{context(record:/fields;;hids)}}', recordContext({ '/fields': fields })), [FIELD_A, FIELD_B]);
+  });
+
+  it('takes stored hid strings as they are, in a map or a list', () => {
+    assert.deepEqual(resolve('{{context(record:/fields;;hids)}}', recordContext({ '/fields': { due: FIELD_A, start: FIELD_B } })), [FIELD_A, FIELD_B]);
+    assert.deepEqual(resolve('{{context(record:/list;;hids)}}', recordContext({ '/list': [FIELD_A, { _hid: FIELD_B }] })), [FIELD_A, FIELD_B]);
+  });
+
+  it('gives the hid of a single record as a list of one', () => {
+    assert.deepEqual(resolve('{{context(record:/one;;hids)}}', recordContext({ '/one': { _hid: FIELD_A, name: 'due', link: FIELD_B } })), [FIELD_A]);
+  });
+
+  it('reads a map with an empty _hid as a map, not as a record', () => {
+    assert.deepEqual(resolve('{{context(record:/values;;hids)}}', recordContext({ '/values': { _hid: '', due: FIELD_A, start: { _hid: FIELD_B } } })), [FIELD_A, FIELD_B]);
+  });
+
+  it('leaves out entries without a hid', () => {
+    const list = [FIELD_A, '', 7, null, { name: 'no hid' }, { _hid: 3 }, [FIELD_B]];
+    assert.deepEqual(resolve('{{context(record:/list;;hids)}}', recordContext({ '/list': list })), [FIELD_A]);
+    assert.deepEqual(resolve('{{context(record:/empty;;hids)}}', recordContext({ '/empty': {} })), []);
+  });
+
+  it('passes nil, numbers and text through, so a placeholder fallback stays a placeholder', () => {
+    assert.equal(resolve('{{context(record:/missing;;hids)}}', recordContext({})), undefined);
+    assert.equal(resolve('{{context(record:/n;;hids)}}', recordContext({ '/n': 5 })), 5);
+    assert.equal(resolve('{{context(record:/missing;defaultValue:Could not resolve record:/missing;hids)}}', recordContext({})), 'Could not resolve record:/missing');
   });
 });

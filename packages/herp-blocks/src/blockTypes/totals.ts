@@ -11,7 +11,6 @@ export const totals = {
     _hid: "BlockDesignerType.6ad77cb02f2ebd3a18a55df1",
     label: "Totals",
     icon: "functions",
-    targets: ["pdf", "mail"],
     props: {
         ...blockBase,
         rows: {

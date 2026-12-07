@@ -165,6 +165,8 @@ function isMeiliCode(error: unknown, code: string): boolean {
 const TASK_WAIT_TIMEOUT_MS = 10 * 60 * 1000;
 /** How often a pending task is polled. */
 const TASK_WAIT_INTERVAL_MS = 250;
+/** The wait options of every task this adapter waits for. */
+const TASK_WAIT_OPTIONS = { timeout: TASK_WAIT_TIMEOUT_MS, interval: TASK_WAIT_INTERVAL_MS };
 
 export default class MeilisearchAdapter implements SearchEngine {
     private _client: Meilisearch;
@@ -177,13 +179,15 @@ export default class MeilisearchAdapter implements SearchEngine {
             // of 500 documents exceeds on a busy instance — the task still runs, the call reports a
             // timeout, and a retried reindex queues behind it, so every later wait fails too.
             // Bounded rather than unlimited: a stalled Meilisearch must not hang the request forever.
-            defaultWaitOptions: { timeout: TASK_WAIT_TIMEOUT_MS, interval: TASK_WAIT_INTERVAL_MS },
+            defaultWaitOptions: TASK_WAIT_OPTIONS,
         });
     }
 
     async defineIndex(name: string, schema: SearchIndexSchema): Promise<void> {
         try {
-            await this._client.createIndex(name, { primaryKey: PRIMARY_KEY }).waitTask();
+            // createIndex does not get the defaultWaitOptions from the SDK (still in 0.63), so
+            // without them it gives up after 5 s. This fails when the queue is busy.
+            await this._client.createIndex(name, { primaryKey: PRIMARY_KEY }).waitTask(TASK_WAIT_OPTIONS);
         } catch (error) {
             if (!isMeiliCode(error, "index_already_exists")) {
                 throw error;

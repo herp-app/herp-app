@@ -60,14 +60,15 @@ function copy(text: string): void {
 }
 
 /**
- * Calculator source. Detects an arithmetic expression (digits + an operator, or
+ * @file Calculator source (weight 900, above every other hit). Detects an arithmetic expression (digits + an operator, or
  * an explicit leading "="), shows the result (Enter copies it to the clipboard
  * and records it), and lists the last {@link HISTORY_MAX} calculations while a
  * calculation is being typed.
  */
 export const calculatorSource: PaletteSource = {
     id: "calculator",
-    priority: 5,
+    // Above every other hit: it only answers an expression.
+    weight: 900,
     instant: true,
     search(query) {
         const s = query.trim();

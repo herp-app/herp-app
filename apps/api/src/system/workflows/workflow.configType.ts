@@ -5,7 +5,7 @@ import type { IConfigKeyRule } from "../configTypes/keyRules.js";
  * @file Workflow as a registered configuration type: the keys its `ensureWorkflow` writer persists,
  * its lifecycle slot and its owning service. Linkable, capture position and folder come from its
  * herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a workflow hid from
- * WorkflowConfigService and caches it, as before. The one type with clear-aware change detection:
+ * WorkflowConfigService and caches it, as before. Its change detection is clear-aware (as Feature's):
  * the writer deletes a cleared key from the yml, so a cleared param must compare equal to an absent
  * key, or every save of an unchanged workflow would report a change and create a no-op migration.
  * WorkflowConfigService builds the params of a designer save from these keys
@@ -39,7 +39,7 @@ export const workflowConfigType = defineConfigType({
     persistence: {
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
-            setting("description"), setting("icon"), setting("debug"), setting("disabled"), setting("concurrency"), setting("timeout"),
+            setting("description"), setting("icon"), setting("debug"), setting("disabled"), setting("cancellable"), setting("concurrency"), setting("timeout"),
             { ...setting("runAs"), reference: true },
             setting("nodes"), setting("edges"),
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.

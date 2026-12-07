@@ -2,13 +2,15 @@ import MigrationService from '../../migrations/MigrationService.js';
 import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
 import AdministrationError from '../../systemLogMessages/AdministrationError.js';
 import { consoleError } from '../../utils/helper.js';
-import { appConfigurationGroups, type ServiceConfiguration } from './appConfigurationGroups.js';
+import { appConfigurationGroups, type IAppConfigurationGroupsOptions, type ServiceConfiguration } from './appConfigurationGroups.js';
 import { errorMessage } from '../../utils/errorMessage.js';
 
 /**
- * @file Applies the bundle configurations an app ships in its install manifest. Each bundle group
- * runs as ensure operations, one group after the other: the app's own bundles as their owner, the
- * bundles of other parties as docks (appConfigurationGroups).
+ * @file Applies the bundle configurations an app ships in its install manifest. Each group runs as
+ * ensure operations, one group after the other: the owner documents of the app's own bundles as
+ * their owner, then the docks, into the bundles of other parties and of one unit into an object of
+ * another unit of an own bundle (appConfigurationGroups). A run that delivers a selection of the
+ * package passes the whole package, so the roles come from it.
  */
 
 /**
@@ -40,12 +42,14 @@ export async function applyAppConfigurations(
     app: { name: string; bundle: string },
     configurations?: Array<ServiceConfiguration>,
     onOperation?: MigrationProgress,
+    /** The whole package, when `configurations` is the selection of a run (deliveryPlan). */
+    options: IAppConfigurationGroupsOptions = {},
 ): Promise<void> {
     if (!configurations?.length) {
         return;
     }
 
-    const { groups, unresolved } = await appConfigurationGroups(configurations, app.bundle);
+    const { groups, unresolved } = await appConfigurationGroups(configurations, app.bundle, options);
     const failures: Array<string> = [...unresolved];
 
     for (const group of unresolved) {

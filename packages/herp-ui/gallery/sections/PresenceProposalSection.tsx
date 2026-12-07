@@ -4,13 +4,12 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./PresenceProposalSection.module.css";
 
 /**
- * @file Gallery proposal (designer, 2026-11-09, idea A, agreed with Johannes 2026-11-26, built in
- * apps/web `FieldPresence`): where a form shows who else is working on a field. The avatars leave the
- * input and sit at the end of the label line (xsmall, 20px); while someone is in the field, the field
- * gets a ring in that person's colour (FieldHighlight); "changed by" is a dot on the person's avatar
- * with a tooltip. Built only from kit parts (TextField with a hidden label, Text, Avatar, Badge,
- * Tooltip, FieldRow `labelEnd`, FieldHighlight). The first tile shows the old placement inside the
- * input for comparison.
+ * @file Gallery section, built in apps/web `FieldPresence`: where a form shows who else is working on
+ * a field. The avatars leave the input and sit at the end of the label line (xsmall, 20px); while
+ * someone is in the field, the field gets a ring in that person's colour (FieldHighlight); "changed
+ * by" is a dot on the person's avatar with a tooltip. Built only from kit parts (TextField with a
+ * hidden label, Text, Avatar, Badge, Tooltip, FieldRow `labelEnd`, FieldHighlight). The first tile
+ * shows the old placement inside the input for comparison.
  */
 
 interface Person {
@@ -113,7 +112,7 @@ function LeftRowTile() {
 
 export function PresenceProposalSection() {
     return (
-        <TileGroup title="Idea A (agreed): who is working on a field — avatars on the label line, a ring in the person's colour">
+        <TileGroup title="Who is working on a field — avatars on the label line, a ring in the person's colour">
             <TileGrid>
                 <TodayTile />
                 <Tile name="Nobody else">

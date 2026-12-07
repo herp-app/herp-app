@@ -1,4 +1,5 @@
 import type { IEntity, IViewProps, IViewTable } from "herp-types";
+import { sortPathForField } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
 import { TableCell, TableHead, TableRow, TableSortLabel } from "herp-ui";
 import T from "../../translation/Translation";
@@ -14,7 +15,8 @@ import styles from "./ViewTableHead.module.css";
  * @file Head of the table view: column headers with sorting and the page selection checkbox, on
  * herp-ui's TableHead (paper ground, head rule, bodyStrong, one line). A sorted column shows its
  * current direction and announces it (`aria-sort`); a click sorts ascending, or flips an ascending
- * sort. The actions column's title is for screen readers only (designer's table board).
+ * sort. A column of a composite field with a sort part sorts by that part (a date range by its
+ * start, a measure by its base amount). The actions column's title is for screen readers only.
  */
 
 type Props = {
@@ -95,8 +97,9 @@ export default function ViewTableHead (props: Props) {
             if (!column.field || typeof column.field !== 'object' || !column.field._hid) {
                 return null;
             }
-            const fieldName = getColumnNameEntity(column.field.name);
-            const current = sort.hasOwnProperty(fieldName) ? (sort[fieldName] === 1 ? "asc" : "desc") : undefined;
+            // A composite with a sort part sorts by that part, e.g. "range.start" or "weight.baseAmount".
+            const sortPath = sortPathForField(getColumnNameEntity(column.field.name), column.field.fieldType);
+            const current = sort.hasOwnProperty(sortPath) ? (sort[sortPath] === 1 ? "asc" : "desc") : undefined;
 
             return <TableCell key={getHid(column.field._hid)} sortDirection={disableSorting ? false : current ?? false}>
                 {disableSorting ? (
@@ -105,7 +108,7 @@ export default function ViewTableHead (props: Props) {
                     <TableSortLabel
                         active={current !== undefined}
                         direction={current ?? "asc"}
-                        onClick={() => sortBy(fieldName, current)}
+                        onClick={() => sortBy(sortPath, current)}
                     >
                         <T>{column.field.label}</T>
                     </TableSortLabel>

@@ -7,9 +7,11 @@ import { gotenbergRenderer } from "./pdf/gotenberg.js";
 import type { IPdfConfiguration } from "./settings/gotenbergOptions.js";
 import { describeGotenberg, gotenbergOptionsFrom, resolveGotenberg } from "./settings/gotenbergOptions.js";
 import { PdfSettingsStore } from "./settings/settingsStore.js";
+import { pdfDocument } from "./template/documentType.js";
 
 /**
- * @file The pdf app: wires the document pipeline, the createPdf node and the preview routes. The
+ * @file The pdf app: wires the document pipeline, the createPdf node and the preview routes, and
+ * declares the document type of a PDF template (the blocks its renderer draws) for the core. The
  * Gotenberg options are resolved again for every document from the app settings in memory, so a
  * setting an admin saves works for the next document without a restart. When the change call of
  * the core gets lost, the store reads the settings again after a minute by itself.
@@ -45,6 +47,9 @@ app.onSettingsChanged(readSettings);
 // Routes and nodes must exist before the first request: fastify freezes routing once it serves.
 registerCreatePdfNode(app, documents);
 app.routes((fastify) => registerPreviewRoutes(fastify, documents));
+
+// What the renderer draws, for the core: it travels with the registration at start.
+app.documentType(pdfDocument);
 
 try {
     // The widget bundle (build/ui/widgets/widgets.js), reached by the web app through the core's

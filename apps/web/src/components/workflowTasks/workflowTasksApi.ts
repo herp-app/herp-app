@@ -4,8 +4,9 @@ import Config from "../../Config";
 
 /**
  * @file REST calls of workflow user tasks shared by the desktop dialog and the mobile task page:
- * the caller's open tasks, the submit through a dialog button, and the files of a task that takes
- * files (upload with progress, removal, the read URL for previews).
+ * the caller's open tasks, the submit through a dialog button, the cancel of a task its workflow
+ * marks cancellable, and the files of a task that takes files (upload with progress, removal, the
+ * read URL for previews).
  */
 
 /** The caller's open workflow tasks (role-scoped, newest first). */
@@ -21,6 +22,12 @@ export async function fetchMyWorkflowTasks(): Promise<IWorkflowTaskWire[]> {
  *  job no longer waiting, too few files). */
 export async function submitWorkflowTask(taskHid: string, values: Record<string, unknown>, button?: string): Promise<void> {
     await Axios.post(`${Config.backend_uri}/workflows/tasks/${taskHid}/submit`, { values, ...(button ? { button } : {}) });
+}
+
+/** Cancel a task its workflow marks cancellable. This cancels the whole workflow run; records it
+ *  already created stay. Throws on refusal (not cancellable, no longer open). */
+export async function cancelWorkflowTask(taskHid: string): Promise<void> {
+    await Axios.post(`${Config.backend_uri}/workflows/tasks/${taskHid}/cancel`);
 }
 
 /** Upload a file to an open task that takes files; resolves with the file as the task lists it.

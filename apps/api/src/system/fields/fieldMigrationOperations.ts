@@ -5,16 +5,21 @@ import { generateNewId } from '../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../utils/helper.js';
 import _ from 'lodash';
 import type { ConfigOperationContext, EntityConfig, FieldConfig } from '../migrations/configOperations/types.js';
-import { findBundleHid } from '../migrations/configOperations/helpers.js';
+import { findBundleHid, skipsMissingTarget } from '../migrations/configOperations/helpers.js';
 import { findEntity, writeEntityBack } from '../entities/entityFiles.js';
 import { ensureStandaloneField, addFieldToEntity, FIELD_EXCLUDE_KEYS } from './fieldFiles.js';
 import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
-import { deliveryModeOf } from '../configTypes/keyRules.js';
+import { deliveryModeOf, featureKeyChanges } from '../configTypes/keyRules.js';
 import { deliveredFieldParams } from './fieldDelivery.js';
 
 /**
  * @file The field migration operations — ensureField, ensureFieldInEntity, addField, removeField,
  * renameField, changeFieldType, setDefault — and their change detectors, on the field and entity ymls.
+ * The key `feature` of a standalone field is written by the one rule every writer follows
+ * (fieldFiles), and its change detection counts a change of it as an update. The operations that
+ * dock a field write the `fields` map of the entity only, never the `feature` key of the entity.
+ * An operation that finds its entity or field missing throws, unless the run skips missing targets
+ * (helpers.skipsMissingTarget: a migration of a feature whose objects did not all arrive).
  */
 
 
@@ -44,6 +49,9 @@ export async function fieldChangeKind(ctx: ConfigOperationContext, params: IMigr
         if (delivery) {
             params = deliveredFieldParams(data, params, delivery);
         }
+
+        // The feature the field belongs to is no passthrough key. A dock never changes it.
+        if (featureKeyChanges(data, params, delivery)) { return 'update'; }
 
         // Check known mapped fields
         if (params.fieldType !== undefined && !_.isEqual(data.fieldType, params.fieldType)) { return 'update'; }
@@ -92,7 +100,9 @@ export async function ensureField(ctx: ConfigOperationContext, params: IMigratio
 
     const entityFile = await findEntity(ctx, entity, bundleHid);
     if (!entityFile) {
-        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        const problem = `Entity "${entity}" not found in bundle "${bundle}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const entityData = entityFile.data as EntityConfig;
@@ -129,7 +139,9 @@ export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: I
 
     const entityFile = await findEntity(ctx, entity, bundleHid);
     if (!entityFile) {
-        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        const problem = `Entity "${entity}" not found in bundle "${bundle}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const entityData = entityFile.data as EntityConfig;
@@ -156,7 +168,9 @@ export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: I
     // Refusing them here breaks any migration that rebuilds an entity's fields map from scratch —
     // which is exactly what a captured bundle does, since ensureEntity omits the map on purpose.
     if (!fieldFile && !SystemConfigurationService.getInstance().hasConfiguration('field', fieldHid)) {
-        throw new Error(`Field "${fieldHid}" not found in bundle "${bundle}" — create it with ensureField first`);
+        const problem = `Field "${fieldHid}" not found in bundle "${bundle}" — create it with ensureField first`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     if (!entityData.fields) { entityData.fields = {}; }
@@ -202,7 +216,9 @@ export async function addField(ctx: ConfigOperationContext, params: IMigrationOp
     const bundleHid = await findBundleHid(ctx, bundle);
     const entityFile = await findEntity(ctx, entity, bundleHid);
     if (!entityFile) {
-        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        const problem = `Entity "${entity}" not found in bundle "${bundle}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const entityData = entityFile.data as EntityConfig;
@@ -265,7 +281,9 @@ export async function removeField(ctx: ConfigOperationContext, params: IMigratio
     const bundleHid = await findBundleHid(ctx, bundle);
     const entityFile = await findEntity(ctx, entity, bundleHid);
     if (!entityFile) {
-        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        const problem = `Entity "${entity}" not found in bundle "${bundle}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const entityData = entityFile.data as EntityConfig;
@@ -297,7 +315,9 @@ export async function renameField(ctx: ConfigOperationContext, params: IMigratio
     const bundleHid = await findBundleHid(ctx, bundle);
     const entityFile = await findEntity(ctx, entity, bundleHid);
     if (!entityFile) {
-        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        const problem = `Entity "${entity}" not found in bundle "${bundle}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const entityData = entityFile.data as EntityConfig;
@@ -309,7 +329,9 @@ export async function renameField(ctx: ConfigOperationContext, params: IMigratio
             consoleLog(`Field "${from}" already renamed to "${to}" on entity "${entity}", skipping`);
             return;
         }
-        throw new Error(`Field "${from}" not found on entity "${entity}"`);
+        const problem = `Field "${from}" not found on entity "${entity}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
     if (entityData.fields[to]) {
         throw new Error(`Field "${to}" already exists on entity "${entity}"`);
@@ -344,13 +366,17 @@ export async function changeFieldType(ctx: ConfigOperationContext, params: IMigr
     const bundleHid = await findBundleHid(ctx, bundle);
     const entityFile = await findEntity(ctx, entity, bundleHid);
     if (!entityFile) {
-        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        const problem = `Entity "${entity}" not found in bundle "${bundle}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const entityData = entityFile.data as EntityConfig;
     const fieldHid = entityData.fields?.[name];
     if (!fieldHid) {
-        throw new Error(`Field "${name}" not found on entity "${entity}"`);
+        const problem = `Field "${name}" not found on entity "${entity}"`;
+        if (skipsMissingTarget(problem)) { return; }
+        throw new Error(problem);
     }
 
     const fieldFile = await ctx.fileAdapter.findFile<FieldConfig>(

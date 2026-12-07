@@ -34,7 +34,7 @@ const BOOTSTRAP = Fs.readFileSync(Path.join(SPEC_DIR, '../../bootstrap.ts'), 'ut
 const BOOT_CALL: Record<LifecycleSlot, string> = {
     counter: 'CounterService.init', list: 'ListService.init', field: 'FieldService.init',
     fieldWidgetType: 'FieldWidgetTypeService.init', fieldWidget: 'FieldWidgetService.init', bundle: 'BundleService.init',
-    entity: 'EntityService.init', menu: 'MenuService.init', persona: 'PersonaService.init', contentSchemas: 'ContentService.init',
+    feature: 'FeatureService.init', entity: 'EntityService.init', menu: 'MenuService.init', persona: 'PersonaService.init', contentSchemas: 'ContentService.init',
     timeline: 'TimelineConfigService.init', workflow: 'WorkflowConfigService.init', app: 'AppService.init',
     translation: 'TranslationService.init', form: 'FormService.init', display: 'DisplayService.init',
     dashboard: 'DashboardService.init', assetType: 'AssetTypeService.init', layout: 'LayoutService.init', view: 'ViewService.init',
@@ -43,14 +43,14 @@ const BOOT_CALL: Record<LifecycleSlot, string> = {
 /** The boot order of those calls, pinned. The lifecycle table must keep it. */
 const TODAY_BOOT: Array<string> = [
     'CounterService.init', 'ListService.init', 'FieldService.init', 'FieldWidgetTypeService.init', 'FieldWidgetService.init',
-    'BundleService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init', 'ContentService.init',
+    'BundleService.init', 'FeatureService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init', 'ContentService.init',
     'TimelineConfigService.init', 'WorkflowConfigService.init', 'AppService.init', 'TranslationService.init', 'FormService.init',
     'DisplayService.init', 'DashboardService.init', 'AssetTypeService.init', 'LayoutService.init', 'ViewService.init',
 ];
 
 /** The reload order, by the name a failure is logged under, pinned. The lifecycle table must keep it. */
 const TODAY_RELOAD: Array<string> = [
-    'fields', 'widget types', 'field widgets', 'bundles', 'entities', 'menus', 'personas', 'content schemas', 'timelines',
+    'fields', 'widget types', 'field widgets', 'bundles', 'features', 'entities', 'menus', 'personas', 'content schemas', 'timelines',
     'workflows', 'translations', 'forms', 'displays', 'dashboards', 'asset types', 'layouts', 'views',
 ];
 

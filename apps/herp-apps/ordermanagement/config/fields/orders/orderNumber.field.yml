@@ -1,0 +1,17 @@
+fieldType: serial
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderNumber
+type: field
+label: Order Number
+index: true
+format: '{{date(YY)}}{{date(ww)}}{{index(orderNumber;3)}}'
+_hid: Field__serial.617a9948526724e24a5fb998
+expressions:
+  mode: resolve
+  allowed:
+    - index
+    - date
+    - generate
+    - parentIndex
+    - text
+    - context

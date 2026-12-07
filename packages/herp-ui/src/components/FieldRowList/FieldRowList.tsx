@@ -4,7 +4,7 @@ import styles from "./FieldRowList.module.css";
 
 /**
  * @file herp-ui FieldRowList: the container that stacks the field rows of a detail page and draws the
- * hairline between them (handover 10.1): a line above every item that holds a FieldRow in read mode
+ * hairline between them: a line above every item that holds a FieldRow in read mode
  * and follows another such item, so there is never a line above the first row (e.g. under a
  * SectionCard header) and none in edit mode (inputs frame themselves). Items without a row (a
  * timeline, a text) get no line. The line belongs to the list, not to the row; a FieldRow alone has

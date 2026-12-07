@@ -7,6 +7,30 @@
       "label": "Safety net",
       "icon": "shield",
       "color": "#3366ff",
+      "requires": [
+        {
+          "bundle": "Bundle.6ae0c048262051115613f1cc",
+          "label": "Parcels"
+        }
+      ],
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureFeature",
+    "params": {
+      "_hid": "Feature.6b0c9dc4af1ef5ae44d841aa",
+      "name": "tracking",
+      "label": "Tracking",
+      "description": "Tracks a parcel",
+      "enabledByDefault": true,
+      "requires": [
+        {
+          "bundle": "Bundle.6ae0c048262051115613f1cc",
+          "label": "Parcels"
+        }
+      ],
       "bundle": "safety",
       "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
     }
@@ -15,6 +39,7 @@
     "action": "ensureEntity",
     "params": {
       "_hid": "Entity.6ae0c024052152df0f269552",
+      "feature": "Feature.6b0c9dc4af1ef5ae44d841aa",
       "name": "parcel",
       "label": "Parcel",
       "description": "A parcel",
@@ -42,6 +67,7 @@
     "action": "ensureField",
     "params": {
       "_hid": "Field__string.6ae0c04b6e550a1eddb970cf",
+      "feature": "Feature.6b0c9dc4af1ef5ae44d841aa",
       "name": "note",
       "fieldType": "string",
       "label": "Note",
@@ -244,6 +270,7 @@
     "action": "ensureTimeline",
     "params": {
       "_hid": "Timeline.6ae0c03022deadc225d9a689",
+      "feature": "Feature.6b0c9dc4af1ef5ae44d841aa",
       "name": "feed",
       "label": "Feed",
       "target": "Entity.6ae0c024052152df0f269552",

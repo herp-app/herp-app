@@ -1,0 +1,8 @@
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+label: Description
+name: paymentConditionDescription
+type: field
+optional: true
+options: {}
+_hid: Field__string.6579c023e8605fc8d4f6e8fa

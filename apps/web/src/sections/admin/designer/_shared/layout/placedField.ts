@@ -1,8 +1,9 @@
 import type {
-    HerpId, ILayoutCondition, ILayoutSlotElement, ILayoutSlotMapping, LabelPlacement,
+    HerpId, ILayoutCondition, ILayoutPlacementParent, ILayoutSlotElement, ILayoutSlotMapping, LabelPlacement,
     LayoutSlotElementVariantKey,
 } from 'herp-types';
 import { slotElementVariantKey } from 'herp-types';
+import { containerSlotKey, containerSlotsOf, parseContainerSlotKey, resolvePlacementSlots } from 'herp-types/utils';
 import type { IElementPlacerState, IPlacedElement } from './ElementPlacer';
 import { getHid } from '../../../../../utils/helper';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../../components/layout/elementUtils';
@@ -16,6 +17,9 @@ import { toLabelPlacement } from '../../../../../components/fields/fieldPresenta
  * the loaded-slot normalizer (`normalizeLoadedSlotMapping`) that mirrors the writer exactly, and the
  * host-level builders on top (`buildPlacementSlotMappings`, `normalizeLoadedHostLayouts`), so a
  * freshly loaded host produces no phantom update in FormSync / DisplaySync / DashboardSync.
+ * A placement inside a placed card sits in the placer under the card's inner slot
+ * (`<card id>/content`, `placementSeedSlotKeys`) and is written right after its card with the card's
+ * slot id and `parent`; every other placement writes `parent: null`.
  */
 
 /**
@@ -190,8 +194,9 @@ export function placementOverridesFromSlot(slot: LooseSlotMapping): PlacementSlo
 
 /** Write side: one slot mapping per placement, with its stable id when it has one. Unset overrides
  *  go as null, never omitted (see ILayoutSlotMapping): the API keeps an omitted key's previous
- *  value, so a placement saved without its id would inherit whatever sat at its position before. */
-export function placementToSlotMapping(slotId: string, el: PlacedField): ILayoutSlotMapping {
+ *  value, so a placement saved without its id would inherit whatever sat at its position before.
+ *  The same holds for `parent`: a placement moved out of a card writes `parent: null`. */
+export function placementToSlotMapping(slotId: string, el: PlacedField, parent?: ILayoutPlacementParent | null): ILayoutSlotMapping {
     return {
         ...(el.itemHid ? { _hid: el.itemHid } : {}),
         slotId,
@@ -200,7 +205,22 @@ export function placementToSlotMapping(slotId: string, el: PlacedField): ILayout
         displayWidget: el.displayWidget ?? null,
         labelPlacement: el.labelPlacement ?? null,
         condition: el.condition ?? null,
+        parent: parent ?? null,
     };
+}
+
+/** The container a loaded slot mapping names, in wire shape; undefined when it names none. */
+function loadedParent(parent: unknown): ILayoutPlacementParent | undefined {
+    if (!parent || typeof parent !== 'object') return undefined;
+    const { placement, slot } = parent as Partial<ILayoutPlacementParent>;
+    return typeof placement === 'string' && placement && typeof slot === 'string' && slot ? { placement, slot } : undefined;
+}
+
+/** Seed side: the placer slot key of every saved slot mapping, by index: its slot id, or the inner
+ *  slot of the card it names as its parent. A placement whose parent breaks the container rule stays
+ *  in its own slot. */
+export function placementSeedSlotKeys(slots: ReadonlyArray<ILayoutSlotMapping>): string[] {
+    return resolvePlacementSlots(slots).map((resolved) => resolved.slotKey);
 }
 
 /** A loaded slot mapping in exactly the wire shape `placementToSlotMapping` produces for the
@@ -212,6 +232,7 @@ export function normalizeLoadedSlotMapping(slot: unknown): ILayoutSlotMapping {
     return placementToSlotMapping(
         typeof s.slotId === 'string' ? s.slotId : '',
         { id: '', element: normalizeSlotElementRefs(s.element as ILayoutSlotElement | undefined), ...overrides },
+        loadedParent(s.parent),
     );
 }
 
@@ -252,16 +273,42 @@ export function normalizeLoadedHostLayouts(host: { layouts?: unknown }): ILayout
     });
 }
 
-/** The placer's slot assignments as wire slot mappings, in slot / placement order. */
+/** The placer's slot assignments as wire slot mappings, in slot / placement order; the content of a
+ *  placed card follows the card, with the card's slot id and `parent`. The inner slots of the cards
+ *  are no slots of their own here: content whose card is gone goes to the first slot. */
 export function buildPlacementSlotMappings(state: Pick<IElementPlacerState<PlacedField>, 'slotAssignments' | 'elements'>): ILayoutSlotMapping[] {
     const out: ILayoutSlotMapping[] = [];
-    for (const [slotId, ids] of Object.entries(state.slotAssignments)) {
-        for (const id of ids) {
-            const el = state.elements.find((e) => e.id === id);
+    const byId = new Map(state.elements.map((e) => [e.id, e]));
+    const written = new Set<string>();
+    const outerSlots = Object.keys(state.slotAssignments).filter((key) => !parseContainerSlotKey(key));
+    for (const slotId of outerSlots) {
+        for (const id of state.slotAssignments[slotId]) {
+            const el = byId.get(id);
             if (!el) continue;
             // Placement carries the Block-shape element directly — same shape
             // as `slot.element` on the wire. Unset overrides go as null.
             out.push(placementToSlotMapping(slotId, el));
+            written.add(id);
+            if (!el.itemHid) continue;
+            for (const inner of containerSlotsOf(el.element)) {
+                for (const childId of state.slotAssignments[containerSlotKey(el.itemHid, inner)] ?? []) {
+                    const child = byId.get(childId);
+                    if (!child) continue;
+                    out.push(placementToSlotMapping(slotId, child, { placement: el.itemHid, slot: inner }));
+                    written.add(childId);
+                }
+            }
+        }
+    }
+    // Content left in the inner slot of a card that is gone: kept, in the first slot.
+    const fallbackSlot = outerSlots[0];
+    if (fallbackSlot !== undefined) {
+        for (const [key, ids] of Object.entries(state.slotAssignments)) {
+            if (!parseContainerSlotKey(key)) continue;
+            for (const id of ids) {
+                const el = byId.get(id);
+                if (el && !written.has(id)) out.push(placementToSlotMapping(fallbackSlot, el));
+            }
         }
     }
     return out;

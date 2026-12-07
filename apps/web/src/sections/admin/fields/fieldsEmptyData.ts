@@ -6,7 +6,8 @@ import generateTemporaryHid from "../../../utils/generateTemporaryHid";
  * (`getFieldDataEmpty`). A palette drop, the add-field dialog and the structure editors create
  * it, then the user refines it in FieldEdit. Placeholders stand for what is picked right after,
  * like the entity of a reference or an asset type. A `referenceMultiple` starts with no
- * `references`. This means it links a record of any content entity.
+ * `references`. This means it links a record of any content entity. A `dateRange` starts optional,
+ * without a default value and without unique.
  */
 
 type MappedFields = {
@@ -180,6 +181,17 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
                     // Placeholder — the dimension is picked in FieldEdit after the drop.
                     dimension: "count",
                 },
+            };
+        case "dateRange":
+            // No default value and no unique, the api refuses both for a date range.
+            return {
+                _hid:  generateTemporaryHid("Field_dateRange"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Date Range",
+                name: "newFieldDateRange",
+                type:  "field",
+                optional: true,
             };
         case "dynamicDocumentSchema":
             return {

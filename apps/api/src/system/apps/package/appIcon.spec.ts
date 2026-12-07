@@ -11,6 +11,8 @@ import ThumbnailService from '../../assets/ThumbnailService.js';
 import ContentService from '../../content/ContentService.js';
 import UserService from '../../user/UserService.js';
 import Resolver from '../../resolver/Resolver.js';
+import MongoAdapter from '../../../adapters/MongoAdapter.js';
+import TenantService from '../../tenants/TenantService.js';
 import { discardIconAsset, findIconAsset, iconAssetToReuse, removeRecordedIcon, storeAppIcon, syncAppUserAvatar } from './appIcon.js';
 
 /**
@@ -26,7 +28,7 @@ describe('app icon', () => {
 
     beforeAll(async () => { await test.beforeAll(); });
     afterAll(async () => { await test.afterAll(); });
-    beforeEach(async () => { await test.beforeEach(); });
+    beforeEach(async () => { await test.beforeEach(); TenantService.getInstance().reset(); });
     afterEach(async () => { await test.afterEach(); jest.restoreAllMocks(); });
 
     const ICON_HID = 'Content__system__assets.5e46457051e6aab371ec8888';
@@ -54,6 +56,28 @@ describe('app icon', () => {
 
         expect(update).toHaveBeenCalledTimes(1);
         expect(invalidate).toHaveBeenCalledWith(ICON_HID);
+    });
+
+    // An app belongs to the instance, so a new icon asset lands in the default tenant, the oldest
+    // one. Before there is a tenant the asset gets none.
+    it('stores a new icon asset in the default tenant, and in none when there is no tenant', async () => {
+        const TENANT = 'Content__system__tenants.5e46457051e6aab371ec7777';
+        const NEW_ICON = 'Content__system__assets.5e46457051e6aab371ec8889';
+        jest.spyOn(AssetTypeService.getInstance(), 'getAssetTypeById').mockReturnValue({} as AssetType);
+        jest.spyOn(AssetService.getInstance(), 'storeBlob').mockResolvedValue(blob('new'));
+        jest.spyOn(ContentService.getInstance(), 'getContentSchemaByName').mockReturnValue(passThroughSchema);
+        const find = jest.spyOn(MongoAdapter.getInstance(), 'findDocuments')
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([{ _hid: TENANT }]);
+        const create = jest.spyOn(ContentService.getInstance(), 'create')
+            .mockImplementation(async (content: Content) => ({ ...content, _hid: { toString: () => NEW_ICON } }) as unknown as Content);
+
+        expect(await storeAppIcon(ICON, CREATOR)).toBe(NEW_ICON);
+        expect(await storeAppIcon(ICON, CREATOR)).toBe(NEW_ICON);
+
+        const tenants = create.mock.calls.map((call) => (call[0] as unknown as { values: { tenant?: string } }).values.tenant);
+        expect(tenants).toEqual([undefined, TENANT]);
+        expect(find.mock.calls.map((call) => call[0])).toEqual(['system__tenants', 'system__tenants']);
     });
 
     it('drops the cached asset it discards', async () => {

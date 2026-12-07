@@ -302,7 +302,7 @@ describe("No request stages a record in the shared Resolver cache", () => {
                 kind: "form",
                 formSchema: { mid: { type: "field", bundle: BUNDLE, name: "mid", label: "Mid", fieldType: "reference", reference: { type: T("mid") } } as IField },
             };
-            const validated = WorkflowTaskService.getInstance().validateTaskSubmission(task, { mid: await forgedAs(mid) });
+            const validated = await WorkflowTaskService.getInstance().validateTaskSubmission(task, { mid: await forgedAs(mid) });
             expect(validated).toEqual({ mid });
             expect(await populatedElsewhere("mid", mid)).toBe(REAL);
         });

@@ -7,14 +7,17 @@ import { consoleLog } from '../utils/helper.js';
 import { pluralizeType } from '../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext, EntityFile, FieldConfig } from '../migrations/configOperations/types.js';
 import type { IMigrationOperationParams } from 'herp-types';
-import { fieldTypeOf } from 'herp-types';
-import { deliveryModeOf, missingDockTarget } from '../configTypes/keyRules.js';
+import { FEATURE_KEY, fieldTypeOf } from 'herp-types';
+import { featureFolderOf } from '../migrations/configOperations/helpers.js';
+import { applyFeatureKey, deliveryModeOf, featureOfNew, missingDockTarget } from '../configTypes/keyRules.js';
 import { writeEntityBack } from '../entities/entityFiles.js';
 import { deliveredFieldParams } from './fieldDelivery.js';
 
 /**
  * @file The field ymls as files: write a standalone field yml and dock a field into the yml of an
- * entity, with the params a field writer never copies into a field yml.
+ * entity, with the params a field writer never copies into a field yml. The key `feature` is one of
+ * them: it is set or deleted by the one rule of keyRules, and a new field of a feature is filed
+ * under the folder of that feature.
  */
 
 
@@ -22,13 +25,60 @@ import { deliveredFieldParams } from './fieldDelivery.js';
  * Operation params a field writer never copies into a field yml: the ones it maps or resolves
  * itself, and `_sourcePath` — the migration file the executor hands every operation (so a
  * `databaseScript` finds its module), which says where an operation came from and is no part of
- * the field — like `delivery`, which says how an operation of a delivery is applied. The change
- * detector skips the same keys, so it never reports what is not written.
+ * the field — like `delivery`, which says how an operation of a delivery is applied. `feature`
+ * names the feature the field belongs to: the writers set or delete that key by the one rule every
+ * writer follows (keyRules.applyFeatureKey), so a cleared one is never copied as `feature: null`.
+ * The change detector skips the same keys, so it never reports what is not written.
  */
 export const FIELD_EXCLUDE_KEYS: ReadonlySet<string> = new Set([
     'entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label',
-    'optional', 'default', '_hid', 'type', '_sourcePath', 'delivery',
+    'optional', 'default', '_hid', 'type', '_sourcePath', 'delivery', FEATURE_KEY,
 ]);
+
+
+/**
+ * Write the yml of a new field and answer its hid: `<bundle>/fields/<name>.field.yml`, and for a
+ * field of a feature `<bundle>/features/<feature name>/fields/<name>.field.yml` with the key
+ * `feature` right after `bundle`. The folder of the feature is looked up before anything is
+ * written, so a feature that cannot take the field refuses the create (helpers.featureFolderOf).
+ */
+async function createFieldFile(
+    ctx: ConfigOperationContext,
+    fieldName: string,
+    fieldType: string,
+    bundleName: string,
+    bundleHid: string,
+    label: string,
+    params: IMigrationOperationParams,
+): Promise<string> {
+    const feature = featureOfNew(params, deliveryModeOf(params));
+    const featureFolder = await featureFolderOf(ctx, feature, bundleHid);
+
+    const fieldHid = (params._hid as string) || generateNewId(fieldTypeOf(fieldType)).toString();
+    const fieldData: FieldConfig = {
+        _hid: fieldHid,
+        type: 'field',
+        fieldType,
+        bundle: bundleHid,
+        ...(feature ? { feature } : {}),
+        name: fieldName,
+        label,
+    };
+    if (params.optional !== undefined) { fieldData.optional = params.optional; }
+    if (params.default !== undefined) { fieldData.defaultValue = params.default; }
+    for (const [key, value] of Object.entries(params)) {
+        if (!FIELD_EXCLUDE_KEYS.has(key)) {
+            fieldData[key] = value;
+        }
+    }
+
+    const fieldDir = Path.join(ctx.configurationsPath, bundleName, featureFolder, pluralizeType('field'));
+    await Fs.promises.mkdir(fieldDir, { recursive: true });
+
+    const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
+    await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
+    return fieldHid;
+}
 
 
 export async function ensureStandaloneField(
@@ -62,6 +112,8 @@ export async function ensureStandaloneField(
                 data[key] = value;
             }
         }
+        // In place: the file stays where it lies, whatever feature the field belongs to now.
+        applyFeatureKey(data, sent, delivery);
         // A yml an older core wrote from a migration file may still carry its `_sourcePath`. The
         // update drops it, as every write outside a migration file did while the key was copied
         // (the executor's `_sourcePath: undefined` replaced it), instead of keeping it for good.
@@ -95,32 +147,16 @@ export async function ensureStandaloneField(
         );
     }
 
-    const fieldHid = (params._hid as string) || generateNewId(fieldTypeOf(fieldType)).toString();
-    const fieldData: FieldConfig = {
-        _hid: fieldHid,
-        type: 'field',
-        fieldType,
-        bundle: bundleHid,
-        name: fieldName,
-        label,
-    };
-    if (params.optional !== undefined) { fieldData.optional = params.optional; }
-    if (params.default !== undefined) { fieldData.defaultValue = params.default; }
-    for (const [key, value] of Object.entries(params)) {
-        if (!FIELD_EXCLUDE_KEYS.has(key)) {
-            fieldData[key] = value;
-        }
-    }
-
-    const fieldDir = Path.join(ctx.configurationsPath, bundleName, pluralizeType('field'));
-    await Fs.promises.mkdir(fieldDir, { recursive: true });
-
-    const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
-    await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
+    await createFieldFile(ctx, fieldName, fieldType, bundleName, bundleHid, label, params);
     consoleLog(`Created standalone field "${fieldName}" in bundle "${bundleName}"`);
 }
 
 
+/**
+ * Dock the field into the entity under its name, and create the field first when no field of that
+ * name is in the bundle. A field that is there is docked as it is: this form never rewrites it,
+ * its `feature` key included. Only the `fields` map of the entity is written, never its own keys.
+ */
 export async function addFieldToEntity(
     ctx: ConfigOperationContext,
     entityFile: EntityFile,
@@ -136,35 +172,9 @@ export async function addFieldToEntity(
         { type: 'field', name: fieldName, bundle: bundleHid },
     );
 
-    let fieldHid: string;
-
-    if (existingField) {
-        fieldHid = existingField.data._hid;
-    } else {
-        fieldHid = (params._hid as string) || generateNewId(fieldTypeOf(fieldType)).toString();
-
-        const fieldData: FieldConfig = {
-            _hid: fieldHid,
-            type: 'field',
-            fieldType,
-            bundle: bundleHid,
-            name: fieldName,
-            label,
-        };
-        if (params.optional !== undefined) { fieldData.optional = params.optional; }
-        if (params.default !== undefined) { fieldData.defaultValue = params.default; }
-        for (const [key, value] of Object.entries(params)) {
-            if (!FIELD_EXCLUDE_KEYS.has(key)) {
-                fieldData[key] = value;
-            }
-        }
-
-        const fieldDir = Path.join(ctx.configurationsPath, bundleName, pluralizeType('field'));
-        await Fs.promises.mkdir(fieldDir, { recursive: true });
-
-        const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
-        await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
-    }
+    const fieldHid = existingField
+        ? existingField.data._hid
+        : await createFieldFile(ctx, fieldName, fieldType, bundleName, bundleHid, label, params);
 
     const entityData = entityFile.data;
     if (!entityData.fields) { entityData.fields = {}; }

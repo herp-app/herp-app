@@ -170,7 +170,7 @@ export class ShowInformationNode extends WorkflowNodeType {
         }
     }
 
-    public async execute({ config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ workflow, config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         // The acknowledge woke the job: publish who pressed which button; a
         // display task carries no values.
         if (resuming) { return taskResumeOutcome(resumePayload, { withValues: false }); }
@@ -189,6 +189,7 @@ export class ShowInformationNode extends WorkflowNodeType {
                 assigneeRole: await resolveAssignee({ raw: inputs, key: "assigneeRole", context, nodeLabel: NODE_LABEL }),
                 due: optionalDate(NODE_LABEL, inputs, "due"),
                 buttons: workflowTaskAcknowledgeButtons(config.buttons),
+                cancellable: workflow.cancellable,
                 // A Display needs room: large unless the author picks a valid
                 // size (a cleared designer field stores null — still large).
                 dialogSize: (WORKFLOW_TASK_DIALOG_SIZES as ReadonlyArray<unknown>).includes(config.dialogSize)

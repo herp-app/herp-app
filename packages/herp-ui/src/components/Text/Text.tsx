@@ -34,7 +34,7 @@ export type TextElement =
 /** Text colours as herp roles; `inherit` (the default) keeps the surrounding colour. */
 export type TextColor = "inherit" | "text" | "muted" | "disabled" | "primary" | "error" | "warning" | "success";
 
-/** Which of the six styles each variant uses (decided by the designer, 2026-11-06). */
+/** Which of the six styles each variant uses. */
 export const TEXT_VARIANT_STYLES: Readonly<Record<Exclude<TextVariant, "inherit">, TextStyle>> = {
     title: "title",
     heading: "heading",

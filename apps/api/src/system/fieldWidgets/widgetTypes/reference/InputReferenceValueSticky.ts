@@ -1,4 +1,10 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import { referenceLabelOverride } from "../referenceLabelOverride.js";
+
+/**
+ * @file The sticky select box of a reference: the default select box that remembers the last picked
+ * record. The label override (`labelTemplate`) names the records.
+ */
 
 const InputReferenceValueSticky: IFieldWidgetType = {
     _hid: "FieldWidgetType.67ce1a01b3f4e7a1c0d5f001",
@@ -19,15 +25,7 @@ const InputReferenceValueSticky: IFieldWidgetType = {
             description: "Shared key for sticky default. Fields with the same key share the same remembered value.",
             optional: true,
         },
-        labelField: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "string",
-            name: "labelField",
-            label: "Label Field",
-            description: "The key of the field that should be used as label. To combine multiple fields use dot notation and comma as a separator",
-            optional: true,
-        },
+        labelTemplate: referenceLabelOverride("Field__string.6b095f09f63d11baf7c83cad"),
         localFilter: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

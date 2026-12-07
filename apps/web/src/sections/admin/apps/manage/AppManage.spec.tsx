@@ -1,6 +1,13 @@
 import type { IApp, IAppCapabilities, IAppDocs, IAppSettingsSchema, ISchema } from "herp-types";
+import type { IAppReview, IAppReviewOptions } from "../shared/useAppReview";
+import { AxiosError } from "axios";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "../../../../../test/util/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "../../../../../test/util/test-utils";
+import { mockAppApi, respond } from "../../../../../test/util/appApiMock";
+import { depotReviewFor } from "../../../../../test/util/appReviewFixtures";
+import { queryClient } from "../../../../utils/queryClient";
+import { appFeatureReviewPath } from "../shared/appQueries";
 import AppManage from "./AppManage";
 
 /**
@@ -14,6 +21,13 @@ import AppManage from "./AppManage";
  * and only the open tab is mounted. After an install the page jumps to Configuration when it is
  * there, else to Documentation, but not again on a later change. The page state belongs to one
  * app, so another app opens on Info again. The docs are read again on a later visit.
+ * The Features tab sits right after Info, only for an installed app whose package has features
+ * (`hasFeatures`). Only then the page reads the review of its features without a choice, and it
+ * declares 400, 403 and 503 quiet. A 403 (the viewer may not install apps) hides the tab. A 400 or
+ * a 503 keeps it, so the tab can say why nothing can be switched on. The left column has no
+ * features. What the open Features tab shows stays when the page reads the app and its features
+ * again after a run, so the dialog it opened stays too. After an install the page never jumps to
+ * Features.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -80,6 +94,39 @@ vi.mock("../shared/AppHealthIndicator", () => ({ default: () => <span>Health</sp
 vi.mock("../shared/useAppHealthPoll", () => ({ default: () => undefined }));
 vi.mock("./docs/AppManageDocs", () => ({ default: () => <p>Docs pages</p> }));
 vi.mock("./containerLog/AppManageLogs", () => ({ default: () => <p>Log lines</p> }));
+
+/** What the page asked of the review read, and the answer a row gives it. Without an answer the real read answers. */
+const featureReview: {
+    calls: Array<{ path: string; choice: ReadonlyArray<string> | undefined; options: IAppReviewOptions }>;
+    answer?: IAppReview;
+} = { calls: [] };
+
+vi.mock("../shared/useAppReview", async (importOriginal) => {
+    const original = await importOriginal<typeof import("../shared/useAppReview")>();
+    return {
+        default: (path: string, choice: ReadonlyArray<string> | undefined, options: IAppReviewOptions): IAppReview => {
+            featureReview.calls.push({ path, choice, options });
+            const read = original.default(path, choice, options);
+            return featureReview.answer ?? read;
+        },
+    };
+});
+
+// The tab content has its own spec. Here it names the status of a refused read it got, and it holds
+// a state of its own, as the real one holds whether its dialog is open.
+vi.mock("./features/AppManageFeatures", async () => {
+    const { useState } = await import("react");
+    return {
+        default: function FeaturesTab({ review }: { review: IAppReview }) {
+            const [opened, setOpened] = useState(false);
+            return <>
+                <p>{`Features card${review.error ? ` ${review.error.response?.status}` : ""}`}</p>
+                <button onClick={() => setOpened(true)}>Open the wizard</button>
+                {opened && <p>Wizard open</p>}
+            </>;
+        },
+    };
+});
 
 const tabNames = (): Array<string> => screen.queryAllByRole("tab").map((tab) => tab.textContent ?? "");
 
@@ -280,5 +327,180 @@ describe("AppManage", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Finish install" }));
         expect(screen.getByRole("tab", { name: /Documentation/ }).getAttribute("aria-selected")).toBe("true");
+    });
+});
+
+/** A refused read of the features, as the server answers it. */
+function refusedRead(status: number): IAppReview {
+    const code = status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST;
+    return {
+        current: false,
+        loading: false,
+        error: new AxiosError<{ message: string }>(`Request failed with status code ${status}`, code, undefined, undefined, respond({ message: "Refused" }, status)),
+        askAgain: () => undefined,
+    };
+}
+
+const FEATURE_REVIEW_PATH = appFeatureReviewPath(APP_ID);
+
+describe("AppManage Features tab", () => {
+    beforeEach(() => {
+        featureReview.calls.length = 0;
+        featureReview.answer = undefined;
+    });
+
+    afterEach(() => {
+        queryClient.clear();
+        vi.restoreAllMocks();
+    });
+
+    const page = () => <QueryClientProvider client={queryClient}><AppManage /></QueryClientProvider>;
+    const answered = (): IAppReview => ({ shown: depotReviewFor([]), current: true, loading: false, askAgain: () => undefined });
+    const openFeatures = () => fireEvent.click(screen.getByRole("tab", { name: /Features/ }));
+
+    it("sits right after Info and before Documentation for an installed app whose package has features", () => {
+        state.app = {
+            ...BASE, installed: true, hasFeatures: true, managed: true, containerId: CONTAINER_ID,
+            settingsSchema: SETTINGS_SCHEMA, _can: { settings: true, logs: true },
+        };
+        state.docs = DOCS;
+        featureReview.answer = answered();
+        render(page());
+
+        expect(tabNames()).toEqual(["infoInfo", "toggle_onFeatures", "menu_bookDocumentation", "tuneConfiguration", "terminalContainer log"]);
+    });
+
+    it("opens on Info and shows the features only on their tab, not in the left column", () => {
+        state.app = { ...BASE, installed: true, hasFeatures: true };
+        featureReview.answer = answered();
+        render(page());
+
+        expect(screen.getByRole("tab", { name: /Info/ }).getAttribute("aria-selected")).toBe("true");
+        expect(screen.getByText("Lifecycle card")).toBeTruthy();
+        expect(screen.getByText("Tasks card")).toBeTruthy();
+        expect(screen.queryByText(/Features card/)).toBeNull();
+
+        openFeatures();
+        expect(screen.getByText("Features card")).toBeTruthy();
+        expect(screen.queryByText("Makes PDF files")).toBeNull();
+    });
+
+    it("is not there for an app whose package has no features, or that is not installed", () => {
+        // The flag of the record decides, not an answer of the read.
+        featureReview.answer = answered();
+        state.app = { ...BASE, installed: true };
+        const { rerender } = render(page());
+        expect(screen.getByText("Tasks card")).toBeTruthy();
+        expect(tabNames()).toEqual(["infoInfo"]);
+
+        state.app = { ...BASE, installed: true, hasFeatures: false };
+        rerender(page());
+        expect(tabNames()).toEqual(["infoInfo"]);
+
+        state.app = { ...BASE, installed: false, hasFeatures: true };
+        rerender(page());
+        expect(screen.getByText("Lifecycle card")).toBeTruthy();
+        expect(tabNames()).toEqual(["infoInfo"]);
+    });
+
+    it("reads the features without a choice only for an installed app whose package has features, and declares 400, 403 and 503 quiet", () => {
+        state.app = { ...BASE, installed: true, hasFeatures: true };
+        featureReview.answer = { current: false, loading: true, askAgain: () => undefined };
+        const { rerender } = render(page());
+        expect(featureReview.calls.at(-1)).toEqual({
+            path: FEATURE_REVIEW_PATH,
+            choice: undefined,
+            options: { enabled: true, quietStatuses: [400, 403, 503] },
+        });
+
+        for (const app of [{ ...BASE, installed: true }, { ...BASE, installed: true, hasFeatures: false }, { ...BASE, installed: false, hasFeatures: true }]) {
+            state.app = app;
+            rerender(page());
+            expect(featureReview.calls.at(-1)?.options.enabled).toBe(false);
+        }
+    });
+
+    it("sends no review GET at all for an app whose package has no features", async () => {
+        const api = mockAppApi({ get: { [FEATURE_REVIEW_PATH]: () => respond(depotReviewFor([])) } });
+        state.app = { ...BASE, installed: true };
+        const { rerender } = render(page());
+        state.app = { ...BASE, installed: true, hasFeatures: false };
+        rerender(page());
+        state.app = { ...BASE, installed: false, hasFeatures: true };
+        rerender(page());
+        await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+        expect(api.to("get", FEATURE_REVIEW_PATH)).toHaveLength(0);
+
+        // The same page reads it once the record says the package has features.
+        state.app = { ...BASE, installed: true, hasFeatures: true };
+        rerender(page());
+        await waitFor(() => expect(api.to("get", FEATURE_REVIEW_PATH)).toHaveLength(1));
+        expect(api.to("get", FEATURE_REVIEW_PATH)[0]).toMatchObject({ quietStatuses: [400, 403, 503] });
+        expect(api.to("get", FEATURE_REVIEW_PATH)[0].features).toBeUndefined();
+        openFeatures();
+        expect(screen.getByText("Features card")).toBeTruthy();
+    });
+
+    it("hides the tab when the viewer may not install apps", () => {
+        state.app = { ...BASE, installed: true, hasFeatures: true };
+        featureReview.answer = refusedRead(403);
+        render(page());
+
+        expect(screen.getByText("Tasks card")).toBeTruthy();
+        expect(tabNames()).toEqual(["infoInfo"]);
+        expect(screen.queryByText(/Features card/)).toBeNull();
+    });
+
+    it("keeps the tab when an update waits or the app cannot be reached, so the tab can say why", () => {
+        state.app = { ...BASE, installed: true, hasFeatures: true };
+        featureReview.answer = refusedRead(400);
+        const { rerender } = render(page());
+        openFeatures();
+        expect(screen.getByText("Features card 400")).toBeTruthy();
+
+        featureReview.answer = refusedRead(503);
+        rerender(page());
+        expect(screen.getByRole("tab", { name: /Features/ }).getAttribute("aria-selected")).toBe("true");
+        expect(screen.getByText("Features card 503")).toBeTruthy();
+    });
+
+    it("keeps what the open Features tab shows when the page reads the app and its features again after a run", () => {
+        state.app = { ...BASE, installed: true, hasFeatures: true };
+        featureReview.answer = answered();
+        const { rerender } = render(page());
+        openFeatures();
+        fireEvent.click(screen.getByRole("button", { name: "Open the wizard" }));
+        expect(screen.getByText("Wizard open")).toBeTruthy();
+
+        // The run is over: the page holds a new record of the app and a new answer of its features.
+        state.app = { ...BASE, installed: true, hasFeatures: true, version: "1.0.1" };
+        featureReview.answer = answered();
+        rerender(page());
+        featureReview.answer = refusedRead(400);
+        rerender(page());
+
+        expect(screen.getByRole("tab", { name: /Features/ }).getAttribute("aria-selected")).toBe("true");
+        expect(screen.getByText("Wizard open")).toBeTruthy();
+    });
+
+    it("jumps to Configuration after an install, never to Features", () => {
+        featureReview.answer = answered();
+        const { rerender } = render(page());
+        state.app = { ...BASE, installed: true, hasFeatures: true, settingsSchema: SETTINGS_SCHEMA, _can: { settings: true, logs: false } };
+        rerender(page());
+        expect(tabNames()).toEqual(["infoInfo", "toggle_onFeatures", "tuneConfiguration"]);
+
+        fireEvent.click(screen.getByRole("button", { name: "Finish install" }));
+        expect(screen.getByRole("tab", { name: /Configuration/ }).getAttribute("aria-selected")).toBe("true");
+    });
+
+    it("stays on Info after an install when the app has features but no settings and no docs", () => {
+        featureReview.answer = answered();
+        const { rerender } = render(page());
+        state.app = { ...BASE, installed: true, hasFeatures: true };
+        rerender(page());
+
+        fireEvent.click(screen.getByRole("button", { name: "Finish install" }));
+        expect(screen.getByRole("tab", { name: /Info/ }).getAttribute("aria-selected")).toBe("true");
     });
 });

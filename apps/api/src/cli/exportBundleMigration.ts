@@ -1,8 +1,7 @@
 import * as Fs from 'fs';
-import * as yaml from 'js-yaml';
 import { bootstrapSystem } from '../bootstrap.js';
 import ConfigurationDAO from '../system/configurations/ConfigurationDAO.js';
-import { bundleToEnsureOperations } from '../system/migrations/bundleToEnsureOperations.js';
+import { bundleMigrationOutput } from './bundleMigrationOutput.js';
 import { consoleLog, consoleError } from '../system/utils/helper.js';
 
 /**
@@ -11,6 +10,14 @@ import { consoleLog, consoleError } from '../system/utils/helper.js';
  * ensure writers. It boots the full system layer via {@link bootstrapSystem} without HTTP or cron.
  * So it needs a running Mongo and a real configurations tree. Use it to move config from dev to
  * live, or to export a bundle as an app.
+ *
+ * A document of the bundle may name a feature the export does not hold: the yml of the feature was
+ * removed or is marked deleted, or the key names a feature of another bundle. The command then
+ * prints one line per such document, writes nothing and exits with 1, because a replay of that
+ * migration would stop halfway.
+ *
+ * The command itself only reads the arguments, loads the configurations and writes. What it writes
+ * is built by bundleMigrationOutput.ts, which has a spec.
  *
  *   pnpm --filter api export-bundle-migration -- --bundle=<name> [--label=<label>] [--out=<path>]
  */
@@ -46,26 +53,21 @@ async function main(): Promise<void> {
     await bootstrapSystem();
 
     const all = await ConfigurationDAO.getInstance().getAll();
-    const bundleConfig = all.find((config) => config.type === 'bundle' && config.name === bundleName);
-    if (!bundleConfig) {
-        consoleError(`Bundle "${bundleName}" not found in the configurations folder`);
+
+    // A refusal holds no file, so nothing can be written past it.
+    const result = bundleMigrationOutput(all, bundleName, args.label);
+    if ('problems' in result) {
+        for (const problem of result.problems) {
+            consoleError(problem);
+        }
         process.exit(1);
     }
-    const bundleHid = String(bundleConfig._hid);
-    const configObjects = [bundleConfig, ...all.filter((config) => String(config.bundle) === bundleHid)];
-
-    const operations = bundleToEnsureOperations(configObjects, bundleName, bundleHid);
-    const output = yaml.dump({
-        bundle: bundleName,
-        label: args.label ?? `Capture of ${bundleName}`,
-        operations,
-    });
 
     if (args.out) {
-        await Fs.promises.writeFile(args.out, output);
-        consoleLog(`Exported ${operations.length} operation(s) from bundle "${bundleName}" → ${args.out}`);
+        await Fs.promises.writeFile(args.out, result.output);
+        consoleLog(`Exported ${result.operationCount} operation(s) from bundle "${bundleName}" → ${args.out}`);
     } else {
-        process.stdout.write(output);
+        process.stdout.write(result.output);
     }
 
     process.exit(0);

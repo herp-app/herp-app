@@ -9,7 +9,7 @@ import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 /**
  * @file Display widget of a multiple user reference on herp-ui: the users' small avatars in a group
- * (at most `maxAvatars`), the same avatar the single user reference shows (designer, 2026-11-19), a
+ * (at most `maxAvatars`), the same avatar the single user reference shows, a
  * herp-ui Skeleton while they load.
  */
 

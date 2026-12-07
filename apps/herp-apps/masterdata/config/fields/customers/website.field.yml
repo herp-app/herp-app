@@ -1,0 +1,10 @@
+_hid: Field__string.613b2408a7c3fb2008e1c365
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: website
+type: field
+label: Website
+optional: true
+defaultDisplayWidget: FieldWidget.6a324a205fe08a435dc54b8b
+options:
+  format: url

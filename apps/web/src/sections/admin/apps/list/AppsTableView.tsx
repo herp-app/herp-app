@@ -3,9 +3,7 @@ import type { ViewColumnComponent } from "../../../../components/views/table/vie
 import type { CardSlotComponents } from "../../../../components/views/cardList/ViewCardListGrid";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Box, ToggleButton, ToggleButtonGroup } from "@mui/material";
-import TableRowsIcon from "@mui/icons-material/TableRows";
-import GridViewIcon from "@mui/icons-material/GridView";
+import { Button, Icon, ToggleGroup } from "herp-ui";
 import Section from "../../../../ui/section/Section";
 import SectionHeader from "../../../../ui/section/SectionHeader";
 import SectionContent from "../../../../ui/section/SectionContent";
@@ -18,13 +16,17 @@ import { getHid } from "../../../../utils/helper";
 import { getAdminMenu } from "../../adminMenuItems";
 import AppHealthIndicator from "../shared/AppHealthIndicator";
 import { APP_UPDATES_POLL_INTERVAL, APP_UPDATES_QUERY_KEY } from "../shared/appQueries";
-import AppAddManaged from "./AppAddManaged";
+import useTabNavigate from "../../../../app/tabs/useTabNavigate";
+import AppMarketplace from "../marketplace/AppMarketplace";
 import { AppIcon, AppUpdateChip } from "./AppListCells";
 import { buildAppCardLayout } from "./appCardLayout";
+import styles from "./AppsTableView.module.css";
 
 /**
  * @file The apps list of the admin area: all registered apps as a table or as cards, with the
- * health and the waiting update of each app. The view is built in code from the app schema.
+ * health and the waiting update of each app. Above them the marketplace recommends the apps that are
+ * not installed yet (left out when every app is installed). "Add app" opens the marketplace page.
+ * The view is built in code from the app schema.
  */
 
 type AppsViewMode = "table" | "cardList";
@@ -56,6 +58,7 @@ function cardListConfigurationOf(schema: ISchema, filterSchema: IFilter): IView 
 
 const AppsTableView = () => {
     const t = useT();
+    const { go } = useTabNavigate();
     const [viewMode, setViewMode] = useState<AppsViewMode>("cardList");
     const [refreshKey, setRefreshKey] = useState(0);
     const [configuration, setConfiguration] = useState<IView>();
@@ -111,19 +114,16 @@ const AppsTableView = () => {
     const reloadList = useCallback(() => setRefreshKey((key) => key + 1), []);
 
     const modeToggle = useMemo(() => (
-        <ToggleButtonGroup
+        <ToggleGroup<AppsViewMode>
             size="small"
-            exclusive
+            iconOnly
             value={viewMode}
-            onChange={(_e, next: AppsViewMode | null) => { if (next) setViewMode(next); }}
-        >
-            <ToggleButton value="table" aria-label={t("Table")}>
-                <TableRowsIcon fontSize="small" />
-            </ToggleButton>
-            <ToggleButton value="cardList" aria-label={t("Card list")}>
-                <GridViewIcon fontSize="small" />
-            </ToggleButton>
-        </ToggleButtonGroup>
+            onValueChange={setViewMode}
+            options={[
+                { value: "table", label: t("Table"), icon: "table_rows" },
+                { value: "cardList", label: t("Card list"), icon: "grid_view" },
+            ]}
+        />
     ), [viewMode, t]);
 
     return (
@@ -131,13 +131,16 @@ const AppsTableView = () => {
             <SectionHeader
                 title="Apps"
                 actions={(
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <AppAddManaged onAdded={reloadList} />
+                    <div className={styles.actions}>
+                        <Button size="small" startIcon={<Icon name="add" size="md" />} onClick={() => go(getAdminMenu("appMarketplace"))}>
+                            {t("Add app")}
+                        </Button>
                         {modeToggle}
-                    </Box>
+                    </div>
                 )}
             />
             <SectionContent>
+                <AppMarketplace variant="recommendations" onChanged={reloadList} />
                 {configuration && (
                     <ViewProvider
                         key={`${viewMode}-${refreshKey}`}

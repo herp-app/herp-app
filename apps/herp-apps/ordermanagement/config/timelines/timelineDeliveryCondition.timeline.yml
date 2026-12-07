@@ -1,0 +1,14 @@
+_hid: Timeline.6affe7266b9793476d7d71b9
+type: timeline
+bundle: Bundle.6179165c20b32aa362bfba11
+name: timelineDeliveryCondition
+label: Delivery Condition
+description: Version history and comments of a delivery condition
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.65799b8acb81719d84e37d3d
+sources:
+  versions: true
+  comments: true

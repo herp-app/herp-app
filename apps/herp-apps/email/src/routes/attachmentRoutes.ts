@@ -16,7 +16,8 @@ import { readFailure } from "../attachments/mailGone.js";
  * a request without it came another way — the core's unauthenticated
  * `/apps/<app>/ui` proxy reaches the same routes — and is refused. The app
  * reads the mail with its own rights: a logged-in user who knows a mail's
- * hid gets its attachments (see the plan's open point before a deploy).
+ * hid gets its attachments, even without the right to read that mail. This
+ * is still open and must be settled before a deploy.
  */
 
 export interface IMailParams {

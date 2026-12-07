@@ -1,0 +1,37 @@
+_hid: Display.6a9fdd993c4783dfd9675ae6
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: deliveryConditionDisplay
+label: Delivery Condition
+description: A delivery condition for orders
+headerTitle: >-
+  {{translate(eyJ0ZXh0IjoiRGVsaXZlcnkgQ29uZGl0aW9uIiwicmVwbGFjZXIiOnt9fQ\=\=)}}:
+  {{context(contentValues:/title;defaultValue:-)}}
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.65799b8acb81719d84e37d3d
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9cad
+        element:
+          field:
+            fieldReference: Field__string.6579b1e8d50b6a38c4586e4c
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9cae
+        element:
+          field:
+            fieldReference: Field__string.65799cc5cb81719d84e39699
+      - slotId: timeline
+        _hid: Item.6affe726ffb5b22dba4d5375
+        element:
+          timeline:
+            timelineReference: Timeline.6affe7266b9793476d7d71b9
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+actions:
+  - Menu.6579b179261e60e43b4b3a52

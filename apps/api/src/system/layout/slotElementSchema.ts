@@ -1,4 +1,5 @@
 import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
+import type { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
 import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
 import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
@@ -30,13 +31,14 @@ export const FIELD_TYPES = [
     "block", "enumeration", "password", "secret", "serial", "hid", "reference",
     "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
     "asset", "dynamicDocumentSchema", "dynamicDocumentValues", "vocabulary",
-    "measure", "percentage", "dateOnly", "phone",
+    "measure", "percentage", "dateOnly", "phone", "dateRange",
 ] as const;
 
 /**
  * Shared schema factory for `ILayoutSlotElement` — the Block-shape discriminated
  * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline` / `badge` / `message` /
- * `versions` / `usages` / `workflowActions`).
+ * `versions` / `usages` / `workflowActions` / `fieldset`, a card that holds the placements naming it as
+ * their `parent`).
  *
  * Three call sites need the same shape:
  *   1. LayoutSystemConfigurations — the top-level `layouts[].slots[].element`
@@ -245,6 +247,39 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                         description: "Workflows this element does not show",
                         references: [{ type: "Workflow" }],
                     } as IFieldReferenceMultiple,
+                },
+            } as IFieldDocument,
+            // A card placed in a slot: a container placement with the settings of the layout's
+            // fieldset; the placements naming it as their `parent` render inside it.
+            fieldset: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementFieldset", label: "Card",
+                fields: {
+                    label: {
+                        type: "field", fieldType: "string", bundle: B,
+                        name: "label", label: "Label",
+                    } as IFieldString,
+                    icon: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "icon", label: "Icon",
+                    } as IFieldString,
+                    description: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "description", label: "Description",
+                    } as IFieldString,
+                    variant: {
+                        type: "field", fieldType: "enumeration", bundle: B, optional: true,
+                        name: "variant", label: "Look",
+                        items: { section: "Section", bordered: "Bordered", card: "Card" },
+                    } as IFieldEnumeration,
+                    collapsible: {
+                        type: "field", fieldType: "boolean", bundle: B, optional: true,
+                        name: "collapsible", label: "Collapsible",
+                    } as IFieldBoolean,
+                    defaultOpen: {
+                        type: "field", fieldType: "boolean", bundle: B, optional: true,
+                        name: "defaultOpen", label: "Open at start",
+                    } as IFieldBoolean,
                 },
             } as IFieldDocument,
         },

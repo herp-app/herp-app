@@ -1,5 +1,4 @@
 import type HerpApp from "herp-app";
-import type { IMcpAppConfiguration } from "./index.js";
 import { registerMcpRoutes } from "./mcpRoutes.js";
 import type { ITaskRegistry } from "./taskRegistry.js";
 import { registerUserMcpRoute } from "./userMcpRoute.js";
@@ -11,7 +10,7 @@ import { registerUserMcpRoute } from "./userMcpRoute.js";
  */
 
 /** Puts the MCP routes on their listeners; called before the app starts. */
-export function wireRoutes(app: HerpApp<IMcpAppConfiguration>, tasks: ITaskRegistry): void {
+export function wireRoutes(app: HerpApp, tasks: ITaskRegistry): void {
     // Outside clients, on the public listener (the ingress port from the manifest, carrying
     // nothing of the SDK's surface), with their key headers. Never reads a user token.
     app.publicRoutes((instance) => {

@@ -442,7 +442,7 @@ class WorkflowTriggerService {
         }
         const node = this.selectExternalTriggerNode(args.workflow, args.source, args.triggerKey);
         const occurrence: Record<string, unknown> = {
-            data: args.source === "scan" ? this._validateScanPayload(node, args.data) : args.data ?? {},
+            data: args.source === "scan" ? await this._validateScanPayload(node, args.data, args.tenant) : args.data ?? {},
             actor: args.userHid,
             tenant: args.tenant,
             // How the run was started — workflows may branch on it.
@@ -534,9 +534,10 @@ class WorkflowTriggerService {
      * field must not break the labels already on the shelf (a new required
      * field still does). The rest is a strict build of the schema, whose
      * fields never resolve expressions (WorkflowUserFormSchema strips
-     * `expressions`): a scanned `{{…}}` stays literal text.
+     * `expressions`): a scanned `{{…}}` stays literal text. It runs the preparation pass of a
+     * write, so a time value gets the zone of the request's tenant, else of the default tenant.
      */
-    private _validateScanPayload(node: IWorkflowNode, data: Record<string, unknown> | undefined): Record<string, unknown> {
+    private async _validateScanPayload(node: IWorkflowNode, data: Record<string, unknown> | undefined, tenant: string | undefined): Promise<Record<string, unknown>> {
         const payload = data ?? {};
         const bytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
         if (bytes > SCAN_CODE_MAX_BYTES) {
@@ -555,7 +556,7 @@ class WorkflowTriggerService {
         }
         const declared = Object.keys(schema.fields);
         const known = Object.fromEntries(Object.entries(payload).filter(([name]) => declared.includes(name)));
-        return schema.build(known, undefined, { strict: true }).values as Record<string, unknown>;
+        return await schema.buildInput(known, tenant) as Record<string, unknown>;
     }
 
     /**

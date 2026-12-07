@@ -1,6 +1,8 @@
 import type { IMigrationOperation, IMigrationOperationParams } from 'herp-types';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import { carriesFeatureKey } from '../configTypes/defineConfigType.js';
 import type { DeliveryMode } from '../configTypes/configurationListMerge.js';
+import { FEATURE_KEY, FEATURE_TYPE } from 'herp-types';
 
 /**
  * @file Capture a bundle's configuration as `ensure*` migration operations: the inverse of the
@@ -8,11 +10,17 @@ import type { DeliveryMode } from '../configTypes/configurationListMerge.js';
  * descriptor in ConfigTypeRegistry says how a capture treats it, as its CONFIG_TYPES row states:
  * emitted at its position, emitted by a step of its own (bundle, entity, field), or skipped on
  * purpose (the app registration and the documents filed beside it); any other type fails loud.
+ * The features of the bundle go right after the bundle, ahead of the entity and field steps: a
+ * writer files what belongs to a feature below the folder of that feature, and it finds the folder
+ * by the yml of the feature. A document carries its key `feature` into its operation, but never
+ * for a dock. `unknownFeatureProblems` names the documents whose feature the capture does not hold.
  *
  * Consumers:
  * - cli/exportBundleMigration.ts (`pnpm --filter api export-bundle-migration`). It writes one
  *   ensure migration for a bundle that an app can ship. Use it to move config from dev to live,
- *   or to export a bundle as an app.
+ *   or to export a bundle as an app. What it writes is built by cli/bundleMigrationOutput.ts. That
+ *   asks `unknownFeatureProblems` first and builds nothing when a document names a feature the
+ *   capture does not hold.
  * - apps/configuration/appConfigurationGroups.ts: the configurations an app ships, as operations
  *   per bundle. Installing, updating and re-applying an app run them (applyAppConfigurations); the
  *   install/update review lists what they would change (appConfigurationChanges). They ask for a
@@ -25,10 +33,19 @@ import type { DeliveryMode } from '../configTypes/configurationListMerge.js';
 type ConfigObject = Record<string, unknown>;
 
 /**
- * The types the capture's own steps emit (1-4 below). A type counts as emitted by them while its
- * descriptor says capture 'special'; a descriptor saying so of any other type still fails loud.
+ * The types the capture's own steps emit (1 and 3-5 below). A type counts as emitted by them while
+ * its descriptor says capture 'special'; a descriptor saying so of any other type still fails loud.
  */
 const SPECIAL_STEP_TYPES: ReadonlyArray<string> = ['bundle', 'entity', 'field'];
+
+// The feature yml (FEATURE_TYPE) goes ahead of the entity and field steps (2 below). A writer files a
+// new entity, field or document of a feature below the folder of that feature. It finds the folder by
+// the yml of the feature in the tree (configOperations/helpers.featureFolderOf). So the yml of a
+// feature must be written before anything that names it.
+
+// The key that names the feature a document belongs to (FEATURE_KEY). A dock adds entries to a
+// document of another party, and which feature that document belongs to is its owner's to say. So
+// the operations of a dock never carry the key.
 
 /**
  * Keys no captured operation carries: `type` is a literal the writer sets, and `_sourcePath` is the
@@ -53,12 +70,16 @@ export interface ICaptureOptions {
  * Turn a raw config object into ensure-op params: drop the never-captured keys and the excluded
  * ones, remap the stored bundle HID to the bundle NAME the writers expect, and pass the hid as
  * `bundleHid` so the generic writers skip the lookup. A delivery is named in the params when the
- * operation is one the writers apply by it.
+ * operation is one the writers apply by it. For a dock the key `feature` is left out. Every other
+ * capture sends it only when the document holds it: for an owner a missing key means the core.
  */
 function storedConfigToParams(config: ConfigObject, bundleName: string, bundleHid: string, omitKeys: Array<string>, delivery?: DeliveryMode): IMigrationOperationParams {
     const params: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(config)) {
         if (NEVER_CAPTURED_KEYS.has(key) || omitKeys.includes(key)) {
+            continue;
+        }
+        if (key === FEATURE_KEY && delivery === 'dock') {
             continue;
         }
         params[key] = value;
@@ -85,6 +106,10 @@ function storedConfigToParams(config: ConfigObject, bundleName: string, bundleHi
  *   - each field → standalone `ensureField` (creates the field file);
  *   - each `entity.fields[key] = fieldHid` → `ensureFieldInEntity` (additive dock by hid; a field
  *     referenced by N entities yields N docks).
+ *
+ * The order: the bundle, its features, the entities, the fields, the docks of the fields, then the
+ * other document types at their positions. The features come before everything that can belong to
+ * one, wherever they lie among `configObjects`.
  *
  * @param configObjects raw parsed config yml objects belonging to the bundle (all types), including
  *                      the bundle's own config
@@ -128,7 +153,17 @@ export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bun
         ops.push({ action: 'ensureBundle', params: storedConfigToParams(bundleConfig, bundleName, bundleHid, ['bundle']) });
     }
 
-    // 2. entities (without their fields map — the docks below rebuild it additively). A dock never
+    // 2. features, ahead of everything that can belong to one. The step asks the descriptor like the
+    // loop of step 6 does: a feature is emitted only while its descriptor gives it a position. That
+    // position does not move it.
+    const featureCapture = docTypes.find((capture) => capture.type === FEATURE_TYPE);
+    if (featureCapture) {
+        for (const feature of byType(FEATURE_TYPE)) {
+            ops.push({ action: featureCapture.action, params: storedConfigToParams(feature, bundleName, bundleHid, ['bundle'], delivery) });
+        }
+    }
+
+    // 3. entities (without their fields map — the docks below rebuild it additively). A dock never
     // writes the entity itself: its label and settings are the owner's, and a missing one is not created.
     // An owner's entity is marked, so its search fields merge.
     const entities = byType('entity');
@@ -147,12 +182,12 @@ export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bun
         }
     }
 
-    // 3. fields — standalone, creating the field files (a dock only adds list entries to them)
+    // 4. fields — standalone, creating the field files (a dock only adds list entries to them)
     for (const field of byType('field')) {
         ops.push({ action: 'ensureField', params: storedConfigToParams(field, bundleName, bundleHid, ['bundle'], delivery) });
     }
 
-    // 4. dock each field into its entity/entities by hid (additive, preserves foreign fields)
+    // 5. dock each field into its entity/entities by hid (additive, preserves foreign fields)
     for (const entity of entities) {
         const entityName = String(entity.name);
         const fields = entity.fields;
@@ -166,12 +201,56 @@ export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bun
         }
     }
 
-    // 5. document types, in dependency-friendly order (their descriptors' positions)
+    // 6. the other document types, in dependency-friendly order (their descriptors' positions)
     for (const { type, action } of docTypes) {
+        if (type === FEATURE_TYPE) {
+            continue; // emitted by step 2
+        }
         for (const config of byType(type)) {
             ops.push({ action, params: storedConfigToParams(config, bundleName, bundleHid, ['bundle'], delivery) });
         }
     }
 
     return ops;
+}
+
+/**
+ * The captured documents that name a feature the capture does not hold, one line per document.
+ * Empty when there is none.
+ *
+ * A writer refuses the create of a document whose feature is not in the tree. So a migration file
+ * with such a capture cannot be replayed: it writes the bundle and the documents before, then
+ * stops. A source tree can get there. The yml of the feature was removed, or it is marked deleted
+ * and the load skipped it, while its documents still name it. Or the key names a feature of
+ * another bundle, or a value that is no hid.
+ *
+ * Only the export asks (cli/bundleMigrationOutput.ts), before the command writes anything. The capture
+ * itself does not: an app may deliver a document of a feature that is installed and not delivered,
+ * and validateAppConfigurations checks that path.
+ *
+ * A document counts when its type carries the key (`carriesFeatureKey`). The writers of the other
+ * types never read it. No key, null and "" name no feature.
+ *
+ * @param configObjects the documents the capture is made from, as for bundleToEnsureOperations
+ */
+export function unknownFeatureProblems(configObjects: Array<ConfigObject>): Array<string> {
+    const registry = ConfigTypeRegistry.getInstance();
+    const features = configObjects.filter((config) => config.type === FEATURE_TYPE);
+    const problems: Array<string> = [];
+
+    for (const config of configObjects) {
+        const descriptor = registry.get(String(config.type));
+        const feature = config[FEATURE_KEY];
+        if (!descriptor || !carriesFeatureKey(descriptor) || feature === undefined || feature === null || feature === '') {
+            continue;
+        }
+        const held = features.some((candidate) => String(candidate._hid) === String(feature) && String(candidate.bundle) === String(config.bundle));
+        if (!held) {
+            problems.push(
+                `${String(config.type)} "${String(config.name ?? '')}" (${String(config._hid)}): feature ${JSON.stringify(feature)} is no feature this capture holds. `
+                + 'The yml of the feature was removed or is marked deleted, or the key names a feature of another bundle or no feature.',
+            );
+        }
+    }
+    return problems;
 }

@@ -1,9 +1,9 @@
 import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import type { IAppInstallation } from '../AppService.js';
-import type { IAppIcon, IAppSettingsSchema, IAppSidecarContainer } from 'herp-types';
+import type { IAppIcon, IAppSettingsSchema, IAppSidecarContainer, IAppUpdateOptions } from 'herp-types';
 import AppError from '../AppError.js';
-import AppInstallDocumentService, { UPDATE_STEPS } from '../live/AppInstallDocument.js';
+import AppInstallDocumentService, { UPDATE_STEPS, stepsOfRun } from '../live/AppInstallDocument.js';
 import { failRun, runStep } from '../live/runStep.js';
 import { announceAppState } from '../live/appState.js';
 import { appUserEmail } from '../model/appUser.js';
@@ -12,6 +12,12 @@ import UserService from '../../user/UserService.js';
 import { applyAppConfigurations } from '../configuration/applyAppConfigurations.js';
 import { applyAppMigrations, validateAppMigrations } from '../configuration/applyAppMigrations.js';
 import { validateAppConfigurations } from '../configuration/validateAppConfigurations.js';
+import { renamesOfRun, type IConfigurationRename } from '../configuration/migrationRenames.js';
+import { planDelivery, refuseProblemsOf, warnOfStrictLines } from '../configuration/deliveryPlan.js';
+import {
+    coDeliveredOf, deliveryContextOf, dependenciesStep, logWithheld, releaseUnchosen, validateCoActivations, type IRunDeliveryContext,
+} from '../configuration/coActivation.js';
+import type { IDeliveryPlan } from '../configuration/deliveryContext.js';
 import { iconAssetToReuse, storeAppIcon, removeRecordedIcon, syncAppUserAvatar } from '../package/appIcon.js';
 import type { ISidecarBlock } from '../sidecars/sidecars.js';
 import { assertSidecarNamesFree, ensureSidecarImages, pruneSidecarChoices, sidecarBlockOfInstallation } from '../sidecars/sidecars.js';
@@ -23,8 +29,9 @@ import { proveCandidate, swapContainer } from './replaceContainer.js';
 import { matchesInstallationChecksum } from '../package/consent.js';
 
 /**
- * @file Updates an installed app to a reviewed version. `performUpdate` at the top of this file is
- * the whole flow, one line per step. The functions below it are the steps, in the order they run.
+ * @file Updates an installed app to a reviewed version. `performUpdate` at the top of this file holds
+ * the locks of the run, and `update` right below it is the whole flow, one line per step. The
+ * functions below them are the steps, in the order they run.
  * The review that comes before is in `updateInfo.ts`, the two container steps are in
  * `replaceContainer.ts`.
  *
@@ -39,14 +46,32 @@ import { matchesInstallationChecksum } from '../package/consent.js';
  * review says so.
  *
  * The record takes the new version only at the very end, together with what belongs to it: the
- * grant to act as the user, the public api, the sidecars and the settings schema. A version that
- * no longer asks for the grant loses it.
+ * grant to act as the user, the public api, the sidecars, whether the package ships features and
+ * the settings schema. A version that no longer asks for the grant loses it.
  *
  * A finished update is announced with `app:state`. So is a swap that failed, and a failure while
  * the record is written after the swap. A failure before the swap sends nothing.
  *
  * A reconcile runs the same flow for a deployed record, towards the version that record names
  * and under the consent that came with it.
+ *
+ * The features: the run is planned once, right after the package is checked against the consent
+ * (deliveryPlan). The plan selects the units this update delivers: the core, the features installed
+ * or already there, and the features of the operator's choice (`options.features`). A reconcile
+ * takes no choice. The validation and the configuration see the selection. The migrations get the
+ * features whose migrations may run, and those of them whose objects did not all arrive. The
+ * validation knows the renames these migrations execute (migrationRenames), so a document the
+ * package renames through its own migration passes. The checksum, the permissions, the sidecars and
+ * the record take the whole package. The plan reads the instance and the other apps through the
+ * delivery context of the run (coActivation.ts). A reconcile goes on with the lines of the strict
+ * reference check and writes them as warnings. The live document names the features already there
+ * that stay off because what they need cannot be met.
+ *
+ * The features of other apps: a feature of another installed app that a delivered unit needs is
+ * switched on in that app by this run, before the migrations, in the step 'dependencies' that only
+ * such a run shows. The run holds the lock of each such app from the plan on and lets go of every
+ * lock it still holds when it ends, on every path. The validation step checks their parts first,
+ * then the package with them. A reconcile never switches on a feature of another app.
  */
 
 /** What changed on the icon of the app during an update. */
@@ -65,17 +90,39 @@ interface IRunningContainers {
 
 /**
  * Updates the app with this id. With `reconcile` the boot reconcile calls it: `fromVersion` is
- * the version this host finished before, the lower bound of the migrations.
+ * the version this host finished before, the lower bound of the migrations. `options` holds what
+ * the operator chose in the update review.
  */
-export async function performUpdate(service: AppService, id: string, reconcile?: { fromVersion?: string }) {
+export async function performUpdate(service: AppService, id: string, reconcile?: { fromVersion?: string }, options?: IAppUpdateOptions) {
     const app = service.requireAppById(id);
     if (!app.values.installed) {
         throw new AppError('badData', 'The app is not installed — install it instead of updating it.');
     }
+    // The locks of the other apps the run reads. A reconcile reads none, so it locks none.
+    const context = deliveryContextOf(service, app, reconcile !== undefined ? 'review' : 'run');
+    try {
+        return await update(service, id, app, context, reconcile, options);
+    } finally {
+        context.releaseAll();
+    }
+}
+
+/** The update itself, one line per step, under the locks of `context`. */
+async function update(
+    service: AppService,
+    id: string,
+    app: App,
+    context: IRunDeliveryContext,
+    reconcile: { fromVersion?: string } | undefined,
+    options: IAppUpdateOptions | undefined,
+) {
     const version = await targetVersionOf(service, app, id, reconcile !== undefined);
 
     const { data: installation, configurationPath, icon, manifest } = await service.readInstallation(app);
     assertConsented(service, app, installation, version, reconcile !== undefined);
+    // What this run delivers. It only reads, and a problem it finds is refused in the validation step.
+    const plan = await planDelivery(installation, app.bundle, reconcile !== undefined ? 'reconcileUpdate' : 'update', options?.features, context);
+    releaseUnchosen(context, plan);
 
     // The settings the new version declares, checked before anything is written.
     const declaredSettings = declaredSettingsSchema(manifest?.settings, app);
@@ -93,27 +140,37 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
     // read it from the record, because the deployed record already names the target.
     const installedVersion = reconcile ? reconcile.fromVersion : service.installedVersionOf(app);
     const updateRun = AppInstallDocumentService.getInstance();
-    updateRun.start(appHid, app.name, UPDATE_STEPS);
+    updateRun.start(appHid, app.name, stepsOfRun(UPDATE_STEPS, plan.coActivations.length > 0));
+    logWithheld(plan, (line) => updateRun.log(appHid, line));
 
     const email = appUserEmail(String(app.name));
     // The sidecars of the new version, as the consent covers them. Only an app the core runs has any.
     const sidecarBlock: ISidecarBlock = app.values.managed ? sidecarBlockOfInstallation(installation) : {};
 
-    await runStep(appHid, 'validation', () => validateUpdate(service, app, installation, sidecarBlock, email));
+    // The validation and the migrations take the same range and the same features, so the
+    // validation knows the renames the migrations will execute.
+    const range = { from: installedVersion, to: version };
+    const renames = renamesOfRun(installation.migrations, range, plan.runFeatures);
+    await runStep(appHid, 'validation', () => validateUpdate(service, app, installation, plan, renames, sidecarBlock, email));
+    await dependenciesStep(service, context, plan, app, 'update');
 
-    // Migrations first, configuration second. This order is needed: a migration that renames
-    // something must still find the old shape. The configuration then ensures the final state.
-    // The other way round, every rename would fail on its own target and the data move with it.
+    // Migrations first, configuration second. This order is needed: a migration that renames,
+    // removes, changes a field type or moves data must still find the old shape. The
+    // configuration then ensures the final state. A document the package delivers under a new
+    // name keeps its hid and is renamed by a renameEntity or renameField of this range; the
+    // validation refuses any other rename.
     await runStep(appHid, 'migrations', () => applyAppMigrations(
         app.name,
         installation.migrations,
-        { from: installedVersion, to: version },
+        range,
         (event) => updateRun.operation(appHid, event),
+        { runFeatures: plan.runFeatures, incompleteFeatures: plan.incompleteFeatures },
     ));
     await runStep(appHid, 'configuration', () => applyAppConfigurations(
         app,
-        installation.configurations,
+        plan.configurations,
         (event) => updateRun.operation(appHid, event),
+        { package: installation.configurations },
     ));
     await runStep(appHid, 'permissions', async () => {
         const changed = await UserService.getInstance().setAppRolePermissions(email, installation.permissions ?? []);
@@ -125,7 +182,9 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         : await acceptExternalApp(service, app, id, declaredSettings);
 
     const iconChange = await updateIcon(app, email, icon);
-    await writeUpdatedRecord(service, id, { installation, version, sidecarBlock, running, iconChange, reconcile: reconcile !== undefined });
+    await writeUpdatedRecord(service, id, {
+        installation, version, sidecarBlock, running, iconChange, reconcile: reconcile !== undefined, hasFeatures: plan.features.length > 0,
+    });
 
     updateRun.setStep(appHid, 'nodeTypes', 'running');
     NodeTypeService.getInstance().registerAppNodeTypes();
@@ -178,14 +237,32 @@ function assertConsented(service: AppService, app: App, installation: IAppInstal
 }
 
 /**
- * The validation step: everything that has to be true before the first write.
+ * The validation step: everything that has to be true before the first write. A plan with problems
+ * is refused first. The parts of other apps the update switches on are validated, then the
+ * documents the update delivers with the whole package they are a selection of and with those
+ * parts, against this instance as the renames of the migrations step leave it, and the migrations
+ * in the unit scope of the plan. A reconcile goes on with the lines of the strict reference check,
+ * of the documents and of the migrations, and writes them as warnings once every check has passed.
  */
-async function validateUpdate(service: AppService, app: App, installation: IAppInstallation, sidecarBlock: ISidecarBlock, email: string): Promise<void> {
+async function validateUpdate(
+    service: AppService,
+    app: App,
+    installation: IAppInstallation,
+    plan: IDeliveryPlan,
+    renames: ReadonlyArray<IConfigurationRename>,
+    sidecarBlock: ISidecarBlock,
+    email: string,
+): Promise<void> {
     const appHid = app._hid.toString();
-    await validateAppConfigurations(installation.configurations, app.bundle);
+    const log = (line: string): void => AppInstallDocumentService.getInstance().log(appHid, line);
+    refuseProblemsOf(plan);
+    // The lines of the strict check that do not refuse this run, written once every check passed.
+    const strict = [...plan.strict];
+    await validateCoActivations(plan);
+    await validateAppConfigurations(plan.configurations, app.bundle, { package: installation.configurations, renames, coDelivered: coDeliveredOf(plan.coActivations) });
     // The target of a migration must exist today or come with this package. Else the migrations,
     // which run before the configuration, would fail halfway.
-    await validateAppMigrations(installation.migrations, installation.configurations);
+    await validateAppMigrations(installation.migrations, installation.configurations, plan.scope, (lines) => strict.push(...lines));
 
     // A prefix the app already holds stays. Only a new ask has to be free.
     if (installation.publicApi !== undefined && app.values.publicApiPrefix === undefined) {
@@ -210,6 +287,7 @@ async function validateUpdate(service: AppService, app: App, installation: IAppI
             + `but the user its permissions hang on is gone — it has to be reinstalled before it can be updated.`,
         );
     }
+    warnOfStrictLines({ strict }, String(app.values.label ?? app.name), log);
 }
 
 /** The candidate and swap steps of an app the core runs (see `replaceContainer.ts`). */
@@ -291,6 +369,8 @@ interface IUpdatedRecordInput {
     running: IRunningContainers;
     iconChange: IIconChange;
     reconcile: boolean;
+    /** Whether the package ships at least one feature: the plan lists every feature of the package. */
+    hasFeatures: boolean;
 }
 
 /**
@@ -324,6 +404,8 @@ async function writeUpdatedRecord(service: AppService, id: string, input: IUpdat
     // The sidecars the operator agreed to with this version, and the ones that run now.
     record.sidecars = sidecarBlock.sidecars;
     record.volumes = sidecarBlock.volumes;
+    // Whether the new version offers features, chosen or not. A version without any leaves the key out.
+    record.hasFeatures = input.hasFeatures ? true : undefined;
     record.sidecarContainers = running.sidecarContainers;
     // A choice for a sidecar the new version no longer has, or now requires, is dropped. It would
     // fail the strict check of a later reinstall.

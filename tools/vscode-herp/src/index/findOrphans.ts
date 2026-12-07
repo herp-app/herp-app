@@ -4,11 +4,18 @@ import { ConfigIndex, IndexedConfig } from "./ConfigIndex";
 import { findHids } from "./HidParser";
 
 /**
+ * @file Orphan finder of the config index: lists the configs that no root reaches through `_hid`
+ * references. The command "Herp: List orphaned configs" shows its result.
+ */
+
+/**
  * Types treated as roots in the reachability graph: even when no other config
  * references their `_hid`, they shouldn't be flagged as orphans because they're
  * entry-points or live outside the _hid routing.
  *
  *  - bundle, persona, microservice — top-level entry points
+ *  - feature                       — installed by selection, like a bundle; a
+ *                                    feature that no config names yet is live too
  *  - menu                          — UI entry; menus are roots even when not
  *                                    targeted by parent / primaryMenu / action.link
  *                                    (any broken parent is caught by the dangling-ref
@@ -24,6 +31,7 @@ import { findHids } from "./HidParser";
  */
 export const DEFAULT_ENTRY_POINT_TYPES = [
     "bundle",
+    "feature",
     "persona",
     "microservice",
     "menu",

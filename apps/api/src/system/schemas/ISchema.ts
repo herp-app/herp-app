@@ -17,7 +17,8 @@ import SchemaCache from "./SchemaCache.js";
  * writer reads it (`RecordReader`); a dynamic document's schema source is read with system
  * context, so a stored record keeps its schema and values. A pass for a record that is already
  * stored says so (`existingRecord`): there a serial the writer's read cannot fill stays missing
- * instead of being refused or given a stand-in.
+ * instead of being refused or given a stand-in. Every field of the pass sees the values of the whole
+ * record (`rootValues`), so a field deep inside it can read the record's tenant.
  */
 
 export enum ValidationMode {
@@ -134,6 +135,15 @@ export interface IFieldPreparation {
      * A create keeps its own rule (the format's fallback, or a refused create).
      */
     existingRecord?: boolean;
+    /**
+     * The values of the whole record the pass is for, the top level of the first `Schema.prepare`
+     * call. A field at any depth reads what belongs to the record there, for example the record's
+     * tenant (a dateRange takes the zone of that tenant). A positioned sub-schema that prepares
+     * again (a dynamic document's runtime schema) hands it on.
+     */
+    rootValues?: IValues;
+    /** The stored values of the whole record before an update, like rootValues. */
+    rootValuesBefore?: IValues;
 }
 
 /**
@@ -159,6 +169,10 @@ export interface IPrepareOptions {
     readRecord?: RecordReader;
     /** See IFieldPreparation.existingRecord. */
     existingRecord?: boolean;
+    /** See IFieldPreparation.rootValues. Without it the data of the call is the whole record. */
+    rootValues?: IValues;
+    /** See IFieldPreparation.rootValuesBefore. Without it the data before the update of the call is used. */
+    rootValuesBefore?: IValues;
 }
 
 /**

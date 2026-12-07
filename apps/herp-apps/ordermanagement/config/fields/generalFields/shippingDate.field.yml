@@ -1,0 +1,7 @@
+type: field
+fieldType: dateOnly
+bundle: Bundle.6179165c20b32aa362bfba11
+name: shippingDate
+label: Shipping Date
+optional: true
+_hid: Field__dateOnly.65800aefba6c865f42130ca6

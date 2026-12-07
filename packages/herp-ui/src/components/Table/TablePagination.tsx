@@ -10,7 +10,7 @@ import styles from "./TablePagination.module.css";
  * @file herp-ui TablePagination: the paging row below a table after MUI's (`count`, `page`,
  * `rowsPerPage`, `rowsPerPageOptions`, `onPageChange(event, page)`, `labelRowsPerPage`,
  * `labelDisplayedRows`, `getItemAriaLabel`, `showFirstButton`, `showLastButton`), right-aligned in
- * muted body text as on the designer's table board: "Rows per page" with a small Select, "1–25 of
+ * muted body text: "Rows per page" with a small Select, "1–25 of
  * 128", then the page buttons. `onRowsPerPageChange` gets the number (MUI: a change event). Texts
  * come in translated; the English defaults are only a fallback.
  */

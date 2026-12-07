@@ -12,6 +12,16 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import ViewSchema from "./ViewSchema.js";
+import type FieldBlock from "../fields/fields/FieldBlock.js";
+import { VIEW_TYPE_KEYS } from "herp-types";
+import type FieldDocument from "../fields/fields/FieldDocument.js";
+import { VIEW_TYPES } from "./viewTypes.js";
+
+/**
+ * @file Specs of ViewService: loading, creating and updating views. The view schema has a block
+ * for every view type.
+ */
 
 // @ts-ignore
 ViewService.getInstance = jest.fn().mockImplementation(() => { return new ViewService(); });
@@ -121,6 +131,22 @@ describe("View App Tests", () => {
         const view = viewService.getViewById(views[0]._hid.toString());
         expect(view.name).toBe(views[0].name);
     });
+
+    it("has a block in the view schema for every view type", () => {
+        const viewTypeField = new ViewSchema().fields.viewType as FieldBlock;
+        // The block carries its own _hid next to the view types.
+        const keys = Object.keys(viewTypeField.getSubSchema().fields).filter((key) => key !== "_hid");
+        expect(keys).toEqual([...VIEW_TYPE_KEYS]);
+    });
+
+    it.each([...VIEW_TYPE_KEYS])("the block %s of the view schema holds the schema of its own view type", (key) => {
+        const viewTypeField = new ViewSchema().fields.viewType as FieldBlock;
+        const branch = viewTypeField.getSubSchema().fields[key] as FieldDocument;
+        expect(branch.name).toBe(key);
+        const fieldKeys = Object.keys(branch.getSubSchema().fields).filter((fieldKey) => fieldKey !== "_hid");
+        expect(fieldKeys).toEqual(Object.keys(VIEW_TYPES[key].schema.fields));
+    });
+
 
     it("should return undefined of a not existing specific view", async () => {
         const viewService = ViewService.getInstance();

@@ -9,9 +9,10 @@ import { DEFAULT_MAX_STEPS, generateStructured, validatorFor } from "./generateS
  * @file Specs of the validated model call: a plain text answer, a free or an enforced object answer
  * (enforced only with thinking off, read from the reasoning field where LM Studio puts it), optional
  * nulls dropped, one repair round that fixes a wrong answer, and a second miss that fails. With
- * tools: the loop free of format enforcement, its step limit with the tally of calls it names, the
+ * tools: the loop free of format enforcement, no tool offered or run on its last turn, its step
+ * limit with the tally of calls it names, the
  * bound on parallel calls, tool errors going back to the model, the turns that end without an
- * answer or cut off, a repair round without tools, abort.
+ * answer or cut off, a repair round without tools, abort (also of the tool call in flight).
  */
 
 const SCHEMA: JsonSchema = {
@@ -266,7 +267,29 @@ describe("generateStructured with tools", () => {
 
             expect(DEFAULT_MAX_STEPS).toBe(5);
             expect(model.doGenerateCalls).toHaveLength(5);
-            expect(inputs).toHaveLength(5);
+            // The last turn allows no tool, so the call the model makes there anyway does not run.
+            expect(inputs).toHaveLength(4);
+        });
+
+        it("offers no tool on the last allowed turn, so the model answers in text", async () => {
+            const model = new MockLanguageModelV4({ doGenerate: [toolCall(), toolCall(), answer(VALID)] });
+            const { tools, inputs } = lookupTool();
+
+            const result = await generateStructured({ model, prompt: "Read the order", schema: SCHEMA, tools, maxSteps: 3 });
+
+            expect(result.result).toEqual({ customer: "Acme", amount: 7 });
+            expect(inputs).toHaveLength(2);
+            expect(model.doGenerateCalls.map((call) => call.toolChoice?.type)).toEqual(["auto", "auto", "none"]);
+            // The tools stay declared: a provider may refuse tool blocks in the history of a call without tools.
+            expect(model.doGenerateCalls[2].tools?.map((tool) => tool.name)).toEqual(["lookup"]);
+        });
+
+        it("offers no tool on the last turn without a schema too", async () => {
+            const model = new MockLanguageModelV4({ doGenerate: [toolCall(), answer("It is Acme.")] });
+
+            await generateStructured({ model, prompt: "Who is customer 7?", tools: lookupTool().tools, maxSteps: 2 });
+
+            expect(model.doGenerateCalls.map((call) => call.toolChoice?.type)).toEqual(["auto", "none"]);
         });
 
         it("fails with a schema, before any parsing and without a repair round", async () => {
@@ -371,7 +394,7 @@ describe("generateStructured with tools", () => {
                 .rejects.toThrow(new Error(stillCalling(2, "lookup ×2")));
 
             expect(model.doGenerateCalls).toHaveLength(2);
-            expect(inputs).toHaveLength(2);
+            expect(inputs).toHaveLength(1);
         });
 
         it("fails the same way without a schema, and names the provider's own reason", async () => {
@@ -634,6 +657,29 @@ describe("generateStructured with tools", () => {
                 .rejects.toThrow("out of budget");
 
             expect(model.doGenerateCalls).toHaveLength(1);
+        });
+
+        it("aborts the signal of the tool call in flight", async () => {
+            const model = new MockLanguageModelV4({ doGenerate: toolCall() });
+            const budget = new AbortController();
+            const seen: Array<AbortSignal | undefined> = [];
+            const tools: ToolSet = {
+                lookup: dynamicTool({
+                    description: "Looks something up",
+                    inputSchema: jsonSchema<unknown>({ type: "object", properties: {} }),
+                    execute: async (_input, { abortSignal }) => {
+                        seen.push(abortSignal);
+                        budget.abort(new Error("out of budget"));
+                        return "late";
+                    },
+                }),
+            };
+
+            await expect(generateStructured({ model, prompt: "Read the order", tools, abortSignal: budget.signal }))
+                .rejects.toThrow("out of budget");
+
+            expect(seen).toHaveLength(1);
+            expect(seen[0]?.aborted).toBe(true);
         });
 
         it("reaches the repair round too", async () => {

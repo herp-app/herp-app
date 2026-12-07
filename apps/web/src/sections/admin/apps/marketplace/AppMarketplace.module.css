@@ -1,0 +1,147 @@
+/**
+ * @file The marketplace: the grid of app cards on its own page with the dashed card of a manual
+ * add at the end, the small cards of the recommendations above the app list, and the dialog of an
+ * add.
+ */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--herp-space-2);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background: var(--herp-color-surface-paper);
+    min-width: 0;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1-5);
+    min-width: 0;
+}
+
+.icon {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: var(--herp-radius-sm);
+}
+
+.title {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.description {
+    flex: 1;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: var(--herp-space-0-5);
+}
+
+/* The manual add: a dashed card in the grid, the whole card is the button. */
+.manualCard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-3) var(--herp-space-2);
+    border: 1px dashed var(--herp-color-border-control);
+    border-radius: var(--herp-radius-sm);
+    background: transparent;
+    color: var(--herp-color-text);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.manualCard:focus-visible {
+    outline: 2px solid var(--herp-color-border-control-hover);
+    outline-offset: 2px;
+}
+
+.manualCard:disabled {
+    cursor: default;
+    color: var(--herp-color-text-disabled);
+}
+
+.manualCard:hover:not(:disabled) {
+    border-color: var(--herp-color-border-control-hover);
+    background: var(--herp-color-hover);
+}
+
+/* The recommendations above the app list. */
+.recommendations {
+    margin-bottom: var(--herp-space-3);
+}
+
+.heading {
+    display: block;
+    margin-bottom: var(--herp-space-1);
+}
+
+.compactGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--herp-space-1);
+}
+
+/* Three rows: the icon with the title, the description, then the install button. */
+.compactCard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background: var(--herp-color-surface-paper);
+    min-width: 0;
+}
+
+.compactCard .actions {
+    margin-top: 0;
+}
+
+/* At most three lines, so the cards of a row stay about the same height. */
+.compactDescription {
+    flex: 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.compactIcon {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border-radius: var(--herp-radius-sm);
+}
+
+.error {
+    margin-bottom: var(--herp-space-2);
+}
+
+.dialog {
+    padding: var(--herp-space-2);
+}
+
+.dialogActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--herp-space-1);
+    margin-top: var(--herp-space-3);
+}

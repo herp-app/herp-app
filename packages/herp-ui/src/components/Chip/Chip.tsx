@@ -9,7 +9,7 @@ import styles from "./Chip.module.css";
 /**
  * @file herp-ui Chip and StatusChip: a short label in a pill (corner rule A), the counterpart of MUI's
  * Chip with the same props (`label`, `size`, `variant`, `color`, `icon`, `avatar`, `onClick`,
- * `onDelete`). `filled` is the designer's soft look: a tint of the colour behind text in that colour
+ * `onDelete`). `filled` is a soft look: a tint of the colour behind text in that colour
  * (status, lifecycle); `outlined` is a 1px control border (roles, tags). `color` takes a semantic
  * name (`error`, `warning`, `success`, `info`), an accent key, another MUI colour name, or a picked
  * hex value (soft tint with a dot in the picked colour, text in the normal text colour so it always

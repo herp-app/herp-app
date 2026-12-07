@@ -1,7 +1,12 @@
 import TestSetup from "../../../test/TestSetup.js";
+import { expectFeatureKeyField, minimalDocumentOf } from "../../../test/configTypes/featureKeyField.js";
 import Menu, { type IMenu } from "./Menu.js";
 import MenuSchema from "./MenuSchema.js";
 
+/**
+ * @file Tests of the menu schema: valid and invalid menus, and the key `feature`, which the schema
+ * knows as the protected system field right after `bundle`.
+ */
 
 describe("MenuSchema Tests", () => {
 
@@ -45,6 +50,10 @@ describe("MenuSchema Tests", () => {
         expect(() => {
             schema.build(values);
         }).toThrow();
+    });
+
+    it("holds the key feature as the protected system field right after bundle", () => {
+        expectFeatureKeyField(new MenuSchema(), minimalDocumentOf("menu"));
     });
 
 });

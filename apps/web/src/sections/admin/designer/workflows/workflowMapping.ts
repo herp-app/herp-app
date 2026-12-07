@@ -183,7 +183,7 @@ export function entityBindingOf(node: Pick<Node<WorkflowNodeData>, 'data'>): { b
     return { bundle, entity };
 }
 
-const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout', 'runAs'] as const;
+const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'icon', 'debug', 'disabled', 'cancellable', 'concurrency', 'timeout', 'runAs'] as const;
 
 // ── IWorkflow → ReactFlow ────────────────────────────────────────────
 
@@ -404,6 +404,7 @@ export function fromReactFlow(
     if (meta.icon !== undefined) workflow.icon = meta.icon;
     if (meta.disabled !== undefined) workflow.disabled = meta.disabled;
     if (meta.debug !== undefined) workflow.debug = meta.debug;
+    if (meta.cancellable !== undefined) workflow.cancellable = meta.cancellable;
     if (meta.concurrency !== undefined) workflow.concurrency = meta.concurrency;
     if (meta.timeout !== undefined) workflow.timeout = meta.timeout;
     if (meta.runAs !== undefined) workflow.runAs = meta.runAs;

@@ -5,21 +5,28 @@ import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import useFieldAffixes from '../../useFieldAffixes';
+
+/**
+ * @file Input widget of a block field with a drop down of the block variants. The prefix and suffix may
+ * hold context pills: useFieldAffixes resolves them.
+ */
 
 
 type Props = IFieldsInputWidgetProps<string , IFieldBlock>;
 
 export default function FieldBlockDropDown (props: Props) {
     const { field, path, errorShow, error, onChange, onBlur, onFocus, value, editedUsers, overrides, formConfiguration} = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
     const overrideProps = getOverrides("SelectField", overrides, path);
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const changeSelectedBlock = (event: SelectChangeEvent) => {

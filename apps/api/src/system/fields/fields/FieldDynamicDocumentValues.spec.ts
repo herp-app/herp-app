@@ -9,8 +9,9 @@ import type { IPreparedDynamicSchema } from "./FieldDynamicDocumentValues.js";
  * @file Tests of the values half of a dynamic document: validation against the schema resolved for
  * it, the preparation pass that resolves that schema (and what it inherits) from the record the
  * sibling reference stores, at its declared type and with system context (so no stored
- * entry is lost to a writer who may not read the source), the writer's reader and the write's kind
- * handed on to the runtime schema's own preparations, and values fields nested in containers.
+ * entry is lost to a writer who may not read the source), the writer's reader, the write's kind and
+ * the values of the whole record handed on to the runtime schema's own preparations, and values
+ * fields nested in containers.
  */
 
 const getByHerpId = jest.fn<(id: unknown) => Promise<unknown>>();
@@ -491,6 +492,31 @@ describe("FieldDynamicDocumentValues", () => {
             prepareSpy.mockClear();
             await field.prepare({ values: { _hid: "", product: PRODUCT_HID, attributeValues: { width: 1 } }, fieldOf, readRecord, allocateCounters: true, existingRecord: true });
             expect(prepareSpy).toHaveBeenCalledWith({ width: 1 }, undefined, { allocateCounters: true, readRecord, existingRecord: true });
+            prepareSpy.mockRestore();
+        });
+
+        // A runtime entry that needs the record (a dateRange takes the zone of the record's tenant)
+        // must see the whole record, not only the values of the dynamic document.
+        it("hands the values of the whole record on to the runtime schema's own preparations", async () => {
+            const { default: Schema } = await import("../../schemas/Schema.js");
+            const prepareSpy = jest.spyOn(Schema.prototype, "prepare");
+            getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA } });
+            const field = makeField();
+            field.setPath(["attributeValues"]);
+            const rootValues = { _hid: "", tenant: "Content__system__tenants.6b0602809423629940d313c7" };
+            const rootValuesBefore = { _hid: "", tenant: "Content__system__tenants.6b0602804b031925167bfd61" };
+
+            await field.prepare({ values: { _hid: "", product: PRODUCT_HID, attributeValues: { width: 1 } }, fieldOf, rootValues, rootValuesBefore });
+            expect(prepareSpy).toHaveBeenCalledWith({ width: 1 }, undefined, expect.objectContaining({ rootValues, rootValuesBefore }));
+
+            // The inheritance branch too
+            const TYPE_HID = "Content__masterdata__productType.6a87de9e9c7ea2fdc9a2381b";
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === TYPE_HID
+                ? { values: { attributes: PRODUCT_SCHEMA } }
+                : productInheriting({ productType: TYPE_HID }));
+            prepareSpy.mockClear();
+            await field.prepare({ values: { _hid: "", product: PRODUCT_HID, attributeValues: { width: 1 } }, fieldOf, rootValues, rootValuesBefore });
+            expect(prepareSpy).toHaveBeenCalledWith({ width: 1 }, undefined, expect.objectContaining({ rootValues, rootValuesBefore }));
             prepareSpy.mockRestore();
         });
     });

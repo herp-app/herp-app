@@ -1,0 +1,16 @@
+/** @file The dialog of a manual add of a managed app: its padding, the error above the form and the buttons. */
+
+.body {
+    padding: var(--herp-space-2);
+}
+
+.error {
+    margin-bottom: var(--herp-space-2);
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--herp-space-1);
+    margin-top: var(--herp-space-3);
+}

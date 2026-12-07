@@ -15,6 +15,7 @@ import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import { isConfigOnlyMigration } from './migrationClassification.js';
 import { configNameParamsOf, configNameProblems } from '../configTypes/configNames.js';
+import { featureDocumentsInTree, type IFeatureDocumentInTree } from './configOperations/helpers.js';
 
 /**
  * @file Runs the migrations of the configuration tree: every pending one at boot (on-demand ones
@@ -24,7 +25,8 @@ import { configNameParamsOf, configNameProblems } from '../configTypes/configNam
  * migration created here one of whose operations names a config file by something that is no config
  * name — the params ConfigMigrationAdapter checks (configNameParamsOf) — is refused before anything
  * is written, its file and folder included; a file already on disk, run at boot or by runMigration,
- * is refused by the adapter operation by operation.
+ * is refused by the adapter operation by operation. It also lists the feature ymls of its tree
+ * (featureYmlsInTree), which the delivery of an app reads once per run.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -409,6 +411,18 @@ class MigrationService {
             // EventLog unavailable — resolution still works; cache stays
             // restart-coherent only.
         }
+    }
+
+
+    /**
+     * Every feature yml in the configuration tree, live or marked deleted, whether it builds or not:
+     * the scan the writers make to find the folder of a feature (featureDocumentsInTree). Read from
+     * the disk, so it also sees a run that broke after it wrote a feature yml, while the
+     * registries are still stale. A tree that cannot be read holds none.
+     */
+    public async featureYmlsInTree(): Promise<Array<Omit<IFeatureDocumentInTree, 'data'>>> {
+        const found = await featureDocumentsInTree({ configurationsPath: this._configurationsPath, fileAdapter: FileAdapter.getInstance() });
+        return found.map(({ hid, bundle, deleted, path }) => ({ hid, bundle, deleted, path }));
     }
 
 

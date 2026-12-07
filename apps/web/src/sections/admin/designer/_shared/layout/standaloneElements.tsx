@@ -11,6 +11,7 @@ import AnnouncementIcon from '@mui/icons-material/Announcement';
 import HistoryIcon from '@mui/icons-material/History';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import BoltIcon from '@mui/icons-material/Bolt';
+import ViewAgendaIcon from '@mui/icons-material/ViewAgendaOutlined';
 import { LayoutElementDraggable } from '../field/FieldDraggables';
 import { TextElementSettings } from './TextElementSettings';
 import { DisplayElementSettings } from './DisplayElementSettings';
@@ -20,6 +21,7 @@ import { BadgeElementSettings } from './BadgeElementSettings';
 import { MessageElementSettings } from './MessageElementSettings';
 import { TitleElementSettings } from './TitleElementSettings';
 import { WorkflowActionsElementSettings } from './WorkflowActionsElementSettings';
+import { FieldsetElementSettings } from './FieldsetElementSettings';
 import LayoutText from '../../../../../components/layout/LayoutText';
 import LayoutView from '../../../../../components/layout/LayoutView';
 import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
@@ -30,8 +32,9 @@ import { getHid, isHidOrTempId } from '../../../../../utils/helper';
 import u from "../../../../../ui/layout/utils.module.css";
 
 /**
- * @file The standalone slot elements of the designers (text, display, view, timeline and more). It
- * holds their palette, their canvas previews, their empty blocks and their settings panels.
+ * @file The standalone slot elements of the designers (text, display, view, timeline, a card and
+ * more). It holds their palette, their canvas previews, their empty blocks and their settings panels.
+ * A card (`fieldset`) is a container: the placer shows its inner slot as a drop zone below it.
  */
 
 /**
@@ -42,7 +45,7 @@ import u from "../../../../../ui/layout/utils.module.css";
  * reads this registry, so adding an element is one entry here plus its herp-types
  * variant arm and its runtime renderer (Layout.tsx). No more 3× wiring.
  */
-export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'workflowActions';
+export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'workflowActions' | 'fieldset';
 
 interface StandaloneElementDef {
     kind: StandaloneKind;
@@ -180,6 +183,19 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         isConfigured: (el) => !!el.workflowActions,
         // The designer has no content record, so the live list can't render.
         renderCanvas: (el) => <ElementCanvasCard Icon={BoltIcon} label={el.workflowActions?.title || 'Workflow actions'} kind="workflowActions" />,
+    },
+    {
+        kind: 'fieldset',
+        label: 'Card',
+        description: 'A card that holds fields and elements',
+        Icon: ViewAgendaIcon,
+        empty: () => ({ fieldset: { label: 'Card', variant: 'card' } }),
+        renderSettings: (el, update) =>
+            el.fieldset ? <FieldsetElementSettings value={el.fieldset} onChange={(next) => update({ fieldset: next })} /> : null,
+        placeholder: 'Card — drop elements into it',
+        isConfigured: (el) => !!el.fieldset,
+        // The card's chip; its content shows as the drop zone below it.
+        renderCanvas: (el) => <ElementCanvasCard Icon={ViewAgendaIcon} label={el.fieldset?.label || 'Card'} kind="card" />,
     },
 ];
 

@@ -10,7 +10,7 @@ import { buildPrompt, NODE_BUDGET_MS, registerAiPromptNode } from "./aiPromptNod
  * @file Specs of the AI Prompt node: what it hands the model call from the engine request (provider,
  * model, schema, options), what it refuses, how the prompt is built, and how it connects the selected
  * tools as the job's user: when it does not, what it closes, where the token never goes, and that
- * its budget starts before anything else.
+ * its budget starts before anything else and reaches the tool connection and the model call.
  */
 
 type Handler = Parameters<HerpAppNode<IAiPromptInputs, IAiPromptOutputs, IAiPromptConfig>["onExecute"]>[0];
@@ -50,6 +50,7 @@ function setup(options: ISetupOptions = {}) {
     const models: Array<string | undefined> = [];
     const providerReads: unknown[][] = [];
     const connects: Array<[string, string[]]> = [];
+    const connectSignals: Array<AbortSignal | undefined> = [];
     const events: string[] = [];
     /** When the budget and the provider read start, apart from `events`, which other specs pin exactly. */
     const order: string[] = [];
@@ -70,12 +71,14 @@ function setup(options: ISetupOptions = {}) {
             if (options.generateError) throw options.generateError;
             return { result: { customer: "Acme" }, text: '{"customer":"Acme"}', usage: { inputTokens: 3, outputTokens: 2 }, repaired: false };
         },
-        connectTools: async (userToken, taskHids) => {
+        connectTools: async (userToken, taskHids, signal) => {
             connects.push([userToken, taskHids]);
+            connectSignals.push(signal);
             events.push("connect");
             if (options.connectError) throw options.connectError;
             return {
                 tools: options.tools ?? TOOLS,
+                titles: new Map(),
                 close: async () => {
                     events.push("close");
                 },
@@ -96,6 +99,7 @@ function setup(options: ISetupOptions = {}) {
         models,
         providerReads,
         connects,
+        connectSignals,
         events,
         order,
         budget,
@@ -283,6 +287,14 @@ describe("aiPrompt node with tools", () => {
 
         expect(requests).toHaveLength(2);
         for (const request of requests) expect(request.abortSignal).toBe(budget);
+    });
+
+    it("connects the tools with the budget's signal, so a hung connect ends with the budget too", async () => {
+        const { run, connectSignals, budget } = setup();
+
+        await run({ config: { provider: PROVIDER, tools: [FIND] }, inputs: { prompt: "Hi" }, userToken: TOKEN });
+
+        expect(connectSignals).toEqual([budget]);
     });
 
     it("starts the budget before the provider read, so a slow read still ends before the engine's timeout", async () => {

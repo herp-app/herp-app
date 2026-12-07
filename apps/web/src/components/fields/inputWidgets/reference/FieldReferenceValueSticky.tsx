@@ -6,14 +6,15 @@ import { getHid } from '../../../../utils/helper';
 
 /**
  * @file Reference input widget that remembers the last picked value (local storage) and prefills it
- * for new records.
+ * for new records. Everything else, also the label override, is FieldReferenceDefault.
  */
 
 const STORAGE_PREFIX = 'herp:sticky:';
 
 interface IFieldReferenceValueStickyConfiguration extends IValues {
     storageKey?: string;
-    labelField?: string;
+    /** Label override with pills of the referenced record (see FieldReferenceDefault). */
+    template?: string;
     localFilter?: string;
 }
 

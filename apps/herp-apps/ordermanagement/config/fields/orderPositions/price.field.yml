@@ -1,0 +1,206 @@
+# The frozen price of a position — what the pricing resolution decided and the document shows.
+# Nothing recalculates after freezing: a later table or rule change only affects positions
+# resolved afterwards. The legacy `unitPrice`/`totalPrice` numbers next to it are mirrored by the
+# workflow so older displays keep working.
+_hid: Field__document.6aa547f617f7fbce4245679f
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPrice
+label: Price
+optional: true
+defaultInputWidget: FieldWidget.6aa547faec36b50ca215ca83
+defaultDisplayWidget: FieldWidget.6aa547fa5cea50fa196edf91
+fields:
+  source: Field__enumeration.6aa547f62ae327744e73e8ea
+  sourceRef: Field__string.6aa547f6983b9839ec21c42a
+  # With a calculated source: what the provider computed from (the basis document of the price table).
+  basis: Field__document.6aa913b3b46a33898db2edcf
+  tierQty: Field__number.6aa547f6831e7354727a2929
+  listUnitPrice: Field__measure.6aa547f6bd1a65ed723315b4
+  rulesApplied: Field__multiple.6aa547f770afcba5dd3ca270
+  unitPrice: Field__measure.6aa547f854a19efe18d9a279
+  totalPrice: Field__measure.6aa547f8cfdf0d4fa66b3e12
+  manual: Field__boolean.6aa547f8ef30c60519d2ba14
+  note: Field__string.6aa547f811acced2e0ad1bf8
+  contextHash: Field__string.6aa547f8660bc3a56a524cea
+  resolvedAt: Field__date.6aa547f85a1238f4ec1cda23
+
+---
+_hid: Field__enumeration.6aa547f62ae327744e73e8ea
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceSource
+label: Source
+optional: true
+# Precedence: the position's own calculation, the customer's tables, then per article level the
+# set tiers before the level's calculation (variant, then product), manual last.
+items:
+  calculated: Calculated for this position
+  customerVariantTable: Customer price table (variant)
+  customerProductTable: Customer price table (product)
+  variantTable: Variant price table
+  variantCalculated: Variant calculation (as stored at the variant)
+  productTable: Product price table
+  productCalculated: Product calculation (as stored at the product)
+  manual: Manual
+
+---
+_hid: Field__string.6aa547f6983b9839ec21c42a
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceSourceRef
+label: Source record
+description: Hid of the record the price table was taken from; for a calculated source the calculation it was computed with.
+optional: true
+
+---
+_hid: Field__number.6aa547f6831e7354727a2929
+type: field
+fieldType: number
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceTierQty
+label: Tier
+description: The tier quantity the list price was taken from.
+optional: true
+
+---
+_hid: Field__measure.6aa547f6bd1a65ed723315b4
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceListUnitPrice
+label: List unit price
+description: Unit price of the source before rules.
+optional: true
+options:
+  dimension: currency
+  units:
+    - EUR
+
+---
+_hid: Field__multiple.6aa547f770afcba5dd3ca270
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceRulesApplied
+label: Rules applied
+optional: true
+items: Field__document.6aa547f7234ae60442cba7ba
+
+---
+_hid: Field__document.6aa547f7234ae60442cba7ba
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceRuleApplied
+label: Rule
+fields:
+  rule: Field__reference.6aa547f7c426ba76ce490974
+  label: Field__string.6aa547f70f9c4f3f4157fade
+  operation: Field__enumeration.6aa547f28491962cdcedca21
+  value: Field__number.6aa547f2d31970d3d06d9129
+  amount: Field__measure.6aa547f7124353d3f9d01ec7
+
+---
+_hid: Field__reference.6aa547f7c426ba76ce490974
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceRuleAppliedRule
+label: Rule
+optional: true
+reference:
+  type: Content__ordermanagement__priceRule
+
+---
+_hid: Field__string.6aa547f70f9c4f3f4157fade
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceRuleAppliedLabel
+label: Label
+optional: true
+
+---
+_hid: Field__measure.6aa547f7124353d3f9d01ec7
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceRuleAppliedAmount
+label: Amount
+description: What the rule changed on the unit price.
+optional: true
+options:
+  dimension: currency
+  units:
+    - EUR
+
+---
+_hid: Field__measure.6aa547f854a19efe18d9a279
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceUnitPrice
+label: Unit price
+description: Unit price after rules.
+optional: true
+options:
+  dimension: currency
+  units:
+    - EUR
+
+---
+_hid: Field__measure.6aa547f8cfdf0d4fa66b3e12
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceTotalPrice
+label: Total price
+description: Unit price times quantity.
+optional: true
+options:
+  dimension: currency
+  units:
+    - EUR
+
+---
+_hid: Field__boolean.6aa547f8ef30c60519d2ba14
+type: field
+fieldType: boolean
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceManual
+label: Set manually
+description: The user chose the source or price; kept as long as the source is still a candidate.
+optional: true
+
+---
+_hid: Field__string.6aa547f811acced2e0ad1bf8
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceNote
+label: Note
+description: Required when the price was set manually.
+optional: true
+
+---
+_hid: Field__string.6aa547f8660bc3a56a524cea
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceContextHash
+label: Context hash
+description: Hash of variant, quantity, customer, document date and rule state; the resolution only writes when it changes.
+optional: true
+
+---
+_hid: Field__date.6aa547f85a1238f4ec1cda23
+type: field
+fieldType: date
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceResolvedAt
+label: Resolved at
+optional: true

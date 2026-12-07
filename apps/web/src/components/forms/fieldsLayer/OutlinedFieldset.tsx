@@ -20,7 +20,7 @@ interface IOutlinedFieldsetProps {
 
 /**
  * @file The group around a composite input widget (asset, reference, multiple, key/value, …): a
- * native fieldset with no frame of its own (look & feel check, designer 2026-11-17). A `field` reads
+ * native fieldset with no frame of its own. A `field` reads
  * like every other input (legend in the 12px muted label style, " *" when required); a `group` gets
  * a heading in the strong body style and more space above, so its inner field labels stay apart
  * from it. Both keep space above, and turn the error colour when

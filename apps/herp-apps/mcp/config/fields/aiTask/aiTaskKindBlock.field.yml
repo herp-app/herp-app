@@ -1,7 +1,9 @@
 # The task's kind is the block's choice: one alternative per kind, each holding only that kind's
 # settings. A record stores { _hid, <kind>: <settings> }; readers take the one key that does not
-# start with "_". The resultLimit leaf is one definition linked into search and list. create and
-# workflow get an alternative once they are built — adding one is additive.
+# start with "_". The resultLimit and resultNote leaves are one definition each, linked into search
+# and list. A create's
+# input fields are fields of its target entity (picked from it); a workflow's are free keys of the
+# trigger data, so each kind has its own list.
 ---
 _hid: Field__block.6ae9adcb22dd6cc5aa806bf0
 type: field
@@ -14,7 +16,9 @@ fields:
   search: Field__document.6ae9adcbbadd758533fc6e69
   list: Field__document.6ae9adcb3278f350e495bc0c
   get: Field__enumeration.6ae9adcc5588a62b63bb65be
-description: What the task does with the target entity; each kind brings only its own settings
+  create: Field__document.6afc211fbed993e4f89999b0
+  workflow: Field__document.6afc22568d650ddd2ec41687
+description: What the task does, with the target entity or by starting a workflow; each kind brings only its own settings
 
 ---
 _hid: Field__document.6ae9adcbbadd758533fc6e69
@@ -26,6 +30,7 @@ label: Search
 optional: false
 fields:
   resultLimit: Field__number.2cf47176af98a582154f099c
+  resultNote: Field__string.6b0d5b351daf361063938137
 description: Full-text search on the target entity — the tool takes a query and returns the best hits
 
 ---
@@ -39,6 +44,7 @@ optional: false
 fields:
   filterFields: Field__multiple.e8b90441055d2f14f2188078
   resultLimit: Field__number.2cf47176af98a582154f099c
+  resultNote: Field__string.6b0d5b351daf361063938137
   sort: Field__document.6ae9adcc621bcd432298be90
 description: Exact filters on the target entity — one optional tool parameter per filter field, at least one per call
 
@@ -57,3 +63,33 @@ items:
   hid: By hid
 defaultValue: hid
 description: One record of the target entity, read by the hid the model passes
+
+---
+# A create writes one new record. The model may set only the input fields; the record is created
+# with the rights of the caller. The tool is offered to outside MCP clients only for now.
+_hid: Field__document.6afc211fbed993e4f89999b0
+type: field
+fieldType: document
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskCreate
+label: Create
+optional: false
+fields:
+  inputFields: Field__multiple.6afc211f7c290004cdcc554d
+description: Creates one record of the target entity — one optional tool parameter per input field, at least one per call
+
+---
+# A workflow task starts a workflow through its manual trigger, with the rights of the caller. It
+# needs no target bundle and entity. The tool is offered to outside MCP clients only for now.
+_hid: Field__document.6afc22568d650ddd2ec41687
+type: field
+fieldType: document
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskWorkflow
+label: Workflow
+optional: false
+fields:
+  workflow: Field__reference.6afc22576b7c836e6c00884b
+  trigger: Field__string.6afc2257ac555709e1b21ce8
+  inputFields: Field__multiple.6afc2347998caa49de621cc3
+description: Starts a workflow through its manual trigger — one optional tool parameter per input key; the tool answers the job id and does not wait for the job

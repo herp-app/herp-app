@@ -24,7 +24,7 @@ const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 export default function adminDashboardConfiguration() {
     const sysConf = SystemConfigurationService.getInstance();
 
-    // Layout: three independent columns (designer, 2026-11-19): each column is a stack, so a card
+    // Layout: three independent columns: each column is a stack, so a card
     // sits right under the one above it whatever its height (no row gaps, the Pinterest look).
     // The slots are spread so the columns come out about equally long: the long tiles
     // (onboarding, apps) open the first two columns. Config tiles are fieldset "card" wrappers so

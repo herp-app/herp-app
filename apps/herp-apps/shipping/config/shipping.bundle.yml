@@ -3,3 +3,6 @@ type: bundle
 name: shipping
 label: Shipping
 icon: forward_to_inbox
+requires:
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    label: Masterdata

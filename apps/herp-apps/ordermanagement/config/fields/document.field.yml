@@ -1,0 +1,9 @@
+_hid: Field__asset.6a50cee498d5d2375dc864cf
+type: field
+fieldType: asset
+bundle: Bundle.6179165c20b32aa362bfba11
+name: document
+label: Document
+optional: false
+description: Order documents like confirmations, delivery notes etc.
+assetType: AssetType.6b0000000000000000000121

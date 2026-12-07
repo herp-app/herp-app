@@ -13,10 +13,12 @@ import HtmlComment from '../../../../../utils/HtmlComment';
 import defaultValuesFromSchema from '../../../../../utils/defaultValuesFromSchema';
 import { isOfType, getHid } from '../../../../../utils/helper';
 import { applyBlockVariantInputWidgets } from '../blockVariantOverrides';
+import useFieldAffixes from '../../../useFieldAffixes';
 
 /**
  * @file Default input widget of a multiple field of blocks: the block items with add, reorder and
  * remove.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 interface IFieldMultipleBlockDefaultConfiguration extends IValues {
@@ -33,14 +35,15 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
     const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const columns = widget?.configuration?.columns ? widget.configuration.columns : 1;

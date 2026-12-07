@@ -1,0 +1,67 @@
+_hid: Menu.6aa547f477347b38b3245fb3
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceRules
+label: Price Rules
+tooltip: Customer conditions, promotions, surcharges and discounts on position prices
+icon: percent
+parent: Menu.617927fb173a3eabb6550fb8
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6aa547f589326ed34c137827
+  link: View.6aa547f453e5f7f4c5c36f9e
+weight: 2
+
+---
+_hid: Menu.6aa547f44ca2541bb479607b
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: add_priceRule
+label: Add
+icon: add
+parent: Menu.6aa547f477347b38b3245fb3
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6aa547f51ae55f8df9941aac
+  link: Form.6aa547f33caf2659a5d80c57
+
+---
+_hid: Menu.6aa547f4c403606dea1ffb6c
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: show_priceRule
+label: Show
+icon: remove_red_eye
+parent: Menu.6aa547f477347b38b3245fb3
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/label;defaultValue:Price Rule)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6aa547f51df8a9792d47a80f
+  display: Display.6aa547f4de1a1b61f798d3c0
+
+---
+_hid: Menu.6aa547f46445722c3a7636e3
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: edit_priceRule
+label: Edit
+icon: edit
+parent: Menu.6aa547f477347b38b3245fb3
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6aa547f5f595228296f7ad16
+  edit: Form.6aa547f33caf2659a5d80c57
+tabLabel: >-
+  {{context(formValues:/label;defaultValue:Price Rule)}}
+
+---
+_hid: Menu.6aa547f5265888be93f9315d
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: delete_priceRule
+label: Delete
+icon: delete
+parent: Menu.6aa547f477347b38b3245fb3
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6aa547f67e6bd9abd97a52fb
+  delete: Entity.6aa547f10b18ef5bb85ac74e

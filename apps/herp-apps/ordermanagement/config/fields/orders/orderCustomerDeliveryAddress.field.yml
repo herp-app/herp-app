@@ -1,0 +1,23 @@
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+label: Order Customer Delivery Address
+name: orderCustomerDeliveryAddress
+type: field
+optional: false
+defaultInputWidget: FieldWidget.657c31cc152bd8816f621e34
+reference:
+  type: Content__masterdata__addresses
+  filter: >-
+    {"fields": {"customers": {"$in":
+    ["{{context(formValues:/customer;error:Please select a customer
+    first)}}"]}}}
+options: {}
+_hid: Field__reference.657ace3bac12081220c8f127
+---
+_hid: FieldWidget.657c31cc152bd8816f621e34
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderCustomerDeliveryAddressInputWidget
+label: Address selection
+widgetType: FieldWidgetType.627cb10a2f2a48156ea2b8ef
+configuration: {}

@@ -21,7 +21,9 @@ import { CONTENT_TYPE_ROOT, joinType, toHid } from 'herp-types';
  * deterministic paging, the typed write errors (unique violation, missing record), the versions
  * store, the field indexes (reference fields included, the key of a backwards lookup, and the
  * referenced id of a referenceMultiple and of lists of references), the reconcile of herp's own
- * indexes and backwards lookups, which leave soft-deleted records out.
+ * indexes and backwards lookups, which leave soft-deleted records out. A dateRange indexes its
+ * parts start and seriesEnd, a range condition on `<field>.start` uses that index, and the window
+ * condition finds the records that overlap a time window.
  */
 
 let mongoServer: MongoMemoryServer;
@@ -925,6 +927,107 @@ describe('Mongo Adapter Tests', () => {
             const single = await adapter.findDocumentById(targetsCollection, T1, undefined, undefined, "main", targetsSchema);
             expect(titlesOf(single.linkedBy)).toEqual(["A"]);
             expect(titlesOf(single.mainLinkOf)).toEqual(["A"]);
+        });
+    });
+
+    describe('the parts of a dateRange: indexes and the window query', () => {
+        const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+        const eventsCollection = 'testing__events';
+        const rangeSchema = (index: boolean) => new Schema("BaseCollection").load({
+            title: { type: "field", name: "title", bundle: BUNDLE, fieldType: "string", label: "Title" },
+            range: {
+                _hid: "Field__dateRange.6b06c55c86fc6e5d1745b3b0",
+                type: "field", name: "range", bundle: BUNDLE, fieldType: "dateRange", label: "Range", optional: true, index,
+            },
+        });
+        const eventsSchema = rangeSchema(true);
+
+        interface IStored { name: string; key: Record<string, unknown> }
+        /** An event as Mongo stores it. */
+        interface IStoredEvent { _id: mongoose.Types.ObjectId; _hid: string; title: string; range: { start: Date; seriesEnd?: Date } }
+        const indexesOf = async (collection: string): Promise<IStored[]> => {
+            await MongoAdapter.getInstance().awaitIndexBuild(collection);
+            return (await mongoose.connection.collection(collection).indexes()) as unknown as IStored[];
+        };
+
+        /** The Mongo query a built filter becomes, the same one findDocuments sends. */
+        const toQuery = (filter: Filter): Record<string, unknown> =>
+            (MongoAdapter.getInstance() as unknown as { _toFilterQuery: (filter: Filter, method: string) => Record<string, unknown> })._toFilterQuery(filter, "spec");
+        const filterOf = (fields: Record<string, unknown>) => new FilterSchema(eventsSchema).build({ fields } as unknown as IFilter);
+
+        beforeAll(async () => {
+            await MongoAdapter.getInstance().createSchema(eventsCollection, eventsSchema);
+            await MongoAdapter.getInstance().createSchema('testing__eventsunindexed', rangeSchema(false));
+        });
+
+        beforeEach(async () => {
+            const adapter = MongoAdapter.getInstance();
+            const event = (title: string, startLocal: string, endLocal: string) => adapter.createDocument(eventsCollection, eventsSchema.build({
+                title, range: { startLocal, endLocal, timeZone: "Europe/Berlin" },
+            }));
+            await event("before", "2026-10-01T10:00", "2026-11-01T00:00");
+            await event("inside", "2026-10-30T10:00", "2026-11-02T10:00");
+            await event("after", "2026-12-01T00:00", "2026-12-02T10:00");
+            await adapter.createDocument(eventsCollection, eventsSchema.build({ title: "allDay", range: { startLocal: "2026-11-24", endLocal: "2026-11-25", allDay: true } }));
+            await adapter.createDocument(eventsCollection, eventsSchema.build({ title: "none" }));
+        });
+
+        it('indexes start and seriesEnd for `index: true`, and no part without it', async () => {
+            const names = (await indexesOf(eventsCollection)).map((index) => index.name);
+            expect(names).toEqual(expect.arrayContaining(['herp_range.start', 'herp_range.seriesEnd']));
+            expect((await indexesOf(eventsCollection)).find((index) => index.name === 'herp_range.start')?.key).toEqual({ "range.start": 1 });
+            expect(names.filter((name) => name.startsWith('herp_range.'))).toHaveLength(2);
+
+            const unindexed = (await indexesOf('testing__eventsunindexed')).map((index) => index.name);
+            expect(unindexed.filter((name) => name.startsWith('herp_range'))).toEqual([]);
+        });
+
+        it('sends a range condition on start to Mongo as dates and reads it through the start index', async () => {
+            const filter = filterOf({ "range.start": { $gte: "2026-10-15T00:00:00.000Z", $lt: "2026-11-15T00:00:00.000Z" } });
+            const query = toQuery(filter);
+            expect(query).toEqual({ "range.start": { $gte: new Date("2026-10-15T00:00:00.000Z"), $lt: new Date("2026-11-15T00:00:00.000Z") } });
+
+            const found = await MongoAdapter.getInstance().findDocuments(eventsCollection, eventsSchema, { filter, sort: { "range.start": 1 } });
+            expect(found.map((record) => record.title)).toEqual(["inside"]);
+
+            const planOf = async (collection: string) => {
+                const explain = await mongoose.connection.collection(collection)
+                    .find({ deleted: { $ne: true }, ...query }).sort({ "range.start": 1, _id: 1 }).explain() as unknown as { queryPlanner: { winningPlan: unknown } };
+                return JSON.stringify(explain.queryPlanner.winningPlan);
+            };
+            const plan = await planOf(eventsCollection);
+            expect(plan).toContain('"stage":"IXSCAN"');
+            expect(plan).toContain('"indexName":"herp_range.start"');
+            // Without the index Mongo reads the whole collection
+            await MongoAdapter.getInstance().createDocument('testing__eventsunindexed', rangeSchema(false).build({
+                title: "inside", range: { startLocal: "2026-10-30T10:00", endLocal: "2026-11-02T10:00", timeZone: "Europe/Berlin" },
+            }));
+            expect(await planOf('testing__eventsunindexed')).not.toContain('"stage":"IXSCAN"');
+        });
+
+        it('finds the records that overlap a window: start before its end, seriesEnd after its start or missing', async () => {
+            // November 2026 in Berlin. "before" ends exactly at the window start, "after" starts at its end.
+            const windowStart = "2026-10-31T23:00:00.000Z";
+            const windowEnd = "2026-11-30T23:00:00.000Z";
+            // An open series: a start and no seriesEnd. The build always derives seriesEnd, so it is stored raw.
+            const openHex = "6b060c48adc6b3d91c436520";
+            await MongoAdapter.getInstance().getNativeDb().collection<IStoredEvent>(eventsCollection).insertOne({
+                _id: new mongoose.Types.ObjectId(openHex),
+                _hid: `Content__${eventsCollection}.${openHex}`,
+                title: "open",
+                range: { start: new Date("2026-01-01T00:00:00.000Z") },
+            });
+            const filter = filterOf({ $and: [{
+                "range.start": { $lt: windowEnd },
+                $or: [
+                    { "range.seriesEnd": { $gt: windowStart } },
+                    { "range.seriesEnd": { $exists: false } },
+                ],
+            }] });
+
+            const found = await MongoAdapter.getInstance().findDocuments(eventsCollection, eventsSchema, { filter, sort: { "range.start": 1 } });
+
+            expect(found.map((record) => record.title)).toEqual(["open", "inside", "allDay"]);
         });
     });
 });

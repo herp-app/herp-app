@@ -9,7 +9,7 @@ import DataError from "../../../system/systemLogMessages/DataError.js";
 import TranslationResolver from "../../../resolvers/TranslationResolver.js";
 import ContentService from "../../../system/content/ContentService.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
-import { resetDefaultTenantCache } from "../plugins/tenant.js";
+import TenantResolver from "../../../resolvers/TenantResolver.js";
 
 /**
  * @file The routes of the first installation of an instance: whether it is installed, the languages
@@ -127,8 +127,8 @@ export function routeInstall(fastify: FastifyInstance) {
                 updatedAt: now,
             });
             await ContentService.getInstance().create(newTenant);
-            // A system-layer write: no content event, so drop the cached default tenant by hand.
-            resetDefaultTenantCache();
+            // A system-layer write: no content event, so drop the cached tenants by hand.
+            TenantResolver.getInstance().resetCache();
 
             try {
                 // Create admin role

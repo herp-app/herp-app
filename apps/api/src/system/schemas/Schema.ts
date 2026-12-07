@@ -19,7 +19,8 @@ import { releaseCounterDraws } from "../counters/counterDraws.js";
  * of fields in resolve mode. Its own `_hid` field identifies its records when it mints them (see
  * FieldHid's `recordIdentity`). The preparation pass hands each field the fields of its level, so a
  * field that loads a record by a value follows only a reference, the writer's reader, so it reads
- * only what the writer may read, and whether the write is to a record that is already stored. A
+ * only what the writer may read, whether the write is to a record that is already stored, and the
+ * values of the whole record, so a field at any depth reads the record's tenant. A
  * validation error of a sensitive field never carries its value.
  *
  * A `null` in the data of an update means "empty": the key is left out, for every field type. For
@@ -176,7 +177,8 @@ export default class Schema extends SchemaBase {
      * keeps its schema and values). A write for a user hands in its payload with
      * every reference as its stored hid (SchemaUtils.referencesAsStored).
      * `options.existingRecord` marks a write to a stored record (see
-     * IFieldPreparation.existingRecord).
+     * IFieldPreparation.existingRecord). Every field gets the values of the whole
+     * record as `rootValues` (see IFieldPreparation.rootValues).
      */
     async prepare(data?: IValues, dataBeforeUpdate?: IValues, options?: IPrepareOptions): Promise<PreparedFieldValues> {
         const prepared: PreparedFieldValues = new Map();
@@ -188,6 +190,9 @@ export default class Schema extends SchemaBase {
             allocateCounters: options?.allocateCounters === true,
             readRecord: options?.readRecord,
             existingRecord: options?.existingRecord === true,
+            // The first call is for the whole record, a positioned sub-schema hands the record on
+            rootValues: options?.rootValues ?? data,
+            rootValuesBefore: options?.rootValuesBefore ?? dataBeforeUpdate,
         });
         return prepared;
     }
@@ -202,7 +207,7 @@ export default class Schema extends SchemaBase {
         prepared: PreparedFieldValues,
         options: IPrepareOptions,
     ): Promise<void> {
-        const { allocateCounters, readRecord, existingRecord } = options;
+        const { allocateCounters, readRecord, existingRecord, rootValues, rootValuesBefore } = options;
         // The fields of this level, as the definitions a preparation reads (one per field, on demand).
         const definitions = new Map<string, IField | undefined>();
         const definitionOf = (name: string): IField | undefined => {
@@ -218,7 +223,7 @@ export default class Schema extends SchemaBase {
             if (typeof preparable.prepare === "function") {
                 // `path` handed along because container entries share ONE field
                 // instance — its stamped `_path` cannot name the entry, this can.
-                const result = await preparable.prepare({ values, valuesBefore, path, allocateCounters, fieldOf: definitionOf, readRecord, existingRecord });
+                const result = await preparable.prepare({ values, valuesBefore, path, allocateCounters, fieldOf: definitionOf, readRecord, existingRecord, rootValues, rootValuesBefore });
                 if (result !== undefined) {
                     prepared.set(path.join("/"), result);
                 }

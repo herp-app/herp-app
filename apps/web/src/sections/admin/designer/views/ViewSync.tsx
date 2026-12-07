@@ -1,13 +1,15 @@
-import type { IView, IValues } from 'herp-types';
+import type { IView, IValues, ViewTypeKey } from 'herp-types';
 import { useEffect, useMemo } from 'react';
 import { isEqual } from 'lodash';
 import { useChange, useDesignerSave } from '../_shared/save/DesignerSave';
 import { getHid } from '../../../../utils/helper';
+import { VIEW_TYPE_DESIGNERS, VIEW_TYPE_DESIGNER_KEYS } from './viewTypeDesigner';
 
 /**
  * @file Pushes the view designer's edited view as one `view:update` change, in the persisted wire
- * shape: every reference (entity, columns, displays, forms, menus of all view types incl. list and
- * detail) collapsed to its hid, the derived `filterSchema` dropped.
+ * shape: every reference (entity, actions and the references of the view type) collapsed to its
+ * hid, the derived `filterSchema` dropped. How a view type collapses its references is in its
+ * entry of the view type registry (viewTypeDesigner.ts).
  */
 
 /**
@@ -30,13 +32,13 @@ function normalizeLoadedView(view: IView): IValues {
             ? a
             : (a ? getHid(a as Parameters<typeof getHid>[0]) : a));
     }
-    const viewType = v.viewType as { table?: unknown; kanban?: unknown; cardList?: unknown; listDetail?: unknown } | undefined;
+    const viewType = v.viewType as Partial<Record<ViewTypeKey, unknown>> | undefined;
     if (viewType) {
-        const next: { table?: unknown; kanban?: unknown; cardList?: unknown; listDetail?: unknown } = {};
-        if (viewType.table) next.table = normalizeTable(viewType.table);
-        if (viewType.kanban) next.kanban = normalizeKanban(viewType.kanban);
-        if (viewType.cardList) next.cardList = normalizeCardList(viewType.cardList);
-        if (viewType.listDetail) next.listDetail = normalizeListDetail(viewType.listDetail);
+        // Every view type the view holds is collapsed. A key that is no view type is dropped.
+        const next: Partial<Record<ViewTypeKey, unknown>> = {};
+        for (const key of VIEW_TYPE_DESIGNER_KEYS) {
+            if (viewType[key]) next[key] = VIEW_TYPE_DESIGNERS[key].normalize(viewType[key]);
+        }
         out.viewType = next;
     }
     // `filterSchema` is DERIVED by the backend from the entity for the runtime
@@ -45,72 +47,6 @@ function normalizeLoadedView(view: IView): IValues {
     // the wire payload nor skews change-detection.
     delete (out as Record<string, unknown>).filterSchema;
     return out;
-}
-
-function normalizeTable(raw: unknown): unknown {
-    const t = raw as { columns?: unknown[]; rowActions?: unknown[] } & Record<string, unknown>;
-    const columns = Array.isArray(t.columns) ? t.columns.map((c) => {
-        const col = c as { field?: unknown } & Record<string, unknown>;
-        const field = col.field === undefined || typeof col.field === 'string'
-            ? col.field
-            : getHid(col.field as Parameters<typeof getHid>[0]);
-        return { ...col, ...(field !== undefined ? { field } : {}) };
-    }) : t.columns;
-    const rowActions = Array.isArray(t.rowActions) ? t.rowActions.map((a) => typeof a === 'string'
-        ? a
-        : (a ? getHid(a as Parameters<typeof getHid>[0]) : a)) : t.rowActions;
-    return { ...t, ...(columns !== undefined ? { columns } : {}), ...(rowActions !== undefined ? { rowActions } : {}) };
-}
-
-function normalizeKanban(raw: unknown): unknown {
-    const k = raw as Record<string, unknown>;
-    const flatten = (v: unknown) => v === undefined || typeof v === 'string'
-        ? v
-        : getHid(v as Parameters<typeof getHid>[0]);
-    const itemActions = Array.isArray(k.itemActions) ? k.itemActions.map((a) => typeof a === 'string'
-        ? a
-        : (a ? getHid(a as Parameters<typeof getHid>[0]) : a)) : k.itemActions;
-    return {
-        ...k,
-        columns: flatten(k.columns),
-        weight: flatten(k.weight),
-        cardDisplay: flatten(k.cardDisplay),
-        editForm: flatten(k.editForm),
-        ...(itemActions !== undefined ? { itemActions } : {}),
-    };
-}
-
-function normalizeCardList(raw: unknown): unknown {
-    const c = raw as Record<string, unknown>;
-    const flatten = (v: unknown) => v === undefined || typeof v === 'string'
-        ? v
-        : getHid(v as Parameters<typeof getHid>[0]);
-    const itemActions = Array.isArray(c.itemActions) ? c.itemActions.map((a) => typeof a === 'string'
-        ? a
-        : (a ? getHid(a as Parameters<typeof getHid>[0]) : a)) : c.itemActions;
-    return {
-        ...c,
-        display: flatten(c.display),
-        ...(itemActions !== undefined ? { itemActions } : {}),
-    };
-}
-
-function normalizeListDetail(raw: unknown): unknown {
-    const l = raw as Record<string, unknown>;
-    const flatten = (v: unknown) => v === undefined || typeof v === 'string'
-        ? v
-        : getHid(v);
-    const itemActions = Array.isArray(l.itemActions) ? l.itemActions.map((a) => typeof a === 'string'
-        ? a
-        : (a ? getHid(a) : a)) : l.itemActions;
-    // `detailAction` is optional: only carried when set (or explicitly cleared
-    // to ''), so a view without one keeps the clean persisted shape.
-    return {
-        ...l,
-        display: flatten(l.display),
-        ...(l.detailAction !== undefined ? { detailAction: flatten(l.detailAction) } : {}),
-        ...(itemActions !== undefined ? { itemActions } : {}),
-    };
 }
 
 /**

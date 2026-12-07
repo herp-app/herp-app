@@ -118,7 +118,7 @@ export type LabelPlacement = (typeof LABEL_PLACEMENTS)[number];
  *  to take the container's proposal. */
 export type WidgetLabelPlacement = LabelPlacement | "inherit";
 
-/** THE one system default for label placement (S4), used when neither the
+/** THE one system default for label placement, used when neither the
  *  instance, the widget type nor any container proposes a placement. Defined here
  *  and nowhere else; the web and the api import it. */
 export const DEFAULT_LABEL_PLACEMENT: LabelPlacement = "top";

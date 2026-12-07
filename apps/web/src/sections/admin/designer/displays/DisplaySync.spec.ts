@@ -149,6 +149,7 @@ describe('display placement wire builders', () => {
             displayWidget: null,
             labelPlacement: null,
             condition: { filter: '{"status":{"$eq":"open"}}' },
+            parent: null,
         });
     });
 });
@@ -172,6 +173,7 @@ describe('DisplaySync', () => {
             displayWidget: 'FieldWidget.read',
             labelPlacement: 'top',
             condition: null,
+            parent: null,
         });
     });
 

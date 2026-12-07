@@ -435,6 +435,90 @@ description: A parcel
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureDisplay {"_hid":"Display.6ae0c03417eae03775f0dbd6","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/displays/probe.display.yml
+~~~
+_hid: Display.6ae0c03417eae03775f0dbd6
+type: display
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/displays/probe.display.yml
+~~~
+type: display
+_hid: Display.6ae0c03417eae03775f0dbd6
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: A parcel
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/displays/probe.display.yml
+~~~
+type: display
+_hid: Display.6ae0c03417eae03775f0dbd6
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: A parcel
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureDisplay {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/displays/probe.display.yml
+~~~
+type: display
+_hid: Display.6ae0c03417eae03775f0dbd6
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+contextSchema:
+  customer:
+    fieldType: reference
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: A parcel
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

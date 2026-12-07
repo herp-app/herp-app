@@ -5,6 +5,12 @@ import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import ToggleableDate from '../../../dates/ToggleableDate';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import useFieldAffixes from '../../useFieldAffixes';
+
+/**
+ * @file Default display widget of a date field: the date with the field's prefix and suffix, which may
+ * hold context pills (useFieldAffixes resolves them).
+ */
 
 interface IFieldDateDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -23,6 +29,7 @@ interface IFieldDateDefaultDisplayWidgetConfiguration extends IValues {
  */
 function FieldDateDefault(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldDateDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
     const date = value ? new Date(value) : undefined;
     const valid = !!date && isValid(date);
 
@@ -48,8 +55,8 @@ function FieldDateDefault(props: IFieldsDisplayWidgetProps<string, IFieldString,
                         defaultMode={defaultMode}
                         format={widget?.configuration?.format}
                         variant={effectiveVariant}
-                        prefix={field?.options?.prefix}
-                        suffix={field?.options?.suffix}
+                        prefix={prefix}
+                        suffix={suffix}
                     />
                 )}
             </FieldDisplayLabel>

@@ -1,0 +1,23 @@
+
+---
+_hid: FieldWidget.6aa547faec36b50ca215ca83
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceInput
+label: Position Price
+forField: Field__document.6aa547f617f7fbce4245679f
+widgetType: FieldWidgetType.6aa547fa2da48af80835673f
+configuration:
+  appName: ordermanagement.herp.app
+  # Framed like the fields next to it, not as a card.
+  frame: fieldset
+
+---
+_hid: FieldWidget.6aa547fa5cea50fa196edf91
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceDisplay
+label: Position Price
+forField: Field__document.6aa547f617f7fbce4245679f
+widgetType: FieldWidgetType.6aa547fa428a3f4cd9a9c362
+configuration: {}

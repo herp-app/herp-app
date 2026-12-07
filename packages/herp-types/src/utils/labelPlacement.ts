@@ -2,7 +2,7 @@ import { DEFAULT_LABEL_PLACEMENT } from "../IFields.js";
 import type { LabelPlacement, WidgetLabelPlacement } from "../IFields.js";
 
 /**
- * @file The one label-placement resolver (S4): explicit widget instance setting, then the widget
+ * @file The one label-placement resolver: explicit widget instance setting, then the widget
  * type default (unless `inherit`), then the nearest container proposal (placement, slot, host),
  * then the system default `DEFAULT_LABEL_PLACEMENT`. Pure, shared by the web renderers and tests.
  */
@@ -16,7 +16,7 @@ export interface ResolveLabelPlacementArgs {
     proposal?: LabelPlacement | null;
 }
 
-/** Resolves a field's label placement (S4): explicit instance setting > widget type default
+/** Resolves a field's label placement: explicit instance setting > widget type default
  *  (unless inherit) > nearest container proposal > DEFAULT_LABEL_PLACEMENT. */
 export function resolveLabelPlacement(args: ResolveLabelPlacementArgs): LabelPlacement {
     const typeDefault = args.type && args.type !== "inherit" ? args.type : undefined;

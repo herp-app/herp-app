@@ -1,9 +1,14 @@
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
+import { expectFeatureKeyField, minimalDocumentOf } from "../../../test/configTypes/featureKeyField.js";
 import Entity from "./Entity.js";
 import type { IEntity } from "./Entity.js";
 import EntitySchema from "./EntitySchema.js";
 
+/**
+ * @file Tests of the entity schema: valid and invalid entities, and the key `feature`, which the
+ * schema knows as the protected system field right after `bundle`.
+ */
 
 describe("EntitySchema Tests", () => {
 
@@ -52,6 +57,10 @@ describe("EntitySchema Tests", () => {
         expect(() => {
             schema.build(values);
         }).toThrow();
+    });
+
+    it("holds the key feature as the protected system field right after bundle", () => {
+        expectFeatureKeyField(new EntitySchema(), minimalDocumentOf("entity"));
     });
 
 });

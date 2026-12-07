@@ -1,0 +1,18 @@
+_hid: Field__enumeration.6a9fed6034a0da47a8f8093d
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxScheme
+label: Tax Scheme
+description: >-
+  Who is taxed how: domestic, EU business with VAT id (reverse charge), EU
+  consumer, third country (export). The tax rate matrix keys its rows by it; on
+  a customer the tax scheme workflow derives it from the billing address
+  country, the customer type and the VAT id (one rule, the ordermanagement node
+  deriveTaxScheme), so a value typed here is replaced on the next save.
+items:
+  domestic: Domestic
+  euB2b: EU business (reverse charge)
+  euB2c: EU consumer
+  thirdCountry: Third country (export)
+defaultValue: domestic

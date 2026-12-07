@@ -2,10 +2,12 @@ import type { DisplayLabelMode, FieldDisplayVariant, IFieldNumber, IFieldsDispla
 import { Text } from 'herp-ui';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Default display widget of a number field: the value with the field's prefix and
  * suffix, in the herp-ui text style of the configured variant.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 interface IFieldNumberDefaultDisplayWidgetConfiguration extends IValues {
@@ -15,6 +17,7 @@ interface IFieldNumberDefaultDisplayWidgetConfiguration extends IValues {
 
 function FieldNumberDefault(props: IFieldsDisplayWidgetProps<string, IFieldNumber, IFieldWidget<IFieldNumberDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
+    const { prefix, suffix } = useFieldAffixes(field);
 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const effectiveVariant = variant === 'default' ? 'body1' : variant;
@@ -30,9 +33,9 @@ function FieldNumberDefault(props: IFieldsDisplayWidgetProps<string, IFieldNumbe
                 inlineVariant={effectiveVariant}
             >
                 <Text variant={effectiveVariant} component="span">
-                    {field?.options?.prefix && field.options.prefix}
+                    {prefix}
                     {value !== undefined && value !== null ? String(value) : ''}
-                    {field?.options?.suffix && field.options.suffix}
+                    {suffix}
                 </Text>
             </FieldDisplayLabel>
         </div>

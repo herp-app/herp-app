@@ -1,0 +1,67 @@
+_hid: View.617a9af4efb925e355ae9fc9
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orders
+label: Orders List
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__dateOnly.617916fb9dd3f7a3cb4bc6a0
+      - sortable: true
+        field: Field__enumeration.617a99f0144cdae27909fd30
+        widget: FieldWidget.6af5dd74e9436ab4c760a5f3
+      - sortable: true
+        field: Field__reference.6179183ebe691aa4d77f2a82
+      - sortable: true
+        field: Field__date.6075958f7f15687dd627c75e
+      - sortable: true
+        field: Field__reference.607599f7fab2fd835017bd59
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+    rowActions:
+      - Menu.6a9fdd9ec5c9c0b2c73e3dee
+      - Menu.617a9b8b7bc5e0e3e6b7c6f6
+      - Menu.61a4b3fcda68905e4e5a8eef
+entity: Entity.617a9a5e05d465e2d7df2a38
+actions:
+  - Menu.617a9b7eb83942e3cd3fb171
+---
+_hid: Menu.617a9b7eb83942e3cd3fb171
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: add_order
+label: Add
+icon: add
+parent: Menu.617a9b9a150a19e400f16757
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c107017019a454cd528017
+  link: Form.617a9bdcccd776e45134143e
+---
+_hid: Menu.617a9b8b7bc5e0e3e6b7c6f6
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: edit_order
+label: Edit
+icon: edit
+parent: Menu.617a9b9a150a19e400f16757
+hiddenInLeftSidebar: true
+tabLabel: >-
+  {{context(formValues:/orderNumber;defaultValue:Could not resolve
+  formValues:/orderNumber )}}
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.69c107017019a454cd528048
+  edit: Form.617a9bdcccd776e45134143e
+---
+_hid: Menu.61a4b3fcda68905e4e5a8eef
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: delete_order
+label: Delete
+icon: delete
+parent: Menu.617a9b9a150a19e400f16757
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.69c107017019a454cd528079
+  delete: Entity.617a9a5e05d465e2d7df2a38

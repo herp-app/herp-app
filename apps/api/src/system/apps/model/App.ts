@@ -1,5 +1,5 @@
 
-import type { IApp as IAppBase, IAppNodeEndpoint as IAppNodeEndpointBase, IAppTask, Hid } from "herp-types";
+import type { IApp as IAppBase, IAppNodeEndpoint as IAppNodeEndpointBase, IAppPaletteEntryEndpoint, IAppTask, Hid } from "herp-types";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import BaseCollection from "../../fields/BaseCollection.js";
@@ -22,7 +22,7 @@ export interface IAppNodeEndpoint extends Omit<IAppNodeEndpointBase, "configurat
 
 export interface IApp extends OverrideKeys<IAppBase, {
     bundle: string | Hid<"Bundle">;
-    endpoints: Array<{ task?: IAppTask; node?: IAppNodeEndpoint }> | undefined;
+    endpoints: Array<{ task?: IAppTask; node?: IAppNodeEndpoint; paletteEntry?: IAppPaletteEntryEndpoint }> | undefined;
 }> {}
 
 
@@ -60,6 +60,8 @@ export default class App extends BaseCollection {
     public readonly containerId?: string;
     public readonly containerStatus?: string;
     public readonly endpoints: IApp["endpoints"];
+    /** The document types the app renders, as its registration packed them. */
+    public readonly blocks: IApp["blocks"];
 
 
     constructor(values: IApp, schema: AppSchema) {
@@ -80,6 +82,7 @@ export default class App extends BaseCollection {
         this.containerId = this.values.containerId;
         this.containerStatus = this.values.containerStatus;
         this.endpoints = this.values.endpoints;
+        this.blocks = this.values.blocks;
     }
 
 

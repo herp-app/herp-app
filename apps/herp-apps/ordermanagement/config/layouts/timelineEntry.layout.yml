@@ -1,0 +1,20 @@
+_hid: Layout.6af5dd74667827e66de4aee2
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+name: timelineEntry
+label: Timeline Entry
+# A record as an entry of the activity rail: one narrow column. Number and status on one line,
+# chips under it, then a few short facts with their labels on the left.
+root:
+  id: root
+  layout: stack
+  gap: xs
+  elements:
+    - slot:
+        id: head
+        layout: inline
+    - slot:
+        id: chips
+        layout: inline
+    - slot:
+        id: details

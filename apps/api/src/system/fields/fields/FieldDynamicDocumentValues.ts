@@ -22,8 +22,9 @@ import { loadPreparationRecord, type IPreparationRecord } from "../../schemas/pr
  * source is the record the sibling reference stores (its declared type, never a payload hid of
  * another type), and so is the record whose schema the source inherits. Both are read with system
  * context, not as the writer reads them, so a stored record keeps its values
- * and stays writable for a writer who may not read its source. The writer's reader, and whether the
- * write is to a stored record, go on to the runtime schema's own preparations (a serial entry).
+ * and stays writable for a writer who may not read its source. The writer's reader, whether the
+ * write is to a stored record, and the values of the whole record go on to the runtime schema's own
+ * preparations (a serial entry, a dateRange entry that needs the record's tenant).
  */
 
 export interface IFieldDynamicDocumentValues extends OverrideKeys<IFieldDynamicDocumentValuesBase, {
@@ -121,9 +122,9 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
      * of another type names. It is read with system context (see the class note):
      * the writer's reader (`readRecord`) only goes on to the runtime schema's own
      * preparations, e.g. a serial entry's record path, together with
-     * `existingRecord` (see IFieldPreparation).
+     * `existingRecord` and the values of the whole record (see IFieldPreparation).
      */
-    public async prepare({ values, valuesBefore, allocateCounters, fieldOf, readRecord, existingRecord }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
+    public async prepare({ values, valuesBefore, allocateCounters, fieldOf, readRecord, existingRecord, rootValues, rootValuesBefore }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
         const referenceField = this.schemaSource.referenceField;
         const sourceHid = followedReference(fieldOf?.(referenceField), values?.[referenceField] ?? valuesBefore?.[referenceField]);
         if (!sourceHid) { return undefined; }
@@ -160,7 +161,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
                 sourceHid,
                 cacheKey: `${sourceHid}:${revision}`,
                 schema: own,
-                prepared: await this._prepareRuntimeFields(own, values, valuesBefore, { readRecord, existingRecord }),
+                prepared: await this._prepareRuntimeFields(own, values, valuesBefore, { readRecord, existingRecord, rootValues, rootValuesBefore }),
             };
         }
 
@@ -194,7 +195,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             // Both revisions: the effective schema changes when either side does.
             cacheKey: `${sourceHid}:${revision}|${parentHid}:${parentRevision}`,
             schema,
-            prepared: await this._prepareRuntimeFields(schema, values, valuesBefore, { allocateCounters, readRecord, existingRecord }),
+            prepared: await this._prepareRuntimeFields(schema, values, valuesBefore, { allocateCounters, readRecord, existingRecord, rootValues, rootValuesBefore }),
         };
     }
 

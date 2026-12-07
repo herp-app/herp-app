@@ -517,6 +517,108 @@ description: Delivery notes
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensureAssetType {"_hid":"AssetType.6ae0c03d2c26c8037b49494f","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/assetTypes/probe.assetType.yml
+~~~
+_hid: AssetType.6ae0c03d2c26c8037b49494f
+type: assetType
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensureAssetType {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/assetTypes/probe.assetType.yml
+~~~
+type: assetType
+_hid: AssetType.6ae0c03d2c26c8037b49494f
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+versioning:
+  mode: lastN
+  keep: 15
+constraints:
+  maxSize: 1048576
+previewService:
+  app: App.6ae0c02db369e2a6951eec0b
+viewer:
+  internal:
+    kind: pdf
+fields:
+  approvalDate: Field__string.6ae0c025e7eab9cd4cea84ca
+allowed:
+  extensions:
+    - pdf
+description: Delivery notes
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensureAssetType {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/assetTypes/probe.assetType.yml
+~~~
+type: assetType
+_hid: AssetType.6ae0c03d2c26c8037b49494f
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+versioning:
+  mode: lastN
+  keep: 15
+constraints:
+  maxSize: 1048576
+previewService:
+  app: App.6ae0c02db369e2a6951eec0b
+viewer:
+  internal:
+    kind: pdf
+fields:
+  approvalDate: Field__string.6ae0c025e7eab9cd4cea84ca
+allowed:
+  extensions:
+    - pdf
+description: Delivery notes
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensureAssetType {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/assetTypes/probe.assetType.yml
+~~~
+type: assetType
+_hid: AssetType.6ae0c03d2c26c8037b49494f
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+versioning:
+  mode: lastN
+  keep: 15
+constraints:
+  maxSize: 1048576
+previewService:
+  app: App.6ae0c02db369e2a6951eec0b
+viewer:
+  internal:
+    kind: pdf
+fields:
+  approvalDate: Field__string.6ae0c025e7eab9cd4cea84ca
+allowed:
+  extensions:
+    - pdf
+description: Delivery notes
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

@@ -12,7 +12,8 @@ import fields from "../fields/fields/index.js";
 import FieldBoolean from '../fields/fields/FieldBoolean.js';
 import FieldDocument from '../fields/fields/FieldDocument.js';
 import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
-import { fieldTypeOf } from 'herp-types';
+import { FEATURE_KEY, fieldTypeOf } from 'herp-types';
+import { isValidWidgetEntry } from 'herp-types/utils';
 
 /**
  * @file The schema of a field widget type config (code and app-provided). It builds and checks a
@@ -20,21 +21,16 @@ import { fieldTypeOf } from 'herp-types';
  * flags, frame, label-placement default and the app source, with the
  * entry-path check of app-provided widgets. Its build passes the validation options on, for example
  * a build without defaults when a configuration is saved back.
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the widget type belongs to, and a document of the core holds no such key. A load keeps the key,
+ * and an update never changes a stored value.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
-/**
- * A bundle path inside the app's UI root: relative, forward slashes, no `..` segment. It becomes
- * the tail of `/apps/<safeName>/ui/<entry>`, so anything that could escape or restart the path is
- * refused at authoring time rather than resolved to a surprise at load time.
- */
-export function isValidWidgetEntry(entry: string): boolean {
-    if (!entry || entry.startsWith("/") || entry.includes("\\") || /^[a-z]+:/i.test(entry)) {
-        return false;
-    }
-    return entry.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
+/** The check of an app widget's bundle path; it lives in herp-types/utils, the palette entries of an app and the app SDK use it too. */
+export { isValidWidgetEntry };
 
 /**
  * A Schema that handles App
@@ -49,6 +45,7 @@ export default class FieldWidgetTypeSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));

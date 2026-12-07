@@ -8,7 +8,9 @@ import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, t
  * @file Specs of the herp-ui Dialog contract taken over from MUI: closed it renders nothing, open it is a modal dialog named and described by its title and text; Escape calls
  * `onClose` with `escapeKeyDown` unless `disableEscapeKeyDown`; the title's close button calls it with `closeButton`
  * and is absent for `closeButton={false}`, without `onClose` and for `role="alertdialog"`, which
- * renders an alert dialog. Rendered with react-dom into jsdom (no Testing Library).
+ * renders an alert dialog. `initialFocus` picks the element that gets the focus on open, and
+ * `onOpenChangeComplete` reports when opening or closing has finished. `keepMounted` keeps the closed
+ * content mounted and hidden, with its state. Rendered with react-dom into jsdom (no Testing Library).
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,5 +108,61 @@ describe("Dialog", () => {
         expect(document.querySelector("[aria-label=Close]")).toBeNull();
         await render(sample({ open: true }));
         expect(document.querySelector("[aria-label=Close]")).toBeNull();
+    });
+
+    it("moves the focus to the initialFocus element on open instead of the first tabbable one", async () => {
+        function Focused() {
+            const field = React.useRef<HTMLInputElement>(null);
+            return (
+                <Dialog open initialFocus={field}>
+                    <DialogContent>
+                        <button type="button">First</button>
+                        <input ref={field} aria-label="Search" />
+                    </DialogContent>
+                </Dialog>
+            );
+        }
+        await render(<Focused />);
+        await vi.waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Search"));
+    });
+
+    it("calls onOpenChangeComplete once opening and closing have finished", async () => {
+        const onOpenChangeComplete = vi.fn();
+        await render(<Dialog open onOpenChangeComplete={onOpenChangeComplete}><DialogContent>Text</DialogContent></Dialog>);
+        await vi.waitFor(() => expect(onOpenChangeComplete).toHaveBeenCalledWith(true));
+        await render(<Dialog open={false} onOpenChangeComplete={onOpenChangeComplete}><DialogContent>Text</DialogContent></Dialog>);
+        await vi.waitFor(() => expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false));
+    });
+
+    // A closed dialog with keepMounted keeps its content mounted and hidden: what runs inside keeps
+    // its state and goes on, and opening it again shows the same content.
+    it("keeps the content mounted and hidden after closing with keepMounted, and drops it without", async () => {
+        let mounts = 0;
+        function Counter() {
+            const [count, setCount] = React.useState(0);
+            React.useEffect(() => { mounts += 1; }, []);
+            return <button type="button" onClick={() => setCount((value) => value + 1)}>{`Count ${count}`}</button>;
+        }
+        const dialog = (open: boolean, keepMounted: boolean) => (
+            <Dialog open={open} keepMounted={keepMounted}><DialogContent><Counter /></DialogContent></Dialog>
+        );
+        const counter = () => Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.startsWith("Count"));
+
+        await render(dialog(true, true));
+        await React.act(async () => { counter()?.click(); });
+        expect(counter()?.textContent).toBe("Count 1");
+
+        await render(dialog(false, true));
+        await vi.waitFor(() => expect(counter()?.closest("[hidden]")).not.toBeNull());
+        expect(document.querySelector("[role=dialog]")?.hasAttribute("hidden")).toBe(true);
+
+        await render(dialog(true, true));
+        await vi.waitFor(() => expect(counter()?.closest("[hidden]")).toBeNull());
+        expect(counter()?.textContent).toBe("Count 1");
+        expect(mounts).toBe(1);
+
+        await render(dialog(false, true));
+        await render(dialog(false, false));
+        await vi.waitFor(() => expect(counter()).toBeUndefined());
     });
 });

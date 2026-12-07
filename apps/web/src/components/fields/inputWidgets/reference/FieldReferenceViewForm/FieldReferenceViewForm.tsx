@@ -7,11 +7,10 @@ import ReferenceSelectionModal from './ReferenceSelectionModal';
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import FieldReferenceDefault from '../FieldReferenceDefault';
 import styles from './FieldReferenceViewForm.module.css';
-import { getHid, getLabel } from '../../../../../utils/helper';
+import { getHid } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 import useContentById, { isNotFoundError } from '../../../../../utils/useContentById';
-import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 import { describeUnresolved } from '../../../../../app/dataContext/unresolvedContext';
@@ -19,15 +18,18 @@ import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '
 import { isFieldInputDisabled } from '../../../FieldUtils';
 import { useRecordDock } from '../../../../../app/modal/RecordWindow';
 import { useInCentredModal } from '../../../../../app/modal/centredModalContext';
+import { derivePopulatePaths } from '../../../../../utils/referenceTemplate';
+import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/useReferenceLabel';
 
 /**
  * @file Reference input widget with a list window: the search field every reference uses
  * (FieldReferenceDefault — type to search, pick a suggestion), with icon buttons at its end that open
- * the window on the full list, on editing the chosen record or on creating a new one (designer,
- * 2026-11-25, proposal C; before, a box with up to three outlined buttons below). A configured display
- * of the chosen record shows below the field. On a page in a tab the window docks as a column beside
- * the page (designer 2026-12-04), and the field says so below itself while it is open. A pick, from
- * the suggestions or the window, fills the configured sibling fields (`fillFields`).
+ * the window on the full list, on editing the chosen record or on creating a new one. A configured
+ * display of the chosen record shows below the field. A pick, from the suggestions or the window,
+ * fills the configured sibling fields (`fillFields`). On a page in a tab the window docks as a column
+ * beside the page, and the field says so below itself while it is open. The search field resolves the
+ * prefix and suffix (context pills) and names the record by the label override (`template`), else by
+ * its own label.
  */
 
 export interface ReferenceOption {
@@ -40,7 +42,8 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
     selectView?: string;
     createForm?: string;
     editForm?: string;
-    labelField?: string;
+    /** Label override with pills of the referenced record; empty shows the record's own label. */
+    template?: string;
     hideLabel?: boolean;
     /** `target=source` pairs (line/comma separated): sibling fields filled
      *  from the selected item, e.g. `product=product` on a variant picker. */
@@ -91,27 +94,18 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         () => withoutFallbackConditions(resolvedReferenceFilter, fallbackPaths),
         [resolvedReferenceFilter, fallbackPaths],
     );
-    const [populate, setPopulate] = React.useState<string[]>([]);
-    const {data: loadedOption, refetch: reloadOption, isLoading, error: loadError} = useContentById(value ? value : undefined, {populate});
+    // The label override names the picked record; the reference chains its pills walk are populated.
+    const labelTemplate = widgetLabelTemplate(widget);
+    const labelOf = useReferenceLabeller(labelTemplate);
+    const populate = useMemo(() => derivePopulatePaths(labelTemplate), [labelTemplate]);
+    const {data: loadedOption, refetch: reloadOption, isLoading, error: loadError} = useContentById(value ? value : undefined, populate.length > 0 ? {populate} : undefined);
     // The stored reference points to a record that no longer exists (404).
     const referenceMissing = isNotFoundError(loadError);
     const fieldValue: ReferenceOption | null = useMemo(() => loadedOption ? {
-        name: getLabel(loadedOption, widget.configuration.labelField), 
+        name: labelOf(loadedOption),
         value: getHid(loadedOption), 
         values: loadedOption
-    } : null, [loadedOption, widget.configuration.labelField]);
-
-    // try auto populate based on strings from labelField
-    if (widget?.configuration?.labelField){
-        for (const label of widget?.configuration?.labelField.split(",")) {
-            if (!has(loadedOption, label)) {
-                const populateToAdd = label.split(".").slice(0, -1).join(".").trim();
-                if (populateToAdd && !populate.includes(populateToAdd)) {
-                    setPopulate(populate => ([...populate, populateToAdd]));
-                }
-            }
-        }
-    }
+    } : null, [loadedOption, labelOf]);
 
     // When value changes reload
     useEffect(() => {

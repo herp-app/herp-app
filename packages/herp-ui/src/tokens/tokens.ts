@@ -7,17 +7,16 @@
  * everywhere, a theme under `[data-theme="<name>"]` (light also on `:root`), a density under
  * `[data-density="<name>"]`; desktop runs without a density attribute (the compact defaults).
  *
- * Values are today's interface as recorded in the hERP Design System, plus the new tokens its
- * improvements need (`primaryText`, `focusRing`, the six text styles). Which improvements are
- * accepted is the designer's call; change values here, then run `pnpm --filter herp-ui tokens`.
+ * Values are today's interface, plus the new tokens its improvements need (`primaryText`,
+ * `focusRing`, the six text styles). Change values here, then run `pnpm --filter herp-ui tokens`.
  *
- * Accepted improvements (designer, 2026-11-06): 1 `primaryText` for blue text and thin lines,
- * 2 variant B: the light app bar stays light with dark text (`onBar`), the dark one stays dark,
- * 3 `tableHeadRule` follows the theme (text-muted), 6 the six text styles, 12 control borders at 3:1.
- * Corner rule A (2026-11-06): `radius.pill` for choosing, `radius.sm` for acting and content.
+ * The improvements: `primaryText` for blue text and thin lines. The light app bar stays light with
+ * dark text (`onBar`), the dark one stays dark. `tableHeadRule` follows the theme (text-muted).
+ * The six text styles. Control borders at 3:1.
+ * Corner rule A: `radius.pill` for choosing, `radius.sm` for acting and content.
  *
- * Aligned with the screens (designer, 2026-11-06): the dark theme's paper, text, muted text, divider,
- * primary text and focus ring, control border and warning, `controlHeight` 36px, `menuWidth` 264px.
+ * Aligned with today's screens: the dark theme's paper, text, muted text, divider, primary text
+ * and focus ring, control border and warning, `controlHeight` 36px, `menuWidth` 264px.
  */
 
 /** A nested group of token values; leaves are CSS values. */
@@ -87,7 +86,7 @@ export const herpTokens = {
              * and the hairline between key-facts cells. */
             row: "32px",
             /** Widest the label column of a left label row grows (2/5 of the row below that), so on a
-             * wide card the value stays close to its label (designer, 2026-11-19). */
+             * wide card the value stays close to its label. */
             labelColumnMax: "240px",
             factMinWidth: "120px",
             railCollapsed: "48px",
@@ -99,6 +98,9 @@ export const herpTokens = {
             flowNodeMaxWidth: "280px",
             /** The icon square of a flow node. */
             flowNodeIcon: "32px",
+            /** Width of the DateRangeField's popover and of a seconds field beside a picker. */
+            rangePanelWidth: "360px",
+            secondsFieldWidth: "88px",
             /** Dialog widths (`maxWidth` xs … xl, MUI's breakpoints) and the gap a dialog keeps to the window edge. */
             dialogXs: "444px",
             dialogSm: "600px",
@@ -140,8 +142,11 @@ export const herpTokens = {
                 surface: "#ffffff",
                 surfacePaper: "#f6f9fb",
                 /** Floating surfaces (menus, popovers, pickers, dialogs): above the page; in the dark
-                 * theme a step lighter than `surface`, where a shadow alone does not show (designer, 2026-11-19). */
+                 * theme a step lighter than `surface`, where a shadow alone does not show. */
                 surfaceRaised: "#ffffff",
+                /** A band across any surface (the group headings of a result list): translucent, so it
+                 * shows on surface, paper and raised alike; a step darker in both themes. */
+                surfaceBand: "rgba(0, 0, 0, 0.06)",
                 bar: "#b0bec5",
                 onBar: "rgba(0, 0, 0, 0.87)",
                 text: "rgba(0, 0, 0, 0.87)",
@@ -218,6 +223,7 @@ export const herpTokens = {
                 surface: "#1c1b22",
                 surfacePaper: "#24232b",
                 surfaceRaised: "#2e2d36",
+                surfaceBand: "rgba(0, 0, 0, 0.2)",
                 bar: "#263238",
                 onBar: "#ffffff",
                 text: "rgba(255, 255, 255, 0.9)",

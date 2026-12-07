@@ -14,6 +14,11 @@ import { eur, type ResolveResult } from "./types.js";
  * the context hash nor the frozen tax or chosen rules, and rule filters keep their contract.
  */
 
+/**
+ * @file Specs of the context loader: which records it reads for a position and which price levels
+ * it builds from them, the article's calculated price included.
+ */
+
 const CUSTOMER = "Content__masterdata__customers.c1";
 const OTHER_CUSTOMER = "Content__masterdata__customers.c2";
 const PRODUCT = "Content__masterdata__product.p1";
@@ -69,7 +74,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 const lists: Record<string, Array<IValues>> = {
-    "masterdata/customerArticleInfo": [
+    "ordermanagement/customerArticleInfo": [
         { _hid: "cai-other", product: PRODUCT, customer: OTHER_CUSTOMER, priceTable: { tiers: [{ qty: 1, price: eur(0.5) }] } },
         { _hid: "cai-product", product: PRODUCT, customer: CUSTOMER, priceTable: { tiers: [{ qty: 1, price: eur(2.0) }] } },
         { _hid: "cai-default", product: PRODUCT, endText: "default record, no customer" },
@@ -78,7 +83,7 @@ const lists: Record<string, Array<IValues>> = {
         { _hid: "rule-daimler", label: "Daimler +10 %", operation: "percent", value: 10, priority: 10, active: true,
             filter: JSON.stringify({ _hid: "", fields: { "order.customer.name": { $eq: "Daimler" } } }) },
     ],
-    "masterdata/taxRate": [
+    "ordermanagement/taxRate": [
         // No class: applies to every article, the way an EU business is tax-free whatever it buys.
         { _hid: "rate-eu", taxScheme: "euB2b", validFrom: "2021-01-01", rate: 0, taxKey: "EU0" },
         { _hid: "rate-dom", taxClass: TAX_CLASS, taxScheme: "domestic", validFrom: "2021-01-01", rate: 0.19, taxKey: "19%" },
@@ -93,6 +98,8 @@ interface FakeClientOptions {
     populateLevel?: number;
     /** Lists replacing the shared ones of the same `bundle/entity`. */
     lists?: Record<string, Array<IValues>>;
+    /** Entities (`bundle/entity`) the instance does not have: the core fails their listing with a 500. */
+    missing?: Array<string>;
 }
 
 interface FakeClient extends PricingClient {
@@ -186,6 +193,7 @@ function fakeClient(options: FakeClientOptions = {}): FakeClient {
         },
         async listRaw<T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString): Promise<IListResponse<T>> {
             calls.push(`list ${bundle}/${entity} ${params?.filter ?? ""}`);
+            if (options.missing?.includes(`${bundle}/${entity}`)) throw new Error("Request failed with status code 500");
             const filter = params?.filter ? (JSON.parse(params.filter) as { fields: Record<string, { $eq?: unknown }> }) : { fields: {} };
             const all = { ...lists, ...options.lists };
             const data = (all[`${bundle}/${entity}`] ?? []).filter((entry) =>
@@ -245,6 +253,25 @@ describe("loadContext", () => {
         expect(context.levels.filter((level) => level.table).map((level) => level.source)).toEqual(["productTable"]);
         expect(context.warnings).toContain("article has no tax class");
         expect(resolvePrice(context).price?.unitPrice).toEqual(eur(9));
+    });
+});
+
+describe("an instance without customer article infos", () => {
+    const WITHOUT = { missing: ["ordermanagement/customerArticleInfo"] };
+
+    it("resolves from the article tables, with the same levels as an instance that has no such record", async () => {
+        const without = await loadContext(fakeClient(WITHOUT), { positionHid: POSITION }, NOW);
+        const empty = await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } }), { positionHid: POSITION }, NOW);
+
+        expect(without.levels).toEqual(empty.levels);
+        expect(without.levels.filter((level) => level.table).map((level) => level.source)).toEqual(["variantTable", "productTable"]);
+        expect(without.warnings).toEqual([]);
+        expect(resolvePrice(without).price?.source).toBe("variantTable");
+    });
+
+    it("still fails when the price rules cannot be read", async () => {
+        const client = fakeClient({ missing: ["ordermanagement/priceRule"] });
+        await expect(loadContext(client, { positionHid: POSITION }, NOW)).rejects.toThrow("status code 500");
     });
 });
 
@@ -326,7 +353,7 @@ describe("calculated price of a position", () => {
     it("offers the calculation stored at an article as a source of its own, behind the article's set tiers", async () => {
         const client = fakeClient();
         const stored = { tiers: [{ qty: 1, price: eur(2.22) }], provider: "calculator", basis: { level: "product" as const, ref: "calc-p", label: "K-2" } };
-        records[PRODUCT] = { ...records[PRODUCT], priceTable: { calculated: stored } };
+        records[PRODUCT] = { ...records[PRODUCT], priceTable: {}, calculatedPrice: stored };
         try {
             const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5 } });
             const level = context.levels.find((entry) => entry.source === "productCalculated");
@@ -342,6 +369,7 @@ describe("calculated price of a position", () => {
             expect(onlyProduct.price?.sourceRef).toBe("calc-p");
         } finally {
             records[PRODUCT] = { ...records[PRODUCT], priceTable: { tiers: [{ qty: 1, price: eur(3) }] } };
+            delete records[PRODUCT].calculatedPrice;
         }
     });
 

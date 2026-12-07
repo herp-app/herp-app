@@ -1,0 +1,12 @@
+---
+_hid: Menu.6579c14518db3c94179ab4d9
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: paymentConditions
+label: Payment Conditions
+tooltip: List all payment conditions
+icon: payments
+parent: Menu.6579b40a2f550734132fcd99
+action:
+  _hid: Field__block__fields.6579c1510c6b7a556e8f7949
+  link: View.6579c15dda2c1fe3ac00d23b

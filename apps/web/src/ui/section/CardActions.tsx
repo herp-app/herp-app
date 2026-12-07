@@ -5,7 +5,7 @@ import { SectionPortalProvider } from "./SectionPortalContext";
 /**
  * @file The header of a layout card as the place for the action buttons of a view embedded in it: a
  * dashboard card "Interesting inquiries" shows the view's "Inquiries board" button beside its title
- * instead of a row above the list (designer, 2026-11-20). Outside a card an embedded view keeps its
+ * instead of a row above the list. Outside a card an embedded view keeps its
  * own row (`ScopedSectionActions`). A view nested inside the embedded view does not reach the card.
  */
 

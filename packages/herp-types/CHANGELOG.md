@@ -1,5 +1,33 @@
 # herp-types
 
+## 0.3.0
+
+### Minor Changes
+
+- 9c4d422: 🧩 An app update keeps what you added to a delivered form, display, dashboard, view or enumeration. Placements, header actions, table columns, row actions and enum items are merged now. Before, an update replaced them and your additions were gone. A serial field keeps your number format after the first install.
+  🧩 An app can add to objects of another app, for example a price field on the product of masterdata. The install review marks such objects with "adds entries" and names the fields or lists. The install is refused with a clear message when the other app is not installed.
+  🧩 An app delivers into its own bundle as owner. Its own bundle is the bundle of its manifest and every bundle whose bundle config it ships. A config object with the `bundle` of another app is a dock. A dock carries only `_hid`, `type`, `bundle`, `name` and what it adds: `fields` for an entity, the list keys for a form, display, dashboard or view (`layouts`, `actions`, `actionLayout`, `viewType`), `items` for an enumeration field. It may only place objects the app delivers in its own bundle, and it never creates or changes the target itself.
+  ⚠️ A delivery only adds to these lists. An entry you stop delivering stays on the instance. Ship a `removeConfigurationListEntry` operation in a migration to take it out: `{ configType, name, bundle, list, entry }`, where `entry` is the hid the entry places or the item key.
+  ⚠️ A new object in a bundle that is not the app's own is refused. Before, an app could create objects in any bundle.
+  🧩 Every placement of a form, display or dashboard has a stable id now (`_hid`, `Item.<24 hex>`). You do not see it in the designers. It makes sure an app update and your own changes never mix up two placements, also two texts in the same slot.
+  🧩 The slot mappings of `layouts` carry `_hid`. The API gives one to a placement saved without it and pairs an update with the stored placement by this id, not by its position. Ship the ids in your app ymls so a placement stays the same one on every instance. A client that updates a form without the ids no longer inherits omitted keys from the placement at the same position. Two placements of one layout with the same id are refused at install.
+  🔑 An app can give every user access to the content it brings. The install review lists these permissions under "Every user gets these permissions", and the first install adds them to the default user role. An update never adds any. A switch in the review step installs without the grant (`POST /api/apps/install/:id` with `{ "userRolePermissions": false }`).
+  🔑 The default user role has the same hid on every new instance (`Content__system__roles.6aff0cae5f1f00501e68f360`). Nobody can delete it. On an older instance it is the system role titled "User".
+  🔑 New manifest key `userRolePermissions`: a list of permissions like `permissions`. Only `allow` entries on the app's own content are accepted, `Content__<own bundle>` or one of its entities.
+  ⚠️ The first start after this update writes the new placement ids into every form, display and dashboard yml of the instance. The content stays the same, but a rewritten yml loses its comments and its key order. Commit the configuration afterwards, so the ids stay the same on the next start.
+- e1e7186: 🔗 A filter on a backwards reference list can ask "has a referencing record" or "has none" (`$exists`). Before, such a filter never matched. Filter forms offer it next to "is one of".
+  🗑️ Deleted records no longer show up in a backwards reference list, and filters and counts no longer see them.
+  ↕️ A backwards reference field can sort its records with `reference.sort`, for example `sequence: 1`. Equal values are ordered by id.
+  🐛 A filter on a backwards reference list inside "or" / "and" no longer breaks the query, and the count of such a list matches its entries. Paging with such a filter only cuts the page after the lookup, so no match is lost.
+  🧩 herp-types has `filterOperatorKeysForField` and `isBackwardsReferenceList` for the operators a filter offers on a concrete field.
+- f38cdaf: 🔗 New input widget "Bindings" for `keyValue` fields. Each entry binds a field inside a sibling list of blocks or documents, or inside a single block, to a value from the pill picker. An app or a workflow node resolves these values later.
+  🧩 herp-types has the bindings contracts (`IBindings`) and the key helpers `bindingKeyOf`, `parseBindingKey` and `bindingEntriesOf`.
+  🧩 herp-types has `rankBetween(before, after)` for fractional ranks. A move or an insert writes one record instead of renumbering the list. It returns `undefined` when no number fits between the two, then the caller renumbers.
+- 203d5b2: 🔁 Workflow loops can sit inside loops, up to three levels, for example "for each position, for each step". An inner loop reads the item and index of every loop around it. All loops of a job share one budget of passes and node runs, and cancel and timeout are checked between passes on every level.
+  ⚠️ Saving a workflow refuses nodes that can only finish by waiting (user tasks, delays) inside a loop, because a loop body never waits and they would always fail. It also refuses loops nested deeper than three levels.
+  🧭 The job trace shows each run inside a loop with its full path: every loop around it with its pass number.
+  🧩 An app node inside a loop gets an idempotency key per pass, with one `:<container>[<pass>]` part per loop level. A single loop level keeps the key it had before (`<job>:<node>:<container>[<pass>]`). herp-types has `WORKFLOW_MAX_CONTAINER_DEPTH`, `IWorkflowIterationStep` and `formatWorkflowIterationPath`.
+
 ## 0.2.0
 
 ### Minor Changes

@@ -55,7 +55,8 @@ export type WorkflowTaskSubmit = {
     blocked: boolean;
 };
 
-function errorMessage(error: unknown): string {
+/** The readable message of a failed task request (the server's `error`/`message`). */
+export function workflowTaskErrorMessage(error: unknown): string {
     if (Axios.isAxiosError<{ error?: string; message?: string } | undefined>(error)) {
         const data = error.response?.data;
         return data?.error ?? data?.message ?? error.message;
@@ -128,7 +129,7 @@ export default function useWorkflowTaskSubmit(options: WorkflowTaskSubmitOptions
         } catch (submitError) {
             const networkFailure = Axios.isAxiosError(submitError) && !submitError.response;
             if (!networkFailure || !(await landedAnyway(taskHid))) {
-                setError(errorMessage(submitError));
+                setError(workflowTaskErrorMessage(submitError));
                 return false;
             }
         }

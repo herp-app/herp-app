@@ -1,0 +1,20 @@
+---
+_hid: Field__multiple.6afc211f7c290004cdcc554d
+type: field
+fieldType: multiple
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskInputFields
+label: Input Fields
+optional: true
+defaultInputWidget: FieldWidget.6afc1fe3513158ee5748de60
+items: Field__string.6afc2120ab17a3c565b8dd24
+description: The fields of the target entity the LLM may set on the new record. Each becomes an optional tool parameter; a call sets at least one, and any other field is refused. The system fields (created by, created at, updated by, updated at, deleted) are set by herp itself and are left out when picked.
+
+---
+_hid: Field__string.6afc2120ab17a3c565b8dd24
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskInputField
+label: Field
+options: {}

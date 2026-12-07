@@ -1,0 +1,8 @@
+_hid: Bundle.6179165c20b32aa362bfba11
+type: bundle
+name: ordermanagement
+label: Ordermanagement
+icon: list
+requires:
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    label: Masterdata

@@ -1,0 +1,13 @@
+_hid: Field__measure.61794c426f3b73b862d8a553
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+name: qty
+label: Quantity
+defaultValue:
+  amount: 1
+  unit: piece
+options:
+  dimension: count
+  units:
+    - piece

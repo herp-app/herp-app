@@ -1,11 +1,12 @@
 import Joi from "joi";
+import { FEATURE_HID_PREFIX, hidPattern } from "herp-types";
 import { isCloudAppPrefix } from "herp-types/cloud";
 
 /**
  * @file The gate an app's installation answer passes, from its endpoint or read out of its image:
  * manifest, icon and note images (identity and illustration) next to what the consent covers —
- * configuration, permissions, what the default user role gets, migrations, release notes, the
- * sidecars and volumes, and the ask to act as the user.
+ * configuration, permissions, what the default user role gets, migrations (each may name the
+ * Feature hid it belongs to), release notes, the sidecars and volumes, and the ask to act as the user.
  */
 
 /** One permission entry, of the app's own role or of what it gives the default user role. */
@@ -81,6 +82,9 @@ export const AppInstallSchema = Joi.object().keys({
             // app that ships versioned migrations at all.
             version: Joi.string().required(),
             label: Joi.string().required(),
+            // The feature this migration belongs to, as a Feature hid. Left out, it belongs to the
+            // core of its bundle. validateAppMigrations checks that the package delivers it.
+            feature: Joi.string().pattern(hidPattern(FEATURE_HID_PREFIX)).optional(),
             operations: Joi.array().items(
                 Joi.object().keys({
                     action: Joi.string().required(),

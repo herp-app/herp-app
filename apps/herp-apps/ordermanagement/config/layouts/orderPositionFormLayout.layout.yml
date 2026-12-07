@@ -1,0 +1,105 @@
+_hid: Layout.6aaa5836e168af4d68c3a242
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderPositionFormLayout
+label: Order Position Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: positionInfo
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6
+        gap: sm
+        elements:
+          - region:
+              id: region-column-1
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-article
+                    props:
+                      label: Article
+                      icon: inventory_2
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-article
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: article
+                          - slot:
+                              id: attributes
+          - region:
+              id: region-column-2
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-price
+                    props:
+                      label: Price
+                      icon: sell
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-price
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: price
+                          - slot:
+                              id: calculation
+                - fieldset:
+                    id: fieldset-notes
+                    props:
+                      label: Notes
+                      icon: notes
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-notes
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: notes
+                - fieldset:
+                    id: fieldset-record
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-record
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata

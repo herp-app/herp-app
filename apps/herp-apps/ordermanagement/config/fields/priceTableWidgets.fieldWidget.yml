@@ -1,0 +1,36 @@
+_hid: FieldWidget.6aa7ea00566bf01361c72eda
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableInput
+label: Price table
+forField: Field__document.6aa547f0f5da60ff48269719
+widgetType: FieldWidgetType.6aa7e86fe726c4ca26c50b01
+configuration: {}
+---
+_hid: FieldWidget.6aa7ea006bcae133d0d62235
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableDisplay
+label: Price table
+forField: Field__document.6aa547f0f5da60ff48269719
+widgetType: FieldWidgetType.6aa7e870d280a91b8ec00213
+configuration: {}
+---
+_hid: FieldWidget.6aa7ea01fb0c6723fc1d89ba
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceInput
+label: Calculated price
+forField: Field__document.6aa7e9ff74a940930fecef79
+widgetType: FieldWidgetType.6aa7e87039df4c8f877a4544
+configuration:
+  frame: fieldset
+---
+_hid: FieldWidget.6aa7ea014e5115047e01c969
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceDisplay
+label: Calculated price
+forField: Field__document.6aa7e9ff74a940930fecef79
+widgetType: FieldWidgetType.6aa7e87031ce349546a7f6f8
+configuration: {}

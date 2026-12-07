@@ -1,5 +1,5 @@
-import { generateText, isStepCount, jsonSchema, Output } from "ai";
-import type { ContentPart, LanguageModel, ModelMessage, OutputInterface, ToolSet } from "ai";
+import { generateText, isStepCount, jsonSchema, Output, ToolChoiceViolationError } from "ai";
+import type { ContentPart, LanguageModel, ModelMessage, OutputInterface, PrepareStepFunction, ToolSet } from "ai";
 import { Ajv } from "ajv";
 import type { JsonSchema } from "./outputSchema.js";
 
@@ -10,10 +10,12 @@ import type { JsonSchema } from "./outputSchema.js";
  * Whether the provider also enforces the format depends on thinking: an enforced format applies
  * from the first token and leaves a model no room to think, so it is only asked for when thinking
  * is off. Tools run in a loop of model turns, free of format enforcement for the same reason: it
- * would leave no room for a tool call, so with tools only the repair round is enforced. A model
- * that stops in the middle of its tool calls fails (at the step limit naming how often it called
- * each tool), and so does a text answer after tools that the provider cut off; a repair round has
- * no tools.
+ * would leave no room for a tool call, so with tools only the repair round is enforced. The last
+ * allowed turn offers no tool (tool choice "none"), so the model answers in text and no tool runs
+ * whose result would be thrown away; the tools stay declared, as a provider may refuse tool blocks
+ * in the history of a call without tools. A model that still calls tools there fails (naming how
+ * often it called each tool), and so does a text answer after tools that the provider cut off; a
+ * repair round has no tools. The abort signal also reaches a tool call in flight.
  */
 
 /** How much the model thinks before it answers (the AI SDK's levels the node offers). */
@@ -36,7 +38,7 @@ export interface IGenerateRequest {
     tools?: ToolSet;
     /** Model turns with tools, the final answer included. Default DEFAULT_MAX_STEPS. */
     maxSteps?: number;
-    /** Ends the run and starts no further tool call; one in flight runs to its end. */
+    /** Ends the run and starts no further tool call; a tool call in flight gets it aborted too. */
     abortSignal?: AbortSignal;
 }
 
@@ -139,10 +141,23 @@ function usageOf(...usages: Array<{ inputTokens?: number; outputTokens?: number 
     return { inputTokens: sum("inputTokens"), outputTokens: sum("outputTokens") };
 }
 
-/** The options of a tool loop; undefined without tools, which leaves one plain model call. */
-function toolLoop({ tools, maxSteps }: IGenerateRequest) {
+/**
+ * The options of a tool loop; undefined without tools, which leaves one plain model call. The chat's
+ * turns use them too. The last allowed turn gets tool choice "none": the model must answer in text,
+ * and the SDK runs no tool there. A model that calls one anyway ends the loop with a
+ * ToolChoiceViolationError (see isLastTurnToolCall).
+ */
+export function toolLoop({ tools, maxSteps }: Pick<IGenerateRequest, "tools" | "maxSteps">) {
     if (!tools || Object.keys(tools).length === 0) return undefined;
-    return { tools, stopWhen: isStepCount(maxSteps ?? DEFAULT_MAX_STEPS), toolCallConcurrency: 4 };
+    const limit = maxSteps ?? DEFAULT_MAX_STEPS;
+    const prepareStep: PrepareStepFunction<ToolSet> = ({ stepNumber }) =>
+        stepNumber >= limit - 1 ? { toolChoice: "none" } : undefined;
+    return { tools, stopWhen: isStepCount(limit), toolCallConcurrency: 4, prepareStep };
+}
+
+/** The error of a model that called a tool on the last turn of a loop, where none is offered. */
+export function isLastTurnToolCall(error: unknown): error is ToolChoiceViolationError {
+    return ToolChoiceViolationError.isInstance(error) && error.toolChoice.type === "none";
 }
 
 /** Tools the step-limit message names; the others are only counted. */
@@ -164,15 +179,34 @@ function toolTally(steps: ReadonlyArray<{ toolCalls: ReadonlyArray<{ toolName: s
     return rest === 0 ? named.join(", ") : `${named.join(", ")} and ${rest === 1 ? "1 more tool" : `${rest} more tools`}`;
 }
 
-/** A last step that still holds tool calls is no answer. On stop and tool-calls its tools ran and
- *  only the limit ends the loop there; any other finish reason kept them from running. */
-function assertFinished(answer: { steps: ReadonlyArray<{ toolCalls: ReadonlyArray<{ toolName: string }>; finishReason: string; rawFinishReason: string | undefined }> }, limit: number): void {
+/** A last step that still holds tool calls is no answer. On stop and tool-calls the model was still
+ *  calling tools at the limit (the last turn offers none, so they did not run there); any other
+ *  finish reason kept them from running. */
+function assertFinished(answer: { steps: ReadonlyArray<LoopStep> }, limit: number): void {
     const last = answer.steps.at(-1);
     if (!last || last.toolCalls.length === 0) return;
     if (last.finishReason === "stop" || last.finishReason === "tool-calls") {
         throw new Error(`The model did not finish within ${limit} steps: it was still calling tools (${toolTally(answer.steps)}).`);
     }
     throw new Error(`The provider ended the model's turn with finish reason "${last.rawFinishReason ?? last.finishReason}" during a tool call, so the tool did not run.`);
+}
+
+type LoopStep = { toolCalls: ReadonlyArray<{ toolName: string }>; finishReason: string; rawFinishReason: string | undefined };
+
+/**
+ * The loop's call, with a tool call on its last turn failing like any other unfinished loop: the
+ * turns before it are collected as they end, and the calls of the last one come from the error.
+ */
+async function loopCall<T extends { steps: ReadonlyArray<LoopStep> }>(call: (onStepEnd: (step: LoopStep) => void) => Promise<T>, limit: number): Promise<T> {
+    const done: LoopStep[] = [];
+    try {
+        return await call((step) => { done.push(step); });
+    } catch (error) {
+        if (!isLastTurnToolCall(error)) throw error;
+        const toolCalls = error.content.flatMap((part) => (part.type === "tool-call" ? [{ toolName: part.toolName }] : []));
+        assertFinished({ steps: [...done, { toolCalls, finishReason: error.finishReason, rawFinishReason: undefined }] }, limit);
+        throw error;
+    }
 }
 
 /** What the loop's tools returned, as text for the repair message. */
@@ -202,7 +236,9 @@ export async function generateStructured(request: IGenerateRequest): Promise<IGe
     const limit = request.maxSteps ?? DEFAULT_MAX_STEPS;
     if (!schema) {
         const instructions = loop ? joined(request.instructions, USE_TOOLS) : request.instructions;
-        const answer = await generateText({ model, instructions, prompt, ...loop, ...settings });
+        const answer = loop
+            ? await loopCall((onStepEnd) => generateText({ model, instructions, prompt, ...loop, ...settings, onStepEnd }), limit)
+            : await generateText({ model, instructions, prompt, ...settings });
         if (loop) {
             assertFinished(answer, limit);
             // Without a schema nothing else notices a cut-off text. "other" passes: some servers
@@ -224,14 +260,9 @@ export async function generateStructured(request: IGenerateRequest): Promise<IGe
 
     // An enforced format applies from the first token of every step and would leave no room for a
     // tool call, so a loop's first pass stays free; its repair round is the enforced call.
-    const first = await generateText({
-        model,
-        prompt,
-        instructions: loop ? loopInstructions : instructions,
-        output: loop ? undefined : output,
-        ...loop,
-        ...settings,
-    });
+    const first = loop
+        ? await loopCall((onStepEnd) => generateText({ model, prompt, instructions: loopInstructions, ...loop, ...settings, onStepEnd }), limit)
+        : await generateText({ model, prompt, instructions, output, ...settings });
     if (loop) assertFinished(first, limit);
     const firstText = answerText(first, enforced && !loop);
     const firstCheck = checkAnswer(firstText, validate);

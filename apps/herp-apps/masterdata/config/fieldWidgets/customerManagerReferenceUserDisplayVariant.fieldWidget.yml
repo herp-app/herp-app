@@ -1,0 +1,9 @@
+_hid: FieldWidget.6a324a1f5fe08a435dc54ab9
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customerManagerReferenceUserDisplayVariant
+label: Reference User Display
+widgetType: FieldWidgetType.627a2496d4c92b2920742dec
+configuration:
+  _hid: .6a324a1f5fe08a435dc54abb
+  displayLabel: aboveHide

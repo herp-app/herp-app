@@ -76,7 +76,7 @@
         "herp.orphans.excludedTypes": {
           "type": "array",
           "items": { "type": "string" },
-          "default": ["bundle", "persona", "microservice", "menu", "entity", "translation", "untranslated", "migration"],
+          "default": ["bundle", "feature", "persona", "microservice", "menu", "entity", "translation", "untranslated", "migration"],
           "description": "Config types treated as entry-points / roots and skipped by the orphan finder."
         }
       }

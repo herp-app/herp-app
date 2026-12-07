@@ -12,11 +12,13 @@ import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
 import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
 import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
+import SystemConfigurationService from "../system/configurations/SystemConfigurationService.js";
 
 /**
  * @file Specs of ViewResolver: reading, creating and updating views with their permissions. A view
  * read also caches the dynamic filter entries of its entity, and that cache is keyed by the bundle
- * name, never by the bundle hid the view config carries.
+ * name, never by the bundle hid the view config carries. A table view gets the display widgets of
+ * its columns populated.
  */
 
 describe("Test ViewResolver", () => {
@@ -127,6 +129,45 @@ describe("Test ViewResolver", () => {
             const user = test.createUser(ContentGenerator.users.user());
             const fetchedView = await ViewResolver.getInstance().getViewById("View.5e464570b8bb5fe826741c97", user);
             expect(fetchedView).toBeUndefined;
+        });
+
+
+        describe("display widget of a table column", () => {
+            // Sets the widget of the first column on the loaded view and removes it after the test.
+            const withColumnWidget = async (widgetHid: string, run: () => Promise<void>) => {
+                const columns = ViewService.getInstance().getViewById(view._hid.toString()).values.viewType.table.columns;
+                columns[0].widget = widgetHid as (typeof columns)[0]["widget"];
+                try {
+                    await run();
+                } finally {
+                    delete columns[0].widget;
+                }
+            };
+
+            // The populate of the view already resolves a widget that exists. This test checks the answer as a whole.
+            it("returns the widget of a column populated", async () => {
+                const admin = test.createUser(ContentGenerator.users.user());
+                const widgetHid = String(SystemConfigurationService.getInstance().getConfigurationsByType("fieldWidget")[0].configuration._hid);
+
+                await withColumnWidget(widgetHid, async () => {
+                    const fetchedView = await ViewResolver.getInstance().getViewById(view._hid.toString(), admin);
+                    const widget = fetchedView.viewType.table.columns[0].widget as unknown as { _hid: string };
+                    expect(typeof widget).toBe("object");
+                    expect(String(widget._hid)).toBe(widgetHid);
+                });
+            });
+
+            // This test protects the extra populate step of the table (populateViewType in _populate).
+            it("drops a widget that does not exist", async () => {
+                const admin = test.createUser(ContentGenerator.users.user());
+
+                await withColumnWidget("FieldWidget.5e464570b8bb5fe826741c97", async () => {
+                    const fetchedView = await ViewResolver.getInstance().getViewById(view._hid.toString(), admin);
+                    expect(fetchedView.viewType.table.columns[0].widget).toBeUndefined();
+                    // The other values of the column stay.
+                    expect(fetchedView.viewType.table.columns[0].field).toBeDefined();
+                });
+            });
         });
     });
 

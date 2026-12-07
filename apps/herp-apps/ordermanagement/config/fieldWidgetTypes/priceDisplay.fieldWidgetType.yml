@@ -1,11 +1,11 @@
 # App-provided widget type: the web app loads the component from this app's bundle (see
-# packages/herp-widget). The fieldWidget instances that use it live in the his configuration.
+# packages/herp-widget).
 _hid: FieldWidgetType.6aa547fa428a3f4cd9a9c362
 type: fieldWidgetType
 bundle: Bundle.6179165c20b32aa362bfba11
 name: priceDisplay
 label: Position price
-description: "Shows the frozen price of an order position: unit price, source, applied rules and tax."
+description: "Shows the frozen price of a position: unit price, source, applied rules and tax."
 widgetType: display
 forFieldsOf: Field__document
 source:

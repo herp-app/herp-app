@@ -3,7 +3,8 @@ import { herpSharedInputs, herpSharedPrebundle, rewriteHerpSharedUrl, sharedEntr
 
 /**
  * @file Specs of the herpShared Vite plugin: dev url rewrite, import map and rollup inputs, dev
- * pre-bundling, and the generated shared entries.
+ * pre-bundling, and the generated shared entries. herp-ui and herp-times are checked by name,
+ * because both are workspace source the dev server must not pre-bundle.
  */
 
 describe("herpShared vite plugin", () => {
@@ -12,6 +13,7 @@ describe("herpShared vite plugin", () => {
         expect(rewriteHerpSharedUrl("/herp-shared/mui-material.js?v=1")).toBe("/@id/__x00__herp-shared:mui-material?v=1");
         expect(rewriteHerpSharedUrl("/herp-shared/herp-widget.js")).toBe("/src/shared/herp-widget.ts");
         expect(rewriteHerpSharedUrl("/herp-shared/herp-ui.js")).toBe("/@id/__x00__herp-shared:herp-ui");
+        expect(rewriteHerpSharedUrl("/herp-shared/herp-times.js")).toBe("/@id/__x00__herp-shared:herp-times");
     });
 
     it("leaves every other url alone, including unknown shared names", () => {
@@ -33,13 +35,16 @@ describe("herpShared vite plugin", () => {
         expect(inputs["herp-shared/react"]).toBe("virtual:herp-shared:react");
         expect(map["herp-ui"]).toBe("/herp-shared/herp-ui.js");
         expect(inputs["herp-shared/herp-ui"]).toBe("virtual:herp-shared:herp-ui");
+        expect(map["herp-times"]).toBe("/herp-shared/herp-times.js");
+        expect(inputs["herp-shared/herp-times"]).toBe("virtual:herp-shared:herp-times");
     });
 
-    it("pre-bundles the shared deps but neither the runtime nor herp-ui, which Vite serves as source", () => {
+    it("pre-bundles the shared deps but neither the runtime nor herp-ui and herp-times, which Vite serves as source", () => {
         const prebundled = herpSharedPrebundle();
         expect(prebundled).toEqual(expect.arrayContaining(["react", "react-dom", "@mui/material", "@tanstack/react-query"]));
         expect(prebundled).not.toContain("herp-widget");
         expect(prebundled).not.toContain("herp-ui");
+        expect(prebundled).not.toContain("herp-times");
         for (const module of HERP_SHARED_MODULES) {
             if (module.prebundle === false) {
                 expect(prebundled).not.toContain(module.specifier);
@@ -52,10 +57,12 @@ describe("herpShared vite plugin", () => {
         const react = HERP_SHARED_MODULES.find((module) => module.specifier === "react");
         const styled = HERP_SHARED_MODULES.find((module) => module.specifier === "@emotion/styled");
         const herpUi = HERP_SHARED_MODULES.find((module) => module.specifier === "herp-ui");
-        if (!mui || !react || !styled || !herpUi) throw new Error("shared list changed");
+        const herpTimes = HERP_SHARED_MODULES.find((module) => module.specifier === "herp-times");
+        if (!mui || !react || !styled || !herpUi || !herpTimes) throw new Error("shared list changed");
 
         expect(await sharedEntrySource(mui)).toBe('export * from "@mui/material";\n');
         expect(await sharedEntrySource(herpUi)).toBe('export * from "herp-ui";\n');
+        expect(await sharedEntrySource(herpTimes)).toBe('export * from "herp-times";\n');
         expect(await sharedEntrySource(styled)).toBe('export * from "@emotion/styled";\nexport { default } from "@emotion/styled";\n');
 
         const reactSource = await sharedEntrySource(react, ["useState", "default", "module.exports", "createElement"]);

@@ -1,0 +1,8 @@
+_hid: Field__string.6ab20b5919aece5e432a17b9
+type: field
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: addressAddition
+label: Address addition
+description: c/o, department or building — printed between the name and the street.
+optional: true

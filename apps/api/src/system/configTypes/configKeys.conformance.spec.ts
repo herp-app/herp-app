@@ -78,7 +78,9 @@ import type { Emptiness, IConfigKeyRule } from './keyRules.js';
  * - each designer save runs through its real service, and what reaches createAndApplyMigration is held
  *   to the document its row saves: in every operation of the type's action, every key of the document
  *   but `type` arrives with its value, which may hold more than the document (what the schema's build
- *   adds) but no less, and `bundle` arrives as the bundle's name, next to its hid in `bundleHid`. An
+ *   adds) but no less, and `bundle` arrives as the bundle's name, next to its hid in `bundleHid`. A key
+ *   its rule keeps from a designer save (`param: false`) never arrives, also where the document holds
+ *   it: the bundle's document holds a `requires` list for that. An
  *   update saves another label, and another description where its document holds one, than its create
  *   left, so a builder reading either from before the save fails; every other value is its create's,
  *   so a builder reading another key from before the save passes here. Every key its rules let a
@@ -109,6 +111,9 @@ import type { Emptiness, IConfigKeyRule } from './keyRules.js';
  * writer is needed and name no key of a real row otherwise, so a real row's contents do not fail them.
  * The types without a migration writer (the `dao` and `none` descriptors, and the `untranslated` runtime
  * catalog) are pinned too.
+ * The key `feature` is held elsewhere. Every writer handles it alike, like `bundle`, so it counts as
+ * an identity key here: featureKey.schema.spec.ts holds its schema field and
+ * featureKey.writers.spec.ts its writers.
  */
 
 type Values = Record<string, unknown>;
@@ -118,9 +123,13 @@ type Exceptions = Record<string, string>;
 /**
  * Keys every document carries and every writer sets from the operation itself: its probes and the static
  * check do not ask for them, nor for what the descriptor states as its identity. A designer save is held
- * to them like to any other key of its document.
+ * to them like to any other key of its document. `feature` is such a key for every type that carries
+ * it: no key rule may name it, and what an update does with it is one function for every writer
+ * (keyRules.featureKeyUpdateOf). That function takes a Feature hid only, so a probe's sentinel says
+ * nothing about it. featureKey.schema.spec.ts holds its schema field and featureKey.writers.spec.ts
+ * its writers.
  */
-const IDENTITY_KEYS = new Set(['_hid', 'type', 'bundle', 'name']);
+const IDENTITY_KEYS = new Set(['_hid', 'type', 'bundle', 'feature', 'name']);
 
 /**
  * The soft-delete marker: written by the writers and skipped by ConfigurationDAO, never a schema
@@ -291,7 +300,7 @@ const FIELD_WIDGET_DOCUMENT: IValues = {
 
 const WORKFLOW_DOCUMENT: IValues = {
     _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Reminds of a parcel', icon: 'bolt', debug: true, disabled: true,
-    concurrency: { policy: 'drop' }, timeout: 30, runAs: fixtureHid('Content__system__users', 'user'),
+    cancellable: true, concurrency: { policy: 'drop' }, timeout: 30, runAs: fixtureHid('Content__system__users', 'user'),
     nodes: [{ id: 'start', nodeType: 'NodeTypeMeta.60bd8989fbb09614608860b6' }, { id: 'end', nodeType: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844' }, { id: 'done', nodeType: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844' }],
     edges: [{ from: 'start', to: 'end' }, { from: 'start', to: 'done' }],
 };
@@ -316,6 +325,8 @@ const ASSET_TYPE_DOCUMENT: IValues = {
 
 const BUNDLE_DOCUMENT: IValues = {
     _hid: fixtureHid('Bundle', 'secondBundle'), type: 'bundle', name: 'parcels', label: 'Parcels', description: 'The parcels', icon: 'inventory',
+    // A save never sends `requires` (param: false). The document holds a list, so every save of the row runs with one and must leave it out.
+    requires: [{ bundle: FIXTURE_BUNDLE_HID, label: 'Safety net' }],
 };
 
 const ENTITY_DOCUMENT: IValues = {
@@ -468,6 +479,7 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
         file: 'parcels/parcels.bundle.yml',
         document: (extra) => yaml.dump({ _hid: fixtureHid('Bundle', 'secondBundle'), type: 'bundle', name: 'parcels', label: 'Parcels', ...extra }),
         descriptorOnly: { color: 'written and detected by ensureBundle, but BundleSchema has no color field (dropped at build)' },
+        notParam: { requires: 'maintained by hand in the yml. BundleService builds a save without it, so a save leaves the list alone' },
         designer: {
             kind: 'hand',
             sites: 2,
@@ -542,6 +554,14 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
             ],
         },
     },
+    feature: {
+        identity: { name: 'probe', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID },
+        create: { _hid: fixtureHid('Feature', 'feature') },
+        // A feature lies in a folder of its own below `features`, so no docProbe.
+        file: `${FIXTURE_BUNDLE}/features/probe/probe.feature.yml`,
+        document: (extra) => yaml.dump({ _hid: fixtureHid('Feature', 'feature'), type: 'feature', bundle: FIXTURE_BUNDLE_HID, name: 'probe', label: 'Probe', ...extra }),
+        designer: { kind: 'none', why: 'maintained by hand in the yml or delivered by an app; FeatureService offers no save' },
+    },
     translation: {
         identity: { bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID, language: 'de' },
         create: { _hid: fixtureHid('Translation', 'translationDe') },
@@ -600,7 +620,7 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
     fieldWidget: { description: CLEARED_DESCRIPTION, deleted: LIVE_ON_CREATE },
     workflow: {
         description: clearedAs('workflowEmpty'), icon: clearedAs('workflowEmpty'), debug: clearedAs('workflowEmpty'), disabled: clearedAs('workflowEmpty'),
-        concurrency: clearedAs('workflowEmpty'), timeout: clearedAs('workflowEmpty'), runAs: clearedAs('workflowEmpty'),
+        cancellable: clearedAs('workflowEmpty'), concurrency: clearedAs('workflowEmpty'), timeout: clearedAs('workflowEmpty'), runAs: clearedAs('workflowEmpty'),
         nodes: clearedAs('workflowEmpty'), edges: clearedAs('workflowEmpty'),
         deleted: LIVE_ON_CREATE,
     },
@@ -626,8 +646,11 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
         constraints: { keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' }, versioning: { keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
     },
     // Written by their hooks, which delete a cleared description; their resolvers hand a designer's clear on by this rule.
-    bundle: { description: CLEARED_DESCRIPTION },
+    // What the core of a bundle needs is kept only as a list with an entry.
+    bundle: { description: CLEARED_DESCRIPTION, requires: clearedAs('notNonEmptyArray') },
     entity: { description: CLEARED_DESCRIPTION },
+    // A cleared value equals a missing key: no description, not enabled by default (stored only as true), nothing needed.
+    feature: { description: CLEARED_DESCRIPTION, enabledByDefault: { keepEmpty: 'falsy' }, requires: clearedAs('notNonEmptyArray') },
 };
 
 /**
@@ -636,8 +659,10 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
  * with its reason in notPassedThrough of the row as well. A field save sending one beyond its document, but
  * its type, fails: it changes what the writer does, as `entity` takes the field to an entity's map.
  * `delivery` says how an operation of a delivery is applied (lists merge, a dock writes nothing else).
+ * `feature` names the feature the field belongs to: every writer sets or deletes that key by one rule
+ * (keyRules.applyFeatureKey), so a cleared one is never copied into the yml.
  */
-const NOT_PASSED_THROUGH = ['_hid', '_sourcePath', 'bundle', 'bundleHid', 'default', 'delivery', 'entity', 'fieldType', 'label', 'name', 'optional', 'type'];
+const NOT_PASSED_THROUGH = ['_hid', '_sourcePath', 'bundle', 'bundleHid', 'default', 'delivery', 'entity', 'feature', 'fieldType', 'label', 'name', 'optional', 'type'];
 
 
 /**
@@ -669,6 +694,7 @@ const ALL_ACTIONS = [
     'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureFieldWidget', 'removeFieldWidget',
     'ensureTimeline', 'removeTimeline', 'ensureWorkflow', 'removeWorkflow', 'ensureTranslation', 'removeTranslation',
     'ensureCounter', 'removeCounter',
+    'ensureFeature', 'removeFeature',
     'removeConfigurationListEntry',
     'script', 'databaseScript',
 ] as const satisfies ReadonlyArray<MigrationAction>;
@@ -1399,6 +1425,12 @@ describe('config key conformance — the registry against schemas, writers, chan
 
         it('a field added to a schema fails statically', () => {
             expect(staticDifferences(SYNTHETIC, SYNTHETIC_PROBE, [...SYNTHETIC_SCHEMA, 'newSetting']).join('\n')).toContain('schema field "newSetting" is no key of its descriptor');
+        });
+
+        it('the field feature of a schema is no difference and no probe asks a writer for it: every writer handles the key alike', () => {
+            const withFeature = [...SYNTHETIC_SCHEMA, 'feature'];
+            expect(staticDifferences(SYNTHETIC, SYNTHETIC_PROBE, withFeature)).toEqual([]);
+            expect(writerCandidates(SYNTHETIC, { ...SYNTHETIC_PROBE, schemaKeys: () => withFeature })).not.toContain('feature');
         });
 
         it('a key no writer persists fails against the writer of a hooked type', async () => {

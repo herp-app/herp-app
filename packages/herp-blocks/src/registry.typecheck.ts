@@ -1,7 +1,9 @@
-import type { ICellPart, Inline, ISpacerBlock, ITableColumn, ITextBlock } from "./types.js";
+import type { Bound, IBlock, IBlockBase, ICellPart, Inline, ISpacerBlock, ITableColumn, ITextBlock } from "./types.js";
 import type { IBlockTypeDef, PropFor, Props } from "./props.js";
-import type { BlockFor, BlockOf, BlockRenderers } from "./targets.js";
+import type { BlockFor, BlockOf, BlockRenderers } from "./documentType.js";
+import { defineDocumentType } from "./documentType.js";
 import { blockBase } from "./blockTypes/base.js";
+import { blockTypes } from "./blockTypes/index.js";
 
 /**
  * @file Compile-time specs of the registry contract, checked by
@@ -12,32 +14,33 @@ import { blockBase } from "./blockTypes/base.js";
  */
 
 const HID = "BlockDesignerType.000000000000000000000000";
+const DOC = "BlockDocumentType.000000000000000000000000";
 const height = { kind: "number", unit: "mm", label: "Height", required: true } as const;
 
 // --- Descriptors are held to their interface -------------------------------
 
-export const complete = { _hid: HID, label: "Spacer", targets: ["pdf"], props: { ...blockBase, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+export const complete = { _hid: HID, label: "Spacer", props: { ...blockBase, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
 // @ts-expect-error a key of the interface is not described
-export const missingKey = { _hid: HID, label: "Spacer", targets: ["pdf"], props: { ...blockBase } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+export const missingKey = { _hid: HID, label: "Spacer", props: { ...blockBase } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
 // @ts-expect-error a described key the interface does not have
-export const extraKey = { _hid: HID, label: "Spacer", targets: ["pdf"], props: { ...blockBase, height, colour: { kind: "bound", label: "Colour" } } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+export const extraKey = { _hid: HID, label: "Spacer", props: { ...blockBase, height, colour: { kind: "bound", label: "Colour" } } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
 // @ts-expect-error a kind that does not fit the key's TS type (number)
-export const wrongKind = { _hid: HID, label: "Spacer", targets: ["pdf"], props: { ...blockBase, height: { kind: "boolean", label: "Height", required: true } } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+export const wrongKind = { _hid: HID, label: "Spacer", props: { ...blockBase, height: { kind: "boolean", label: "Height", required: true } } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
 // @ts-expect-error a required key not marked required
-export const notRequired = { _hid: HID, label: "Spacer", targets: ["pdf"], props: { ...blockBase, height: { kind: "number", label: "Height" } } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+export const notRequired = { _hid: HID, label: "Spacer", props: { ...blockBase, height: { kind: "number", label: "Height" } } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
 // @ts-expect-error an optional key marked required
-export const wronglyRequired = { _hid: HID, label: "Spacer", targets: ["pdf"], props: { ...blockBase, style: { kind: "style", label: "Style", required: true }, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+export const wronglyRequired = { _hid: HID, label: "Spacer", props: { ...blockBase, style: { kind: "style", label: "Style", required: true }, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
-// @ts-expect-error a target nobody renders to
-export const unknownTarget = { _hid: HID, label: "Spacer", targets: ["print"], props: { ...blockBase, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+// @ts-expect-error a block type names no targets, its document types list it
+export const withTargets = { _hid: HID, label: "Spacer", targets: ["pdf"], props: { ...blockBase, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
 // @ts-expect-error a hid of another type
-export const wrongHid = { _hid: "FieldWidgetType.000000000000000000000000", label: "Spacer", targets: ["pdf"], props: { ...blockBase, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
+export const wrongHid = { _hid: "FieldWidgetType.000000000000000000000000", label: "Spacer", props: { ...blockBase, height } } as const satisfies IBlockTypeDef<ISpacerBlock>;
 
 // --- Kinds fit the TS type -------------------------------------------------
 
@@ -69,32 +72,83 @@ export const partsMissing: PropFor<ICellPart[]> = { kind: "list", label: "Cell",
 // @ts-expect-error a list of objects described as a list of scalars
 export const columnsAsScalars: Props<{ columns: ITableColumn[] }> = { columns: { kind: "list", label: "Columns", required: true, of: { kind: "bound", label: "Column" } } };
 
-// --- The registry and the targets ------------------------------------------
+// --- Document types ---------------------------------------------------------
 
-// @ts-expect-error the website's markdown is no PDF block
-export const markdownInPdf: BlockOf<"pdf"> = { type: "markdown", body: "# x" };
+const { text, address, table, totals, image, qrCode, spacer, columns, markdown, button } = blockTypes;
 
-export const markdownOnWeb: BlockOf<"web"> = { type: "markdown", body: "# x" };
+/** Draws like the PDF app: a stylesheet, no round images. */
+const print = defineDocumentType()({ _hid: DOC, name: "test.herp.app/print", label: "Print", capabilities: ["stylesheet"], blocks: { text, address, table, totals, image, qrCode, spacer, columns } });
 
-export const buttonInMail: BlockOf<"mail"> = { type: "button", label: "Ansehen", href: "https://example.org" };
+/** Draws like the e-mail app: round images, no stylesheet. */
+const letter = defineDocumentType()({ _hid: DOC, name: "test.herp.app/letter", label: "Letter", capabilities: ["roundImage"], blocks: { text, image, markdown, button } });
 
-// @ts-expect-error a button is no PDF block
-export const buttonInPdf: BlockOf<"pdf"> = { type: "button", label: "Ansehen", href: "https://example.org" };
+// @ts-expect-error markdown is no block of the print document type
+export const markdownInPrint: BlockOf<typeof print> = { type: "markdown", body: "# x" };
 
-// @ts-expect-error a PDF renderer map that misses a block type
-export const pdfMissing = { text: () => "" } satisfies BlockRenderers<"pdf", [], string>;
+export const markdownInLetter: BlockOf<typeof letter> = { type: "markdown", body: "# x" };
 
-const pdf = { text: () => "", address: () => "", table: () => "", totals: () => "", image: () => "", qrCode: () => "", spacer: () => "", columns: () => "" };
+export const buttonInLetter: BlockOf<typeof letter> = { type: "button", label: "Ansehen", href: "https://example.org" };
 
-export const pdfComplete = pdf satisfies BlockRenderers<"pdf", [], string>;
+// @ts-expect-error a button is no block of the print document type
+export const buttonInPrint: BlockOf<typeof print> = { type: "button", label: "Ansehen", href: "https://example.org" };
 
-// @ts-expect-error a PDF renderer map with a block the PDF does not render
-export const pdfForeign = { ...pdf, markdown: () => "" } satisfies BlockRenderers<"pdf", [], string>;
+// @ts-expect-error a renderer map that misses a block type of its document type
+export const printMissing = { text: () => "" } satisfies BlockRenderers<typeof print, [], string>;
 
-// className needs a stylesheet: a mail renderer's map entry cannot read it (top level only).
-export const pdfClass = (block: BlockFor<"pdf", "text">): string | undefined => block.className;
+const printRenderers = { text: () => "", address: () => "", table: () => "", totals: () => "", image: () => "", qrCode: () => "", spacer: () => "", columns: () => "" };
 
-// @ts-expect-error a property the target does not read is not there to read
-export const mailClass = (block: BlockFor<"mail", "text">): string | undefined => block.className;
+export const printComplete = printRenderers satisfies BlockRenderers<typeof print, [], string>;
 
-export const mailText = (block: BlockFor<"mail", "text">): ITextBlock["value"] => block.value;
+// @ts-expect-error a renderer map with a block its document type does not list
+export const printForeign = { ...printRenderers, markdown: () => "" } satisfies BlockRenderers<typeof print, [], string>;
+
+// className needs a stylesheet: a renderer without one cannot read it (top level only).
+export const printClass = (block: BlockFor<typeof print, "text">): string | undefined => block.className;
+
+// @ts-expect-error a property whose capability the document type lacks is not there to read
+export const letterClass = (block: BlockFor<typeof letter, "text">): string | undefined => block.className;
+
+export const letterText = (block: BlockFor<typeof letter, "text">): ITextBlock["value"] => block.value;
+
+export const letterRound = (block: BlockFor<typeof letter, "image">): boolean | undefined => block.round;
+
+// @ts-expect-error a round image is a capability the print document type does not list
+export const printRound = (block: BlockFor<typeof print, "image">): boolean | undefined => block.round;
+
+// @ts-expect-error a document type carries a hid of its own type
+export const blockHid = defineDocumentType()({ _hid: HID, name: "test.herp.app/print", label: "Print", capabilities: [], blocks: { text } });
+
+// @ts-expect-error a document type name carries its app's name as namespace
+export const noNamespace = defineDocumentType()({ _hid: DOC, name: "print", label: "Print", capabilities: [], blocks: { text } });
+
+// @ts-expect-error a descriptor listed under another block's name
+export const wrongName = defineDocumentType()({ _hid: DOC, name: "test.herp.app/print", label: "Print", capabilities: [], blocks: { text: image } });
+
+// --- Blocks of an app -------------------------------------------------------
+
+interface IHeroBlock extends IBlockBase {
+    type: "test.herp.app/hero";
+    title: Bound;
+    image?: Bound;
+}
+
+const hero = { _hid: HID, label: "Hero", props: { ...blockBase, title: { kind: "bound", label: "Title", required: true }, image: { kind: "asset", label: "Image" } } } as const satisfies IBlockTypeDef<IHeroBlock>;
+
+/** An app's document type: blocks of the package next to its own, named with the app's name. */
+const page = defineDocumentType<IBlock | IHeroBlock>()({ _hid: DOC, name: "test.herp.app/page", label: "Page", capabilities: [], blocks: { text, columns, "test.herp.app/hero": hero } });
+
+export const heroOnPage: BlockOf<typeof page> = { type: "test.herp.app/hero", title: "Willkommen" };
+
+export const pageRenderers = { text: () => "", columns: () => "", "test.herp.app/hero": (block) => block.title } satisfies BlockRenderers<typeof page, [], string>;
+
+// @ts-expect-error a renderer gets the block as its interface says, with no other key
+export const pageWrongKey = { text: () => "", columns: () => "", "test.herp.app/hero": (block) => block.subtitle } satisfies BlockRenderers<typeof page, [], string>;
+
+// @ts-expect-error a renderer map that misses the app's own block
+export const pageMissing = { text: () => "", columns: () => "" } satisfies BlockRenderers<typeof page, [], string>;
+
+// @ts-expect-error a block the document type's blocks do not include (its union names the package's blocks only)
+export const unknownBlock = defineDocumentType()({ _hid: DOC, name: "test.herp.app/page", label: "Page", capabilities: [], blocks: { text, "test.herp.app/hero": hero } });
+
+// A nested list takes the app's blocks next to the package's.
+export const nested: BlockOf<typeof page> = { type: "columns", columns: [{ blocks: [{ type: "text", value: "x" }, heroOnPage] }] };

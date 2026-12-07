@@ -1,0 +1,9 @@
+_hid: Field__asset.6a4bc896555f9dad1811aedd
+type: field
+fieldType: asset
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: previewImage
+label: Preview Image
+optional: true
+assetType: AssetType.6b0000000000000000000120
+multiple: false

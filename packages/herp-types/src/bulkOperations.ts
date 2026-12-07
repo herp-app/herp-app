@@ -1,5 +1,5 @@
 /**
- * THE single source for bulk-operation sets, labels and value shapes — shared,
+ * @file THE single source for bulk-operation sets, labels and value shapes — shared,
  * pure data/logic with no runtime dependencies. The sibling of
  * `filterOperators.ts`: the api builds the per-entity bulk schema from these
  * tables (`system/bulkOperations`), the web only reads that served schema.
@@ -65,6 +65,9 @@ export const BULK_OPERATION_KEYS_PER_FIELD_TYPE: Record<string, readonly BulkOpe
     // Composite parent — the bulk form offers its COMPONENTS (amount/unit),
     // never the object itself; see BulkOperationFormSchema's composite handling.
     "measure": [],
+    // Composite parent too. Its parts are coupled (local times, zone, all-day),
+    // so the bulk form offers neither the object nor its parts.
+    "dateRange": [],
 };
 
 /**

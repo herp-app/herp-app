@@ -1,0 +1,25 @@
+_hid: View.6a9fed61bda8af210374433c
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+name: taxRates
+label: Tax Rates
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__reference.6a9fed60c9c7da7627734b67
+      - sortable: true
+        field: Field__enumeration.6a9fed6034a0da47a8f8093d
+      - sortable: true
+        field: Field__dateOnly.6a9fed606d0cf56fbc492e98
+      - sortable: true
+        field: Field__percentage.6a9fed609b0ea661f1353530
+      - sortable: true
+        field: Field__string.6a9fed60ba12661551d24f6b
+    rowActions:
+      - Menu.6a9fed62fb8cb508f25d676a
+      - Menu.6a9fed63452e995f4e04d41c
+      - Menu.6a9fed638f8a6e6aeadd7308
+entity: Entity.6a9fed5fb2050feef8b8b03d
+actions:
+  - Menu.6a9fed62c616fc97a61d44fa

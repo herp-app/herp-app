@@ -7,6 +7,12 @@ import LayoutEmbedded from '../../../layout/LayoutEmbedded';
 import { getHid } from '../../../../utils/helper';
 import _ from 'lodash';
 import { isFieldInputDisabled } from '../../FieldUtils';
+import useFieldAffixes from '../../useFieldAffixes';
+
+/**
+ * @file Input widget of a document field that edits its values in an embedded page. The prefix and
+ * suffix may hold context pills: useFieldAffixes resolves them.
+ */
 
 type MessageDataChange = {id: string, type: "dataChange", values: [{value: IValues, path: FieldPath}], };
 type MessageDataRequest = { id: string, type: "dataRequest"}
@@ -27,14 +33,15 @@ function FieldDocumentEmbedded (props: Props) {
     const layoutEmbeddedId = useMemo<string>(() => getHid(widget.configuration.layoutEmbedded), [widget.configuration.layoutEmbedded]);
     const iframe = useRef<HTMLIFrameElement>(null);
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     useEffect(() => {

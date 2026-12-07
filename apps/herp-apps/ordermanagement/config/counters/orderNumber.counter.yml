@@ -1,0 +1,7 @@
+type: counter
+_hid: Counter.6adf0e13287ac7011007483c
+bundle: Bundle.6179165c20b32aa362bfba11
+name: orderNumber
+label: Order number
+# Starts again at 1 every ISO week — the format {{date(YY)}}{{date(ww)}}… carries the week.
+period: week

@@ -1,0 +1,24 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: masterdata.herp.app
+label: Masterdata
+description: Customers with their addresses, products, variants, product types and tax classes. The base other apps build on.
+
+hid: App.6aff1d48e4470fd0dadc23cd
+# The masterdata bundle. Its hid and the hids of its entities and fields are the ones installations
+# of herp have used for it all along, so an existing installation keeps its data when it installs the app.
+bundle: Bundle.6124a4aa8788c5b5028d333b
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 0.1.0
+
+# The app runs no logic of its own: it delivers configuration. So it asks for no permissions,
+# and the key is left out.
+
+# What every user gets on the content of this app. The first install adds it to the default user
+# role, the operator sees it in the install review and can switch it off there.
+userRolePermissions:
+  - label: Masterdata
+    type: allow
+    schema: Content__masterdata
+    actions: [all]

@@ -1,7 +1,7 @@
 import type { FormActionRef } from "../../../components/forms/FormAction";
 import { Button } from "herp-ui";
 import type { FieldPath, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from "herp-types";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import SaveIcon from "@mui/icons-material/Save";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import Axios from "axios";
@@ -18,6 +18,14 @@ import LoadingConfiguration from "../../../ui/loadingIndicators/LoadingConfigura
 import Config from "../../../Config";
 import AssetTypeFieldsOverview from "./AssetTypeFieldsOverview";
 import { Box } from "@mui/material";
+import schemaWithoutFeature from "../../../utils/schemaWithoutFeature";
+
+/**
+ * @file Admin form that creates and edits an asset type, saved through the /asset-types endpoints.
+ * It shows every field of the asset type schema in labelled groups, but not `_hid`, `type`,
+ * `fields` (a saved asset type has a manager for its metadata fields next to the form) and
+ * `feature`.
+ */
 
 /**
  * Group the AssetType schema fields into labelled, single-column fieldsets so
@@ -81,19 +89,26 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
     const [saving, setSaving] = useState(false);
     const { backOne } = useTabNavigate();
     const { addMessage } = useSystemLogMessage();
+    // A copy, built once per loaded schema: schemaWithoutFeature says why the Form needs one object.
+    const schema = useMemo(() => {
+        if (!schemaLoaded) return undefined;
+        // Without `feature`, so the group "More" shows no input for it. A delivery or the yml
+        // sets it, and a save never changes it: the field is protected and an update keeps
+        // the stored value.
+        const copy = schemaWithoutFeature(schemaLoaded.schema);
+        delete copy._hid;
+        delete copy.type;
+        // Author-defined metadata fields are edited through a dedicated field
+        // builder (separate concern), not this properties form. Drop them here so
+        // the plain keyValue widget doesn't surface — the value is preserved on
+        // submit below so editing the properties never wipes existing fields.
+        delete copy.fields;
+        return copy;
+    }, [schemaLoaded]);
 
-    if (!schemaLoaded || isLoading) {
+    if (!schema || isLoading) {
         return <LoadingConfiguration />;
     }
-
-    const schema = schemaLoaded.schema;
-    delete schema._hid;
-    delete schema.type;
-    // Author-defined metadata fields are edited through a dedicated field
-    // builder (separate concern), not this properties form. Drop them here so
-    // the plain keyValue widget doesn't surface — the value is preserved on
-    // submit below so editing the properties never wipes existing fields.
-    delete schema.fields;
 
     return <Section>
         <SectionHeader

@@ -245,16 +245,22 @@ type ScreenFrameProps = {
     bottomInset?: number;
 };
 
+/** Inline style that carries the bar's inset as a CSS variable for the bottom padding. */
+type ScreenFrameStyle = React.CSSProperties & { "--task-bar-inset": string };
+
 /**
- * Full-height column inside the safe area; the bottom padding clears the shell's task bar. A record
- * window opened from the task's form (choose or create a referenced record) covers the screen as a
- * page of its own with a back arrow (designer 2026-12-04: version C on the phone), not a centred window.
+ * Full-height column inside the safe area; the bottom padding clears the shell's task bar. The inset
+ * goes in as an inline CSS variable, so a changing inset (the keyboard moving) does not create a new
+ * style class every time. A record window opened from the task's form (choose or create a referenced
+ * record) covers the screen as a page of its own with a back arrow, not a centred window.
  */
 function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFrameProps) {
+    const style: ScreenFrameStyle = { "--task-bar-inset": `${bottomInset}px` };
     return (
         <RecordDockProvider>
         <Box
             ref={containerRef}
+            style={style}
             sx={{
                 position: "relative",
                 minHeight: "100dvh",
@@ -262,7 +268,7 @@ function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFramePro
                 flexDirection: "column",
                 boxSizing: "border-box",
                 pt: "calc(16px + env(safe-area-inset-top))",
-                pb: `calc(16px + max(${bottomInset}px, env(safe-area-inset-bottom)))`,
+                pb: "calc(16px + max(var(--task-bar-inset), env(safe-area-inset-bottom)))",
                 pl: "calc(16px + env(safe-area-inset-left))",
                 pr: "calc(16px + env(safe-area-inset-right))",
             }}

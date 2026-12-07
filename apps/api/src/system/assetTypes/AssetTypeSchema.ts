@@ -8,10 +8,15 @@ import AssetType from "./AssetType.js";
 import type Field from "../fields/Field.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file The schema of an asset type configuration. Its build passes the validation options on (e.g. a build
  * without defaults for a configuration's save-back).
+ *
+ * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
+ * the asset type belongs to, and a document of the core holds no such key. A load keeps the key,
+ * and an update never changes a stored value.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -28,6 +33,7 @@ export default class AssetTypeSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField(FEATURE_KEY, FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", FEATURE_KEY)));
         const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "assetType" } } as never) as unknown as Field);
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));

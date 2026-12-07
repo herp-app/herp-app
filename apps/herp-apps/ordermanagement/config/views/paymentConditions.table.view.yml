@@ -1,0 +1,61 @@
+_hid: View.6579c15dda2c1fe3ac00d23b
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+name: paymentConditionsListing
+label: Payment Conditions
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6579c01be8605fc8d4f6e303
+      - sortable: true
+        field: Field__reference.6075957b7867c07d94d7c841
+      - sortable: true
+        field: Field__date.6075958f7f15687dd627c75e
+      - sortable: true
+        field: Field__reference.607599f7fab2fd835017bd59
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+    rowActions:
+      - Menu.6a9fdd9f457a0c418f5d7986
+      - Menu.6579c1768c98b2efacb5b731
+      - Menu.6579c18004adcfaa848e7320
+entity: Entity.6579bf92e8605fc8d4f6d151
+actions:
+  - Menu.6579c18817cce4af01fab69e
+---
+_hid: Menu.6579c18817cce4af01fab69e
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: add_payment_condition
+label: Add
+icon: add
+parent: Menu.6579c14518db3c94179ab4d9
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c107017019a454cd5280aa
+  link: Form.6579bfa3e8605fc8d4f6d86f
+---
+_hid: Menu.6579c1768c98b2efacb5b731
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: edit_payment_condition
+label: Edit
+icon: edit
+parent: Menu.6579c14518db3c94179ab4d9
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.69c107017019a454cd5280db
+  edit: Form.6579bfa3e8605fc8d4f6d86f
+---
+_hid: Menu.6579c18004adcfaa848e7320
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: delete_payment_condition
+label: Delete
+icon: delete
+parent: Menu.6579c14518db3c94179ab4d9
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.69c107017019a454cd52810c
+  delete: Entity.6579bf92e8605fc8d4f6d151

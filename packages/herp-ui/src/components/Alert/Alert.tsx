@@ -9,7 +9,7 @@ import styles from "./Alert.module.css";
  * props (`severity`, `variant` standard / outlined, `icon`, `action`, `onClose`, `closeText`) and
  * `AlertTitle` for a bold first line. The severity sets the ground, the text and the icon. Errors and
  * warnings are announced at once (`role="alert"`), info and success politely (`role="status"`); a
- * `role` prop overrides it. No `filled` variant: nothing in herp uses it (see PROTOCOL.md).
+ * `role` prop overrides it. No `filled` variant: nothing in herp uses it.
  */
 
 export type AlertSeverity = "success" | "info" | "warning" | "error";

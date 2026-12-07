@@ -6,7 +6,9 @@ import { APP_INSTANCE_FIELDS, splitAppRecord } from "./appInstance.js";
 
 /**
  * @file Specs for AppSchema — what an app record builds to, the installation-local fields optional,
- * the container ledger, the icon asset and the operator's optional grant to act as the user — and
+ * the container ledger, the icon asset, the operator's optional grant to act as the user, the
+ * palette entries with their checked bundle path and unique names, and whether the consented package
+ * ships features — and
  * for AppInstanceSchema: the instance document's fields are the record's installation fields as
  * AppSchema defines them, under the record's identifiers, its app and its derived hid, which the
  * schema never generates. No field of the record that travels points at content of one instance.
@@ -161,6 +163,28 @@ describe("AppSchema Tests", () => {
         expect(schema.build(values).cloneValues().publicApiPrefix).toBe("shop");
     });
 
+    // Whether the consented package ships features. A record without it, every record written before
+    // it existed included, still builds, and counts as a package without features.
+    it("keeps whether the consented package ships features as an optional field", () => {
+        const values: IApp = {
+            _hid: "App.6b10b5ae814251b424e30682",
+            label: "Featured",
+            name: "featured",
+            type: "app",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+            installed: true,
+            hasFeatures: true,
+        };
+
+        expect(schema.fields.hasFeatures?.optional).toBe(true);
+        expect(schema.build(values).cloneValues().hasFeatures).toBe(true);
+        const { hasFeatures: _hasFeatures, ...withoutFlag } = values;
+        expect(schema.build(withoutFlag).cloneValues().hasFeatures).toBeUndefined();
+    });
+
     // The order of the fields is the order of the keys in the written record. A refactor of the
     // schema must not change it.
     it("keeps its fields in a fixed order", () => {
@@ -169,8 +193,8 @@ describe("AppSchema Tests", () => {
             "host", "port", "frontendURI",
             "installationChecksum", "installed", "actAsUser", "publicApiPrefix", "version", "updateChecksum", "installedVersion",
             "managed", "alias", "image", "pullSource", "configurationPath", "icon", "publishedPorts", "containerId", "containerStatus",
-            "sidecars", "volumes", "sidecarsEnabled", "sidecarContainers",
-            "settingsSchema", "endpoints",
+            "sidecars", "volumes", "hasFeatures", "sidecarsEnabled", "sidecarContainers",
+            "settingsSchema", "endpoints", "blocks",
         ]);
     });
 
@@ -209,6 +233,84 @@ describe("AppSchema Tests", () => {
         expect(() => {
             schema.build(values);
         }).toThrow();
+    });
+
+    describe("palette entries", () => {
+        const base: IApp = {
+            _hid: "App.5e464570b8bb5fe826741c99",
+            label: "Helper",
+            name: "helper",
+            type: "app",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "helper",
+            port: 6100,
+            version: "1.0.0",
+        };
+
+        it("keeps a palette entry endpoint next to a node", () => {
+            const endpoints: IApp["endpoints"] = [
+                { node: { path: "/nodes/calculate" } },
+                { paletteEntry: { name: "ask", label: "Ask the helper", description: "Answers", icon: "help", entry: "widgets/palette.js", export: "Panel" } },
+            ];
+
+            const built = schema.build({ ...base, endpoints });
+
+            expect(built.endpoints?.[1]).toEqual({
+                paletteEntry: { name: "ask", label: "Ask the helper", description: "Answers", icon: "help", entry: "widgets/palette.js", export: "Panel" },
+            });
+        });
+
+        // The entry becomes the tail of /apps/<safeName>/ui/<entry>, like the bundle of an app widget.
+        it.each([
+            "/widgets/palette.js", "../core.js", "widgets/../../x.js", "https://example.com/x.js",
+            "%2e%2e/%2e%2e/other/ui/x.js", "widgets/palette.js?v=0", "widgets/palette.js#top", "./palette.js", "widgets//palette.js", "widgets/my palette.js",
+        ])("refuses the entry %s, which leaves the app's UI root", (entry) => {
+            const endpoints: IApp["endpoints"] = [{ paletteEntry: { name: "ask", label: "Ask", entry } }];
+
+            expect(() => schema.build({ ...base, endpoints })).toThrow("must be a relative path inside the app's UI root");
+        });
+
+        it("refuses two palette entries with the same name", () => {
+            const endpoints: IApp["endpoints"] = [
+                { paletteEntry: { name: "ask", label: "Ask", entry: "widgets/a.js" } },
+                { paletteEntry: { name: "ask", label: "Ask again", entry: "widgets/b.js" } },
+            ];
+
+            expect(() => schema.build({ ...base, endpoints })).toThrow('The palette entry "ask" is declared twice');
+        });
+
+        it("keeps the command of a palette entry", () => {
+            const endpoints: IApp["endpoints"] = [{ paletteEntry: { name: "ask", label: "Ask", entry: "widgets/a.js", command: "ask" } }];
+
+            expect(schema.build({ ...base, endpoints }).endpoints?.[0]).toEqual({ paletteEntry: { name: "ask", label: "Ask", entry: "widgets/a.js", command: "ask" } });
+        });
+
+        it.each(["Ask", "/ask", "ask me", "2ask", "x".repeat(25)])("refuses the command %s, which is no short lowercase word", (command) => {
+            const endpoints: IApp["endpoints"] = [{ paletteEntry: { name: "ask", label: "Ask", entry: "widgets/a.js", command } }];
+
+            expect(() => schema.build({ ...base, endpoints })).toThrow(`Palette entry "ask": the command "${command}" must be a short lowercase word`);
+        });
+
+        it("keeps the weight of a palette entry", () => {
+            const endpoints: IApp["endpoints"] = [{ paletteEntry: { name: "note", label: "Note", entry: "widgets/a.js", weight: 250 } }];
+
+            expect(schema.build({ ...base, endpoints }).endpoints?.[0]).toEqual({ paletteEntry: { name: "note", label: "Note", entry: "widgets/a.js", weight: 250 } });
+        });
+
+        it.each([-1, 801, 2.5])("refuses the weight %s, which is no whole number from 0 to 800", (weight) => {
+            const endpoints: IApp["endpoints"] = [{ paletteEntry: { name: "note", label: "Note", entry: "widgets/a.js", weight } }];
+
+            expect(() => schema.build({ ...base, endpoints })).toThrow(`Palette entry "note": the weight ${weight} must be a whole number from 0 to 800`);
+        });
+
+        it("refuses two palette entries of one app with the same command", () => {
+            const endpoints: IApp["endpoints"] = [
+                { paletteEntry: { name: "ask", label: "Ask", entry: "widgets/a.js", command: "ask" } },
+                { paletteEntry: { name: "other", label: "Other", entry: "widgets/b.js", command: "ask" } },
+            ];
+
+            expect(() => schema.build({ ...base, endpoints })).toThrow('The palette command "ask" is used twice');
+        });
     });
 
 });

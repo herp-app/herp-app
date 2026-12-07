@@ -1,0 +1,69 @@
+_hid: Workflow.6ab135bcdcb01b94c6b7c326
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+name: workflowAddressTaxScheme
+label: Address changed — rederive tax schemes
+description: >-
+  When an address is saved, every customer billing to it is touched (its billing
+  address written back unchanged, outside the history), so the customer tax
+  scheme workflow derives the scheme again from the possibly new country. The
+  derivation lives in that one workflow only.
+icon: public
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/contentEvent
+    label: Address saved
+    position:
+      x: -300
+      'y': 0
+    config:
+      bundle: masterdata
+      entity: addresses
+      actions:
+        - update
+  - id: customers
+    nodeType: workflow/data/fetchList
+    label: Customers billing to this address
+    position:
+      x: 0
+      'y': 0
+    config:
+      bundle: masterdata
+      entity: customers
+      limit: 500
+    inputs:
+      filter:
+        _hid: ''
+        fields:
+          defaultBillingAddress:
+            $eq: '{{context(trigger:/contentHid;)}}'
+  - id: each
+    nodeType: workflow/logic/forEach
+    label: For each customer
+    position:
+      x: 300
+      'y': 0
+    width: 600
+    height: 200
+    inputs:
+      items: '{{context(nodes:/customers/items;)}}'
+  - id: touch
+    nodeType: workflow/data/update
+    label: Touch customer
+    parent: each
+    position:
+      x: 50
+      'y': 50
+    config:
+      bundle: masterdata
+      entity: customers
+      skipVersion: true
+    inputs:
+      id: '{{context(loop:/item._hid;)}}'
+      content:
+        defaultBillingAddress: '{{context(trigger:/contentHid;)}}'
+edges:
+  - from: trigger
+    to: customers
+  - from: customers
+    to: each

@@ -1,7 +1,8 @@
 import type { IApp } from '../system/apps/model/App.js';
 import type App from '../system/apps/model/App.js';
 import LabelService from "../system/labels/LabelService.js";
-import type { IAppCapabilities, IAppDocs, IAppLogLine, IAppOwnSettings, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
+import type { IMarketplaceList } from 'herp-types';
+import type { IAppCapabilities, IAppDocs, IAppFeatureActivation, IAppLogLine, IAppOwnSettings, IAppPaletteEntry, IAppPublishedPort, IAppReviewData, IAppSettingsUpdate, IAppUpdateOptions } from 'herp-types';
 import type { IAppLogsQuery } from '../system/apps/container/containerControl.js';
 import type { IAppSettingsViewData } from '../system/apps/settings/AppSettingsService.js';
 import type { RequestCredential } from '../system/user/UserService.js';
@@ -13,6 +14,8 @@ import User from '../system/user/User.js';
 import _ from 'lodash';
 import AppSchema from '../system/apps/model/AppSchema.js';
 import AppService, { type IAppInstallOptions } from '../system/apps/AppService.js';
+import MarketplaceService, { canInstallApps, matchMarketplaceApps } from '../system/apps/marketplace/MarketplaceService.js';
+import { getContainerRuntimeConfig } from '../serverconfig/index.js';
 import FilterService from '../system/filters/FilterService.js';
 import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
@@ -25,14 +28,17 @@ import { appUserEmail } from '../system/apps/model/appUser.js';
 
 /**
  * @file Resolver of apps: lists and reads installed apps and their readme and documentation,
- * registers, installs (with the choice of optional sidecars), updates and removes them, and steers
+ * registers, installs (with the choice of optional sidecars and of features), updates (with a choice
+ * of features), switches on features later, and removes them, and steers
  * their managed containers, ports, sidecar choices and tasks, behind the app permissions. What a
  * user reads, its `_label` included, goes through the user's read mask. The app settings
  * (`getSettings`/`setSettings`) sit behind the registered right App settings, and an app reads its
  * own settings (`getOwnSettings`, an identity check on its own api key), its secret settings in
  * plain text. People only ever see the status of a secret setting. The single read carries
  * `_can`, which tells the viewer whether they hold App settings and App logs. The container log of
- * an app (`getLogs`) sits behind App logs. Routes only call these.
+ * an app (`getLogs`) sits behind App logs. The entries apps add to the search palette
+ * (`getPaletteEntries`) reach a user for the installed apps they may read under List apps.
+ * Routes only call these.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -186,6 +192,44 @@ class AppResolver {
     }
 
     /**
+     * The entries the installed apps add to the search palette (with their command and weight, if any), for the apps this user may read
+     * under List apps (a read right filtered to some apps shows only theirs). Each comes with the url
+     * of its panel bundle. Without List apps the list is empty instead of refused: the palette asks
+     * for every user and then simply lists no app entry.
+     */
+    public async getPaletteEntries(user: User): Promise<IListResponse<IAppPaletteEntry>> {
+        const roles = await user.getRoles();
+        const reader = PermissionService.getInstance().permission(permissionRead, roles);
+        if (reader.hasAccess() !== true) {
+            return { data: [], length: 0 };
+        }
+        const service = AppService.getInstance();
+        const entries = service.getApps().data
+            .filter((app) => app.installed === true && app.values.deleted !== true && reader.hasAccessStrict(app))
+            .flatMap((app) => (app.endpoints ?? []).flatMap((endpoint): IAppPaletteEntry[] => {
+                const entry = endpoint.paletteEntry;
+                if (!entry) {
+                    return [];
+                }
+                const appHid = app._hid.toString();
+                return [{
+                    id: `${appHid}/${entry.name}`,
+                    app: appHid,
+                    appName: app.name,
+                    name: entry.name,
+                    label: entry.label,
+                    ...(entry.description ? { description: entry.description } : {}),
+                    ...(entry.icon ? { icon: entry.icon } : {}),
+                    url: service.uiUrlOf(app, entry.entry),
+                    ...(entry.export ? { export: entry.export } : {}),
+                    ...(entry.command ? { command: entry.command } : {}),
+                    ...(typeof entry.weight === 'number' ? { weight: entry.weight } : {}),
+                }];
+            }));
+        return { data: entries, length: entries.length };
+    }
+
+    /**
      * register a new app in the system with permission check
      *
      * @param {IApp} appConfiguration
@@ -244,27 +288,51 @@ class AppResolver {
      *
      * @param {string} id
      * @param {User} user
+     * @param chosen the features to switch on, as Feature hids. Left out, the features on by default.
      * @return {*}
      * @memberof AppResolver
      */
-    public async getInstallInfos(id: string, user: User) {
+    public async getInstallInfos(id: string, user: User, chosen?: Array<string>) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().getInstallInfo(id);
+        return await AppService.getInstance().getInstallInfo(id, chosen);
     }
 
     /**
      * What a pending update would apply, with permission check.
      *
      * Same gate as installing: whoever may install may update, and both are the moment the operator
-     * sees what an app brings before agreeing to it.
+     * sees what an app brings before agreeing to it. `chosen` names the features to switch on with
+     * the update.
      */
-    public async getUpdateInfos(id: string, user: User) {
+    public async getUpdateInfos(id: string, user: User, chosen?: Array<string>) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().getUpdateInfo(id);
+        return await AppService.getInstance().getUpdateInfo(id, chosen);
+    }
+
+    /**
+     * What switching on features of an installed app would apply, for the review before the
+     * activation. Same gate as installing: switching on a feature delivers configuration the
+     * install consent already covers.
+     */
+    public async getFeatureInfos(id: string, user: User, chosen?: Array<string>): Promise<IAppReviewData> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().getFeatureInfo(id, chosen);
+    }
+
+    /**
+     * Switches on features of an installed app, with permission check. Same gate as installing.
+     */
+    public async activateFeatures(id: string, user: User, features: Array<string>): Promise<IAppFeatureActivation> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().activateFeatures(id, features);
     }
 
 
@@ -314,13 +382,14 @@ class AppResolver {
 
 
     /**
-     * applies a pending update with permission check
+     * applies a pending update with permission check. `options.features` switches features on with
+     * the update; the same install right covers it.
      */
-    public async updateApp(id: string, user: User) {
+    public async updateApp(id: string, user: User, options?: IAppUpdateOptions) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await AppService.getInstance().updateApp(id);
+        return await AppService.getInstance().updateApp(id, options);
     }
 
 
@@ -340,6 +409,24 @@ class AppResolver {
         return await AppService.getInstance().installApp(id, options);
     }
 
+
+    /**
+     * The apps of the marketplace, each with the app record of the same name or image that the
+     * user can read, and whether this herp can install them (it needs a container runtime).
+     * Reading the catalog needs the read permission of apps; adding one of them needs the install
+     * permission, checked by the add.
+     *
+     * @throws AppError `noConnection` when herp.app does not answer and no copy of the catalog is there.
+     */
+    public async getMarketplace(user: User): Promise<IMarketplaceList> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const catalog = await MarketplaceService.getInstance().getCatalog();
+        const apps = await this.getApps({ user });
+        const data = matchMarketplaceApps(catalog, apps.data);
+        return { data, length: data.length, canInstall: canInstallApps(getContainerRuntimeConfig().provider) };
+    }
 
     /**
      * Add a core-managed app (pull image + run container). Provisioning is an install-tier

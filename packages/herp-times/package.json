@@ -1,0 +1,31 @@
+{
+  "name": "herp-times",
+  "version": "0.1.0",
+  "description": "The shared time core of herp: time zones, days, local time and instants, and date formatting in a zone. Used by api, web, herp-app and app widgets.",
+  "type": "module",
+  "types": "./lib/index.d.ts",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": {
+      "herp-source": "./src/index.ts",
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "require": "./lib/index.js"
+    }
+  },
+  "files": [
+    "lib"
+  ],
+  "dependencies": {
+    "@internationalized/date": "^3.12.4"
+  },
+  "scripts": {
+    "build": "tsc",
+    "type-check": "tsc -p tsconfig.test.json",
+    "test": "pnpm run type-check && tsx --test \"src/**/*.test.ts\" && TZ=America/Los_Angeles tsx --test \"src/**/*.test.ts\" && TZ=Pacific/Auckland tsx --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.9",
+    "typescript": "~5.9.3"
+  }
+}

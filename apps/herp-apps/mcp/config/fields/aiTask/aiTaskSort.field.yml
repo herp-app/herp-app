@@ -21,6 +21,7 @@ bundle: Bundle.f49adb913c5b5c7696d529eb
 name: aiTaskSortField
 label: Sort By
 optional: true
+defaultInputWidget: FieldWidget.6afc1fe29a6d121804c9c3dc
 options: {}
 description: Field path to sort by (e.g. createdAt, position, sku)
 

@@ -8,11 +8,14 @@ import { pluginMultipart } from "../plugins/multipart.js";
 import { routeWorkflows } from "./workflows.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 import NotFoundError from "../../../system/systemLogMessages/NotFoundError.js";
+import PermissionError from "../../../system/permissions/PermissionError.js";
+import PermissionService from "../../../system/permissions/PermissionService.js";
 
 /**
  * @file Spec of the task file routes: the multipart upload hands the file stream, its name and
  * type to the resolver, the read streams the bytes inline with their headers (sandboxed, a type
  * list served as a download), the delete reaches the resolver, and refusals keep their status.
+ * Also the task cancel route, which hands the task to the resolver and keeps its refusals.
  */
 
 const TASK = "Content__system__workflowTasks.6ad000000000000000000001";
@@ -131,5 +134,25 @@ describe("workflow task file routes", () => {
         expect(response.statusCode).toBe(200);
         expect(response.json()).toEqual({ removed: true });
         expect(remove).toHaveBeenCalledWith({ user: USER, taskId: TASK, fileId: "f1" });
+    });
+
+    it("cancels a task through the resolver", async () => {
+        const cancel = jest.spyOn(WorkflowTaskResolver.getInstance(), "cancelTask").mockResolvedValue({ cancelled: true });
+
+        const response = await fastify.inject({ method: "POST", url: `/api/workflows/tasks/${TASK}/cancel` });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ cancelled: true });
+        expect(cancel).toHaveBeenCalledWith({ user: USER, id: TASK });
+    });
+
+    it("answers a task that may not be cancelled with 403", async () => {
+        jest.spyOn(WorkflowTaskResolver.getInstance(), "cancelTask").mockRejectedValue(new PermissionError(
+            PermissionService.getInstance().createPermission({ label: "cancelling this workflow task", type: "allow", schema: "WorkflowTask", actions: ["update"] }),
+        ));
+
+        const response = await fastify.inject({ method: "POST", url: `/api/workflows/tasks/${TASK}/cancel` });
+
+        expect(response.statusCode).toBe(403);
     });
 });

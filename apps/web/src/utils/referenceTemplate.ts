@@ -3,9 +3,10 @@ import { resolveContextValue, type ContextData } from 'herp-context';
 import { get as lodashGet } from 'lodash';
 
 /**
- * Shared helpers for reference/items "text" display widgets that render a
- * markdown template resolved against a (referenced) content document — e.g.
- * `{{context(referencedContent:/products.title)}}`.
+ * @file Shared helpers for templates resolved against a (referenced) content document: the label
+ * override of the reference widgets and the reference/items "text" display widgets, e.g.
+ * `{{context(referencedContent:/products.title)}}`. They list the paths of the record a template
+ * reads, the reference chains to populate for them, and whether it also reads the host context.
  *
  * Context key: `referencedContent` (current) with `field` accepted as a legacy
  * alias. The pill picker writes nested paths dot-joined with a leading `/`
@@ -30,15 +31,44 @@ function normalizePath(raw: string): string {
  * yields nothing. The backend splits these on `.` for populateByPath.
  */
 export function derivePopulatePaths(template: string | undefined): string[] {
-    if (!template) return [];
     const out = new Set<string>();
-    for (const match of template.matchAll(CONTEXT_RE)) {
-        const segments = normalizePath(match[1]).split('.').map((s) => s.trim()).filter(Boolean);
+    for (const path of templateContentPaths(template)) {
+        const segments = path.split('.');
         for (let i = 1; i < segments.length; i++) {
             out.add(segments.slice(0, i).join('.'));
         }
     }
     return [...out];
+}
+
+/**
+ * The paths of the referenced record a template reads (`referencedContent` or the legacy `field`
+ * key), dot-joined, each once and in the order of the template. Pills of other keys are left out.
+ */
+export function templateContentPaths(template: string | undefined): string[] {
+    if (!template) return [];
+    const out = new Set<string>();
+    for (const match of template.matchAll(CONTEXT_RE)) {
+        const path = normalizePath(match[1]).split('.').map((s) => s.trim()).filter(Boolean).join('.');
+        if (path) out.add(path);
+    }
+    return [...out];
+}
+
+/** Any context pill, its key in group 1. */
+const ANY_CONTEXT_RE = /\{\{context\(\s*([^:;)\s]+)\s*:/g;
+
+/**
+ * True when a pill of the template reads a key of the host context (`currentUser`,
+ * `contentValues`, …), not only the referenced record. Only then a widget needs the merged data
+ * context to resolve it.
+ */
+export function usesHostContext(template: string | undefined): boolean {
+    if (!template) return false;
+    for (const match of template.matchAll(ANY_CONTEXT_RE)) {
+        if (!CONTEXT_KEYS.includes(match[1])) return true;
+    }
+    return false;
 }
 
 /** Append the derived populate paths to a content URL as `?populate=` params. */

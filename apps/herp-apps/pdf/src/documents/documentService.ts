@@ -3,6 +3,7 @@ import type { IPdfTemplate } from "../template/types.js";
 import type { ILetterhead } from "../pdf/letterhead.js";
 import type { IPdfRenderer } from "../pdf/gotenberg.js";
 import { validateBlocks } from "herp-blocks";
+import { pdfDocument } from "../template/documentType.js";
 import { renderTemplate } from "../template/render.js";
 import { applyLetterhead } from "../pdf/letterhead.js";
 import { rasterizeFirstPage } from "../pdf/rasterize.js";
@@ -88,7 +89,7 @@ export function missingSources(template: IPdfTemplate, request: IRenderRequest):
 /** What the block registry finds wrong with a template, one sentence per issue. */
 export function templateIssues(template: IPdfTemplate): string[] {
     // No styles means none to the renderer either: a style name then prints unstyled.
-    return validateBlocks(template.blocks, { target: "pdf", styles: template.styles ?? {} })
+    return validateBlocks(template.blocks, { documentType: pdfDocument, styles: template.styles ?? {} })
         .map((issue) => `${issue.path} ${issue.message}`);
 }
 

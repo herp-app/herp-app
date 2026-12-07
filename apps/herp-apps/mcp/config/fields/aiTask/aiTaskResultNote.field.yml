@@ -1,0 +1,12 @@
+# Told to the model when a search or list shows fewer rows than it matched. Without it many models
+# search again with other terms to get the rest. Empty means the default text of the app.
+_hid: Field__string.6b0d5b351daf361063938137
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskResultNote
+label: Result Note
+optional: true
+options: {}
+defaultInputWidget: FieldWidget.6b0d5b36fd5b5c6a2c63c11c
+description: "Told to the model when not all matches are shown. {{shown}}, {{total}} and {{limit}} are filled in. Empty: \"Showing the {{shown}} best of {{total}} matches. Do not load the rest. Use a more specific search term if you need another record.\""

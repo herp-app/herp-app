@@ -1,7 +1,10 @@
-import type { IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
+import type { IFieldWidget, ISchema, IValues, IView, IViewProps, IViewTable } from "herp-types";
+import type { ReactNode } from "react";
 import type { ViewColumnComponent } from "./viewColumnComponents";
 import { TableCell, TableRow } from "herp-ui";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { DataContextProvider, useDataContextSet } from "../../../app/dataContext/DataContext";
+import { hasPillAffix } from "../../fields/useFieldAffixes";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
@@ -21,10 +24,14 @@ import styles from "./ViewTableRow.module.css";
 /**
  * @file Row of the table view on herp-ui's TableRow (hover tint, the selected tint in selection mode):
  * one cell per column, rendered through the column's display widget. A click opens the first row
- * action in the tab (designer, 2026-11-17; a Cmd/Ctrl-click or a middle click in a new tab), but not
+ * action in the tab (a Cmd/Ctrl-click or a middle click in a new tab), but not
  * a click on a control in a cell or one that ends a text selection; the row actions sit in the ⋮
  * menu at the row's end (`ViewKanbanItemActions`); a right-click on the row opens the same actions
  * (`EntryContextMenu`).
+ * When a column's prefix or suffix holds a context pill, the data cells of the row get a
+ * data-context scope of their own with the row as `contentValues`, like a record display. So the
+ * pill reads the row's record (e.g. the code of the article it references), not the record of the
+ * scope around the view. The row actions keep the scope around the view.
  */
 
 type Column = IViewTable["columns"][number];
@@ -87,6 +94,28 @@ function ViewTableCell(props: {
     </TableCell>;
 }
 
+/**
+ * A data-context scope with `row` as `contentValues`. The row is there from the first render
+ * (initial data) and is set again when it changes (a live update, a refetch).
+ */
+function RowRecordScope({ row, schema, children }: { row: IValues; schema: ISchema; children: ReactNode }) {
+    // The row of the first render seeds the scope, RowRecordPublisher sets every later one.
+    const [initialData] = useState(() => ({ contentValues: { values: row, schema } }));
+    return <DataContextProvider contextName="tableRow" initialData={initialData}>
+        <RowRecordPublisher row={row} schema={schema} />
+        {children}
+    </DataContextProvider>;
+}
+
+/** Sets the changed row into the row's scope. The scope goes away with the row, so no clear. */
+function RowRecordPublisher({ row, schema }: { row: IValues; schema: ISchema }) {
+    const [setContext] = useDataContextSet("contentValues");
+    useEffect(() => {
+        setContext(row, schema);
+    }, [row, schema, setContext]);
+    return null;
+}
+
 type Props = {
     view: IView;
     table: IViewTable;
@@ -114,6 +143,8 @@ function ViewTableRow(props: Props) {
         return map;
     }, [configuration.entity.fields]);
     const resolveEntityKey = (fieldName: string): string => entityKeyByName.get(fieldName) ?? fieldName;
+    // Only a column with a pill in its prefix or suffix needs the row as its record scope.
+    const needsRecordScope = useMemo(() => table.columns.some((column) => hasPillAffix(column.field)), [table.columns]);
 
     // Selection mode: a row click toggles the entry (the control does too), a
     // double-click selects and applies it (picker). Otherwise a click runs the
@@ -137,7 +168,7 @@ function ViewTableRow(props: Props) {
         if (e.detail === 1 && openInNewTabOnClick(e)) {
             return;
         }
-        // A click on the row opens it with the first row action (designer, 2026-11-17).
+        // A click on the row opens it with the first row action.
         if (e.detail === 1 && firstAction && !isNewTabClick(e)) {
             go(firstAction, row as { _hid: string });
         }
@@ -148,6 +179,24 @@ function ViewTableRow(props: Props) {
     const onMouseDown = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
         preventMiddleScroll(e, !selection.active && canOpenInNewTab(firstAction));
     }
+
+    // The data cells. With a pill in a prefix or suffix they sit in the row's own record scope; the
+    // row actions keep the scope around the view.
+    const cells = table.columns.map((column) => {
+        const entityFieldKey = resolveEntityKey(column.field.name);
+        const hasValue = row.hasOwnProperty(entityFieldKey);
+        const value = hasValue ? row[entityFieldKey] : undefined;
+        const override = getReplaceOverride(columnComponents, column);
+
+        return <ViewTableCell
+            key={getHid(column.field._hid)}
+            row={row}
+            column={column}
+            value={value}
+            hasValue={hasValue}
+            override={override}
+        />;
+    });
 
     return <DisplayProvider 
                     schema={view.entity.fields} 
@@ -180,21 +229,9 @@ function ViewTableRow(props: Props) {
                             </TableCell>;
                         })}
 
-                        {table.columns.map((column) =>  {
-                            const entityFieldKey = resolveEntityKey(column.field.name);
-                            const hasValue = row.hasOwnProperty(entityFieldKey);
-                            const value = hasValue ? row[entityFieldKey] : undefined;
-                            const override = getReplaceOverride(columnComponents, column);
-
-                            return <ViewTableCell
-                                key={getHid(column.field._hid)}
-                                row={row}
-                                column={column}
-                                value={value}
-                                hasValue={hasValue}
-                                override={override}
-                            />;
-                        })}
+                        {needsRecordScope
+                            ? <RowRecordScope row={row} schema={view.entity.fields}>{cells}</RowRecordScope>
+                            : cells}
 
                         {trailingColumns.map((col, i) => {
                             const Cell = col.component;
@@ -212,7 +249,7 @@ function ViewTableRow(props: Props) {
 
                     </TableRow>
                     </EntryContextMenu>
-                </DisplayProvider>
+                </DisplayProvider>;
 }
 
 // A row re-renders only when its own props change, not on every render of the body.

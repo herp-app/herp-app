@@ -3,7 +3,7 @@ type: fieldWidgetType
 bundle: Bundle.6179165c20b32aa362bfba11
 name: calculatedPriceDisplay
 label: Calculated price
-description: "Shows the tiers a price provider computed, the provider and when."
+description: "Shows the tiers another app computed, that app and when."
 widgetType: display
 forFieldsOf: Field__document
 source:

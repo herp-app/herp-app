@@ -140,8 +140,14 @@ reconcile and reapply refuse the changed package.
 Put the bundle's configuration files in `config/` exactly as they look in a herp configurations
 tree (entities, fields, views, forms, …). The core derives idempotent ensure-operations from them
 at install: it merges into what exists, shows the operator per object what would change, and a
-re-install that changes nothing writes nothing. Ship the *current* state — after a rename, the
-files carry the new name; the move itself is a migration's job.
+re-install that changes nothing writes nothing. Ship the *current* state.
+
+**One hid, one document.** A delivered document keeps its type, name and bundle for its hid. To
+rename an entity or a field, ship the new name in `config/` under the same hid **and** a
+`renameEntity` or `renameField` migration in the version that ships it: the update runs the
+migration first, and the configuration then finds the document under its new name. Every other
+rename or move is refused before the first write: a renamed form, menu or other type, a rename
+without its migration, and a document moved to another bundle.
 
 **What an update keeps.** The installation and other apps add to what you deliver: a field in one
 of your entities, a placement in your form, a column in your view, an item in your enumeration, a
@@ -185,6 +191,80 @@ holds and never creates or changes the object itself. The install is refused wit
 the other app is not installed. A menu, a workflow or a widget type has no list to add to: deliver
 those in your own bundle (a menu names its `parent` itself, so it can hang below a menu of another app).
 
+**What your app builds on (`requires`).** A dock, and every hid in your ymls that names an object of
+another app (a field in a form, the `parent` of a menu, a widget), needs the unit of that object in
+`requires`: the core of its bundle, or the feature it belongs to. The core of your bundle declares
+it in your bundle yml:
+
+```yaml
+# config/myapp.bundle.yml
+_hid: Bundle.<your bundle>
+type: bundle
+name: myapp
+label: My App
+requires:
+  - bundle: Bundle.<the masterdata bundle>   # the core of masterdata
+    label: Masterdata                         # only for messages
+```
+
+A feature yml (a part of your bundle the operator switches on) takes `requires` the same way, for
+what only that feature needs:
+
+```yaml
+# config/features/billing/billing.feature.yml
+_hid: Feature.<billing>
+type: feature
+bundle: Bundle.<your bundle>
+name: billing
+requires:
+  - bundle: Bundle.<your bundle>
+    feature: Feature.<tracking>    # a feature of your own bundle: switched on with billing
+    label: Tracking
+  - bundle: Bundle.<the depot bundle>
+    feature: Feature.<ledger>      # a feature of another installed app: switched on there too
+    label: Depot › Ledger
+```
+
+- An entry is `bundle` alone (the core of that bundle) or `bundle` and `feature` (one feature of
+  it, which brings the core of its bundle too). `label` is optional and only used in messages.
+  There is no version and no other key: the check is against what the instance holds.
+- Requiring a bundle gives you its core, never its features. A feature always has the core of its
+  own bundle; you never write that.
+- It is transitive: what your requirements require, you may point at too.
+- System objects need no entry: the system bundle, its fields, layouts and widget types.
+- The check covers the whole package, also the features nobody switches on. A reference or a dock
+  into a unit you do not require refuses the install, the update and the activation. The message
+  names the entry to add: `add {bundle: Bundle.<hid>} to its requires`. The targets of your
+  migrations follow the same rule.
+- The core never builds on a feature of its own bundle: not in `requires`, not by a reference, not
+  by a dock. Move what the core needs into the core.
+- Units may not need each other in a circle.
+- A second bundle your package ships is a unit of its own too. Before its objects point into your
+  first bundle, its bundle yml lists that bundle in `requires`.
+
+The review shows what a requirement means on this instance, before anything is written:
+
+- a feature of your app that a chosen one needs is switched on too ("activates also");
+- a feature of another installed app that you need is switched on in that app as well, listed per
+  app;
+- `install <label> first` when the instance does not have the bundle you require. On a fresh
+  instance, install the apps in the order of their `requires`;
+- `update <app> first` when the other app's package changed since its install, or when its
+  installed version does not deliver the feature you need.
+
+A feature of your app that is on by itself (on by default at an install without a choice, or
+already there because its objects lie on the instance) stays off when a requirement of it cannot be
+met: the run goes on without it and logs why. A busy app is the exception. While another run of the
+app you need is in flight, the install, update or activation is refused with `"<app>" is busy:
+another run of it is in flight — try again when it is done`, also for a feature on by itself. Try
+again when that run is done.
+
+A reapply switches nothing on. A feature of your app that an installed feature needs and that is
+not installed refuses it: activate that feature first. A reconcile switches such features of your
+own app on. Neither ever switches on a feature of another app: such a need refuses the run. A
+reference or a dock without its `requires` entry refuses an install, an update and an activation.
+A reapply and a reconcile of a package that was already consented go on, and write it as a warning.
+
 ### migrations/ — versioned history for updates
 
 A fresh installation gets the state and runs **no** migrations. An update runs every migration
@@ -208,6 +288,9 @@ Rules, all enforced at your startup or at the operator's review — never silent
   is the id of a placement, the hid an entry places (a field, a menu, an entity) or the key of an
   enumeration item. For a field use `configType: field` and `list: items`.
 - Every target (entity, `setDefault` field) must exist — or arrive in the same delivery.
+- `renameEntity` and `renameField` go together with the new name in `config/`, under the same hid.
+  The update checks your `config/` against the instance as the renames of its range leave it, so
+  the rename must lie between the installed and the new version.
 
 ### releases/ — one note per version
 
@@ -262,6 +345,10 @@ app.task({ name: "resync", title: "Resync everything", path: "/tasks/resync" });
 // A workflow node users can wire into their flows.
 app.node({ name: "calculate", label: "Calculate", inputs: { /* field defs */ } });
 
+// An entry of the search palette (Cmd+K) that opens a panel of the app.
+app.paletteEntry({ name: "note", label: "Write a note", icon: "edit_note", entry: "widgets/palette.js", command: "note" });
+await app.static({ root: "build/widgets" });
+
 await app.app.start();
 ```
 
@@ -269,6 +356,60 @@ await app.app.start();
 underlying fastify instance for your own routes, `app.configuration` the config manager backed
 by the mounted `configuration/config.json` — which is also where the core writes your credentials
 at install. Never commit that file with real values.
+
+## An entry in the search palette
+
+`app.paletteEntry({ name, label, icon?, description?, entry, export?, command?, weight? })` adds an entry to the
+search palette (Cmd+K). It travels with the registration, like tasks and nodes, so declare it
+before `app.app.start()`. While a user types, the palette lists it as "<label>: <typed text>".
+Only users with the read right on the app (List apps, which a role may filter to single apps) see
+it, and only while the app is installed. `entry` is made of letters, digits, `.`, `_`, `-` and
+single slashes, with no `.` or `..` segment; the SDK and the core refuse anything else. The `label` is English; the web translates it with the
+app's translations.
+
+`command` (optional) is a short lowercase word, e.g. `note`: a letter, then letters, digits and `-`,
+at most 24 (`isValidPaletteCommand` in `herp-types/utils`). One app cannot use it twice; two apps
+may share one, and the palette then lists both. While the search starts with `/`, the palette lists
+only commands: `/` or a part of a command lists them as "/note" with the label, `/note` alone opens the
+panel with an empty question, and `/note some text` puts the entry at the top with the question
+"some text", so Enter runs it. The typed word is read in lowercase and may be the start of a
+command (`/no some text` lists every command it begins, the full one first).
+
+`weight` (optional) places the entry among the other hits, higher lists higher: a whole number from 0
+to 800 (`isValidPaletteWeight`), 500 when empty. The web's built-in sources have fixed weights:
+the calculator 900 (it only answers an expression), navigation 400, records 300. So an entry without
+a weight is the first row of a normal search, and Enter runs it. The chip "Apps" lists only the app
+entries; it and the type chips of the records exclude each other.
+
+Choosing the entry opens its panel inside the palette, in place of the results: the component
+`export` (default `default`) of the ES module at `entry` under the app's UI root. Serve it with
+`app.static()` and build it like a field widget bundle (`herp-widget/vite`); `react` and
+`herp-ui` come from the host. The panel gets `PalettePanelProps` from herp-widget:
+
+- `question`: the text typed when the entry was chosen; empty for `/note` alone or the row "Continue".
+- `via`: how the entry was chosen: `"search"` from a normal search ("<label>: <text>", the start of
+  something new), `"command"` by its command (`/note`, with or without text, carrying on), or
+  `"resume"` by the row "Continue" (going back, no text).
+- `openedAt`: when the entry was chosen. A new value while the panel is mounted means it was chosen
+  again: take the new `question` and `via` as a new request.
+- `appFetch(path, init?)`: a `fetch` against the app's own api (`/apps/<app>/api` + `path`), as the user.
+- `notify()`: there is something new. While the palette is closed, its search field shows a dot.
+- `close()`: close the panel and go back to an empty search (so a reflex Enter does not ask again).
+- `hide()`: close the palette and keep the panel, for example after a record link in it opened the record.
+- `setResume(label | null)`: while the search is empty, the palette lists a row "Continue: <label>" at
+  the top that opens this panel with an empty question. The host keeps the label for the browser
+  tab (sessionStorage, by entry), also after the panel was unmounted; `null` removes the row. No row
+  shows once the app or the entry is gone for the user.
+- `visible`: false while the palette is closed.
+
+The panel stays mounted, hidden, while the palette is closed (by the user or by `hide()`), so a running answer goes on, and
+Cmd+K shows the same panel again within 5 minutes of the last close. After that the palette opens on an
+empty search with your "Continue" row, and the panel is unmounted as with the back button (not through
+`close()`). Going back to the search or `close()` unmounts it, so keep what
+must survive that (a conversation) in the panel's own storage, for example sessionStorage. Whether
+the app is ready to answer is the panel's business: it shows its own message. The example in
+[examples/simple_app](./examples/simple_app) has an entry with a small panel written as a plain
+ES module.
 
 ## Reading your settings
 
@@ -343,6 +484,69 @@ app.onReady(async () => {
 | `invalid` | 400, the stored values do not fit the schema. The message is the core's own. It names the setting and the rule, never a value | an admin fixes them on the app page |
 | `failed` | anything else, for example the core is not reachable | retry |
 
+## Time in the zone of the tenant
+
+An app runs in a container whose clock is usually UTC. "Today", the start of a day or a time as
+text depend on a time zone, and that is the zone of the tenant. `app.time()` loads it once and
+gives the functions of `herp-times` with the zone already set. After the one `await` they are
+synchronous.
+
+The app has to declare this entry in manifest.yml, so the operator sees it in the install review:
+
+```yaml
+permissions:
+  - label: Tenants
+    type: allow
+    schema: Content__system__tenants
+    actions: [read]
+```
+
+```ts
+node.onExecute(async ({ inputs }) => {
+    // inside a node this is the zone of the job's tenant
+    const time = await app.time();
+
+    const today = time.today();                            // "2026-03-29"
+    const { start, end } = time.dayBounds(today);          // first moment of today and of tomorrow
+    const due = time.toInstant("2026-03-30T09:00");        // a Date
+    const local = time.toLocal(inputs.createdAt);          // "2026-03-29T00:30"
+    const text = time.format(due, "dd.MM.yyyy HH:mm");     // "30.03.2026 09:00"
+    const long = time.format(due, { dateStyle: "long" }, "de-DE");
+
+    return { outputs: { today, text, long } };
+});
+```
+
+- **Which tenant.** `app.time(tenant)` takes the tenant hid you name. `app.time(null)` takes the
+  default tenant (the oldest one). Without an argument it takes the tenant of the work in progress
+  (a node's job, or `runInTenant`), else the default tenant. App routes run without a tenant, so
+  there it is the default tenant unless you name one.
+- **Another zone.** Every function takes a zone as the last argument, for example
+  `time.today("America/New_York")` or `time.format(due, "HH:mm", "en-US", "Asia/Tokyo")`.
+- **`zone` and `source`.** `time.zone` is the zone in use. `time.source` is `"tenant"`, or
+  `"fallback"` when the tenant has no valid zone. Then the zone is `FALLBACK_TIME_ZONE` of
+  herp-times, which is `"UTC"`, and the app logs it once for that tenant. The zone of the process is
+  never used.
+- **`format`** takes a pattern (`y yy yyyy`, `M MM MMM MMMM`, `d dd`, `H HH h hh`, `m mm`, `s ss`,
+  `S SS SSS`, `a`, `E EE EEE EEEE`, `xxx XXX`, text in single quotes) or Intl options. Another letter
+  throws. The locale is `en-US` when you give none.
+- **Kept for 10 minutes.** All tenants come with one request and are kept about 10 minutes. After
+  that `app.time()` answers at once with the zones it has and loads them again in the background, so
+  a core that does not answer does not block it. Calls at the same time share the request. A tenant
+  hid the app does not know yet causes one reload, and that call waits for it. When a reload fails,
+  the app keeps the zones it has and logs it once. The built-in task "Clear Cache" forgets them.
+- **In specs** `createAppTime(zone, { now })` (exported by `herp-app`) gives the same object with
+  a clock you set.
+- **It can fail** with an `AppTimeError` whose `reason` says why:
+
+| reason | when | what to do |
+|---|---|---|
+| `notDeclared` | the manifest has no `Content__system__tenants` with `read`. No request was sent | add the entry above |
+| `notInstalled` | no credentials yet, or the core answers 401 | call it in `onReady` or later |
+| `refused` | 403, the core does not let the app read tenants, for example the operator did not grant the entry | the message names the entry, grant it on the app page |
+| `unknownTenant` | the tenant hid is not in the list of the core, also after a reload | check the hid |
+| `failed` | anything else when nothing was loaded yet, or when the reload for an unknown tenant hid fails, for example the core is not reachable | retry |
+
 ## Finding your sidecars
 
 A sidecar is a container the core starts next to the app, declared under `sidecars` in
@@ -397,6 +601,72 @@ knowing:
 Parked files live on disk for 15 minutes by default (`ttlMs` to change it) and are served on the
 core-facing listener only, gated by a per-file token. They are dropped by expiry, never on read —
 the engine may re-execute a node after a runner reclaim, and that re-run has to find the same file.
+
+## Telling the core which documents you render
+
+An app that renders block documents (the package `herp-blocks`: a PDF template, a mail template)
+declares one **document type** per renderer. A document type says which blocks the renderer draws
+and what it can do. The core gets it with the registration, like the workflow nodes, and offers the
+document types of the installed apps under `GET /api/blocks/documentTypes`.
+
+```ts
+import { blockTypes, defineDocumentType } from "herp-blocks";
+
+const { text, image, table } = blockTypes;
+
+export const offer = defineDocumentType()({
+    _hid: "BlockDocumentType.<hid>",      // the hid from `herp-cli hid`
+    name: "print.example.com/offer",      // <app name>/<name>, the app name as in manifest.yml
+    label: "Offer",
+    capabilities: ["stylesheet"],         // what the renderer can do, see CAPABILITIES in herp-blocks
+    blocks: { text, image, table },       // the blocks the renderer draws
+});
+
+app.documentType(offer);                  // before app.app.start()
+```
+
+- **The name starts with the name of your app**, not with its bundle. Several apps can share a
+  bundle, the name of an app is unique in a herp system.
+- **One document type per renderer.** An app that renders a PDF and a label declares two.
+- **Your renderer is checked against it.** Declare the renderer map as
+  `satisfies BlockRenderers<typeof offer, [Scope], string>` and a block you list without drawing
+  it fails the build. `renderBlock(offer, renderers, block, scope)` hands a block to its renderer,
+  `validateBlocks(blocks, { documentType: offer })` checks a stored document.
+- **`app.documentType` fails at start** for what the core would refuse: a name that is not of this
+  app, a name or a hid used twice, one block name for two different blocks.
+
+A block of your own is an interface, a descriptor and an entry in the document type. Its type
+carries the name of the app, so it can never meet a block of `herp-blocks`:
+
+```ts
+import type { Bound, IBlock, IBlockBase, IBlockTypeDef } from "herp-blocks";
+import { blockBase, blockTypes, defineDocumentType } from "herp-blocks";
+
+interface IStampBlock extends IBlockBase {
+    type: "print.example.com/stamp";
+    text: Bound;
+}
+
+const stamp = {
+    _hid: "BlockDesignerType.<hid>",
+    label: "Stamp",
+    icon: "approval",
+    props: { ...blockBase, text: { kind: "bound", label: "Text", required: true } },
+} as const satisfies IBlockTypeDef<IStampBlock>;
+
+// The union of the block interfaces is given, because the document type holds own blocks.
+export const offer = defineDocumentType<IBlock | IStampBlock>()({
+    _hid: "BlockDocumentType.<hid>",
+    name: "print.example.com/offer",
+    label: "Offer",
+    capabilities: ["stylesheet"],
+    blocks: { text: blockTypes.text, "print.example.com/stamp": stamp },
+});
+```
+
+Reading the registry needs the right `BlockDocumentType` with the action `read`. No role has it by
+itself. An app that wants to read it asks for it in the `permissions` of its manifest. Your own
+document types you know from your code, so most apps do not need it.
 
 ## The Dockerfile contract
 
@@ -457,12 +727,14 @@ review, no update: a redeploy changes nothing about what is installed.
 ### Ship a change — either way
 
 1. Change the `config/` files to the new state.
-2. If something existing moves — rename, backfill — copy the migration in and version it.
+2. If something existing changes — a renamed entity or field, a backfill, a data move — copy the
+   migration in and version it. A renamed entity or field keeps its hid in `config/`.
 3. Add `releases/<version>.md`.
 4. Raise `version:` in the manifest. One commit, all four.
 
 The operator sees the update, reads exactly your note, reviews per object what changes, and
-applies: migrations first (they act on the old shape), then the state, then a candidate container
+applies: migrations first (renames, removes, type changes and data moves act on the old shape),
+then the state, then a candidate container
 proves the new version boots before the old one is replaced.
 
 **Drift repair:** the manage page's "Reapply configuration" puts the delivered state back — under

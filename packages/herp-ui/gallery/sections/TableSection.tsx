@@ -21,7 +21,7 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 import styles from "./TableSection.module.css";
 
 /**
- * @file Gallery section of the herp-ui Table, after the designer's orders board: the orders table
+ * @file Gallery section of the herp-ui Table: the orders table
  * (outlined, sortable columns, a link in the first column, status chips, right-aligned totals, row
  * actions, selection with the page checkbox, paging over 128 sample rows), the sticky head in a
  * fixed-height box, the small size, the single-choice look, loading and empty, and the Checkbox

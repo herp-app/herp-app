@@ -5,7 +5,7 @@ import { FieldRow } from 'herp-ui';
  * @file The label row of a field whose label sits on the left (`labelPlacement: left`), drawn by the
  * herp-ui FieldRow: a label column (2/5) beside the value column (3/5) and below 320px of its own
  * width the label on top. The row draws no line: the slot that stacks the fields (a herp-ui
- * FieldRowList) draws the lines between rows (handover 10.1).
+ * FieldRowList) draws the lines between rows.
  * Shared by display fields (`FieldDisplayLabel`, mode `read`) and form inputs (`Field`, mode `edit`,
  * where the label is a `<label htmlFor>` of the input, the row aligns at the top and the widget
  * drops its own label). `data-field-label-row` marks the row for specs and the designer preview.

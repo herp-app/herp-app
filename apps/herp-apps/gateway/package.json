@@ -1,6 +1,6 @@
 {
     "name": "herp-app-gateway",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "description": "Publishes admin-defined data and action endpoints of herp as a REST api with OpenAPI docs.",
     "main": "build/index.js",
     "type": "module",

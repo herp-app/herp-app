@@ -4,7 +4,7 @@ import { cx } from "../../utils/cx";
 import menuStyles from "../Menu/Menu.module.css";
 
 /**
- * @file herp-ui ContextMenu (handover 10.12): a menu for any element, on Base UI ContextMenu. It opens
+ * @file herp-ui ContextMenu: a menu for any element, on Base UI ContextMenu. It opens
  * on a right-click and on a long press (touch) at the pointer, and from the keyboard (the context-menu
  * key or Shift+F10 on the focused element) below the element; it closes on Escape, an outside press
  * or a chosen item, and the arrow keys move through the items as in Menu. The items are the Menu's

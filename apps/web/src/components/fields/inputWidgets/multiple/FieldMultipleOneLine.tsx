@@ -14,9 +14,11 @@ import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { styled } from "@mui/material/styles";
 import { getHid } from '../../../../utils/helper';
 import type { IFormOverrides } from '../../../forms/FormInterfaces';
+import useFieldAffixes from '../../useFieldAffixes';
 
 /**
  * @file Input widget of a multiple field that lays its items out in one line.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
 
@@ -62,14 +64,15 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
         props: { ...overrides?.props, TextField: { ...overrides?.props?.TextField, margin: "none" } },
     }), [overrides]);
 
+    const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode } = {};
 
-    if (field.options && field.options.prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
+    if (prefix) {
+        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
     }
 
-    if (field.options && field.options.suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
+    if (suffix) {
+        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
     }
 
     const addElement = useCallback(() => {

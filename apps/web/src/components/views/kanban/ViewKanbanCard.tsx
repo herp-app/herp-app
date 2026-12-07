@@ -2,15 +2,13 @@ import type { IValues } from "herp-types";
 import { Box } from "@mui/material";
 import { useEffect, useRef } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { useAtomValue, useSetAtom } from "jotai";
-import { viewConfigAtom, clearViewSelectionAtom, setViewSelectionAtom } from "../ViewContext";
+import { useAtomValue } from "jotai";
+import { viewConfigAtom } from "../ViewContext";
 import DragBox from "../../../ui/components/DragBox";
 import SelectionControl from "../viewSelection/SelectionControl";
-import { useViewSelection } from "../viewSelection/useViewSelection";
+import { useEntryOpen } from "../useEntryOpen";
 import { useKanbanDndState } from "./KanbanDndContext";
 import { getHid } from "../../../utils/helper";
-import useTabNavigate from "../../../app/tabs/useTabNavigate";
-import { canOpenInNewTab, isNewTabClick, preventMiddleScroll } from "../../../app/tabs/newTabClick";
 import styles from "./ViewKanbanCard.module.css";
 
 /**
@@ -18,7 +16,7 @@ import styles from "./ViewKanbanCard.module.css";
  * Cmd/Ctrl-click or middle click opens its first item action in a new tab. The card is the kit's
  * card look (1px divider border, 4px corners, no shadow; a light shadow on hover, the readable blue
  * outline when selected), the drag handle shows on hover; with the ⋮ menu the content keeps its
- * corner free, so no field runs under it.
+ * corner free, so no field runs under it. The click logic is shared with the planner (useEntryOpen).
  */
 
 
@@ -33,41 +31,13 @@ type Props = {
 export default function ViewKanbanCard(props: Props) {
     const { children, item, column, hasActions } = props;
     const ref = useRef<HTMLDivElement>(null);
-    const selection = useViewSelection();
-    const setSelection = useSetAtom(setViewSelectionAtom);
-    const clearSelection = useSetAtom(clearViewSelectionAtom);
     const configuration = useAtomValue(viewConfigAtom);
     const hid = getHid(item._hid);
-    const isSelected = selection.isSelected(hid);
-    const { openInNewTab } = useTabNavigate();
-    const firstAction = configuration.viewType.kanban?.itemActions?.[0];
-    const newTabActive = !selection.active && !!firstAction && canOpenInNewTab(firstAction);
-
-    const openFirstActionInNewTab = (e: React.MouseEvent): boolean => {
-        if (!newTabActive || !firstAction || !isNewTabClick(e)) return false;
-        e.stopPropagation();
-        openInNewTab(firstAction, { item: { _hid: hid } });
-        return true;
-    };
-
-    // Normal mode: a click opens the card in the edit sidebar (one card at a
-    // time, clicking it again closes). Selection mode ("Select multiple" or a
-    // picker): a click toggles the entry, a double-click selects and applies
-    // it — the sidebar stays closed.
-    const cardSelect = (id: string, detail: number) => {
-        if (selection.onEntryClick(id, detail)) {
-            return;
-        }
-        // Normal mode: only the first click of a sequence acts, so a quick
-        // double-click does not open and immediately close the sidebar.
-        if (detail > 1) return;
-        if (!configuration.viewType.kanban?.editForm) return;
-        if (isSelected) {
-            clearSelection();
-        } else {
-            setSelection([id]);
-        }
-    }
+    // A click chooses the card for the rail, a Cmd/Ctrl or middle click opens the first action in a new tab
+    const { selection, isSelected, onClick, onAuxClick, onMouseDown } = useEntryOpen(hid, {
+        editForm: configuration.viewType.kanban?.editForm,
+        itemActions: configuration.viewType.kanban?.itemActions,
+    });
 
     const { setNodeRef: setDropRef } = useDroppable({
         id: `kanban-card-${item._hid}`,
@@ -120,13 +90,9 @@ export default function ViewKanbanCard(props: Props) {
                 className={styles.card}
                 data-selected={isSelected ? "" : undefined}
                 data-dragging={isDragging ? "" : undefined}
-                onClick={(e) => {
-                    e.stopPropagation();
-                    if (e.detail <= 1 && openFirstActionInNewTab(e)) return;
-                    cardSelect(hid, e.detail);
-                }}
-                onAuxClick={openFirstActionInNewTab}
-                onMouseDown={(e) => preventMiddleScroll(e, newTabActive)}
+                onClick={onClick}
+                onAuxClick={onAuxClick}
+                onMouseDown={onMouseDown}
             >
                 {selection.active && <Box sx={{ position: "absolute", top: 4, left: 4, zIndex: 2 }}>
                     <SelectionControl

@@ -1,0 +1,37 @@
+_hid: Display.6a9fdd9a01730332e5e6cfc2
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+name: paymentConditionDisplay
+label: Payment Condition
+description: A payment condition for orders
+headerTitle: >-
+  {{translate(eyJ0ZXh0IjoiUGF5bWVudCBDb25kaXRpb24iLCJyZXBsYWNlciI6e319)}}:
+  {{context(contentValues:/title;defaultValue:-)}}
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.6579bf92e8605fc8d4f6d151
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9da4
+        element:
+          field:
+            fieldReference: Field__string.6579c01be8605fc8d4f6e303
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9da6
+        element:
+          field:
+            fieldReference: Field__string.6579c023e8605fc8d4f6e8fa
+      - slotId: timeline
+        _hid: Item.6affe726ca281862fe604275
+        element:
+          timeline:
+            timelineReference: Timeline.6affe72575f76309c9558464
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+actions:
+  - Menu.6579c1768c98b2efacb5b731

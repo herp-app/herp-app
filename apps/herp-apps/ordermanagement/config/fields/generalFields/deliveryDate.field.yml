@@ -1,0 +1,7 @@
+type: field
+fieldType: dateOnly
+bundle: Bundle.6179165c20b32aa362bfba11
+name: deliveryDate
+label: Delivery Date
+optional: true
+_hid: Field__dateOnly.617916fb9dd3f7a3cb4bc6a0

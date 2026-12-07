@@ -3,7 +3,7 @@ import { cx } from "../../utils/cx";
 import styles from "./PageHeader.module.css";
 
 /**
- * @file herp-ui PageHeader: the head of a page, with the props the handover proposes: `breadcrumb`
+ * @file herp-ui PageHeader: the head of a page, with these props: `breadcrumb`
  * above the title, `media` (a picture) beside it, `title` in the title text style, `subtitle`, `meta`
  * under the title (chips, "Variant of …") and `actions` on the right. It has no MUI counterpart; it
  * replaces the look of the app's SectionHeader, which keeps its breadcrumb logic and action portal

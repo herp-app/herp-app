@@ -25,7 +25,8 @@ import {
     placedFieldHid,
     placedEmbeddedHid,
     placementOverridesFromSlot,
-    type EmbeddedLayout,
+    placementSeedSlotKeys,
+        type EmbeddedLayout,
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
@@ -40,7 +41,8 @@ import { HostContextPublisher } from '../../../../app/dataContext/HostContextPub
 import { FieldPresentationProvider, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 
 /**
- * @file The form designer's inner shell: loads the form, seeds its placements (with their stable
+ * @file The form designer's inner shell (LayoutEntityProvider also gives the live entity fields,
+ * the record the pills of a prefix or suffix offer): loads the form, seeds its placements (with their stable
  * id and every per-placement override), wires the palette-drop handler (a new placement gets its
  * stable id there) and mounts the layout designer with the
  * form editor. Form-level metadata edits (incl. the presentation defaults) are held here and
@@ -408,7 +410,9 @@ export function FormDesignerInner({
         const visibilityGroups = liveLayoutEntry?.visibilityGroups ?? mainConfig?.visibilityGroups;
         if (!slots) return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
 
-        for (const slot of slots) {
+        // A placement inside a placed card goes under the card's inner slot.
+        const seedKeys = placementSeedSlotKeys(slots);
+        for (const [index, slot] of slots.entries()) {
             // Normalize depth-1-populated `*Reference` values back to bare hid
             // strings so the placer carries the same wire shape FormSync emits.
             const normalized = normalizeSlotElementRefs(slot.element);
@@ -435,7 +439,7 @@ export function FormDesignerInner({
                 label: field?.label ?? embedded?.label,
                 ...placementOverridesFromSlot(slot),
             });
-            (assignments[slot.slotId] ??= []).push(id);
+            (assignments[seedKeys[index]] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
     }, [liveFormChange, mainConfig, fieldsByHid, embeddedByHid]);
@@ -455,7 +459,7 @@ export function FormDesignerInner({
         <DataContextProvider contextName="formDesignerScope">
         <FormDesignerScopePublisher entityFields={liveEntityFields} />
         <HostContextPublisher contextSchema={editedForm.contextSchema} />
-        <LayoutEntityProvider value={{ entityHid }}>
+        <LayoutEntityProvider value={{ entityHid, fields: liveEntityFields }}>
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}

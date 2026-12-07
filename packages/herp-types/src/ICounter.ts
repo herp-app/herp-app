@@ -1,7 +1,7 @@
 /**
  * @file Shared contracts of the counters behind `{{index(name;length)}}`: the yml definition
- * (`<bundle>/counters/<name>.counter.yml`, configuration), the stored state (`_herp_counters`,
- * database) and the shapes the counter admin api returns.
+ * (`<bundle>/counters/<name>.counter.yml`, configuration, with the feature it belongs to when it has
+ * one), the stored state (`_herp_counters`, database) and the shapes the counter admin api returns.
  */
 
 /** The period after which a counter starts again at 1. Weeks are ISO weeks (Monday start). */
@@ -25,6 +25,8 @@ export interface ICounterDefinition {
     _hid: string;
     type: "counter";
     bundle: string;
+    /** The hid of the feature the definition belongs to. Without it the definition is part of the core of its bundle. */
+    feature?: string;
     name: string;
     label?: string;
     /** Starts again at 1 when this period changes; omitted = never resets. */

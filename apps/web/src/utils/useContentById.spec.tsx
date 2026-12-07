@@ -15,8 +15,9 @@ import { DataContextProvider } from "../app/dataContext/DataContext";
  * @file Unit tests of `useContentById`. A caller's `meta` (quiet statuses) adds to the context
  * header instead of replacing it, and neither a missing record nor an answer the caller declared
  * quiet is asked for again. It also tests the path the hook asks: a config hid below its type's
- * `restPath`, a content hid below its content path, and no request at all for a hid whose type
- * names no endpoint or is a family member. Such a query fails on its own and at once.
+ * `restPath`, a content hid below its content path, a field of one field type below the fields
+ * path, and no request at all for a hid whose type names no endpoint. Such a query fails on its
+ * own and at once.
  */
 
 const RECORD_HID = "Content__shop__customer.65f000000000000000000001";
@@ -166,6 +167,8 @@ describe("useContentById paths", () => {
         [`FieldWidgetType.${HEX}`, `/fieldWidgets/types/FieldWidgetType.${HEX}`],
         [`LayoutEmbedded.${HEX}`, `/layouts/embedded/LayoutEmbedded.${HEX}`],
         [`Content__crm__customers.${HEX}`, `/content/crm/customers/Content__crm__customers.${HEX}`],
+        // A field of one field type is served by the fields endpoint of its family.
+        [`Field__dateOnly.${HEX}`, `/fields/Field__dateOnly.${HEX}`],
     ])("asks for %s at its endpoint", async (hid, path) => {
         renderWithClient(client, <PathProbe hid={hid} />);
         await waitFor(() => expect(screen.getByTestId("probe").textContent).toBe("success|"));
@@ -178,7 +181,8 @@ describe("useContentById paths", () => {
         expect(requested).toEqual([]);
     });
 
-    it.each([`User.${HEX}`, `Counter.${HEX}`, `Translation.${HEX}`, `Field__string.${HEX}`, `Content__crm.${HEX}`])("sends no request for %s", async (hid) => {
+    // A family without a by-id endpoint (`Version__crm__customers`) gets no path either.
+    it.each([`User.${HEX}`, `Counter.${HEX}`, `Translation.${HEX}`, `Version__crm__customers.${HEX}`, `Content__crm.${HEX}`])("sends no request for %s", async (hid) => {
         renderWithClient(client, <PathProbe hid={hid} />);
         await waitFor(() => expect(screen.getByTestId("probe").textContent).toBe("error|No path is given"));
         await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });

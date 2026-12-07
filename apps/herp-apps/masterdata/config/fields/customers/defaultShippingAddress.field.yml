@@ -1,0 +1,13 @@
+_hid: Field__reference.627e4cc6fd17915865fa2610
+fieldType: reference
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: defaultShippingAddress
+type: field
+label: Default Shipping Address
+defaultInputWidget: FieldWidget.628356a0df46a07583ddd630
+defaultDisplayWidget: FieldWidget.628377ae7c5bcb26c52b37d4
+options:
+  prefix: "📦"
+reference:
+  type: Content__masterdata__addresses
+  filter: '{"fields": {"_hid": {"$in": "{{context(formValues:/addresses;error:Please add an address first)}}"}}}'

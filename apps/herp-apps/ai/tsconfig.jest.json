@@ -3,6 +3,7 @@
   "compilerOptions": {
     "verbatimModuleSyntax": false,
     "isolatedModules": true,
+    "jsx": "react-jsx",
     "types": [
       "node",
       "jest"

@@ -1,16 +1,17 @@
-import type { IMigrationOperation } from "herp-types";
+import type { IConfigChange, IMigrationOperation } from "herp-types";
 import { describe, expect, it } from "vitest";
 import {
-    type AppConfiguration, changeChipOf, changeSummary, configurationDetail, configurationLabel, dockDetail, dockedHidsOf,
-    groupByBundle, kindOf, operationSummary, orderByChange, typeSummary,
+    type AppConfiguration, changeChipOf, changeSummary, changesOf, configurationDetail, configurationLabel, dockDetail,
+    groupByBundle, isDock, kindOf, operationSummary, orderByChange, typeSummary,
 } from "./reviewConfiguration";
 
 /**
  * @file Spec of the pure helpers of the install review: the groups of the delivered configuration
  * by bundle, the summaries of a bundle, the label and second line of one object, the order of
- * the objects by their kind of change, and the short text of a migration operation. And docks, the
- * objects of another party the app only adds entries to: which hids they are, their chip and the
- * line that says what is added.
+ * the objects by their kind of change, and the short text of a migration operation. The change of
+ * each document is found by its position, so two documents with one hid keep their own change. And
+ * docks, the objects of another unit the app only adds entries to: which documents they are, their
+ * chip and the line that says what is added.
  */
 
 const configuration = (values: Record<string, unknown>): AppConfiguration => values as unknown as AppConfiguration;
@@ -33,6 +34,8 @@ describe("groupByBundle", () => {
             [OTHER_BUNDLE_HID, undefined, 1],
         ]);
         expect(groups[0].configurations).toEqual([BUNDLE, ENTITY, MENU]);
+        // The same objects, not copies: the change of a document is looked up by the object.
+        expect(groups[0].configurations[1]).toBe(ENTITY);
     });
 });
 
@@ -50,12 +53,42 @@ describe("typeSummary", () => {
     });
 });
 
-describe("kindOf", () => {
-    it("reads the kind of change of an object by its hid", () => {
-        const changes = new Map([[String(ENTITY._hid), "update" as const]]);
+describe("changesOf and kindOf", () => {
+    it("reads the kind of change of a document from the change at its position", () => {
+        const changes = changesOf([BUNDLE, ENTITY], [
+            { hid: String(BUNDLE._hid), kind: "unchanged" },
+            { hid: String(ENTITY._hid), kind: "update" },
+        ]);
 
+        expect(kindOf(changes, BUNDLE)).toBe("unchanged");
         expect(kindOf(changes, ENTITY)).toBe("update");
         expect(kindOf(changes, MENU)).toBeUndefined();
+    });
+
+    it("keeps the kinds of a core form and a feature dock with the same hid apart, and only the dock is a dock", () => {
+        const FORM_HID = "Form.6b0eab26b733506b924ca22f";
+        const FEATURE_HID = "Feature.6b0eab26de8a61c8565e403b";
+        const coreForm = configuration({ _hid: FORM_HID, type: "form", bundle: BUNDLE_HID, name: "parcelForm", label: "Parcel", layouts: [] });
+        const featureDock = configuration({ _hid: FORM_HID, type: "form", bundle: BUNDLE_HID, name: "parcelForm", feature: FEATURE_HID, layouts: [] });
+        const changes = changesOf([coreForm, featureDock], [
+            { hid: FORM_HID, kind: "create" },
+            { hid: FORM_HID, kind: "update", dock: true, feature: FEATURE_HID },
+        ]);
+
+        expect(kindOf(changes, coreForm)).toBe("create");
+        expect(kindOf(changes, featureDock)).toBe("update");
+        expect(isDock(changes, coreForm)).toBe(false);
+        expect(isDock(changes, featureDock)).toBe(true);
+        // Each document counts on its own in the summary of the whole review.
+        expect(changes.size).toBe(2);
+    });
+
+    it("uses no change whose hid is not the hid of the document at its position", () => {
+        const changes = changesOf([ENTITY, MENU], [{ hid: String(MENU._hid), kind: "create" }]);
+
+        expect(kindOf(changes, ENTITY)).toBeUndefined();
+        expect(kindOf(changes, MENU)).toBeUndefined();
+        expect(changes.size).toBe(0);
     });
 });
 
@@ -105,12 +138,16 @@ describe("docks", () => {
     const ENTITY_DOCK = configuration({ _hid: "Entity.6af000000000000000000006", type: "entity", bundle: OTHER_BUNDLE_HID, name: "product", fields: { priceTable: "Field__document.6af000000000000000000007", taxScheme: "Field__enumeration.6af000000000000000000008" } });
     const FORM_DOCK = configuration({ _hid: "Form.6af000000000000000000009", type: "form", bundle: OTHER_BUNDLE_HID, name: "productForm", layouts: [{ layout: "Layout.6af00000000000000000000a", slots: [] }] });
 
-    it("reads the docked hids from the changes of the core", () => {
-        const docked = dockedHidsOf([
+    it("reads the docks from the changes of the core, document by document", () => {
+        const delivered: Array<IConfigChange> = [
             { hid: String(ENTITY._hid), kind: "create" },
             { hid: String(ENTITY_DOCK._hid), kind: "update", dock: true },
-        ]);
-        expect([...docked]).toEqual([ENTITY_DOCK._hid]);
+        ];
+        const changes = changesOf([ENTITY, ENTITY_DOCK], delivered);
+
+        expect(isDock(changes, ENTITY)).toBe(false);
+        expect(isDock(changes, ENTITY_DOCK)).toBe(true);
+        expect(isDock(changes, MENU)).toBe(false);
     });
 
     it("says of a dock that it adds entries, and keeps the chips of every other object", () => {
@@ -123,5 +160,11 @@ describe("docks", () => {
     it("names the fields docked into an entity and the lists a document gets entries in", () => {
         expect(dockDetail(ENTITY_DOCK, translate)).toBe("Docks fields: priceTable, taxScheme");
         expect(dockDetail(FORM_DOCK, translate)).toBe("Adds entries to: layouts");
+    });
+
+    it("does not take the feature a dock belongs to for a list it adds entries to", () => {
+        const featureDock = configuration({ ...FORM_DOCK, feature: "Feature.6b0eab26de8a61c8565e403b" });
+
+        expect(dockDetail(featureDock, translate)).toBe("Adds entries to: layouts");
     });
 });

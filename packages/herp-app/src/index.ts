@@ -8,6 +8,8 @@ import HerpAppUiAddon from "./addons/HerpAppUiAddon.js";
 import type { UserTokenSource } from "./core/userConnector.js";
 import { AppSettingsError, type AppSettingsErrorReason } from "./core/appSettings.js";
 import { sidecarAddress, type ISidecarAddress } from "./core/sidecars.js";
+import { createAppTime, type AppTimeSource, type IAppTime, type IAppTimeOptions } from "./core/appTime.js";
+import { AppTimeError, type AppTimeErrorReason } from "./core/tenantZones.js";
 
 /**
  * @file The entry of the `herp-app` package.
@@ -21,3 +23,5 @@ export { HerpAppConfiguration, HerpAppInstance, HerpAppUiAddon, HerpAppAddon, He
 export { AppSettingsError, sidecarAddress };
 export type { IAppConfiguration, IHerpAppOptions };
 export type { UserTokenSource, AppSettingsErrorReason, SettingsChangedHandler, ISidecarAddress };
+export { AppTimeError, createAppTime };
+export type { AppTimeErrorReason, AppTimeSource, IAppTime, IAppTimeOptions };

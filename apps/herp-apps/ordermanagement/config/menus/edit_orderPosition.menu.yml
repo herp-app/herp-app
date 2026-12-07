@@ -1,0 +1,12 @@
+_hid: Menu.6a9fdda0497e00de68bde3f7
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: edit_orderPosition
+label: Edit
+icon: edit
+parent: Menu.617a9b9a150a19e400f16757
+hiddenInLeftSidebar: true
+tabLabel: '{{context(formValues:/position;defaultValue:Order Position)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6a9fdda4aff64521c306a206
+  edit: Form.65785f288b5bd9280e4464d5

@@ -1,12 +1,12 @@
-import type { IBlockRegistry, IPropDef, IPropDefs, Target } from "./props.js";
+import type { IBlockRegistry, IDocumentTypeEntry, IPropDef, IPropDefs } from "./props.js";
 import { hasExpressions } from "herp-expressions";
 import { blockRegistry, blockTypeOf } from "./blockTypes/index.js";
 import { valueFormat } from "./blockTypes/base.js";
 
 /**
  * @file Checks a block list (runtime JSON) against the registry: known block
- * types, the target's blocks only, required properties present, values in
- * the shape their kind says. It reports, it does not refuse — the caller
+ * types, the document type's blocks only, required properties present, values
+ * in the shape their kind says. It reports, it does not refuse — the caller
  * decides what an issue costs (the PDF app shows them in the preview and
  * renders anyway; only a block type it cannot draw still fails the render).
  */
@@ -14,7 +14,7 @@ import { valueFormat } from "./blockTypes/base.js";
 export interface IBlockIssue {
     /** `error`: the block cannot render as meant. `warning`: something is ignored. */
     severity: "error" | "warning";
-    code: "notABlock" | "unknownType" | "notForTarget" | "missing" | "invalid" | "unknownKey" | "ignored" | "unknownStyle";
+    code: "notABlock" | "unknownType" | "notInDocumentType" | "missing" | "invalid" | "unknownKey" | "ignored" | "unknownStyle";
     /** Where, e.g. `blocks[3].columns[0].cell[1].image`. */
     path: string;
     /** Reads as a sentence after the path: "blocks[0].height is required". */
@@ -22,11 +22,11 @@ export interface IBlockIssue {
 }
 
 export interface IValidateOptions {
-    /** Only this target's blocks are allowed, and properties it does not read are reported. */
-    target?: Target;
+    /** Only this document type's blocks are allowed, its own ones included, and properties its
+     *  renderer cannot read are reported. Without one the blocks of this package are checked. */
+    documentType?: IDocumentTypeEntry;
     /** The document's style tokens — when given, a style name outside them is reported. */
     styles?: Readonly<Record<string, unknown>>;
-    registry?: IBlockRegistry;
 }
 
 const FORMATS: Readonly<Record<string, string>> = valueFormat.values;
@@ -62,12 +62,13 @@ class Validator {
         const type = value.type;
         const entry = blockTypeOf(type, this._registry);
         if (!entry) {
-            this._report("error", "unknownType", path, `has the unknown block type "${String(type)}"`);
-            return;
-        }
-        const target = this._options.target;
-        if (target && !entry.targets.includes(target)) {
-            this._report("error", "notForTarget", path, `is a "${String(type)}" block, which ${target} does not render`);
+            const documentType = this._options.documentType;
+            // A block of this package the document type does not list is a known block in the wrong place.
+            if (documentType && blockTypeOf(type)) {
+                this._report("error", "notInDocumentType", path, `is a "${String(type)}" block, which ${documentType.name} does not render`);
+            } else {
+                this._report("error", "unknownType", path, `has the unknown block type "${String(type)}"`);
+            }
             return;
         }
         this._object(value, entry.props, path, "type");
@@ -75,7 +76,7 @@ class Validator {
 
 
     private _object(value: Record<string, unknown>, props: IPropDefs, path: string, discriminator?: string): void {
-        const target = this._options.target;
+        const documentType = this._options.documentType;
         for (const [key, def] of Object.entries(props)) {
             const entry = value[key];
             const at = `${path}.${key}`;
@@ -83,8 +84,8 @@ class Validator {
                 if (def.required) this._report("error", "missing", at, "is required");
                 continue;
             }
-            if (target && def.targets && !def.targets.includes(target)) {
-                this._report("warning", "ignored", at, `is not read by ${target}`);
+            if (documentType && def.requires !== undefined && !documentType.capabilities.includes(def.requires)) {
+                this._report("warning", "ignored", at, `is not read by ${documentType.name}`);
                 continue;
             }
             this._value(entry, def, at);
@@ -226,7 +227,7 @@ class Validator {
 
 /** The issues of a block list; empty when it renders as written. */
 export function validateBlocks(blocks: unknown, options: IValidateOptions = {}): IBlockIssue[] {
-    const validator = new Validator(options, options.registry ?? blockRegistry);
+    const validator = new Validator(options, options.documentType?.blocks ?? blockRegistry);
     validator.blocks(blocks, "blocks");
     return validator.issues;
 }

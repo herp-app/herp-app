@@ -1,0 +1,62 @@
+/**
+ * @file Styles of the herp-ui ToggleGroup. The strip, the segment lines and the chosen tint come
+ * from ../Segmented/Segmented.module.css (shared with MenuSegmentedItem). Here: the native button
+ * reset, the body text style, the heights per `data-size` from the control height tokens (larger in
+ * the comfortable density), square segments with `data-icon-only`, a hover tint on segments that are
+ * not chosen, and the inset focus ring (the strip clips its overflow).
+ */
+@layer herp.components {
+    .root {
+        vertical-align: middle;
+        font-family: var(--herp-font-sans);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+        white-space: nowrap;
+    }
+
+    .segment {
+        gap: var(--herp-space-1);
+        height: var(--herp-size-control-height);
+        min-width: 0;
+        margin: 0;
+        padding: 0 var(--herp-space-1-5);
+        border: 0;
+        background-color: transparent;
+        font: inherit;
+        letter-spacing: inherit;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .segment:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .root[data-size="small"] .segment {
+        height: var(--herp-size-control-height-small);
+        padding: 0 var(--herp-space-1);
+    }
+
+    .root[data-icon-only] .segment {
+        width: var(--herp-size-control-height);
+        padding: 0;
+    }
+
+    .root[data-icon-only][data-size="small"] .segment {
+        width: var(--herp-size-control-height-small);
+    }
+
+    .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    @media (hover: hover) {
+        .segment:hover:not([data-pressed], [data-disabled]) {
+            background-color: var(--herp-color-hover);
+            color: var(--herp-color-text);
+        }
+    }
+}

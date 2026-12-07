@@ -1,0 +1,53 @@
+/**
+ * @file The segment strip look, shared by MenuSegmentedItem (Menu) and ToggleGroup: a bordered strip
+ * with 4px corners, segments split by a 1px line, muted until chosen, the chosen one tinted in the
+ * readable blue. Menu segments are chosen with `data-checked` and highlighted with Base UI's
+ * `data-highlighted`; toggle segments are chosen with `data-pressed`. Sizes, text and hover of
+ * free-standing toggles stay in the user's own module.
+ */
+@layer herp.components {
+    .strip {
+        display: inline-flex;
+        flex-shrink: 0;
+        border: 1px solid var(--herp-color-border-control);
+        border-radius: var(--herp-radius-sm);
+        overflow: hidden;
+    }
+
+    .segment {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--herp-color-text-muted);
+        cursor: pointer;
+        outline: 0;
+        user-select: none;
+    }
+
+    .segment + .segment {
+        border-left: 1px solid var(--herp-color-border-control);
+    }
+
+    .segment[data-highlighted] {
+        background-color: var(--herp-color-hover);
+        color: var(--herp-color-text);
+    }
+
+    .segment[data-checked],
+    .segment[data-pressed] {
+        background-color: var(--herp-color-selected-tint);
+        color: var(--herp-color-primary-text);
+    }
+
+    .segment[data-highlighted]:focus-visible,
+    .segment[data-checked][data-highlighted] {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .segment[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+}

@@ -1,0 +1,9 @@
+_hid: Field__multiple.6a50cee498d5d2375dc86538
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: documents
+label: Documents
+optional: true
+items: Field__asset.6a50cee498d5d2375dc864cf
+defaultValue: []

@@ -1,0 +1,8 @@
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+label: Title
+name: deliveryConditionTitle
+type: field
+optional: false
+options: {}
+_hid: Field__string.6579b1e8d50b6a38c4586e4c

@@ -10,11 +10,11 @@ const NAV_LIMIT = 6;
  * menu. Actions are coupled with their parent ("Order → add") for readability
  * and search; word-based matching; renders the menu icon. The same page reached from several menus
  * (e.g. the same list in two personas) shows once; the line under a hit names its top menu (the
- * persona's or area's), not the group again (designer, 2026-11-19).
+ * persona's or area's), not the group again.
  */
 export const navigateSource: PaletteSource = {
     id: "navigate",
-    priority: 10,
+    weight: 400,
     instant: true,
     search(query, ctx) {
         const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

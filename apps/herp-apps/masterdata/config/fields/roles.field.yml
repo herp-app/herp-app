@@ -1,0 +1,53 @@
+---
+_hid: Field__multiple.6a8ff6ea62bed30b3198b47a
+type: field
+fieldType: multiple
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articleRoles
+label: Article Roles
+optional: true
+items: Field__enumeration.6a8ff6eabbf03901dd017042
+defaultInputWidget: FieldWidget.6a8ff6ea440bc3f2e5be4a6d
+defaultDisplayWidget: FieldWidget.6a8ff6eac38f76333e19d18a
+
+---
+_hid: Field__enumeration.6a8ff6eabbf03901dd017042
+type: field
+fieldType: enumeration
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articleRole
+label: Role
+items:
+  sale:
+    label: Sale
+    color: green
+  purchase:
+    label: Purchase
+    color: indigo
+  production:
+    label: Production
+    color: secondary
+  stock:
+    label: Stock
+    color: teal
+
+---
+_hid: FieldWidget.6a8ff6ea440bc3f2e5be4a6d
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articleRolesInput
+label: Tags widget
+forField: Field__multiple.6a8ff6ea62bed30b3198b47a
+widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
+configuration: {}
+
+---
+_hid: FieldWidget.6a8ff6eac38f76333e19d18a
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articleRolesDisplay
+label: Tags Display Widget
+forField: Field__multiple.6a8ff6ea62bed30b3198b47a
+widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
+configuration:
+  displayLabel: disable

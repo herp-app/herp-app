@@ -27,7 +27,7 @@ const defaults: IUiState = {
         sidebarRightWidth: {},
         sidebarRailCollapsed: {},
         sidebarRailOpenSection: {},
-        // Newest first, the comment box on top, as on the boards (designer, 2026-11-17).
+        // Newest first, the comment box on top.
         timelineReadingOrder: "newest-first",
         showEmptyFields: false,
     },
@@ -78,7 +78,7 @@ widgetsAtom.debugLabel = 'App:widgets';
 export const timelineOrderAtom = atom<TimelineOrder>(initial.ui.timelineReadingOrder);
 timelineOrderAtom.debugLabel = 'App:timelineOrder';
 
-/** Show the fields a display hides because they are empty (S7): one per-person switch for every
+/** Show the fields a display hides because they are empty: one per-person switch for every
  *  display with `hideEmptyFields`, set through the toggle in the display's header. */
 export const showEmptyFieldsAtom = atom<boolean>(initial.ui.showEmptyFields);
 showEmptyFieldsAtom.debugLabel = 'App:showEmptyFields';

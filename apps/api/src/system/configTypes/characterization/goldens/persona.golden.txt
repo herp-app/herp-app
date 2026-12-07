@@ -382,6 +382,76 @@ description: Ships parcels
 x-operator-note: a key no schema knows
 ~~~
 
+## create: a document of a feature — filed below the folder of the feature, the key right after the bundle
+ensurePersona {"_hid":"Persona.6ae0c0378415b399fcff41a9","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/features/tracking/personas/probe.persona.yml
+~~~
+_hid: Persona.6ae0c0378415b399fcff41a9
+type: persona
+bundle: Bundle.6ae0c02263af6111bc32e306
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+name: probe
+label: Probe
+weight: 0
+~~~
+
+## update: a feature sent to a document of the core — the key is set in place, after the stored keys, and the file stays where it lies
+ensurePersona {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","feature":"Feature.6b0c9dc4af1ef5ae44d841aa"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/personas/probe.persona.yml
+~~~
+type: persona
+_hid: Persona.6ae0c0378415b399fcff41a9
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+weight: 2
+primaryMenu: Menu.6ae0c028465dee3eac7e78e8
+color: '#3366ff'
+icon: person
+description: Ships parcels
+x-operator-note: a key no schema knows
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+~~~
+
+## update as owner without a feature — the document goes back to the core: the key is deleted, the file stays where it lies
+ensurePersona {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","delivery":"owner"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/personas/probe.persona.yml
+~~~
+type: persona
+_hid: Persona.6ae0c0378415b399fcff41a9
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+weight: 2
+primaryMenu: Menu.6ae0c028465dee3eac7e78e8
+color: '#3366ff'
+icon: person
+description: Ships parcels
+x-operator-note: a key no schema knows
+~~~
+
+## update without a delivery and without a feature — the key is kept
+ensurePersona {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe of the feature"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/features/tracking/personas/probe.persona.yml
+~~~
+type: persona
+_hid: Persona.6ae0c0378415b399fcff41a9
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe of the feature
+weight: 2
+primaryMenu: Menu.6ae0c028465dee3eac7e78e8
+color: '#3366ff'
+icon: person
+description: Ships parcels
+feature: Feature.6b0c9dc4af1ef5ae44d841aa
+x-operator-note: a key no schema knows
+~~~
+
 ## empty-value matrix
 
 W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error

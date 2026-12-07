@@ -6,6 +6,7 @@ import type {
     IBindScope,
     ICellImage,
     ICellPart,
+    IAnyBlock,
     IBlock,
     IColumnsBlock,
     IFormatting,
@@ -21,6 +22,7 @@ import type {
 import type { IPageSetup, IPdfTemplate } from "./types.js";
 import { bind, bindInline, boundOrOverride, fallbacksOf, renderBlock, rowPrefix, rowsOf } from "herp-blocks";
 import QRCode from "qrcode";
+import { pdfDocument } from "./documentType.js";
 import { pageSizeCss } from "./pageSize.js";
 
 /**
@@ -33,8 +35,9 @@ import { pageSizeCss } from "./pageSize.js";
  * table are exactly what flow layout does well, and what coordinate-based
  * engines make hard.
  *
- * The block renderers form one map typed by the registry's "pdf" target: a
- * block that gains the target fails this file's compile until it is drawn here.
+ * The block renderers form one map typed by the app's document type
+ * (documentType.ts): a block listed there fails this file's compile until it
+ * is drawn here.
  */
 
 export interface IRenderOptions {
@@ -136,7 +139,7 @@ class Renderer {
         qrCode: (block, scope) => this._qrCode(block, scope),
         spacer: (block) => this._spacer(block),
         columns: (block, scope) => this._columns(block, scope),
-    } satisfies BlockRenderers<"pdf", [IBindScope], string | Promise<string>>;
+    } satisfies BlockRenderers<typeof pdfDocument, [IBindScope], string | Promise<string>>;
 
     constructor(private readonly _template: IPdfTemplate, private readonly _options: IRenderOptions) {
         this._styles = _template.styles ?? {};
@@ -230,8 +233,8 @@ ${body}
 
 
     /** One block through its renderer; a block type the PDF does not render throws (see renderBlock). */
-    private async _block(block: IBlock, scope: IBindScope): Promise<string> {
-        return renderBlock("pdf", this._renderers, block, scope);
+    private async _block(block: IAnyBlock, scope: IBindScope): Promise<string> {
+        return renderBlock(pdfDocument, this._renderers, block, scope);
     }
 
 

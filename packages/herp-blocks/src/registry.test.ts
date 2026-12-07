@@ -1,12 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { IPropDefs } from "./props.js";
-import { TARGETS } from "./props.js";
+import { CAPABILITIES } from "./props.js";
 import { blockRegistry, blockTypes } from "./blockTypes/index.js";
+import { align, blockBase, valueFormat } from "./blockTypes/base.js";
+import * as surface from "./index.js";
 
 /**
  * @file Specs of the block registry as data: stable herp-cli hids, known
- * targets, and variant markers the renderer can tell apart.
+ * capabilities, and variant markers the renderer can tell apart.
  */
 
 const entries = Object.entries(blockRegistry).flatMap(([name, entry]) => (entry ? [{ name, entry }] : []));
@@ -29,14 +31,40 @@ describe("block registry", () => {
         assert.equal(new Set(hids).size, hids.length);
     });
 
-    it("names only known targets, on blocks and on properties", () => {
+    it("names its blocks without a namespace, which is left to the blocks of apps", () => {
+        for (const { name } of entries) assert.match(name, /^[a-zA-Z0-9_-]+$/);
+    });
+
+    it("names no targets, a document type lists the blocks it draws", () => {
         for (const { name, entry } of entries) {
-            assert.ok(entry.targets.length > 0, `${name} has no target`);
-            for (const target of entry.targets) assert.ok(TARGETS.includes(target), `${name}: ${target}`);
+            assert.equal("targets" in entry, false, name);
+            for (const def of allProps(entry.props)) assert.equal("targets" in def, false, `${name}.${def.label}`);
+        }
+    });
+
+    it("asks only for capabilities the package documents", () => {
+        const known: readonly string[] = Object.keys(CAPABILITIES);
+        for (const { name, entry } of entries) {
             for (const def of allProps(entry.props)) {
-                for (const target of def.targets ?? []) assert.ok(TARGETS.includes(target), `${name}.${def.label}: ${target}`);
+                if (def.requires !== undefined) assert.ok(known.includes(def.requires), `${name}.${def.label}: ${def.requires}`);
             }
         }
+    });
+
+    it("marks what needs a stylesheet and what needs a round image", () => {
+        assert.equal(blockTypes.text.props.className.requires, "stylesheet");
+        assert.equal(blockTypes.table.props.rowClass.requires, "stylesheet");
+        assert.equal(blockTypes.table.props.columns.props.cell.variants.text.props.className.requires, "stylesheet");
+        assert.equal(blockTypes.image.props.round.requires, "roundImage");
+        // Everything else is read by every renderer.
+        const asking = entries.flatMap(({ entry }) => allProps(entry.props)).filter((def) => def.requires !== undefined);
+        assert.deepEqual([...new Set(asking.map((def) => def.label))].sort(), ["CSS class", "Round", "Row class"]);
+    });
+
+    it("offers the shared property fragments to apps that describe blocks of their own", () => {
+        assert.equal(surface.blockBase, blockBase);
+        assert.equal(surface.valueFormat, valueFormat);
+        assert.equal(surface.align, align);
     });
 
     it("tells variants apart by a marker key each requires", () => {
@@ -45,13 +73,5 @@ describe("block registry", () => {
                 assert.equal(variant.props[marker]?.required, true, `marker ${marker}`);
             }
         }
-    });
-
-    it("lists a target only where its renderer draws the block", () => {
-        assert.deepEqual(blockTypes.text.targets, ["pdf", "mail"]);
-        assert.deepEqual(blockTypes.button.targets, ["mail"]);
-        assert.deepEqual(blockTypes.markdown.targets, ["mail", "web"]);
-        // A QR code is drawn as inline svg, which only the pdf renderer can do.
-        assert.deepEqual(blockTypes.qrCode.targets, ["pdf"]);
     });
 });

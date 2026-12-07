@@ -1,11 +1,14 @@
-import type { ConfigChangeKind, IAppInstallationData, IConfigChange, IMigrationOperation, IValues } from "herp-types";
-import { getLabel } from "../../../../../utils/helper";
+import type { ConfigChangeKind, IAppInstallationData, IConfigChange, IMigrationOperation } from "herp-types";
+import { getHid, getLabel } from "../../../../../utils/helper";
+import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file Pure helpers of the install review: the delivered configuration grouped by bundle, the
  * kinds of change with their chips and order, the summaries of a bundle, the label of one object
- * and the short text of a migration operation. A dock is an object of another party the app only
- * adds entries to: it gets a chip of its own and a line that says what is added.
+ * and the short text of a migration operation. The change of each document is found by its
+ * position, so two documents with one hid (an owner and a feature's dock) keep their own change. A
+ * dock is an object of another unit the app only adds entries to: it gets a chip of its own and a
+ * line that says what is added.
  */
 
 /** One object of the configuration an app delivers. */
@@ -19,12 +22,35 @@ export interface IConfigurationBundle {
     configurations: Array<AppConfiguration>;
 }
 
-/** What installing each object would do, by hid. Empty when the core did not work it out. */
-export type ChangeMap = Map<string, ConfigChangeKind>;
+/**
+ * What installing each document would do, by the document itself. A hid is not enough: an owner and
+ * a feature's dock into it share one hid. Empty when the core did not work it out.
+ */
+export type ChangeLookup = Map<AppConfiguration, IConfigChange>;
 
-/** The kind of change of one object, or undefined when the core did not work it out. */
-export const kindOf = (changes: ChangeMap, configuration: AppConfiguration): ConfigChangeKind | undefined =>
-    changes.get(String(configuration._hid ?? ""));
+/**
+ * The change of each document. The core answers `changes[i]` for `configurations[i]`. A change
+ * whose hid is not the hid of the document at its position is left out, so a document never gets
+ * the change of another one.
+ */
+export const changesOf = (configurations: Array<AppConfiguration>, changes: Array<IConfigChange>): ChangeLookup => {
+    const lookup: ChangeLookup = new Map();
+    configurations.forEach((configuration, index) => {
+        const change = changes[index];
+        if (change && change.hid === getHid(configuration._hid)) {
+            lookup.set(configuration, change);
+        }
+    });
+    return lookup;
+};
+
+/** The kind of change of one document, or undefined when the core did not work it out. */
+export const kindOf = (changes: ChangeLookup, configuration: AppConfiguration): ConfigChangeKind | undefined =>
+    changes.get(configuration)?.kind;
+
+/** Whether the document is a dock: it only adds entries to an object of another unit. */
+export const isDock = (changes: ChangeLookup, configuration: AppConfiguration): boolean =>
+    changes.get(configuration)?.dock === true;
 
 /**
  * The readable text of one object. Config types keep it in different places: a view has `label`,
@@ -32,7 +58,7 @@ export const kindOf = (changes: ChangeMap, configuration: AppConfiguration): Con
  * the same way as for reference fields. Without any text the hid is shown.
  */
 export const configurationLabel = (configuration: AppConfiguration): string =>
-    getLabel(configuration as unknown as IValues) || String(configuration._hid ?? "");
+    getLabel({ ...configuration, _hid: getHid(configuration._hid) }) || getHid(configuration._hid);
 
 /**
  * The second line of one object: the description when there is one. Otherwise the technical
@@ -65,12 +91,11 @@ const DOCK_ADDS_CHIP = { label: "adds entries", color: "warning", variant: "fill
 export const changeChipOf = (kind: ConfigChangeKind, dock: boolean): (typeof CHANGE_CHIP)[ConfigChangeKind] =>
     (dock && kind === "update" ? DOCK_ADDS_CHIP : CHANGE_CHIP[kind]);
 
-/** The hids of the docks: the objects of another party the app only adds entries to. */
-export const dockedHidsOf = (changes: Array<IConfigChange>): Set<string> =>
-    new Set(changes.filter((change) => change.dock).map((change) => change.hid));
-
-/** The keys of a dock that only name its target; every other key is a list it adds entries to. */
-const DOCK_IDENTITY_KEYS = new Set(["_hid", "type", "bundle", "name", "fieldType"]);
+/**
+ * The keys of a dock that only name its target or the feature it belongs to. Every other key is a
+ * list it adds entries to.
+ */
+const DOCK_IDENTITY_KEYS = new Set(["_hid", "type", "bundle", "name", FEATURE_KEY, "fieldType"]);
 
 /**
  * The second line of a dock: the fields it docks into an entity by their keys, or the lists of
@@ -108,9 +133,11 @@ export const typeSummary = (configurations: Array<AppConfiguration>): string => 
 };
 
 /**
- * Groups the delivered configuration by bundle. The core applies it the same way, one migration
- * per bundle. An app may write into bundles it does not own, and the groups show the operator
- * which bundles the install touches.
+ * Groups the delivered configuration by bundle. The core applies the owner documents of a bundle
+ * together and the docks of each unit after them; this view groups by bundle only. An app may write
+ * into bundles it does not own, and the groups show the operator
+ * which bundles the install touches. The groups hold the delivered objects themselves, so the
+ * change of each one can still be looked up (see changesOf).
  */
 export const groupByBundle = (configurations: Array<AppConfiguration>): Array<IConfigurationBundle> => {
     const groups = new Map<string, IConfigurationBundle>();

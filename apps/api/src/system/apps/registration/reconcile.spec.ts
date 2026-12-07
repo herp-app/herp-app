@@ -36,8 +36,9 @@ import { reconcileApp } from './reconcile.js';
  * The records travel; the credentials, the container and the applied migrations do not. These hold
  * what the reconcile is allowed to do about that — always under the consent that travelled with the
  * record, never beyond it. Each convergence that changed an app tells the browser with `app:state`;
- * an app that is already in sync sends nothing. Before the reconcile the boot brings back an icon
- * whose recorded asset is not on this instance.
+ * an app that is already in sync sends nothing. An app another run holds is skipped with a line of
+ * information. Before the reconcile the boot brings back an icon whose recorded asset is not on
+ * this instance.
  */
 describe('boot reconcile', () => {
 
@@ -357,6 +358,27 @@ describe('boot reconcile', () => {
         systemLog.mockRestore();
         countUsers.mockRestore();
         createUser.mockRestore();
+        restore();
+    });
+
+    // The run of another app can hold this app while it switches on features of it. That run, or a
+    // run of the app itself, is the newer truth: the reconcile skips the app and says so.
+    it('skips an app another run holds with a line of information, not an error', async () => {
+        const { restore } = trackerStub();
+        const { app, id } = await deployedRecord();
+        const systemLog = test.spy(SystemLogMessageService.getInstance(), 'log').mockImplementation((options) => ({
+            id: 'log', message: options.message, category: options.category ?? 'administration', variant: options.variant, readableOnUi: true, source: options.source, timestamp: '',
+        }));
+        const release = app.holdAlso(id, 'Depot');
+
+        await app.reconcileApps();
+        release?.();
+
+        expect(systemLog.mock.calls.map(([options]) => [options.variant, options.message])).toEqual([
+            ['info', 'Reconcile of "shipping-svc" skipped: another run holds the app. The next sweep tries again.'],
+        ]);
+        expect(String(app.getAppById(id).values.containerId ?? '')).toBe('');
+        systemLog.mockRestore();
         restore();
     });
 

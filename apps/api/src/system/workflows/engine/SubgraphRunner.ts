@@ -123,8 +123,7 @@ interface ISubgraphRunnerArgs {
  * loop uses, restricted to the children and their sibling edges. One
  * runIteration call = one loop pass against the given child context scope.
  *
- * Contracts (loop containers, plan decision 3; nesting, manufacturing
- * phase 1):
+ * Contracts (loop containers and their nesting):
  *   - Child runs are appended to the job trace via recordRun with their REAL
  *     node id plus structured fields: `containerId`/`iteration` of the
  *     innermost level and the full `iterationPath` (outermost first). The

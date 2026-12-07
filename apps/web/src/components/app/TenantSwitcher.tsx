@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Avatar, Button, Icon, ListItemIcon, ListItemText, Menu, MenuItem } from "herp-ui";
 import { useAtomValue, useSetAtom } from "jotai";
 import { selectedTenantAtom, setSelectedTenantAtom } from "../../app/AppContext";
+import { TENANT_LIST_PATH } from "../../utils/tenants";
 import useContent from "../../utils/useContent";
 import { getHid } from "../../utils/helper";
 import { assetPreviewUrl } from "../assets/assetUtils";
@@ -13,7 +14,8 @@ import styles from "./TenantSwitcher.module.css";
  * @file The tenant switcher in the app bar on herp-ui (Button, Menu, Avatar): the current tenant's
  * name as a small line under the hERP wordmark, the tenants with their logos in a menu with the
  * current one selected. Keeps the
- * selection on an available tenant (the first one when none or a gone one is selected).
+ * selection on an available tenant (the first one when none or a gone one is selected). It shares
+ * the tenant list with the display zone (TENANT_LIST_PATH).
  */
 
 interface ITenant extends IValues {
@@ -39,8 +41,8 @@ export default function TenantSwitcher() {
     const tenant = useAtomValue(selectedTenantAtom);
     const setTenant = useSetAtom(setSelectedTenantAtom);
     // The tenants entity itself isn't tenant-scoped on the backend, so /content/system/tenants
-    // returns the full list regardless of which tenant header is sent.
-    const { data: tenants } = useContent<ITenant>("/content/system/tenants");
+    // returns the full list regardless of which tenant header is sent. Same key as the display zone.
+    const { data: tenants } = useContent<ITenant>(TENANT_LIST_PATH);
 
     // Select the first tenant when none is selected — OR when the persisted selection no longer
     // matches an available tenant (e.g. a re-install created a new tenant while localStorage still

@@ -9,7 +9,7 @@ import { getFieldInstance } from "../../fields/fields/index.js";
  * @file Validation schema of a workflow task's stored form (field map or IWorkflowUserForm
  * blob): parses either shape and sanitizes the field definitions (no hids, widgets or
  * expression resolution) so user submissions validate like content, a `null` emptying a field
- * as it does in a record.
+ * as it does in a record. User input runs the preparation pass like a write (buildInput).
  */
 
 /**
@@ -75,6 +75,17 @@ export default class WorkflowUserFormSchema extends Schema {
             throw new Error("The workflow user form declares no fields");
         }
         return new WorkflowUserFormSchema(formFields);
+    }
+
+    /**
+     * Validates user input (a task submission, a scan payload) strictly, with the preparation
+     * pass of a write first. So a time value gets the zone of the given tenant, else of the
+     * default tenant, and a moment in a dateOnly field is cut in that zone. The input is no
+     * record, so only the tenant is handed on as the record values. No counters are drawn.
+     */
+    public async buildInput(values: IValues, tenant?: string): Promise<IValues> {
+        const prepared = await this.prepare(values, undefined, { rootValues: tenant ? { tenant } : {} });
+        return this.build(values, undefined, { strict: true, prepared }).values;
     }
 
     /** Submissions follow the record contract: a `null` empties a field (nullEmpties). */

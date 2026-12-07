@@ -1,0 +1,11 @@
+type: field
+fieldType: measure
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: minOrderQty
+label: Minimum Order Quantity
+optional: true
+options:
+  dimension: count
+  units:
+    - piece
+_hid: Field__measure.6a8ff6eb16c33b1e15ffa3f0

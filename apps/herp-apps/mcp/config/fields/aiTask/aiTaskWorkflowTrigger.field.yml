@@ -1,0 +1,10 @@
+_hid: Field__string.6afc2257ac555709e1b21ce8
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskWorkflowTrigger
+label: Trigger
+optional: true
+options: {}
+defaultInputWidget: FieldWidget.6b0854b94d49dc40934f31c5
+description: The manual trigger the tool starts

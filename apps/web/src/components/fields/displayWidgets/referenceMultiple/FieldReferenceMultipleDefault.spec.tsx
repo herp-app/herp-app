@@ -1,5 +1,5 @@
 import type { AxiosAdapter } from "axios";
-import type { IFieldMultiple, IFieldReferenceMultiple, IFieldsDisplayDefaultConfiguration } from "herp-types";
+import type { IFieldMultiple, IFieldReferenceMultiple, IFieldsDisplayDefaultConfiguration, IFieldWidget, IValues } from "herp-types";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -14,7 +14,8 @@ import FieldReferenceMultipleDefault from "./FieldReferenceMultipleDefault";
 
 /**
  * @file Unit tests of the referenceMultiple display widget: each linked record is labelled by the
- * reference label of its own entity behind a chip with that entity's label, opens on click, a
+ * label the api resolved from its own entity (`_label`), or by the widget's label override, behind
+ * a chip with that entity's label, opens on click, a
  * multiple of it renders every item through it, and a missing content record says so in place. A
  * config record is read only where its route is known, and shown by its hid when it is not found or
  * its type has no route.
@@ -73,18 +74,18 @@ describe("FieldReferenceMultipleDefault (display)", () => {
             const url = String(config.url).replace(/^.*?(\/(entities|content)\/)/, "$1");
             requested.push(url);
             const ok = (data: unknown) => ({ data, status: 200, statusText: "OK", headers: {}, config });
-            // Both entities label their records differently — neither by `title`.
             if (url === "/entities/shop/customer") {
                 return ok({ _hid: "Entity.1", name: "customer", label: "Customer", defaultReferenceLabel: "{{context(referencedContent:/name)}}" });
             }
             if (url === "/entities/sales/orders") {
                 return ok({ _hid: "Entity.2", name: "orders", label: "Order", defaultReferenceLabel: "Order {{context(referencedContent:/number)}}" });
             }
+            // The api labels each record by its entity's reference label (`_label`) — neither by `title`.
             if (url === `/content/shop/customer/${CUSTOMER_HID}`) {
-                return ok({ _hid: CUSTOMER_HID, name: "ACME", title: "Customer title" });
+                return ok({ _hid: CUSTOMER_HID, _label: "ACME", name: "ACME", title: "Customer title" });
             }
             if (url === `/content/sales/orders/${ORDER_HID}`) {
-                return ok({ _hid: ORDER_HID, number: "4711", title: "Order title" });
+                return ok({ _hid: ORDER_HID, _label: "Order 4711", number: "4711", title: "Order title" });
             }
             throw new AxiosError("Not Found", AxiosError.ERR_BAD_REQUEST, config, undefined, {
                 status: 404, statusText: "Not Found", data: { message: "Not found" }, headers: {}, config,
@@ -118,11 +119,18 @@ describe("FieldReferenceMultipleDefault (display)", () => {
         expect(getDisplayWidgetById("FieldWidgetType.6283b01a50894e1fd60293c2")).toBe(FieldReferenceMultipleDefault);
     });
 
-    it("labels the record by its own entity's reference label, behind the entity label", async () => {
+    it("labels the record by the label the api resolved, behind the entity label", async () => {
         renderInApp(<FieldReferenceMultipleDefault value={CUSTOMER_HID} field={linkField} display={display} />);
         await waitFor(() => expect(screen.getByText("ACME")).toBeDefined());
         expect(screen.getByText("Customer")).toBeDefined();
         expect(screen.queryByText("Customer title")).toBeNull();
+    });
+
+    it("labels the record by the label override of the widget", async () => {
+        const widget = { configuration: { labelTemplate: "No. {{context(referencedContent:/number)}}" } } as unknown as IFieldWidget<IValues>;
+        renderInApp(<FieldReferenceMultipleDefault value={ORDER_HID} field={linkField} display={display} widget={widget} />);
+        await waitFor(() => expect(screen.getByText("No. 4711")).toBeDefined());
+        expect(screen.queryByText("Order 4711")).toBeNull();
     });
 
     it("opens the record on click", async () => {

@@ -1,7 +1,7 @@
 import type { QueryKey, QueryObserverResult, RefetchOptions, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
 import type { ErrorResponse } from "./queryErrorNotification";
 import type { IQuery, IValues } from "herp-types";
-import { parseContentType, typeFamilyOf, typeOfHidOrType } from "herp-types";
+import { parseContentType, typeOfHidOrType } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useDataContextHid } from "../app/dataContext/DataContext";
@@ -10,8 +10,9 @@ import { retryUnlessQuiet } from "./quietStatuses";
 
 /**
  * @file `useContentById`: fetches one record (or configuration) by its hid through the endpoint its
- * type names. A hid whose type names none, or of a family member (`Field__string`), sends no request:
- * its query fails at once with the default query function's "No path is given". A caller's `meta`
+ * type names. A family member (`Field__dateOnly`) uses the endpoint of its family (`/fields`). A hid
+ * whose type names none sends no request: its query fails at once with the default query
+ * function's "No path is given". A caller's `meta`
  * (e.g. quiet statuses, see `quietStatuses.ts`) adds to the context header instead of replacing it.
  * A missing record and an answer the caller declared quiet are not retried.
  */
@@ -46,12 +47,10 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
             query.populate.forEach(p => {
                 queryString.push("populate=" + p);
             })
-        } 
-    }
-
-    // Only a type without a family gets its config path here. A content type got its path above.
-    // Another family member, such as `Field__string`, gets no path.
-    if (type && typeFamilyOf(type) === undefined) {
+        }
+    } else if (type) {
+        // A config type gets the path of its type. A family member, such as `Field__dateOnly`,
+        // gets the path of its family (`/fields`). A family without an endpoint gets no path.
         const fetchPath = getRestPath(type);
         if (fetchPath) queryString.push(`${fetchPath}/${contentId}`);
     }

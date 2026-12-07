@@ -14,15 +14,24 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 
 /**
  * @file Gallery section of the herp-ui Dialog: buttons that open each kind — a confirmation
- * (alertdialog: only the buttons close it), a small form (xs, full width), a long text that scrolls
- * between dividers (md), and a full-screen dialog. The note shows how the last dialog was closed.
+ * (alertdialog: only the buttons close it), a small form (xs, full width) whose name field gets the
+ * focus on open (`initialFocus`) with its text selected once the dialog is in (`onOpenChangeComplete`), a long text that scrolls
+ * between dividers (md), a full-screen dialog, and a dialog kept mounted (`keepMounted`) whose
+ * counter keeps its count while the dialog is closed. The note shows how the last dialog was closed.
  */
 
-type Kind = "confirm" | "form" | "long" | "fullScreen";
+type Kind = "confirm" | "form" | "long" | "fullScreen" | "kept";
+
+/** A counter that loses its count when it is unmounted. */
+function KeptCounter() {
+    const [count, setCount] = React.useState(0);
+    return <Button variant="outlined" onClick={() => setCount((value) => value + 1)}>{`Clicked ${count} times`}</Button>;
+}
 
 export function DialogSection() {
     const [open, setOpen] = React.useState<Kind | null>(null);
     const [last, setLast] = React.useState("–");
+    const nameField = React.useRef<HTMLInputElement>(null);
     const close = (how: string) => {
         setOpen(null);
         setLast(how);
@@ -35,7 +44,7 @@ export function DialogSection() {
                 <Tile name="Confirmation (alertdialog)" note={`Closed by: ${last}`}>
                     <Button variant="outlined" color="error" onClick={() => setOpen("confirm")}>Delete…</Button>
                 </Tile>
-                <Tile name="Form (xs, fullWidth)">
+                <Tile name="Form (xs, fullWidth, initialFocus)">
                     <Button variant="outlined" onClick={() => setOpen("form")}>Rename…</Button>
                 </Tile>
                 <Tile name="Long content (md, dividers)">
@@ -43,6 +52,9 @@ export function DialogSection() {
                 </Tile>
                 <Tile name="Full screen">
                     <Button variant="outlined" onClick={() => setOpen("fullScreen")}>Preview…</Button>
+                </Tile>
+                <Tile name="Kept mounted (keepMounted)" note="The count stays after closing">
+                    <Button variant="outlined" onClick={() => setOpen("kept")}>Counter…</Button>
                 </Tile>
             </TileGrid>
 
@@ -57,12 +69,19 @@ export function DialogSection() {
                 </DialogActions>
             </Dialog>
 
-            <Dialog open={open === "form"} onClose={onClose} maxWidth="xs" fullWidth>
+            <Dialog
+                open={open === "form"}
+                onClose={onClose}
+                maxWidth="xs"
+                fullWidth
+                initialFocus={nameField}
+                onOpenChangeComplete={(isOpen) => { if (isOpen) nameField.current?.select(); }}
+            >
                 <DialogTitle>Rename layout</DialogTitle>
                 <DialogContent>
                     <Stack spacing={2}>
                         <DialogContentText>The name shows in the menu and in the tab.</DialogContentText>
-                        <TextField label="Name" defaultValue="Customer detail" />
+                        <TextField ref={nameField} label="Name" defaultValue="Customer detail" />
                     </Stack>
                 </DialogContent>
                 <DialogActions>
@@ -86,6 +105,16 @@ export function DialogSection() {
                 </DialogContent>
                 <DialogActions>
                     <Button variant="contained" onClick={() => close("OK")}>OK</Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog open={open === "kept"} onClose={onClose} maxWidth="xs" fullWidth keepMounted>
+                <DialogTitle>Kept mounted</DialogTitle>
+                <DialogContent>
+                    <KeptCounter />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => close("Close")}>Close</Button>
                 </DialogActions>
             </Dialog>
 

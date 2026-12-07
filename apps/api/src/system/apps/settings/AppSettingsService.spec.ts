@@ -407,7 +407,7 @@ describe('AppSettingsService', () => {
             expect(await refusal(() => service.save(app, { values: { ...emptied.values, share: 'other' } }, ADMIN))).toBeUndefined();
         });
 
-        // C1: the app can act at once, for example write a new sidecar config. The save does not
+        // The app can act at once, for example write a new sidecar config. The save does not
         // wait for the app, and nothing the app does can fail it.
         describe('telling the app', () => {
             let notify: jest.Mock<(app: App) => Promise<unknown>>;

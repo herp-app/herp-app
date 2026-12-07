@@ -1,0 +1,162 @@
+<!doctype html>
+<!--
+  @file App Store header / search banner in the herp.app look: eyebrow pill, large tight headline with
+  a red "pop" word and a subline on the left, three real app screenshots in phone frames on the right
+  that run off the bottom. Sizes follow the viewport (vh/vw), so one file renders every banner size.
+  Texts come from the query string (see render.sh).
+  Safe area: the App Store crops the banner on the iPhone (about 8 % on each side) and lays the back
+  and share buttons over the top corners, so all content keeps --safe-x from the sides and the text
+  and the outer phones stay below those buttons.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    :root {
+        --pop: #e94a27;
+        --pop-text: #c2361a;
+        --pop-tint: rgba(233, 74, 39, 0.12);
+        --bg: #f5f4f1;
+        --text: rgba(0, 0, 0, 0.87);
+        --muted: rgba(0, 0, 0, 0.58);
+        --frame: #0d0d10;
+        --frame-edge: #3a3a42;
+        --safe-x: 14vw;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+        margin: 0;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+    }
+    body {
+        position: relative;
+        font-family: "Roboto", "Helvetica", "Arial", sans-serif;
+        color: var(--text);
+        background:
+            radial-gradient(70vh 70vh at 88% 10%, rgba(116, 188, 221, 0.30), transparent 70%),
+            radial-gradient(60vh 60vh at 8% 95%, rgba(233, 74, 39, 0.10), transparent 70%),
+            var(--bg);
+        -webkit-font-smoothing: antialiased;
+    }
+    .mark {
+        position: absolute;
+        left: -14vh;
+        top: -22vh;
+        width: 95vh;
+        height: 95vh;
+        opacity: 0.05;
+    }
+    .head {
+        position: absolute;
+        left: var(--safe-x);
+        top: 60%;
+        transform: translateY(-50%);
+        width: 36vw;
+        display: flex;
+        flex-direction: column;
+        gap: 3.2vh;
+    }
+    .eyebrow {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 1.1vh;
+        height: 6vh;
+        padding: 0 2.6vh 0 1.7vh;
+        border-radius: 3vh;
+        background: var(--pop-tint);
+        color: var(--pop-text);
+        font-size: 2.6vh;
+        font-weight: 500;
+    }
+    .eyebrow svg { width: 3.4vh; height: 3.4vh; }
+    h1 {
+        margin: 0;
+        font-size: min(9.5vh, 3.9vw);
+        line-height: 1.0;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        white-space: pre-line;
+    }
+    h1 .pop { color: var(--pop); }
+    p {
+        margin: 0;
+        max-width: 34vw;
+        font-size: min(3.4vh, 1.6vw);
+        line-height: 1.35;
+        color: var(--muted);
+        text-wrap: pretty;
+    }
+    .phones {
+        position: absolute;
+        right: var(--safe-x);
+        top: 0;
+        bottom: 0;
+        width: 36vw;
+    }
+    .phone {
+        position: absolute;
+        padding: 1.6vh;
+        border-radius: 9.5vh;
+        background: var(--frame);
+        box-shadow:
+            0 0 0 0.3vh var(--frame-edge),
+            0 4vh 8vh rgba(0, 0, 0, 0.26),
+            0 1.4vh 2.8vh rgba(0, 0, 0, 0.14);
+    }
+    .phone img {
+        display: block;
+        width: 100%;
+        border-radius: 8vh;
+    }
+    /* Middle phone in front and highest, the side phones lower and behind it. */
+    /* Sized by the height, but never wider than the width allows (16:9 is narrower than 2.33:1). */
+    .phone.center { width: min(48vh, 17vw); left: 50%; top: 18vh; transform: translateX(-50%); z-index: 2; }
+    .phone.left   { width: min(40vh, 14.4vw); left: 50%; top: 42vh; transform: translateX(-118%) rotate(-4deg); z-index: 1; }
+    .phone.right  { width: min(40vh, 14.4vw); left: 50%; top: 42vh; transform: translateX(18%) rotate(4deg); z-index: 1; }
+</style>
+</head>
+<body>
+    <svg class="mark" viewBox="0 0 328 328" aria-hidden="true">
+        <path fill="#e94a27" d="M20.942,120.991c0,0 39.534,66.356 128.499,97.706c88.965,31.343 10.093,-31.268 10.093,-31.268c0,0 -123.953,-50.062 -138.592,-66.438" />
+        <path fill="#575756" d="M13.533,36.611c0,0 88.564,41.247 156.386,89.4c67.821,48.152 29.565,131.784 -6.242,164.684c-35.791,32.89 84.451,-68.215 -50.758,-127.042c-135.209,-58.827 -90.522,-123.028 -99.386,-127.042" />
+        <path fill="#74bcdd" d="M214.205,94.988c-39.363,18.53 -164.365,88.907 -54.674,195.657c0,0 -17.916,-17.735 70.927,-89.358c88.842,-71.631 90.161,-127.484 79.388,-159.261c-10.772,-31.785 0.549,7.701 -95.641,52.962" />
+    </svg>
+    <div class="head">
+        <span class="eyebrow">
+            <svg viewBox="0 0 328 328" aria-hidden="true">
+                <path fill="#e94a27" d="M20.942,120.991c0,0 39.534,66.356 128.499,97.706c88.965,31.343 10.093,-31.268 10.093,-31.268c0,0 -123.953,-50.062 -138.592,-66.438" />
+                <path fill="currentColor" opacity="0.55" d="M13.533,36.611c0,0 88.564,41.247 156.386,89.4c67.821,48.152 29.565,131.784 -6.242,164.684c-35.791,32.89 84.451,-68.215 -50.758,-127.042c-135.209,-58.827 -90.522,-123.028 -99.386,-127.042" />
+                <path fill="#74bcdd" d="M214.205,94.988c-39.363,18.53 -164.365,88.907 -54.674,195.657c0,0 -17.916,-17.735 70.927,-89.358c88.842,-71.631 90.161,-127.484 79.388,-159.261c-10.772,-31.785 0.549,7.701 -95.641,52.962" />
+            </svg>
+            <span id="eyebrow"></span>
+        </span>
+        <h1 id="title"></h1>
+        <p id="sub"></p>
+    </div>
+    <div class="phones">
+        <div class="phone left"><img src="../IMG_8615.PNG" alt=""></div>
+        <div class="phone right"><img src="../IMG_8616.PNG" alt=""></div>
+        <div class="phone center"><img src="../IMG_8607.PNG" alt=""></div>
+    </div>
+    <script>
+        const params = new URLSearchParams(location.search);
+        document.getElementById("eyebrow").textContent = params.get("eyebrow") || "";
+        document.getElementById("sub").textContent = params.get("sub") || "";
+        // *word* in the title becomes the red pop word, "|" a line break.
+        const title = document.getElementById("title");
+        for (const [index, part] of (params.get("title") || "").replaceAll("|", "\n").split("*").entries()) {
+            if (index % 2 === 1) {
+                const pop = document.createElement("span");
+                pop.className = "pop";
+                pop.textContent = part;
+                title.appendChild(pop);
+            } else {
+                title.appendChild(document.createTextNode(part));
+            }
+        }
+    </script>
+</body>
+</html>

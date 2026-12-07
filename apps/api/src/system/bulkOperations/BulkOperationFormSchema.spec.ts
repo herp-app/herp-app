@@ -1,13 +1,27 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
-import Schema from "../schemas/Schema.js";
-import HerpId from "../utils/idProvider/IdProvider.js";
-import BulkOperationFormSchema from "./BulkOperationFormSchema.js";
+import { jest } from "@jest/globals";
+
+// A measure reads its units from ListService, which loads lists through ConfigurationService
+const getConfigurationsByType = jest.fn<() => Promise<Array<unknown>>>().mockResolvedValue([]);
+jest.unstable_mockModule("../configurations/ConfigurationService.js", () => ({
+    default: { getInstance: () => ({ getConfigurationsByType }) },
+}));
+
+const { default: ConfigurationGenerator } = await import("../../../test/ConfigurationGenerator.js");
+const { default: ListService } = await import("../lists/ListService.js");
+const { default: Schema } = await import("../schemas/Schema.js");
+const { default: HerpId } = await import("../utils/idProvider/IdProvider.js");
+const { default: BulkOperationFormSchema } = await import("./BulkOperationFormSchema.js");
 
 /**
  * @file Unit tests for the bulk form schema: one block per editable field path, with the offered
  * operations as sub-fields. System, protected, read-only and non-editable fields are left out, and
- * nothing below a multiple, a block or a keyValue is offered.
+ * nothing below a multiple, a block, a keyValue or a dateRange is offered. A measure offers its
+ * parts, never itself.
  */
+
+beforeAll(async () => {
+    await ListService.getInstance().init();
+});
 
 describe("BulkOperationFormSchema", () => {
 
@@ -84,5 +98,42 @@ describe("BulkOperationFormSchema", () => {
 
         const blocks = new BulkOperationFormSchema(schema).getDefinition().operations.items["fields"];
         expect(Object.keys(blocks)).toEqual(["title"]);
+    });
+
+    it("offers neither a dateRange nor any of its parts: they only make sense together", () => {
+        const schema = new Schema("Test").load({
+            title: { ...ConfigurationGenerator.fields.fieldString(), name: "title" },
+            range: {
+                _hid: "Field__dateRange.6b06c55c86fc6e5d1745b3b0",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "field",
+                fieldType: "dateRange",
+                name: "range",
+                label: "Range",
+                optional: true,
+            },
+        });
+
+        const blocks = new BulkOperationFormSchema(schema).getDefinition().operations.items["fields"];
+        expect(Object.keys(blocks)).toEqual(["title"]);
+    });
+
+    it("offers the parts of a measure, never the measure itself", () => {
+        const schema = new Schema("Test").load({
+            price: {
+                _hid: "Field__measure.6a8d70b988ae3a513fa03f70",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "field",
+                fieldType: "measure",
+                name: "price",
+                label: "Price",
+                optional: true,
+                options: { dimension: "duration" },
+            },
+        });
+
+        const paths = Object.keys(new BulkOperationFormSchema(schema).getDefinition().operations.items["fields"]);
+        expect(paths).toEqual(expect.arrayContaining(["price/amount", "price/unit"]));
+        expect(paths).not.toContain("price");
     });
 });

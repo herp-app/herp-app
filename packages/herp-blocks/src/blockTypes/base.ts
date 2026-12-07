@@ -12,7 +12,7 @@ import type { PropFor, Props } from "../props.js";
 export const blockBase = {
     style: { kind: "style", label: "Style", description: "Style token of the document." },
     // Needs a stylesheet — what an e-mail cannot rely on.
-    className: { kind: "className", label: "CSS class", targets: ["pdf", "web"] },
+    className: { kind: "className", label: "CSS class", requires: "stylesheet" },
 } as const satisfies Props<IBlockBase>;
 
 export const valueFormat = {

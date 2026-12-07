@@ -1,0 +1,64 @@
+_hid: Layout.6affe724992187e33f949e59
+type: layout
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: recordLayout
+label: Record Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-column-1
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-general
+                    props:
+                      label: General
+                      icon: edit_note
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-general
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: general
+          - region:
+              id: region-column-2
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-record
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-record
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
+sidebarRail:
+  enabled: true
+  sections:
+    - label: Activity
+      icon: history
+      id: timeline

@@ -3,8 +3,9 @@ import isEmptyValue from "./isEmptyValue";
 
 /**
  * @file Spec of the central empty-value rule, one block per field type: `false` and `0` are values,
- * strings are not trimmed, a measure without an amount is empty, a back-reference without hits is
- * empty, a document holding only its `_hid` is empty, and composites recurse into their sub fields.
+ * strings are not trimmed, a measure without an amount is empty, a date range without a start is
+ * empty, a back-reference without hits is empty, a document holding only its `_hid` is empty, and
+ * composites recurse into their sub fields.
  */
 
 const makeField = (fieldType: string, extra: Partial<IField> = {}): IField => ({
@@ -101,6 +102,21 @@ describe("isEmptyValue: measure", () => {
 
     it("keeps an amount of 0 as a value", () => {
         expect(isEmptyValue(field, { amount: 0, unit: "EUR" })).toBe(false);
+    });
+});
+
+describe("isEmptyValue: dateRange", () => {
+    const field = makeField("dateRange");
+    it("is empty as {} or without a start", () => {
+        expect(isEmptyValue(field, {})).toBe(true);
+        expect(isEmptyValue(field, { allDay: false, timeZone: "Europe/Berlin" })).toBe(true);
+        expect(isEmptyValue(field, { startLocal: null, endLocal: "2026-11-24T10:00" })).toBe(true);
+        expect(isEmptyValue(field, { startLocal: "", endLocal: "", allDay: true })).toBe(true);
+    });
+
+    it("keeps a value with a start", () => {
+        expect(isEmptyValue(field, { startLocal: "2026-11-24T09:00", endLocal: "2026-11-24T10:00", timeZone: "UTC" })).toBe(false);
+        expect(isEmptyValue(field, { startLocal: "2026-11-24", endLocal: "2026-11-25", allDay: true })).toBe(false);
     });
 });
 

@@ -1,0 +1,10 @@
+_hid: FieldWidget.6af5dd74e9436ab4c760a5f3
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+name: statusTagDisplay
+label: Status Tag
+# A status (timeline entry, table column) as a status chip in the item's colour, without a label.
+widgetType: FieldWidgetType.6af1d5afd88eb8163fd585f6
+configuration:
+  _hid: .6af5dd74f338dce94615b291
+  displayLabel: disable

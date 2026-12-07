@@ -1,0 +1,22 @@
+# Picks several fields of the task's target entity at once, as chips with a checkbox list. Top-level
+# fields only, for lists that name fields to write (the input fields of a create task). It offers
+# only the field types a create tool can take as a parameter (CREATE_PARAMETER_TYPES in
+# src/mcpServers.ts, a spec keeps both lists the same).
+# The filter goes by field type only, so the system fields (createdBy, createdAt, updatedBy,
+# updatedAt, deleted) are still listed. The create tool leaves them out with a warning.
+_hid: FieldWidget.6afc1fe3513158ee5748de60
+type: fieldWidget
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskFieldsSelector
+label: Fields of the target entity
+widgetType: FieldWidgetType.6af43532ca6cf70b30b86064
+configuration:
+  entityField: /targetEntity
+  fieldTypes:
+    - string
+    - number
+    - boolean
+    - date
+    - dateOnly
+    - reference
+    - enumeration

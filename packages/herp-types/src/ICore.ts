@@ -53,6 +53,13 @@ export const ADMIN_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000302';
 export const HOME_DASHBOARD_HID = 'Dashboard.6b0000000000000000000401';
 /** The layout the Home dashboard mounts (code-registered like the dashboard). */
 export const HOME_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000402';
+/**
+ * The Home menu — the primary menu of the default persona, the one every user works in. An APP
+ * parents a group here only for something every user opens in daily work; everything an admin sets
+ * up docks under `SETUP_MENU_HID`. The rule is the same as there: one collapsing group per app, its
+ * entries below it, never an entry directly.
+ */
+export const HOME_MENU_HID = 'Menu.6058c25d2b7824c9382005c7';
 
 /**
  * The Setup area — where ADMINS set things up that are not system operation: document templates and
@@ -66,7 +73,8 @@ export const SETUP_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000502';
 /**
  * The Setup menu — the persona's primary menu. An APP parents its own collapsing group here
  * (one group per app, its entries below it), never an entry directly: a first-level entry only
- * collapses, the level below it is where a menu becomes clickable.
+ * collapses, the level below it is where a menu becomes clickable. What every user opens in daily
+ * work goes under `HOME_MENU_HID` instead.
  */
 export const SETUP_MENU_HID = 'Menu.6b0000000000000000000503';
 /** The Setup persona (see SETUP_DASHBOARD_HID). */

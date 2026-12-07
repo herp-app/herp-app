@@ -15,7 +15,8 @@ import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
  * (`defaultFieldDesign`, gone with the herp-ui merge). These are legacyTimelineParams,
  * legacyMenuParams, legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams,
  * legacyDisplayParams, legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A few types
- * send more today. A timeline also sends its four counts (timelineParamsWithCounts). On an update, a
+ * send more today. A workflow also sends `cancellable`, which came after the builder. A timeline also
+ * sends its four counts (timelineParamsWithCounts). On an update, a
  * count or a description that was cleared travels as null. A menu also sends its prefill
  * (menuParamsWithPrefill), and a persona its description (personaParamsWithDescription). Display
  * and form also carry herp-ui's host presentation defaults (field design, label placement, hiding
@@ -98,6 +99,7 @@ export function legacyWorkflowParams(values: IWorkflow, bundleName: string) {
         icon: values.icon,
         debug: values.debug,
         disabled: values.disabled,
+        cancellable: values.cancellable,
         concurrency: values.concurrency,
         timeout: values.timeout,
         runAs: values.runAs?.toString(),
@@ -229,7 +231,7 @@ export function legacyLayoutParams(values: ILayout, bundleName: string) {
         bundleHid: values.bundle.toString(),
         label: values.label,
         root: values.root,
-        // Added with the sidebar rail (2026-11-17): the layout's rail travels like its root.
+        // Added with the sidebar rail: the layout's rail travels like its root.
         sidebarRail: values.sidebarRail,
     };
 }
