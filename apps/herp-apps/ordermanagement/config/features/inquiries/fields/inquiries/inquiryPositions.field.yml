@@ -1,0 +1,72 @@
+---
+# The inquiry a position belongs to (the position side of the relation).
+_hid: Field__reference.6aa7ed743dda2d36b118584a
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryReference
+label: Inquiry
+index: true
+reference:
+  type: Content__ordermanagement__inquiry
+
+---
+# The inquiry's positions: records of the inquiryPosition entity pointing at the
+# inquiry, shown and created inline like an order's positions.
+_hid: Field__multiple.6aa7ed754d5682afdeb76be0
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionsBackwardsReferences
+label: Positions
+items: Field__referenceBackwards.6aa7ed75f4cba35e2007e83b
+defaultInputWidget: FieldWidget.6aa7ed760912327b3628c40e
+optional: true
+
+---
+_hid: Field__referenceBackwards.6aa7ed75f4cba35e2007e83b
+type: field
+fieldType: referenceBackwards
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionsBackwardsReference
+label: Inquiry Position
+reference:
+  type: Content__ordermanagement__inquiryPosition
+  field: Field__reference.6aa7ed743dda2d36b118584a
+  fieldKey: inquiry
+defaultDisplayWidget: FieldWidget.6aa7ed769914d7bdec0e2e14
+
+---
+_hid: FieldWidget.6aa7ed760912327b3628c40e
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionsBackwardsReferencesBackWidget
+label: Inquiry Position
+forField: Field__multiple.6aa7ed754d5682afdeb76be0
+widgetType: FieldWidgetType.62bab7138aa7ae27d6c61e85
+configuration:
+  display: Display.6aa7ed75e04e0f327bc29c60
+  createForm: Form.6aa7ed752dc0d5719ef792ea
+  # Each listed position opens the same form on the modal's edit tab.
+  editForm: Form.6aa7ed752dc0d5719ef792ea
+  createDefaults: {}
+  # No label above the list; every position is a card of its own.
+  hideLabel: true
+  itemDesign: card
+
+---
+_hid: FieldWidget.6aa7ed769914d7bdec0e2e14
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionsBackwardsReferenceContentDisplay
+label: Display Content
+forField: Field__referenceBackwards.6aa7ed75f4cba35e2007e83b
+widgetType: FieldWidgetType.6a0000000000000000000083
+configuration:
+  displayLabel: disable
+  display: Display.6aa7ed75e04e0f327bc29c60

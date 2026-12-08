@@ -1,0 +1,59 @@
+---
+_hid: Field__multiple.6583473f5efa6685a3ccefa5
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintReasonTags
+type: field
+label: 2D - Reason Tags
+items: Field__enumeration.658347a1be2a968721fb340c
+defaultInputWidget: FieldWidget.658347b71bfc2057dbcdb790
+defaultDisplayWidget: FieldWidget.658347bfefcf97521498d10b
+
+---
+_hid: Field__enumeration.658347a1be2a968721fb340c
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintReasonTag
+type: field
+label: Tags
+items:
+  delivery:
+    label: Delivery
+    color: indigo
+  package:
+    label: Package
+    color: secondary
+  material:
+    label: Material
+    color: amber
+  damaged:
+    label: Damaged
+    color: red
+  other:
+    label: Other
+    color: grey
+
+---
+_hid: FieldWidget.658347b71bfc2057dbcdb790
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintReasonTagsInput
+label: Tags widget
+forField: Field__multiple.6583473f5efa6685a3ccefa5
+widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
+configuration: {}
+
+---
+_hid: FieldWidget.658347bfefcf97521498d10b
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintReasonTagsDisplay
+label: Tags Display Widget
+forField: Field__multiple.6583473f5efa6685a3ccefa5
+widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
+configuration:
+  displayLabel: disable

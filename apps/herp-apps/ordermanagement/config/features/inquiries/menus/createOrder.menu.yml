@@ -1,0 +1,16 @@
+_hid: Menu.6a67745aed07ebc1b5b17b02
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: createOrder
+label: Create Order
+weight: 999
+action:
+  _hid: Field_block_619f681c87672b759323153f_workflow.6a67745aed07ebc1b5b17b06
+  workflow:
+    workflow: Workflow.6a60bd0de3cf3984dd23c47e
+    trigger: inquiry-to-order
+icon: add_shopping_cart
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+tooltip: Creates a new order from inquiry

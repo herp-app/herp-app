@@ -1,0 +1,135 @@
+_hid: Layout.69c14ab1b66784b535925955
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintLayout
+label: Complaint Layout
+sidebarRail:
+  enabled: true
+  sections:
+    - label: Activity
+      icon: history
+      id: timeline
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - pageArea:
+        id: header-meta
+        props:
+          area: headerMeta
+          region:
+            id: region-header-meta
+            layout: stack
+            gap: xs
+            elements:
+              - slot:
+                  id: header-chips
+                  layout: inline
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-wide
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-2
+                    props:
+                      label: 8D Report
+                      icon: fact_check
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-5
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: 8d
+                - fieldset:
+                    id: fieldset-1
+                    props:
+                      label: Order Positions
+                      icon: list_alt
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-4
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: relation
+          - region:
+              id: region-master
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-3
+                    props:
+                      label: Execution
+                      icon: task_alt
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-6
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: execution
+                - fieldset:
+                    id: fieldset-4
+                    props:
+                      label: Solution for Customer
+                      icon: handshake
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-7
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: solution
+                - fieldset:
+                    id: fieldset-5
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-8
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: other

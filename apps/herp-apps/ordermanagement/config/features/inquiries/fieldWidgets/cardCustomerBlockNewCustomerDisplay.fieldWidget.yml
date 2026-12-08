@@ -1,0 +1,57 @@
+_hid: FieldWidget.627ccf0fc7ba9b2ad1293aec
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: cardCustomerBlockNewCustomerDisplay
+label: Subfields in a Display
+forField: Field__document.61f7fe04345449a4467773fb
+widgetType: FieldWidgetType.627ccec6bfd48e67365264fe
+configuration:
+  displayLabel: disable
+  layout:
+    layout: Layout.70866b7a6a08f4edbfecbd41
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.613a74c26e698a08f5c25104
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.613b202230fe551c77823181
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ab387f4c11832ba5bb3f398
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ab20b59d25e436dc927de29
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.636b8f5d2af4ae7c3347ee67
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ab20b59cf54e81264ec1db9
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.636b8f500490d64a9c778bd2
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.636b8f31a44e256d57f51850
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.6ab20b5a1a13a57169816ce3
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__phone.613b205b880b621d3a802611
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.613b2398a874a61f4d0aa6fa

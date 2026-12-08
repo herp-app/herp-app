@@ -1,0 +1,20 @@
+# Places the customers of the variant and its customer article infos in the "Customers & usage"
+# card of the variant form.
+_hid: Form.6124a85a758748d6ebe9fe83
+type: form
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: variantsList
+layouts:
+  - layout: Layout.6a54c0b1883611bc5ceac441
+    slots:
+      - slotId: customer-data
+        _hid: Item.6aff1259b92193ca379c98de
+        element:
+          field:
+            fieldReference: Field__multiple.6a8ff6ec86849bf8936a5a32
+      - slotId: customer-data
+        _hid: Item.6aff1259b92193ca379c98df
+        element:
+          field:
+            fieldReference: Field__multiple.6a901737fc9535a8d68ba6e1

@@ -1,11 +1,12 @@
 # The price table of an article (product, variant, customer article info): tier editor, origin
-# and note. A calculated price in the neighbour field is shown next to the set tiers, read-only.
+# (with the link to a provided price) and note. The provided price that prices the article is
+# shown next to the set tiers, read-only.
 _hid: FieldWidgetType.6aa7e86fe726c4ca26c50b01
 type: fieldWidgetType
 bundle: Bundle.6179165c20b32aa362bfba11
 name: priceTableInput
 label: Price table
-description: "Edits the tiers of a price table. Shows the calculated price of the article next to them, with the deviation."
+description: "Edits the tiers of a price table or links it to a provided price. Shows the provided price of the article next to the tiers, with the deviation."
 widgetType: input
 forFieldsOf: Field__document
 source:

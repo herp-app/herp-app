@@ -1,0 +1,12 @@
+_hid: FieldWidget.636a7c39c5e855f2fccdef69
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryExistingCustomerInput
+label: View & Form
+forField: Field__reference.636a7c16e1e5ea864829a897
+widgetType: FieldWidgetType.61eeaa5692274c16cd0d386c
+configuration:
+  hideLabel: true
+  display: Display.6a3285c6f20e4ab4e74101eb
+  selectView: View.613b57495e91cb2b3663ba99

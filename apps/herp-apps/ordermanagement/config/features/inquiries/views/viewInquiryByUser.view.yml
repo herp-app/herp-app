@@ -1,0 +1,33 @@
+_hid: View.6a34d85e551f8698ed33d148
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: viewInquiryByUser
+label: Inquiry by user
+description: Shows a small list of inquiries of a user
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6278e9e7577d524aeb1675f8
+        widget: FieldWidget.6a3104b5a526e54790528051
+      - sortable: true
+        field: Field__enumeration.61791759d8c671a41f0c0e27
+        # The status as a chip in its colour, as on the inquiry page (designer, 2026-11-20).
+        widget: FieldWidget.6af5dd74e9436ab4c760a5f3
+    rowActions:
+      - Menu.617947fc391924b551dbd329
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+      hideHeader: true
+      disableBulkOperations: true
+entity: Entity.61792222015f7da911f94c6e
+actions:
+  - Menu.69b037e37493fec7ed6fb639
+defaultFilter: >-
+  {"_hid":"","fields":{"responsible":{"$eq":"{{context(currentUser:/currentUser;defaultValue:Could
+  not resolve currentUser:/currentUser )}}"}}}
+defaultSort: '{"updatedAt":-1}'
+defaultLimit: 5

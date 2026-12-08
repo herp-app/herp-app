@@ -1,0 +1,25 @@
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: 5D - Corrective Actions
+name: 5dCorrectiveActions
+type: field
+optional: true
+options: {}
+_hid: Field__string.65d33bf51ab33e1bb510e02c
+defaultInputWidget: FieldWidget.65d4616d2e43b9288e228162
+description: Describe the planned actions that remove the root causes.
+
+---
+_hid: FieldWidget.65d4616d2e43b9288e228162
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 5dComplaintCorrectiveActionMultiLineWidget
+label: Corrective Actions Multiline
+forField: Field__string.65d33bf51ab33e1bb510e02c
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 2

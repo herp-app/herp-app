@@ -1,0 +1,124 @@
+_hid: Display.6a9fdd98c125b5cc647d0c5f
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintDisplay
+label: Complaint
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.65786f296fb110cc574396be
+# Only the kind: the order sits in the key facts (its number does not resolve in the title, the
+# page's record carries the order as a reference only).
+headerTitle: '{{translate(eyJ0ZXh0IjoiQ29tcGxhaW50IiwicmVwbGFjZXIiOnt9fQ\=\=)}}'
+actions:
+  - Menu.657871cdef02534efd4ca3b0
+layouts:
+  - layout: Layout.69c14ab1b66784b535925955
+    visibilityGroups:
+      # Reading shows who changed what in the rail footer; the Record section is for editing.
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-5
+    slots:
+      - slotId: header-chips
+        _hid: Item.6aff1259b92193ca379c9c82
+        element:
+          field:
+            fieldReference: Field__multiple.6583473f5efa6685a3ccefa5
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9c7f
+        element:
+          field:
+            fieldReference: Field__reference.65786fb76fb110cc5743b397
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9c8b
+        element:
+          field:
+            fieldReference: Field__boolean.65d5c409f2c4201bffd3abc8
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9c8c
+        element:
+          field:
+            fieldReference: Field__dateOnly.65d32b0c5a1425ce001a7cef
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9c8d
+        element:
+          field:
+            fieldReference: Field__boolean.65d32b282eb49d6c709c9bc0
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9c8e
+        element:
+          field:
+            fieldReference: Field__measure.65ae52ea8bc8cf761e8aa46b
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c81
+        element:
+          field:
+            fieldReference: Field__multiple.65d31a4fcdcd808f4b067ac1
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c83
+        element:
+          field:
+            fieldReference: Field__string.65786fb76fb110cc5743b2a6
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c84
+        element:
+          field:
+            fieldReference: Field__string.65d3253bacc46ae3b0a50ba8
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c85
+        element:
+          field:
+            fieldReference: Field__string.65d3230528b61e71d88a6008
+        # Rendered as markdown: the three questions are the headings people write under.
+        widget: FieldWidget.6afeef52e11247a30b26ca54
+        # Left out while it still is the untouched template (only the three questions).
+        condition:
+          filter: '{"_hid":"","fields":{"4dCause":{"$not":{"$regex":"^\\s*\\*\\*Why did the failure occur\\?\\*\\*\\s*\\*\\*Why was it not detected\\?\\*\\*\\s*\\*\\*Why was it not prevented\\?\\*\\*\\s*$"}}}}'
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c86
+        element:
+          field:
+            fieldReference: Field__string.65d33bf51ab33e1bb510e02c
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c87
+        element:
+          field:
+            fieldReference: Field__string.65d4620feb3a8ce367815944
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c88
+        element:
+          field:
+            fieldReference: Field__string.65d462a283e8e1503dae604e
+      - slotId: 8d
+        _hid: Item.6aff1259b92193ca379c9c89
+        element:
+          field:
+            fieldReference: Field__string.65d4643f2b62b05a5499d3d4
+      - slotId: relation
+        _hid: Item.6aff1259b92193ca379c9c80
+        element:
+          field:
+            fieldReference: Field__multiple.65798a61722844783d07c8d8
+        widget: FieldWidget.6afeedb5958c54f45d5c6547
+      - slotId: execution
+        _hid: Item.6aff1259b92193ca379c9c8a
+        element:
+          field:
+            fieldReference: Field__reference.65d31b730d577ff0ad25b70e
+      - slotId: solution
+        _hid: Item.6aff1259b92193ca379c9c8f
+        element:
+          field:
+            fieldReference: Field__multiple.65ae536ba954999e3bd9e152
+      - slotId: solution
+        _hid: Item.6aff1259b92193ca379c9c90
+        element:
+          field:
+            fieldReference: Field__string.65ae53219a299cc7a24b610a
+      - slotId: timeline
+        _hid: Item.6aff1259b92193ca379c9c95
+        element:
+          timeline:
+            timelineReference: Timeline.6a9fdd9c6c8a82060ca459d0

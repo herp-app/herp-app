@@ -3,8 +3,14 @@ import { contextHash } from "./contextHash.js";
 import { resolvePrice, type ResolutionContext } from "./resolve.js";
 import { applicableRules, applyRules, ruleConflicts } from "./rules.js";
 import { lookupTaxRate, taxDocument } from "./tax.js";
-import { chooseTable, deviationPercent, effectiveTiers, selectTier, tierOfDraft } from "./tiers.js";
-import { eur, type PriceRule, type PriceTier, type TableLevel, type TaxRate } from "./types.js";
+import { chooseTable, cleanTiers, compareTier, deviationPercent, selectTier, tierOfDraft } from "./tiers.js";
+import { currencySign, eur, type PriceRule, type PriceTier, type TableLevel, type TaxRate } from "./types.js";
+
+/**
+ * @file Specs of the pure pricing model: tiers and the winning level, rules, tax, the context hash,
+ * the resolution with its change detection, a provided price as a source and the deviation of set
+ * tiers.
+ */
 
 const tiers: Array<PriceTier> = [
     { qty: 100, price: eur(1.95) },
@@ -61,29 +67,20 @@ describe("tiers", () => {
         expect(candidates[1].tiers?.map((tier) => tier.qty)).toEqual(context().levels[2].table?.tiers?.map((tier) => tier.qty));
     });
 
-    it("an article shows its set tiers, else its calculated ones; the position's resolution keeps them apart", () => {
-        const calculated = { tiers: [{ qty: 1, price: eur(9.5) }], provider: "calc", basis: { level: "variant" as const, ref: "calc-v", label: "K-1" } };
-        // The calculated price is a field of its own next to the price table.
-        expect(effectiveTiers({}, calculated)).toEqual(calculated.tiers);
-        expect(effectiveTiers({ tiers }, calculated)).toBe(tiers);
-        expect(effectiveTiers({ tiers: [] }, { tiers: [] })).toBeUndefined();
-        expect(effectiveTiers(undefined)).toBeUndefined();
-
-        // A table level counts with its set tiers only: the calculated part is a level of its own
-        // (the loader builds it), ranked behind the set tiers.
+    it("a provided price is a level of its own with its label and record, ranked where the loader puts it", () => {
+        const basis = { level: "variant" as const, ref: "offer-v", label: "Offer 1" };
         const levels: Array<TableLevel> = [
-            { source: "variantTable", ref: "v1", table: { calculated } },
-            { source: "variantCalculated", ref: "calc-v", table: { tiers: calculated.tiers, origin: "calculated" }, basis: calculated.basis },
+            { source: "variantTable", ref: "v1", table: {} },
+            { source: "provided", ref: "App.6100000000000000000000a1:k1", table: { tiers: [{ qty: 1, price: eur(9.5) }] }, basis, label: "Supplier offer", providerRef: "Content__supplier__offer.o1" },
             { source: "productTable", ref: "p1", table: { tiers: [{ qty: 1, price: eur(3.0) }] } },
         ];
         const { chosen, candidates } = chooseTable(levels, 5);
-        expect(candidates.map((candidate) => candidate.source)).toEqual(["variantCalculated", "productTable"]);
-        expect(chosen?.source).toBe("variantCalculated");
-        expect(chosen?.listUnitPrice).toBe(9.5);
-        expect(chosen?.basis).toEqual(calculated.basis);
+        expect(candidates.map((candidate) => candidate.source)).toEqual(["provided", "productTable"]);
+        expect(chosen).toMatchObject({ source: "provided", listUnitPrice: 9.5, basis, label: "Supplier offer", providerRef: "Content__supplier__offer.o1" });
         const resolved = resolvePrice(context({ levels }));
         expect(resolved.price?.listUnitPrice.amount).toBe(9.5);
-        expect(resolved.price?.basis).toEqual(calculated.basis);
+        expect(resolved.price?.basis).toEqual(basis);
+        expect(resolved.price?.sourceLabel).toBe("Supplier offer");
     });
 });
 
@@ -157,9 +154,14 @@ describe("contextHash", () => {
         expect(contextHash(base)).not.toBe(contextHash({ ...base, choice: { source: "productTable" } }));
     });
 
-    it("changes with the position's computed price, so a recomputation re-prices", () => {
-        expect(contextHash({ ...base, calculated: "hash-1" })).not.toBe(contextHash({ ...base, calculated: "hash-2" }));
-        expect(contextHash({ ...base, calculated: null })).toBe(contextHash(base));
+    it("changes with the provided prices of the position, so a new computation re-prices", () => {
+        expect(contextHash({ ...base, provided: "a:k=hash-1" })).not.toBe(contextHash({ ...base, provided: "a:k=hash-2" }));
+        expect(contextHash({ ...base, provided: null })).toBe(contextHash(base));
+    });
+
+    it("keeps the hashes a position without provided prices was frozen with before", () => {
+        // The hash of `base` as the version with the field `calculatedPrice` made it.
+        expect(contextHash(base)).toBe("9c0623065c430421d7feb752f96e0879c37beb7c");
     });
 });
 
@@ -296,43 +298,77 @@ describe("resolvePrice", () => {
     });
 });
 
-describe("calculated source", () => {
-    it("a provider's tiers for the position are the most specific source, the tables stay candidates", () => {
-        const levels: Array<TableLevel> = [
-            { source: "calculated", ref: "Content__ordermanagement__calculationResult.r1", table: { tiers: [{ qty: 1, price: eur(4.2) }, { qty: 100, price: eur(3.1) }], origin: "calculated" } },
-            ...context().levels,
-        ];
-        const result = resolvePrice(context({ levels }));
-        expect(result.price?.source).toBe("calculated");
-        expect(result.price?.sourceRef).toBe("Content__ordermanagement__calculationResult.r1");
+describe("provided source", () => {
+    const supplier: TableLevel = { source: "provided", ref: "App.6100000000000000000000a1:k1", table: { tiers: [{ qty: 1, price: eur(4.2) }, { qty: 100, price: eur(3.1) }] }, label: "Supplier offer" };
+
+    it("an entry of the position itself is the most specific source, the tables stay candidates", () => {
+        const result = resolvePrice(context({ levels: [supplier, ...context().levels] }));
+        expect(result.price?.source).toBe("provided");
+        expect(result.price?.sourceRef).toBe("App.6100000000000000000000a1:k1");
         expect(result.price?.tierQty).toBe(100);
         expect(result.price?.listUnitPrice.amount).toBe(3.1);
-        expect(result.candidates.map((candidate) => candidate.source)).toEqual(["calculated", "customerProductTable", "variantTable", "productTable"]);
-        expect(result.candidates[1].reason).toBe("replaced by calculated");
+        expect(result.candidates.map((candidate) => candidate.source)).toEqual(["provided", "customerProductTable", "variantTable", "productTable"]);
+        expect(result.candidates[1].reason).toBe("replaced by provided");
     });
 
-    it("a manual choice of a table still wins over the calculated price", () => {
-        const levels: Array<TableLevel> = [
-            { source: "calculated", ref: "r1", table: { tiers: [{ qty: 1, price: eur(4.2) }], origin: "calculated" } },
-            ...context().levels,
-        ];
-        const result = resolvePrice(context({ levels }), { source: "variantTable", sourceRef: "v1" });
+    it("a manual choice of a table still wins over the provided price", () => {
+        const result = resolvePrice(context({ levels: [supplier, ...context().levels] }), { source: "variantTable", sourceRef: "v1" });
         expect(result.price?.source).toBe("variantTable");
         expect(result.price?.manual).toBe(true);
+        expect(result.price?.sourceLabel).toBeUndefined();
+    });
+});
+
+describe("the plain unit and total numbers", () => {
+    it("are a change when they differ from the resolved price, even with the same hash and tax", () => {
+        const first = resolvePrice(context());
+        const same = resolvePrice(context({ existing: first.price, existingNumbers: { unitPrice: first.unitPrice, totalPrice: first.totalPrice } }));
+        expect(same.changed).toBe(false);
+        const stale = resolvePrice(context({ existing: first.price, existingNumbers: { unitPrice: 9, totalPrice: first.totalPrice } }));
+        expect(stale.changed).toBe(true);
+        const missing = resolvePrice(context({ existing: first.price, existingNumbers: { unitPrice: null, totalPrice: null } }));
+        expect(missing.changed).toBe(true);
+        // A record without the numbers (an inquiry position) leaves them out.
+        expect(resolvePrice(context({ existing: first.price })).changed).toBe(false);
     });
 });
 
 describe("deviation of the set tiers", () => {
-    it("measures the signed deviation of the set tiers from the calculated ones, the worst tier counting", () => {
-        const set = [{ qty: 10, price: eur(2.2) }, { qty: 50, price: eur(1.5) }, { qty: 500, price: eur(1) }];
-        const calculated = [{ qty: 10, price: eur(2) }, { qty: 50, price: eur(2) }];
+    const provided = [{ qty: 10, price: eur(2) }, { qty: 50, price: eur(2) }];
+
+    it("measures the signed deviation of the set tiers from the provided ones, the worst tier counting", () => {
+        const set = [{ qty: 10, price: eur(2.2) }, { qty: 50, price: eur(1.5) }];
         // 10 → +10 %, 50 → -25 %: a loss beats a margin.
-        expect(deviationPercent(set, calculated)).toBe(-25);
+        expect(deviationPercent(set, provided)).toBe(-25);
         // Only margins: the largest one.
-        expect(deviationPercent([{ qty: 10, price: eur(2.2) }, { qty: 50, price: eur(2.1) }], calculated)).toBe(10);
-        expect(deviationPercent([{ qty: 10, price: eur(2) }], calculated)).toBe(0);
+        expect(deviationPercent([{ qty: 10, price: eur(2.2) }, { qty: 50, price: eur(2.1) }], provided)).toBe(10);
+        expect(deviationPercent([{ qty: 10, price: eur(2) }], provided)).toBe(0);
         expect(deviationPercent(set, [])).toBeUndefined();
-        expect(deviationPercent(set, [{ qty: 7, price: eur(1) }])).toBeUndefined();
+        expect(deviationPercent([], provided)).toBeUndefined();
+    });
+
+    it("compares a set tier with the provided tier that applies at its quantity, as a position is priced", () => {
+        // No provided tier of 500: the tier of 50 applies there.
+        expect(deviationPercent([{ qty: 500, price: eur(1) }], provided)).toBe(-50);
+        // Between two tiers the lower one applies.
+        expect(deviationPercent([{ qty: 30, price: eur(2.5) }], provided)).toBe(25);
+        // Below the smallest provided tier the smallest applies.
+        expect(deviationPercent([{ qty: 5, price: eur(3) }], provided)).toBe(50);
+        // The worst tier counts over all set tiers, the ones without a tier of their quantity too.
+        expect(deviationPercent([{ qty: 10, price: eur(2.2) }, { qty: 500, price: eur(1) }], provided)).toBe(-50);
+        // A provided price of zero gives no percent.
+        expect(deviationPercent([{ qty: 10, price: eur(2) }], [{ qty: 10, price: eur(0) }])).toBeUndefined();
+    });
+
+    it("names for a set tier the provided tier it is compared with and whether that is a tier of the very quantity", () => {
+        expect(compareTier({ qty: 50, price: eur(1.5) }, provided)).toEqual({ tier: provided[1], exact: true, deviationPercent: -25 });
+        expect(compareTier({ qty: 500, price: eur(1) }, provided)).toEqual({ tier: provided[1], exact: false, deviationPercent: -50 });
+        expect(compareTier({ qty: 5, price: eur(3) }, provided)).toEqual({ tier: provided[0], exact: false, deviationPercent: 50 });
+        expect(compareTier({ qty: 5, price: eur(3) }, [])).toBeUndefined();
+        expect(compareTier({ qty: 5, price: eur(3) }, undefined)).toBeUndefined();
+        // Named, but without a percent, when the provided price is zero.
+        const free = [{ qty: 10, price: eur(0) }];
+        expect(compareTier({ qty: 10, price: eur(2) }, free)).toEqual({ tier: free[0], exact: true });
     });
 });
 
@@ -350,5 +386,79 @@ describe("draft row of the tier editor", () => {
         expect(tierOfDraft({ qty: "-2", price: "9" })).toBeUndefined();
         expect(tierOfDraft({ qty: "1", price: "abc" })).toBeUndefined();
         expect(tierOfDraft({ qty: "1", price: "-1" })).toBeUndefined();
+    });
+});
+
+describe("cleanTiers", () => {
+    it("sorts by quantity and drops rows without a quantity or a price", () => {
+        expect(cleanTiers([{ qty: 10, price: eur(2) }, null, { qty: 0, price: eur(1) }, { qty: 5 }, { qty: 1, price: eur(3) }])).toEqual([
+            { qty: 1, price: eur(3) }, { qty: 10, price: eur(2) },
+        ]);
+    });
+
+    it("keeps the link of a tier and nothing else", () => {
+        const tiers = [{ qty: 1, price: eur(3), linked: true, _hid: "Item.1" }, { qty: 2, price: eur(2), linked: false }];
+        expect(cleanTiers(tiers)).toEqual([{ qty: 1, price: eur(3), linked: true }, { qty: 2, price: eur(2) }]);
+    });
+});
+
+describe("a typed tier without a price", () => {
+    const provided: Array<PriceTier> = [{ qty: 1, price: eur(10) }, { qty: 100, price: eur(8) }];
+
+    it("follows the provided price when there is one: only the quantity is typed", () => {
+        expect(tierOfDraft({ qty: "250", price: " " }, provided)).toEqual({ qty: 250, price: eur(8), linked: true });
+    });
+
+    it("is no tier without a provided price, and a typed price is always a tier set by hand", () => {
+        expect(tierOfDraft({ qty: "250", price: "" })).toBeUndefined();
+        expect(tierOfDraft({ qty: "250", price: "" }, [])).toBeUndefined();
+        expect(tierOfDraft({ qty: "250", price: "7,5" }, provided)).toEqual({ qty: 250, price: eur(7.5) });
+    });
+});
+
+describe("currencySign", () => {
+    it("writes a currency with its sign where it has one, else with its code, and the euro without any", () => {
+        expect(currencySign("EUR")).toBe("€");
+        expect(currencySign("USD")).toBe("$");
+        expect(currencySign("GBP")).toBe("£");
+        expect(currencySign("CHF")).toBe("CHF");
+        expect(currencySign(undefined)).toBe("€");
+        expect(currencySign("")).toBe("€");
+    });
+});
+
+describe("a source that is only taken by choice", () => {
+    // The level of a provided price whose condition does not match this position.
+    const byChoice: TableLevel = { source: "provided", ref: "App.contracts:c1", table: { tiers: [{ qty: 1, price: eur(1.5) }] }, label: "Contract 4711", byChoice: true };
+    const levels: Array<TableLevel> = [byChoice, { source: "variantTable", ref: "v1", table: { tiers: [{ qty: 1, price: eur(9) }] } }];
+
+    it("is a candidate but never the one chosen by itself, and says so", () => {
+        const { chosen, candidates } = chooseTable(levels, 5);
+        expect(chosen?.source).toBe("variantTable");
+        expect(candidates.map((candidate) => [candidate.source, candidate.byChoice ?? false, candidate.reason])).toEqual([
+            ["provided", true, "only by choice: its condition does not match this position"],
+            ["variantTable", false, undefined],
+        ]);
+        // Nothing else to take: there is no price by itself.
+        expect(chooseTable([byChoice], 5).chosen).toBeUndefined();
+    });
+
+    it("prices the position once it is chosen, and keeps the choice", () => {
+        const automatic = resolvePrice(context({ levels }));
+        expect(automatic.price?.source).toBe("variantTable");
+        const chosen = resolvePrice(context({ levels }), { source: "provided", sourceRef: "App.contracts:c1" });
+        expect(chosen.price).toMatchObject({ source: "provided", sourceRef: "App.contracts:c1", manual: true, listUnitPrice: eur(1.5) });
+        // The frozen choice holds on the next run, while the source is still a candidate.
+        const again = resolvePrice(context({ levels, existing: chosen.price }));
+        expect(again.price).toMatchObject({ source: "provided", manual: true });
+        expect(again.changed).toBe(false);
+    });
+
+    it("is part of the hash only where a condition matches, so a position frozen before keeps its hash", () => {
+        const base = { variant: "v", product: "p", customer: "c", qty: 10, documentDate: "2026-09-12", rules: [] };
+        expect(contextHash({ ...base, conditional: null })).toBe(contextHash(base));
+        expect(contextHash({ ...base, conditional: "" })).toBe(contextHash(base));
+        expect(contextHash({ ...base, conditional: "App.contracts:c1" })).not.toBe(contextHash(base));
+        expect(contextHash({ ...base, conditional: "App.contracts:c1" })).not.toBe(contextHash({ ...base, conditional: "App.contracts:c2" }));
     });
 });

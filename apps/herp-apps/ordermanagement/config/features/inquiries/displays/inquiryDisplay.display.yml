@@ -1,0 +1,117 @@
+_hid: Display.69f31a6879e7128474174dd3
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryDisplay
+label: Inquiry
+headerTitle: '{{context(contentValues:/title;defaultValue:-)}}'
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.61792222015f7da911f94c6e
+layouts:
+  - layout: Layout.69c116452a4a837b3942503c
+    slots:
+      - _hid: Item.6aff1259b92193ca379c9cdb
+        slotId: header-chips
+        element:
+          field:
+            fieldReference: Field__enumeration.61791759d8c671a41f0c0e27
+        widget: FieldWidget.6af5dd74e9436ab4c760a5f3
+      - _hid: Item.6aff1259b92193ca379c9cdd
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__serial.61792205607b10a8d650aae8
+      - _hid: Item.6aff1259b92193ca379c9cdf
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__dateOnly.617916fb9dd3f7a3cb4bc6a0
+      - _hid: Item.6aff1259b92193ca379c9ce0
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.65800d99750cd11d107d0c94
+      - _hid: Item.6aff1259b92193ca379c9ce1
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.65800d5c323afa2990b531c3
+      - _hid: Item.6aff1259b92193ca379c9ce4
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__measure.6aad0fd149bc8835f3aa7f1b
+      - _hid: Item.6aff1259b92193ca379c9ce5
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__measure.6aad0fd1e758e60e4502fbfe
+      - _hid: Item.6aff1259b92193ca379c9ce6
+        slotId: positions
+        element:
+          view:
+            viewReference: View.6afc8fe9304fb50ffb1f3d88
+            defaultFilter: >-
+              {"_hid":"","fields":{"inquiry":{"$in":["{{context(contentId:/contentId;defaultValue:Could
+              not resolve contentId:/contentId )}}"]}}}
+      - _hid: Item.6aff1259b92193ca379c9ce7
+        slotId: totals
+        element:
+          field:
+            fieldReference: Field__measure.6aad0fd149bc8835f3aa7f1b
+      - _hid: Item.6aff1259b92193ca379c9ce8
+        slotId: totals
+        element:
+          field:
+            fieldReference: Field__multiple.6aad0fd14c58f9b39de9e8bb
+      - _hid: Item.6aff1259b92193ca379c9ce9
+        slotId: totals
+        element:
+          field:
+            fieldReference: Field__measure.6aad0fd1e758e60e4502fbfe
+      - _hid: Item.6aff1259b92193ca379c9ceb
+        slotId: notes
+        element:
+          field:
+            fieldReference: Field__string.61795737345c96c36ab5d009
+        labelPlacement: top
+      - _hid: Item.6aff1259b92193ca379c9cec
+        slotId: customer
+        element:
+          field:
+            fieldReference: Field__block.61f7fce3db983375bd8a4a68
+      - _hid: Item.6aff1259b92193ca379c9ced
+        slotId: team
+        element:
+          field:
+            fieldReference: Field__reference.627a1b260c2676197e2f7bf0
+      - _hid: Item.6aff1259b92193ca379c9cee
+        slotId: team
+        element:
+          field:
+            fieldReference: Field__multiple.627a1b7d38b056daf92f3d15
+      - _hid: Item.6aff1259b92193ca379c9cef
+        slotId: documents
+        element:
+          field:
+            fieldReference: Field__multiple.6a50cee498d5d2375dc86538
+      - _hid: Item.6aff1259b92193ca379c9cf0
+        slotId: timeline
+        element:
+          timeline:
+            timelineReference: Timeline.6a2bd1ae1fdd9b45697655c9
+      - _hid: Item.6b03f5880af8c424807d1be2
+        slotId: actions
+        # The inquiry's workflows: every menu trigger of the inquiry the user may start, as buttons.
+        # Their labels, order and tooltips are set at the workflows' start nodes.
+        element:
+          workflowActions: {}
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-general
+          - fieldset-record
+actions:
+  - Menu.617947fc391924b551dbd329

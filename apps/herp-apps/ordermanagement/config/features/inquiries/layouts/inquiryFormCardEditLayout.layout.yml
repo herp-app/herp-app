@@ -1,0 +1,22 @@
+_hid: Layout.6a3128293f9e53c1016ed115
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryFormCardEditLayout
+label: Inquiry Sidebar Layout
+root:
+  id: root
+  layout: stack
+  gap: sm
+  elements:
+    - slot:
+        id: main
+sidebarRail:
+  enabled: true
+  sections:
+    - label: Activity
+      icon: history
+      id: timeline
+    - label: Actions
+      icon: bolt
+      id: rail-section

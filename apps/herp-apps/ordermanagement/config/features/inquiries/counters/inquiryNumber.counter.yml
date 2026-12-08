@@ -1,0 +1,8 @@
+type: counter
+_hid: Counter.6adf0e1305b99c447ceb396f
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryNumber
+label: Inquiry number
+# Starts again at 1 every ISO week — the format {{date(YY)}}{{date(ww)}}… carries the week.
+period: week

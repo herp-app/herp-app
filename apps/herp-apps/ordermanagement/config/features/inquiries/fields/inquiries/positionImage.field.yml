@@ -1,0 +1,9 @@
+_hid: Field__asset.6a4e0450c09831a77f335a0c
+type: field
+fieldType: asset
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: positionImage
+label: Position Image
+optional: true
+assetType: AssetType.6b0000000000000000000120

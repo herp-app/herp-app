@@ -1,0 +1,15 @@
+# Shows the inquiry position an order position was copied from in the key facts of the order
+# position page. Only on the page: the workflow sets it, nobody types it.
+_hid: Display.6578646b4ec9043c4330f9ab
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: orderPositionDisplay
+layouts:
+  - layout: Layout.6aaa5836e168af4d68c3a242
+    slots:
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9d69
+        element:
+          field:
+            fieldReference: Field__reference.6aa7ed77a4b16ab1df0a5996

@@ -1,0 +1,7 @@
+_hid: Feature.6b12a0776092132a80f3ed3e
+type: feature
+bundle: Bundle.6179165c20b32aa362bfba11
+name: complaints
+label: Complaints
+description: Complaints about orders, worked through the 8D steps, with their list and page and an entry on the order timeline.
+enabledByDefault: false

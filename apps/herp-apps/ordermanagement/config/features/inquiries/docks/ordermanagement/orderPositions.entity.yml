@@ -1,0 +1,8 @@
+# Adds the inquiry position an order position was copied from to the order position.
+_hid: Entity.657855e17e9aa7b8538ff00a
+type: entity
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: orderPosition
+fields:
+  sourcePosition: Field__reference.6aa7ed77a4b16ab1df0a5996

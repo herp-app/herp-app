@@ -1,0 +1,26 @@
+_hid: Field__enumeration.61791759d8c671a41f0c0e27
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryStatus
+type: field
+label: Status
+# Colours from the accent palette (designer, 2026-11-17), after the order status: open work stands
+# out, done steps back.
+items:
+  open:
+    label: Open
+    color: primary
+  inProgress:
+    label: In progress
+    color: amber
+  onHold:
+    label: On Hold
+    color: red
+  customerRequest:
+    label: Wait for customer response
+    color: indigo
+  done:
+    label: Done
+    color: grey
+defaultValue: open

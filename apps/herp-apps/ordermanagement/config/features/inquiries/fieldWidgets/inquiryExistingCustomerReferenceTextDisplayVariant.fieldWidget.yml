@@ -1,0 +1,12 @@
+_hid: FieldWidget.6a3d084363fc4bd0c01f0e46
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryExistingCustomerReferenceTextDisplayVariant
+label: Reference Text
+widgetType: FieldWidgetType.6a0000000000000000000080
+configuration:
+  displayLabel: disable
+  text: >-
+    {{context(referencedContent:/name;defaultValue:Could not resolve
+    referencedContent:/name )}}

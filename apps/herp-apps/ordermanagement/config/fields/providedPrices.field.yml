@@ -1,0 +1,174 @@
+# The prices other apps provide for a record: at an order position, an inquiry position (feature
+# inquiries), a variant and a product. Ordermanagement only reads the entries and offers them as
+# price sources. Each provider app writes its own entries (provider = its app hid), one per key,
+# with the node "Set provided price". The items carry stable ids, so a save pairs them by identity.
+# The contract for providers is in the Readme of the app.
+# No description: a form shows a field's description, and the list shows nothing while it is empty.
+_hid: Field__multiple.6b15d6b751566c409ad74536
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPrices
+label: Provided prices
+optional: true
+defaultInputWidget: FieldWidget.6b15d6bb4d5d55865b59cfe3
+defaultDisplayWidget: FieldWidget.6b15d6bca718961b38ac851b
+options:
+  stableItemIds: true
+  # A provider rewrites its entry as a whole: what it leaves out is gone.
+  updateItems: replace
+items: Field__document.6b15d6b7037e9a6a8cfe7a82
+
+---
+_hid: Field__document.6b15d6b7037e9a6a8cfe7a82
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPrice
+label: Provided price
+fields:
+  provider: Field__string.6b15d6b8005f0b081adcb068
+  key: Field__string.6b15d6b891e6db4b99cc78a8
+  label: Field__string.6b15d6b82adfdcce4f2880e6
+  tiers: Field__multiple.6a8ff6ec9f11adaea473c891
+  mode: Field__enumeration.6b15d6b848f4174ae9ab59b5
+  # The same basis document the frozen price carries: level, source record, label.
+  basis: Field__document.6aa913b3b46a33898db2edcf
+  providerRef: Field__string.6b15d6b9679fec9ca9a96fe7
+  inputHash: Field__string.6b15d6b9978fc63689e17271
+  calculatedAt: Field__date.6b15d6b9e14ed84f46d2acbf
+  messages: Field__multiple.6b15d6ba58e2ccc907a11438
+  customers: Field__multiple.6b15d6babcf65d43f222b125
+  # The condition of the entry: see the field below.
+  filter: Field__string.6b18008872e9a3909da4fc6d
+
+---
+_hid: Field__string.6b15d6b8005f0b081adcb068
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceProvider
+label: Provider
+description: The hid of the app that writes the entry.
+
+---
+_hid: Field__string.6b15d6b891e6db4b99cc78a8
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceKey
+label: Key
+description: >-
+  The provider's own key of the entry. With the provider it names the entry,
+  so one app can keep several entries.
+
+---
+_hid: Field__string.6b15d6b82adfdcce4f2880e6
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceLabel
+label: Label
+description: How the source is called in the price chooser.
+optional: true
+
+---
+_hid: Field__enumeration.6b15d6b848f4174ae9ab59b5
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceMode
+label: Quantity mode
+description: >-
+  Tiers: the price of a tier applies from its quantity on. Exact: the price was
+  made for exactly the quantity of the record.
+optional: true
+items:
+  tiers: Tiers
+  exact: Exact
+
+---
+_hid: Field__string.6b15d6b9679fec9ca9a96fe7
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceProviderRef
+label: Provider record
+description: The hid of a record of the provider that "Open source" opens.
+optional: true
+
+---
+_hid: Field__string.6b15d6b9978fc63689e17271
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceInputHash
+label: Input hash
+description: >-
+  The provider's hash of what the price depends on. The provider writes its
+  entry again only when it changed.
+optional: true
+
+---
+_hid: Field__date.6b15d6b9e14ed84f46d2acbf
+type: field
+fieldType: date
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceCalculatedAt
+label: Made at
+optional: true
+
+---
+_hid: Field__multiple.6b15d6ba58e2ccc907a11438
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceMessages
+label: Messages
+description: What the provider wants the user to know, for example why a tier is missing.
+optional: true
+items: Field__string.6b15d6ba259b39376baabfa2
+
+---
+_hid: Field__string.6b15d6ba259b39376baabfa2
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceMessage
+label: Message
+
+---
+_hid: Field__multiple.6b15d6babcf65d43f222b125
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceCustomers
+label: Customers
+description: >-
+  The entry applies to these customers only and ranks on their customer level.
+  Empty: it applies to every customer.
+optional: true
+items: Field__reference.6b15d6baa0154077697c8940
+
+---
+_hid: Field__reference.6b15d6baa0154077697c8940
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceCustomer
+label: Customer
+reference:
+  type: Content__masterdata__customers
+
+---
+_hid: Field__string.6b18008872e9a3909da4fc6d
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPriceFilter
+label: Condition
+description: >-
+  The filter of a price rule over the position, as JSON. Without one the entry
+  prices every position it applies to. With one it prices by itself only a
+  position that meets it; any other position can take it by choice.
+optional: true

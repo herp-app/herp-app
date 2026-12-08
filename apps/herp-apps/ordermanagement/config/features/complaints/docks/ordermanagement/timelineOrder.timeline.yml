@@ -1,0 +1,16 @@
+# Lists the complaints of an order on the order timeline.
+_hid: Timeline.6a9fdd9b3a66f50171e83f3b
+type: timeline
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: timelineOrder
+sources:
+  plugins:
+    - entity: Entity.65786f296fb110cc574396be
+      parentReferenceField: order
+      datetimeField: createdAt
+      display: Display.6a9fdd9b79de740688e39bf8
+      label: Complaint
+      icon: report_problem
+      collapsible: true
+      collapseVisibleBefore: 4

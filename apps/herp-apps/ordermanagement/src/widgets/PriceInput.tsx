@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Divider, Select, Stack, Text, TextField, type SelectOption } from "herp-ui";
-import { T, useAppApi, useFormActions, useFormField, useFormInitialValues, useT, type InputWidgetProps } from "herp-widget";
-import type { CalculatedPrice, PriceCandidate, PriceChoice, PriceDocument, PriceRule, PriceSource, PriceTier, ResolveRequest, ResolveResult } from "../pricing/types.js";
+import { Alert, Button, Checkbox, Divider, Icon, Select, Stack, Text, TextField, type SelectOption } from "herp-ui";
+import { T, useAppApi, useFormField, useFormInitialValues, useOpenRecord, useT, type InputWidgetProps } from "herp-widget";
+import { providedPricesOf } from "../pricing/providedPrices.js";
+import { computingProviders, failedProviders, liveStep, withoutFailed } from "../pricing/providerChannel.js";
+import type { LegacyPriceSource, PriceBasis, PriceCandidate, PriceChoice, PriceDocument, PriceRule, PriceSource, ProvidedPrice, ResolveRequest, ResolveResult } from "../pricing/types.js";
+import { currencySign } from "../pricing/types.js";
 import PriceSummary from "./PriceSummary.js";
-import { amountOf, formatMoney, formatSignedMoney, hidOf, sourceLabel } from "./priceFormat.js";
+import { usePriceProviderChannel } from "./usePriceProviderChannel.js";
+import { tiersInLine } from "./ProvidedPriceView.js";
+import { LEVEL_LABELS, amountOf, formatMoney, formatSignedMoney, hidOf, sourceLabel } from "./priceFormat.js";
 import styles from "./price.module.css";
 
 /**
  * @file The `priceInput` widget: the price of a position in its form. It shows the frozen price,
  * follows quantity and article live and lets the user choose the price source, optional rules or
- * a manual price. A calculated price of the position is one of the sources, as data: this widget
- * never computes one.
+ * a manual price. Every provided price of the position and its article is one of the sources, with
+ * its label, its tiers and its record: this widget never knows the app that provides it. While a
+ * provider's widget says on the price provider channel that it computes, the price shows that it is
+ * busy and waits, and resolves once when the provider is done (see pricing/providerChannel.ts). When
+ * a provider's run failed, its entry in the form is stale: the price leaves it out and warns.
  */
 
 export interface PriceWidgetConfiguration {
@@ -28,7 +36,7 @@ const MANUAL: PriceSource = "manual";
 /** How long the form may keep changing before the tier price follows. */
 const LIVE_DELAY_MS = 400;
 
-function candidateKey(source: PriceSource, sourceRef?: string): string {
+function candidateKey(source: PriceSource | LegacyPriceSource, sourceRef?: string): string {
     return `${source}:${sourceRef ?? ""}`;
 }
 
@@ -54,16 +62,17 @@ function offerEffect(offer: Offer): string {
 /**
  * The price of a position, framed by the host like every other document field.
  *
- * The source (which table, a calculated price or a manual price) changes only by a click in the
- * chooser. The tier price follows the form live: when quantity, variant or document change, the
- * app resolves again with the frozen source kept and the result goes into the form (price and tax
- * documents, the plain unit and total numbers). The workflow does the same after the save.
+ * The source (which table, a provided price or a manual price) changes only by a click in the
+ * chooser. The tier price follows the form live: when quantity, variant, document or the provided
+ * prices of the position change, the app resolves again with the frozen source kept and the price
+ * goes into the form. Tax and the plain unit and total numbers are written by the workflow after
+ * the save: it resolves again and writes them whenever they differ from the price.
  */
 export default function PriceInput(props: Props) {
     const { value, onChange, path, widget } = props;
     const appName = widget?.configuration?.appName || DEFAULT_APP;
     const api = useAppApi(appName);
-    const actions = useFormActions();
+    const openRecord = useOpenRecord();
     const t = useT();
     const initialValues = useFormInitialValues();
     const positionHid = typeof initialValues?._hid === "string" && initialValues._hid ? initialValues._hid : undefined;
@@ -72,7 +81,13 @@ export default function PriceInput(props: Props) {
     const order = useFormField("order");
     const inquiry = useFormField("inquiry");
     const qty = useFormField("qty");
-    const calculatedPrice = useFormField("calculatedPrice");
+    const providedField = useFormField("providedPrices");
+    // The providers whose widgets compute right now: the live price waits for them. The providers
+    // whose last run failed: their entries are left out until they compute again.
+    const channel = usePriceProviderChannel();
+    const computing = computingProviders(channel);
+    const failed = failedProviders(channel);
+    const failedKey = failed.join(",");
 
     const [resolved, setResolved] = useState<Resolved | null>(null);
     // The candidates of the last resolution, live or inspected: the summary shows the frozen
@@ -86,12 +101,15 @@ export default function PriceInput(props: Props) {
     const [note, setNote] = useState<string>(value?.note ?? "");
     const [warnings, setWarnings] = useState<Array<string>>([]);
 
-    // The calculated tiers travel along when the form has the field (undefined = not rendered, the
+    // The provided prices travel along when the form has the field (undefined = not rendered, the
     // app then reads the record's).
-    const calculated = calculatedPrice ? (calculatedPrice.value as CalculatedPrice | null | undefined) ?? null : undefined;
+    const formProvided = providedField ? (providedField.value as Array<ProvidedPrice> | null | undefined) ?? null : undefined;
+    const provided = useMemo(() => withoutFailed(formProvided, failedKey ? failedKey.split(",") : []), [formProvided, failedKey]);
+    // A failed provider by the label of its entry; one without an entry gets the plain warning.
+    const failedLabels = failed.map((ref) => providedPricesOf(formProvided).find((entry) => `${entry.provider}:${entry.key}` === ref)?.label);
     const inline = useMemo(() => ({
-        order: hidOf(order?.value), inquiry: hidOf(inquiry?.value), variant: hidOf(variant?.value), product: hidOf(product?.value), qty: amountOf(qty?.value), calculatedPrice: calculated,
-    }), [order?.value, inquiry?.value, variant?.value, product?.value, qty?.value, calculated]);
+        order: hidOf(order?.value), inquiry: hidOf(inquiry?.value), variant: hidOf(variant?.value), product: hidOf(product?.value), qty: amountOf(qty?.value), providedPrices: provided,
+    }), [order?.value, inquiry?.value, variant?.value, product?.value, qty?.value, provided]);
 
     // For a saved position the app reads the record, but the form may hold newer values than the
     // record (the user is editing), so the inline shape is sent as well and wins on the server.
@@ -112,35 +130,42 @@ export default function PriceInput(props: Props) {
         }
     };
 
+    // Only the price: no form places tax or the plain numbers, the workflow writes them after the save.
     const write = (result: Resolved) => {
         if (!result.price) return;
         onChange(result.price, path);
-        const parent = path.slice(0, -1);
-        actions.setValue({ fieldPath: [...parent, "tax"], value: result.tax });
-        actions.setValue({ fieldPath: [...parent, "unitPrice"], value: result.unitPrice });
-        actions.setValue({ fieldPath: [...parent, "totalPrice"], value: result.totalPrice });
         setWarnings(result.warnings ?? []);
     };
 
-    // Live: the tier price follows quantity, variant, document and a calculated price, with the frozen source kept.
-    const calculatedKey = calculated ? `${calculated.providerRef ?? ""}:${calculated.inputHash ?? ""}:${calculated.calculatedAt ?? ""}:${calculated.tiers?.length ?? 0}` : "";
-    const liveKey = `${inline.variant ?? ""}|${inline.product ?? ""}|${inline.order ?? ""}|${inline.inquiry ?? ""}|${inline.qty ?? ""}|${calculatedKey}`;
+    // Live: the tier price follows quantity, variant, document and the provided prices, with the
+    // frozen source kept, and waits while a provider computes.
+    const providedKey = providedPricesOf(provided)
+        .map((entry) => `${entry.provider}:${entry.key}:${entry.inputHash ?? ""}:${entry.calculatedAt ?? ""}:${JSON.stringify(entry.tiers ?? [])}`)
+        .join(",");
+    const liveKey = `${inline.variant ?? ""}|${inline.product ?? ""}|${inline.order ?? ""}|${inline.inquiry ?? ""}|${inline.qty ?? ""}|${providedKey}`;
     const lastLiveKey = useRef<string | null>(value?.unitPrice ? liveKey : null);
     const valueRef = useRef(value);
     valueRef.current = value;
+    const step = liveStep({ hasArticle: Boolean(inline.variant || inline.product), hasQty: Boolean(inline.qty), computing, liveKey, lastLiveKey: lastLiveKey.current });
+    // After waiting for a provider the form has settled already: resolve without the delay.
+    const waited = useRef(false);
+    if (step === "wait") waited.current = true;
     useEffect(() => {
-        if (!(inline.variant || inline.product) || !inline.qty || lastLiveKey.current === liveKey) {
+        if (step !== "resolve") {
             return;
         }
         const timer = setTimeout(async () => {
             lastLiveKey.current = liveKey;
+            waited.current = false;
             const result = await call({ ...request, choice: choiceOf(valueRef.current) });
             if (result?.price && result.price.contextHash !== valueRef.current?.contextHash) {
                 write(result);
             }
-        }, LIVE_DELAY_MS);
+        }, waited.current ? 0 : LIVE_DELAY_MS);
         return () => clearTimeout(timer);
-    }, [liveKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [liveKey, step]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Feedback from the first change on: a provider computes, the price is about to follow, or a call runs.
+    const pending = computing !== "" || step !== "idle" || busy;
 
     // The chooser opens on what the position has: a frozen manual choice stays selected (with its
     // price and optional rules), otherwise the automatic source.
@@ -184,38 +209,52 @@ export default function PriceInput(props: Props) {
 
     const manualInvalid = selection === MANUAL && (Number.isNaN(Number(manualPrice.replace(",", "."))) || manualPrice.trim() === "");
 
-    // The tiers of the frozen source: from the last resolution when it is at hand, else resolved once.
-    const sourceTiers = async (): Promise<Array<PriceTier> | undefined> => {
+    // The frozen source with its tiers: from the last resolution when it is at hand, else resolved once.
+    const sourceCandidate = async (): Promise<PriceCandidate | undefined> => {
         const frozen = valueRef.current;
         if (!frozen?.source) return undefined;
         const matches = (candidate: PriceCandidate) => candidate.source === frozen.source && (!frozen.sourceRef || candidate.sourceRef === frozen.sourceRef);
         const known = candidatesRef.current?.find(matches);
-        if (known) return known.tiers;
+        if (known) return known;
         const result = await call({ ...request, force: true });
-        return result?.candidates.find(matches)?.tiers;
+        return result?.candidates.find(matches);
     };
 
-    /** A source's name in the chooser: the source, with the calculation it was computed from. */
-    const nameOf = (source: Pick<PriceCandidate, "source" | "basis">): string =>
-        `${t(sourceLabel(source.source, source.basis))}${source.basis?.label ? ` ${source.basis.label}` : ""}`;
+    /** A source's name in the chooser: a provided price by its label and the level it applies on, a table by its source. */
+    const nameOf = (source: { source: PriceSource | LegacyPriceSource; basis?: PriceBasis; label?: string }): string => {
+        if (source.source === "provided") {
+            const level = source.basis?.level;
+            return `${source.label ?? t(sourceLabel(source.source, source.basis))}${level ? ` (${t(LEVEL_LABELS[level] ?? level)})` : ""}`;
+        }
+        return t(sourceLabel(source.source, source.basis));
+    };
+    const selected = resolved?.candidates.find((candidate) => candidateKey(candidate.source, candidate.sourceRef) === selection);
     const sourceOptions: Array<SelectOption> = resolved ? [
         {
             value: AUTOMATIC,
-            label: `${t("Automatic")}${resolved.price ? `: ${formatMoney(resolved.price.unitPrice)} (${nameOf(resolved.price)})` : ""}`,
+            label: `${t("Automatic")}${resolved.price ? `: ${formatMoney(resolved.price.unitPrice)} (${nameOf({ ...resolved.price, label: resolved.price.sourceLabel })})` : ""}`,
         },
         ...resolved.candidates.map((candidate) => ({
             value: candidateKey(candidate.source, candidate.sourceRef),
             label: `${nameOf(candidate)}: ${formatMoney(candidate.listUnitPrice)}`
                 + `${candidate.tierQty !== undefined ? ` (≥ ${candidate.tierQty})` : ""}`
-                + `${candidate.reason ? ` · ${candidate.reason}` : ""}`,
+                // A price with a condition this position does not meet: offered, never taken by itself.
+                + `${candidate.byChoice ? ` · ${t("only by choice")}` : candidate.reason ? ` · ${candidate.reason}` : ""}`,
         })),
         { value: MANUAL, label: t("Manual") },
     ] : [];
 
     return (
         <Stack spacing={1.5} className={styles.root}>
-            <PriceSummary price={value} sourceTiers={sourceTiers} />
+            <PriceSummary price={value} sourceCandidate={sourceCandidate} busy={pending} />
             {warnings.map((warning) => <Alert key={warning} severity="warning" variant="outlined">{warning}</Alert>)}
+            {failedLabels.map((label, index) => (
+                <Alert key={failed[index]} severity="warning" variant="outlined">
+                    {label
+                        ? <T replace={{ "$source$": label }}>$source$ could not compute, so its price is left out. Check the price before you save.</T>
+                        : <T>A price provider could not compute, so its price is left out. Check the price before you save.</T>}
+                </Alert>
+            ))}
             <Stack direction="row" spacing={1} flexWrap="wrap">
                 <Button size="small" variant="outlined" onClick={inspect} disabled={busy} loading={busy}>
                     <T>Choose price source</T>
@@ -228,8 +267,20 @@ export default function PriceInput(props: Props) {
                     {resolved.reason && <Alert severity="info" variant="outlined">{resolved.reason}</Alert>}
                     <Select size="small" label={<T>Source</T>} value={selection} options={sourceOptions}
                         onValueChange={(next) => setSelection(next ?? AUTOMATIC)} />
+                    {/* The picked source unfolded: its tiers, and for a provided price the provider's record. */}
+                    {selected?.tiers?.length ? (
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                            <Text variant="body" color="muted">{tiersInLine(selected.tiers)}</Text>
+                            {selected.providerRef && (
+                                <Button size="small" variant="text" startIcon={<Icon name="open_in_new" size="md" />} onClick={() => openRecord(selected.providerRef!)}>
+                                    <T>Open source</T>
+                                </Button>
+                            )}
+                        </Stack>
+                    ) : null}
                     {selection === MANUAL && (
-                        <TextField size="small" className={styles.unitPrice} label={<T>Unit price</T>} value={manualPrice} onValueChange={setManualPrice} error={manualInvalid} />
+                        <TextField size="small" className={styles.unitPrice} label={<T>Unit price</T>} value={manualPrice} onValueChange={setManualPrice} error={manualInvalid}
+                            endAdornment={currencySign(resolved.price?.unitPrice?.unit)} />
                     )}
                     {resolved.offers.length > 0 && (
                         <>

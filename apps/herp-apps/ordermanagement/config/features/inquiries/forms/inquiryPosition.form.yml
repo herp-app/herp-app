@@ -1,0 +1,80 @@
+# The form of an inquiry position (feature inquiries): article, attributes, price card with the
+# frozen price and the provided prices, notes.
+_hid: Form.6aa7ed752dc0d5719ef792ea
+type: form
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionForm
+label: Inquiry Position
+entity: Entity.6aa7ed74bf0d5e6a3fdef3ed
+layouts:
+  - layout: Layout.6aa92c139c7317b807f113d1
+    slots:
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9953
+        element:
+          field:
+            fieldReference: Field__string.61794bacf9a6d6b7ed12d58c
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9954
+        element:
+          field:
+            fieldReference: Field__enumeration.6a3a5cd1b4d97a00776177f7
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9955
+        element:
+          field:
+            fieldReference: Field__measure.61794c426f3b73b862d8a553
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9956
+        element:
+          field:
+            fieldReference: Field__asset.6a4e0450c09831a77f335a0c
+      - slotId: positionInfo
+        _hid: Item.6aff1259b92193ca379c9957
+        element:
+          field:
+            fieldReference: Field__string.61795737345c96c36ab5d009
+      - slotId: article
+        _hid: Item.6aff1259b92193ca379c9958
+        element:
+          field:
+            fieldReference: Field__reference.6aa7ed743dda2d36b118584a
+      - slotId: article
+        _hid: Item.6aff1259b92193ca379c9959
+        element:
+          field:
+            fieldReference: Field__reference.6a89421a37d47d1c2fc0b217
+      - slotId: article
+        _hid: Item.6aff1259b92193ca379c995a
+        element:
+          field:
+            fieldReference: Field__reference.61794c0201d384b838f98f6b
+      # The frozen price with its source chooser (ordermanagement widget), in the price card above the
+      # provided prices, as on the order position.
+      - slotId: price
+        _hid: Item.6aff1259b92193ca379c995b
+        element:
+          field:
+            fieldReference: Field__document.6aa547f617f7fbce4245679f
+        widget: FieldWidget.6aa547faec36b50ca215ca83
+      # The provided prices of this position. A provider's widget in the slot writes its entry into
+      # this field, so the form has to place it.
+      - slotId: priceProviders
+        _hid: Item.6aff1259b92193ca379c995d
+        element:
+          field:
+            fieldReference: Field__multiple.6b15d6b751566c409ad74536
+        widget: FieldWidget.6b15d6bb4d5d55865b59cfe3
+      # The tax document is not placed: the price resolution writes it (the price widget shows
+      # it), and its required scheme would block saving an unresolved position.
+      - slotId: attributes
+        _hid: Item.6aff1259b92193ca379c995e
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a8c3f0322ef58ce2917ce61
+      - slotId: attributes
+        _hid: Item.6aff1259b92193ca379c995f
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a8c3f04db59f3f6380b0b3c

@@ -1,0 +1,12 @@
+_hid: Field__measure.65ae52ea8bc8cf761e8aa46b
+type: field
+fieldType: measure
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintCosts
+label: Costs
+optional: true
+options:
+  dimension: currency
+  units:
+    - EUR

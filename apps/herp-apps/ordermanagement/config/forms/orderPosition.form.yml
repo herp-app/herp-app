@@ -54,6 +54,14 @@ layouts:
           field:
             fieldReference: Field__document.6aa547f617f7fbce4245679f
         widget: FieldWidget.6aa547faec36b50ca215ca83
+      # The provided prices of the position. A provider's widget in this slot writes its entry into
+      # this field, so the form has to place it.
+      - slotId: priceProviders
+        _hid: Item.6b15d6bc14a3a48d36f53f46
+        element:
+          field:
+            fieldReference: Field__multiple.6b15d6b751566c409ad74536
+        widget: FieldWidget.6b15d6bb4d5d55865b59cfe3
       - slotId: metadata
         _hid: Item.6affe72ae48675e5fba29f25
         element:

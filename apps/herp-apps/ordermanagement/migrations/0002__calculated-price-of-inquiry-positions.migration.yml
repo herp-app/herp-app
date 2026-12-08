@@ -1,0 +1,14 @@
+# The same as 0001 for the inquiry positions of the feature "Inquiries": the field
+# `calculatedPrice` makes way for `providedPrices`. It runs only where the feature is installed.
+# The stored values stay in the database (`strategy: keep`), see 0001.
+bundle: ordermanagement
+feature: Feature.6b12a07626e9a95f4155233f
+version: 0.3.0
+label: Replace the calculated price of inquiry positions with the provided prices
+operations:
+  - action: removeField
+    params:
+      entity: inquiryPosition
+      bundle: ordermanagement
+      name: calculatedPrice
+      strategy: keep

@@ -1,6 +1,7 @@
 /**
  * @file Styles of the price widgets: room above the content inside the host's frame, the framed
- * chooser of the position price and the column widths of the tier editor.
+ * chooser of the position price, the grid of the tier editor (it folds in a narrow container) and the
+ * colour of a linked tier.
  */
 .root {
     padding-top: var(--herp-space-1);
@@ -26,15 +27,58 @@
 }
 
 .qtyInput {
-    width: 120px;
+    width: 84px;
 }
 
 .priceInput {
-    width: 160px;
+    width: 120px;
 }
 
-.actionCell {
-    width: 48px;
+/* The tier editor measures itself, so its grid can fold in a narrow form column or card. */
+.tierEditor {
+    container-type: inline-size;
+}
+
+/* One tier per row: quantity, price, link, delete, and the provided price it is compared with. */
+.tiers {
+    display: grid;
+    grid-template-columns: 84px 120px var(--herp-size-control-height-small) var(--herp-size-control-height-small) minmax(0, 1fr);
+    gap: var(--herp-space-0-5) var(--herp-space-1);
+    align-items: center;
+}
+
+/* Without a provided price: quantity, price, delete. */
+.tiers[data-plain] {
+    grid-template-columns: 84px 120px var(--herp-size-control-height-small);
+}
+
+.tierReference {
+    min-width: 0;
+}
+
+/* The row for a new tier takes the first tracks of the grid: quantity, price, and the button to add it. */
+.tierDraft {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 84px 120px var(--herp-size-control-height-small);
+    column-gap: var(--herp-space-1);
+    align-items: center;
+}
+
+/* Narrow: the provided price of a tier sits on a line of its own below the tier. */
+@container (max-width: 440px) {
+    .tiers {
+        grid-template-columns: 84px 120px var(--herp-size-control-height-small) var(--herp-size-control-height-small);
+    }
+
+    .tierReference {
+        grid-column: 1 / -1;
+        padding-left: var(--herp-space-1);
+    }
+
+    .tierReferenceEmpty {
+        display: none;
+    }
 }
 
 .muted {
@@ -43,4 +87,9 @@
 
 .start {
     align-self: flex-start;
+}
+
+/* A tier that follows the provided price. */
+.linked {
+    color: var(--herp-color-success);
 }

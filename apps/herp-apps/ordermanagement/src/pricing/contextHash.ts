@@ -2,6 +2,11 @@ import { createHash } from "node:crypto";
 import { stableStringify } from "herp-types/utils";
 import type { PriceChoice, PriceRule } from "./types.js";
 
+/**
+ * @file The context hash of a resolution: what a frozen price depends on. Equal hash = nothing to
+ * write.
+ */
+
 export interface HashInput {
     variant?: string;
     product?: string;
@@ -13,17 +18,21 @@ export interface HashInput {
     rules: ReadonlyArray<Pick<PriceRule, "_hid" | "updatedAt">>;
     choice?: PriceChoice;
     /**
-     * The identity of the price a provider computed for this very position (its input hash, else
-     * its tiers). Unlike the article tables it belongs to the position: a new computation is a
-     * new price, so it is part of what the resolution depends on.
+     * The identity of the provided prices of this very position: provider, key and input hash (else
+     * the tiers) of every entry that is offered. Unlike the article tables they belong to the
+     * position: a new computation is a new price, so it is part of what the resolution depends on.
      */
-    calculated?: string | null;
+    provided?: string | null;
+    /** The provided prices with a condition that this position meets, by `<provider>:<key>`; empty without any. */
+    conditional?: string | null;
 }
 
 /**
- * What a resolution depends on. Deliberately NOT the price tables' content: a table edit changes
- * later positions only, the frozen ones keep their price (the history lives in the versions).
- * The position's own computed price IS part of it. Equal hash = nothing to write.
+ * What a resolution depends on. Deliberately NOT the price tables' content, nor the provided prices
+ * of the article: an edit there changes later positions only, the frozen ones keep their price (the
+ * history lives in the versions). The provided prices of the position itself ARE part of it, and so
+ * is which provided prices with a condition the position meets: a position that starts or stops
+ * meeting one (a changed category) is priced again.
  */
 export function contextHash(input: HashInput): string {
     const normalized = {
@@ -32,8 +41,11 @@ export function contextHash(input: HashInput): string {
         customer: input.customer ?? null,
         qty: input.qty,
         documentDate: input.documentDate,
-        calculated: input.calculated ?? null,
+        // The key keeps the name of the older field, so a position frozen before keeps its hash.
+        calculated: input.provided ?? null,
         rules: [...input.rules].map((rule) => ({ hid: rule._hid, updatedAt: rule.updatedAt ?? null })).sort((a, b) => a.hid.localeCompare(b.hid)),
+        // Only where a condition is met: a position without any keeps the hash it was frozen with.
+        ...(input.conditional ? { conditional: input.conditional } : {}),
         choice: input.choice
             ? {
                 source: input.choice.source ?? null,

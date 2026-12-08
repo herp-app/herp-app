@@ -1,0 +1,34 @@
+_hid: Display.6a30507c4d3a960faf20ac1b
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquirySearchResult
+label: Inquiry Search Result
+entity: Entity.61792222015f7da911f94c6e
+layouts:
+  - layout: Layout.6a3014754d3a960faf1c9cf3
+    slots:
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9d24
+        element:
+          field:
+            fieldReference: Field__serial.61792205607b10a8d650aae8
+        widget: FieldWidget.6a3050d34d3a960faf20b5fb
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9d26
+        element:
+          field:
+            fieldReference: Field__block.61f7fce3db983375bd8a4a68
+        widget: FieldWidget.6a3d084463fc4bd0c01f0efc
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9d27
+        element:
+          field:
+            fieldReference: Field__reference.627a1b260c2676197e2f7bf0
+        widget: FieldWidget.6a310542a526e547905298b9
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9d28
+        element:
+          field:
+            fieldReference: Field__string.6278e9e7577d524aeb1675f8
+        widget: FieldWidget.6a3104b5a526e54790528051

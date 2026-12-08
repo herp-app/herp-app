@@ -1,9 +1,12 @@
-import type { CalculatedPrice, Measure, PriceCandidate, PriceTable, PriceTier, TableLevel } from "./types.js";
+import type { Measure, PriceCandidate, PriceTable, PriceTier, TableLevel } from "./types.js";
 import { eur, round2 } from "./types.js";
 
 /**
- * @file Tier helpers of the pricing model: which tier a quantity selects, which tiers an article
- * shows, which price level wins and how far set tiers deviate from calculated ones.
+ * @file Tier helpers of the pricing model: which tier a quantity selects, which price level wins,
+ * tiers as the widgets write them (`cleanTiers`) and how far set tiers deviate from the tiers of a
+ * provided price (each set tier against the provided tier that applies at its quantity). The tiers
+ * an article shows and the tiers that follow a provided price are in providedPrices.ts
+ * (`articleTiers`, `resolveTiers`).
  */
 
 /**
@@ -32,27 +35,12 @@ export function setTiers(table: PriceTable | undefined): Array<PriceTier> | unde
     return Array.isArray(table?.tiers) && table.tiers.length > 0 ? table.tiers : undefined;
 }
 
-/** The tiers of a calculated price; undefined when there are none. */
-export function calculatedTiers(calculated: CalculatedPrice | null | undefined): Array<PriceTier> | undefined {
-    const tiers = calculated?.tiers;
-    return Array.isArray(tiers) && tiers.length > 0 ? tiers : undefined;
-}
-
-/**
- * The tiers an article shows as its price: the set tiers; without any, the tiers of its
- * calculated price (the field next to the price table). An article whose set tiers are empty is priced by its calculation — the set
- * tiers are the place to deviate from it, not a precondition. (The position's resolution keeps
- * the two apart as separate sources, see `loadContext`.)
- */
-export function effectiveTiers(table: PriceTable | undefined, calculated?: CalculatedPrice | null): Array<PriceTier> | undefined {
-    return setTiers(table) ?? calculatedTiers(calculated);
-}
-
 /**
  * The candidates in precedence order (most specific first) and the one that wins: the first
- * level with tiers. Levels below the winner stay visible with the reason they lost; empty levels
+ * level with tiers that is not for a choice only (`byChoice`, a provided price whose condition the
+ * position does not meet). Levels below the winner stay visible with the reason they lost; empty levels
  * are not candidates at all. A level's table counts with its set tiers only — the loader hands
- * an article's calculated tiers in as a level of their own.
+ * the provided prices in as levels of their own, and the tiers of a linked table as its set tiers.
  */
 export function chooseTable(levels: ReadonlyArray<TableLevel>, qty: number): { chosen?: PriceCandidate; candidates: Array<PriceCandidate> } {
     const candidates: Array<PriceCandidate> = [];
@@ -69,9 +57,15 @@ export function chooseTable(levels: ReadonlyArray<TableLevel>, qty: number): { c
             tierQty: tier?.qty,
             listUnitPrice: tier?.price.amount,
             basis: level.basis,
+            label: level.label,
+            providerRef: level.providerRef,
             tiers,
         };
-        if (!chosen) {
+        if (level.byChoice) {
+            // Its condition does not match: offered, never taken by itself.
+            candidate.byChoice = true;
+            candidate.reason = "only by choice: its condition does not match this position";
+        } else if (!chosen) {
             chosen = candidate;
         } else {
             candidate.reason = `replaced by ${chosen.source}`;
@@ -83,16 +77,31 @@ export function chooseTable(levels: ReadonlyArray<TableLevel>, qty: number): { c
 
 /**
  * The tier a typed row of the tier editor stands for: quantity above zero and a price of zero or
- * more, with a comma or a point as decimal sign. Undefined while one of them is missing or no number.
+ * more, with a comma or a point as decimal sign. A row with a quantity and no price follows the
+ * provided price when there is one (`provided`): it is a linked tier at the provided tier that
+ * applies at its quantity. Undefined while the quantity is missing or one of them is no number.
  */
-export function tierOfDraft(draft: { qty: string; price: string }): PriceTier | undefined {
+export function tierOfDraft(draft: { qty: string; price: string }, provided?: ReadonlyArray<PriceTier>): PriceTier | undefined {
     const qtyText = draft.qty.trim();
     const priceText = draft.price.trim().replace(",", ".");
-    if (!qtyText || !priceText) return undefined;
+    if (!qtyText) return undefined;
     const qty = Number(qtyText);
+    if (!Number.isFinite(qty) || qty <= 0) return undefined;
+    if (!priceText) {
+        const applying = selectTier(provided, qty);
+        return applying ? { qty, price: applying.price, linked: true } : undefined;
+    }
     const price = Number(priceText);
-    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) return undefined;
+    if (!Number.isFinite(price) || price < 0) return undefined;
     return { qty, price: eur(price) };
+}
+
+/** Tiers ascending by quantity, with their link when they have one; rows without a quantity or price are dropped. */
+export function cleanTiers(tiers: ReadonlyArray<Partial<PriceTier> | null | undefined> | undefined): Array<PriceTier> {
+    return (tiers ?? [])
+        .filter((tier): tier is PriceTier => Boolean(tier) && typeof tier?.qty === "number" && tier.qty > 0 && amountOf(tier.price) !== undefined)
+        .map((tier): PriceTier => ({ qty: tier.qty, price: tier.price, ...(tier.linked ? { linked: true } : {}) }))
+        .sort((a, b) => a.qty - b.qty);
 }
 
 function amountOf(price: Measure | number | undefined): number | undefined {
@@ -100,21 +109,50 @@ function amountOf(price: Measure | number | undefined): number | undefined {
     return typeof price?.amount === "number" ? price.amount : undefined;
 }
 
+/** A set tier next to the tier of a provided price it is compared with. */
+export interface TierComparison {
+    /** The provided tier that applies at the set tier's quantity (`selectTier`). */
+    tier: PriceTier;
+    /** False when the provided price has no tier of that very quantity: the tier that applies there stands in. */
+    exact: boolean;
+    /** Signed and in percent, see `deviationPercent`. Absent without a price or with a provided price of zero. */
+    deviationPercent?: number;
+}
+
+/** The deviation of one price from another, unrounded. Undefined without a price or against zero. */
+function deviationOf(set: PriceTier, provided: PriceTier): number | undefined {
+    const setPrice = amountOf(set.price);
+    const providedPrice = amountOf(provided.price);
+    if (setPrice === undefined || providedPrice === undefined || providedPrice === 0) return undefined;
+    return (setPrice - providedPrice) / providedPrice * 100;
+}
+
 /**
- * How far the set tiers deviate from the calculated ones, signed and in percent: negative means
- * the article is sold below its calculation (a loss), positive above it. Over the shared
- * quantities the worst case counts: the most negative deviation when there is one, else the
- * largest positive. Undefined when they share no quantity or one side is empty.
+ * The tier of a provided price a set tier is compared with: the one that applies at the set tier's
+ * quantity, as a position of that quantity is priced (`selectTier`). So a table whose quantities
+ * differ from the provider's is still compared. Undefined when the provided price has no tiers.
  */
-export function deviationPercent(set: ReadonlyArray<PriceTier> | undefined, calculated: ReadonlyArray<PriceTier> | undefined): number | undefined {
-    if (!set?.length || !calculated?.length) return undefined;
+export function compareTier(set: PriceTier, provided: ReadonlyArray<PriceTier> | undefined): TierComparison | undefined {
+    const tier = selectTier(provided, set.qty);
+    if (!tier) return undefined;
+    const deviation = deviationOf(set, tier);
+    return { tier, exact: tier.qty === set.qty, ...(deviation === undefined ? {} : { deviationPercent: round2(deviation) }) };
+}
+
+/**
+ * How far the set tiers deviate from the tiers of a provided price, signed and in percent: negative
+ * means the article is sold below that price (a loss), positive above it. Every set tier is compared
+ * with the provided tier that applies at its quantity (`compareTier`), and the worst case counts:
+ * the most negative deviation when there is one, else the largest positive. Undefined when one side
+ * is empty or no pair has prices to compare.
+ */
+export function deviationPercent(set: ReadonlyArray<PriceTier> | undefined, provided: ReadonlyArray<PriceTier> | undefined): number | undefined {
+    if (!set?.length || !provided?.length) return undefined;
     let worst: number | undefined;
     for (const tier of set) {
-        const match = calculated.find((entry) => entry.qty === tier.qty);
-        const setPrice = amountOf(tier.price);
-        const calcPrice = amountOf(match?.price);
-        if (setPrice === undefined || calcPrice === undefined || calcPrice === 0) continue;
-        const deviation = (setPrice - calcPrice) / calcPrice * 100;
+        const applying = selectTier(provided, tier.qty);
+        const deviation = applying ? deviationOf(tier, applying) : undefined;
+        if (deviation === undefined) continue;
         worst = worst === undefined ? deviation : worseDeviation(worst, deviation);
     }
     return worst === undefined ? undefined : round2(worst);

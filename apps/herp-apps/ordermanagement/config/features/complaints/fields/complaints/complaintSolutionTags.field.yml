@@ -1,0 +1,60 @@
+---
+_hid: Field__multiple.65ae536ba954999e3bd9e152
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintSolutionTags
+type: field
+label: Solution Tags
+items: Field__enumeration.65ae5374957b881a8b628a8d
+defaultInputWidget: FieldWidget.65ae5383d5e1c1c64d1b0118
+defaultDisplayWidget: FieldWidget.65ae53969a5ae2135d4fc83a
+optional: true
+
+---
+_hid: Field__enumeration.65ae5374957b881a8b628a8d
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintSolutionTag
+type: field
+label: Tags
+items:
+  credit:
+    label: Credit
+    color: amber
+  subsequentDelivery:
+    label: Subsequent delivery
+    color: pink
+  discount:
+    label: Discount
+    color: teal
+  replacement:
+    label: Replacement
+    color: red
+  other:
+    label: Other
+    color: grey
+
+---
+_hid: FieldWidget.65ae5383d5e1c1c64d1b0118
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintSolutionTagsInput
+label: Tags widget
+forField: Field__multiple.65ae536ba954999e3bd9e152
+widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
+configuration: {}
+
+---
+_hid: FieldWidget.65ae53969a5ae2135d4fc83a
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: ordermanagementComplaintSolutionTagsDisplay
+label: Tags Display Widget
+forField: Field__multiple.65ae536ba954999e3bd9e152
+widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
+configuration:
+  displayLabel: disable

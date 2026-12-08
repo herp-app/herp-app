@@ -1,0 +1,9 @@
+# Adds to the variant the customers it belongs to and its customer article infos.
+_hid: Entity.6124a5058788c5b5028d3391
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: productVariant
+fields:
+  customers: Field__multiple.6a8ff6ec86849bf8936a5a32
+  customerArticleInfos: Field__multiple.6a901737fc9535a8d68ba6e1

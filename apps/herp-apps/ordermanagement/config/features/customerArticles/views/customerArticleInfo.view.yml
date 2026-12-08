@@ -1,0 +1,22 @@
+_hid: View.6a8ff8f87cde5bd6cda7f50e
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfos
+label: Customer Article Infos
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__reference.61f29df17afd9f0d7c938638
+      - sortable: true
+        field: Field__reference.6a8ff8f663d3b9494a6c3d8b
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+    rowActions:
+      - Menu.6a9fdd9da7ba1453e733a393
+      - Menu.6a8ff8f9e6777f1f3d4a658b
+      - Menu.6a8ff8fa043792eca6ad334f
+entity: Entity.6a8ff8f6dc41d228f4326796
+actions:
+  - Menu.6a8ff8f9889b02b42f921235

@@ -1,0 +1,115 @@
+_hid: Form.61792275551f66a953a81078
+type: form
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryForm
+label: Inquiry
+headerTitle: '{{context(formValues:/title)}}'
+defaultLabelPlacement: left
+entity: Entity.61792222015f7da911f94c6e
+layouts:
+  - layout: Layout.69c116452a4a837b3942503c
+    slots:
+      - _hid: Item.6aff1259b92193ca379c993a
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__enumeration.61791759d8c671a41f0c0e27
+      - _hid: Item.6aff1259b92193ca379c993c
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__dateOnly.617916fb9dd3f7a3cb4bc6a0
+      - _hid: Item.6aff1259b92193ca379c993d
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.65800d99750cd11d107d0c94
+      - _hid: Item.6aff1259b92193ca379c993e
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.65800d5c323afa2990b531c3
+      - _hid: Item.6aff1259b92193ca379c9943
+        slotId: general
+        element:
+          field:
+            fieldReference: Field__string.6278e9e7577d524aeb1675f8
+      - _hid: Item.6aff1259b92193ca379c9945
+        slotId: positions
+        element:
+          field:
+            fieldReference: Field__multiple.6aa7ed754d5682afdeb76be0
+        labelPlacement: top
+      - _hid: Item.6aff1259b92193ca379c9946
+        slotId: totals
+        element:
+          field:
+            fieldReference: Field__measure.6aad0fd149bc8835f3aa7f1b
+      - _hid: Item.6aff1259b92193ca379c9947
+        slotId: totals
+        element:
+          field:
+            fieldReference: Field__multiple.6aad0fd14c58f9b39de9e8bb
+      - _hid: Item.6aff1259b92193ca379c9948
+        slotId: totals
+        element:
+          field:
+            fieldReference: Field__measure.6aad0fd1e758e60e4502fbfe
+      - _hid: Item.6aff1259b92193ca379c9949
+        slotId: notes
+        element:
+          field:
+            fieldReference: Field__string.61795737345c96c36ab5d009
+        labelPlacement: top
+      - _hid: Item.6aff1259b92193ca379c994a
+        slotId: customer
+        element:
+          field:
+            fieldReference: Field__block.61f7fce3db983375bd8a4a68
+      - _hid: Item.6aff1259b92193ca379c994b
+        slotId: team
+        element:
+          field:
+            fieldReference: Field__reference.627a1b260c2676197e2f7bf0
+      - _hid: Item.6aff1259b92193ca379c994c
+        slotId: team
+        element:
+          field:
+            fieldReference: Field__multiple.627a1b7d38b056daf92f3d15
+      - _hid: Item.6aff1259b92193ca379c994d
+        slotId: documents
+        element:
+          field:
+            fieldReference: Field__multiple.6a50cee498d5d2375dc86538
+      - _hid: Item.6aff1259b92193ca379c994e
+        slotId: metadata
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - _hid: Item.6aff1259b92193ca379c994f
+        slotId: metadata
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - _hid: Item.6aff1259b92193ca379c9950
+        slotId: metadata
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - _hid: Item.6aff1259b92193ca379c9951
+        slotId: metadata
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+      - _hid: Item.6aff1259b92193ca379c9952
+        slotId: timeline
+        element:
+          timeline:
+            timelineReference: Timeline.6a2bd1ae1fdd9b45697655c9
+      - _hid: Item.6b03f5880af8c424807d1a41
+        slotId: actions
+        # The inquiry's workflows: every menu trigger of the inquiry the user may start, as buttons.
+        # Their labels, order and tooltips are set at the workflows' start nodes.
+        element:
+          workflowActions: {}

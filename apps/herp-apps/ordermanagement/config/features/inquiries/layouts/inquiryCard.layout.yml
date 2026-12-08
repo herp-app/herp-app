@@ -1,0 +1,41 @@
+_hid: Layout.627958c0be11be34d9029d4e
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquriyCardLayout
+label: Inquiry Card Layout
+root:
+  id: root
+  layout: stack
+  gap: xs
+  elements:
+    - slot:
+        id: badge
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6
+        align: left
+    - slot:
+        id: ids
+        layout: grid
+        gap: sm
+        minColumnWidth: 110
+    - slot:
+        id: top
+    - slot:
+        id: customer
+    - region:
+        id: region-bottom
+        layout: grid
+        columns:
+          - span: 10
+          - span: 2
+        gap: sm
+        elements:
+          - slot:
+              id: bottomTags
+              layout: inline
+          - slot:
+              id: bottomUser
+              align: right

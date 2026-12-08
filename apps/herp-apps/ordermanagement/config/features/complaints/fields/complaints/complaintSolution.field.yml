@@ -1,0 +1,24 @@
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: Complaint Solution
+name: complaintSolution
+type: field
+optional: true
+options: {}
+_hid: Field__string.65ae53219a299cc7a24b610a
+defaultInputWidget: FieldWidget.65ae5333b139f21546ac599f
+
+---
+_hid: FieldWidget.65ae5333b139f21546ac599f
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintSolutionMultiLineWidget
+label: Complaint Solution Multiline
+forField: Field__string.65ae53219a299cc7a24b610a
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 5

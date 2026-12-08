@@ -1,0 +1,724 @@
+_hid: Workflow.6a60bd0de3cf3984dd23c47e
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: workflowNewOrderFromInquiry
+label: New Order from Inquiry
+description: >-
+  Menu action on an inquiry: creates the order for it. The customer comes from the
+  inquiry's customer block — an existing record, a similar one the user picks, or a
+  new customer with an address the user confirms — and the order takes the
+  inquiry's delivery date, notes and conditions. Every inquiry position becomes an
+  order position with its frozen price, tax and provided prices; the price
+  workflow re-resolves them for the order and keeps a manual choice.
+icon: add_shopping_cart
+debug: false
+concurrency:
+  policy: parallel
+nodes:
+  - id: n1
+    nodeType: workflow/trigger/menu
+    # Label, description and weight shape the button in the inquiry's list of workflow actions.
+    label: Create Order
+    position:
+      x: -1092
+      'y': -131
+    config:
+      key: inquiry-to-order
+      bundle: ordermanagement
+      entity: inquiry
+      once: true
+      description: Creates a new order from inquiry
+      weight: 30
+  - id: n4
+    nodeType: workflow/data/fetch
+    label: Load inquiry
+    position:
+      x: -687
+      'y': -121
+    config:
+      bundle: ordermanagement
+      entity: inquiry
+    inputs:
+      id: >-
+        {{context(trigger:/contentId;defaultValue:Could not resolve
+        trigger:/contentId )}}
+  # The inquiry's positions are records (inquiryPosition). All of them are copied in their
+  # order, alternates included — the order is cleaned up by hand.
+  - id: n32
+    nodeType: workflow/data/fetchList
+    label: Positions of the inquiry
+    position:
+      x: -560
+      'y': -121
+    config:
+      bundle: ordermanagement
+      entity: inquiryPosition
+      limit: 200
+      sortBy: position
+      sortOrder: asc
+    inputs:
+      filter:
+        _hid: ''
+        fields:
+          inquiry:
+            $eq: '{{context(trigger:/contentId;)}}'
+  - id: n18
+    nodeType: workflow/logic/if
+    label: Has positions?
+    position:
+      x: -431
+      'y': -120
+    config:
+      conditions:
+        nodes.n32.length:
+          $gte: 1
+  - id: n21
+    nodeType: workflow/utility/message
+    position:
+      x: 135
+      'y': 191
+    config:
+      level: error
+    inputs:
+      recipients: >-
+        {{context(trigger:/actor;defaultValue:Could not resolve trigger:/actor
+        )}}
+      message: The inquiry has no positions.
+      title: The inquiry cannot become an order
+  - id: n20
+    nodeType: workflow/utility/end
+    position:
+      x: 423
+      'y': 192
+    config:
+      status: cancelled
+  - id: n3
+    nodeType: workflow/utility/variables
+    position:
+      x: -109
+      'y': -166
+    inputs:
+      customerHid: null
+      billingAddressHid: null
+      deliveryAddressHid: null
+  # The customer block holds exactly one branch: `customerDetails` for a new customer,
+  # `existingCustomer` for a picked record.
+  - id: n2
+    nodeType: workflow/logic/if
+    label: New customer?
+    position:
+      x: 151
+      'y': -163
+    config:
+      conditions:
+        nodes.n4.content.customer.customerDetails:
+          $exists: true
+  - id: n30
+    nodeType: workflow/utility/comment
+    label: Look for similar customers
+    position:
+      x: 438
+      'y': -461
+    width: 758
+    height: 307
+  - id: n19
+    nodeType: workflow/data/search
+    label: Similar customers
+    position:
+      x: 464
+      'y': -349
+    config:
+      types:
+        - bundle: masterdata
+          entity: customers
+      limit: 5
+    inputs:
+      query: >-
+        {{context(nodes:/n4.content.customer.customerDetails.name;defaultValue:Could
+        not resolve nodes:/n4.content.customer.customerDetails.name )}}
+  - id: n22
+    nodeType: workflow/logic/if
+    label: Any similar ones?
+    position:
+      x: 726
+      'y': -332
+    config:
+      conditions:
+        nodes.n19.total:
+          $gte: 1
+  - id: n23
+    nodeType: workflow/data/askUser
+    position:
+      x: 950
+      'y': -401
+    config:
+      formSchema:
+        fields:
+          - _hid: Field.workflow_fymb2m
+            fieldType: reference
+            bundle: Bundle.60225c7f7b6d3248e45a5f00
+            label: Customer
+            name: customer
+            type: field
+            optional: false
+            reference:
+              type: Content__masterdata__customers
+              filter: '{"fields": {"_hid": {"$in": "{{context(nodes:n19/hids)}}"}}}'
+            description: /
+        form:
+          _hid: Form.workflowUserForm
+          type: form
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: workflowUserForm
+          label: User input form
+          entity:
+            _hid: Entity.workflowUserForm
+            type: entity
+            bundle: Bundle.60225c7f7b6d3248e45a5f00
+            name: workflowUserForm
+            label: Form fields
+            fields:
+              customer: Field.workflow_fymb2m
+          layouts:
+            - layout: Layout.70866b7a6a08f4edbfecbce8
+              slots:
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_fymb2m
+          actions: []
+        layout:
+          _hid: Layout.70866b7a6a08f4edbfecbce8
+          type: layout
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: one_column
+          label: One Column
+          template: true
+          root:
+            id: root
+            layout: stack
+            gap: md
+            elements:
+              - slot:
+                  id: main
+        widgets: []
+      mode: triggerDevice
+      buttons:
+        - key: submit
+          label: Use the selected customer
+          submit: true
+        - key: btn1
+          label: Create a new one anyway
+          submit: false
+        - key: cancel
+          label: Cancel
+          submit: false
+    inputs:
+      title: Similar customers found
+      description: Do you mean one of these existing customers?
+      assigneeRole: >-
+        {{context(trigger:/actor;defaultValue:Could not resolve trigger:/actor
+        )}}
+  - id: n27
+    nodeType: workflow/utility/comment
+    label: Use a similar customer
+    position:
+      x: 1254
+      'y': -481
+    width: 800
+    height: 207
+  - id: n24
+    nodeType: workflow/utility/variables
+    label: Set customerHid
+    position:
+      x: 1289
+      'y': -416
+    inputs:
+      customerHid: >-
+        {{context(nodes:/n23.values.customer;defaultValue:Could not resolve
+        nodes:/n23.values.customer )}}
+  # The inquiry now names the picked customer instead of the typed details.
+  - id: n31
+    nodeType: workflow/data/update
+    label: Update inquiry
+    position:
+      x: 1580
+      'y': -409
+    config:
+      bundle: ordermanagement
+      entity: inquiry
+    inputs:
+      id: >-
+        {{context(trigger:/contentId;defaultValue:Could not resolve
+        trigger:/contentId )}}
+      content:
+        customer:
+          existingCustomer: >-
+            {{context(vars:/customerHid;defaultValue:Could not resolve
+            vars:/customerHid )}}
+  - id: n28
+    nodeType: workflow/utility/comment
+    label: Create a new customer
+    position:
+      x: 1257
+      'y': -253
+    width: 1028
+    height: 223
+  - id: n9
+    nodeType: workflow/data/askUser
+    label: Check address
+    position:
+      x: 1289
+      'y': -180
+    config:
+      formSchema:
+        fields:
+          - fieldType: string
+            bundle: Bundle.6124a4aa8788c5b5028d333b
+            name: street
+            type: field
+            label: Street
+            _hid: Field__string.613b557254287329f4f401cd
+          - fieldType: string
+            bundle: Bundle.6124a4aa8788c5b5028d333b
+            name: streetNumber
+            type: field
+            label: Streetnumber
+            _hid: Field__string.613b552e9d8b7829a1395849
+          - fieldType: string
+            bundle: Bundle.6124a4aa8788c5b5028d333b
+            name: city
+            type: field
+            label: City
+            _hid: Field__string.613b554ed0b77929cf4b4e20
+          - fieldType: string
+            bundle: Bundle.6124a4aa8788c5b5028d333b
+            name: zip
+            type: field
+            label: Zip-Code
+            _hid: Field__string.613b55a9708e752a1e7aa06d
+          - fieldType: string
+            bundle: Bundle.6124a4aa8788c5b5028d333b
+            name: name
+            type: field
+            label: Name
+            _hid: Field__string.613b557054287329f4f40084
+          - fieldType: string
+            bundle: Bundle.6124a4aa8788c5b5028d333b
+            name: addition
+            type: field
+            label: Address addition
+            optional: true
+            _hid: Field__string.6ab20b5919aece5e432a17b9
+          - fieldType: enumeration
+            bundle: Bundle.6124a4aa8788c5b5028d333b
+            name: country
+            type: field
+            label: Country
+            optional: true
+            options:
+              itemsSource: countries
+            _hid: Field__enumeration.6a8d70b988ae3a513fa03f69
+        form:
+          _hid: Form.workflowUserForm
+          type: form
+          bundle: Bundle.6124a4aa8788c5b5028d333b
+          name: workflowAddressForm
+          label: User input form
+          entity:
+            _hid: Entity.workflowUserForm
+            type: entity
+            bundle: Bundle.60225c7f7b6d3248e45a5f00
+            name: workflowUserForm
+            label: Form fields
+            fields:
+              street: Field__string.613b557254287329f4f401cd
+              streetNumber: Field__string.613b552e9d8b7829a1395849
+              city: Field__string.613b554ed0b77929cf4b4e20
+              zip: Field__string.613b55a9708e752a1e7aa06d
+              name: Field__string.613b557054287329f4f40084
+              addition: Field__string.6ab20b5919aece5e432a17b9
+              country: Field__enumeration.6a8d70b988ae3a513fa03f69
+          layouts:
+            - layout: Layout.70866b7a6a08f4edbfecbce8
+              slots:
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__string.613b557054287329f4f40084
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__string.6ab20b5919aece5e432a17b9
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__string.613b557254287329f4f401cd
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__string.613b552e9d8b7829a1395849
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__string.613b55a9708e752a1e7aa06d
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__string.613b554ed0b77929cf4b4e20
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__enumeration.6a8d70b988ae3a513fa03f69
+          actions: []
+        layout:
+          _hid: Layout.70866b7a6a08f4edbfecbce8
+          type: layout
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: one_column
+          label: One Column
+          template: true
+          root:
+            id: root
+            layout: stack
+            gap: md
+            elements:
+              - slot:
+                  id: main
+        widgets: []
+      mode: triggerDevice
+      buttons:
+        - key: submit
+          label: Use this address
+          submit: true
+        - key: cancel
+          label: Cancel
+          submit: false
+    inputs:
+      title: Is the address right?
+      description: Complete the address.
+      assigneeRole: >-
+        {{context(trigger:/actor;defaultValue:Could not resolve trigger:/actor
+        )}}
+      initialValues:
+        name: '{{context(nodes:/n4.content.customer.customerDetails.name;)}}'
+        addition: '{{context(nodes:/n4.content.customer.customerDetails.addition;)}}'
+        street: '{{context(nodes:/n4.content.customer.customerDetails.street;)}}'
+        streetNumber: '{{context(nodes:/n4.content.customer.customerDetails.streetNumber;)}}'
+        zip: '{{context(nodes:/n4.content.customer.customerDetails.zip;)}}'
+        city: '{{context(nodes:/n4.content.customer.customerDetails.city;)}}'
+        country: '{{context(nodes:/n4.content.customer.customerDetails.country;)}}'
+  - id: n8
+    nodeType: workflow/data/create
+    label: Address
+    position:
+      x: 1578
+      'y': -170
+    config:
+      bundle: masterdata
+      entity: addresses
+    inputs:
+      content:
+        name: >-
+          {{context(nodes:/n9.values.name;defaultValue:Could not resolve
+          nodes:/n9.values.name )}}
+        customers: []
+        street: >-
+          {{context(nodes:/n9.values.street;defaultValue:Could not resolve
+          nodes:/n9.values.street )}}
+        streetNumber: >-
+          {{context(nodes:/n9.values.streetNumber;defaultValue:Could not resolve
+          nodes:/n9.values.streetNumber )}}
+        zip: >-
+          {{context(nodes:/n9.values.zip;defaultValue:Could not resolve
+          nodes:/n9.values.zip )}}
+        city: >-
+          {{context(nodes:/n9.values.city;defaultValue:Could not resolve
+          nodes:/n9.values.city )}}
+        addition: '{{context(nodes:/n9.values.addition;)}}'
+        country: '{{context(nodes:/n9.values.country;)}}'
+  - id: n7
+    nodeType: workflow/data/create
+    label: New customer
+    position:
+      x: 1822
+      'y': -169
+    config:
+      bundle: masterdata
+      entity: customers
+    inputs:
+      content:
+        name: '{{context(nodes:/n4.content.customer.customerDetails.name;)}}'
+        type: '{{context(nodes:/n4.content.customer.customerDetails.type;)}}'
+        vatId: '{{context(nodes:/n4.content.customer.customerDetails.vatId;)}}'
+        addresses:
+          - '{{context(nodes:/n8.content._hid;)}}'
+        phone: '{{context(nodes:/n4.content.customer.customerDetails.phone;)}}'
+        email: '{{context(nodes:/n4.content.customer.customerDetails.email;)}}'
+        website: ''
+        defaultShippingAddress: '{{context(nodes:/n8.content._hid;)}}'
+        defaultBillingAddress: '{{context(nodes:/n8.content._hid;)}}'
+        manager: >-
+          {{context(trigger:/actor;defaultValue:Could not resolve trigger:/actor
+          )}}
+  # A new customer has one address; it is billing and delivery address of the order.
+  - id: n6
+    nodeType: workflow/utility/variables
+    position:
+      x: 2046
+      'y': -169
+    inputs:
+      customerHid: >-
+        {{context(nodes:/n7.content._hid;defaultValue:Could not resolve
+        nodes:/n7.content._hid )}}
+      billingAddressHid: >-
+        {{context(nodes:/n8.content._hid;defaultValue:Could not resolve
+        nodes:/n8.content._hid )}}
+      deliveryAddressHid: >-
+        {{context(nodes:/n8.content._hid;defaultValue:Could not resolve
+        nodes:/n8.content._hid )}}
+  - id: n29
+    nodeType: workflow/utility/comment
+    label: Use an existing customer
+    position:
+      x: 1261
+      'y': -20
+    width: 1028
+    height: 260
+  # Both existing-customer paths (picked on the inquiry, or chosen among the similar ones)
+  # meet here: the customer record is loaded by vars.customerHid.
+  - id: n33
+    nodeType: workflow/utility/variables
+    label: Customer of the inquiry
+    position:
+      x: 1000
+      'y': 34
+    inputs:
+      customerHid: >-
+        {{context(nodes:/n4.content.customer.existingCustomer;defaultValue:Could
+        not resolve nodes:/n4.content.customer.existingCustomer )}}
+  - id: n11
+    nodeType: workflow/data/fetch
+    label: Existing Customer
+    position:
+      x: 1293
+      'y': 34
+    config:
+      bundle: masterdata
+      entity: customers
+    inputs:
+      id: >-
+        {{context(vars:/customerHid;defaultValue:Could not resolve
+        vars:/customerHid )}}
+  - id: n34
+    nodeType: workflow/logic/if
+    label: Has a billing address?
+    position:
+      x: 1580
+      'y': 34
+    config:
+      conditions:
+        nodes.n11.content.defaultBillingAddress:
+          $nin:
+            - null
+            - ''
+  - id: n5
+    nodeType: workflow/utility/variables
+    label: Addresses of the customer
+    position:
+      x: 1900
+      'y': 0
+    inputs:
+      billingAddressHid: >-
+        {{context(nodes:/n11.content.defaultBillingAddress;defaultValue:Could
+        not resolve nodes:/n11.content.defaultBillingAddress )}}
+      deliveryAddressHid: >-
+        {{context(nodes:/n11.content.defaultShippingAddress;defaultValue:Could
+        not resolve nodes:/n11.content.defaultShippingAddress )}}
+  # Without a billing address the delivery address is billed to as well.
+  - id: n35
+    nodeType: workflow/utility/variables
+    label: Delivery address for both
+    position:
+      x: 1900
+      'y': 130
+    inputs:
+      billingAddressHid: >-
+        {{context(nodes:/n11.content.defaultShippingAddress;defaultValue:Could
+        not resolve nodes:/n11.content.defaultShippingAddress )}}
+      deliveryAddressHid: >-
+        {{context(nodes:/n11.content.defaultShippingAddress;defaultValue:Could
+        not resolve nodes:/n11.content.defaultShippingAddress )}}
+  # The order header: customer and addresses from the branch above, delivery date, notes
+  # and conditions from the inquiry. Totals are summed by the order totals workflow as the
+  # positions arrive.
+  - id: n10
+    nodeType: workflow/data/create
+    label: Create order
+    position:
+      x: 2335
+      'y': -92
+    config:
+      bundle: ordermanagement
+      entity: order
+    inputs:
+      content:
+        status: created
+        customer: >-
+          {{context(vars:/customerHid;defaultValue:Could not resolve
+          vars:/customerHid )}}
+        positions: []
+        documents: []
+        deliveryDate: '{{context(nodes:/n4.content.deliveryDate;)}}'
+        notes: '{{context(nodes:/n4.content.notes;)}}'
+        orderCustomerBillingAddress: >-
+          {{context(vars:/billingAddressHid;defaultValue:Could not resolve
+          vars:/billingAddressHid )}}
+        orderCustomerDeliveryAddress: >-
+          {{context(vars:/deliveryAddressHid;defaultValue:Could not resolve
+          vars:/deliveryAddressHid )}}
+        paymentCondition: '{{context(nodes:/n4.content.paymentCondition;)}}'
+        deliveryCondition: '{{context(nodes:/n4.content.deliveryCondition;)}}'
+  - id: n12
+    nodeType: workflow/logic/forEach
+    position:
+      x: 2606
+      'y': -209
+    width: 400
+    height: 300
+    inputs:
+      items: '{{context(nodes:/n32/items;)}}'
+  # The inquiry position is copied field by field, its frozen price and tax documents and its
+  # provided prices included: the price workflow re-resolves the order position (the document date
+  # differs) and keeps a manual choice. Absent values stay absent. `sourcePosition` names the
+  # inquiry position the order position comes from.
+  - id: n13
+    nodeType: workflow/data/create
+    label: Order position
+    parent: n12
+    position:
+      x: 60
+      'y': 120
+    config:
+      bundle: ordermanagement
+      entity: orderPosition
+    inputs:
+      content:
+        order: >-
+          {{context(nodes:/n10.content._hid;defaultValue:Could not resolve
+          nodes:/n10.content._hid )}}
+        position: '{{context(loop:/item.position;defaultValue:001)}}'
+        product: '{{context(loop:/item.product;)}}'
+        variant: '{{context(loop:/item.variant;)}}'
+        variationValues: '{{context(loop:/item.variationValues;)}}'
+        specificationValues: '{{context(loop:/item.specificationValues;)}}'
+        qty: '{{context(loop:/item.qty;)}}'
+        providedPrices: '{{context(loop:/item.providedPrices;)}}'
+        price: '{{context(loop:/item.price;)}}'
+        tax: '{{context(loop:/item.tax;)}}'
+        unitPrice: '{{context(loop:/item.price.unitPrice.amount;)}}'
+        totalPrice: '{{context(loop:/item.price.totalPrice.amount;)}}'
+        notes: '{{context(loop:/item.notes;)}}'
+        sourcePosition: '{{context(loop:/item._hid;)}}'
+  # Cancel in either dialog ends the run without an order.
+  - id: n36
+    nodeType: workflow/utility/end
+    label: Cancelled
+    position:
+      x: 1289
+      'y': 300
+    config:
+      status: cancelled
+  - id: n14
+    nodeType: workflow/utility/navigate
+    label: Open order
+    position:
+      x: 3100
+      'y': -93
+    config:
+      menu: Menu.617a9b8b7bc5e0e3e6b7c6f6
+      target: newTab
+      focus: false
+    inputs:
+      user: >-
+        {{context(nodes:/n1.actor;defaultValue:Could not resolve nodes:/n1.actor
+        )}}
+      contentId: >-
+        {{context(nodes:/n10.content._hid;defaultValue:Could not resolve
+        nodes:/n10.content._hid )}}
+edges:
+  - from: n1
+    to: n4
+  - from: n4
+    to: n32
+  - from: n32
+    to: n18
+  - from: n18
+    fromBranch: 'true'
+    to: n3
+  - from: n18
+    fromBranch: 'false'
+    to: n21
+  - from: n21
+    to: n20
+  - from: n3
+    to: n2
+  # New customer: look for similar ones first.
+  - from: n2
+    fromBranch: 'true'
+    to: n19
+  - from: n19
+    to: n22
+  - from: n22
+    fromBranch: 'false'
+    to: n9
+  - from: n22
+    fromBranch: 'true'
+    to: n23
+  - from: n23
+    fromBranch: btn1
+    to: n9
+  - from: n23
+    fromBranch: cancel
+    to: n36
+  - from: n9
+    fromBranch: cancel
+    to: n36
+  - from: n23
+    to: n24
+  - from: n24
+    to: n31
+  - from: n31
+    to: n11
+  # New customer with address.
+  - from: n9
+    to: n8
+  - from: n8
+    to: n7
+  - from: n7
+    to: n6
+  - from: n6
+    to: n10
+  # Existing customer.
+  - from: n2
+    fromBranch: 'false'
+    to: n33
+  - from: n33
+    to: n11
+  - from: n11
+    to: n34
+  - from: n34
+    fromBranch: 'true'
+    to: n5
+  - from: n34
+    fromBranch: 'false'
+    to: n35
+  - from: n5
+    to: n10
+  - from: n35
+    to: n10
+  - from: n10
+    to: n12
+  - from: n12
+    to: n14

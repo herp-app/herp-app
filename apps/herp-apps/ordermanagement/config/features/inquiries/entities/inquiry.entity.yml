@@ -1,0 +1,61 @@
+_hid: Entity.61792222015f7da911f94c6e
+type: entity
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiry
+label: Inquiry
+defaultMenu: Menu.6a393ba4427d0a7bb6e5280a
+description: An inquiry of a customer with its positions, before it becomes an order.
+fields:
+  title: Field__string.6278e9e7577d524aeb1675f8
+  inquiryNumber: Field__serial.61792205607b10a8d650aae8
+  deliveryDate: Field__dateOnly.617916fb9dd3f7a3cb4bc6a0
+  status: Field__enumeration.61791759d8c671a41f0c0e27
+  statusWeight: Field__number.626bf7a575ef3972c5d8e8bb
+  customer: Field__block.61f7fce3db983375bd8a4a68
+  notes: Field__string.61795737345c96c36ab5d009
+  # The positions are records of the inquiryPosition entity.
+  positions: Field__multiple.6aa7ed754d5682afdeb76be0
+  watchList: Field__multiple.627a1b7d38b056daf92f3d15
+  responsible: Field__reference.627a1b260c2676197e2f7bf0
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  paymentCondition: Field__reference.65800d99750cd11d107d0c94
+  deliveryCondition: Field__reference.65800d5c323afa2990b531c3
+  # Document totals (shared with the order): kept current by the totals workflow on every
+  # position write.
+  netTotal: Field__measure.6aad0fd149bc8835f3aa7f1b
+  taxTotals: Field__multiple.6aad0fd14c58f9b39de9e8bb
+  grossTotal: Field__measure.6aad0fd1e758e60e4502fbfe
+  # The files of the inquiry, the same field as the order's.
+  documents: Field__multiple.6a50cee498d5d2375dc86538
+defaultDisplay: Display.69f31a6879e7128474174dd3
+search:
+  enabled: true
+  resultDisplay: Display.6a30507c4d3a960faf20ac1b
+  fields:
+    - path: title
+      sortable: true
+    - path: status
+      sortable: true
+    - path: statusWeight
+      sortable: true
+    - path: inquiryNumber
+      sortable: true
+      as: exact
+    - path: deliveryDate
+      sortable: true
+    - path: notes
+    - path: createdAt
+      sortable: true
+    - path: updatedAt
+      sortable: true
+    - path: responsible
+      indexed: false
+    - path: watchList
+      indexed: false
+    - path: positions
+      indexed: false

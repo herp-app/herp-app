@@ -10,3 +10,8 @@ layouts:
         element:
           field:
             fieldReference: Field__document.6aa547f0f5da60ff48269719
+      - slotId: priceProviders
+        _hid: Item.6b15d6bd2cc580cda59f70a6
+        element:
+          field:
+            fieldReference: Field__multiple.6b15d6b751566c409ad74536

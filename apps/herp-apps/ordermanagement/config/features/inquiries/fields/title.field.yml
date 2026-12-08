@@ -1,0 +1,36 @@
+---
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: title
+label: Title
+defaultInputWidget: FieldWidget.6278ea02ab9bbb9162337020
+defaultDisplayWidget: FieldWidget.6278f7297424eea5ce797858
+_hid: Field__string.6278e9e7577d524aeb1675f8
+options: {}
+
+---
+_hid: FieldWidget.6278ea02ab9bbb9162337020
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: titleInputWidget
+label: Short Title
+forField: Field__string.6278e9e7577d524aeb1675f8
+widgetType: FieldWidgetType.6278e30659d65733ff7a1588
+configuration:
+  maxLength: 80
+
+---
+_hid: FieldWidget.6278f7297424eea5ce797858
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: titleDisplayWidget
+label: Short Title
+forField: Field__string.6278e9e7577d524aeb1675f8
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  displayLabel: disable
+  variant: h6

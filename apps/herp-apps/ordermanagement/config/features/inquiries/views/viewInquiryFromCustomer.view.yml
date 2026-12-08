@@ -1,0 +1,29 @@
+_hid: View.6a32830bf20e4ab4e73eb321
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: viewInquiryFromCustomer
+label: Inquiry from Customer
+description: Shows all inquiries of a customer by contentId
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6278e9e7577d524aeb1675f8
+        widget: FieldWidget.6a3104b5a526e54790528051
+      - sortable: true
+        field: Field__reference.627a1b260c2676197e2f7bf0
+      - sortable: true
+        field: Field__date.6075958f7f15687dd627c75e
+        widget: FieldWidget.6a3588eaa7e49800a40a42e2
+    rowActions:
+      - Menu.617947fc391924b551dbd329
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+      hideHeader: true
+      disableBulkOperations: true
+entity: Entity.61792222015f7da911f94c6e
+defaultSort: '{"deliveryDate":-1}'
+defaultLimit: 10

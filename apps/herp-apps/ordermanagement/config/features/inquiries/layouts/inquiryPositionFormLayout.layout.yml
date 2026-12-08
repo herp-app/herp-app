@@ -1,0 +1,60 @@
+_hid: Layout.6aa92c139c7317b807f113d1
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionFormLayout
+label: Inquiry Position Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - region:
+        id: region-1
+        layout: grid
+        columns:
+          - span: 3
+          - span: 9
+        gap: sm
+        elements:
+          - region:
+              id: region-1
+              layout: stack
+              gap: sm
+              elements:
+                - slot:
+                    id: positionInfo
+          - region:
+              id: region-2
+              layout: stack
+              gap: sm
+              elements:
+                - slot:
+                    id: article
+                - region:
+                    id: region-4
+                    layout: grid
+                    columns:
+                      - span: 6
+                      - span: 6
+                    gap: sm
+                    elements:
+                      - slot:
+                          id: attributes
+                      - slot:
+                          id: spezificaitons
+                - region:
+                    id: region-3
+                    layout: grid
+                    columns:
+                      - span: 6
+                      - span: 6
+                    gap: sm
+                    elements:
+                      - slot:
+                          id: price
+                      # The provided prices, and below them the widgets the provider apps dock here.
+                      - slot:
+                          id: priceProviders
+    - slot:
+        id: main

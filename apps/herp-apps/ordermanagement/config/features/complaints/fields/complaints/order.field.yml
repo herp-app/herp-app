@@ -1,0 +1,38 @@
+---
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: Order
+name: complaintOrderReference
+type: field
+optional: false
+defaultInputWidget: FieldWidget.657b27a9cd7b06e09bac2836
+defaultDisplayWidget: FieldWidget.65834c00f10eff56d2d88c6a
+reference:
+  type: Content__ordermanagement__order
+options: {}
+_hid: Field__reference.65786fb76fb110cc5743b397
+
+---
+_hid: FieldWidget.657b27a9cd7b06e09bac2836
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintOrderSelect
+label: Order Select
+widgetType: FieldWidgetType.61eeaa5692274c16cd0d386c
+configuration:
+  labelTemplate: '{{context(referencedContent:/orderNumber;defaultValue:-)}}, {{context(referencedContent:/customer.name;defaultValue:-)}}'
+  selectView: View.617a9af4efb925e355ae9fc9
+
+---
+_hid: FieldWidget.65834c00f10eff56d2d88c6a
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintOrderDisplay
+label: Order Reference Display
+widgetType: FieldWidgetType.6283793bf9d3d7a91279cbd5
+configuration:
+  displayLabel: above
+  labelTemplate: '{{context(referencedContent:/orderNumber;defaultValue:-)}}, {{context(referencedContent:/customer.name;defaultValue:-)}}'

@@ -1,0 +1,91 @@
+_hid: Entity.6a8ff8f6dc41d228f4326796
+type: entity
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfo
+label: Customer Article Info
+description: >-
+  Customer-specific information for a product or one of its variants, e.g. the
+  end text composed into order and document texts. A record without a customer
+  is the default record; a record with a customer overrides it. A record with a
+  variant applies to that variant only and wins over product-level records.
+  Logically unique per product, variant and customer. A price table here is
+  the customer's own tier list and replaces the article's table completely.
+fields:
+  product: Field__reference.61f29df17afd9f0d7c938638
+  variant: Field__reference.61794c0201d384b838f98f6b
+  customer: Field__reference.6a8ff8f663d3b9494a6c3d8b
+  endText: Field__string.6a8ff8f6e3c356006d98d2d9
+  priceTable: Field__document.6aa547f0f5da60ff48269719
+  minOrderQty: Field__measure.6a8ff6eb16c33b1e15ffa3f0
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+defaultMenu: Menu.6a9fdd9da7ba1453e733a393
+defaultDisplay: Display.6a9fdd978cd70c101aaa9700
+defaultReferenceLabel: >-
+  {{context(referencedContent:/product.sku;defaultValue:-)}} ·
+  {{context(referencedContent:/customer.name;defaultValue:Default)}}
+
+---
+_hid: Field__reference.6a8ff8f663d3b9494a6c3d8b
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoCustomer
+label: Customer
+description: Leave empty to make this the default record for the product.
+optional: true
+defaultInputWidget: FieldWidget.6a8ff8f64506faa30af7c0a9
+reference:
+  type: Content__masterdata__customers
+
+---
+_hid: FieldWidget.6a8ff8f64506faa30af7c0a9
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoCustomerInput
+label: Customer Article Info Customer Input
+forField: Field__reference.6a8ff8f663d3b9494a6c3d8b
+widgetType: FieldWidgetType.61eeaa5692274c16cd0d386c
+configuration:
+  selectView: View.613b57495e91cb2b3663ba99
+
+---
+_hid: Field__string.6a8ff8f6e3c356006d98d2d9
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoEndText
+label: End Text
+description: Text composed into position and document texts for this product.
+optional: true
+defaultInputWidget: FieldWidget.6a8ff8f61e6fdc0079e1cddd
+defaultDisplayWidget: FieldWidget.6a8ff8f7e4ee7c07cb6dc387
+
+---
+_hid: FieldWidget.6a8ff8f61e6fdc0079e1cddd
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoEndTextMarkdownInput
+label: End Text Markdown
+forField: Field__string.6a8ff8f6e3c356006d98d2d9
+widgetType: FieldWidgetType.61e53d8783cb2a7fa58547c1
+configuration: {}
+
+---
+_hid: FieldWidget.6a8ff8f7e4ee7c07cb6dc387
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoEndTextMarkdownDisplay
+label: End Text Markdown Display
+forField: Field__string.6a8ff8f6e3c356006d98d2d9
+widgetType: FieldWidgetType.61e53e157c62f97ffb5b2401
+configuration: {}

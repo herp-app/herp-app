@@ -1,0 +1,17 @@
+# Places the latest inquiries of the customer in the "Latest inquiries" card of the customer form.
+_hid: Form.613b564900f0002ab1e5936e
+type: form
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a07626e9a95f4155233f
+name: customerForm
+layouts:
+  - layout: Layout.69bd3a7b5c04d4d4f2bd88a3
+    slots:
+      - slotId: latest-inquiries
+        _hid: Item.6aff1259b92193ca379c986c
+        element:
+          view:
+            viewReference: View.6a32830bf20e4ab4e73eb321
+            defaultFilter: >-
+              {"_hid":"","fields":{"customer.existingCustomer":{"$in":["{{context(contentId:/contentId;defaultValue:Could
+              not resolve contentId:/contentId )}}"]}}}

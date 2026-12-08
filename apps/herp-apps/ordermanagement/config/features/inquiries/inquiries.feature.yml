@@ -1,0 +1,11 @@
+_hid: Feature.6b12a07626e9a95f4155233f
+type: feature
+bundle: Bundle.6179165c20b32aa362bfba11
+name: inquiries
+label: Inquiries
+description: Customer inquiries with their positions, a kanban board, totals and prices, the step that turns an inquiry into an order, and the inquiries of a customer on the customer page.
+enabledByDefault: false
+requires:
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a0766f38c5e88040e87a
+    label: "Masterdata › Customers"

@@ -1,0 +1,65 @@
+---
+_hid: Field__dynamicDocumentValues.6a8c3f0322ef58ce2917ce61
+type: field
+fieldType: dynamicDocumentValues
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryVariationValues
+label: Variation
+description: The variation values the customer asks about. An inquiry may leave things open - whatever a chosen variant fixes comes in as an editable default.
+optional: true
+defaultInputWidget: FieldWidget.6a8c3f032a6cf65c35b1695b
+schemaSource:
+  referenceField: product
+  schemaField: variationAttributes
+# Partial: an inquiry may specify a subset - completeness is enforced on the
+# ORDER position, not here.
+options:
+  partial: true
+
+---
+_hid: FieldWidget.6a8c3f032a6cf65c35b1695b
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryVariationValuesInput
+label: Inquiry Variation Values Input
+forField: Field__dynamicDocumentValues.6a8c3f0322ef58ce2917ce61
+widgetType: FieldWidgetType.6a86d6ffffe01840825e37ed
+configuration:
+  emptyHint: Select a product first - it defines which variation values exist.
+  defaultsFrom:
+    referenceField: variant
+    valuesField: variationValues
+
+---
+_hid: Field__dynamicDocumentValues.6a8c3f04db59f3f6380b0b3c
+type: field
+fieldType: dynamicDocumentValues
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquirySpecificationValues
+label: Specifications
+description: Specifications known at inquiry time - e.g. a size the customer already named. Anything left open is settled on the order.
+optional: true
+defaultInputWidget: FieldWidget.6a8c3f047a9c42aa93e452d9
+schemaSource:
+  referenceField: product
+  schemaField: specificationAttributes
+options:
+  partial: true
+
+---
+_hid: FieldWidget.6a8c3f047a9c42aa93e452d9
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquirySpecificationValuesInput
+label: Inquiry Specification Values Input
+forField: Field__dynamicDocumentValues.6a8c3f04db59f3f6380b0b3c
+widgetType: FieldWidgetType.6a86d6ffffe01840825e37ed
+configuration:
+  emptyHint: Select a product first - it defines which specifications exist.
+  defaultsFrom:
+    referenceField: variant
+    valuesField: specificationValues

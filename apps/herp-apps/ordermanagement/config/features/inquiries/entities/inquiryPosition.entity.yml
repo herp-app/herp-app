@@ -1,0 +1,34 @@
+_hid: Entity.6aa7ed74bf0d5e6a3fdef3ed
+type: entity
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPosition
+label: Inquiry Positions
+description: >-
+  One position of an inquiry - a product (with the values the customer asks
+  about) or a variant, the expected quantity and the price. A record of its
+  own like an order position: it carries the same price documents and is
+  copied into the order position when the inquiry becomes an order.
+defaultDisplay: Display.6aa7ed755a05940eab374aac
+defaultReferenceLabel: >-
+  {{context(referencedContent:/position;defaultValue:-)}} ·
+  {{context(referencedContent:/product.title;defaultValue:-)}}
+fields:
+  inquiry: Field__reference.6aa7ed743dda2d36b118584a
+  position: Field__string.61794bacf9a6d6b7ed12d58c
+  type: Field__enumeration.6a3a5cd1b4d97a00776177f7
+  product: Field__reference.6a89421a37d47d1c2fc0b217
+  variant: Field__reference.61794c0201d384b838f98f6b
+  variationValues: Field__dynamicDocumentValues.6a8c3f0322ef58ce2917ce61
+  specificationValues: Field__dynamicDocumentValues.6a8c3f04db59f3f6380b0b3c
+  qty: Field__measure.61794c426f3b73b862d8a553
+  price: Field__document.6aa547f617f7fbce4245679f
+  providedPrices: Field__multiple.6b15d6b751566c409ad74536
+  tax: Field__document.6aa547f95091a110b2384c59
+  notes: Field__string.61795737345c96c36ab5d009
+  positionImage: Field__asset.6a4e0450c09831a77f335a0c
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f

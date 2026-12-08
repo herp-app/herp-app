@@ -1,0 +1,27 @@
+---
+_hid: Field__block.61f7fce3db983375bd8a4a68
+type: field
+fieldType: block
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryCustomer
+label: Customer
+defaultValue:
+  customerDetails: {}
+defaultInputWidget: FieldWidget.636a31581127335807fa3369
+defaultDisplayWidget: FieldWidget.627cbdba4af7368ced8c61c3
+fields:
+  customerDetails: Field__document.61f7fe04345449a4467773fb
+  existingCustomer: Field__reference.636a7c16e1e5ea864829a897
+
+---
+_hid: FieldWidget.627cbdba4af7368ced8c61c3
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: cardCustomerBlockDisplay
+label: Blocks Content
+forField: Field__block.61f7fce3db983375bd8a4a68
+widgetType: FieldWidgetType.627cba49f965e3d5ebdb50ba
+configuration:
+  displayLabel: disable

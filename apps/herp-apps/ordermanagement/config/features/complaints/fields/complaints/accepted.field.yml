@@ -1,0 +1,9 @@
+fieldType: boolean
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: Complaint Accepted
+name: complaintAccepted
+type: field
+optional: true
+options: {}
+_hid: Field__boolean.65d5c409f2c4201bffd3abc8

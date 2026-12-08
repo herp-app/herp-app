@@ -3,7 +3,7 @@ type: fieldWidgetType
 bundle: Bundle.6179165c20b32aa362bfba11
 name: priceTableDisplay
 label: Price table
-description: "Shows a price table in one line: the tiers, the origin and the deviation from the calculated tiers."
+description: "Shows a price table in one line: the tiers, the origin or the linked provided price, and the deviation from the provided price."
 widgetType: display
 forFieldsOf: Field__document
 source:

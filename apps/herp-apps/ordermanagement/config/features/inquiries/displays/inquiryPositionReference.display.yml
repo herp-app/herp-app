@@ -1,0 +1,56 @@
+_hid: Display.6aa7ed75e04e0f327bc29c60
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionReferenceDisplay
+label: Inquiry Position Reference
+description: Compact inquiry position row used on the inquiry's positions field
+entity: Entity.6aa7ed74bf0d5e6a3fdef3ed
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbd62
+    slots:
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9d12
+        element:
+          field:
+            fieldReference: Field__string.61794bacf9a6d6b7ed12d58c
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9d13
+        element:
+          field:
+            fieldReference: Field__enumeration.6a3a5cd1b4d97a00776177f7
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9d14
+        element:
+          field:
+            fieldReference: Field__reference.6a89421a37d47d1c2fc0b217
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9d15
+        element:
+          field:
+            fieldReference: Field__reference.61794c0201d384b838f98f6b
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9d16
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a8c3f0322ef58ce2917ce61
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9d17
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a8c3f04db59f3f6380b0b3c
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9d18
+        element:
+          field:
+            fieldReference: Field__string.61795737345c96c36ab5d009
+      - slotId: right
+        _hid: Item.6aff1259b92193ca379c9d19
+        element:
+          field:
+            fieldReference: Field__measure.61794c426f3b73b862d8a553
+      - slotId: right
+        _hid: Item.6aff1259b92193ca379c9d1a
+        element:
+          field:
+            fieldReference: Field__document.6aa547f617f7fbce4245679f

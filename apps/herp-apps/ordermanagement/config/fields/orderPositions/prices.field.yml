@@ -5,7 +5,7 @@ fieldType: number
 bundle: Bundle.6179165c20b32aa362bfba11
 name: positionUnitPrice
 label: Unit price
-description: Price per unit. Written by the calculator once it runs a position's calculation; until then it can be set by hand.
+description: Price per unit, the unit price of the frozen price. The price workflow writes it with the price.
 optional: true
 options:
   suffix: €
@@ -17,7 +17,7 @@ fieldType: number
 bundle: Bundle.6179165c20b32aa362bfba11
 name: positionTotalPrice
 label: Total price
-description: Price for the whole position (unit price times quantity, plus position-level adjustments).
+description: Price for the whole position, the total of the frozen price. The price workflow writes it with the price.
 optional: true
 options:
   suffix: €

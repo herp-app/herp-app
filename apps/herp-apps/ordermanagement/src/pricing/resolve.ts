@@ -8,6 +8,11 @@ import {
     type TableLevel, type TaxDocument, type TaxRate, type TaxScheme,
 } from "./types.js";
 
+/**
+ * @file The resolution of one position's price: the source, the tier, the rules, the tax and
+ * whether anything changed against what is frozen. Pure: `loadContext` loads, the workflow writes.
+ */
+
 /** Everything a resolution needs, loaded by `loadContext` or built from an inline position. */
 export interface ResolutionContext {
     variant?: string;
@@ -19,8 +24,10 @@ export interface ResolutionContext {
     today: Date;
     /** The price levels, most specific first (see `PriceSource` for the order). */
     levels: Array<TableLevel>;
-    /** Identity of the position's computed price (provider input hash, else its tiers); a new computation re-prices. */
-    calculatedHash?: string | null;
+    /** Identity of the position's own provided prices (provider, key, input hash); a new computation re-prices. */
+    providedHash?: string | null;
+    /** The provided prices with a condition that the position meets, by `<provider>:<key>`; a change re-prices. */
+    conditionalHash?: string | null;
     /** Every active rule; applicability is decided here. */
     rules: Array<PriceRule>;
     /** The populated position the rule filters run against. */
@@ -32,6 +39,11 @@ export interface ResolutionContext {
     existing?: Partial<PriceDocument> | null;
     /** The position's current frozen tax, if any. */
     existingTax?: Partial<TaxDocument> | null;
+    /**
+     * The plain unit and total numbers an order position keeps next to its price (`unitPrice`,
+     * `totalPrice`), as stored. Absent for a record without them (an inquiry position).
+     */
+    existingNumbers?: { unitPrice: number | null; totalPrice: number | null };
     /** Names of what the log should know about (conflicts, missing matrix rows). */
     warnings?: Array<string>;
 }
@@ -69,8 +81,9 @@ function existingChoice(existing: Partial<PriceDocument> | null | undefined): Pr
  * - A manual choice (`existing.manual` or `choice`) wins as long as its source is still a
  *   candidate; `force` drops it.
  * - `changed` compares the context hash with the existing one, so the workflow writes only when
- *   variant, quantity, customer, document date, rule state or the choice moved — or when the TAX
- *   came out different from the frozen one (see `sameTax`).
+ *   variant, quantity, customer, document date, rule state, the position's provided prices or the
+ *   choice moved — or when the TAX came out different from the frozen one (see `sameTax`), or the
+ *   plain unit and total numbers of an order position differ from the price.
  */
 export function resolvePrice(context: ResolutionContext, choice?: PriceChoice, force = false): ResolveResult {
     const warnings = context.warnings ?? [];
@@ -91,7 +104,8 @@ export function resolvePrice(context: ResolutionContext, choice?: PriceChoice, f
         documentDate: context.documentDate.toISOString().slice(0, 10),
         rules: applicable,
         choice: effectiveChoice,
-        calculated: context.calculatedHash,
+        provided: context.providedHash,
+        conditional: context.conditionalHash,
     });
     const unchanged = context.existing?.contextHash === hash && !force;
 
@@ -142,6 +156,7 @@ export function resolvePrice(context: ResolutionContext, choice?: PriceChoice, f
         source: chosen.source,
         sourceRef: chosen.sourceRef || undefined,
         basis: chosen.basis,
+        sourceLabel: chosen.source === "provided" ? chosen.label : undefined,
         tierQty: chosen.tierQty,
         listUnitPrice: eur(round4(listUnitPrice)),
         rulesApplied: applied,
@@ -165,12 +180,17 @@ export function resolvePrice(context: ResolutionContext, choice?: PriceChoice, f
         warnings.push(`no tax rate for class ${context.taxClass ?? "(none)"}, scheme ${scheme}`);
     }
 
+    // The plain numbers of an order position follow the price. A form can save a new price without
+    // them, and when the tax stays the same (a tax-free customer) nothing else would rewrite them.
+    const numbers = context.existingNumbers;
+    const staleNumbers = numbers !== undefined && (numbers.unitPrice !== price.unitPrice.amount || numbers.totalPrice !== total);
+
     return {
         // The hash covers what the PRICE depends on, not the tax: a position frozen before its
         // article had a tax class — or before the matrix had its row, or the customer its scheme —
         // would otherwise keep its missing or stale tax forever. So a tax that comes out
         // different is a change of its own.
-        changed: !unchanged || !sameTax(context.existingTax, tax),
+        changed: !unchanged || !sameTax(context.existingTax, tax) || staleNumbers,
         price,
         tax,
         candidates,
