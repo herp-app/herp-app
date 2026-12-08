@@ -26,6 +26,10 @@ price table that has prices wins, not the cheapest one.
   - *Customer articles*: an end text, an own price table and a minimum order quantity per customer
     and product or variant, shown on customers, products and variants, and the customers a variant
     belongs to. Needs masterdata Customers and Articles.
+  - *PDF documents*: the action "Create order confirmation PDF" on an order. It shows the texts
+    the template `orderConfirmation` marks as editable in a preview, renders the PDF with the totals
+    of the order and files it in the order's documents. Needs the PDF Documents app; the template
+    comes from the task "Create default PDF templates".
 - **Workflow node `resolvePrice`** (`workflow/app/ordermanagement.herp.app/nodes/resolvePrice`):
   loads the position with its price levels (variant, product — and customer × variant, customer ×
   product when the feature Customer articles is on), the provided prices of position and article,

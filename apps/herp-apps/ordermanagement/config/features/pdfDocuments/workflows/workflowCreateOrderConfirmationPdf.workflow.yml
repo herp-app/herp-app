@@ -1,0 +1,198 @@
+# A button in the workflow actions of an order (feature PDF documents). It needs the template
+# orderConfirmation, which the task "Create default PDF templates" makes.
+_hid: Workflow.6b181a57a11f048095e65b6f
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b181affcfd4fc378d48de46
+name: workflowCreateOrderConfirmationPdf
+label: Create order confirmation PDF
+description: >-
+  Menu action on an order: renders the order confirmation PDF from the order with its positions and
+  totals and files it in the order's documents. The PDF calculates nothing: the totals node does.
+  The texts the template marks as editable can be adjusted in the preview before the PDF is created.
+icon: picture_as_pdf
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentId;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/menu
+    # Label, description and weight shape the button in the order's list of workflow actions.
+    label: Create order confirmation PDF
+    position:
+      x: -300
+      'y': 0
+    config:
+      key: order-confirmation-pdf
+      bundle: ordermanagement
+      entity: order
+      description: Creates the order confirmation PDF and files it in the order's documents
+      weight: 10
+  - id: load
+    nodeType: workflow/data/fetch
+    label: Load order with positions
+    position:
+      x: 0
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: order
+      # Two levels: the positions with their product/variant (titles, pictures) and the customer
+      # record (its type decides gross or net prices).
+      populateLevel: 2
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+  - id: totals
+    nodeType: workflow/app/ordermanagement.herp.app/nodes/documentTotals
+    label: Order totals
+    position:
+      x: 300
+      'y': 0
+    inputs:
+      positions: '{{context(nodes:/load/content/positions;)}}'
+      # Private customers see gross prices, businesses net ones: the node decides, the PDF prints.
+      customer: '{{context(nodes:/load/content/customer;)}}'
+  - id: review
+    nodeType: workflow/data/askUser
+    label: Review order confirmation texts
+    position:
+      x: 600
+      'y': 0
+    config:
+      # The preview shows the order confirmation with the texts its template marks as editable
+      # (`slot`). What is typed there reaches the PDF as overrides.
+      formSchema:
+        fields:
+          - _hid: Field__string.6b181a57b1fd9ff507952b53
+            type: field
+            fieldType: string
+            bundle: Bundle.6179165c20b32aa362bfba11
+            name: confirmationTexts
+            label: Order confirmation
+            optional: true
+            defaultInputWidget: FieldWidget.6b181a578f2207aea9aa024d
+        form:
+          _hid: Form.workflowUserForm
+          type: form
+          bundle: Bundle.6179165c20b32aa362bfba11
+          name: workflowOrderConfirmationReviewForm
+          label: Review order confirmation
+          entity:
+            _hid: Entity.workflowUserForm
+            type: entity
+            bundle: Bundle.60225c7f7b6d3248e45a5f00
+            name: workflowUserForm
+            label: Form fields
+            fields:
+              confirmationTexts: Field__string.6b181a57b1fd9ff507952b53
+          layouts:
+            - layout: Layout.70866b7a6a08f4edbfecbce8
+              slots:
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field__string.6b181a57b1fd9ff507952b53
+          actions: []
+        layout:
+          _hid: Layout.70866b7a6a08f4edbfecbce8
+          type: layout
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: one_column
+          label: One Column
+          template: true
+          root:
+            id: root
+            layout: stack
+            gap: md
+            elements:
+              - slot:
+                  id: main
+        widgets:
+          - _hid: FieldWidget.6b181a578f2207aea9aa024d
+            type: fieldWidget
+            bundle: Bundle.6179165c20b32aa362bfba11
+            name: orderConfirmationPreview
+            label: Order confirmation preview
+            widgetType: FieldWidgetType.6aad2fe9c2d8d202fd6368f5
+            configuration:
+              templateKey: orderConfirmation
+              tenant: '{{context(trigger:/tenant;)}}'
+              # Resolved per run: the preview renders exactly the data the PDF will get.
+              data: '{{context(nodes:/load/content;)}}'
+              scopes:
+                totals: '{{context(nodes:/totals;)}}'
+      mode: triggerDevice
+      # The preview is a whole A4 sheet: the default form width would make it scroll sideways.
+      dialogSize: full
+      buttons:
+        - key: submit
+          label: Create PDF
+          icon: picture_as_pdf
+        - key: cancel
+          label: Cancel
+          submit: false
+    inputs:
+      title: 'Order confirmation {{context(nodes:/load/content/orderNumber;)}}'
+      # The totals node says which positions it could not sum (no price, no tax): the editor
+      # reads that here, before the PDF states a total that leaves them out.
+      description: >-
+        Check the order confirmation and adjust the highlighted texts before the PDF is created.
+        {{context(nodes:/totals/warnings;)}}
+      assigneeRole: '{{context(trigger:/actor;)}}'
+  - id: cancelled
+    nodeType: workflow/utility/end
+    label: Cancelled
+    position:
+      x: 900
+      'y': 200
+    config:
+      status: success
+  - id: pdf
+    nodeType: workflow/app/pdf.herp.app/nodes/createPdf
+    label: Render order confirmation
+    position:
+      x: 900
+      'y': 0
+    config:
+      # By key, not by record: templates are tenant-scoped, so every tenant keeps its own
+      # "orderConfirmation" and this one workflow serves them all.
+      templateKey: orderConfirmation
+    inputs:
+      tenant: '{{context(trigger:/tenant;)}}'
+      data: '{{context(nodes:/load/content;)}}'
+      # The positions with the prices they show (gross or net): the template's table reads these.
+      scopes:
+        totals: '{{context(nodes:/totals;)}}'
+      overrides: '{{context(nodes:/review/values/confirmationTexts;)}}'
+      filename: 'Auftragsbestätigung {{context(nodes:/load/content/orderNumber;)}}'
+  - id: file
+    nodeType: workflow/data/addAsset
+    label: File in documents
+    position:
+      x: 1200
+      'y': 0
+    config:
+      assetType: AssetType.6b0000000000000000000121
+      bundle: ordermanagement
+      entity: order
+      field: documents
+      # Same filename (it carries the order number) = same confirmation: a re-run stores a new
+      # version of the filed PDF instead of adding another file.
+      mode: version
+    inputs:
+      file: '{{context(nodes:/pdf/pdf;)}}'
+      id: '{{context(trigger:/contentId;)}}'
+edges:
+  - from: trigger
+    to: load
+  - from: load
+    to: totals
+  - from: totals
+    to: review
+  - from: review
+    to: pdf
+  - from: review
+    fromBranch: cancel
+    to: cancelled
+  - from: pdf
+    to: file
