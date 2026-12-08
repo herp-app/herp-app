@@ -40,14 +40,17 @@ import { ManualTrigger } from "./nodes/ManualTrigger.js";
 import { MenuTrigger } from "./nodes/MenuTrigger.js";
 import { MobileTrigger } from "./nodes/MobileTrigger.js";
 import { ScanTrigger } from "./nodes/ScanTrigger.js";
+import { StartedByWorkflowTrigger } from "./nodes/StartedByWorkflowTrigger.js";
+import { StartWorkflowsNode } from "./nodes/StartWorkflowsNode.js";
 import { CronTrigger } from "./nodes/CronTrigger.js";
 import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
  * @file Registry of workflow node types: the core types (triggers incl. the mobile and scan
- * triggers, data nodes incl. find references, the list nodes new list / add to list / remove
- * from list and the user-task nodes ask user input, show information, scan code, capture photo and
- * scan document, flow and utility nodes) register at init, apps add theirs through the same
+ * triggers and "started by another workflow", data nodes incl. find references, the list nodes new
+ * list / add to list / remove from list and the user-task nodes ask user input, show information,
+ * scan code, capture photo and scan document, flow nodes incl. "start other workflows" and utility
+ * nodes) register at init, apps add theirs through the same
  * `register()` call; the designer reads their descriptors via `GET /api/workflows/nodeTypes`.
  */
 
@@ -77,6 +80,7 @@ class NodeTypeService {
             new MenuTrigger(),
             new MobileTrigger(),
             new ScanTrigger(),
+            new StartedByWorkflowTrigger(),
             new CronTrigger(),
             new ScheduledQueryTrigger(),
             new DebugNode(),
@@ -111,6 +115,7 @@ class NodeTypeService {
             new SwitchNode(),
             new ForEachNode(),
             new WhileNode(),
+            new StartWorkflowsNode(),
         ]) {
             this.register(nodeType);
         }

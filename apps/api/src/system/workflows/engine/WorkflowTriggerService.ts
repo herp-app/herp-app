@@ -18,6 +18,7 @@ import WorkflowConfigService from "../WorkflowConfigService.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { SCHEDULED_QUERY_DEFAULT_LIMIT } from "./nodes/ScheduledQueryTrigger.js";
 import { scanPayloadSchema } from "./nodes/ScanTrigger.js";
+import { signalOf } from "./nodes/StartedByWorkflowTrigger.js";
 import { parseConditions } from "./nodes/conditions.js";
 import JobStore from "./JobStore.js";
 import type { ITriggerBlock } from "./JobStore.js";
@@ -38,9 +39,10 @@ import ValidationError from "../../schemas/ValidationError.js";
 
 /**
  * @file Turns trigger occurrences into workflow jobs: content events from the EventLog bus,
- * schedules, and external starts (manual, menu, mobile and scan triggers, selected by source and
+ * schedules, external starts (manual, menu, mobile and scan triggers, selected by source and
  * key; the source is recorded as `context.trigger.source`; a scan payload is validated by the
- * scan trigger's payload schema). An unknown workflow trigger is a NotFoundError (404), a
+ * scan trigger's payload schema) and the signal a running workflow sends to start others
+ * (`startBySignal`, at most five levels deep and never a workflow twice in one chain). An unknown workflow trigger is a NotFoundError (404), a
  * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400), a
  * once-per-record start blocked by unresolved leftovers (records an earlier run left behind: its
  * undo failed, or it was cancelled or crashed after creating them) a DataError (409).
@@ -49,6 +51,17 @@ import ValidationError from "../../schemas/ValidationError.js";
  */
 
 const CONTENT_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerContentEvent;
+const STARTED_BY_WORKFLOW_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerStartedByWorkflow;
+
+/** How deep workflows may start each other: the workflow a chain begins with is level one. */
+export const WORKFLOW_START_CHAIN_MAX_LEVELS = 5;
+
+/** What a signal started: the runs, the workflows whose concurrency policy dropped the start, and the ones whose run could not be created. */
+export interface IStartBySignalResult {
+    started: Array<{ workflow: string; name: string; job: string }>;
+    dropped: Array<{ workflow: string; name: string }>;
+    failed: Array<{ workflow: string; name: string; error: string }>;
+}
 const CRON_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerCron;
 const SCHEDULED_QUERY_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerScheduledQuery;
 
@@ -467,6 +480,79 @@ class WorkflowTriggerService {
             }
         }
         return this._createJob(args.workflow, node, occurrence, args.userHid, beforeCreate);
+    }
+
+    /**
+     * Starts every active workflow that listens to a signal (trigger "Started by another workflow"),
+     * for the node "Start other workflows" of a running workflow. The listeners start in the order
+     * of their triggers (`order`), those without a number after them by name. Each run is created
+     * like any other (concurrency policy, runAs of the started workflow, else the caller's user as
+     * actor) and sees the caller and the chain of workflows that led to it. Two guards, checked
+     * before anything is started: a chain is at most WORKFLOW_START_CHAIN_MAX_LEVELS deep, and no
+     * workflow is part of a chain twice. A run that cannot be created stops the call, or is
+     * listed under `failed` with `continueOnFailure`.
+     */
+    public async startBySignal(args: {
+        signal: string;
+        data: Record<string, unknown>;
+        /** The user the calling run acts as: the actor of the started runs. */
+        actorHid: string;
+        /** The tenant of the calling run. */
+        tenant?: string;
+        /** The calling workflow and run, and the workflows that led to the caller (without it). */
+        caller: { workflow: string; job: string; chain: ReadonlyArray<string> };
+        continueOnFailure?: boolean;
+    }): Promise<IStartBySignalResult> {
+        const signal = args.signal.trim();
+        const listeners: Array<{ workflow: Workflow; node: IWorkflowNode; order: number }> = [];
+        for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
+            if (workflow.disabled) { continue; }
+            for (const node of workflow.nodes) {
+                if (node.nodeType !== STARTED_BY_WORKFLOW_TRIGGER_ID || signalOf(node) !== signal) { continue; }
+                const order = ((node.config ?? {}) as { order?: unknown }).order;
+                listeners.push({ workflow, node, order: typeof order === "number" && Number.isFinite(order) ? order : Number.POSITIVE_INFINITY });
+            }
+        }
+        listeners.sort((a, b) => a.order - b.order || a.workflow.name.localeCompare(b.workflow.name));
+        const result: IStartBySignalResult = { started: [], dropped: [], failed: [] };
+        if (listeners.length === 0) { return result; }
+
+        // The chain the started runs carry: every workflow that led to them, the caller last.
+        const chain = [...args.caller.chain, args.caller.workflow];
+        if (chain.length >= WORKFLOW_START_CHAIN_MAX_LEVELS) {
+            throw new Error(`The signal "${signal}" would start a workflow on level ${chain.length + 1}: `
+                + `workflows may start each other at most ${WORKFLOW_START_CHAIN_MAX_LEVELS} levels deep`);
+        }
+        const repeated = listeners.find(listener => chain.includes(listener.workflow._hid.toString()));
+        if (repeated) {
+            throw new Error(`The signal "${signal}" would start the workflow "${repeated.workflow.name}" again: `
+                + "it is already part of this chain of workflows");
+        }
+
+        for (const { workflow, node } of listeners) {
+            const occurrence: Record<string, unknown> = {
+                // Cloned: the runs of several listeners must never share one object.
+                data: structuredClone(args.data),
+                actor: args.actorHid,
+                tenant: args.tenant,
+                // How the run was started — workflows may branch on it.
+                source: "workflow",
+                caller: { workflow: args.caller.workflow, job: args.caller.job, chain },
+            };
+            const entry = { workflow: workflow._hid.toString(), name: workflow.name };
+            try {
+                const job = await this._createJob(workflow, node, occurrence, args.actorHid);
+                if (job) {
+                    result.started.push({ ...entry, job: job._id });
+                } else {
+                    result.dropped.push(entry);
+                }
+            } catch (e) {
+                if (!args.continueOnFailure) { throw e; }
+                result.failed.push({ ...entry, error: e instanceof Error ? e.message : String(e) });
+            }
+        }
+        return result;
     }
 
     /** Once-guard state of a menu trigger for a record: the job that blocks

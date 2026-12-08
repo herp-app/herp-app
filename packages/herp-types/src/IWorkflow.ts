@@ -5,7 +5,9 @@ import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
 
 /**
  * @file Workflow wire contract shared by api, web and phone: the workflow document, node type
- * ids (incl. the list nodes) and descriptors (incl. the palette sub-group), the loop nesting limit
+ * ids (incl. the list nodes and the pair that lets a workflow start others: the node "start other
+ * workflows" and the trigger "started by another workflow") and descriptors (incl. the palette
+ * sub-group), the loop nesting limit
  * and iteration paths, job and user-task wire shapes (including a task's file intake and uploaded
  * files), and the small tolerant readers of node configs (switch cases, task buttons, acknowledge
  * buttons and their branches, dialog size).
@@ -147,6 +149,7 @@ export const WORKFLOW_NODE_TYPES = {
     triggerCron: 'workflow/trigger/cron',
     triggerScheduledQuery: 'workflow/trigger/scheduledQuery',
     triggerScan: 'workflow/trigger/scan',
+    triggerStartedByWorkflow: 'workflow/trigger/startedByWorkflow',
     fetch: 'workflow/data/fetch',
     fetchList: 'workflow/data/fetchList',
     search: 'workflow/data/search',
@@ -169,6 +172,7 @@ export const WORKFLOW_NODE_TYPES = {
     switch: 'workflow/logic/switch',
     forEach: 'workflow/logic/forEach',
     while: 'workflow/logic/while',
+    startWorkflows: 'workflow/logic/startWorkflows',
     debug: 'workflow/utility/debug',
     delay: 'workflow/utility/delay',
     value: 'workflow/utility/value',
