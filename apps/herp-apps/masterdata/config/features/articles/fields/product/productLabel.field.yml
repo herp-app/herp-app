@@ -1,0 +1,7 @@
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productLabel
+type: field
+label: Label
+_hid: Field__string.61f177b697d772fa580fedfa

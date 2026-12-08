@@ -1,7 +1,0 @@
-fieldType: string
-bundle: Bundle.6124a4aa8788c5b5028d333b
-name: productTechnicalTerm
-type: field
-label: Technical Term
-_hid: Field__string.6570a4ae4213f78437a171d6
-optional: true

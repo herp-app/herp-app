@@ -1,0 +1,7 @@
+_hid: Feature.6b12a0766f38c5e88040e87a
+type: feature
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customers
+label: Customers
+description: Customers with their addresses and contact data, with their forms, lists and detail pages.
+enabledByDefault: true

@@ -1,8 +1,0 @@
-_hid: FieldWidget.6aff1eeb3944263ec5c64175
-type: fieldWidget
-bundle: Bundle.6124a4aa8788c5b5028d333b
-name: relativeDateDisplay
-label: Relative date
-widgetType: FieldWidgetType.6a0000000000000000000090
-configuration:
-  defaultMode: relative

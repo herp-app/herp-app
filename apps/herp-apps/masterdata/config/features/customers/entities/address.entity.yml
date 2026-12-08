@@ -1,0 +1,28 @@
+_hid: Entity.627e48f602ec68672425f282
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: addresses
+label: Address
+description: A postal address used by customers for shipping and billing.
+defaultDisplay: Display.6a9fdd964f7fae0942299d1b
+defaultReferenceLabel: >-
+  {{context(referencedContent:/name;defaultValue:-)}},
+  {{context(referencedContent:/street;defaultValue:-)}}
+  {{context(referencedContent:/streetNumber;defaultValue:)}},
+  {{context(referencedContent:/zip;defaultValue:-)}}
+  {{context(referencedContent:/city;defaultValue:-)}}
+fields:
+  name: Field__string.613b557054287329f4f40084
+  addition: Field__string.6ab20b5919aece5e432a17b9
+  street: Field__string.613b557254287329f4f401cd
+  streetNumber: Field__string.613b552e9d8b7829a1395849
+  zip: Field__string.613b55a9708e752a1e7aa06d
+  city: Field__string.613b554ed0b77929cf4b4e20
+  country: Field__enumeration.6a8d70b988ae3a513fa03f69
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  customers: Field__multiple.657c2e3fdb2e7ccdaef22781

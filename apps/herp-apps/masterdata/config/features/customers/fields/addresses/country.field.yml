@@ -1,0 +1,11 @@
+_hid: Field__enumeration.6a8d70b988ae3a513fa03f69
+type: field
+fieldType: enumeration
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: country
+label: Country
+optional: true
+options:
+  itemsSource: countries
+defaultValue: DE

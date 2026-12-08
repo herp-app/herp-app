@@ -1,0 +1,131 @@
+_hid: Display.6a9fdd96fae3751db6a88473
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantDisplay
+label: Variant
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.6124a5058788c5b5028d3391
+headerTitle: '{{context(contentValues:/title;defaultValue:-)}}'
+actions:
+  - Menu.613a1f33df9e98f5311ee5c2
+layouts:
+  - layout: Layout.6a54c0b1883611bc5ceac441
+    slots:
+      - slotId: header-picture
+        _hid: Item.6aff1259b92193ca379c9bd0
+        element:
+          field:
+            fieldReference: Field__asset.6a4bc896555f9dad1811aedd
+        widget: FieldWidget.6ae886543f93c59dcdc3134d
+      - slotId: header-chips
+        _hid: Item.6aff1259b92193ca379c9bd1
+        element:
+          field:
+            fieldReference: Field__enumeration.6a8ff6e9e363c5351be7906b
+        widget: FieldWidget.6ae8865432907dfc3c71f287
+      - slotId: header-chips
+        _hid: Item.6aff1259b92193ca379c9bd2
+        element:
+          field:
+            fieldReference: Field__multiple.6a8ff6ea62bed30b3198b47a
+        widget: FieldWidget.6ae886551cb984bbad15c3d5
+      - slotId: header-chips
+        _hid: Item.6aff1259b92193ca379c9bd3
+        element:
+          field:
+            fieldReference: Field__reference.61f29df17afd9f0d7c938638
+        widget: FieldWidget.6af1c6e47361d84d8777da7b
+        condition:
+          filter: '{"_hid":"","fields":{"product":{"$exists":true,"$nin":[null,""]}}}'
+          source: content
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9bd4
+        element:
+          field:
+            fieldReference: Field__serial.6124a54b8788c5b5028d34a1
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9bd6
+        element:
+          field:
+            fieldReference: Field__string.6124a6668788c5b5028d39b3
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9bd7
+        element:
+          field:
+            fieldReference: Field__measure.6a8ff6eb16c33b1e15ffa3f0
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9bd8
+        element:
+          field:
+            fieldReference: Field__reference.6374caa077ff6e3a82181564
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9bd9
+        element:
+          field:
+            fieldReference: Field__measure.6a8ff6ea72d60025a4c5a555
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9bda
+        element:
+          field:
+            fieldReference: Field__multiple.6a869356ace9a831b82beb77
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bdb
+        element:
+          field:
+            fieldReference: Field__string.6124a6248788c5b5028d3931
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bdc
+        element:
+          field:
+            fieldReference: Field__reference.61f29df17afd9f0d7c938638
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bdd
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a86d6ffab4b39709823fa66
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bde
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a86d6ff6d9051b729831d04
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bdf
+        element:
+          field:
+            fieldReference: Field__enumeration.6a8ff6ebd1d6d06bbe9f29ad
+      - slotId: text
+        _hid: Item.6aff1259b92193ca379c9be0
+        element:
+          field:
+            fieldReference: Field__string.6124a77d758748d6ebe9fd65
+      - slotId: timeline
+        _hid: Item.6aff1259b92193ca379c9bef
+        element:
+          timeline:
+            timelineReference: Timeline.6a54bec4883611bc5cea7117
+      - slotId: actions
+        _hid: Item.6b041f5f7d302a52cbf4a7dd
+        # The record's workflows: every menu trigger of this entity the user may start, as buttons.
+        # Labels, order and tooltips are set at the workflows' start nodes.
+        element:
+          workflowActions: {}
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-4
+      - name: vk
+        filter: '{"_hid":"","fields":{"roles":{"$in":["sale"]}}}'
+        members:
+          - fieldset-2
+          - fieldset-contract-prices
+      - name: ek
+        filter: '{"_hid":"","fields":{"roles":{"$in":["purchase"]}}}'
+        members:
+          - fieldset-purchase
+      - name: produktion
+        filter: '{"_hid":"","fields":{"roles":{"$in":["production"]}}}'
+        members:
+          - fieldset-production

@@ -1,0 +1,17 @@
+fieldType: serial
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: skuProduct
+type: field
+label: SKU
+format: '{{context(record:/productType.code;defaultValue:ART)}}-P{{index(productBaseSku;5)}}'
+_hid: Field__serial.61f1777dfbfa8d8fe88e4b8f
+expressions:
+  mode: resolve
+  allowed:
+    - index
+    - date
+    - generate
+    - parentIndex
+    - text
+    - context

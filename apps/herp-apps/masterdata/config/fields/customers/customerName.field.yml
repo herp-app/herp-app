@@ -1,7 +1,0 @@
-fieldType: string
-bundle: Bundle.6124a4aa8788c5b5028d333b
-name: customerName
-type: field
-label: Customer Name
-_hid: Field__string.613a74c26e698a08f5c25104
-defaultDisplayWidget: FieldWidget.6a064705a65657fca599710d

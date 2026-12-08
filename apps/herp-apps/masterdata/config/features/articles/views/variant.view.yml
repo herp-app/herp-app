@@ -1,0 +1,37 @@
+_hid: View.613b5c1aaf96e22f367d908c
+type: view
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variants
+label: Variant List
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__asset.6a4bc896555f9dad1811aedd
+        widget: FieldWidget.6a9fefc61724e56a8a69bb45
+      - sortable: true
+        field: Field__serial.6124a54b8788c5b5028d34a1
+      - sortable: true
+        field: Field__string.6124a6248788c5b5028d3931
+      - sortable: true
+        field: Field__string.6124a6668788c5b5028d39b3
+      - sortable: true
+        field: Field__enumeration.6a8ff6e9e363c5351be7906b
+      - sortable: true
+        field: Field__reference.61f29df17afd9f0d7c938638
+      - sortable: true
+        field: Field__reference.6075957b7867c07d94d7c841
+      - sortable: true
+        field: Field__date.6075958f7f15687dd627c75e
+      - sortable: true
+        field: Field__reference.607599f7fab2fd835017bd59
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+    rowActions:
+      - Menu.6a9fdd9cf841b133b9285274
+      - Menu.613a1f33df9e98f5311ee5c2
+      - Menu.61a4b2e08c83e95a5da82d33
+entity: Entity.6124a5058788c5b5028d3391
+actions:
+  - Menu.613a6eb53d7e10050e7d5958

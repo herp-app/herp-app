@@ -1,0 +1,7 @@
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: city
+type: field
+label: City
+_hid: Field__string.613b554ed0b77929cf4b4e20

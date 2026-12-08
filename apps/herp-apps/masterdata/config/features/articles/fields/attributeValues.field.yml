@@ -1,0 +1,57 @@
+---
+_hid: Field__dynamicDocumentValues.6a86d6ffab4b39709823fa66
+type: field
+fieldType: dynamicDocumentValues
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantVariationValues
+label: Variation
+description: The variation properties this variant freezes - they are what makes it its own article.
+optional: true
+defaultInputWidget: FieldWidget.6a86d6ffefc32e5a0d6bc308
+schemaSource:
+  referenceField: product
+  schemaField: variationAttributes
+options:
+  partial: true
+
+---
+_hid: FieldWidget.6a86d6ffefc32e5a0d6bc308
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantVariationValuesInput
+label: Variant Variation Values Input
+forField: Field__dynamicDocumentValues.6a86d6ffab4b39709823fa66
+widgetType: FieldWidgetType.6a86d6ffffe01840825e37ed
+configuration:
+  emptyHint: Select a product first - it defines which properties a variant has.
+
+---
+_hid: Field__dynamicDocumentValues.6a86d6ff6d9051b729831d04
+type: field
+fieldType: dynamicDocumentValues
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantSpecificationValues
+label: Specifications
+description: Specifications this variant already fixes - e.g. a repeat customer article with a fixed size and print file. Anything left empty is specified per order.
+optional: true
+defaultInputWidget: FieldWidget.6a86d70076d2ae8e788a9240
+schemaSource:
+  referenceField: product
+  schemaField: specificationAttributes
+options:
+  partial: true
+
+---
+_hid: FieldWidget.6a86d70076d2ae8e788a9240
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantSpecificationValuesInput
+label: Variant Specification Values Input
+forField: Field__dynamicDocumentValues.6a86d6ff6d9051b729831d04
+widgetType: FieldWidgetType.6a86d6ffffe01840825e37ed
+configuration:
+  emptyHint: Select a product first - it defines which specifications exist.

@@ -1,0 +1,11 @@
+type: field
+fieldType: vocabulary
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: articleCategory
+label: Category
+optional: true
+vocabulary: articleCategories
+options:
+  allowExtend: true
+_hid: Field__vocabulary.6a8ff6ea55d8625bfdddb573

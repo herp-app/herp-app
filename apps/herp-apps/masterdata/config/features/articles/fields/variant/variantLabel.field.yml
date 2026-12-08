@@ -1,0 +1,7 @@
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantLabel
+type: field
+label: Label
+_hid: Field__string.6124a6248788c5b5028d3931

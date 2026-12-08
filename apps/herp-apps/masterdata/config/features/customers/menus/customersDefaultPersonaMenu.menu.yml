@@ -1,0 +1,12 @@
+_hid: Menu.6a324d235fe08a435dc7ac97
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customersDefaultPersonaMenu
+label: Customers
+weight: 0
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6a324d235fe08a435dc7ac99
+  link: View.613b57495e91cb2b3663ba99
+icon: people_alt
+parent: Menu.63977d9fe753952c83d8a19e

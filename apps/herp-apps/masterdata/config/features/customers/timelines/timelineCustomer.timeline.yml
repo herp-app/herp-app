@@ -1,0 +1,16 @@
+_hid: Timeline.6a324b3b5fe08a435dc56c6e
+type: timeline
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: timelineCustomer
+label: Customer
+description: Timeline of customer actions
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.6124b609efc4eedce5fe3aa1
+sources:
+  versions: true
+  comments: true
+  plugins: []

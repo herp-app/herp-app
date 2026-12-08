@@ -1,9 +1,0 @@
-_hid: FieldWidget.6ae886551cb984bbad15c3d5
-type: fieldWidget
-bundle: Bundle.6124a4aa8788c5b5028d333b
-name: variantHeaderRolesDisplay
-label: Variant Header Roles
-widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
-configuration:
-  _hid: .6ae8869c576795bb44de7f8e
-  displayLabel: disable

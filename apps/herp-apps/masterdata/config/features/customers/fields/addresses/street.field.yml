@@ -1,0 +1,7 @@
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: street
+type: field
+label: Street
+_hid: Field__string.613b557254287329f4f401cd

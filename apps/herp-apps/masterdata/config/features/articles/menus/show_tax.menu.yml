@@ -1,0 +1,13 @@
+_hid: Menu.6a9fdd9eac04148f61cd8890
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: show_tax
+label: Show
+icon: remove_red_eye
+parent: Menu.6374c3dd096cd42cbef4e241
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/name;defaultValue:Tax Class)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6a9fdda2f3873924a3a92996
+  display: Display.6a9fdd98982bf918e2657fd0

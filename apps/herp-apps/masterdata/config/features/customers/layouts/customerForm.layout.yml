@@ -1,0 +1,176 @@
+_hid: Layout.69bd3a7b5c04d4d4f2bd88a3
+type: layout
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customerForm
+label: Customer Layout
+# Chips under the title, a key-facts strip, the related lists wide on the left and the master data
+# cards narrow on the right (as the order page), and the activity rail.
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    # Page header: the logo beside the title, the chips (customer type) under it.
+    - pageArea:
+        id: header-media
+        props:
+          area: headerMedia
+          region:
+            id: region-header-media
+            layout: stack
+            elements:
+              - slot:
+                  id: header-picture
+    - pageArea:
+        id: header-meta
+        props:
+          area: headerMeta
+          region:
+            id: region-header-meta
+            layout: stack
+            gap: xs
+            elements:
+              - slot:
+                  id: header-chips
+                  layout: inline
+    # Key facts: the strip draws the cells and puts the labels on top; as many cells per row as fit.
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    # Like the order page (designer, 2026-11-17): the customer's orders and inquiries wide on the
+    # left, the master data narrow on the right. The cards of orders, inquiries and article infos
+    # stay empty until the ordermanagement app fills their slots.
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-related
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-related-orders
+                    props:
+                      label: Latest orders
+                      icon: receipt_long
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-related-orders
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: latest-orders
+                # Filled by the inquiries of the ordermanagement app.
+                - fieldset:
+                    id: fieldset-related-inquiries
+                    props:
+                      label: Latest inquiries
+                      icon: request_quote
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-related-inquiries
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: latest-inquiries
+          - region:
+              id: region-master
+              layout: stack
+              gap: sm
+              elements:
+                # Name and type only in the form: the page shows them as title and chip.
+                - fieldset:
+                    id: fieldset-2
+                    props:
+                      label: General & contact
+                      icon: contact_page
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-5
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: general
+                          - slot:
+                              id: contact
+                - fieldset:
+                    id: fieldset-3
+                    props:
+                      label: Addresses
+                      icon: location_on
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-6
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: defaultAddresses
+                          - slot:
+                              id: addresList
+                # Filled by the customer article infos of the ordermanagement app.
+                - fieldset:
+                    id: fieldset-6
+                    props:
+                      label: Article infos
+                      icon: inventory_2
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-10
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: articleInfos
+                - fieldset:
+                    id: fieldset-5
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-9
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
+# Sidebar rail: the column right of the page (beside the page header), its sections as an accordion
+# and the record's created / updated lines as its footer. Each section is a slot.
+sidebarRail:
+  enabled: true
+  sections:
+    - id: timeline
+      label: Activity
+      icon: history

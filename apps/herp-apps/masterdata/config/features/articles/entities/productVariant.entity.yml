@@ -1,0 +1,61 @@
+_hid: Entity.6124a5058788c5b5028d3391
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productVariant
+label: Variant
+description: >-
+  A Variant is a concrete, reorderable version of a product with its own SKU -
+  e.g. "T-shirt red, M". It freezes selected property values; anything left open
+  is filled per order.
+fields:
+  sku: Field__serial.6124a54b8788c5b5028d34a1
+  title: Field__string.6124a6248788c5b5028d3931
+  skuCustomer: Field__string.6124a6668788c5b5028d39b3
+  lifecycle: Field__enumeration.6a8ff6e9e363c5351be7906b
+  roles: Field__multiple.6a8ff6ea62bed30b3198b47a
+  unit: Field__enumeration.6a8ff6ebd1d6d06bbe9f29ad
+  weight: Field__measure.6a8ff6ea72d60025a4c5a555
+  tax: Field__reference.6374caa077ff6e3a82181564
+  minOrderQty: Field__measure.6a8ff6eb16c33b1e15ffa3f0
+  product: Field__reference.61f29df17afd9f0d7c938638
+  description: Field__string.6124a77d758748d6ebe9fd65
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  previewImage: Field__asset.6a4bc896555f9dad1811aedd
+  tenants: Field__multiple.6a869356ace9a831b82beb77
+  variationValues: Field__dynamicDocumentValues.6a86d6ffab4b39709823fa66
+  specificationValues: Field__dynamicDocumentValues.6a86d6ff6d9051b729831d04
+disableTenantScope: true
+defaultMenu: Menu.6a9fdd9cf841b133b9285274
+defaultDisplay: Display.6a9fdd96fae3751db6a88473
+defaultReferenceLabel: >-
+  {{context(referencedContent:/sku;defaultValue:Could not resolve
+  referencedContent:/sku )}} -
+  {{context(referencedContent:/title;defaultValue:Could not resolve
+  referencedContent:/title )}}
+search:
+  enabled: true
+  resultDisplay: Display.6a3013ea4d3a960faf1c0236
+  fields:
+    - path: sku
+      sortable: true
+      as: exact
+    - path: title
+      sortable: true
+    - path: skuCustomer
+      filterable: true
+      as: exact
+    - path: lifecycle
+      sortable: true
+      as: exact
+    - path: product
+    - path: createdAt
+      sortable: true
+    - path: updatedAt
+      sortable: true
+    - path: previewImage
+      indexed: false

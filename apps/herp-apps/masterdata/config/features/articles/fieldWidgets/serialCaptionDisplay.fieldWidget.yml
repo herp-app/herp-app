@@ -1,0 +1,10 @@
+_hid: FieldWidget.6aff1eea1f980cf6771e4c88
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: serialCaptionDisplay
+label: Serial as caption
+widgetType: FieldWidgetType.62790ecc1c7322aba64fa72c
+configuration:
+  displayLabel: disable
+  variant: caption

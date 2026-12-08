@@ -1,0 +1,14 @@
+_hid: Menu.6374c479ede3e5b36cec23d3
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: edit_tax
+label: Edit
+icon: edit
+parent: Menu.6374c3dd096cd42cbef4e241
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.69be3f735f19807aa47299a9
+  edit: Form.6374c37ff21f6589cca737a4
+tabLabel: >-
+  {{context(formValues:/name;defaultValue:Tax Class)}}

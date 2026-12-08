@@ -1,0 +1,10 @@
+_hid: Field__phone.613b205b880b621d3a802611
+fieldType: phone
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: phone
+type: field
+label: Phone
+optional: true
+options:
+  defaultRegion: DE

@@ -1,0 +1,17 @@
+_hid: Field__enumeration.613b202230fe551c77823181
+fieldType: enumeration
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customerType
+type: field
+label: Customer Type
+defaultValue: private
+# The colours show on the status chip of the customer page header.
+items:
+  business:
+    label: Company
+    color: indigo
+  private:
+    label: Private
+    color: teal
+defaultDisplayWidget: FieldWidget.6a3ce897d324010af17c5686

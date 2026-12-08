@@ -1,0 +1,12 @@
+_hid: FieldWidget.6af5dae6f45c8bda79b1e933
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customerHeaderLogoDisplay
+label: Customer Header Logo
+# The logo beside the title of the customer page, without a label (like the variant's header picture).
+widgetType: FieldWidgetType.6b0000000000000000000202
+configuration:
+  _hid: .6af5dae6ce1b2cdd4a2cd71a
+  displayLabel: disable
+  size: s

@@ -1,0 +1,77 @@
+---
+_hid: Field__dynamicDocumentSchema.6a86d2beed1f81a75f245cca
+type: field
+fieldType: dynamicDocumentSchema
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productVariationAttributes
+label: Variation properties
+description: The properties that distinguish the variants of this product - e.g. material, colour or size. A variant freezes them; they are what makes it its own article.
+optional: true
+defaultInputWidget: FieldWidget.6a86d2be38e5643ee39a3336
+inheritFrom:
+  referenceField: productType
+  schemaField: variationAttributes
+options:
+  allowedFieldTypes:
+    - string
+    - number
+    - boolean
+    - date
+    - enumeration
+    - vocabulary
+    - reference
+    - measure
+
+---
+_hid: FieldWidget.6a86d2be38e5643ee39a3336
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productVariationAttributesManager
+label: Variation Properties Manager
+forField: Field__dynamicDocumentSchema.6a86d2beed1f81a75f245cca
+widgetType: FieldWidgetType.6a86b59529d959253aa7fa42
+configuration:
+  addLabel: Add variation property
+  emptyHint: No variation properties yet - add what distinguishes the variants of this product.
+
+---
+_hid: Field__dynamicDocumentSchema.6a86d2bfe7c2f91bbbbe412b
+type: field
+fieldType: dynamicDocumentSchema
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productSpecificationAttributes
+label: Specifications
+description: The properties specified per order - e.g. width, height or the print file. They configure a single item, they do not create a new article.
+optional: true
+defaultInputWidget: FieldWidget.6a86d2bf929176fbf7822011
+inheritFrom:
+  referenceField: productType
+  schemaField: specificationAttributes
+options:
+  allowedFieldTypes:
+    - string
+    - number
+    - boolean
+    - date
+    - enumeration
+    - vocabulary
+    - reference
+    - asset
+    - multiple
+    - measure
+
+---
+_hid: FieldWidget.6a86d2bf929176fbf7822011
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productSpecificationAttributesManager
+label: Specifications Manager
+forField: Field__dynamicDocumentSchema.6a86d2bfe7c2f91bbbbe412b
+widgetType: FieldWidgetType.6a86b59529d959253aa7fa42
+configuration:
+  addLabel: Add specification
+  emptyHint: No specifications yet - add what is specified per order, e.g. size or a print file.

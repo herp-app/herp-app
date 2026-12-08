@@ -1,0 +1,7 @@
+_hid: Feature.6b12a076cf6972be86c1c73e
+type: feature
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: articles
+label: Articles
+description: Products with their variants, product types and tax classes, with their forms, lists and detail pages.
+enabledByDefault: true

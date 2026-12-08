@@ -1,0 +1,40 @@
+_hid: Entity.6374c13aa6f7431dcf9bfd9e
+type: entity
+disableTenantScope: true
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: taxes
+label: Tax Classes
+description: >-
+  Tax classes an article belongs to (standard rate, reduced rate, exempt). A
+  class carries no rate: the rate follows from the class, the customer and the
+  date, and is set where prices are resolved.
+defaultMenu: Menu.6a9fdd9eac04148f61cd8890
+defaultDisplay: Display.6a9fdd98982bf918e2657fd0
+defaultReferenceLabel: '{{context(referencedContent:/name;defaultValue:-)}}'
+fields:
+  name: Field__string.6374c147090fd03351d26383
+  description: Field__string.6a9fed5fa13173b35e6692ea
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+---
+_hid: Field__string.6374c147090fd03351d26383
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: taxName
+type: field
+label: Label
+---
+_hid: Field__string.6a9fed5fa13173b35e6692ea
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: taxClassDescription
+type: field
+label: Description
+description: What belongs to this class, e.g. "standard rate — most goods and services".
+optional: true

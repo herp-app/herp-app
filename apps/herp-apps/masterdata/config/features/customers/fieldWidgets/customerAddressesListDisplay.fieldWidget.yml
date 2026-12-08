@@ -1,0 +1,11 @@
+_hid: FieldWidget.6b00557f321ac69b146fadbd
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customerAddressesListDisplay
+label: Customer Addresses List
+# The addresses of the customer page: the list keeps its label, the single addresses carry none.
+forField: Field__multiple.613b55a8708e752a1e7a9f24
+widgetType: FieldWidgetType.6283a677b7f8f87363a48597
+configuration:
+  hideItemsLabel: true

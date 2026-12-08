@@ -1,0 +1,31 @@
+_hid: Display.6a3285c6f20e4ab4e74101eb
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: displayCustomerReferenceDisplay
+label: Customer Reference Display
+description: Displays small infos about customer in referenced content
+entity: Entity.6124b609efc4eedce5fe3aa1
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbd62
+    slots:
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9b00
+        element:
+          field:
+            fieldReference: Field__string.613a74c26e698a08f5c25104
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9b01
+        element:
+          field:
+            fieldReference: Field__reference.627e4ce44dc1bc0d573e8d81
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9b02
+        element:
+          field:
+            fieldReference: Field__reference.627e4cc6fd17915865fa2610
+      - slotId: right
+        _hid: Item.6aff1259b92193ca379c9b03
+        element:
+          field:
+            fieldReference: Field__enumeration.613b202230fe551c77823181
