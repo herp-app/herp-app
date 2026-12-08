@@ -1,0 +1,93 @@
+/**
+ * @file The test frame around a field placement (WidgetDebugFrame): a dashed outline and a small
+ * label in one of the accent colours, picked per widget. Shown only with the switch
+ * `herp.debugWidgets` on.
+ */
+.frame {
+    padding: var(--herp-space-0-5);
+    outline: 2px dashed var(--herp-color-accent-grey-fill);
+    outline-offset: -2px;
+}
+
+.label {
+    display: inline-block;
+    margin-bottom: var(--herp-space-0-5);
+    padding: 0 var(--herp-space-0-5);
+    border-radius: var(--herp-radius-sm);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    background: var(--herp-color-accent-grey-fill);
+    color: var(--herp-color-accent-grey-on-fill);
+}
+
+.frame[data-tone="amber"] {
+    outline-color: var(--herp-color-accent-amber-fill);
+}
+
+.frame[data-tone="amber"] > .label {
+    background: var(--herp-color-accent-amber-fill);
+    color: var(--herp-color-accent-amber-on-fill);
+}
+
+.frame[data-tone="green"] {
+    outline-color: var(--herp-color-accent-green-fill);
+}
+
+.frame[data-tone="green"] > .label {
+    background: var(--herp-color-accent-green-fill);
+    color: var(--herp-color-accent-green-on-fill);
+}
+
+.frame[data-tone="indigo"] {
+    outline-color: var(--herp-color-accent-indigo-fill);
+}
+
+.frame[data-tone="indigo"] > .label {
+    background: var(--herp-color-accent-indigo-fill);
+    color: var(--herp-color-accent-indigo-on-fill);
+}
+
+.frame[data-tone="pink"] {
+    outline-color: var(--herp-color-accent-pink-fill);
+}
+
+.frame[data-tone="pink"] > .label {
+    background: var(--herp-color-accent-pink-fill);
+    color: var(--herp-color-accent-pink-on-fill);
+}
+
+.frame[data-tone="red"] {
+    outline-color: var(--herp-color-accent-red-fill);
+}
+
+.frame[data-tone="red"] > .label {
+    background: var(--herp-color-accent-red-fill);
+    color: var(--herp-color-accent-red-on-fill);
+}
+
+.frame[data-tone="teal"] {
+    outline-color: var(--herp-color-accent-teal-fill);
+}
+
+.frame[data-tone="teal"] > .label {
+    background: var(--herp-color-accent-teal-fill);
+    color: var(--herp-color-accent-teal-on-fill);
+}
+
+.frame[data-tone="brown"] {
+    outline-color: var(--herp-color-accent-brown-fill);
+}
+
+.frame[data-tone="brown"] > .label {
+    background: var(--herp-color-accent-brown-fill);
+    color: var(--herp-color-accent-brown-on-fill);
+}
+
+.frame[data-tone="primary"] {
+    outline-color: var(--herp-color-accent-primary-fill);
+}
+
+.frame[data-tone="primary"] > .label {
+    background: var(--herp-color-accent-primary-fill);
+    color: var(--herp-color-accent-primary-on-fill);
+}

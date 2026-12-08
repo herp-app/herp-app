@@ -27,6 +27,7 @@ import LayoutSidebarRail from './LayoutSidebarRail';
 import { LayoutEmptyContent } from './LayoutEmptyContent';
 import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets, type RailPage } from '../../ui/section/PageAreaTargetContext';
 import type { PageAreaPlacement } from '../filter/contextFilterFields';
+import WidgetDebugFrame, { widgetDebugEnabled, widgetDebugLabel } from './WidgetDebugFrame';
 
 /**
  * @file Layout dispatcher: maps a host's layout configuration (layout tree + slot mappings) onto
@@ -140,14 +141,18 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         }
         // The placement's label placement as context: reaches form inputs and display
         // fields alike, and hosts that wrap their field components.
-        if (slot.labelPlacement) {
-            return (
+        const placed = slot.labelPlacement
+            ? (
                 <FieldPresentationProvider labelPlacement={slot.labelPlacement}>
                     {component}
                 </FieldPresentationProvider>
-            );
+            )
+            : component;
+        // Test aid: a coloured frame naming field and widget (see WidgetDebugFrame).
+        if (widgetDebugEnabled()) {
+            return <WidgetDebugFrame label={widgetDebugLabel(match.key ?? getHid(match.hid), override)}>{placed}</WidgetDebugFrame>;
         }
-        return component;
+        return placed;
     },
     embeddedLayout: ({ slot }) => {
         const ref = slot.element.embeddedLayout?.embeddedReference;

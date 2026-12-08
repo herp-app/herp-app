@@ -64,6 +64,13 @@ export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number 
   `import * as herpWidget from "herp-widget"`, and checks `typeof herpWidget.appFetch === "function"`
   before it streams.)
 - Diagnostics go through `useSystemLogMessage`, never a notification.
+- Widgets, also of different apps, share a passing state through a widget channel (since 1.7.0):
+  `useContextChannel(namespace)` reads its entries, `useSetContextChannel(namespace)` gives a
+  callback `(entry, value)` that sets one entry, or removes it with `null`. A channel is a
+  namespaced key in the data context; inside a form it belongs to that form instance. It is never
+  saved and never synced. The app that names the namespace documents the shape of its entries,
+  and a widget writes only its own entry (for example `<app hid>:<key>`) and removes it when it
+  unmounts. Example: ordermanagement's price widget waits while a price provider says it computes.
 - A widget that shows a computed value leads to the record behind it with `useOpenRecord()(hid)`:
   the host shows the entity's default display in a modal over the current tab (`mode: "tab"` /
   `"pane"` open it elsewhere). The widget never renders another entity's display itself.
