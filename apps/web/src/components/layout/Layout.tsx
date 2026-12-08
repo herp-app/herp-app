@@ -40,6 +40,8 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * field components. A display host may hide its empty
  * fields: their placements are dropped, each
  * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
+ * A card (fieldset, collapse) none of whose slots has a placement renders nothing, on every host;
+ * the dispatcher hands its structural elements the placed slots for that.
  * An embedded view counts the same way once it reports that it has no entries (`LayoutEmptyContent`),
  * and so does a list of workflow actions without any action.
  * The page areas at the layout's root level go to the page-area targets of the page host above;
@@ -381,11 +383,15 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     const root = config.layout.root;
     const sidebarRail = config.layout.sidebarRail;
     const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, emptyContent, onReportEmptyContent }, pageAreaSlots);
+    // Every slot with a placement, whatever its condition says: a card none of whose slots is
+    // listed renders nothing (`isRegionWithoutPlacements`).
+    const placedSlots = new Set(config.slots.map((slot) => slot.slotId));
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
         for (const [slotId, node] of Object.entries(slotOverrides)) {
             slotMap.set(slotId, <FieldPresentationBoundary>{node}</FieldPresentationBoundary>);
             emptiedSlots.delete(slotId);
+            placedSlots.add(slotId);
         }
     }
 
@@ -394,7 +400,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     return <PageAreaTargetProvider value={null}>
         <LayoutPageAreaScope value={pageTargets}>
             <LayoutVisibilityProvider value={visibility}>
-                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty }}>
+                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty, placedSlots }}>
                     <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
                     {!railPage && page}
                     {(sidebarRail?.enabled === true || railPage) && pageTargets?.sidebarRail !== undefined && (

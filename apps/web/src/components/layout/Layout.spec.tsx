@@ -12,7 +12,9 @@ import { showEmptyFieldsAtom } from '../../app/AppContext';
  * document or bare hid string is handed down as is) and the hiding of empty fields
  * (only on a display host asking for it with the viewer's show-empty switch off, whatever widget
  * renders the field; a slot emptied that way keeps its box but hides it, a slot emptied otherwise shows it, a
- * code override fills it again; fieldsets count "+N empty").
+ * code override fills it again; fieldsets count "+N empty"), and empty cards (a fieldset or collapse none of
+ * whose slots has a placement is left out on every host; a placement hidden by a condition, a code override
+ * or a hidden empty field keeps it).
  */
 
 // Translated as is (replacements applied): the real hook reports every unknown string to the backend.
@@ -229,5 +231,104 @@ describe('Layout: hiding empty fields', () => {
         } as ILayoutElement;
         renderHiding({ configuration: layout({}, [fieldset]) });
         expect((await screen.findByTestId('empty-fields-count')).textContent).toBe('+1 empty');
+    });
+});
+
+describe('Layout: empty cards', () => {
+    const FIELD = 'Field__string.6a1f00000000000000000040';
+    function Probe() {
+        return <span data-testid="field">field</span>;
+    }
+    const hostElements = (empty = false): ILayoutHostElement[] => [{ hid: FIELD, key: 'field', empty, component: <Probe /> }];
+
+    /** A card element of the given kind around a region with the given slot ids. */
+    function card(label: string, slotIds: string[], kind: 'fieldset' | 'collapse' = 'fieldset', inner: ILayoutElement[] = []): ILayoutElement {
+        const region = { id: `${label}-region`, layout: 'stack', elements: [...slotIds.map((id) => ({ slot: { id } })), ...inner] };
+        return (kind === 'fieldset'
+            ? { fieldset: { id: label, props: { label, variant: 'card', collapsible: false, region } } }
+            : { collapse: { id: label, props: { title: label, defaultOpen: true, region } } }) as ILayoutElement;
+    }
+
+    /** A layout whose root holds `elements`; `placements` maps a slot id to the field placed there. */
+    function layoutOf(elements: ILayoutElement[], placements: Array<Partial<ILayoutSlotMapping> & { slotId: string }>): LayoutField {
+        return [{
+            layout: {
+                _hid: 'Layout.6a1f00000000000000000041', type: 'layout', bundle: '', name: 'l', label: 'l',
+                root: { id: 'root', layout: 'stack', elements },
+            },
+            slots: placements.map((placement) => ({ element: { field: { fieldReference: FIELD } }, ...placement })),
+        } as unknown as ILayoutConfiguration];
+    }
+
+    type CardRender = { host?: LayoutHostKind; hideEmpty?: boolean; empty?: boolean; slotOverrides?: Record<string, ReactNode> };
+
+    function renderCards(configuration: LayoutField, options: CardRender = {}) {
+        const store = createStore();
+        store.set(showEmptyFieldsAtom, false);
+        return render(
+            <Provider store={store}>
+                <Layout
+                    configuration={configuration}
+                    elements={hostElements(options.empty)}
+                    host={options.host ?? 'form'}
+                    hideEmpty={options.hideEmpty}
+                    slotOverrides={options.slotOverrides}
+                />
+            </Provider>,
+        );
+    }
+
+    it('leaves out a card whose slots have no placement, on a form host', () => {
+        renderCards(layoutOf([{ slot: { id: 'main' } }, card('Extras', ['extra'])], [{ slotId: 'main' }]));
+        expect(screen.getByTestId('field')).toBeTruthy();
+        expect(screen.queryByText('Extras')).toBeNull();
+    });
+
+    it('leaves out a card whose slots have no placement, on a display host', () => {
+        renderCards(layoutOf([{ slot: { id: 'main' } }, card('Extras', ['extra', 'more'])], [{ slotId: 'main' }]), { host: 'display' });
+        expect(screen.getByTestId('field')).toBeTruthy();
+        expect(screen.queryByText('Extras')).toBeNull();
+    });
+
+    it('keeps a card with one placement among empty slots', () => {
+        renderCards(layoutOf([card('Facts', ['extra', 'main'])], [{ slotId: 'main' }]));
+        expect(screen.getByText('Facts')).toBeTruthy();
+        expect(screen.getByTestId('field')).toBeTruthy();
+    });
+
+    it('keeps a card whose placements are hidden by a condition', () => {
+        const condition = { filter: JSON.stringify({ fields: { ctx_presentation: { $eq: 'edit' } } }) };
+        renderCards(layoutOf([card('Facts', ['main'])], [{ slotId: 'main', condition }]), { host: 'display' });
+        expect(screen.queryByTestId('field')).toBeNull();
+        expect(screen.getByText('Facts')).toBeTruthy();
+    });
+
+    it('keeps the header and "+N empty" of a card whose fields are all hidden as empty', async () => {
+        renderCards(layoutOf([card('Facts', ['main'])], [{ slotId: 'main' }]), { host: 'display', hideEmpty: true, empty: true });
+        expect(screen.getByText('Facts')).toBeTruthy();
+        expect((await screen.findByTestId('empty-fields-count')).textContent).toBe('+1 empty');
+    });
+
+    it('keeps a card whose slot a code override fills', () => {
+        renderCards(layoutOf([card('Code', ['extra'])], []), { slotOverrides: { extra: <span data-testid="override">override</span> } });
+        expect(screen.getByText('Code')).toBeTruthy();
+        expect(screen.getByTestId('override')).toBeTruthy();
+    });
+
+    it('keeps a card that holds no slot at all', () => {
+        renderCards(layoutOf([{ slot: { id: 'main' } }, card('Plain', [])], [{ slotId: 'main' }]));
+        expect(screen.getByText('Plain')).toBeTruthy();
+    });
+
+    it('leaves out a card whose only content is an empty card', () => {
+        renderCards(layoutOf([{ slot: { id: 'main' } }, card('Outer', [], 'fieldset', [card('Inner', ['extra'])])], [{ slotId: 'main' }]));
+        expect(screen.queryByText('Outer')).toBeNull();
+        expect(screen.queryByText('Inner')).toBeNull();
+    });
+
+    it('leaves out a legacy collapse whose slots have no placement, keeps one with a placement', () => {
+        renderCards(layoutOf([card('Empty collapse', ['extra'], 'collapse'), card('Filled collapse', ['main'], 'collapse')], [{ slotId: 'main' }]));
+        expect(screen.queryByText('Empty collapse')).toBeNull();
+        expect(screen.getByText('Filled collapse')).toBeTruthy();
     });
 });

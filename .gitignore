@@ -81,5 +81,10 @@ apps/api/secrets/
 # Private, separate repo mounted locally — not part of this project.
 apps/services-internal/
 
-# Internal planning notes — scratch, never committed.
-notes/
+# Internal planning notes — scratch, never committed. Only the folder at the root: an app may have a
+# feature named notes (config/features/notes/), and that folder is code.
+/notes/
+
+# The folder of an app feature is code, whatever the feature is called. Without this a feature named
+# reports, logs, coverage or pids is swallowed by the rules above (config/features/reports/).
+!**/features/*/

@@ -4,11 +4,13 @@ import ListMenuItem from './ListMenuItem';
 import { useAtomValue } from "jotai";
 import { menuUiAtom } from "../../../app/AppContext";
 import styles from './ListMenu.module.css';
+import { visibleChildrenOf } from '../MenuUtils';
 
 /**
  * @file The left menu's list of one level, on herp-ui List: the entries under a menu, sorted by
- * `weight` like the Menu Designer, each a ListMenuItem; while the menus load, a skeleton list on the
- * first level (round icon placeholders, and text lines unless the menu is in icon mode).
+ * `weight` like the Menu Designer (`visibleChildrenOf`), each a ListMenuItem; while the menus load,
+ * a skeleton list on the first level (round icon placeholders, and text lines unless the menu is in
+ * icon mode).
  */
 
 type ListMenuProps = {
@@ -44,14 +46,10 @@ const ListMenu = (props: ListMenuProps) => {
         return null;
     }
 
-    // Filter menu items for this id and render them — sorted by `weight`
-    // ascending, matching the Menu Designer (menuTreeUtils.getMenuTree). The
-    // /menus array arrives in backend/insertion order, so without this sort the
-    // sidebar order diverges from the designer's reordering.
-    const menuItems = menus
-        .filter(menuItem => menuItem.parent === hid)
-        .filter(menu => menu.hiddenInLeftSidebar !== true)
-        .sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0));
+    // The entries under this id, sorted by `weight` like the Menu Designer
+    // (menuTreeUtils.getMenuTree). The /menus array arrives in backend/insertion
+    // order, so without the sort the sidebar order diverges from the designer's.
+    const menuItems = visibleChildrenOf(menus, hid);
 
     const displayedPath = path.length === 0 ? [parentMenu.name] : path;
 

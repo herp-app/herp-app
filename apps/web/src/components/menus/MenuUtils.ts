@@ -1,5 +1,22 @@
 import type { FieldPath, IMenu } from "herp-types";
 
+/**
+ * @file Helpers of the menus: the route path of a menu (`getPathFromMenu`), the menus along a
+ * route path (`getMenusFromPath`), and the entries the left menu shows below a menu
+ * (`visibleChildrenOf`).
+ */
+
+/**
+ * The children of the menu `parentHid` the left menu shows: those not hidden in the left sidebar,
+ * sorted by `weight` ascending like the Menu Designer (equal weights keep their order). A group
+ * heading with none of them is left out.
+ */
+export function visibleChildrenOf(menus: ReadonlyArray<IMenu>, parentHid: string): IMenu[] {
+    return menus
+        .filter((menu) => menu.parent === parentHid && menu.hiddenInLeftSidebar !== true)
+        .sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0));
+}
+
 
 export function getPathFromMenu(menu: IMenu, menuList: Array<IMenu>): FieldPath {
     let paths: FieldPath[] = [];
