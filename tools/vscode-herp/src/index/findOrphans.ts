@@ -1,11 +1,12 @@
 import * as fs from "fs";
 import * as yaml from "js-yaml";
-import { ConfigIndex, IndexedConfig } from "./ConfigIndex";
+import type { ConfigIndex, IndexedConfig } from "./ConfigIndex";
 import { findHids } from "./HidParser";
 
 /**
  * @file Orphan finder of the config index: lists the configs that no root reaches through `_hid`
- * references. The command "Herp: List orphaned configs" shows its result.
+ * references. The command "Herp: List orphaned configs" shows its result. A feature is always a
+ * root, also when the user's list of root types lacks it.
  */
 
 /**
@@ -41,9 +42,20 @@ export const DEFAULT_ENTRY_POINT_TYPES = [
     "migration",
 ] as const;
 
+/**
+ * Types that are roots whatever the user's `herp.orphans.excludedTypes` says. A feature is installed
+ * by selection: deleting a feature yml that no config names uninstalls the feature. A list the user
+ * set before feature joined the defaults lacks it, so it is added to every list.
+ */
+export const ALWAYS_ROOT_TYPES = ["feature"] as const;
+
 export interface OrphanScanOptions {
+    /** The root types; `ALWAYS_ROOT_TYPES` are added. Default: `DEFAULT_ENTRY_POINT_TYPES`. */
     excludeTypes?: ReadonlySet<string>;
 }
+
+/** What the orphan finder reads from the config index. */
+export type OrphanIndex = Pick<ConfigIndex, "paths" | "forPathAll" | "get">;
 
 /**
  * Reachability-from-roots orphan detector. The naive "any inbound reference =
@@ -58,8 +70,8 @@ export interface OrphanScanOptions {
  *   3. BFS forward: a config is live iff transitively reachable from any root.
  *   4. Orphans = configs that are neither roots nor reachable from one.
  */
-export function findOrphans(index: ConfigIndex, options: OrphanScanOptions = {}): IndexedConfig[] {
-    const excludeTypes = options.excludeTypes ?? new Set<string>(DEFAULT_ENTRY_POINT_TYPES);
+export function findOrphans(index: OrphanIndex, options: OrphanScanOptions = {}): IndexedConfig[] {
+    const excludeTypes = new Set<string>([...(options.excludeTypes ?? DEFAULT_ENTRY_POINT_TYPES), ...ALWAYS_ROOT_TYPES]);
 
     const outgoing = buildOutgoingMap(index);
 
@@ -117,7 +129,7 @@ export function findOrphans(index: ConfigIndex, options: OrphanScanOptions = {})
  * file alongside the field it serves only attributes its outgoing references
  * to itself, not to the sibling field.
  */
-function buildOutgoingMap(index: ConfigIndex): Map<string, Set<string>> {
+function buildOutgoingMap(index: OrphanIndex): Map<string, Set<string>> {
     const out = new Map<string, Set<string>>();
 
     for (const filePath of index.paths()) {

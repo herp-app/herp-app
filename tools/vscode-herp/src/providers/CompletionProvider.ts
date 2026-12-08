@@ -2,36 +2,29 @@ import * as vscode from "vscode";
 import * as yaml from "js-yaml";
 import { ConfigIndex } from "../index/ConfigIndex";
 import { resolveTargetType } from "../schema/references";
+import { referenceKeyAt } from "../schema/yamlPath";
 
 /**
- * Suggests _hid values when the cursor is in a value position whose key is a known reference.
- * Filters by target type; sorts entries from the same bundle to the top.
+ * @file Suggests _hid values when the cursor is in a value position whose key is a known reference.
+ * Filters by target type; sorts entries from the same bundle to the top. The key is read with its
+ * key path (`referenceKeyAt`), so `bundle` / `feature` below another key offer nothing.
  */
 export class HerpCompletionProvider implements vscode.CompletionItemProvider {
     constructor(private index: ConfigIndex) {}
 
     provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): vscode.ProviderResult<vscode.CompletionItem[]> {
-        const lineText = document.lineAt(position.line).text;
-        const before = lineText.slice(0, position.character);
-
-        // Identify the yaml key for the current value position.
+        // Identify the yaml key for the current value position, with the keys that enclose it.
         // Two patterns are common:
         //   key: <cursor>
         //   - key: <cursor>          (list item)
         // Or the cursor may sit on a list-of-references line:
         //   - <cursor>               (hyphen-only items, key inferred from parent)
-        const keyMatch = /(?:^|\s|-)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*$/.exec(before);
-        const hyphenMatch = /^\s*-\s*$/.test(before);
-        let key: string | undefined;
-        if (keyMatch) {
-            key = keyMatch[1];
-        } else if (hyphenMatch) {
-            key = inferKeyForListItem(document, position);
-        }
-        if (!key) return undefined;
+        const lines = Array.from({ length: document.lineCount }, (_, line) => document.lineAt(line).text);
+        const at = referenceKeyAt(lines, position.line, position.character);
+        if (!at) return undefined;
 
         const ownConfigType = this.detectConfigType(document, position.line);
-        const target = resolveTargetType(key, ownConfigType);
+        const target = resolveTargetType(at.key, ownConfigType, at.path);
         if (!target) return undefined;
 
         const entries = target === "Field"
@@ -85,24 +78,3 @@ export class HerpCompletionProvider implements vscode.CompletionItemProvider {
     }
 }
 
-/**
- * Walk back from the current line to find the closest `<key>:` whose indentation
- * is shallower than the current line. That key is the parent of a hyphenated list.
- */
-function inferKeyForListItem(document: vscode.TextDocument, position: vscode.Position): string | undefined {
-    const currentIndent = leadingSpaces(document.lineAt(position.line).text);
-    for (let line = position.line - 1; line >= 0; line--) {
-        const text = document.lineAt(line).text;
-        const indent = leadingSpaces(text);
-        if (indent >= currentIndent) continue;
-        const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*$/.exec(text);
-        if (m) return m[1];
-        return undefined;
-    }
-    return undefined;
-}
-
-function leadingSpaces(text: string): number {
-    const m = /^(\s*)/.exec(text);
-    return m ? m[1].length : 0;
-}

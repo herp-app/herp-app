@@ -2,9 +2,10 @@ import * as vscode from "vscode";
 import * as yaml from "js-yaml";
 import { ConfigIndex } from "../index/ConfigIndex";
 import { fieldsAt, FieldDef } from "../schema/registry";
+import { enclosingKeyPath } from "../schema/yamlPath";
 
 /**
- * Suggests the keys still available at the current YAML path of the cursor,
+ * @file Suggests the keys still available at the current YAML path of the cursor,
  * derived from the extracted runtime schema.
  *
  * The provider triggers in three situations:
@@ -120,48 +121,14 @@ function isKeyPosition(document: vscode.TextDocument, position: vscode.Position)
 }
 
 /**
- * Walks back from the cursor and accumulates the parent path keys based on
- * indentation. Hyphenated list items inject an `items` step into the path so
+ * The parent path keys of the cursor, by indentation (`enclosingKeyPath`, shared with the hid
+ * completion and the diagnostics). Hyphenated list items inject an `items` step into the path so
  * the schema walker descends into the multiple's child schema.
  */
 function computePath(document: vscode.TextDocument, position: vscode.Position): string[] {
-    const docStart = findDocStart(document, position.line);
+    const lines = Array.from({ length: document.lineCount }, (_, line) => document.lineAt(line).text);
     const cursorIndent = effectiveIndent(document.lineAt(position.line).text, position.character);
-
-    const path: string[] = [];
-    let neededIndent = cursorIndent;
-    for (let i = position.line - 1; i >= docStart; i--) {
-        const text = document.lineAt(i).text;
-        if (text.trim().length === 0) continue;
-        const indent = leadingSpaces(text);
-        const isHyphen = /^\s*-\s/.test(text);
-        // Hyphenated list item lines look like `   - key: value` or `   - value`.
-        // The `-` is at column `indent`; the key (if any) starts at column indent+2.
-        if (isHyphen && indent < neededIndent) {
-            // Whether the key on this line is a parent of the cursor (cursor sits
-            // *inside* that key's subtree) or a sibling depends on the relative
-            // indents. Children of `key` start at column indent+2; siblings of
-            // `key` are also at column indent+2. We can only treat the key as a
-            // parent if the cursor is strictly deeper than indent+2.
-            const keyColumn = indent + 2;
-            if (keyColumn < neededIndent) {
-                const km = /^\s*-\s+([A-Za-z_][A-Za-z0-9_]*)\s*:/.exec(text);
-                if (km) path.unshift(km[1]);
-            }
-            // The cursor is inside a list item either way — inject the multiple's child step.
-            path.unshift("items");
-            neededIndent = indent;
-            continue;
-        }
-        if (indent < neededIndent) {
-            const keyMatch = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:/.exec(text);
-            if (keyMatch) {
-                path.unshift(keyMatch[1]);
-                neededIndent = indent;
-            }
-        }
-    }
-    return path;
+    return enclosingKeyPath(lines, position.line, cursorIndent, findDocStart(document, position.line));
 }
 
 /**
