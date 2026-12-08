@@ -1,5 +1,9 @@
 import type { ISyncTable, Transformers } from "../interfaces/interfaces.js";
 
+/**
+ * @file Checks a sync table definition (yml) before it is used and lists every problem it finds.
+ */
+
 export interface ValidationIssue {
     path: string;
     message: string;
@@ -413,6 +417,11 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
                         issues.push({
                             path: "sync.toHerp.aggregate.itemField",
                             message: "only meaningful together with join",
+                        });
+                    if (agg.parentValues !== undefined && !isObject(agg.parentValues))
+                        issues.push({
+                            path: "sync.toHerp.aggregate.parentValues",
+                            message: "must be object (field path → value) when set",
                         });
                     // The engine fetches each group through byGroup — the old
                     // full-table-scan fallback is gone, so the query is now

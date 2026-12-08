@@ -14,7 +14,7 @@ sync engine supports so you can copy the closest match into your own
 | [`orders.yml`](orders.yml) | toHerp | WHERE-clause-scoped source query. Many `resolve` transformers with `mandatory: true`. |
 | [`orders.status.yml`](orders.status.yml) | toHerp | Splitting one hERP entity across multiple yml files. `customFunction` deriving a status from joined helper columns. |
 | [`measure.yml`](measure.yml) | toHerp + fromHerp | `measure` transformer: scalar column + unit mapping ⇄ hERP measure value `{amount, unit}` (fixed `unit` or `unitColumn`/`unitMap`, extra unit column on the way back). |
-| [`price-tiers.yml`](price-tiers.yml) | toHerp | Child-table aggregation: tier rows grouped via `aggregate` into the parent product's `fixedPrices` array (`keys.herpField`), sorted by `MIN_QTY`, re-aggregated on child changes. |
+| [`price-tiers.yml`](price-tiers.yml) | toHerp | Child-table aggregation: tier rows grouped via `aggregate` into the parent product's `priceTable.tiers` array (`keys.herpField`, a nested path), with `aggregate.parentValues` setting `priceTable.origin`, sorted by `MIN_QTY`, re-aggregated on child changes. |
 | [`report-demo.yml`](report-demo.yml) | toHerp | Run-report CSV: `resolveFallback` / `mandatoryMiss` rows plus custom rows added by a `valueFnc` (see `auditCountry` in `sync.cjs`); also the dry-run entry point. |
 | [`csv-import.yml`](csv-import.yml) | toHerp | Read-only ingestion from a remote CSV feed. |
 | [`csv-export.yml`](csv-export.yml) | fromHerp | hERP → local CSV file as a data-export target. |

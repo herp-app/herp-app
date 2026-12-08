@@ -1,3 +1,7 @@
+/**
+ * @file The types of the integrator configuration: sync tables, mappings, transformers and aggregation.
+ */
+
 export type SyncDirection = "toHerp" | "toTable";
 
 export interface ITransformer {
@@ -130,7 +134,7 @@ export interface IMappingEntry {
 
 /**
  * Child-table aggregation: source rows GROUP into an array field on a parent
- * herp record (e.g. price-tier rows → the parent product's `fixedPrices`).
+ * herp record (e.g. price-tier rows → the parent product's `priceTable.tiers`).
  * Combined with `keys` matching the PARENT: `keys.column` is the groupBy
  * column, `keys.herp` the parent lookup field and `keys.herpField` the parent
  * array field the aggregated items replace.
@@ -156,6 +160,12 @@ export interface ISyncTableAggregate {
     join?: string;
     /** Concat mode: the mapped item key whose value becomes the joined element. Required with `join`. */
     itemField?: string;
+    /**
+     * Fixed values written to the parent together with the aggregation, as
+     * field path → value (e.g. `priceTable.origin: imported` next to
+     * `keys.herpField: priceTable.tiers`). The rest of the parent stays as it is.
+     */
+    parentValues?: Record<string, unknown>;
     /** Mapping entries applied to each child row to build one array item. */
     item: Array<IMappingEntry>;
 }

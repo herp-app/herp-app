@@ -18,6 +18,11 @@ import HashTable from "../sync/HashTable.js";
 import { tableHookEngine } from "./tableHooks.js";
 import transform, { type TransformContext } from "../transformers/index.js";
 
+/**
+ * @file One sync table: reads rows from an adapter and writes them into herp (and back), with hash
+ * baselines, conflict handling, skip filters and the child-table aggregation into a parent field.
+ */
+
 export interface ISyncTableStatus {
     name: string;
     numberOfElements: number;
@@ -1111,6 +1116,9 @@ export default class AdapterTable {
 
             const merged = _.cloneDeep(doc.values);
             _.set(merged, targetField, aggregated);
+            for (const [path, value] of Object.entries(aggregate.parentValues ?? {})) {
+                _.set(merged, path, value);
+            }
             this._status.updates = (this._status.updates ?? 0) + 1;
             if (opts.dryRun) return merged;
 

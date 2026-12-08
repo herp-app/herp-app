@@ -1,5 +1,9 @@
 import { ValidationError, validateSyncTable } from "./validateSyncTable.js";
 
+/**
+ * @file Unit tests of the sync table validation, including the aggregate options (join, itemField, parentValues).
+ */
+
 const validToHerpOnly = {
     name: "articles",
     serviceName: "AvERP",
@@ -416,6 +420,18 @@ describe("validateSyncTable concat aggregation (join/itemField)", () => {
             },
         ];
         expect(() => validateSyncTable(ok)).not.toThrow();
+    });
+
+    it("accepts parentValues as an object of field paths", () => {
+        const ok = joined();
+        ok.sync.toHerp.aggregate!.parentValues = { "priceTable.origin": "imported" };
+        expect(() => validateSyncTable(ok)).not.toThrow();
+    });
+
+    it("rejects parentValues that is not an object", () => {
+        const bad = joined();
+        bad.sync.toHerp.aggregate!.parentValues = "imported";
+        expect(() => validateSyncTable(bad)).toThrow(/parentValues.*must be object/);
     });
 });
 
