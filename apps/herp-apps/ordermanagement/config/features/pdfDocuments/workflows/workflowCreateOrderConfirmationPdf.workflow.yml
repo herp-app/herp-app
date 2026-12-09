@@ -61,16 +61,18 @@ nodes:
     config:
       # The preview shows the order confirmation with the texts its template marks as editable
       # (`slot`). What is typed there reaches the PDF as overrides.
+      # The field and the widget of this form exist only inside the workflow, so they carry plain
+      # names: a hid here would be read as a reference to a document that does not exist.
       formSchema:
         fields:
-          - _hid: Field__string.6b181a57b1fd9ff507952b53
+          - _hid: Field.workflow_confirmationTexts
             type: field
             fieldType: string
             bundle: Bundle.6179165c20b32aa362bfba11
             name: confirmationTexts
             label: Order confirmation
             optional: true
-            defaultInputWidget: FieldWidget.6b181a578f2207aea9aa024d
+            defaultInputWidget: FieldWidget.workflow_orderConfirmationPreview
         form:
           _hid: Form.workflowUserForm
           type: form
@@ -84,14 +86,14 @@ nodes:
             name: workflowUserForm
             label: Form fields
             fields:
-              confirmationTexts: Field__string.6b181a57b1fd9ff507952b53
+              confirmationTexts: Field.workflow_confirmationTexts
           layouts:
             - layout: Layout.70866b7a6a08f4edbfecbce8
               slots:
                 - slotId: main
                   element:
                     field:
-                      fieldReference: Field__string.6b181a57b1fd9ff507952b53
+                      fieldReference: Field.workflow_confirmationTexts
           actions: []
         layout:
           _hid: Layout.70866b7a6a08f4edbfecbce8
@@ -108,7 +110,7 @@ nodes:
               - slot:
                   id: main
         widgets:
-          - _hid: FieldWidget.6b181a578f2207aea9aa024d
+          - _hid: FieldWidget.workflow_orderConfirmationPreview
             type: fieldWidget
             bundle: Bundle.6179165c20b32aa362bfba11
             name: orderConfirmationPreview
