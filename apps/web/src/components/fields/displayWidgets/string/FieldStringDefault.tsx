@@ -9,7 +9,8 @@ import useFieldAffixes from '../../useFieldAffixes';
 /**
  * @file Default display widget of a string field: the value with the field's prefix and suffix, in
  * the herp-ui text style of the configured variant; past `maxLength` the last characters fade out.
- * In a table cell a long text is held to two lines, its full wording as the hover title.
+ * In a table cell a long text is held to two lines, its full wording as the hover title; elsewhere
+ * the line breaks of a multi-line text stay.
  * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  */
 
@@ -50,8 +51,9 @@ function FieldStringDefault(props: IFieldsDisplayWidgetProps<string, IFieldStrin
                 <Text
                     variant={effectiveVariant}
                     component="span"
-                    className={tableCell ? styles.clamp : undefined}
+                    className={tableCell ? styles.clamp : styles.lines}
                     data-clamp={tableCell || undefined}
+                    data-lines={!tableCell || undefined}
                     title={tableCell && value ? String(value) : undefined}
                 >
                     {prefix}

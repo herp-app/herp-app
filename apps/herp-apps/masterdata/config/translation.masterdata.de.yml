@@ -70,7 +70,10 @@ strings:
   Description: Beschreibung
   Description Intern Markdown: Interne Beschreibung (Markdown)
   Description Intern Markdown Display: Interne Beschreibung (Markdown-Anzeige)
-  Description intern: Beschreibung für Interne Zwecke
+  Internal information: Interne Informationen
+  Internal notes on the product or variant, for the staff only. Plain text over several lines.: Interne Hinweise zum Herp-Artikel oder zur Artikel-Variante, nur für die Mitarbeiter. Text über mehrere Zeilen.
+  What the variant is, in a few lines, shown under its title. Plain text over several lines.: Was die Artikel-Variante ist, in wenigen Zeilen, unter ihrem Titel. Text über mehrere Zeilen.
+  Variant Text Input: Mehrzeiliger Text
   Displays small infos about customer in referenced content: Zeigt kurze Infos zum Kunden in verknüpften Inhalten
   Draft: Entwurf
   Duplicate: Duplizieren

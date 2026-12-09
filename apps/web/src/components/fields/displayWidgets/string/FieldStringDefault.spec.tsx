@@ -7,7 +7,8 @@ import FieldStringDefault from "./FieldStringDefault";
 
 /**
  * @file Specs of the string display widget in a table cell: a long text is held to two lines and
- * keeps its full wording as the hover title; outside a table it is shown in full.
+ * keeps its full wording as the hover title; outside a table it is shown in full and keeps its
+ * line breaks.
  */
 
 const field = { _hid: "Field__string.6b0058000000000000000001", label: "Description", fieldType: "string" } as unknown as IFieldString;
@@ -28,5 +29,18 @@ describe("FieldStringDefault in a table cell", () => {
         const { container } = render(<FieldStringDefault value={TEXT} field={field} display={{ _hid: "" }} />);
         expect(container.querySelector("[data-clamp]")).toBeNull();
         expect(container.textContent).toContain(TEXT);
+    });
+
+    it("keeps the line breaks of a multi-line text outside a table", () => {
+        const lines = "Artikelgröße:70x70 mm\nMaterial:Weiß IP5701G";
+        const { container } = render(<FieldStringDefault value={lines} field={field} display={{ _hid: "" }} />);
+        expect(container.querySelector("[data-lines]")?.textContent).toBe(lines);
+    });
+
+    it("does not keep line breaks in a table cell, where the text is clamped", () => {
+        const { container } = render(<DataViewContext.Provider value={true}>
+            <FieldStringDefault value={"a\nb"} field={field} display={{ _hid: "" }} />
+        </DataViewContext.Provider>);
+        expect(container.querySelector("[data-lines]")).toBeNull();
     });
 });

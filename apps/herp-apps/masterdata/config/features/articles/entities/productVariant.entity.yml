@@ -11,6 +11,7 @@ description: >-
 fields:
   sku: Field__serial.6124a54b8788c5b5028d34a1
   title: Field__string.6124a6248788c5b5028d3931
+  variantDescription: Field__string.6b181f39930b0057e4756b45
   skuCustomer: Field__string.6124a6668788c5b5028d39b3
   lifecycle: Field__enumeration.6a8ff6e9e363c5351be7906b
   roles: Field__multiple.6a8ff6ea62bed30b3198b47a
