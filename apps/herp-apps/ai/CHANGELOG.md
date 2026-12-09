@@ -1,5 +1,11 @@
 # herp-app-ai
 
+## 0.3.1
+
+### Patch Changes
+
+- 🩹 The update to 0.3.x no longer stops with "a writer would take over its file and keep that hid" on the API key. The migration renames the old plain text field before it removes it, because the configuration of an update is checked before its migrations run and that check only knows renames.
+
 ## 0.3.0
 
 ### Minor Changes
