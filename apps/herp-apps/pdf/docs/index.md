@@ -16,6 +16,29 @@ The app does not read business data by itself. The record comes from the workflo
 permissions of the user who started it. The app only reads its own templates and the images it
 puts into the document (logos, position images, stationery).
 
+## The node Create PDF
+
+The workflow node **Create PDF** (`createPdf`) renders one document and hands the file to the next
+node (usually **Add asset**).
+
+| Configuration | What it does |
+| --- | --- |
+| Template key | Machine name of the template, for example `offer`. The template is taken from the tenant of the job. |
+| Template (pinned) | One exact template record instead of the key. Only for a workflow that serves a single tenant. |
+| PDF/A | Empty for a plain PDF, or `PDF/A-3b` for an archivable PDF/A file. See [PDF/A and attachments](pdfa.md). |
+
+| Input | What it does |
+| --- | --- |
+| Record (`data`) | The record the document is about. |
+| Further sources (`scopes`) | More named sources for the template, for example `{ totals: … }`. |
+| Edited texts (`overrides`) | The texts a user changed in the preview, by slot. |
+| Filename (`filename`) | The name of the file. `.pdf` is added. It is also the title of a PDF/A document. |
+| Attachments (`attachments`) | Files embedded into the PDF. See [PDF/A and attachments](pdfa.md). |
+| XMP metadata (`xmp`) | `rdf:Description` elements for the XMP metadata. See [PDF/A and attachments](pdfa.md). |
+
+The outputs are the file (`pdf`), its `filename` and its `size` in bytes. When an input is wrong, the
+node fails with a message that names it, and the workflow stops.
+
 ## Gotenberg
 
 The PDF is printed by Chromium in a [Gotenberg](https://gotenberg.dev) container. There are two ways

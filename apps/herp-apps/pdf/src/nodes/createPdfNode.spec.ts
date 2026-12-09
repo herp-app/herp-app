@@ -1,7 +1,8 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import type { IAppFileReference, IAppNodeConfiguration, IAppNodeRequest } from "herp-types";
 import type { HerpAppNode } from "herp-app";
 import type { ICreatePdfHost, ICreatePdfInputs, ICreatePdfOutputs } from "./createPdfNode.js";
+import { PDFArray, PDFDocument, PDFName } from "pdf-lib";
 import { DocumentService } from "../documents/documentService.js";
 import { readOverrides, registerCreatePdfNode, sanitizeFilename } from "./createPdfNode.js";
 
@@ -115,6 +116,82 @@ describe("createPdf node", () => {
 
         await expect(app.execute({ config: {}, inputs: {} }))
             .rejects.toThrow(/a template key \(or a pinned template\) is required/);
+    });
+
+    const FRAGMENT = `<rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">`
+        + "<fx:DocumentType>INVOICE</fx:DocumentType></rdf:Description>";
+
+    it("declares the PDF/A choice and the attachments and XMP inputs", () => {
+        const app = host();
+
+        registerCreatePdfNode(app.instance, documents());
+
+        expect(app.declared?.configuration?.pdfa).toEqual(expect.objectContaining({
+            fieldType: "enumeration",
+            optional: true,
+            items: { "PDF/A-3b": "PDF/A-3b" },
+        }));
+        expect(app.declared?.inputs?.attachments).toEqual(expect.objectContaining({ fieldType: "unknown", optional: true }));
+        expect(app.declared?.inputs?.xmp).toEqual(expect.objectContaining({ fieldType: "string", optional: true }));
+    });
+
+    it("hands PDF/A, attachments, XMP and a title from the filename to the document", async () => {
+        const app = host();
+        const printed = await PDFDocument.create();
+        printed.addPage([595, 842]);
+        const service = documents(Buffer.from(await printed.save()));
+        let parked: Buffer | undefined;
+        const file = app.instance.file;
+        app.instance.file = async (data, options) => { parked = data; return file(data, options); };
+        const pdf = jest.spyOn(service, "pdf");
+        registerCreatePdfNode(app.instance, service);
+
+        await app.execute({
+            config: { templateKey: "invoice", pdfa: "PDF/A-3b" },
+            inputs: {
+                filename: "Invoice RE-1",
+                xmp: FRAGMENT,
+                attachments: [{ filename: "factur-x.xml", content: "<x/>", mimeType: "text/xml", relationship: "Alternative" }],
+            },
+        });
+
+        expect(pdf.mock.calls[0]?.[1]).toEqual({
+            pdfa: "PDF/A-3b",
+            title: "Invoice RE-1",
+            xmp: FRAGMENT,
+            attachments: [{ filename: "factur-x.xml", data: Buffer.from("<x/>"), mimeType: "text/xml", relationship: "Alternative" }],
+        });
+        const result = await PDFDocument.load(parked ?? Buffer.alloc(0), { updateMetadata: false });
+        expect(result.catalog.lookup(PDFName.of("OutputIntents"), PDFArray).size()).toBe(1);
+        expect(result.catalog.lookup(PDFName.of("AF"), PDFArray).size()).toBe(1);
+    });
+
+    it("asks for nothing more than today without pdfa, attachments and xmp", async () => {
+        const app = host();
+        const service = documents();
+        const pdf = jest.spyOn(service, "pdf");
+        registerCreatePdfNode(app.instance, service);
+
+        await app.execute({ config: { templateKey: "offer", pdfa: "none" }, inputs: { xmp: "  ", attachments: [] } });
+
+        expect(pdf.mock.calls[0]?.[1]).toEqual({ title: "document" });
+    });
+
+    it("fails on a bad input before anything is rendered", async () => {
+        const app = host();
+        const service = documents();
+        const pdf = jest.spyOn(service, "pdf");
+        registerCreatePdfNode(app.instance, service);
+
+        await expect(app.execute({ config: { templateKey: "offer", pdfa: "PDF/A-2b" }, inputs: {} }))
+            .rejects.toThrow(/Node "createPdf": pdfa must be "PDF\/A-3b" or empty, not "PDF\/A-2b"/);
+        await expect(app.execute({ config: { templateKey: "offer" }, inputs: { attachments: [{ content: "x", mimeType: "text/xml" }] } }))
+            .rejects.toThrow(/Node "createPdf": attachments\[0\]: the filename is missing/);
+        await expect(app.execute({ config: { templateKey: "offer" }, inputs: { xmp: "<x:xmpmeta/>" } }))
+            .rejects.toThrow(/Node "createPdf": xmp .*only rdf:Description elements/);
+        await expect(app.execute({ config: { templateKey: "offer" }, inputs: { xmp: 3 } }))
+            .rejects.toThrow(/Node "createPdf": xmp must be a text/);
+        expect(pdf).not.toHaveBeenCalled();
     });
 
     it("lets a render failure fail the node — the workflow must not carry on", async () => {

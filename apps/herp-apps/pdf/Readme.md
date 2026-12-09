@@ -25,6 +25,16 @@ totals block that follows the table. `page`, `styles` and `blocks` say nothing a
 renderer (pdfmake for label sheets) stays possible; `css` and `className` are the deliberate
 html-only escape hatch.
 
+## PDF/A, embedded files and XMP
+
+`createPdf` can write a document as PDF/A-3b (configuration `pdfa`), embed files into it (input
+`attachments`) and add a caller's `rdf:Description` elements to its XMP metadata (input `xmp`). This
+is how an e-invoice app gets a ZUGFeRD / Factur-X file without this app knowing invoices. It is done
+with pdf-lib after the letterhead ([src/pdf/finish.ts](src/pdf/finish.ts)), not by Gotenberg, whose
+PDF/A conversion runs through LibreOffice and prints the pages again. The contract is in
+[docs/pdfa.md](docs/pdfa.md). `scripts/check-pdfa.sh` (Docker) renders a sample invoice and validates
+it with veraPDF and Mustangproject.
+
 ## The template document
 
 ```json

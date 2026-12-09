@@ -6,9 +6,9 @@ import { currentTenant } from "herp-connect";
 /**
  * @file The herp side of the document service. It reads the template and stationery documents of
  * this app's own bundle. It also reads the bytes of the assets (images and letterheads) that it
- * puts into a document.
+ * puts into a document, and the date pattern a language's translation sets (`dateInputFormat`).
  *
- * This is on purpose the ONLY thing this app reads. Record data comes in as a node input from the
+ * This is on purpose ALL this app reads. Record data comes in as a node input from the
  * workflow's fetch node. So the app needs no permission on anyone's business data and stays free
  * of domain knowledge.
  *
@@ -32,7 +32,12 @@ export interface ITemplateClient {
 }
 export interface IBinaryClient {
     getBinary(path: string, options?: IReadOptions): Promise<{ data: Buffer; contentType?: string }>;
+    /** A JSON route of herp, here the translations of a language. */
+    get<T>(path: string): Promise<{ data: T }>;
 }
+
+/** The translation key of the short date pattern, the one herp's screens use too. */
+const DATE_PATTERN_KEY = "dateInputFormat";
 
 const BUNDLE = "pdf";
 const TEMPLATE_ENTITY = "pdfTemplate";
@@ -116,6 +121,20 @@ export class HerpDocumentSource implements IDocumentSource {
             // Empty means "same as the first page" — the service falls back to it.
             following: stationeryPage(record[STATIONERY_FOLLOWING_ASSET], record[STATIONERY_FOLLOWING_DOCUMENT]),
         };
+    }
+
+    /** The translation's `dateInputFormat` of a language; undefined when it is unset or unreadable. */
+    public async datePattern(language: string): Promise<string | undefined> {
+        try {
+            const { data } = await this._rest.get<{ strings?: Record<string, unknown> }>(`/translations/${encodeURIComponent(language)}`);
+            const value = data?.strings?.[DATE_PATTERN_KEY];
+            // An untranslated key reads as the key itself.
+            if (typeof value !== "string" || value.trim() === "" || value === DATE_PATTERN_KEY) return undefined;
+            return value.trim();
+        } catch {
+            // A language without a translation answers with an error: the document takes the default.
+            return undefined;
+        }
     }
 
     public async asset(hid: string, preview: boolean, tenant?: string): Promise<{ data: Buffer; contentType: string } | undefined> {

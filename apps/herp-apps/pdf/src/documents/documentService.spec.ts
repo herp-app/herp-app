@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { PDFDocument, rgb } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, rgb } from "pdf-lib";
 import type { IDocumentSource } from "./documentService.js";
 import type { IPdfTemplate } from "../template/types.js";
 import type { IPdfRenderer } from "../pdf/gotenberg.js";
@@ -90,6 +90,35 @@ describe("DocumentService", () => {
         expect(result.getPageCount()).toBe(2);
     });
 
+    it("makes the document PDF/A with its attachments after the stationery is laid under it", async () => {
+        const stationery = await pdfBytes(1);
+        const service = new DocumentService(source({
+            template: async () => ({ page: { stationery: "default" }, blocks: [{ type: "text", value: "Invoice" }] }),
+            stationery: async () => ({ first: { asset: "Content__system__assets.1" }, following: {} }),
+            asset: async () => ({ data: stationery, contentType: "application/pdf" }),
+        }), renderer(await pdfBytes(2)));
+
+        const pdf = await service.pdf({ template: { key: "invoice" } }, {
+            pdfa: "PDF/A-3b",
+            title: "Invoice RE-1",
+            attachments: [{ filename: "factur-x.xml", data: Buffer.from("<x/>"), mimeType: "text/xml", relationship: "Alternative" }],
+        });
+
+        const result = await PDFDocument.load(pdf, { updateMetadata: false });
+        expect(result.getPageCount()).toBe(2);
+        expect(result.catalog.lookup(PDFName.of("OutputIntents"), PDFArray).size()).toBe(1);
+        expect(result.catalog.lookup(PDFName.of("AF"), PDFArray).lookup(0, PDFDict).get(PDFName.of("AFRelationship")))
+            .toBe(PDFName.of("Alternative"));
+        expect(result.getTitle()).toBe("Invoice RE-1");
+    });
+
+    it("returns gotenberg's bytes untouched with a title but nothing else to add", async () => {
+        const rendered = await pdfBytes(1);
+        const service = new DocumentService(source(), renderer(rendered));
+
+        expect(await service.pdf({ template: { key: "offer" } }, { title: "Offer" })).toBe(rendered);
+    });
+
     it("returns gotenberg's bytes untouched when the template has no letterhead", async () => {
         const rendered = await pdfBytes(1);
         const service = new DocumentService(source(), renderer(rendered));
@@ -155,5 +184,48 @@ describe("DocumentService", () => {
 
         await expect(service.pdf({ template: { key: "offer" } }))
             .rejects.toThrow(/letterhead asset Content__system__assets.404 could not be read/);
+    });
+
+    describe("dates", () => {
+
+        const dated = (locale: string): IPdfTemplate => ({
+            locale,
+            blocks: [{ type: "text", value: "{{context(record:/date;)}}", format: "date" }],
+        });
+
+        it("prints a date in the pattern the translation of the template's language sets", async () => {
+            const asked: string[] = [];
+            const service = new DocumentService(source({
+                template: async () => dated("en-US"),
+                datePattern: async (language) => { asked.push(language); return "MM/dd/yyyy"; },
+            }), unusedRenderer);
+
+            const html = await service.html({ template: { key: "offer" }, data: { date: "2026-12-03" } });
+
+            expect(asked).toEqual(["en"]);
+            expect(html).toContain("12/03/2026");
+        });
+
+        it("prints dd.MM.yyyy when the translation sets no pattern", async () => {
+            const service = new DocumentService(source({
+                template: async () => dated("de-DE"),
+                datePattern: async () => undefined,
+            }), unusedRenderer);
+
+            const html = await service.html({ template: { key: "offer" }, data: { date: "2026-12-03" } });
+
+            expect(html).toContain("03.12.2026");
+        });
+
+        it("prints dd.MM.yyyy when the translations cannot be read", async () => {
+            const failing = new DocumentService(source({
+                template: async () => dated("de-DE"),
+                datePattern: async () => { throw new Error("herp is down"); },
+            }), unusedRenderer);
+            const without = new DocumentService(source({ template: async () => dated("de-DE") }), unusedRenderer);
+
+            expect(await failing.html({ template: { key: "offer" }, data: { date: "2026-12-03" } })).toContain("03.12.2026");
+            expect(await without.html({ template: { key: "offer" }, data: { date: "2026-12-03" } })).toContain("03.12.2026");
+        });
     });
 });

@@ -2,14 +2,17 @@ import type { IDataSource, ISlotOverrides } from "herp-blocks";
 import type { IPdfTemplate } from "../template/types.js";
 import type { ILetterhead } from "../pdf/letterhead.js";
 import type { IPdfRenderer } from "../pdf/gotenberg.js";
+import type { IPdfOutput } from "../pdf/finish.js";
 import { validateBlocks } from "herp-blocks";
 import { pdfDocument } from "../template/documentType.js";
-import { renderTemplate } from "../template/render.js";
+import { DEFAULT_LOCALE, renderTemplate } from "../template/render.js";
 import { applyLetterhead } from "../pdf/letterhead.js";
+import { finishPdf } from "../pdf/finish.js";
 import { rasterizeFirstPage } from "../pdf/rasterize.js";
 
 /**
- * @file One document, start to finish: template + data → html → pdf → stationery.
+ * @file One document, start to finish: template + data → html → pdf → stationery
+ * → PDF/A, embedded files and XMP when the caller asks for them (see finish.ts).
  *
  * The DATA is handed in, never fetched here. The workflow's fetch node
  * already loaded the record with the job's permissions, so this app holds no
@@ -50,7 +53,12 @@ export interface IDocumentSource {
     stationery(key: string, tenant?: string): Promise<IStationery | undefined>;
     /** Asset bytes plus mime type, original or preview. */
     asset(hid: string, preview: boolean, tenant?: string): Promise<{ data: Buffer; contentType: string } | undefined>;
+    /** The date pattern the translation of a language sets (`dateInputFormat`); undefined when it sets none. */
+    datePattern?(language: string): Promise<string | undefined>;
 }
+
+/** The short date of a document whose language sets no pattern: herp's own default (see the web's dateFormats). */
+export const DEFAULT_DATE_PATTERN = "dd.MM.yyyy";
 
 export interface IRenderRequest {
     template: ITemplateRef;
@@ -132,8 +140,12 @@ export class DocumentService {
         }
     }
 
-    /** The finished pdf, stationery included. */
-    public async pdf(request: IRenderRequest): Promise<Buffer> {
+    /**
+     * The finished pdf, stationery included. PDF/A, attachments and XMP come
+     * last: the letterhead merge builds a new document, which would drop them.
+     * Without them the bytes are what the letterhead step returned.
+     */
+    public async pdf(request: IRenderRequest, output: IPdfOutput = {}): Promise<Buffer> {
         const template = await this._template(request);
         const issues = templateIssues(template);
         if (issues.length > 0) {
@@ -143,7 +155,8 @@ export class DocumentService {
         }
         const html = await this._html(template, request, false);
         const rendered = await this._renderer.render(html);
-        return applyLetterhead(rendered, await this._stationery(template, request));
+        const printed = await applyLetterhead(rendered, await this._stationery(template, request));
+        return finishPdf(printed, output);
     }
 
 
@@ -160,8 +173,9 @@ export class DocumentService {
     }
 
 
-    private _html(template: IPdfTemplate, request: IRenderRequest, editable: boolean): Promise<string> {
+    private async _html(template: IPdfTemplate, request: IRenderRequest, editable: boolean): Promise<string> {
         return renderTemplate(template, {
+            datePattern: await this._datePattern(template),
             data: request.data,
             scopes: request.scopes,
             currentUser: request.currentUser,
@@ -176,6 +190,21 @@ export class DocumentService {
                 return `data:${asset.contentType};base64,${asset.data.toString("base64")}`;
             },
         });
+    }
+
+
+    /**
+     * The short date pattern of the template's language: what its translation sets as
+     * `dateInputFormat`, so a document reads its dates like herp's screens do. A translation that
+     * sets none, or cannot be read, gives herp's default rather than costing the document.
+     */
+    private async _datePattern(template: IPdfTemplate): Promise<string> {
+        const language = (template.locale ?? DEFAULT_LOCALE).split("-")[0];
+        try {
+            return (await this._source.datePattern?.(language)) ?? DEFAULT_DATE_PATTERN;
+        } catch {
+            return DEFAULT_DATE_PATTERN;
+        }
     }
 
 

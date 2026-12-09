@@ -55,9 +55,15 @@ export interface IRenderOptions {
     /** Marks slots in the html so the preview widget can edit them in place.
      *  Off for the pdf: `contenteditable` has no business in a document. */
     editable?: boolean;
+    /** date-fns pattern of a short date (format `date`), the translation's `dateInputFormat`.
+     *  Missing: the short date of the template's locale. */
+    datePattern?: string;
 }
 
 const DEFAULT_MARGIN: [number, number, number, number] = [20, 20, 20, 20];
+
+/** The locale of a template that names none. */
+export const DEFAULT_LOCALE = "de-DE";
 
 export function escapeHtml(value: string): string {
     return value
@@ -144,7 +150,11 @@ class Renderer {
     constructor(private readonly _template: IPdfTemplate, private readonly _options: IRenderOptions) {
         this._styles = _template.styles ?? {};
         this._overrides = _options.overrides ?? {};
-        this._formatting = { locale: _template.locale ?? "de-DE", currency: _template.currency ?? "EUR" };
+        this._formatting = {
+            locale: _template.locale ?? DEFAULT_LOCALE,
+            currency: _template.currency ?? "EUR",
+            ...(_options.datePattern ? { datePattern: _options.datePattern } : {}),
+        };
     }
 
     public async render(): Promise<string> {
