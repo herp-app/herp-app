@@ -5,6 +5,12 @@ import { changedSensitivePaths, stripSensitive } from "../utils/sensitiveValues.
 import type { IValues } from "../fields/BaseCollection.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
 
+/**
+ * @file The one emitter of the content bus: the change event of a content write, without the values
+ * of sensitive fields, carrying what its consumers read (versions, workflow triggers, sockets,
+ * search), including the write's requests to record no version or start no workflow.
+ */
+
 /** The three generic content-change actions the content bus knows. */
 export type ContentEventAction = "create" | "update" | "delete";
 
@@ -30,6 +36,12 @@ export interface IContentEvent {
      * module reads it — triggers, sockets and search see the change as always.
      */
     skipVersion?: boolean;
+    /**
+     * The write asked to start no workflow: a bulk import (the integrator's night sync) whose
+     * derived values are rebuilt afterwards on purpose. Only the workflow triggers read it —
+     * versions, sockets and search see the change as always.
+     */
+    skipWorkflowTriggering?: boolean;
 }
 
 /**
@@ -67,6 +79,7 @@ export function emitContentEvent(event: IContentEvent): void {
                 actor: event.actor,
                 tenant: event.tenant,
                 ...(event.skipVersion ? { skipVersion: true } : {}),
+                ...(event.skipWorkflowTriggering ? { skipWorkflowTriggering: true } : {}),
                 ...(redactedPaths.length > 0 ? { redactedPaths } : {}),
             },
         },

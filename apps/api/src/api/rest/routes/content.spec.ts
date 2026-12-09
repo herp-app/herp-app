@@ -8,10 +8,11 @@ import ContentResolver from "../../../resolvers/ContentResolver.js";
 import PermissionError from "../../../system/permissions/PermissionError.js";
 
 /**
- * @file Spec of the content update route's `skipVersion` flag: `?skipVersion=true` reaches the
- * resolver as the caller's request (never as the platform's trusted skipVersion), a missing or
- * false flag asks for nothing, and the resolver's refusal answers 403 — the route checks no
- * permission itself.
+ * @file Spec of the content write routes' flags: `?skipVersion=true` on an update reaches the
+ * resolver as the caller's request (never as the platform's trusted skipVersion), and
+ * `?skipWorkflowTriggering=true` on a create, update or delete reaches it the same way. A missing or
+ * false flag asks for nothing, and the resolver's refusal answers 403 — the routes check no
+ * permission themselves.
  */
 
 const RECORD = "Content__email__conversations.6ad000000000000000000001";
@@ -85,5 +86,63 @@ describe("content update route", () => {
         const response = await fastify.inject({ method: "PUT", url: `${URL}?skipVersion=true`, payload: { summary: "x" } });
 
         expect(response.statusCode).toBe(403);
+    });
+
+    describe("skipWorkflowTriggering", () => {
+        const LIST_URL = "/api/content/email/conversations";
+
+        /** Records what the resolver's create, update and delete were asked, each answering a record. */
+        function resolverRecords(): Array<Record<string, unknown>> {
+            const calls: Array<Record<string, unknown>> = [];
+            const answer = async (args: object) => {
+                calls.push(args as Record<string, unknown>);
+                return { _hid: RECORD };
+            };
+            jest.spyOn(ContentResolver.getInstance(), "createContent").mockImplementation(answer);
+            jest.spyOn(ContentResolver.getInstance(), "updateContent").mockImplementation(answer);
+            jest.spyOn(ContentResolver.getInstance(), "deleteContent").mockImplementation(answer);
+            return calls;
+        }
+
+        it("hands ?skipWorkflowTriggering=true of a create, an update and a delete to the resolver as the caller's request", async () => {
+            const calls = resolverRecords();
+
+            const responses = [
+                await fastify.inject({ method: "POST", url: `${LIST_URL}?skipWorkflowTriggering=true`, payload: { summary: "x" } }),
+                await fastify.inject({ method: "PUT", url: `${URL}?skipWorkflowTriggering=true`, payload: { summary: "x" } }),
+                await fastify.inject({ method: "DELETE", url: `${URL}?skipWorkflowTriggering=true` }),
+            ];
+
+            expect(responses.map((response) => response.statusCode)).toEqual([200, 200, 200]);
+            expect(calls).toHaveLength(3);
+            for (const call of calls) {
+                expect(call).toMatchObject({ user: USER, bundle: "email", entity: "conversations", requestedSkipWorkflowTriggering: true });
+                expect(call).not.toHaveProperty("requestedSkipVersion");
+            }
+        });
+
+        it("asks for nothing without the flag or with skipWorkflowTriggering=false", async () => {
+            const calls = resolverRecords();
+
+            await fastify.inject({ method: "POST", url: LIST_URL, payload: { summary: "x" } });
+            await fastify.inject({ method: "POST", url: `${LIST_URL}?skipWorkflowTriggering=false`, payload: { summary: "x" } });
+            await fastify.inject({ method: "PUT", url: `${URL}?skipWorkflowTriggering=false`, payload: { summary: "x" } });
+            await fastify.inject({ method: "DELETE", url: `${URL}?skipWorkflowTriggering=false` });
+
+            expect(calls).toHaveLength(4);
+            for (const call of calls) {
+                expect(call).not.toHaveProperty("requestedSkipWorkflowTriggering");
+            }
+        });
+
+        it("answers the resolver's refusal of the flag with 403", async () => {
+            jest.spyOn(ContentResolver.getInstance(), "createContent").mockRejectedValue(new PermissionError({
+                label: "Permissions to write content without starting workflows", type: "allow", schema: "Special__content__skipWorkflowTriggering", actions: ["create"],
+            }));
+
+            const response = await fastify.inject({ method: "POST", url: `${LIST_URL}?skipWorkflowTriggering=true`, payload: { summary: "x" } });
+
+            expect(response.statusCode).toBe(403);
+        });
     });
 });

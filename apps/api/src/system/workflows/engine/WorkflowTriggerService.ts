@@ -38,7 +38,8 @@ import NotFoundError from "../../systemLogMessages/NotFoundError.js";
 import ValidationError from "../../schemas/ValidationError.js";
 
 /**
- * @file Turns trigger occurrences into workflow jobs: content events from the EventLog bus,
+ * @file Turns trigger occurrences into workflow jobs: content events from the EventLog bus (none for
+ * a write that asked to start no workflow, see IContentEvent.skipWorkflowTriggering),
  * schedules, external starts (manual, menu, mobile and scan triggers, selected by source and
  * key; the source is recorded as `context.trigger.source`; a scan payload is validated by the
  * scan trigger's payload schema) and the signal a running workflow sends to start others
@@ -385,6 +386,8 @@ class WorkflowTriggerService {
     private async _onContentEvent(event: EventLog): Promise<void> {
         const [, bundleName, entityName, contentHid] = event.values.source;
         const data = (event.values.payload?.data ?? {}) as Record<string, unknown>;
+        // A write that asked to start no workflow (see IContentEvent.skipWorkflowTriggering).
+        if (data.skipWorkflowTriggering === true) { return; }
         const occurrence: IContentEventOccurrence = {
             action: event.values.action ?? "",
             bundle: bundleName,

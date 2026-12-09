@@ -27,12 +27,31 @@ const POPULATE_QUERY = { anyOf: [POPULATE_PATH, { type: "array", items: POPULATE
 /**
  * @file REST routes of content records: list, read, a record's effective field schema, create,
  * update (optionally without a version, which the resolver grants only to holders of the special
- * permission), delete, filter and bulk schemas, hids and bulk operations. Every route only hands
+ * permission), delete, filter and bulk schemas, hids and bulk operations. A create, update or delete
+ * may ask to start no workflow (`skipWorkflowTriggering`), again granted by the resolver only to
+ * holders of the special permission. Every route only hands
  * the request to ContentResolver, which checks the permissions.
  */
 
 /** Upper bound of one content page over the API (the UI offers up to 500). */
 const MAX_LIST_LIMIT = 500;
+
+/** The query of a create or delete: only the flag to start no workflow. */
+const SKIP_WORKFLOW_TRIGGERING_QUERY = {
+    type: "object",
+    properties: {
+        skipWorkflowTriggering: { type: "boolean" },
+    },
+};
+
+/** The route description of the flag to start no workflow, for the write's action. */
+const SKIP_WORKFLOW_TRIGGERING_NOTE = (action: "create" | "update" | "delete"): string =>
+    `\`skipWorkflowTriggering=true\` starts no workflow for the write — refused unless the caller holds the special permission Special__content__skipWorkflowTriggering (${action}).`;
+
+/** The resolver's request to start no workflow, from the query: the resolver decides whether the caller may. */
+function skipWorkflowTriggeringOf(query: { skipWorkflowTriggering?: boolean }): { requestedSkipWorkflowTriggering?: true } {
+    return query.skipWorkflowTriggering === true ? { requestedSkipWorkflowTriggering: true } : {};
+}
 
 export function routeContent(fastify: FastifyInstance) {
     // Login
@@ -199,11 +218,11 @@ export function routeContent(fastify: FastifyInstance) {
         }
     });
 
-    fastify.route<{Params: { bundleName: string; entityName: string; }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: { skipWorkflowTriggering?: boolean }}>({
         method: 'POST',
         url: '/api/content/:bundleName/:entityName',
         schema: {
-            description: 'Create a content with bundle and entity combination',
+            description: `Create a content with bundle and entity combination. ${SKIP_WORKFLOW_TRIGGERING_NOTE("create")}`,
             tags: ['content'],
             response: 200,
             security: [
@@ -219,20 +238,24 @@ export function routeContent(fastify: FastifyInstance) {
                 },
                 additionalProperties: false
             },
+            querystring: SKIP_WORKFLOW_TRIGGERING_QUERY,
             body: {},
         },
         handler: async function (request, reply) {
-            const content = await ContentResolver.getInstance().createContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, content: request.body as IContent, tenant: request.tenant});
+            const content = await ContentResolver.getInstance().createContent({
+                user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, content: request.body as IContent, tenant: request.tenant,
+                ...skipWorkflowTriggeringOf(request.query),
+            });
             reply.status(200).send(content);
         }
     });
 
 
-    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: { skipVersion?: boolean }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: { skipVersion?: boolean, skipWorkflowTriggering?: boolean }}>({
         method: 'PUT',
         url: '/api/content/:bundleName/:entityName/:id',
         schema: {
-            description: 'Update a content entry with bundle, entity and id combination. `skipVersion=true` records no version for the write — refused unless the caller holds the special permission Special__content__skipVersion (update).',
+            description: `Update a content entry with bundle, entity and id combination. \`skipVersion=true\` records no version for the write — refused unless the caller holds the special permission Special__content__skipVersion (update). ${SKIP_WORKFLOW_TRIGGERING_NOTE("update")}`,
             tags: ['content'],
             response: 200,
             security: [
@@ -253,17 +276,19 @@ export function routeContent(fastify: FastifyInstance) {
                 type: 'object',
                 properties: {
                     skipVersion: { type: "boolean" },
+                    skipWorkflowTriggering: { type: "boolean" },
                 },
                 additionalProperties: false
             },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                // The resolver decides whether the caller may skip the version.
+                // The resolver decides whether the caller may skip the version or the workflows.
                 const content = await ContentResolver.getInstance().updateContent({
                     user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id,
                     content: request.body as Partial<IContent>, tenant: request.tenant,
                     ...(request.query.skipVersion === true ? { requestedSkipVersion: true } : {}),
+                    ...skipWorkflowTriggeringOf(request.query),
                 });
                 reply.status(200).send(content);
             }
@@ -271,11 +296,11 @@ export function routeContent(fastify: FastifyInstance) {
     });
 
 
-    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: { skipWorkflowTriggering?: boolean }}>({
         method: 'DELETE',
         url: '/api/content/:bundleName/:entityName/:id',
         schema: {
-            description: 'Deletes a content entry with a bundle, entity and id combination',
+            description: `Deletes a content entry with a bundle, entity and id combination. ${SKIP_WORKFLOW_TRIGGERING_NOTE("delete")}`,
             tags: ['content'],
             response: 200,
             security: [
@@ -292,9 +317,13 @@ export function routeContent(fastify: FastifyInstance) {
                 },
                 additionalProperties: false
             },
+            querystring: SKIP_WORKFLOW_TRIGGERING_QUERY,
         },
         handler: async function (request, reply) {
-            const content = await ContentResolver.getInstance().deleteContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, tenant: request.tenant});
+            const content = await ContentResolver.getInstance().deleteContent({
+                user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, tenant: request.tenant,
+                ...skipWorkflowTriggeringOf(request.query),
+            });
             reply.status(200).send(content);
         }
     });
